@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 export default defineConfig(
   {
     files: [
-      '{src,browser}/**/*.{ts,tsx}',
+      '{src,tests/e2e}/**/*.{ts,tsx}',
       'vite.config.ts',
       'playwright.config.ts',
     ],
@@ -27,7 +27,7 @@ export default defineConfig(
   },
   {
     // Vite and Playwright load their configuration through default exports.
-    files: ['{src,browser}/**/*.{ts,tsx}'],
+    files: ['{src,tests/e2e}/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-exports': [
         'error',

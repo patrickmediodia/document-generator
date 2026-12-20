@@ -62,6 +62,10 @@ Replace calls to the former `./scripts/check.sh` with the first two commands.
 
 Static and unit checks require no browsers or running servers.
 
+Place Vitest unit tests (`*.test.ts`) and component tests (`*.test.tsx`)
+alongside the code they cover in `frontend/src/`. Put Playwright end-to-end
+tests in `frontend/tests/e2e/` and name them `*.spec.ts`.
+
 ### Browser tests
 
 Install Chromium and the video recorder on first use and after Playwright
