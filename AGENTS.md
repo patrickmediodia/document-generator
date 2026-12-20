@@ -40,10 +40,11 @@ current evidence and outstanding items.
 
 ### Plan
 
-Before implementation, record a plan in the issue or existing work record using
-`.github/ISSUE_TEMPLATE/task.md` when available. Include scope, stories (US),
-testable criteria (AC), relevant failure cases, applicable invariants (INV),
-stable IDs, risk rationale, steps, checks, reviews and human decisions.
+Before implementation, record a plan in the remote GitHub issue or, without
+GitHub, the existing work record. Use `.github/ISSUE_TEMPLATE/task.md` when
+available. Include scope, stories (US), testable criteria (AC), relevant failure
+cases, applicable invariants (INV), stable IDs, risk rationale, steps, checks,
+reviews and human decisions.
 Assess impact and reversibility, and select the highest applicable risk level.
 
 | Risk | Change | Minimum verification and review |
@@ -58,7 +59,18 @@ at every level. Obtain human approval of the direction and plan before
 breaking, high-impact or hard-to-reverse changes. Pause for a human decision
 when scope or authority is unclear or materially changes.
 
+For every agreed change to the plan, scope, user stories or acceptance criteria,
+including minor edits, obtain explicit human publication approval and update the
+existing remote GitHub issue before proceeding. If approval is missing or the
+update fails or cannot be confirmed, keep work pending and report the blocker.
+A local draft or pull request alone leaves this gate pending. Without GitHub,
+update the existing work record before proceeding.
+
 ### Implement
+
+Name issue branches `<issue-id>-<issue-slug>` using the unpadded numeric issue
+ID and a lowercase kebab-case slug, without a provider prefix (for example,
+`12-document-cli-help`).
 
 Use test-driven development (TDD) for new behavior and bug fixes. Write one
 test through a public interface and confirm it fails for the expected reason.

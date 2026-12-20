@@ -25,6 +25,22 @@ Open [the frontend](http://localhost:5173). It shows the connection status
 for `/api/health`, which Vite proxies to FastAPI on port 8000. Open
 [the API docs](http://127.0.0.1:8000/docs) to inspect the endpoint.
 
+## Plan a change
+
+Before implementation, record the [plan](AGENTS.md#plan) in the remote GitHub
+issue. For every agreed change to the plan, scope, user stories or acceptance
+criteria, even a minor edit, obtain explicit human approval to publish it.
+Update the existing issue and confirm the update before continuing. If approval
+is missing or the update fails or cannot be confirmed, pause work and report
+the blocker. A local draft or pull request alone is insufficient. In projects
+without GitHub, record the plan and its updates in the existing work record
+before proceeding.
+
+Name issue branches `<issue-id>-<issue-slug>` with an unpadded numeric issue ID,
+a lowercase kebab-case slug and no provider prefix. For example, use
+`12-document-cli-help`. Invalid names include `012-document-cli-help`,
+`12-Document-Cli-Help`, `12-document_cli_help` and `codex/12-document-cli-help`.
+
 ## Check the code
 
 From the repository root, install the locked dependencies on first use
