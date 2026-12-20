@@ -37,17 +37,30 @@ uv sync --locked --directory backend
 ./scripts/check.sh
 ```
 
-The script leaves source files unchanged and exits on the first failed check.
-To check one language at a time, use the following commands.
+The script runs static checks and both test suites. It leaves source files
+unchanged and exits on the first failed check.
 
-- In `frontend/`, `npm run check` runs ESLint, Prettier and strict TypeScript
-  checks on the app and Vite config. Follow the [Google TypeScript style
+### Run tests only
+
+Each command runs once and exits. The suites run without a live server
+and leave the Vite proxy untested.
+
+| Directory | Command | Coverage |
+| --- | --- | --- |
+| `frontend/` | `npm test` | Vitest and React Testing Library simulate HTTP requests and check the pending, connected and unavailable states. |
+| `backend/` | `uv run --locked python -m pytest` | FastAPI's TestClient checks the status code and JSON for `GET /api/health` in process. |
+
+### Check one stack
+
+- In `frontend/`, `npm run check` runs ESLint, Prettier, strict TypeScript
+  checks and Vitest. Follow the [Google TypeScript style
   guide](https://google.github.io/styleguide/tsguide.html). Use named exports
   for application code. Vite uses a default export for its config.
 - In `backend/`, run `uv run --locked ruff check .` and
-  `uv run --locked ruff format --check .`. Ruff checks naming, annotations,
-  absolute imports, import order, Google docstrings and 80-column formatting
-  with four-space indentation. Follow the [Google Python style
+  `uv run --locked ruff format --check .`, then run pytest as shown above.
+  Ruff checks naming, annotations, absolute imports, import order, Google
+  docstrings and 80-column formatting with four-space indentation.
+  Follow the [Google Python style
   guide](https://google.github.io/styleguide/pyguide.html).
 
 Review names for clarity, docstrings for accuracy and API responses for
