@@ -41,7 +41,7 @@ multiprocessing sockets in restricted environments without changing lint rules.
 | 2.17 Decorators | Review | FastAPI's `@app.get` registers the tested route without external I/O. No custom decorators, static methods or class methods. |
 | 2.18 Threading | N/A | No application-managed threads or shared writes in the handler. |
 | 2.19 Advanced features | Review | `TypedDict` comes from the standard library. No custom metaclasses, reflection or dynamic patching. |
-| 2.20 Future imports | N/A | The Python 3.11 minimum supports the syntax used directly. |
+| 2.20 Future imports | N/A | Python 3.14.x supports the syntax used directly. |
 | 2.21 Annotated code | mypy + Ruff ANN | The public handler and test both declare return types. Check that the types describe the actual contract. |
 
 ## Style rules

@@ -3,14 +3,18 @@
 ## Run locally
 
 Install Node.js 20 LTS (20.19 or later) or Node.js 22.12 or later.
-Install Python 3.11 or later and uv.
+Install uv to manage Python and backend dependencies. The backend requires
+Python 3.14.x. The pin in `backend/.python-version` allows patch updates.
 
-Start FastAPI in one terminal.
+Set up the backend and start FastAPI in one terminal. Run the same setup
+when migrating an existing checkout from an older Python version.
 
 ```sh
 cd backend
+uv python install 3.14
 uv sync --locked
-uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uv run --locked python --version
+uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Start React in a second terminal.
