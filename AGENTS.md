@@ -18,8 +18,8 @@
 
 - Follow Google's Python conventions when editing `.py` files. Use four-space
   indentation, type annotations and Google-style docstrings. Review changes
-  against the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html)
-  using the [pinned audit](backend/python-style.md). The [Pylint plugin](scripts/pylint_plugins/README.md)
+  against the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).
+  The [Pylint plugin](scripts/pylint_plugins/README.md)
   flags direct imports of resolved nonmodule symbols. Review unresolved
   imports, alias choices and typing exemptions even when lint passes.
 - Strict mypy also checks tests. `disallow_any_explicit` rejects explicit

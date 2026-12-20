@@ -133,11 +133,11 @@ before use. The [health test](backend/tests/test_health.py) compares the
 entire payload with the expected dictionary.
 
 Ruff checks naming, annotations, imports, Google docstrings and 80-column
-formatting with four-space indentation. Pylint uses Google's configuration
+formatting with four-space indentation. Pylint uses [Google's configuration](backend/pylintrc)
 and a [portable plugin](scripts/pylint_plugins/README.md) that flags direct
 symbol imports such as `from math import sqrt`. Use `import math` and call
-`math.sqrt(4)`. See the [Google Python style audit](backend/python-style.md)
-for cases requiring review, including unresolved imports and aliases.
+`math.sqrt(4)`. Check unresolved imports, aliases and typing exemptions
+against [Google's import rules](https://google.github.io/styleguide/pyguide.html#22-imports).
 
 Review names for clarity, docstrings for accuracy and API responses for
 appropriate runtime validation. These require human judgment.
