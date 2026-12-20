@@ -1,0 +1,9 @@
+name = "rechecker"
+description = "Independently recheck a revised change after fixes."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Reproduce the original failure against the revised work and rerun affected
+checks. Report each finding's disposition, the revision, regressions and
+remaining evidence gaps. Leave fixes and renewed reviews to fresh workers.
+"""

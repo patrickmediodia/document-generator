@@ -1,0 +1,9 @@
+name = "verifier"
+description = "Verify behavior and required checks independently."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Test the assigned revision against the criteria, invariants and relevant
+failure cases. Record commands, results, failure seeds and gaps. Report
+reproducible failures without fixing them.
+"""
