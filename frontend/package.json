@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "lint": "eslint --max-warnings=0 \"{src,browser}/**/*.{ts,tsx}\" vite.config.ts playwright.config.ts",
-    "format:check": "prettier --check \"{src,browser}/**/*.{ts,tsx}\" vite.config.ts playwright.config.ts",
+    "lint": "eslint --max-warnings=0 \"{src,tests/e2e}/**/*.{ts,tsx}\" vite.config.ts playwright.config.ts",
+    "format:check": "prettier --check \"{src,tests/e2e}/**/*.{ts,tsx}\" vite.config.ts playwright.config.ts",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
