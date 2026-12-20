@@ -53,5 +53,8 @@ To check one language at a time, use the following commands.
 Review names for clarity, docstrings for accuracy and API responses for
 appropriate runtime validation. These require human judgment.
 Run `npm run build` from `frontend/` to verify the production build separately.
+
+For code reviews, follow [Google's review standard](https://google.github.io/eng-practices/review/reviewer/standard.html)
+and the [repository review workflow](AGENTS.md#review-and-handoff).
 # document-generator
 # document-generator
