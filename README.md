@@ -56,7 +56,7 @@ Replace calls to the former `./scripts/check.sh` with the first two commands.
 
 | Command | Coverage | When to run |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff lint and format checks, and strict mypy | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff lint and format checks, strict mypy and Pylint | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest | Before every handoff |
 | `./scripts/test-browser.sh` | Playwright Chromium through Vite and FastAPI | For changes affecting the browser, API integration or browser tests |
 
@@ -110,14 +110,27 @@ Playwright clears the output directory on the next run.
   checks. Follow the [Google TypeScript style
   guide](https://google.github.io/styleguide/tsguide.html). Use named exports
   for application code. Vite and Playwright use default exports for config.
-- In `backend/`, run `uv run --locked ruff check .` and
-  `uv run --locked ruff format --check .`. Run `uv run --locked mypy app tests`
-  for strict type checking of the FastAPI application and tests, then run
-  pytest as shown above.
-  Ruff checks naming, annotations, absolute imports, import order, Google
-  docstrings and 80-column formatting with four-space indentation.
-  Follow the [Google Python style
-  guide](https://google.github.io/styleguide/pyguide.html).
+- In `backend/`, run the following static checks before pytest.
+
+```sh
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy app tests
+uv run --locked pylint app tests
+```
+
+Strict mypy covers the FastAPI application and tests. We also enable
+`disallow_any_explicit` to reject explicit `Any` and `ignore-without-code`
+to reject bare `# type: ignore` comments. Library calls such as
+`response.json()` can still return an inferred `Any`. Start with
+`payload: object = response.json()` and validate the shape and values
+before use. The [health test](backend/tests/test_health.py) compares the
+entire payload with the expected dictionary.
+
+Ruff checks naming, annotations, imports, Google docstrings and 80-column
+formatting with four-space indentation. Pylint uses Google's configuration.
+Use the [Google Python style audit](backend/python-style.md) to check the
+rules requiring manual review, including which symbols may be imported directly.
 
 Review names for clarity, docstrings for accuracy and API responses for
 appropriate runtime validation. These require human judgment.
