@@ -80,8 +80,10 @@ the failing and passing results in the issue or explain any exception there.
 
 Before handoff, run the required checks from the repository root.
 
-- Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript and
-  Ruff lint and formatting checks.
+- Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
+  Ruff lint and formatting checks, and strict mypy checks of the FastAPI
+  application and tests. To run mypy alone, use `uv run --locked mypy app tests`
+  from `backend/`.
 - Run `./scripts/test-unit.sh` for Vitest and pytest.
 - For changes affecting the browser, API integration or browser tests, also
   run `./scripts/test-browser.sh`. See the [browser setup](README.md#browser-tests)

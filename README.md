@@ -56,7 +56,7 @@ Replace calls to the former `./scripts/check.sh` with the first two commands.
 
 | Command | Coverage | When to run |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript and Ruff lint and format checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff lint and format checks, and strict mypy | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest | Before every handoff |
 | `./scripts/test-browser.sh` | Playwright Chromium through Vite and FastAPI | For changes affecting the browser, API integration or browser tests |
 
@@ -111,7 +111,9 @@ Playwright clears the output directory on the next run.
   guide](https://google.github.io/styleguide/tsguide.html). Use named exports
   for application code. Vite and Playwright use default exports for config.
 - In `backend/`, run `uv run --locked ruff check .` and
-  `uv run --locked ruff format --check .`, then run pytest as shown above.
+  `uv run --locked ruff format --check .`. Run `uv run --locked mypy app tests`
+  for strict type checking of the FastAPI application and tests, then run
+  pytest as shown above.
   Ruff checks naming, annotations, absolute imports, import order, Google
   docstrings and 80-column formatting with four-space indentation.
   Follow the [Google Python style

@@ -10,9 +10,13 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=2,<3",
+    "mypy>=2.5,<3",
     "pytest>=9,<10",
     "ruff>=0.15,<1",
 ]
+
+[tool.mypy]
+strict = true
 
 [tool.ruff]
 line-length = 80
