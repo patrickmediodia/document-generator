@@ -2,7 +2,8 @@
 
 Refs #...
 
-<!-- Use Closes #... if merging should close the completed issue. -->
+<!-- Use Closes #... if merging should close the completed issue. Link this pull
+request from the issue. -->
 
 ## Changes
 
@@ -17,7 +18,7 @@ in the issue. Preserve behavior outside scope. -->
 
 ## Verification
 
-Revision:
+Revision (commit SHA):
 
 <!-- Self-review every AC and applicable INV. Use pass, fail or unverified.
 Cite the actual check and result or evidence link. Missing or stale evidence is
@@ -29,7 +30,8 @@ INV row if inapplicable. -->
 | AC-1 | | |
 | INV-1 | | |
 
-<!-- Record mandatory and other project check results as applicable. -->
+<!-- Record mandatory and other project check results as applicable. Link the
+verification outcomes recorded on the issue. -->
 
 ## Review
 
@@ -43,7 +45,8 @@ INV row if inapplicable. -->
 <!-- List each required review and link its report, including synthesis when
 required. Use pending for reviews not yet complete. Renew checks, reviews and
 approvals affected by edits. Retain the agreed minimum requirements and meet
-additional requirements if risk changes. -->
+additional requirements if risk changes. Keep native reviews and approvals on
+this pull request and link them from the issue with the review summaries. -->
 
 ## Findings, gaps and decisions
 

@@ -44,7 +44,44 @@ task, inputs, constraints and completion criteria. Use `templates/handoff.md`
 for replies or require status (Completed, Blocked or Needs decision), results,
 current evidence and outstanding items.
 
+### Documentation and work records
+
+Keep current project instructions, constraints and reusable guidance in the
+repository, including useful architecture decision records, migration guides,
+changelogs and explicitly requested deliverables. By default, keep task-specific
+audit reports, test snapshots and review summaries out of the working tree.
+
+Record research findings, decisions and rationale, audit results, verification
+outcomes and review summaries on the corresponding GitHub issue, including the
+reviewed commit SHA and links to supporting evidence where applicable. An issue
+comment is sufficient. Cross-link the issue and pull request. Keep native
+reviews and approvals on the pull request and link them from the issue. Without
+GitHub, use the existing work record. Existing human approval requirements
+apply to publication.
+
+Review changed documentation for stale snapshots and broken references. Before
+removing a historical report, verify that its evidence is accessible from the
+work record, preserve any guidance still needed and update affected links.
+Flag the proposed removal and keep it pending if the evidence is inaccessible.
+
 ### Plan
+
+Whether using the dispatch template or dispatching directly, explicitly instruct
+every planning sub-agent to search for relevant industry best practices and
+consult official documentation or other relevant resources before proposing a
+plan. Prefer primary sources, especially official documentation and
+specifications for the versions in use. Scale research depth to complexity, risk
+and uncertainty. A focused check of one authoritative source may suffice for
+routine changes.
+
+Require the planning handoff to identify sources consulted, explain how findings
+apply to the project and distinguish documented findings, local experimental
+evidence (if any) and recommendations. For material decisions, the handoff must
+compare reasonable alternatives and explain trade-offs, compatibility
+constraints and the rationale for the recommendation. If research is blocked or
+no relevant guidance is found, the handoff must report the gap and flag
+unsupported assumptions as unverified. Project rules, host restrictions and
+human approval requirements still apply.
 
 Before implementation, record a plan in the remote GitHub issue or, without
 GitHub, the existing work record. Use `.github/ISSUE_TEMPLATE/task.md` when

@@ -12,11 +12,12 @@ or records. -->
 
 ## Evidence
 
-- Revision:
+- Revision (commit SHA where applicable):
 - Results and links:
 
 <!-- Link applicable checks, results by AC/INV, review reports and decisions.
-Flag missing or stale evidence as unverified. -->
+Include research findings, rationale and audit results as applicable for the
+issue or existing work record. Flag missing or stale evidence as unverified. -->
 
 ## Outstanding
 
