@@ -78,11 +78,18 @@ Make the smallest change that passes the test, then refactor with tests green.
 Repeat for each behavior. Keep tests deterministic and independent. Record
 the failing and passing results in the issue or explain any exception there.
 
-Before handoff, run `./scripts/check.sh` from the repository root for ESLint,
-Prettier, strict TypeScript checks, Ruff lint and formatting checks, and both
-test suites. Rerun it after any relevant edits. Record the command, result and
-reviewed revision in the pull request or work record. Keep work pending if
-any check fails or has not run.
+Before handoff, run the required checks from the repository root.
+
+- Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript and
+  Ruff lint and formatting checks.
+- Run `./scripts/test-unit.sh` for Vitest and pytest.
+- For changes affecting the browser, API integration or browser tests, also
+  run `./scripts/test-browser.sh`. See the [browser setup](README.md#browser-tests)
+  and record the seed for any failure.
+
+Rerun affected checks after edits. Record commands, results and the reviewed
+revision in the pull request or work record. Keep work pending if any required
+check fails or has not run.
 
 Preserve behavior outside scope. Verify successful behavior and relevant failure
 cases and self-review every AC and applicable INV against current evidence.

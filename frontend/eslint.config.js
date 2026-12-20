@@ -4,7 +4,11 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    files: ['src/**/*.{ts,tsx}', 'vite.config.ts'],
+    files: [
+      '{src,browser}/**/*.{ts,tsx}',
+      'vite.config.ts',
+      'playwright.config.ts',
+    ],
     extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -22,8 +26,8 @@ export default defineConfig(
     },
   },
   {
-    // Vite loads its configuration through a default export.
-    files: ['src/**/*.{ts,tsx}'],
+    // Vite and Playwright load their configuration through default exports.
+    files: ['{src,browser}/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-exports': [
         'error',
