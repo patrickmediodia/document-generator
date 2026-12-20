@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Templates · Three layout studies</title>
+<style>
+  /* Standalone copy of frontend/src/styles.css for OpenDesign and file previews. */
+  :root {
+    color-scheme: light dark;
+    --radius: 0.625rem;
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --background: #fafafa;
+    --foreground: #171717;
+    --card: #ffffff;
+    --card-foreground: var(--foreground);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+    --primary: #262626;
+    --primary-foreground: #fafafa;
+    --secondary: #f5f5f5;
+    --secondary-foreground: var(--foreground);
+    --muted: var(--secondary);
+    --muted-foreground: #525252;
+    --accent: var(--secondary);
+    --accent-foreground: var(--foreground);
+    --destructive: #b91c1c;
+    --border: #e5e5e5;
+    --input: #d4d4d4;
+    --ring: #737373;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: #171717;
+      --foreground: #fafafa;
+      --card: #262626;
+      --primary: #f5f5f5;
+      --primary-foreground: #171717;
+      --secondary: #404040;
+      --muted-foreground: #d4d4d4;
+      --destructive: #f87171;
+      --border: #404040;
+      --input: #525252;
+      --ring: #a3a3a3;
+    }
+  }
+
+  /* Adapted from OpenDesign design-systems/shadcn/components.html.
+     The app's primary pair replaces the kit's accent pair on actions. */
+  :root {
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-base: 16px;
+    --tracking-display: -0.02em;
+    --elev-raised: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
+    --gutter: var(--space-6);
+  }
+
+  * {box-sizing: border-box}
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font: var(--text-sm)/1.5 system-ui, sans-serif;
+  }
+  body > span {position: absolute; top: 0}
+  .defs {position: absolute; width: 0; height: 0}
+  .icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .review, main {width: min(1104px, 100% - 2 * var(--gutter)); margin: auto}
+  .review, header, .tools, nav, .name, .caption, .summary, .choice, .search {
+    display: flex; align-items: center; gap: var(--space-3);
+  }
+  .review, .tools, .caption, .summary {justify-content: space-between; flex-wrap: wrap}
+  .review {padding: var(--gutter) 0}
+  .eyebrow {
+    font: 500 var(--text-xs)/1 ui-monospace, monospace;
+    color: var(--muted-foreground);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  nav {background: var(--muted); padding: var(--space-1); border-radius: var(--radius-lg); gap: var(--space-1)}
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+    height: 36px;
+    border-radius: var(--radius-md);
+    font: 500 var(--text-sm)/1.43 system-ui, sans-serif;
+    letter-spacing: normal;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  a {color: var(--muted-foreground)}
+  a:hover {color: var(--accent-foreground)}
+  a:focus-visible {outline: 2px solid var(--ring); outline-offset: 2px}
+  a b {font-weight: 600}
+  body:not(:has(#b:target,#c:target)) a[href="#a"],
+  #b:target ~ .review a[href="#b"], #c:target ~ .review a[href="#c"] {
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--elev-raised);
+  }
+  .gallery, .split, :is(#b,#c):target ~ * .library {display: none}
+  #b:target ~ main .gallery, #c:target ~ main .split {display: grid}
+  #b:target ~ footer .gallery, #c:target ~ footer .split {display: block}
+
+  .card {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--elev-raised);
+  }
+  header {
+    padding: var(--space-4) var(--gutter);
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    letter-spacing: var(--tracking-display);
+    font-size: var(--text-base);
+  }
+  header .icon {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-radius: var(--radius-md);
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+  }
+  header small {margin-left: auto; font-weight: 500}
+  .page {padding: 32px var(--gutter) var(--gutter)}
+  .tools {margin-bottom: var(--space-6)}
+  h1 {margin: 0; font-size: 30px; font-weight: 600; letter-spacing: var(--tracking-display); line-height: 1.2}
+  p {margin: var(--space-1) 0 0; color: var(--muted-foreground)}
+  .search {
+    gap: var(--space-2);
+    background: var(--card);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    color: var(--muted-foreground);
+    width: min(264px, 100%);
+    height: 36px;
+    font-size: var(--text-base);
+  }
+  .frame {overflow: hidden}
+  table {border-collapse: collapse; width: 100%; text-align: left; font-variant-numeric: tabular-nums}
+  td, th {padding: var(--space-4) var(--gutter); border-bottom: 1px solid var(--border)}
+  th {background: var(--muted); font-weight: 500; color: var(--muted-foreground); padding-block: var(--space-3)}
+  tr:last-child td {border: 0}
+  td:last-child {text-align: right}
+  .name, .choice {font-weight: 500}
+  .caption, .summary strong {font-weight: 600}
+  .file {width: 20px; height: 20px; color: var(--muted-foreground)}
+  .btn-primary {color: var(--primary-foreground); background: var(--primary)}
+  .gallery, .split {gap: var(--space-6); grid-template-columns: repeat(3,minmax(0,1fr))}
+  .gallery .frame {display: flex; flex-direction: column}
+  .stage {
+    background: var(--muted);
+    padding: 32px 16%;
+    display: grid;
+    place-items: center;
+  }
+  .paper {
+    width: 100%;
+    aspect-ratio: 320 / 416;
+    background: white;
+    box-shadow: 0 2px 3px rgb(0 0 0 / 10%), 0 8px 16px rgb(0 0 0 / 8%);
+  }
+  .caption {padding: var(--space-4); flex: 1; border-top: 1px solid var(--border)}
+  small {display: block; font-size: var(--text-xs); letter-spacing: normal; color: var(--muted-foreground); font-weight: 400}
+  .split {grid-template-columns: minmax(220px, 1fr) 2fr; align-items: start}
+  .choice {padding: var(--space-4); border-radius: var(--radius-lg)}
+  .choice:first-child {background: var(--accent); color: var(--accent-foreground)}
+  .check {margin-left: auto}
+  .summary {padding: var(--space-4) var(--gutter)}
+  .split .stage {padding: var(--space-6); border-top: 1px solid var(--border)}
+  .split .paper {max-width: 360px}
+  footer {padding: var(--space-6) var(--gutter) 40px; text-align: center; color: var(--muted-foreground)}
+  footer strong {color: var(--foreground)}
+
+  @media(max-width: 960px) {
+    .gallery {gap: var(--space-4)}
+    .caption {flex-direction: column; align-items: stretch}
+  }
+  @media(max-width: 760px) {
+    :root {--gutter: var(--space-4)}
+    .review {justify-content: center}
+    .gallery, .split {grid-template-columns: 1fr}
+    .gallery .paper {max-width: 220px}
+    .gallery .stage {padding: var(--space-6) 16%}
+    .caption {flex-direction: row; align-items: center}
+    .page {padding-top: var(--space-6)}
+    h1 {font-size: 24px}
+    .tools, .split {gap: var(--space-4)}
+    .choice {padding: var(--space-2)}
+  }
+  @media(max-width: 620px) {
+    nav {width: 100%; justify-content: space-between}
+    .btn {padding: 0 var(--space-2); font-size: var(--text-xs); gap: var(--space-1)}
+    header {display: grid; grid-template-columns: auto 1fr; font-size: var(--text-sm); gap: 0 var(--space-2)}
+    header .icon {grid-row: span 2}
+    header small {margin: 0}
+    .search {width: 100%}
+    .library .file {display: none}
+    table, tbody {display: block}
+    thead {display: none}
+    tr {display: grid; grid-template-columns: auto 1fr auto; gap: 0 var(--space-2); padding: var(--space-3); align-items: center}
+    tr + tr {border-top: 1px solid var(--border)}
+    td {padding: 0; border: 0; font-size: var(--text-xs); color: var(--muted-foreground)}
+    td:first-child {grid-column: span 2; color: var(--foreground); font-size: var(--text-sm)}
+    td:nth-child(2)::after {content: ' fields'}
+    td:nth-child(3)::after {content: ' page'}
+    tr:last-child td:nth-child(3)::after {content: ' pages'}
+    td:last-child {grid-column: 3; grid-row: 1/3}
+    .split .stage {padding: var(--space-3)}
+  }
+</style>
+</head>
+<body>
+<span id="a"></span><span id="b"></span><span id="c"></span>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <!-- Lucide v1.16.0 (files, file-text, search, check)
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The check and search icons derive from Feather.
+
+The MIT License (MIT)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  -->
+  <symbol id="files" viewBox="0 0 24 24">
+    <path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/>
+    <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/>
+    <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/>
+  </symbol>
+  <symbol id="file-text" viewBox="0 0 24 24">
+    <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/>
+    <path d="M14 2v5a1 1 0 0 0 1 1h5"/>
+    <path d="M10 9H8"/>
+    <path d="M16 13H8"/>
+    <path d="M16 17H8"/>
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <path d="m21 21-4.34-4.34"/>
+    <circle cx="11" cy="11" r="8"/>
+  </symbol>
+  <symbol id="check" viewBox="0 0 24 24">
+    <path d="M20 6 9 17l-5-5"/>
+  </symbol>
+  <symbol id="bill" viewBox="0 0 320 416" font-family="Arial,sans-serif" fill="#192742">
+    <path fill="#2457bd" d="M0 0h320v8H0zM25 47l12-22 12 22zm17-22h7l12 22h-7z"/>
+    <text x="68" y="43" font-size="14" font-weight="bold">Studio Alba</text>
+    <text x="294" y="42" text-anchor="end" font-size="11">INV-024</text>
+    <text x="25" y="114" font-size="42" letter-spacing="-2" font-weight="bold">Invoice</text>
+    <g font-size="10" fill="#475779">
+      <text x="26" y="146">BILLED TO</text><text x="294" y="146" text-anchor="end">ISSUED</text>
+    </g>
+    <g font-size="12">
+      <text x="26" y="165">Cedar Works</text><text x="294" y="165" text-anchor="end">14 April 2026</text>
+      <path fill="#e4ecfa" d="M25 192h270v25H25z"/>
+      <text x="33" y="209" font-weight="bold">Service</text><text x="287" y="209" text-anchor="end" font-weight="bold">Amount</text>
+      <text x="33" y="239">Design</text><text x="287" y="239" text-anchor="end">$1,200</text>
+      <text x="33" y="272">Research</text><text x="287" y="272" text-anchor="end">$300</text>
+      <path stroke="#cbd3de" d="M25 251h270M25 285h270"/>
+    </g>
+    <g font-weight="bold" fill="#2457bd">
+      <text x="33" y="318" font-size="14">Total (USD)</text><text x="287" y="318" text-anchor="end" font-size="20">$1,500</text>
+    </g>
+    <path stroke="#2457bd" d="M25 370h270"/>
+    <text x="25" y="391" font-size="11">Thank you for your business.</text>
+  </symbol>
+  <symbol id="estimate" viewBox="0 0 320 416" font-family="Georgia,serif" fill="#452816">
+    <path fill="#fbf3e9" d="M0 0h320v156H0z"/>
+    <circle cx="279" cy="41" r="19" fill="#bd4d20"/>
+    <path fill="none" stroke="#fff" stroke-width="2" d="M267 46l8-13 8 13m-4-13 9 13"/>
+    <text x="23" y="44" font-size="18" font-style="italic">Studio Alba</text>
+    <text x="23" y="115" font-size="46" letter-spacing="-2">Quotation</text>
+    <g font-family="Arial,sans-serif" font-size="12">
+      <text x="25" y="137">Prepared for Cedar Works</text>
+      <text x="25" y="195" font-weight="bold">01   Research</text>
+      <text x="295" y="195" text-anchor="end">$300</text>
+      <text x="25" y="219" fill="#74523b">Discovery workshop and interviews</text>
+      <text x="25" y="263" font-weight="bold">02   Design</text>
+      <text x="295" y="263" text-anchor="end">$1,200</text>
+      <text x="25" y="287" fill="#74523b">Visual concepts and final artwork</text>
+      <path stroke="#d7b798" d="M25 236h270M25 310h270"/>
+      <text x="25" y="348">Estimate (USD)</text>
+      <text x="25" y="390">Valid for 30 days</text>
+    </g>
+    <text x="295" y="350" font-size="30" text-anchor="end" fill="#a34213">$1,500</text>
+  </symbol>
+  <symbol id="agreement" viewBox="0 0 320 416" font-family="Georgia,serif" fill="#174633">
+    <path fill="none" stroke="#34624f" d="M12 12h296v392H12zM26 62h268M26 368h268"/>
+    <text x="160" y="44" font-size="13" text-anchor="middle" letter-spacing="3">STUDIO ALBA</text>
+    <text x="160" y="111" font-size="38" text-anchor="middle">Contract</text>
+    <text x="160" y="138" font-size="14" font-style="italic" text-anchor="middle">Agreement for design services</text>
+    <g font-size="14" font-weight="bold">
+      <text x="33" y="188">1. Parties</text>
+      <text x="33" y="251">2. Scope of work</text>
+      <text x="33" y="314">3. Payment</text>
+    </g>
+    <g font-size="12">
+      <text x="33" y="208">Studio Alba and Cedar Works enter into this</text>
+      <text x="33" y="224">agreement on 14 April 2026.</text>
+      <text x="33" y="271">Studio Alba will deliver design concepts and</text>
+      <text x="33" y="287">final artwork following a research workshop.</text>
+      <text x="33" y="334">The fee for this project is $1,500 USD, due</text>
+      <text x="33" y="350">on receipt of the final artwork.</text>
+      <text x="160" y="390" text-anchor="middle">1 / 2</text>
+    </g>
+  </symbol>
+</svg>
+<div class="review">
+  <span class="eyebrow">Templates / Layout review</span>
+  <nav aria-label="Compare layouts">
+    <a class="btn" href="#a"><b>A</b> Library</a>
+    <a class="btn" href="#b"><b>B</b> Gallery</a>
+    <a class="btn" href="#c"><b>C</b> Split view</a>
+  </nav>
+</div>
+<main class="card">
+  <header>
+    <svg class="icon" aria-hidden="true"><use href="#files"/></svg>
+    Documents Generator
+    <small>Studio Alba</small>
+  </header>
+  <div class="page">
+    <div class="tools">
+      <div>
+        <h1>Templates</h1>
+        <p>Choose a template to start a document.</p>
+      </div>
+      <div class="search">
+        <svg class="icon" aria-hidden="true"><use href="#search"/></svg>
+        Search templates
+      </div>
+    </div>
+    <div class="library frame card">
+      <table aria-label="Template library">
+        <thead><tr><th>Template</th><th>Fields</th><th>Pages</th><th> </th></tr></thead>
+        <tbody>
+          <tr>
+            <td><div class="name"><svg class="icon file" aria-hidden="true"><use href="#file-text"/></svg>Invoice</div></td>
+            <td>6</td><td>1</td><td><span class="btn btn-primary action">Use template</span></td>
+          </tr>
+          <tr>
+            <td><div class="name"><svg class="icon file" aria-hidden="true"><use href="#file-text"/></svg>Quotation</div></td>
+            <td>5</td><td>1</td><td><span class="btn btn-primary action">Use template</span></td>
+          </tr>
+          <tr>
+            <td><div class="name"><svg class="icon file" aria-hidden="true"><use href="#file-text"/></svg>Contract</div></td>
+            <td>8</td><td>2</td><td><span class="btn btn-primary action">Use template</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="gallery">
+      <div class="frame card">
+        <div class="stage"><svg class="paper" role="img" aria-label="Studio Alba invoice for $1,500"><use href="#bill"/></svg></div>
+        <div class="caption"><div>Invoice<small>6 fields · 1 page</small></div><span class="btn btn-primary action">Use template</span></div>
+      </div>
+      <div class="frame card">
+        <div class="stage"><svg class="paper" role="img" aria-label="Studio Alba quotation for $1,500"><use href="#estimate"/></svg></div>
+        <div class="caption"><div>Quotation<small>5 fields · 1 page</small></div><span class="btn btn-primary action">Use template</span></div>
+      </div>
+      <div class="frame card">
+        <div class="stage"><svg class="paper" role="img" aria-label="First page of a Studio Alba design contract"><use href="#agreement"/></svg></div>
+        <div class="caption"><div>Contract<small>8 fields · 2 pages</small></div><span class="btn btn-primary action">Use template</span></div>
+      </div>
+    </div>
+    <div class="split">
+      <div>
+        <div class="choice"><svg class="icon file" aria-hidden="true"><use href="#file-text"/></svg><div>Invoice<small>6 fields · 1 page</small></div><svg class="icon check" role="img" aria-label="Selected"><use href="#check"/></svg></div>
+        <div class="choice"><svg class="icon file" aria-hidden="true"><use href="#file-text"/></svg><div>Quotation<small>5 fields · 1 page</small></div></div>
+        <div class="choice"><svg class="icon file" aria-hidden="true"><use href="#file-text"/></svg><div>Contract<small>8 fields · 2 pages</small></div></div>
+      </div>
+      <div class="frame card">
+        <div class="summary"><strong>Invoice preview</strong><span class="btn btn-primary action">Use template</span></div>
+        <div class="stage"><svg class="paper" role="img" aria-label="Invoice INV-024 from Studio Alba to Cedar Works for design and research totaling $1,500 USD"><use href="#bill"/></svg></div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="library"><strong>A · Library</strong> — Scan names and compare field counts in a compact list.</div>
+  <div class="gallery"><strong>B · Gallery</strong> — Recognize a document by its appearance.</div>
+  <div class="split"><strong>C · Split view</strong> — Inspect a full page while keeping the other choices in sight.</div>
+  <p>Static study with sample data. Only the layout links are interactive.</p>
+</footer>
+</body>
+</html>
