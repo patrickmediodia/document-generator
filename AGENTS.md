@@ -60,6 +60,12 @@ when scope or authority is unclear or materially changes.
 
 ### Implement
 
+Before handoff, run `./check.sh` from the repository root for ESLint, Prettier,
+strict TypeScript checks and Ruff lint and formatting checks. Rerun it after
+any edits that affect these checks. Record the command, result and reviewed
+revision in the pull request or work record. Keep work pending if any check
+fails or has not run.
+
 Preserve behavior outside scope. Verify successful behavior and relevant failure
 cases and self-review every AC and applicable INV against current evidence.
 Return to planning for material scope or risk changes. Link the plan and record

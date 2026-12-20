@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")"
+npm --prefix frontend run check
+cd backend
+uv run --locked ruff check .
+uv run --locked ruff format --check .

@@ -1,0 +1,1 @@
+"""Documents Generator API package."""
