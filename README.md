@@ -30,6 +30,14 @@ Get approval and publish plan changes before proceeding. Name branches
 `<issue-id>-<issue-slug>`, for example `12-document-cli-help`. Follow the
 [review workflow](AGENTS.md#review-and-handoff) before merging.
 
+The PR template defaults to `Closes #...`. Repeat the keyword for each completed
+issue when merging into the default branch, for example `Closes #12, Closes #34`.
+Use `Refs #56` for partial or related work, and use only `Refs` when no issue
+should close. Follow the [issue-closure checks](AGENTS.md#review-and-handoff)
+before and after merge. Confirm the base and GitHub's recognized closing issues
+before merge, then verify and record the intended issue closures before
+reporting completion.
+
 ## Check the code
 
 Run these scripts from the repository root. Repeat `npm ci` in `frontend/`

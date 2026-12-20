@@ -1,9 +1,10 @@
 ## Issue
 
-Refs #...
+Closes #...
 
-<!-- Use Closes #... if merging should close the completed issue. Link this pull
-request from the issue. -->
+<!-- Repeat Closes for each completed issue (Closes #..., Closes #...). Use
+Refs #... for partial or related work. Link this pull request from the issue.
+Follow the issue-closure checks in AGENTS.md before and after merge. -->
 
 ## Changes
 
