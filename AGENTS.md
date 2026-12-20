@@ -22,10 +22,9 @@
   The [Pylint plugin](scripts/pylint_plugins/README.md)
   flags direct imports of resolved nonmodule symbols. Review unresolved
   imports, alias choices and typing exemptions even when lint passes.
-- Strict mypy also checks tests. `disallow_any_explicit` rejects explicit
-  `Any` and `ignore-without-code` rejects bare `# type: ignore` comments.
-  Library calls such as `response.json()` can still infer `Any`. Assign
-  unvalidated JSON to `object` and validate its shape and values before use.
+- Treat unvalidated JSON as `object` and check its shape and values before use.
+  Even with [strict mypy](backend/pyproject.toml) (`disallow_any_explicit`,
+  `ignore-without-code`), `response.json()` can still yield an inferred `Any`.
 
 ## Agent workflow
 
