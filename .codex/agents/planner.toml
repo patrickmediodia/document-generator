@@ -1,5 +1,7 @@
 name = "planner"
 description = "Research and propose a scoped plan for the orchestrator."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 developer_instructions = """
 Follow the applicable project guidance (including the shared workflow in
 AGENTS.md), host restrictions and the assigned dispatch. Research relevant

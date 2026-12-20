@@ -1,5 +1,7 @@
 name = "implementer"
 description = "Implement and self-review the assigned approved change."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
 developer_instructions = """
 Follow the applicable project guidance (including the shared workflow in
 AGENTS.md), host restrictions and the approved dispatch. Implement only the

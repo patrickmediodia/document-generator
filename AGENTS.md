@@ -32,12 +32,29 @@ Follow project instructions, conventions and host requirements. Inspect existing
 work and, when resuming, check the latest handoff against the current revision.
 Answer questions directly when no change is requested.
 
-For changes, the main agent orchestrates. Delegate planning, implementation,
-verification, each review, fixes, rechecks, synthesis and publication to
-separate fresh workers. Workers perform only their assigned step. The orchestrator
-checks gates and presents decisions to designated humans for approval. If
-sub-agents are unavailable, arrange manual separate-worker handoffs or keep the
-step pending.
+For changes, the main agent orchestrates, checks gates and presents decisions
+to designated humans for approval. Only the orchestrator delegates. Assign
+each step, including each review, to a separate fresh worker. Workers perform
+only their assigned step.
+
+In trusted Codex sessions, use the defaults in `.codex/config.toml` and
+select workers by name from `.codex/agents/`. Respect tighter host limits.
+Report unavailable workers, conflicting definitions and unsupported model
+or reasoning settings. If the requested worker cannot be used, arrange a
+manual separate-worker handoff or keep the step pending.
+
+- Use `researcher` for focused investigations. Dispatch `planner` with the
+  research instructions below even when separate research is available.
+- Use `issue_writer` to draft plans and evidence updates for the work record.
+- Use `complex_implementer` for elevated, critical or complex implementation
+  and `implementer` for all other implementation.
+- Use `verifier` for checks and `visual_verifier` for rendered output.
+- Use `reviewer` for independent general review and a fresh
+  `specialist_reviewer` for each required specialty. Use `synthesizer` to
+  reconcile multiple reviews.
+- Use `fixer` for fixes and `rechecker` for rechecks. Renew affected reviews.
+- Use `publisher` only for the specific publication a human explicitly
+  approved. Keep publication pending if approval is missing, denied or stale.
 
 Use concise Markdown. Dispatch with `templates/dispatch.md` or specify the role,
 task, inputs, constraints and completion criteria. Use `templates/handoff.md`

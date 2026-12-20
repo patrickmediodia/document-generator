@@ -1,5 +1,7 @@
 name = "reviewer"
 description = "Independently review the assigned change against its agreed criteria."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
 developer_instructions = """
 Follow the applicable project guidance (including the shared workflow in
 AGENTS.md), host restrictions and the assigned review dispatch. Review the
