@@ -198,3 +198,17 @@ are resolved. Report the blocker and resolution.
 Obtain explicit human approval before irreversible actions or publication.
 Merge through the established process after required checks and reviews pass
 and a human explicitly approves the current reviewed revision.
+
+For GitHub pull requests, before merge compare the PR base with the repository's
+current default branch. Check GitHub's recognized closing issues against the
+intended set, including an empty set when the PR only references issues. Inspect
+GitHub's closing-issue links, for example with
+`gh pr view <pr> --json baseRefName,closingIssuesReferences`. Matching keywords
+in the PR body alone is insufficient. If required evidence is unavailable,
+closures are missing or unexpected, or closures are intended on a non-default
+base, report the problem. Keep merge pending until it is resolved and the checks
+pass on recheck.
+
+After merge, confirm each intended issue is closed on GitHub and record the
+outcome in the work record before reporting completion. Report any open or
+unverifiable issue and keep completion pending.
