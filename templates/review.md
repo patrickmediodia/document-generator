@@ -6,9 +6,14 @@
 - Risk and rationale (including changes):
 - Verdict: approved / changes requested / blocked / pending
 
-<!-- Assess the actual diff independently. Check correctness, relevant edge
-cases and failures, compatibility and regressions, simplicity, coverage and
-results of tests, and security or operational impact where relevant. Apply the
+<!-- Apply Google's review standard as described in AGENTS.md. Assess the
+purpose and design, then independently read the full diff in context. Check
+correctness, edge cases, compatibility, regressions and avoidable complexity.
+Would the tests catch relevant failures? Check results, naming, comments,
+style, documentation and any security or operational impact. -->
+
+<!-- Favor approval when the change improves overall code health and meets
+the review requirements. Accept equally sound design choices. Apply the
 agreed risk requirements and any additional requirements for the final risk.
 Each reviewer gives a verdict on the assigned assessment. Use pending, blocked
 or changes requested while its required evidence or blocking findings remain
@@ -27,9 +32,10 @@ and their results. -->
 
 ## Findings
 
-<!-- Blocking findings are defects, unmet requirements or required evidence gaps
-that prevent approval. Resolve them before approval. Advisory findings can be
-deferred within the agreed requirements. Record their disposition. -->
+<!-- Address the code respectfully. Explain each finding's impact and suggest
+a remedy. Defects such as regressions, unmet requirements and gaps in required
+evidence block approval. Personal preferences and nits are advisory and may
+be deferred. Record dispositions and the evidence behind disputed decisions. -->
 
 | Severity (blocking / advisory) | Location and evidence | Impact | Proposed remedy | Disposition |
 | --- | --- | --- | --- | --- |

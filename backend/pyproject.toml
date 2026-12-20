@@ -1,0 +1,38 @@
+[project]
+name = "documents-generator-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.15,<1"]
+
+[tool.ruff]
+line-length = 80
+indent-width = 4
+
+[tool.ruff.lint]
+extend-select = [
+    "ANN",     # Function annotations
+    "B006",    # Mutable argument defaults
+    "BLE001",  # Catching overly broad exceptions
+    "D",       # Docstrings
+    "E501",    # Line length
+    "I",       # Import order
+    "N",       # Naming
+    "TID252",  # Absolute imports
+]
+
+[tool.ruff.lint.isort]
+force-single-line = true
+force-sort-within-sections = true
+single-line-exclusions = ["typing", "typing_extensions", "collections.abc"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"

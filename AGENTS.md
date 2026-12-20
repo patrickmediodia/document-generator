@@ -60,6 +60,12 @@ when scope or authority is unclear or materially changes.
 
 ### Implement
 
+Before handoff, run `./scripts/check.sh` from the repository root for ESLint,
+Prettier, strict TypeScript checks and Ruff lint and formatting checks. Rerun
+it after any edits that affect these checks. Record the command, result and
+reviewed revision in the pull request or work record. Keep work pending if
+any check fails or has not run.
+
 Preserve behavior outside scope. Verify successful behavior and relevant failure
 cases and self-review every AC and applicable INV against current evidence.
 Return to planning for material scope or risk changes. Link the plan and record
@@ -68,6 +74,23 @@ request or existing work record using `.github/pull_request_template.md` when
 available. Record material decisions in the plan.
 
 ### Review and handoff
+
+Apply [Google's code review standard](https://google.github.io/eng-practices/review/reviewer/standard.html).
+Favor approval when the change improves overall code health and meets the
+review requirements. Personal preferences and optional polish never block
+approval. Accept the author's choice among equally sound designs.
+
+1. Start with the purpose and design. [Read the full diff in context](https://google.github.io/eng-practices/review/reviewer/navigate.html),
+   including how the changed code interacts with its callers.
+2. [Check behavior and maintainability](https://google.github.io/eng-practices/review/reviewer/looking-for.html).
+   Look for regressions, unnecessary complexity and speculative abstractions.
+   Check whether tests would catch the relevant failures. Assess naming,
+   comments, style and documentation for clarity and accuracy.
+3. [Give respectful feedback](https://google.github.io/eng-practices/review/reviewer/comments.html)
+   about the code. Explain the impact and suggest a remedy. Mark minor
+   suggestions as advisory nits. Resolve disagreements using evidence,
+   project conventions and engineering principles. Record the decision
+   and rationale in the issue or pull request.
 
 Give reviewers the agreed criteria, actual diff, revision and evidence. Use
 `templates/review.md` or report the reviewed revision, verdict, current
