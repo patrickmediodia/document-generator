@@ -1,0 +1,26 @@
+# Handoff
+
+Status: Completed / Blocked / Needs decision
+
+<!-- Status describes the assigned step. Use Completed only when its completion
+criteria are met. Record review verdicts and human approvals separately. -->
+
+## Summary
+
+<!-- Describe work performed, changes and deviations. Link material decisions
+or records. -->
+
+## Evidence
+
+- Revision:
+- Results and links:
+
+<!-- Link applicable checks, results by AC/INV, review reports and decisions.
+Flag missing or stale evidence as unverified. -->
+
+## Outstanding
+
+- Outstanding work, blocker or decision needed:
+
+<!-- Report pending evidence, checks, reviews and unresolved findings as
+applicable, with the required next step. Omit inapplicable details. -->
