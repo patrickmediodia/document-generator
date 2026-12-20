@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 
-cd "$(dirname "$0")"
+unset CDPATH
+cd "$(dirname "$0")/.."
 npm --prefix frontend run check
 cd backend
 uv run --locked ruff check .

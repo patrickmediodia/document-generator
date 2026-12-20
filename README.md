@@ -28,12 +28,13 @@ for `/api/health`, which Vite proxies to FastAPI on port 8000. Open
 ## Check the code
 
 From the repository root, install the locked dependencies on first use
-and after either lockfile changes. Run `./check.sh` before submitting changes.
+and after either lockfile changes. Run `./scripts/check.sh` before submitting
+changes.
 
 ```sh
 npm ci --prefix frontend
 uv sync --locked --directory backend
-./check.sh
+./scripts/check.sh
 ```
 
 The script leaves source files unchanged and exits on the first failed check.
