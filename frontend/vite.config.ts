@@ -5,7 +5,10 @@ import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
 
 const apiProxy = {
-  '/api': 'http://127.0.0.1:8000',
+  '/api':
+    process.env.DOCGEN_BROWSER_TEST === '1'
+      ? 'http://127.0.0.1:18000'
+      : 'http://127.0.0.1:8000',
 };
 
 // Vite loads its configuration from the default export.

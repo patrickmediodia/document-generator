@@ -1,0 +1,27 @@
+import {defineConfig} from '@playwright/test';
+
+export default defineConfig({
+  testDir: './browser',
+  workers: 1,
+  use: {
+    baseURL: 'http://127.0.0.1:15173',
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+    video: 'retain-on-failure',
+  },
+  webServer: [
+    {
+      cwd: '../backend',
+      command:
+        'uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18000',
+      port: 18000,
+      timeout: 30_000,
+    },
+    {
+      command: 'npm run dev -- --host 127.0.0.1 --port 15173',
+      env: {DOCGEN_BROWSER_TEST: '1'},
+      port: 15173,
+      timeout: 30_000,
+    },
+  ],
+});

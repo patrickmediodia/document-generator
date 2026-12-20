@@ -44,34 +44,68 @@ a lowercase kebab-case slug and no provider prefix. For example, use
 ## Check the code
 
 From the repository root, install the locked dependencies on first use
-and after either lockfile changes. Run `./scripts/check.sh` before submitting
-changes.
+and after either lockfile changes.
 
 ```sh
 npm ci --prefix frontend
 uv sync --locked --directory backend
-./scripts/check.sh
 ```
 
-The script runs static checks and both test suites. It leaves source files
-unchanged and exits on the first failed check.
+Each script runs independently and exits with a nonzero status on failure.
+Replace calls to the former `./scripts/check.sh` with the first two commands.
 
-### Run tests only
+| Command | Coverage | When to run |
+| --- | --- | --- |
+| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript and Ruff lint and format checks | Before every handoff |
+| `./scripts/test-unit.sh` | Vitest and pytest | Before every handoff |
+| `./scripts/test-browser.sh` | Playwright Chromium through Vite and FastAPI | For changes affecting the browser, API integration or browser tests |
 
-Each command runs once and exits. The suites run without a live server
-and leave the Vite proxy untested.
+Static and unit checks require no browsers or running servers.
+
+### Browser tests
+
+Install Chromium and the video recorder on first use and after Playwright
+upgrades. Run these commands from the repository root.
+
+```sh
+(cd frontend && npx playwright install chromium --only-shell)
+./scripts/test-browser.sh
+```
+
+Playwright starts FastAPI on `127.0.0.1:18000` and Vite on `127.0.0.1:15173`
+and stops them on exit. Keep both ports free. If either is occupied, the
+command fails without reusing the existing server.
+
+The smoke tests load the page at desktop and mobile viewport sizes, check
+the real health response through Vite and verify the connected message.
+Three seeded cases vary viewport dimensions and simulate a network failure,
+a server error and an invalid response. Each checks the unavailable message,
+removes the simulation and reloads against FastAPI to verify recovery.
+
+The default seed is `42`. Replay a failure with the seed in the test title
+or choose a different seed to exercise other cases.
+
+```sh
+BROWSER_SEED=42 ./scripts/test-browser.sh
+```
+
+Failed browser assertions retain a PNG screenshot, WebM video and `trace.zip`
+under `frontend/test-results/`. Open the screenshot and video locally. From
+`frontend/`, run `npx playwright show-trace test-results/<case>/trace.zip`
+with the reported trace path. Copy evidence you need before rerunning because
+Playwright clears the output directory on the next run.
+
+### Check one stack
 
 | Directory | Command | Coverage |
 | --- | --- | --- |
 | `frontend/` | `npm test` | Vitest and React Testing Library simulate HTTP requests and check the pending, connected and unavailable states. |
 | `backend/` | `uv run --locked python -m pytest` | FastAPI's TestClient checks the status code and JSON for `GET /api/health` in process. |
 
-### Check one stack
-
-- In `frontend/`, `npm run check` runs ESLint, Prettier, strict TypeScript
-  checks and Vitest. Follow the [Google TypeScript style
+- In `frontend/`, `npm run check` runs ESLint, Prettier and strict TypeScript
+  checks. Follow the [Google TypeScript style
   guide](https://google.github.io/styleguide/tsguide.html). Use named exports
-  for application code. Vite uses a default export for its config.
+  for application code. Vite and Playwright use default exports for config.
 - In `backend/`, run `uv run --locked ruff check .` and
   `uv run --locked ruff format --check .`, then run pytest as shown above.
   Ruff checks naming, annotations, absolute imports, import order, Google
