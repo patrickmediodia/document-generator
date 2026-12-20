@@ -1,25 +1,5 @@
 # Repository guidelines
 
-## GitHub workflow
-
-Use the GitHub CLI (`gh`) for GitHub operations. Every change to `main` must have
-a GitHub issue and go through a linked pull request. Keep commits on the issue
-branch and merge through the pull request on GitHub.
-
-1. Open a GitHub issue before starting implementation. Give it a title that
-   describes the outcome and include these sections.
-   - **User stories**. State who needs the change, what they want to do, and why.
-     Use the form `As a [role], I want [goal] so that [benefit]`. Keep each story
-     at the level of the user's goal. [Atlassian user stories](https://www.atlassian.com/agile/project-management/user-stories)
-   - **Acceptance criteria**. Use a checklist of observable, testable outcomes
-     that show each story is satisfied. Include relevant failure cases.
-     [Atlassian acceptance criteria](https://www.atlassian.com/work-management/project-management/acceptance-criteria)
-2. Create a branch from `main` for the issue. Keep the changes
-   within the issue's scope and verify them against its acceptance criteria.
-3. Open a GitHub pull request against `main`. Include `Closes #123` with the
-   actual issue number, summarize the changes, and record the checks run and any
-   criteria still unverified.
-
 ## Coding conventions
 
 ### Frontend

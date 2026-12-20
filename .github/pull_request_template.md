@@ -1,8 +1,8 @@
 ## Issue
 
-Closes #...
+Refs #...
 
-<!-- Replace ... with the issue number. Use Refs for additional related issues. -->
+<!-- Use Closes #... if merging should close the completed issue. -->
 
 ## Changes
 
