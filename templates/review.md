@@ -1,7 +1,7 @@
 # Review
 
 - Reviewer / role:
-- Reviewed revision:
+- Reviewed revision (commit SHA where applicable):
 - Inputs (requirements, diff, verification evidence):
 - Risk and rationale (including changes):
 - Verdict: approved / changes requested / blocked / pending
@@ -23,7 +23,10 @@ unresolved. Human approval remains a separate decision. -->
 
 <!-- Cover every AC and applicable INV by ID. Cite current evidence and its
 result. Missing or stale evidence is unverified. Record other required checks
-and their results. -->
+and their results. For documentation changes, check for stale snapshots and
+broken references. Flag proposed report removals when evidence is inaccessible
+from the work record, needed guidance would be lost or affected links would
+remain broken. -->
 
 | ID | Result (pass / fail / unverified) | Evidence |
 | --- | --- | --- |

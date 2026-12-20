@@ -39,3 +39,10 @@ linked from the work record. Missing or stale evidence is unverified. -->
 <!-- Record material decisions, deviations and the approver and scope or
 revision for approvals as work progresses. Revisit the plan if scope or risk
 changes. -->
+
+## Work evidence
+
+<!-- Record research findings, rationale, audits, verification outcomes and
+review summaries here or in issue comments, with the reviewed commit SHA and
+evidence links where applicable. Cross-link the pull request and link its
+native reviews and approvals here. -->
