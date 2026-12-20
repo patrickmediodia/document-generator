@@ -108,7 +108,7 @@ Playwright clears the output directory on the next run.
 | Directory | Command | Coverage |
 | --- | --- | --- |
 | `frontend/` | `npm test` | Vitest and React Testing Library simulate HTTP requests and check the pending, connected and unavailable states. |
-| `backend/` | `uv run --locked python -m pytest` | FastAPI's TestClient checks the status code and JSON for `GET /api/health` in process. |
+| `backend/` | `uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests` | Check the status and JSON for `GET /api/health` and exercise the Pylint plugin through its CLI. |
 
 - In `frontend/`, `npm run check` runs ESLint, Prettier and strict TypeScript
   checks. Follow the [Google TypeScript style
@@ -117,13 +117,14 @@ Playwright clears the output directory on the next run.
 - In `backend/`, run the following static checks before pytest.
 
 ```sh
-uv run --locked ruff check .
-uv run --locked ruff format --check .
-uv run --locked mypy app tests
-uv run --locked pylint app tests
+uv run --locked ruff check --config pyproject.toml . ../scripts/pylint_plugins
+uv run --locked ruff format --config pyproject.toml --check . ../scripts/pylint_plugins
+uv run --locked mypy app tests ../scripts/pylint_plugins
+PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
+  --load-plugins=pylint_plugins app tests ../scripts/pylint_plugins
 ```
 
-Strict mypy covers the FastAPI application and tests. We also enable
+Strict mypy covers FastAPI, the Pylint plugin and their tests. We also enable
 `disallow_any_explicit` to reject explicit `Any` and `ignore-without-code`
 to reject bare `# type: ignore` comments. Library calls such as
 `response.json()` can still return an inferred `Any`. Start with
@@ -132,9 +133,11 @@ before use. The [health test](backend/tests/test_health.py) compares the
 entire payload with the expected dictionary.
 
 Ruff checks naming, annotations, imports, Google docstrings and 80-column
-formatting with four-space indentation. Pylint uses Google's configuration.
-Use the [Google Python style audit](backend/python-style.md) to check the
-rules requiring manual review, including which symbols may be imported directly.
+formatting with four-space indentation. Pylint uses Google's configuration
+and a [portable plugin](scripts/pylint_plugins/README.md) that flags direct
+symbol imports such as `from math import sqrt`. Use `import math` and call
+`math.sqrt(4)`. See the [Google Python style audit](backend/python-style.md)
+for cases requiring review, including unresolved imports and aliases.
 
 Review names for clarity, docstrings for accuracy and API responses for
 appropriate runtime validation. These require human judgment.

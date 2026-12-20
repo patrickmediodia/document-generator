@@ -19,8 +19,9 @@
 - Follow Google's Python conventions when editing `.py` files. Use four-space
   indentation, type annotations and Google-style docstrings. Review changes
   against the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html)
-  using the [pinned audit](backend/python-style.md). Check module imports,
-  documentation and other rules requiring judgment even when lint passes.
+  using the [pinned audit](backend/python-style.md). The [Pylint plugin](scripts/pylint_plugins/README.md)
+  flags direct imports of resolved nonmodule symbols. Review unresolved
+  imports, alias choices and typing exemptions even when lint passes.
 - Strict mypy also checks tests. `disallow_any_explicit` rejects explicit
   `Any` and `ignore-without-code` rejects bare `# type: ignore` comments.
   Library calls such as `response.json()` can still infer `Any`. Assign
@@ -87,11 +88,11 @@ the failing and passing results in the issue or explain any exception there.
 Before handoff, run the required checks from the repository root.
 
 - Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
-  Ruff lint and formatting, strict mypy and Pylint. To check the FastAPI
-  application and tests separately from the frontend, run
-  `uv run --locked mypy app tests` and `uv run --locked pylint app tests`
-  from `backend/` alongside the [Ruff checks](README.md#check-one-stack).
-- Run `./scripts/test-unit.sh` for Vitest and pytest.
+  Ruff lint and formatting, strict mypy and Pylint. For Python alone, run
+  `uv run --locked mypy app tests ../scripts/pylint_plugins` from `backend/`
+  alongside the [Ruff and plugin-enabled Pylint commands](README.md#check-one-stack).
+- Run `./scripts/test-unit.sh` for Vitest and pytest, including the Pylint
+  plugin's CLI tests.
 - For changes affecting the browser, API integration or browser tests, also
   run `./scripts/test-browser.sh`. See the [browser setup](README.md#browser-tests)
   and record the seed for any failure.

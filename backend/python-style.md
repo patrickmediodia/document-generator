@@ -24,7 +24,7 @@ multiprocessing sockets in restricted environments without changing lint rules.
 | Section | Check | Evidence and review guidance |
 | --- | --- | --- |
 | 2.1 Lint | Pylint + review | Check both directories with the [project configuration](pylintrc). No inline suppressions or unused arguments. Require narrow, explained exceptions. |
-| 2.2 Imports, including 2.2.4.1 | Review | `fastapi`, `testclient` and `main` are modules or packages. No aliases. Direct typing imports follow 3.19.12. See the import example below. |
+| 2.2 Imports, including 2.2.4.1 | Pylint C9001 + review | `fastapi`, `testclient` and `main` are modules or packages. No aliases. Direct typing imports follow 3.19.12. See the import example below. |
 | 2.3 Packages | Ruff TID252 + review | `from app import main` starts at the package root. No relative or abbreviated paths. |
 | 2.4 Exceptions | Ruff BLE001 + review | No exception handlers or custom exceptions. Only pytest uses assertions, for expected HTTP status and payload. Never rely on assertions for application validation. |
 | 2.5 Mutable globals | Review | Uvicorn loads the public ASGI entry point `app.main:app`. Registration happens once on import. The handler returns a fresh dictionary and stores no request state on the application. |
@@ -100,11 +100,12 @@ multiprocessing sockets in restricted environments without changing lint rules.
 
 ### Where reviewers make the decision
 
-For §2.2, check what each imported name denotes. Pylint accepted a probe
-with `from math import sqrt` and `probe = sqrt(4)`. Reviewers should catch
-this direct function import. Use `import math`
-and `math.sqrt(4)` instead. Allow direct symbol imports for type checking
-from `typing`, `collections.abc` and `typing_extensions` under §2.2.4.1.
+For §2.2, the [Pylint plugin](../scripts/pylint_plugins/README.md) reports
+`C9001` for `from math import sqrt` even when the function is used. Write
+`import math` and call `math.sqrt(4)`. Check ambiguous or unresolved names
+manually. Confirm aliases meet §2.2.4 and direct imports from `typing`,
+`collections.abc` and `typing_extensions` support static analysis or type
+checking under §2.2.4.1.
 
 The project goes beyond §§3.19.1 and 3.19.7. Strict mypy checks all functions,
 including tests. Explicit `Any` and bare `# type: ignore` are errors.
