@@ -13,7 +13,11 @@ dev = [
     "mypy>=2.5,<3",
     "pylint>=4,<5",
     "pytest>=9,<10",
+    "pyyaml>=6,<7",
     "ruff>=0.15,<1",
+    "shellcheck-py>=0.11,<1",
+    "shfmt-py>=3,<4",
+    "types-pyyaml>=6,<7",
 ]
 
 [tool.mypy]

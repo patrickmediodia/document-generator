@@ -1,0 +1,11 @@
+name = "classifier"
+description = "Assess the assigned change's risk and applicable requirements."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "low"
+developer_instructions = """
+Follow AGENTS.md, docs/workflow/risk.md, the assigned dispatch and required
+reading from docs/workflow.md. Assess or reassess risk, with rationale and the
+applicable verification and review requirements. Return the recommendation to
+the orchestrator for decisions at the appropriate gates.
+Return a natural-language handoff following docs/workflow/delegation.md.
+"""

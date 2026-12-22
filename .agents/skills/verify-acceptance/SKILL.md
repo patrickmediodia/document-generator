@@ -7,6 +7,7 @@ description: Verify acceptance criteria and applicable invariants against curren
 
 Use the agreed issue or work record, the change under assessment, and available
 verification evidence. Follow the project's `AGENTS.md` and the assigned scope.
+For Workflow Kit, use the required reading routes in `docs/workflow.md`.
 This assessment works independently of custom agent roles.
 
 1. Identify the agreed stories (US), acceptance criteria (AC), and invariants
@@ -26,13 +27,15 @@ This assessment works independently of custom agent roles.
      is unverified.
 
 Report the assessed revision where available, the story-to-criterion mapping,
-and a table of AC and applicable INV results. Cite the actual check, observation
+and individual AC and applicable INV results. Use a table for a standalone
+assessment or worker handoff where useful. Cite the actual check, observation
 or evidence link and its revision where available for each result. Explain
 missing mappings, unresolved gaps and the next check needed for each. Account
 for relevant unverified and failing requirements when reporting readiness.
 
 Keep assessment results separate from human approvals and independent review
 verdicts. The project's existing verification, review and approval requirements
-continue to apply. Return the evidence for handoff within the assigned scope.
+continue to apply. For an assigned worker handoff, return the evidence within
+scope in natural language following `docs/workflow/delegation.md`.
 The skill itself grants no permission to modify work records, publish or approve
 changes.
