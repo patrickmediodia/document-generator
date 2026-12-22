@@ -1,6 +1,6 @@
 """Check tracked shell files and inline workflow Bash without executing them."""
 
-from collections.abc import Iterator
+from collections.abc import Hashable, Iterator
 import os
 import pathlib
 import re
@@ -10,6 +10,8 @@ import subprocess
 import sys
 
 import yaml
+import yaml.constructor
+import yaml.nodes
 
 SHELL_EXTENSIONS = frozenset({".sh", ".bash", ".dash", ".ksh"})
 SHELL_SHEBANG = re.compile(
@@ -18,6 +20,52 @@ SHELL_SHEBANG = re.compile(
 )
 TOOLS = ("shellcheck", "shfmt")
 SHFMT_OPTIONS = ("-d", "-i", "2", "-ci", "-bn")
+
+
+class WorkflowLoader(yaml.SafeLoader):
+    """Preserve safe YAML loading while rejecting duplicate explicit keys."""
+
+    def __init__(self, stream: str) -> None:
+        """Initialize the parser and track validated mapping nodes."""
+        super().__init__(stream)
+        self._checked_mappings: set[yaml.nodes.MappingNode] = set()
+
+    def flatten_mapping(self, node: yaml.nodes.MappingNode) -> None:
+        """Validate explicit keys before resolving YAML merge aliases.
+
+        Raises:
+            yaml.constructor.ConstructorError: If a mapping repeats a key.
+        """
+        if node not in self._checked_mappings:
+            self._checked_mappings.add(node)
+            self._check_keys(node)
+        super().flatten_mapping(node)
+
+    def _check_keys(self, node: yaml.nodes.MappingNode) -> None:
+        """Reject duplicate keys within a single explicit mapping.
+
+        Raises:
+            yaml.constructor.ConstructorError: If a key is duplicated.
+        """
+        keys: set[tuple[bool, Hashable]] = set()
+        for key_node, _ in node.value:
+            merge = key_node.tag == "tag:yaml.org,2002:merge"
+            key: object
+            if merge or key_node.tag == "tag:yaml.org,2002:value":
+                key = key_node.value
+            else:
+                key = self.construct_object(key_node)
+            if not isinstance(key, Hashable):
+                continue  # SafeLoader rejects unhashable keys.
+            entry = (merge, key)
+            if entry in keys:
+                raise yaml.constructor.ConstructorError(
+                    "while checking workflow mapping",
+                    node.start_mark,
+                    f"duplicate mapping key {key!r}",
+                    key_node.start_mark,
+                )
+            keys.add(entry)
 
 
 def tracked_paths() -> Iterator[pathlib.Path]:
@@ -109,7 +157,9 @@ def workflow_scripts(path: pathlib.Path) -> Iterator[tuple[str, str]]:
         TypeError: If a workflow field has the wrong type for parsing.
         ValueError: If a step has an invalid shell command.
     """
-    workflow = mapping(yaml.safe_load(path.read_text()), str(path))
+    workflow = mapping(
+        yaml.load(path.read_text(), Loader=WorkflowLoader), str(path)
+    )
     jobs = mapping(workflow.get("jobs"), "jobs")
     for job_name, value in jobs.items():
         job = mapping(value, f"job {job_name}")

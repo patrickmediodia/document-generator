@@ -23,7 +23,7 @@ def _run(
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(["git", "add", "--force", "."], cwd=root, check=True)
     return subprocess.run(
         [sys.executable, str(CHECKS / checker)],
         cwd=root,
@@ -72,6 +72,37 @@ def test_misplaced_test(tmp_path: pathlib.Path, name: str) -> None:
     result = _run(tmp_path, "check_test_scopes.py", {name: ""})
     assert result.returncode == 1
     assert f"{name}: move test into a covered suite" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "directory",
+    ["__pycache__", "virtualenv/nested", "conda/nested"],
+)
+def test_pytest_exclusions(tmp_path: pathlib.Path, directory: str) -> None:
+    """Reject tracked tests in pytest-excluded directories."""
+    missed = f"backend/tests/{directory}/test_missed.py"
+    result = _run(
+        tmp_path,
+        "check_test_scopes.py",
+        {
+            missed: "def test_missed(): pass\n",
+            "backend/tests/test_visible.py": "def test_visible(): pass\n",
+            "backend/tests/virtualenv/pyvenv.cfg": "",
+            "backend/tests/conda/conda-meta/history": "",
+        },
+    )
+    collected = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "tests"],
+        cwd=tmp_path / "backend",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert collected.returncode == 0
+    assert "test_visible.py::test_visible" in collected.stdout
+    assert "test_missed" not in collected.stdout
+    assert result.returncode == 1
+    assert f"{missed}: move test into a covered suite" in result.stderr
 
 
 def test_valid_test_scopes(tmp_path: pathlib.Path) -> None:
@@ -137,6 +168,43 @@ def test_invalid_workflow(
     assert result.returncode == 1
     assert ".github/workflows/ci.yml" in result.stdout + result.stderr
     assert diagnostic in result.stdout + result.stderr
+
+
+def test_duplicate_workflow_keys(tmp_path: pathlib.Path) -> None:
+    """Reject duplicate mapping keys before any shell checks run."""
+    result = _run(
+        tmp_path,
+        "check_shell.py",
+        {
+            ".github/workflows/ci.yml": (
+                "jobs:\n  check:\n    steps:\n"
+                "      - run: echo $other\n"
+                "        run: echo ok\n"
+            )
+        },
+    )
+    assert result.returncode == 1
+    assert ".github/workflows/ci.yml" in result.stderr
+    assert "duplicate mapping key 'run'" in result.stderr
+    assert "shellcheck:" not in result.stdout
+
+
+def test_workflow_anchors(tmp_path: pathlib.Path) -> None:
+    """Permit aliases and explicit overrides of merged mapping defaults."""
+    result = _run(
+        tmp_path,
+        "check_shell.py",
+        {
+            ".github/workflows/ci.yml": (
+                "jobs:\n  check:\n    steps:\n"
+                "      - &base\n        run: echo base\n"
+                "      - *base\n"
+                "      - <<: *base\n        run: echo override\n"
+            )
+        },
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "step 3" in result.stdout
 
 
 def test_valid_shell(tmp_path: pathlib.Path) -> None:

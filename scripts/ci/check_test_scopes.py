@@ -19,6 +19,7 @@ PYTEST_EXCLUDED_DIRS = (
     "*.egg",
     ".*",
     "_darcs",
+    "__pycache__",
     "build",
     "CVS",
     "dist",
@@ -45,6 +46,27 @@ VITEST_EXCLUDED_CONFIG = re.compile(
 FRONTEND_TEST = re.compile(r"\.(?:test|spec)\.[cm]?[jt]sx?$")
 
 
+def outside_pytest_scope(path: pathlib.Path) -> bool:
+    """Match pytest's directory exclusions below the supplied suite roots.
+
+    Returns:
+        True if pytest would not discover the test at this path.
+    """
+    for parent in path.parents:
+        if parent in PYTHON_SCOPES:
+            return False
+        if any(
+            fnmatch.fnmatchcase(parent.name, pattern)
+            for pattern in PYTEST_EXCLUDED_DIRS
+        ):
+            return True
+        if (parent / "pyvenv.cfg").is_file() or (
+            parent / "conda-meta/history"
+        ).is_file():
+            return True
+    return True
+
+
 def outside_test_scope(path: pathlib.Path) -> bool:
     """Check placement against the test runner filename conventions.
 
@@ -52,14 +74,7 @@ def outside_test_scope(path: pathlib.Path) -> bool:
         True for recognized test filenames outside their suite directories.
     """
     if path.match("test_*.py") or path.match("*_test.py"):
-        excluded = any(
-            fnmatch.fnmatchcase(part, pattern)
-            for part in path.parts[:-1]
-            for pattern in PYTEST_EXCLUDED_DIRS
-        )
-        return excluded or not any(
-            path.is_relative_to(scope) for scope in PYTHON_SCOPES
-        )
+        return outside_pytest_scope(path)
     if FRONTEND_TEST.search(path.name):
         if path.is_relative_to(VITEST_SCOPE):
             return bool(
