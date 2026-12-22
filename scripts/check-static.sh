@@ -15,11 +15,6 @@ uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers"
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" "$checkers"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
   --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers"
-uv run --locked ruff format --config pyproject.toml --check \
-  --extension rules:python ../.codex/rules/*.rules
-uv run --locked ruff check --config pyproject.toml \
-  --config 'builtins = ["prefix_rule"]' --select E4,E7,E9,E501,F \
-  --extension rules:python ../.codex/rules/*.rules
 uv run --locked mypy app tests "$plugins" "$checkers"
 PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
   --load-plugins=pylint_plugins app tests "$plugins" "$checkers"

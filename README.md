@@ -44,8 +44,12 @@ should close. Follow the [merge safeguards and closure checks](.workflow-kit/doc
 before and after merge.
 
 Every orchestrated run requires verified state publication through a running
-writer. Before dispatching a worker, start the writer from a Workflow Kit
-v0.2.0 checkout outside this project and confirm it is ready. Follow the
+writer, including planning, manual workers and resumed work. The writer needs
+Linux and runs from a Workflow Kit v0.2.0 checkout or verified archive outside
+this project. Installing the `workflow-kit` command alone does not set it up.
+Start the writer and confirm it is ready before dispatching or resuming work.
+Keep affected work pending if the writer or saved state is unavailable or
+unconfirmed. Follow the
 [v0.2.0 state publication guide](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/docs/monitor.md).
 The terminal viewer is optional.
 
@@ -79,15 +83,10 @@ The `verify-acceptance`, `review-overview` and `review-artifact` skills in
 the `.workflow-kit/docs/` path prefix. When changing releases, copy the
 matching skills by hand and reapply that prefix.
 
-### Codex command rules
-
-The [GitHub read rules](.codex/rules/workflow-kit-github-reads.rules) are an
-unmanaged, unchanged copy from Workflow Kit v0.2.0. In a trusted checkout, Codex
-can run the listed read-only `gh` commands outside its sandbox without asking.
-They can read any repository your GitHub credentials can access. Complete the
-[host checks and adoption steps](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/scripts/permissions/github-reads.md)
-before relying on them. To withdraw them, delete the file with its checks and
-restart Codex.
+After uninstalling, repair or remove the remaining links to `.workflow-kit/` in
+`AGENTS.md`, this README and the skills. The [MIT license](.workflow-kit/LICENSE)
+also covers the copied skills and the check scripts adapted from Workflow Kit.
+Keep a copy of that notice if those files stay after an uninstall.
 
 ## API contract
 
@@ -141,7 +140,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 
 | Command | Coverage | When to run |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Codex rules, Python directive, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
 | `./scripts/test-browser.sh` | Playwright with Chromium, Vite and FastAPI | For browser, API integration or browser test changes |
 
@@ -197,17 +196,6 @@ uv run --project backend --locked python scripts/ci/check_noqa.py
 uv run --project backend --locked python scripts/ci/check_test_scopes.py
 uv run --project backend --locked python scripts/ci/check_shell.py
 uv run --project backend --locked python scripts/ci/generate_api.py --check
-```
-
-In `backend/`, check the formatting and lint of the
-[Codex command rules](#codex-command-rules).
-
-```sh
-uv run --locked ruff format --config pyproject.toml --check \
-  --extension rules:python ../.codex/rules/*.rules
-uv run --locked ruff check --config pyproject.toml \
-  --config 'builtins = ["prefix_rule"]' --select E4,E7,E9,E501,F \
-  --extension rules:python ../.codex/rules/*.rules
 ```
 
 In `backend/`, check FastAPI, the [Pylint plugin](scripts/pylint_plugins/README.md),
