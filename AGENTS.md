@@ -50,6 +50,15 @@ against the actual requirements and established project conventions.
   maintain. Make small, relevant cleanups within the approved scope, preserve
   behavior and propose wider cleanup separately.
 
+## HTTP API contract
+
+The root [OpenAPI 3.1 specification](openapi.yaml) is the authoritative API
+contract for both applications. Define and review contract changes before
+implementing the API, and explicitly review breaking changes and their impact
+on consumers. Follow the [spec-first workflow](docs/workflow/implementation.md#http-api-changes)
+for generation, integration and contract testing. Commit generated models and
+types, and regenerate them from the specification whenever they need to change.
+
 ## Coding conventions
 
 For each programming or scripting language used in the project, including
@@ -130,7 +139,8 @@ Before handoff, run the required checks from the repository root.
 
 - Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
   Ruff lint and formatting, strict mypy, Pylint, ShellCheck, shfmt,
-  Python directive and test-scope checks. For Python alone, follow the
+  Python directive, test-scope and API contract generation checks. For Python
+  alone, follow the
   [checker, Ruff, mypy and plugin-enabled Pylint commands](README.md#check-one-stack).
 - Run `./scripts/test-unit.sh` for Vitest and pytest, including the Pylint
   plugin's CLI tests and the tooling checker tests.
