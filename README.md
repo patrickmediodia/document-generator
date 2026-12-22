@@ -42,6 +42,51 @@ Use `Refs #56` for partial or related work, and use only `Refs` when no issue
 should close. Follow the [merge safeguards and closure checks](docs/workflow/publication.md)
 before and after merge.
 
+## API contract
+
+The root [openapi.yaml](openapi.yaml) defines the HTTP API using OpenAPI 3.1.
+Follow the [spec-first implementation workflow](docs/workflow/implementation.md#http-api-changes)
+for contract review before implementation and explicit review of breaking
+changes. FastAPI generates its own `/openapi.json` from the implemented routes
+and models. Tests compare that document structurally with the specification
+and exercise the actual API and its consumers.
+
+Install the locked backend and frontend dependencies as described in
+[Run locally](#run-locally), then run this command from the repository root.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py
+```
+
+The command validates the contract through Redocly's integration in
+[openapi-typescript](https://openapi-ts.dev/), generates
+[Pydantic v2 models](backend/app/api_models.py) using
+[datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
+and generates [TypeScript types](frontend/src/api-types.ts). It formats both
+outputs with the project's locked formatters. Commit both generated files
+with contract changes. The following command checks for invalid specifications
+and missing or stale outputs without rewriting tracked files.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py --check
+```
+
+The same check runs in `./scripts/check-static.sh` locally and in CI. Keep the
+backend route and frontend validation aligned with the generated types and
+retain runtime checks for unvalidated JSON.
+
+### Health schema migration
+
+`GET /api/health` still returns HTTP 200 with `application/json` and exactly
+`{"status":"ok"}`. The previous published response schema permitted an empty
+map with optional arbitrary string keys whose values were `"ok"`. The new
+`HealthResponse` schema requires `status` with literal value `"ok"`.
+Regenerated clients may need to replace map-shaped types and fixtures lacking
+`status` with the named response shape. The operation ID
+`health_api_health_get` remains the same. There is no data migration. Revert
+the contract, generated definitions, integration, tooling and documentation
+together if a rollback is required.
+
 ## Check the code
 
 Run these scripts from the repository root. Repeat `npm ci` in `frontend/`
@@ -49,7 +94,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 
 | Command | Coverage | When to run |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive and test-scope checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
 | `./scripts/test-browser.sh` | Playwright with Chromium, Vite and FastAPI | For browser, API integration or browser test changes |
 
@@ -104,10 +149,12 @@ individually.
 uv run --project backend --locked python scripts/ci/check_noqa.py
 uv run --project backend --locked python scripts/ci/check_test_scopes.py
 uv run --project backend --locked python scripts/ci/check_shell.py
+uv run --project backend --locked python scripts/ci/generate_api.py --check
 ```
 
 In `backend/`, check FastAPI, the [Pylint plugin](scripts/pylint_plugins/README.md),
-the repository checkers and their tests.
+the repository checkers and their tests. Install the frontend dependencies as
+well because the API generation checker tests use both generators.
 
 ```sh
 plugins=../scripts/pylint_plugins

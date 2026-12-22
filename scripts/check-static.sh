@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 uv run --project backend --locked python scripts/ci/check_noqa.py
 uv run --project backend --locked python scripts/ci/check_test_scopes.py
 uv run --project backend --locked python scripts/ci/check_shell.py
+uv run --project backend --locked python scripts/ci/generate_api.py --check
 npm --prefix frontend run check
 cd backend
 plugins=../scripts/pylint_plugins
