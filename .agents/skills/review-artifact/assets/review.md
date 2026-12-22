@@ -28,19 +28,20 @@ approval; otherwise ready}
 
 **Recommended action** — {wait for blockers to clear or state the next action}
 
+## Why this matters
+
+{In one everyday-language sentence, name who benefits and what gets easier.}
+
 ## Overview
 
-{Briefly explain what changes, who benefits and relevant preserved behavior.
-Avoid repeating the summary items.}
-
-## User stories
-
-- **{US ID}** {agreed story}
+{Briefly explain the approach, key design choices, relevant preserved behavior
+and where to focus. Add to the previous layer. Avoid repeating attention items.}
 
 ## How the components interact
 
-{Explain actual component boundaries. Replace example diagrams with
-change-specific diagrams when useful. Omit inapplicable sections.}
+{Explain relevant responsibilities and actual component boundaries. Replace
+example diagrams with change-specific diagrams when useful. Omit inapplicable
+sections and diagrams.}
 
 ```mermaid
 flowchart LR
@@ -54,15 +55,29 @@ flowchart LR
 | --- | --- | --- | --- |
 | {operation} | {accepted data} | {result and side effects} | {failure behavior and recovery} |
 
-## Typical interaction
+## End-to-end walkthrough
+
+{Trace one concrete action from its trigger through relevant steps to the
+observable outcome. Include a meaningful failure path and recovery where
+applicable. Distinguish intended behavior from verified outcomes and name
+evidence gaps. Omit this section when it adds no useful detail.}
 
 ```mermaid
 sequenceDiagram
     Caller->>Service: Submit request
     Service->>Store: Query records
-    Store-->>Service: Matching records
-    Service-->>Caller: Return result
+    alt Query succeeds
+        Store-->>Service: Matching records
+        Service-->>Caller: Return result
+    else Store unavailable
+        Store-->>Service: Query failed
+        Service-->>Caller: Return retryable error
+    end
 ```
+
+## User stories
+
+- **{US ID}** {agreed story}
 
 ## Acceptance criteria and applicable invariants
 

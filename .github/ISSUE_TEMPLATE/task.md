@@ -10,7 +10,7 @@ about: Define the outcome, acceptance criteria and plan for a change.
 ## Acceptance criteria
 
 <!-- Give each criterion a stable ID and include relevant failure cases.
-Use the ticket-local ID rules in docs/workflow/artifacts.md for all artifacts. -->
+Use the ticket-local ID rules in .workflow-kit/docs/workflow/artifacts.md for all artifacts. -->
 
 - [ ] **AC-001** ...
 
@@ -28,13 +28,13 @@ linked from the work record. Missing or stale evidence is unverified. -->
 
 - In scope / out of scope:
 - Impact, affected consumers, compatibility and reversibility:
-- Risk and rationale (highest applicable level in docs/workflow/risk.md):
+- Risk and rationale (highest applicable level in .workflow-kit/docs/workflow/risk.md):
 - Deliverables and child tasks (T-001, ...; define each parent ID, title,
   outcome and completion criteria before child IDs, titles, objectives,
   roles, inputs, dependencies, constraints and expected evidence):
 - Planned checks (with CHECK IDs, successful behavior, relevant failures and
   regressions):
-- Required review (based on docs/workflow/risk.md):
+- Required review (based on .workflow-kit/docs/workflow/risk.md):
 - Migration and rollback assessment (when required):
 - Designated human approval of issue draft and plan (approver and approved
   mandate):

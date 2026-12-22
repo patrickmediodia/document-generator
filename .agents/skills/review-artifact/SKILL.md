@@ -8,7 +8,7 @@ description: Prepare or refresh a human-facing decision brief for a reviewed rev
 Use the agreed issue or existing work record, agreed plan, reviewed revision,
 implementation handoff, required checks and required review reports. Follow
 the project's `AGENTS.md`, risk, verification, review and approval rules.
-For Workflow Kit, use the required reading routes in `docs/workflow.md`.
+For Workflow Kit, use the required reading routes in `.workflow-kit/docs/workflow.md`.
 Identify the reviewed revision (commit SHA where applicable, including relevant
 uncommitted changes).
 
@@ -62,7 +62,7 @@ evidence.
 Surface breaking changes, migrations, irreversible effects, material trade-offs
 and reviewer disagreements under the appropriate category. Explain how each
 disagreement was resolved or identify any remaining dissent and its disposition.
-Give the review outcome and a recommended next action before the overview.
+Give the review outcome and a recommended next action before the explanation.
 Report readiness for the requested decision separately from the reviewers'
 verdicts. If a blocker remains, mark readiness pending and recommend waiting
 for its resolution even when all reviewers approve. Keep the outcome,
@@ -75,16 +75,41 @@ evidence confirms every required check, review and criterion passed, including
 applicable invariants and publication requirements. Do not infer readiness from
 reviewers' verdicts alone.
 
+## Explain the change in layers
+
+After the decision, attention items, outcome, readiness and recommendation,
+use progressive disclosure so the human can read as much of the explanation
+as needed.
+
+- **Why this matters.** Start the explanation with one everyday-language
+  sentence naming who benefits and what gets easier.
+- **Overview.** Briefly explain the approach, important design choices,
+  behavior the change preserves and where the human should focus.
+- **How the components interact.** Explain actual component responsibilities
+  and boundaries, changed interfaces, inputs, outputs, exchanged data,
+  side effects, failure behavior and recovery.
+- **End-to-end walkthrough.** Trace one concrete action from its trigger
+  through relevant steps to an observable outcome. Include a meaningful
+  failure path and recovery where applicable.
+
+Use descriptive Markdown headings. Make each layer add information and scale
+it to the complexity of the change. Omit irrelevant sections for simple
+changes. Where useful, replace the sample Mermaid diagrams with change-specific
+data flow and interaction diagrams. Label connections with the data or
+operation exchanged. Describe only actual or explicitly proposed components
+and interfaces. Distinguish intended behavior from verified outcomes and
+identify evidence gaps.
+
+Provide the requested component or walkthrough detail directly if the human
+asks for it, within the assigned review scope. Keep the full brief's required
+decision information and evidence intact. Respect independent review
+confidentiality requirements at every depth, including when sharing an excerpt.
+
 ## Complete the brief
 
-- Summarize the change in the user's terms. Preserve the agreed user story (US),
-  acceptance criterion (AC) and applicable invariant (INV) IDs and wording.
-  Identify any excluded invariants and explain their inapplicability.
-- Explain the actual component boundaries and changed interfaces, including
-  inputs, outputs and side effects, and their failure behavior and recovery.
-  Where useful, replace the sample Mermaid diagrams with change-specific
-  data flow and interaction diagrams. Label connections with the data or
-  operation exchanged. Omit inapplicable diagrams or interface sections.
+- Preserve the agreed user story (US), acceptance criterion (AC) and applicable
+  invariant (INV) IDs and wording. Identify any excluded invariants and explain
+  their inapplicability.
 - Report every AC and applicable INV as pass, fail or unverified. A pass
   requires current evidence demonstrating the expected outcome. A fail
   requires current evidence of an unmet requirement. Missing, stale,

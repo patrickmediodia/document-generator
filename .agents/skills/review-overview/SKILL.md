@@ -8,7 +8,7 @@ description: Write a short introduction for a reviewer explaining why a change m
 Use the agreed issue or existing work record, the plan, the assigned review
 scope, the change and the evidence under review. Follow the project's
 `AGENTS.md` and applicable review requirements. For Workflow Kit, use the
-required reading routes in `docs/workflow.md`. Identify the reviewed revision
+required reading routes in `.workflow-kit/docs/workflow.md`. Identify the reviewed revision
 (commit SHA where applicable, including relevant uncommitted changes).
 
 Read the complete work record, including all pages of subsequent comments or
@@ -19,21 +19,38 @@ unresolved and flag them to the orchestrator. Distinguish evidence about the
 current diff, historical results from earlier revisions and requests for
 additional scope.
 
-Write a few sentences in plain language. Link to the agreed issue or work record,
-the plan and current evidence for material claims. Keep detailed results in their
-original reports.
+Use progressive disclosure so the reviewer can understand the change at a
+glance and explore it in more depth as needed. By default, write just a few
+sentences covering the first two layers.
 
-- **Why this matters.** Name who has the problem, what gets in their way
-  today and what that costs them.
-- **What changes.** Explain how the proposed change helps. Use one concrete
-  example if it makes the benefit clearer. Mention any behavior people
-  depend on that the change must preserve.
-- **What to review.** Name the most important question for this reviewer.
+- **Why this matters.** Start with one everyday-language sentence naming who
+  benefits and what gets easier, capturing the problem and its cost in terms
+  familiar to the reader.
+- **Overview.** Explain how the proposed change helps, what behavior people
+  depend on that it must preserve and where this reviewer should focus.
   Summarize relevant checks and flag material risks, advisories and evidence
-  gaps within the assigned scope and confidentiality requirements. Distinguish
-  expected outcomes from verified results. Treat missing, stale, inconclusive
-  or revision-mismatched evidence as unverified. Identify the gap when stating
-  a result.
+  gaps within the assigned scope.
+
+On request, provide either of these deeper layers directly, within the
+assigned review scope.
+
+- **How the components interact.** Explain relevant responsibilities, changed
+  interfaces, exchanged data, side effects, failure behavior and recovery.
+- **End-to-end walkthrough.** Trace a concrete action through the relevant
+  steps to an observable outcome, including a meaningful failure path and
+  recovery where applicable.
+
+Use descriptive Markdown headings for longer explanations. Each layer should
+add information. For simple changes, skip irrelevant detail and unnecessary
+headings. Explain only interfaces and behavior that actually exist or are
+explicitly proposed.
+
+At every depth, link to the agreed issue or work record, the plan and current
+evidence for material claims within the assigned scope and confidentiality
+requirements. Keep detailed results in their original reports. Distinguish
+expected outcomes from verified results. Treat missing, stale, inconclusive
+or revision-mismatched evidence as unverified and identify the gap when
+stating a result.
 
 For an independent review, keep other reviewers' conclusions, findings and
 synthesis private until the assigned reviewer has reached their own assessment.

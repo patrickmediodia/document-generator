@@ -25,27 +25,64 @@ FastAPI or inspect `GET /api/health` in the [API docs](http://127.0.0.1:8000/doc
 
 ## Plan a change
 
-This project uses [Workflow Kit v0.1.0](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.1.0)
-at commit `f538e6b30630b067451dde3d5a1d9f859af14c6c`.
-Follow [AGENTS.md](AGENTS.md) and the [workflow index](docs/workflow.md).
+This project uses [Workflow Kit v0.2.0](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.2.0)
+at commit `ecaf6ee3dd531fbc62bd840fd35ce30b01595785`.
+Follow [AGENTS.md](AGENTS.md) and the [workflow index](.workflow-kit/docs/workflow.md).
+See [Manage Workflow Kit](#manage-workflow-kit) to check or change the installation.
 
-[Plan the change](docs/workflow/planning.md) and obtain the
-[initial approval](docs/workflow/approvals.md#initial-approval) before
+[Plan the change](.workflow-kit/docs/workflow/planning.md) and obtain the
+[initial approval](.workflow-kit/docs/workflow/approvals.md#initial-approval) before
 publishing the issue and starting implementation. Follow the
-[worktree and branch convention](docs/workflow/implementation.md#worktrees-and-branches),
-the [review procedure](docs/workflow/review.md) and the
-[final approval gate](docs/workflow/approvals.md#final-approval).
+[worktree and branch convention](.workflow-kit/docs/workflow/implementation.md#worktrees-and-branches),
+the [review procedure](.workflow-kit/docs/workflow/review.md) and the
+[final approval gate](.workflow-kit/docs/workflow/approvals.md#final-approval).
 
 The PR template defaults to `Closes #...`. Repeat the keyword for each completed
 issue when merging into the default branch, for example `Closes #12, Closes #34`.
 Use `Refs #56` for partial or related work, and use only `Refs` when no issue
-should close. Follow the [merge safeguards and closure checks](docs/workflow/publication.md)
+should close. Follow the [merge safeguards and closure checks](.workflow-kit/docs/workflow/publication.md)
 before and after merge.
+
+Every orchestrated run requires verified state publication through a running
+writer. Before dispatching a worker, start the writer from a Workflow Kit
+v0.2.0 checkout outside this project and confirm it is ready. Follow the
+[v0.2.0 state publication guide](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/docs/monitor.md).
+The terminal viewer is optional.
+
+### Manage Workflow Kit
+
+The `workflow-kit` command manages `.workflow-kit/`, the issue and pull request
+templates in `.github/`, the roles in `.codex/agents/` and the marked link in
+`AGENTS.md`. Keep project rules outside these files so that upgrades and
+removal stay clean. Install the pinned command with uv.
+
+```sh
+uv tool install --python 3.14 \
+  "git+https://github.com/patrickmediodia/workflow-kit@ecaf6ee3dd531fbc62bd840fd35ce30b01595785"
+```
+
+| Command | Action |
+| --- | --- |
+| `workflow-kit status` | Show the installed version and any local edits |
+| `workflow-kit status --check` | Check for a newer release |
+| `workflow-kit upgrade` | Preview the newest release |
+| `workflow-kit rollback` | Preview the previous managed release |
+| `workflow-kit uninstall` | Preview removal of unchanged managed files |
+
+Review a preview, then apply it as described in the
+[setup guide](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/docs/setup.md#switch-releases-or-roll-back).
+Rollback needs an earlier managed release. To return to the previously copied
+files, revert the migration pull request.
+
+The `verify-acceptance`, `review-overview` and `review-artifact` skills in
+`.agents/skills/` are unmanaged copies from v0.2.0. Their only local change is
+the `.workflow-kit/docs/` path prefix. When changing releases, copy the
+matching skills by hand and reapply that prefix.
 
 ## API contract
 
 The root [openapi.yaml](openapi.yaml) defines the HTTP API using OpenAPI 3.1.
-Follow the [spec-first implementation workflow](docs/workflow/implementation.md#http-api-changes)
+Follow the [spec-first implementation workflow](docs/http-api.md)
 for contract review before implementation and explicit review of breaking
 changes. FastAPI generates its own `/openapi.json` from the implemented routes
 and models. Tests compare that document structurally with the specification
@@ -111,7 +148,7 @@ directories or inside their default excluded directories and config files.
 Check actual test collection when changing runner settings or
 adding new suites and keep this guard aligned with those changes.
 
-The gate adopts the [Workflow Kit v0.1.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/f538e6b30630b067451dde3d5a1d9f859af14c6c/docs/RELEASING.md)
+The gate adopts the [Workflow Kit v0.2.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/docs/releasing.md)
 for ShellCheck, shfmt, prohibited Python `noqa` directives and selected Ruff
 preview rules. The shell checker lints and compares formatting without
 running the scripts or workflow snippets. It checks tracked shell files and

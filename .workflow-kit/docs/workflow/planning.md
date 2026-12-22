@@ -44,7 +44,9 @@ reviews and human decisions.
 See [Choosing tests](testing.md#where-to-start) to match checks to likely
 failures.
 
-Assess risk using the [risk rules](risk.md#risk-levels).
+Assess risk using the [risk rules](risk.md#risk-levels). Identify the
+[required review lenses and assignments](risk.md#select-review-lenses) and
+record the selection rationale in the plan.
 
 ## Check the plan
 

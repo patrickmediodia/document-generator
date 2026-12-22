@@ -3,8 +3,8 @@ description = "Independently review the assigned change against its agreed crite
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 developer_instructions = """
-Follow AGENTS.md, docs/workflow/review.md, the assigned dispatch and required
-reading from docs/workflow.md. Independently assess the assigned change without
+Follow AGENTS.md, .workflow-kit/docs/workflow/review.md, the assigned dispatch and required
+reading from .workflow-kit/docs/workflow.md. Independently assess the assigned change without
 editing, fixing, giving human approval or publishing it.
-Return a natural-language handoff following docs/workflow/delegation.md.
+Return a natural-language handoff following .workflow-kit/docs/workflow/delegation.md.
 """

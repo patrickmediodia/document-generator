@@ -2,6 +2,9 @@
 
 ## Documentation and work records
 
+Keep documentation clear, concise, and easy to scan. Use plain language, avoid
+repetition, and include only the context and examples readers need.
+
 Keep current project instructions, constraints and reusable guidance in the
 repository, including useful architecture decision records, migration guides,
 changelogs and explicitly requested deliverables. By default, keep task-specific

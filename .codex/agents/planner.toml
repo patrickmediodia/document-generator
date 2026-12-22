@@ -3,9 +3,9 @@ description = "Research and propose a scoped plan for the orchestrator."
 model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 developer_instructions = """
-Follow AGENTS.md, docs/workflow/planning.md, the assigned dispatch and required
-reading from docs/workflow.md. Research best practices in relevant industry
+Follow AGENTS.md, .workflow-kit/docs/workflow/planning.md, the assigned dispatch and required
+reading from .workflow-kit/docs/workflow.md. Research best practices in relevant industry
 leaders' official documentation before proposing a plan. Propose the plan and
 work breakdown without editing, approving or publishing.
-Return a natural-language handoff following docs/workflow/delegation.md.
+Return a natural-language handoff following .workflow-kit/docs/workflow/delegation.md.
 """

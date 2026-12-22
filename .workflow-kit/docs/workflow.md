@@ -1,10 +1,16 @@
 # Workflow documentation
 
-Read [AGENTS.md](../AGENTS.md) for project instructions and engineering
-standards. Use this index to identify required reading and gates for the
-current assignment.
+Read [AGENTS.md](../AGENTS.md) for project instructions. Use this index to
+identify required reading and gates for the current assignment.
 
 ## Start or resume
+
+Before dispatching any worker, including the first planner or a manual
+assignment, follow the mandatory
+[workflow state publication procedure](workflow/delegation.md#live-reporting).
+When resuming, reconcile pending publication and confirm current saved state
+before dispatching or accepting work. Direct answers to questions without a
+requested change require no orchestrated run.
 
 - **New change.** Start at Planning in the [stages](#stages) table.
 - **Existing pull request.** First follow the
@@ -19,6 +25,12 @@ Before acting, the orchestrator reads [delegation](workflow/delegation.md) and
 workers read its [worker separation](workflow/delegation.md#worker-separation)
 and [dispatch and handoff](workflow/delegation.md#dispatch-and-handoff) sections.
 Both read [artifacts and work records](workflow/artifacts.md).
+For planning, implementation and review, read and apply the
+[engineering principles](workflow/implementation.md#engineering-principles).
+When planning, implementing, verifying or reviewing code changes, read the
+[coding conventions](workflow/implementation.md#coding-conventions) and the
+applicable language sections, and follow their requirements, including for
+embedded scripts and new languages.
 
 - **Orchestrator.** Read the guidance for the current stage before dispatching,
   checking gates, recording decisions or advancing to the next stage. Follow
@@ -28,7 +40,7 @@ Both read [artifacts and work records](workflow/artifacts.md).
 - **Designated humans.** Make the decisions governed by
   [approvals](workflow/approvals.md). The orchestrator confirms recorded
   approval at the corresponding gate.
-- **Host.** Follow the [reflection instructions](../AGENTS.md#reflect-at-ticket-completion)
+- **Host.** Follow the [reflection procedure](workflow/publication.md#reflection)
   once per ticket after merge and any applicable deployment verification, or
   immediately on an explicit “remember this” request.
 
@@ -54,12 +66,13 @@ any action that could satisfy merge requirements.
 | Reassess risk | Orchestrator, assigned reviewers | [Reassess the reviewed change](workflow/risk.md#reassess-the-reviewed-change), [verification](workflow/verification.md#renew-evidence) | Meet agreed and newly applicable requirements for the reviewed revision |
 | Final approval | Orchestrator, designated human | [Final approval](workflow/approvals.md#final-approval) | Confirm explicit final approval for the reviewed revision |
 | Merge and closure | Publication worker, orchestrator | [Final approval](workflow/approvals.md#final-approval), [auto-merge safeguards](workflow/publication.md#auto-merge-safeguards), [merge and closure](workflow/publication.md#merge-and-closure) | Merge through the established process and confirm intended issue closure |
-| Reflection | Host | [Reflect at ticket completion](../AGENTS.md#reflect-at-ticket-completion) | Evaluate reusable lessons at the designated time under the opt-in rules |
+| Reflection | Host | [Reflection](workflow/publication.md#reflection) | Evaluate reusable lessons at the designated time under the opt-in rules |
 
 ## Exceptions
 
 | Situation | Follow |
 | --- | --- |
+| Required writer unavailable or state publication unconfirmed | [Workflow state publication](workflow/delegation.md#live-reporting) |
 | Worker unavailable | [Worker unavailability](workflow/delegation.md#worker-unavailability) |
 | Worker settings preference unavailable or unverified | [Worker settings](workflow/delegation.md#worker-settings) |
 | Minor in-scope plan edit | [Changes after approval](workflow/approvals.md#changes-after-approval) |
