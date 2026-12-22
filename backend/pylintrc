@@ -1,5 +1,6 @@
 # Source https://github.com/google/styleguide/blob/c0dac57f2c52b7ddd228d5ffdf4040436f4d8880/pylintrc
 # See LICENSE.pylintrc. Use one process in environments without worker sockets.
+# Fail on configuration errors and omit upstream names Pylint 4 doesn't know.
 
 # This Pylint rcfile contains a best-effort configuration to uphold the
 # best-practices and style described in the Google Python style guide:
@@ -45,6 +46,9 @@ jobs=1
 # active Python interpreter and may run arbitrary code.
 unsafe-load-any-extension=no
 
+# Fail for configuration errors, which a passing score would otherwise hide.
+fail-on=bad-plugin-value,unknown-option-value,unrecognized-option
+
 
 [MESSAGES CONTROL]
 
@@ -73,7 +77,6 @@ disable=R,
         arguments-differ,
         attribute-defined-outside-init,
         backtick,
-        bad-option-value,
         basestring-builtin,
         buffer-builtin,
         c-extension-no-member,
@@ -84,7 +87,6 @@ disable=R,
         coerce-method,
         delslice-method,
         div-method,
-        eq-without-hash,
         execfile-builtin,
         file-builtin,
         filter-builtin-not-iterating,
@@ -102,9 +104,7 @@ disable=R,
         invalid-str-codec,
         locally-disabled,
         long-builtin,
-        long-suffix,
         map-builtin-not-iterating,
-        misplaced-comparison-constant,
         missing-function-docstring,
         metaclass-assignment,
         next-method-called,
@@ -117,8 +117,6 @@ disable=R,
         nonzero-method,
         oct-method,
         old-division,
-        old-ne-operator,
-        old-octal-literal,
         old-raise-syntax,
         parameter-unpacking,
         print-statement,
@@ -127,7 +125,6 @@ disable=R,
         raw_input-builtin,
         rdiv-method,
         reduce-builtin,
-        relative-import,
         reload-builtin,
         round-builtin,
         setslice-method,

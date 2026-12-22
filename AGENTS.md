@@ -54,6 +54,13 @@ Review shell semantics, workflow expressions and any unsupported shell or
 workflow format manually. The [locked uv dependencies](backend/uv.lock)
 include the shell tools and the YAML parser and type stubs.
 
+Follow the [Bazel Starlark style guide](https://bazel.build/rules/bzl-style)
+for `.codex/rules/*.rules`, with Ruff's keyword spacing and an 80-column target.
+Keep these files to literal `prefix_rule` calls with explicit keyword arguments,
+a subset that Python's parser accepts. The locked Ruff formatter and
+[targeted lint rules](README.md#check-one-stack) check them locally and in CI.
+Review the command authority granted by each rule manually.
+
 Stage new files before running checks that use Git's tracked file list.
 Keep tests in the [documented discovery scopes](README.md#check-the-code) so
 the same local and CI jobs run them. Review runner discovery and exclusions
@@ -71,8 +78,8 @@ Before handoff, run the required checks from the repository root.
 
 - Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
   Ruff lint and formatting, strict mypy, Pylint, ShellCheck, shfmt,
-  Python directive, test-scope and API contract generation checks. For Python
-  alone, follow the
+  Codex rules, Python directive, test-scope and API contract generation checks.
+  For Python alone, follow the
   [checker, Ruff, mypy and plugin-enabled Pylint commands](README.md#check-one-stack).
 - Run `./scripts/test-unit.sh` for Vitest and pytest, including the Pylint
   plugin's CLI tests and the tooling checker tests.
