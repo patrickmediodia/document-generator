@@ -1,0 +1,4 @@
+extends:
+  - spec
+rules:
+  no-required-schema-properties-undefined: error

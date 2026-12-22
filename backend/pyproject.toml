@@ -4,11 +4,13 @@ version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "fastapi>=0.115,<1",
+    "pydantic>=2,<3",
     "uvicorn>=0.34,<1",
 ]
 
 [dependency-groups]
 dev = [
+    "datamodel-code-generator>=0.115.0",
     "httpx2>=2,<3",
     "mypy>=2.5,<3",
     "pylint>=4,<5",
@@ -22,6 +24,7 @@ dev = [
 
 [tool.mypy]
 strict = true
+plugins = ["pydantic.mypy"]
 disallow_any_explicit = true
 enable_error_code = ["ignore-without-code"]
 
@@ -29,6 +32,11 @@ enable_error_code = ["ignore-without-code"]
 [[tool.mypy.overrides]]
 module = "astroid.*"
 follow_untyped_imports = true
+
+[tool.pydantic-mypy]
+init_typed = true
+init_forbid_extra = true
+warn_required_dynamic_aliases = true
 
 [tool.ruff]
 line-length = 80
@@ -45,6 +53,10 @@ extend-select = [
     "N",       # Naming
     "TID252",  # Absolute imports
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Generated model descriptions come from OpenAPI and become JSON Schema fields.
+"**/app/api_models.py" = ["D101"]
 
 [tool.ruff.lint.isort]
 force-single-line = true
