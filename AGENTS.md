@@ -1,13 +1,83 @@
-# Repository guidelines
+# Working on this project
+
+Follow project instructions, conventions and host requirements. Inspect existing
+work and, when resuming, check the latest handoff against the current revision.
+Answer questions directly when no change is requested.
+
+For changes, the main agent orchestrates and separate fresh workers execute
+each assigned step. The orchestrator checks gates and presents decisions to
+designated humans for approval. Every participant must read the
+[workflow index](docs/workflow.md) and the sections it requires for their
+assignment before acting.
+
+## Engineering principles
+
+Apply these principles in design, implementation and review, balancing them
+against the actual requirements and established project conventions.
+
+- **DRY (Don't Repeat Yourself).** Centralize repeated knowledge and business
+  rules. Extract shared behavior when genuine uses have the same semantics.
+- **KISS (Keep It Simple, Stupid).** Prefer direct control flow, clear names
+  and the simplest design that meets the requirements and handles failures.
+- **Dependency injection.** Supply required clients, configuration, clocks
+  and other external dependencies through explicit parameters. Assemble them
+  at entry points so callers and tests can choose suitable implementations.
+- **YAGNI (You Aren't Gonna Need It).** Introduce abstractions, extension
+  points and infrastructure when present requirements justify them.
+- **Single source of truth.** Give each shared rule, value or state one
+  authoritative definition. Derive other representations from it.
+- **Separation of concerns.** Keep responsibilities such as domain rules,
+  persistence and presentation at clear boundaries with explicit contracts.
+- **SOLID.** Apply these design principles at appropriate boundaries.
+  - **Single responsibility.** Give each function, module or class a cohesive
+    responsibility and a clear reason to change.
+  - **Open/closed.** Where an extension point is justified, allow new
+    behavior through its stable contract while preserving existing behavior.
+  - **Liskov substitution.** Ensure interchangeable implementations honor
+    the promised inputs, outputs, invariants and failure behavior.
+  - **Interface segregation.** Give callers focused interfaces containing
+    only the operations they need.
+  - **Dependency inversion.** Have high-level policy depend on contracts
+    independent of infrastructure. Keep concrete choices at entry points.
+- **Fail fast.** Validate required inputs, configuration and preconditions
+  before side effects. Give actionable errors and preserve consistent state.
+- **Principle of least astonishment.** Follow established conventions and
+  make interface names, defaults and failure behavior predictable to callers.
+- **Composition over inheritance.** Build behavior from cooperating
+  functions and objects. Use inheritance when a genuine substitutable type
+  relationship justifies it.
+- **Boy Scout rule.** Leave the code you touch easier to understand and
+  maintain. Make small, relevant cleanups within the approved scope, preserve
+  behavior and propose wider cleanup separately.
 
 ## Coding conventions
+
+For each programming or scripting language used in the project, including
+embedded scripts and new languages introduced later, document a named and
+linked style guide, an aligned linter, and a formatter where available. Choose
+and configure tools according to the guide and project conventions. Record
+compatible tool versions or lock their dependencies, document reproducible
+local check commands and run the same checks as blocking CI jobs. Set up
+these standards and checks when introducing a language. Record any formatter
+availability gaps and how they are covered in review.
+
+Run required checks before handoff. Include human review of compliance with
+rules the tools cannot enforce. Review any exceptions and explain targeted
+suppressions. Preserve stricter project requirements and use the project's
+configured tools and locked dependencies where available.
+
+- If writing Python, follow the
+  [Python conventions](docs/workflow/implementation.md#python).
+- If writing Bash, follow the
+  [Bash conventions](docs/workflow/implementation.md#bash).
 
 ### Frontend
 
 - Follow Google's TypeScript conventions when editing `.ts` or `.tsx` files. Use
   two-space indentation, single quotes, semicolons, and named exports for
   application code. [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html)
-- Keep TypeScript strict. Treat unvalidated API data as `unknown` and narrow it
+- Keep TypeScript strict, including `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes`. Treat unvalidated API data as `unknown` and narrow it
   before use. Use `import type` for imports used only as types.
 - Use shadcn/ui for shared UI components. Keep them in
   `frontend/src/components/ui/` and use the theme tokens in
@@ -26,94 +96,29 @@
   Even with [strict mypy](backend/pyproject.toml) (`disallow_any_explicit`,
   `ignore-without-code`), `response.json()` can still yield an inferred `Any`.
 
-## Agent workflow
+### Development tooling
 
-Follow project instructions, conventions and host requirements. Inspect existing
-work and, when resuming, check the latest handoff against the current revision.
-Answer questions directly when no change is requested.
+Frontend checks use ESLint, Prettier and strict TypeScript with the
+[locked npm dependencies](frontend/package-lock.json). Python checks use Ruff,
+Pylint and strict mypy with the [locked uv dependencies](backend/uv.lock).
+Limit nesting and document actual returns and raised exceptions. The separate
+Ruff preview lint pass checks these rules (`PLR1702`, `DOC201`, `DOC501`).
+Do not use `noqa` directives in Python source or stubs.
 
-For changes, the main agent orchestrates. Delegate planning, implementation,
-verification, each review, fixes, rechecks, synthesis and publication to
-separate fresh workers. Workers perform only their assigned step. The orchestrator
-checks gates and presents decisions to designated humans for approval. If
-sub-agents are unavailable, arrange manual separate-worker handoffs or keep the
-step pending.
+Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html)
+and the shell conventions in the workflow. Preserve POSIX shell compatibility
+for scripts using `#!/bin/sh`. ShellCheck and shfmt check tracked shell scripts
+in their interpreter dialect and Bash run steps in GitHub Actions workflows.
+Review shell semantics, workflow expressions and any unsupported shell or
+workflow format manually. The [locked uv dependencies](backend/uv.lock)
+include the shell tools and the YAML parser and type stubs.
 
-Use concise Markdown. Dispatch with `templates/dispatch.md` or specify the role,
-task, inputs, constraints and completion criteria. Use `templates/handoff.md`
-for replies or require status (Completed, Blocked or Needs decision), results,
-current evidence and outstanding items.
+Stage new files before running checks that use Git's tracked file list.
+Keep tests in the [documented discovery scopes](README.md#check-the-code) so
+the same local and CI jobs run them. Review runner discovery and exclusions
+when adding suites or changing test configuration.
 
-### Documentation and work records
-
-Keep current project instructions, constraints and reusable guidance in the
-repository, including useful architecture decision records, migration guides,
-changelogs and explicitly requested deliverables. By default, keep task-specific
-audit reports, test snapshots and review summaries out of the working tree.
-
-Record research findings, decisions and rationale, audit results, verification
-outcomes and review summaries on the corresponding GitHub issue, including the
-reviewed commit SHA and links to supporting evidence where applicable. An issue
-comment is sufficient. Cross-link the issue and pull request. Keep native
-reviews and approvals on the pull request and link them from the issue. Without
-GitHub, use the existing work record. Existing human approval requirements
-apply to publication.
-
-Review changed documentation for stale snapshots and broken references. Before
-removing a historical report, verify that its evidence is accessible from the
-work record, preserve any guidance still needed and update affected links.
-Flag the proposed removal and keep it pending if the evidence is inaccessible.
-
-### Plan
-
-Whether using the dispatch template or dispatching directly, explicitly instruct
-every planning sub-agent to search for relevant industry best practices and
-consult official documentation or other relevant resources before proposing a
-plan. Prefer primary sources, especially official documentation and
-specifications for the versions in use. Scale research depth to complexity, risk
-and uncertainty. A focused check of one authoritative source may suffice for
-routine changes.
-
-Require the planning handoff to identify sources consulted, explain how findings
-apply to the project and distinguish documented findings, local experimental
-evidence (if any) and recommendations. For material decisions, the handoff must
-compare reasonable alternatives and explain trade-offs, compatibility
-constraints and the rationale for the recommendation. If research is blocked or
-no relevant guidance is found, the handoff must report the gap and flag
-unsupported assumptions as unverified. Project rules, host restrictions and
-human approval requirements still apply.
-
-Before implementation, record a plan in the remote GitHub issue or, without
-GitHub, the existing work record. Use `.github/ISSUE_TEMPLATE/task.md` when
-available. Include scope, stories (US), testable criteria (AC), relevant failure
-cases, applicable invariants (INV), stable IDs, risk rationale, steps, checks,
-reviews and human decisions.
-Assess impact and reversibility, and select the highest applicable risk level.
-
-| Risk | Change | Minimum verification and review |
-| --- | --- | --- |
-| Lightweight | Small, reversible change preserving behavior and authority | Targeted checks and self-review |
-| Standard | Bounded, compatible behavior change or substantial refactor | Relevant tests and one fresh independent reviewer |
-| Elevated | Breaking change, operational impact or change in authority | Full check suite, one fresh independent reviewer plus relevant specialists, migration and rollback assessment |
-| Critical | Irreversible change or severe impact | Elevated requirements, independent verification and explicit human approval before action |
-
-Self-review, mandatory project checks and stronger project requirements apply
-at every level. Obtain human approval of the direction and plan before
-breaking, high-impact or hard-to-reverse changes. Pause for a human decision
-when scope or authority is unclear or materially changes.
-
-For every agreed change to the plan, scope, user stories or acceptance criteria,
-including minor edits, obtain explicit human publication approval and update the
-existing remote GitHub issue before proceeding. If approval is missing or the
-update fails or cannot be confirmed, keep work pending and report the blocker.
-A local draft or pull request alone leaves this gate pending. Without GitHub,
-update the existing work record before proceeding.
-
-### Implement
-
-Name issue branches `<issue-id>-<issue-slug>` using the unpadded numeric issue
-ID and a lowercase kebab-case slug, without a provider prefix (for example,
-`12-document-cli-help`).
+## Project implementation and checks
 
 Use test-driven development (TDD) for new behavior and bug fixes. Write one
 test through a public interface and confirm it fails for the expected reason.
@@ -124,11 +129,11 @@ the failing and passing results in the issue or explain any exception there.
 Before handoff, run the required checks from the repository root.
 
 - Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
-  Ruff lint and formatting, strict mypy and Pylint. For Python alone, run
-  `uv run --locked mypy app tests ../scripts/pylint_plugins` from `backend/`
-  alongside the [Ruff and plugin-enabled Pylint commands](README.md#check-one-stack).
+  Ruff lint and formatting, strict mypy, Pylint, ShellCheck, shfmt,
+  Python directive and test-scope checks. For Python alone, follow the
+  [checker, Ruff, mypy and plugin-enabled Pylint commands](README.md#check-one-stack).
 - Run `./scripts/test-unit.sh` for Vitest and pytest, including the Pylint
-  plugin's CLI tests.
+  plugin's CLI tests and the tooling checker tests.
 - For changes affecting the browser, API integration or browser tests, also
   run `./scripts/test-browser.sh`. See the [browser setup](README.md#browser-tests)
   and record the seed for any failure.
@@ -137,14 +142,7 @@ Rerun affected checks after edits. Record commands, results and the reviewed
 revision in the pull request or work record. Keep work pending if any required
 check fails or has not run.
 
-Preserve behavior outside scope. Verify successful behavior and relevant failure
-cases and self-review every AC and applicable INV against current evidence.
-Return to planning for material scope or risk changes. Link the plan and record
-changes, deviations, story-to-criterion mapping and verification in the pull
-request or existing work record using `.github/pull_request_template.md` when
-available. Record material decisions in the plan.
-
-### Review and handoff
+## Project review standard
 
 Apply [Google's code review standard](https://google.github.io/eng-practices/review/reviewer/standard.html).
 Favor approval when the change improves overall code health and meets the
@@ -163,21 +161,23 @@ approval. Accept the author's choice among equally sound designs.
    project conventions and engineering principles. Record the decision
    and rationale in the issue or pull request.
 
-Give reviewers the agreed criteria, actual diff, revision and evidence. Use
-`templates/review.md` or report the reviewed revision, verdict, current
-AC/INV evidence (pass, fail or unverified), blocking and advisory findings
-with remedies and dispositions. Keep independent reviews separate from
-implementer self-review and use a separate synthesis worker to reconcile
-findings when several reviewers are required.
+Follow the [review procedure](docs/workflow/review.md) for evidence, scope,
+verdicts and dispositions.
 
-Reassess risk from the final diff. Record risk and rationale changes, required
-and completed reviews, verdicts, findings, gaps, decisions and approvals against
-the reviewed revision in the work record. Retain the agreed minimum checks and
-reviews, meet new risk requirements and renew checks, reviews and approvals
-affected by edits. Missing or stale evidence is unverified. Keep work pending
-until required evidence, checks, reviews, human decisions and blocking findings
-are resolved. Report the blocker and resolution.
+## Reflect at ticket completion
 
-Obtain explicit human approval before irreversible actions or publication.
-Merge through the established process after required checks and reviews pass
-and a human explicitly approves the current reviewed revision.
+Once per ticket, after merge and any applicable deployment verification, the
+host automatically gives brief consideration to novel, actionable, reusable
+lessons with a natural existing destination. Skip reflection after individual
+workers, stages and retries. Remain silent if no lesson qualifies.
+
+Batch qualifying lessons into one review. Choose the narrowest applicable
+existing instruction, skill, agent definition or workflow document for each.
+Include the reason, destination path and exact proposed diff, and request
+explicit opt-in for each suggestion individually. An explicit "remember this"
+request triggers the same review immediately. Omit lessons already proposed
+for the ticket. Declined or unanswered suggestions and those without explicit
+opt-in cause no persistent changes and do not block ticket completion.
+
+Apply existing change controls to approved suggestions and use follow-up work
+for closed tickets. Obtain any designated formal approvals separately.

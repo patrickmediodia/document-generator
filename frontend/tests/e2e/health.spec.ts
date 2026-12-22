@@ -45,11 +45,11 @@ for (const fault of ['network', 'server', 'payload']) {
     }
     if (fault === 'server') {
       return route.fulfill({
-        status: 500 + (values[4] % 100),
+        status: 500 + (values.readUInt8(4) % 100),
         json: {status: 'ok'},
       });
     }
-    return route.fulfill({json: {status: values[4]}});
+    return route.fulfill({json: {status: values.readUInt8(4)}});
   };
 
   test(`recovers from ${fault} failure at ${width}x${height} (seed ${seed})`, async ({

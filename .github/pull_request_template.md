@@ -1,20 +1,22 @@
 ## Issue
 
-Refs #...
+Closes #...
 
-<!-- Use Closes #... if merging should close the completed issue. Link this pull
-request from the issue. -->
+<!-- Repeat Closes for each completed issue (Closes #..., Closes #...). Use
+Refs #... for partial or related work. Link this pull request from the issue.
+Follow the issue-closure checks in docs/workflow/publication.md before and
+after merge. -->
 
 ## Changes
 
 <!-- Summarize the implemented scope and deviations. Link material decisions
-in the issue. Preserve behavior outside scope. -->
+and the approved mandate in the issue. Preserve behavior outside scope. -->
 
 ## Traceability
 
 | Story | Acceptance criteria |
 | --- | --- |
-| US-1 | AC-1 |
+| US-001 | AC-001 |
 
 ## Verification
 
@@ -27,8 +29,8 @@ INV row if inapplicable. -->
 
 | ID | Result | Evidence |
 | --- | --- | --- |
-| AC-1 | | |
-| INV-1 | | |
+| AC-001 | | |
+| INV-001 | | |
 
 <!-- Record mandatory and other project check results as applicable. Link the
 verification outcomes recorded on the issue. -->
@@ -36,7 +38,7 @@ verification outcomes recorded on the issue. -->
 ## Review
 
 - Final risk (rationale if changed):
-- Required review (based on risk in AGENTS.md):
+- Required review (based on docs/workflow/risk.md):
 
 | Review role / reviewer | Reviewed revision | Verdict | Report link |
 | --- | --- | --- | --- |
@@ -53,4 +55,6 @@ this pull request and link them from the issue with the review summaries. -->
 <!-- Link findings and their dispositions from the review reports. Record
 unresolved blocking findings, unverified items, outstanding checks or reviews
 and pending human decisions. Keep work pending while required items remain open.
-Record human approvals, with approver and covered revision. -->
+Record explicit designated human final approval, with approver and covered
+reviewed revision, before merge. A changed revision requires fresh final
+approval. Never enable or initiate auto-merge. -->
