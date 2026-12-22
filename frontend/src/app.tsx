@@ -1,8 +1,13 @@
 import {useEffect, useState} from 'react';
 
+import type {paths} from '@/api-types';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 
 type ApiStatus = 'checking' | 'connected' | 'unavailable';
+type HealthResponse =
+  paths['/api/health']['get']['responses'][200]['content']['application/json'];
+
+const healthyResponse: HealthResponse = {status: 'ok'};
 
 const statusMessages: Record<ApiStatus, string> = {
   checking: 'Checking the API connection…',
@@ -30,7 +35,7 @@ export function App() {
           typeof data !== 'object' ||
           data === null ||
           !('status' in data) ||
-          data.status !== 'ok'
+          data.status !== healthyResponse.status
         ) {
           throw new Error('Unexpected health check response.');
         }

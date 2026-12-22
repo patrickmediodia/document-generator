@@ -43,6 +43,18 @@ test.each([
     respond: () => Response.json({status: 'ok'}, {status: 503}),
   },
   {
+    failure: 'a successful response omits the status',
+    respond: () => Response.json({}),
+  },
+  {
+    failure: 'a successful response is not an object',
+    respond: () => Response.json(null),
+  },
+  {
+    failure: 'the response body is malformed JSON',
+    respond: () => new Response('invalid JSON'),
+  },
+  {
     failure: 'a successful response reports an unexpected status',
     respond: () => Response.json({status: 'unknown'}),
   },
