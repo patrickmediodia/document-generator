@@ -25,18 +25,22 @@ FastAPI or inspect `GET /api/health` in the [API docs](http://127.0.0.1:8000/doc
 
 ## Plan a change
 
-Record the [plan](AGENTS.md#plan) in the GitHub issue before implementation.
-Get approval and publish plan changes before proceeding. Name branches
-`<issue-id>-<issue-slug>`, for example `12-document-cli-help`. Follow the
-[review workflow](AGENTS.md#review-and-handoff) before merging.
+This project uses [Workflow Kit v0.1.0](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.1.0)
+at commit `f538e6b30630b067451dde3d5a1d9f859af14c6c`.
+Follow [AGENTS.md](AGENTS.md) and the [workflow index](docs/workflow.md).
+
+[Plan the change](docs/workflow/planning.md) and obtain the
+[initial approval](docs/workflow/approvals.md#initial-approval) before
+publishing the issue and starting implementation. Follow the
+[worktree and branch convention](docs/workflow/implementation.md#worktrees-and-branches),
+the [review procedure](docs/workflow/review.md) and the
+[final approval gate](docs/workflow/approvals.md#final-approval).
 
 The PR template defaults to `Closes #...`. Repeat the keyword for each completed
 issue when merging into the default branch, for example `Closes #12, Closes #34`.
 Use `Refs #56` for partial or related work, and use only `Refs` when no issue
-should close. Follow the [issue-closure checks](AGENTS.md#review-and-handoff)
-before and after merge. Confirm the base and GitHub's recognized closing issues
-before merge, then verify and record the intended issue closures before
-reporting completion.
+should close. Follow the [merge safeguards and closure checks](docs/workflow/publication.md)
+before and after merge.
 
 ## Check the code
 

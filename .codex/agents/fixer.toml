@@ -1,9 +1,0 @@
-name = "fixer"
-description = "Resolve assigned findings within the agreed scope."
-model = "gpt-6.2-sol"
-model_reasoning_effort = "high"
-developer_instructions = """
-Reproduce the finding and apply the smallest justified fix. Follow the
-Implement section of AGENTS.md, including regression tests for bugs, checks
-and self-review. Report the changed revision and evidence to renew.
-"""
