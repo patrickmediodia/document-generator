@@ -49,12 +49,31 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 
 | Command | Coverage | When to run |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff, strict mypy and Pylint | Before every handoff |
-| `./scripts/test-unit.sh` | Vitest and pytest | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive and test-scope checks | Before every handoff |
+| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
 | `./scripts/test-browser.sh` | Playwright with Chromium, Vite and FastAPI | For browser, API integration or browser test changes |
+
+The CI workflow runs the same three scripts with locked dependencies. Stage
+new files before running the static checks because the shell, Python directive
+and test-scope checks use the Git-tracked file list.
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 `frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
+Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`
+or `scripts/ci/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
+The test-scope guard rejects recognized test filenames outside these suite
+directories or inside their default excluded directories and config files.
+Check actual test collection when changing runner settings or
+adding new suites and keep this guard aligned with those changes.
+
+The gate adopts the [Workflow Kit v0.1.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/f538e6b30630b067451dde3d5a1d9f859af14c6c/docs/RELEASING.md)
+for ShellCheck, shfmt, prohibited Python `noqa` directives and selected Ruff
+preview rules. The shell checker lints and compares formatting without
+running the scripts or workflow snippets. It checks tracked shell files and
+Bash run steps in tracked GitHub Actions workflows. Follow the
+[project coding conventions](AGENTS.md#development-tooling) for manual review.
+ShellCheck, shfmt, PyYAML and its typing stubs are development dependencies
+pinned in `backend/uv.lock`.
 
 ### Browser tests
 
@@ -78,16 +97,29 @@ from `frontend/` with the reported path.
 In `frontend/`, run `npm run check` and `npm test`. Use `npm run build` for
 the production build.
 
-In `backend/`, check FastAPI, the [Pylint plugin](scripts/pylint_plugins/README.md)
-and their tests.
+From the repository root, run the repository-wide development checks
+individually.
 
 ```sh
-uv run --locked ruff check --config pyproject.toml . ../scripts/pylint_plugins
-uv run --locked ruff format --config pyproject.toml --check . ../scripts/pylint_plugins
-uv run --locked mypy app tests ../scripts/pylint_plugins
+uv run --project backend --locked python scripts/ci/check_noqa.py
+uv run --project backend --locked python scripts/ci/check_test_scopes.py
+uv run --project backend --locked python scripts/ci/check_shell.py
+```
+
+In `backend/`, check FastAPI, the [Pylint plugin](scripts/pylint_plugins/README.md),
+the repository checkers and their tests.
+
+```sh
+plugins=../scripts/pylint_plugins
+checkers=../scripts/ci
+uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers"
+uv run --locked ruff format --config pyproject.toml --check . "$plugins" "$checkers"
+uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers"
+uv run --locked mypy app tests "$plugins" "$checkers"
 PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
-  --load-plugins=pylint_plugins app tests ../scripts/pylint_plugins
-uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests
+  --load-plugins=pylint_plugins app tests "$plugins" "$checkers"
+uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
 ```
 
 [Our mypy settings](backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)

@@ -76,7 +76,8 @@ configured tools and locked dependencies where available.
 - Follow Google's TypeScript conventions when editing `.ts` or `.tsx` files. Use
   two-space indentation, single quotes, semicolons, and named exports for
   application code. [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html)
-- Keep TypeScript strict. Treat unvalidated API data as `unknown` and narrow it
+- Keep TypeScript strict, including `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes`. Treat unvalidated API data as `unknown` and narrow it
   before use. Use `import type` for imports used only as types.
 - Use shadcn/ui for shared UI components. Keep them in
   `frontend/src/components/ui/` and use the theme tokens in
@@ -95,16 +96,27 @@ configured tools and locked dependencies where available.
   Even with [strict mypy](backend/pyproject.toml) (`disallow_any_explicit`,
   `ignore-without-code`), `response.json()` can still yield an inferred `Any`.
 
-### Existing tooling
+### Development tooling
 
 Frontend checks use ESLint, Prettier and strict TypeScript with the
-[locked npm dependencies](frontend/package-lock.json). Backend checks use Ruff,
+[locked npm dependencies](frontend/package-lock.json). Python checks use Ruff,
 Pylint and strict mypy with the [locked uv dependencies](backend/uv.lock).
-The current POSIX shell scripts and CI command snippets do not yet have a
-dedicated shell linter or formatter in the project check suite. Review them
-against the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html)
-and the shell conventions in the workflow. Follow the planning and approval
-rules for additions to the local and CI checks.
+Limit nesting and document actual returns and raised exceptions. The separate
+Ruff preview lint pass checks these rules (`PLR1702`, `DOC201`, `DOC501`).
+Do not use `noqa` directives in Python source or stubs.
+
+Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html)
+and the shell conventions in the workflow. Preserve POSIX shell compatibility
+for scripts using `#!/bin/sh`. ShellCheck and shfmt check tracked shell scripts
+in their interpreter dialect and Bash run steps in GitHub Actions workflows.
+Review shell semantics, workflow expressions and any unsupported shell or
+workflow format manually. The [locked uv dependencies](backend/uv.lock)
+include the shell tools and the YAML parser and type stubs.
+
+Stage new files before running checks that use Git's tracked file list.
+Keep tests in the [documented discovery scopes](README.md#check-the-code) so
+the same local and CI jobs run them. Review runner discovery and exclusions
+when adding suites or changing test configuration.
 
 ## Project implementation and checks
 
@@ -117,11 +129,11 @@ the failing and passing results in the issue or explain any exception there.
 Before handoff, run the required checks from the repository root.
 
 - Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
-  Ruff lint and formatting, strict mypy and Pylint. For Python alone, run
-  `uv run --locked mypy app tests ../scripts/pylint_plugins` from `backend/`
-  alongside the [Ruff and plugin-enabled Pylint commands](README.md#check-one-stack).
+  Ruff lint and formatting, strict mypy, Pylint, ShellCheck, shfmt,
+  Python directive and test-scope checks. For Python alone, follow the
+  [checker, Ruff, mypy and plugin-enabled Pylint commands](README.md#check-one-stack).
 - Run `./scripts/test-unit.sh` for Vitest and pytest, including the Pylint
-  plugin's CLI tests.
+  plugin's CLI tests and the tooling checker tests.
 - For changes affecting the browser, API integration or browser tests, also
   run `./scripts/test-browser.sh`. See the [browser setup](README.md#browser-tests)
   and record the seed for any failure.

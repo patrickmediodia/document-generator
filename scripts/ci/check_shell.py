@@ -1,0 +1,198 @@
+"""Check tracked shell files and inline workflow Bash without executing them."""
+
+from collections.abc import Iterator
+import os
+import pathlib
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+import yaml
+
+SHELL_EXTENSIONS = frozenset({".sh", ".bash", ".dash", ".ksh"})
+SHELL_SHEBANG = re.compile(
+    rb"^#!\s*(?:\S*/)?(?:env\s+(?:-S\s+)?)?"
+    rb"(?:bash|sh|dash|ksh)(?:\s|$)"
+)
+TOOLS = ("shellcheck", "shfmt")
+SHFMT_OPTIONS = ("-d", "-i", "2", "-ci", "-bn")
+
+
+def tracked_paths() -> Iterator[pathlib.Path]:
+    """Yield paths tracked by Git."""
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"], capture_output=True, check=True
+    ).stdout
+    for name in tracked.split(b"\0"):
+        if not name:
+            continue
+        yield pathlib.Path(os.fsdecode(name))
+
+
+def tracked_scripts() -> Iterator[pathlib.Path]:
+    """Find tracked shell files by extension or interpreter shebang."""
+    for path in tracked_paths():
+        if path.suffix in SHELL_EXTENSIONS:
+            yield path
+        elif path.is_file():
+            with path.open("rb") as stream:
+                if SHELL_SHEBANG.match(stream.readline()):
+                    yield path
+
+
+def workflow_paths() -> Iterator[pathlib.Path]:
+    """Find tracked GitHub Actions workflows."""
+    for path in tracked_paths():
+        if path.parent == pathlib.Path(".github/workflows") and path.suffix in {
+            ".yml",
+            ".yaml",
+        }:
+            yield path
+
+
+def mapping(value: object, location: str) -> dict[object, object]:
+    """Require a YAML mapping where the workflow schema expects one.
+
+    Returns:
+        The original dictionary.
+
+    Raises:
+        TypeError: If the value is not a dictionary.
+    """
+    if not isinstance(value, dict):
+        raise TypeError(f"{location}: expected a mapping")
+    return value
+
+
+def default_shell(scope: dict[object, object], inherited: str) -> str:
+    """Resolve run-shell defaults for a workflow or job.
+
+    Returns:
+        The configured shell command or the inherited default.
+
+    Raises:
+        TypeError: If the defaults or run settings are not mappings
+            or the shell command is not a string.
+    """
+    defaults = mapping(scope.get("defaults", {}), "defaults")
+    run = mapping(defaults.get("run", {}), "defaults.run")
+    shell = run.get("shell", inherited)
+    if not isinstance(shell, str):
+        raise TypeError("defaults.run.shell: expected a shell command")
+    return shell
+
+
+def bash_shell(shell: object) -> bool:
+    """Recognize Bash shorthands and explicit Bash command templates.
+
+    Returns:
+        True if the command names bash, with or without a path.
+
+    Raises:
+        ValueError: If the shell is not a nonempty command string
+            or has invalid quoting or escaping.
+    """
+    if not isinstance(shell, str) or not shell.strip():
+        raise ValueError("step shell: expected a shell command")
+    command = shlex.split(shell)[0]
+    return pathlib.PurePath(command).name == "bash"
+
+
+def workflow_scripts(path: pathlib.Path) -> Iterator[tuple[str, str]]:
+    """Yield source labels and Bash snippets from workflow run steps.
+
+    Raises:
+        OSError: If the workflow file cannot be read.
+        yaml.YAMLError: If the workflow contains invalid YAML.
+        TypeError: If a workflow field has the wrong type for parsing.
+        ValueError: If a step has an invalid shell command.
+    """
+    workflow = mapping(yaml.safe_load(path.read_text()), str(path))
+    jobs = mapping(workflow.get("jobs"), "jobs")
+    for job_name, value in jobs.items():
+        job = mapping(value, f"job {job_name}")
+        # Reusable workflows have no local run steps.
+        steps = job.get("steps", [])
+        if not isinstance(steps, list):
+            raise TypeError(f"job {job_name}: expected a steps list")
+        runner = job.get("runs-on", "")
+        default = (
+            "pwsh"
+            if isinstance(runner, str) and runner.startswith("windows-")
+            else "bash"
+        )
+        shell = default_shell(job, default_shell(workflow, default))
+        for index, step_value in enumerate(steps, start=1):
+            step = mapping(step_value, f"job {job_name} step {index}")
+            if "run" not in step:
+                continue
+            label = f"{path} job {job_name} step {index}"
+            run = step["run"]
+            if not isinstance(run, str):
+                raise TypeError(f"{label}: expected a run string")
+            if bash_shell(step.get("shell", shell)):
+                yield label, run if run.endswith("\n") else run + "\n"
+
+
+def check_source(
+    label: str, *, arguments: tuple[str, ...], source: str | None = None
+) -> bool:
+    """Run both read-only checks, supplying inline snippets through stdin.
+
+    Returns:
+        True if both ShellCheck and shfmt exit successfully.
+    """
+    checker_options: tuple[str, ...] = ()
+    formatter_options: tuple[str, ...] = SHFMT_OPTIONS
+    if source is not None:
+        checker_options = ("--shell=bash",)
+        formatter_options += ("-ln=bash",)
+    failed = False
+    for tool, options in zip(TOOLS, (checker_options, formatter_options)):
+        print(f"{tool}: {label}", flush=True)
+        result = subprocess.run(
+            [tool, *options, *arguments],
+            input=source,
+            text=True,
+            check=False,
+        )
+        failed |= result.returncode != 0
+    return not failed
+
+
+def main() -> int:
+    """Check tracked shell files and workflow commands.
+
+    Returns:
+        Zero if both tools pass, one for failures or incomplete checks.
+    """
+    for tool in TOOLS:
+        if shutil.which(tool) is None:
+            print(f"Required shell tool not found: {tool}", file=sys.stderr)
+            return 1
+    passed = True
+    location = "tracked shell scripts"
+    try:
+        for path in tracked_scripts():
+            location = str(path)
+            passed &= check_source(str(path), arguments=(f"./{path}",))
+        for workflow in workflow_paths():
+            location = str(workflow)
+            for label, source in workflow_scripts(workflow):
+                passed &= check_source(label, arguments=("-",), source=source)
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        subprocess.SubprocessError,
+        yaml.YAMLError,
+    ) as error:
+        print(f"Shell checks failed ({location}): {error}", file=sys.stderr)
+        return 1
+    return int(not passed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
