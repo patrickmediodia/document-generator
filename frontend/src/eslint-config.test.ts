@@ -1,6 +1,8 @@
 import {ESLint} from 'eslint';
 import {expect, test} from 'vitest';
 
+import packageJson from '../package.json?raw';
+
 interface Fault {
   fault: string;
   file: string;
@@ -8,6 +10,24 @@ interface Fault {
   rule: string;
   typed?: boolean;
   message?: string;
+}
+
+type Sample = Pick<Fault, 'code' | 'file' | 'rule'>;
+
+const feature = 'src/features/a/a.tsx';
+
+function fixedColor(code: string): Fault {
+  return {
+    fault: `a fixed color in ${code}`,
+    file: feature,
+    code,
+    rule: 'no-restricted-syntax',
+    message: 'Use a color from tokens',
+  };
+}
+
+function syntax(code: string): Sample {
+  return {file: feature, code, rule: 'no-restricted-syntax'};
 }
 
 // At least one planted fault for each group of rules in eslint.config.js.
@@ -165,29 +185,119 @@ const faults: Fault[] = [
     rule: 'no-restricted-syntax',
     message: 'Only app/ loads code on demand',
   },
+  ...['js', 'cjs', 'mjs', 'jsx', 'cts', 'mts'].map((extension) => ({
+    fault: `a .${extension} file, even one that turns lint off`,
+    file: `src/a.${extension}`,
+    code: '/* eslint-disable */\ntest.only();',
+    rule: 'no-restricted-syntax',
+    message: 'Write TypeScript',
+  })),
+  {
+    fault: 'a fixed wait in a .tsx browser test',
+    file: 'tests/e2e/a.spec.tsx',
+    code: "test('a', async ({page}) => { await page.waitForTimeout(1); });",
+    rule: 'playwright/no-wait-for-timeout',
+  },
+  {
+    fault: 'an unnamed Fluent compound button',
+    file: feature,
+    code: 'export const A = () => <CompoundButton icon={<Icon />} />;',
+    rule: 'no-restricted-syntax',
+    message: 'Name an icon-only button',
+  },
+  ...[
+    "export const a = '#fff';",
+    "export const a = '#a1b2c3';",
+    "export const a = '1px solid #ccc';",
+    "export const a = '#ccc 1px solid';",
+    "export const a = 'linear-gradient(90deg, #fff, #000)';",
+    'export const a = (w: string) => w + ` solid #ccc`;',
+    'export const A = () => <Icon color="#fff" />;',
+    "makeStyles({a: {boxShadow: 'var(--x) #000'}});",
+    "shorthands.borderColor('red');",
+    "shorthands.borderColor(tokens.a, 'red');",
+    "shorthands.border('1px', 'solid', 'red');",
+    "shorthands.borderTop('solid', '1px', 'red');",
+    "shorthands.outline('1px', 'solid', 'red');",
+  ].map(fixedColor),
+  ...[
+    'self.fetch("/a");',
+    'new self.EventSource("/a");',
+    'new window.XMLHttpRequest();',
+    'new window.WebSocket("/a");',
+    'new globalThis.WebSocket("/a");',
+  ].map((code) => ({
+    fault: `a request through ${code}`,
+    file: 'src/features/a/a.ts',
+    code,
+    rule: 'no-restricted-properties',
+    message: 'Send requests through lib/',
+  })),
+  {
+    fault: 'another Fluent package',
+    file: feature,
+    code: "import {a} from '@fluentui/react-calendar-compat';",
+    rule: 'no-restricted-imports',
+    message: 'Import Fluent UI v9',
+  },
+  {
+    fault: 'a new package',
+    file: feature,
+    code: "import {a} from 'lodash';",
+    rule: 'no-restricted-imports',
+    message: 'A new package',
+  },
+];
+
+// Correct code that a rule must leave alone.
+const accepted: Sample[] = [
+  ...[
+    'export const A = () => <UploadButton onFiles={onFiles} />;',
+    "export const a = 'Invoice #100';",
+    'export const A = () => <a href="#added">Added</a>;',
+    'export const A = () => <a href="#add">Add</a>;',
+    "shorthands.borderColor('transparent');",
+    "shorthands.border('1px', 'solid', tokens.colorNeutralStroke1);",
+  ].map(syntax),
+  {file: 'eslint.config.js', code: 'f();', rule: 'no-restricted-syntax'},
 ];
 
 /** Lints code as if it were the named file, which need not exist. */
-async function lint({file, code, rule, typed = false}: Fault) {
+async function lint({file, code, rule}: Sample, typed = false) {
   const eslint = new ESLint({
     ruleFilter: ({ruleId}) => ruleId === rule,
     overrideConfig: {languageOptions: {parserOptions: {projectService: typed}}},
   });
   const results = await eslint.lintText(code, {filePath: file});
-  return results
-    .flatMap(({messages}) => messages)
-    .filter(({ruleId}) => ruleId === rule)
-    .map(({message}) => message);
+  return results.flatMap(({messages}) => messages);
 }
 
 test.each(faults)(
   'lint reports $fault',
   async (fault) => {
-    const messages = await lint(fault);
+    const messages = await lint(fault, fault.typed);
+    const reported = messages
+      .filter(({ruleId}) => ruleId === fault.rule)
+      .map(({message}) => message);
 
-    expect(messages).toContainEqual(
+    expect(reported).toContainEqual(
       expect.stringContaining(fault.message ?? ''),
     );
   },
   30_000,
 );
+
+test.each(accepted)(
+  'lint accepts $code',
+  async (sample) => {
+    expect(await lint(sample)).toStrictEqual([]);
+  },
+  30_000,
+);
+
+test('npm run lint also runs Knip', () => {
+  expect(JSON.parse(packageJson)).toHaveProperty(
+    'scripts.lint',
+    expect.stringMatching(/&& knip$/u),
+  );
+});

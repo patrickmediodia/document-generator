@@ -15,7 +15,8 @@ import tseslint from 'typescript-eslint';
 const typescriptFiles = ['**/*.{ts,tsx}'];
 const sourceFiles = ['src/**/*.{ts,tsx}'];
 const testFiles = ['src/**/*.{test,test-helper}.{ts,tsx}'];
-const browserTestFiles = ['tests/e2e/**/*.ts'];
+const browserTestFiles = ['tests/e2e/**/*.{ts,tsx}'];
+const otherScriptFiles = ['**/*.{js,cjs,mjs,jsx,cts,mts}'];
 
 const hooksPreset = reactHooks.configs.flat['recommended-latest'];
 
@@ -101,15 +102,52 @@ const moduleSyntax = [
 const stylesCall = 'CallExpression[callee.name=/^make(Reset|Static)?Styles$/]';
 const colorKeyword =
   '/^(transparent|currentcolor|inherit|initial|unset|none|Canvas|CanvasText|LinkText|GrayText|Highlight|HighlightText|ButtonFace|ButtonText|ButtonBorder)$/i';
+const shorthandCall = "CallExpression[callee.object.name='shorthands']";
+
+// A hex color, and the CSS around it that tells it apart from text like '#100'.
+const hex = String.raw`#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])`;
+const borderStyle = 'solid|dashed|dotted|double|groove|ridge|inset|outset';
+const cssColor = [
+  // The color alone.
+  String.raw`^\s*${hex}(\s+!important)?\s*;?\s*$`,
+  // After a border style or a length, or before one or another color.
+  String.raw`(\b(${borderStyle}|thin|medium|thick)|\d(px|r?em)|(^|\s)0)\s+${hex}`,
+  String.raw`^\s*${hex}\s+(\d|#|${borderStyle}|thin|medium|thick)`,
+  String.raw`\b(color|background):\s*${hex}`,
+  String.raw`gradient\(.*${hex}`,
+].join('|');
+const colorFunction = String.raw`\b(rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix)a?\(`;
+const colorMessage = 'Use a color from tokens.';
+
+/** Matches strings and template text that fit the pattern. */
+function text(pattern) {
+  return `:matches(Literal[value=/${pattern}/i], TemplateElement[value.raw=/${pattern}/i])`;
+}
+
 const classMessage = 'Use makeStyles, and join classes with mergeClasses.';
 const styleSyntax = [
   {
-    selector: `:matches(Literal[value=/#[0-9a-f]{3,8}\\b|\\b(rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix)a?\\(/i], TemplateElement[value.raw=/#[0-9a-f]{3,8}\\b|\\b(rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix)a?\\(/i])`,
-    message: 'Use a color from tokens.',
+    // A link target such as href="#add" is not a color.
+    selector: `${text(`${cssColor}|${colorFunction}`)}:not(JSXAttribute[name.name='href'] > Literal)`,
+    message: colorMessage,
+  },
+  {
+    // In style code, a hex color counts wherever it is in the string.
+    selector: `:matches(${stylesCall}, ${shorthandCall}, JSXAttribute[name.name='style']) ${text(hex)}`,
+    message: colorMessage,
   },
   {
     selector: `${stylesCall} Property[key.name=/color$/i] > Literal[value!=${colorKeyword}]`,
-    message: 'Use a color from tokens.',
+    message: colorMessage,
+  },
+  {
+    selector: `${shorthandCall}[callee.property.name=/Color$/] > Literal.arguments[value!=${colorKeyword}]`,
+    message: colorMessage,
+  },
+  {
+    // The other shorthands take their color third.
+    selector: `${shorthandCall}[callee.property.name=/^(border(Top|Right|Bottom|Left)?|outline|textDecoration)$/] > Literal.arguments:nth-child(3)[value!=${colorKeyword}]`,
+    message: colorMessage,
   },
   {
     selector:
@@ -136,9 +174,12 @@ function lacksAttribute(names) {
 
 const labelTooltip =
   "JSXElement:has(> JSXOpeningElement[name.name='Tooltip']:has(> JSXAttribute[name.name='relationship'][value.value='label']))";
+// Fluent's own buttons. A component of the application names itself.
+const fluentButton =
+  '/^(Breadcrumb|Carousel|CarouselAutoplay|CarouselNav|CarouselNavImage|Compound|Info|Menu|Split|TagPicker|TeachingPopoverCarouselNav|Toggle|Toolbar|ToolbarRadio|ToolbarToggle)?Button$/';
 const fluentNameSyntax = [
   {
-    selector: `JSXOpeningElement[selfClosing=true][name.name=/Button$/]${lacksAttribute('aria-label|aria-labelledby|children')}:not(${labelTooltip} > JSXElement > JSXOpeningElement)`,
+    selector: `JSXOpeningElement[selfClosing=true][name.name=${fluentButton}]${lacksAttribute('aria-label|aria-labelledby|children')}:not(${labelTooltip} > JSXElement > JSXOpeningElement)`,
     message: 'Name an icon-only button with aria-label or a label Tooltip.',
   },
   {
@@ -181,8 +222,13 @@ const requestGlobals = [
   'fetch',
 ].map((name) => ({name, message: requestMessage}));
 const requestProperties = [
-  {object: 'window', property: 'fetch', message: requestMessage},
-  {object: 'globalThis', property: 'fetch', message: requestMessage},
+  ...['globalThis', 'self', 'window'].flatMap((object) =>
+    requestGlobals.map(({name}) => ({
+      object,
+      property: name,
+      message: requestMessage,
+    })),
+  ),
   {object: 'navigator', property: 'sendBeacon', message: requestMessage},
 ];
 const htmlProperties = [
@@ -483,6 +529,22 @@ export default defineConfig(
       '@typescript-eslint/consistent-indexed-object-style': 'off',
       '@typescript-eslint/naming-convention': 'off',
       'max-lines': 'off',
+    },
+  },
+  {
+    // Only TypeScript gets every rule. Last, so that nothing overrides it.
+    files: otherScriptFiles,
+    ignores: ['eslint.config.js'],
+    languageOptions: {parser: tseslint.parser},
+    linterOptions: {noInlineConfig: true},
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Program',
+          message: 'Write TypeScript in a .ts or .tsx file.',
+        },
+      ],
     },
   },
 );
