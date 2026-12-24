@@ -188,8 +188,9 @@ def test_refuses_a_check_that_needs_too_much_memory() -> None:
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux limits")
 def test_refuses_a_document_that_needs_too_much_memory() -> None:
     """Checks a document that the parser cannot hold within the limit."""
-    runs = "<w:r><w:t>a</w:t></w:r>" * 850_000
-    content = documents.docx(f"<w:p>{runs}</w:p>" + GOOD_BODY)
+    # Reading this takes about 1 GB, well over the limit on any computer.
+    dense = "<w:t/>a" * 2_900_000
+    content = documents.docx(f"<w:p>{dense}</w:p>" + GOOD_BODY)
 
     assert _refusal(content).code == Code.CONTENTS_TOO_LARGE
 
