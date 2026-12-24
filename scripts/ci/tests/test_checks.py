@@ -62,8 +62,7 @@ def test_noqa_string(tmp_path: pathlib.Path) -> None:
         "other/example.test.js",
         "other/example.spec.mts",
         "backend/tests/build/test_missed.py",
-        "frontend/src/cypress/missed.test.ts",
-        "frontend/src/vitest.config.test.ts",
+        "frontend/src/node_modules/missed.test.ts",
         "frontend/tests/e2e/node_modules/missed.spec.ts",
     ],
 )
@@ -115,6 +114,10 @@ def test_valid_test_scopes(tmp_path: pathlib.Path) -> None:
         "frontend/tests/e2e/example.spec.ts",
         "frontend/src/example.spec.cts",
         "frontend/tests/e2e/example.test.mjs",
+        "frontend/src/cypress/example.test.ts",
+        "frontend/src/dist/example.test.ts",
+        "frontend/src/.cache/example.test.ts",
+        "frontend/src/vitest.config.test.ts",
     )
     result = _run(tmp_path, "check_test_scopes.py", dict.fromkeys(names, ""))
     assert result.returncode == 0

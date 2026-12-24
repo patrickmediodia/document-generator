@@ -49,7 +49,7 @@ Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`
 or `scripts/ci/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
 The test-scope guard rejects recognized test filenames outside these suite
-directories or inside their default excluded directories and config files.
+directories or inside their default excluded directories.
 Check actual test collection when changing runner settings or
 adding new suites and keep this guard aligned with those changes.
 

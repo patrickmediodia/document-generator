@@ -27,22 +27,6 @@ PYTEST_EXCLUDED_DIRS = (
     "venv",
     "{arch}",
 )
-VITEST_EXCLUDED_DIRS = frozenset(
-    {
-        "node_modules",
-        "dist",
-        "cypress",
-        ".idea",
-        ".git",
-        ".cache",
-        ".output",
-        ".temp",
-    }
-)
-VITEST_EXCLUDED_CONFIG = re.compile(
-    r"^(?:karma|rollup|webpack|vite|vitest|jest|ava|babel|nyc|cypress|"
-    r"tsup|build|eslint|prettier)\.config\."
-)
 FRONTEND_TEST = re.compile(r"\.(?:test|spec)\.[cm]?[jt]sx?$")
 
 
@@ -76,12 +60,10 @@ def outside_test_scope(path: pathlib.Path) -> bool:
     if path.match("test_*.py") or path.match("*_test.py"):
         return outside_pytest_scope(path)
     if FRONTEND_TEST.search(path.name):
-        if path.is_relative_to(VITEST_SCOPE):
-            return bool(
-                VITEST_EXCLUDED_DIRS.intersection(path.parts[:-1])
-                or VITEST_EXCLUDED_CONFIG.match(path.name)
-            )
-        if path.is_relative_to(PLAYWRIGHT_SCOPE):
+        if path.is_relative_to(VITEST_SCOPE) or path.is_relative_to(
+            PLAYWRIGHT_SCOPE
+        ):
+            # Vitest and Playwright also skip `.git`, which Git never tracks.
             return "node_modules" in path.parts[:-1]
         return True
     return False
