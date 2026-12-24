@@ -1,13 +1,14 @@
 """Tests how uploads take turns, with controlled time and checks."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 import json
 import pathlib
 import selectors
 import threading
 from typing import override
 
+from anyio import to_thread
 import apps
 import fastapi
 from starlette import types
@@ -41,10 +42,19 @@ class _Loop(asyncio.SelectorEventLoop):
         return self.now
 
 
-async def _settle() -> None:
-    """Lets everything that is ready run."""
-    for _ in range(100):
+async def _settle(blocked: Collection[object] = ()) -> None:
+    """Lets everything that is ready run, and FastAPI's threads finish.
+
+    Args:
+        blocked: One item for each thread that the test keeps waiting.
+    """
+    # FastAPI runs every dependency that is not async in one of these threads.
+    threads = to_thread.current_default_thread_limiter()
+    quiet_turns = 0
+    while quiet_turns < 100:
         await asyncio.sleep(0)
+        busy = threads.borrowed_tokens > len(blocked)
+        quiet_turns = 0 if busy else quiet_turns + 1
 
 
 async def _pass(seconds: float) -> None:
@@ -181,15 +191,21 @@ class _App:
         """
         return _Upload(self.application, self.state, content_type)
 
-    async def send(self, content: bytes) -> _Upload:
+    async def send(
+        self, content: bytes, blocked: Collection[object] = ()
+    ) -> _Upload:
         """Starts a request and sends its whole body.
+
+        Args:
+            content: The body.
+            blocked: One item for each thread that the test keeps waiting.
 
         Returns:
             The upload.
         """
         upload = self.upload()
         upload.send(content)
-        await _settle()
+        await _settle(blocked)
         return upload
 
     async def stored(self) -> int:
@@ -528,19 +544,24 @@ def test_keeps_the_turn_until_the_template_is_stored(
 ) -> None:
     """Checks that at most three started write at once."""
     release = threading.Event()
+    writing: list[object] = []
     real = dependencies.get_clock()
 
     async def test(app: _App) -> None:
         def clock() -> object:
+            writing.append(None)
             release.wait(10)
             return real()
 
         app.application.dependency_overrides[dependencies.get_clock] = lambda: (
             clock
         )
-        started = [await app.send(bytes([number])) for number in range(4)]
+        started = [
+            await app.send(bytes([number]), writing) for number in range(4)
+        ]
 
         assert len(app.checker.started) == 3
+        assert len(writing) == 3
 
         release.set()
         for upload in started:
