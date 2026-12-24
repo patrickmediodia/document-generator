@@ -516,3 +516,12 @@ def test_limits_the_expanded_size_of_a_chart_workbook() -> None:
         packages.open_package(_chart({"a.bin": "a" * (limit + 1)}))
 
     assert caught.value.code == Code.CONTENTS_TOO_LARGE
+
+
+@pytest.mark.parametrize(
+    "kind", ["oleObject", "control", "activeXControlBinary", "aFChunk"]
+)
+@pytest.mark.parametrize("mode", ["Internal", "External"])
+def test_names_embedded_objects(kind: str, mode: str) -> None:
+    """Checks that the advice names what to remove."""
+    _refuses(_link(kind, "a.bin", mode), "embedded object")

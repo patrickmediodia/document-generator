@@ -127,9 +127,12 @@ def test_the_process_cannot_reach_anything(
 
 
 @pytest.mark.parametrize("name", ["spin", "sleep"])
-def test_stops_a_check_that_takes_too_long(name: str) -> None:
-    """Checks the app's time limit."""
+def test_stops_a_check_that_takes_too_long(
+    name: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Checks the app's time limit, which acts before the process's own."""
     assert _refusal(GOOD, _probe(name), seconds=0.5).code == Code.CHECK_FAILED
+    assert "stopped at its time limit" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -334,3 +337,12 @@ def test_does_not_report_too_many_open_files_as_damage(
 
     with pytest.raises(OSError):
         packages.open_package(GOOD)
+
+
+def test_stops_a_slow_document_at_the_time_limit() -> None:
+    """Checks a small file that the real program needs many seconds for."""
+    run = f"<w:r><w:t>{'{{a}}' * 1_300_000}</w:t></w:r>"
+    content = documents.docx(f"<w:p>{run * 3}</w:p>")
+
+    assert len(content) < 100_000
+    assert _refusal(content, seconds=1.0).code == Code.CHECK_FAILED

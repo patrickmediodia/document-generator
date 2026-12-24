@@ -47,19 +47,21 @@ every place.
 
 Templates can be `.docx` or `.dotx` files up to 10 MB, with up to 500 fields.
 Unpacked, a file can hold up to 100 MB, of which 20 MB can be text markup (XML).
-Files with macros, password protection, embedded objects or links to outside
-files are refused. See [templates](docs/templates.md) for every limit and
-refusal.
+Files with macros, password protection, embedded objects or content that reaches
+outside the document, such as linked pictures or links to shared folders, are
+refused. Web, email and phone links are fine. See
+[templates](docs/templates.md) for every limit and refusal.
 
 ## Your documents stay with you
 
-The app runs on your own computer, for one person. It keeps the templates you
-upload until you delete them. It does not keep your answers or finished documents.
+The app runs on your own computer, and several people can use it with one shared
+library of templates. It keeps uploaded templates until someone deletes them. It does not keep your answers or finished documents.
 
 Templates are stored in `backend/data`, or in the directory named by
 `DOCGEN_DATA_DIR`. To remove them all, stop the app and delete that directory.
 
-There is no login, so do not expose it to a network or the internet.
+There is no login: anyone who can reach the app can see, use and delete every
+template. Do not expose it to a network or the internet.
 
 ## Try it
 

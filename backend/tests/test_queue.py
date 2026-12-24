@@ -438,6 +438,35 @@ def test_a_slow_check_holds_up_nobody_else(
     _run(data_directory, test)
 
 
+def test_nothing_holds_a_document_before_it_is_accepted(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the list and every file while a document is being checked."""
+    content = b"Marker4711"
+
+    def written() -> list[pathlib.Path]:
+        return [
+            path
+            for path in data_directory.parent.rglob("*")
+            if path.is_file() and content in path.read_bytes()
+        ]
+
+    async def test(app: _App) -> None:
+        app.checker.held.add(content)
+        upload = await app.send(content)
+
+        assert app.checker.started == [content]
+        assert not await app.stored()
+        assert not written()
+
+        app.checker.finish(content)
+        assert await upload.answer() == (201, "")
+        # The search does find the document once it is stored.
+        assert written()
+
+    _run(data_directory, test)
+
+
 def test_keeps_the_turn_until_the_template_is_stored(
     data_directory: pathlib.Path,
 ) -> None:
