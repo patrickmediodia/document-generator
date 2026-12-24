@@ -575,6 +575,7 @@ def test_names_embedded_objects(kind: str, mode: str) -> None:
 _MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
 _FETCH = ' INCLUDEPICTURE "https://example.invalid/a.png" '
 _PAGE = _code(" PAGE ")
+_M = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 
 
 def _paragraph(*content: str) -> str:
@@ -718,6 +719,9 @@ _UNREAD = {
     "letters directly in a simple field": _field(
         _code(" IF "), f'<w:fldSimple w:instr=" PAGE ">{_FETCH}</w:fldSimple>'
     ),
+    "a space that XML does not ignore between elements": _field(
+        _PAGE, "<w:r/>\xa0"
+    ),
     "letters after a comment": _field(_PAGE, f"<!-- a -->{_FETCH}"),
     "letters inside a tab": _field(
         f"<w:r><w:tab>{_FETCH}</w:tab></w:r>", _PAGE
@@ -741,6 +745,120 @@ def test_keeps_changes_apart_around_a_run_with_a_marker() -> None:
     )
 
     _refuses(documents.docx(body), "field")
+
+
+def _equation(content: str) -> str:
+    return f"<m:oMath {_M}>{content}</m:oMath>"
+
+
+def _math_run(content: str) -> str:
+    return _equation(f"<m:r>{content}</m:r>")
+
+
+# What a reader can see, or Word can draw, between two changes by one author.
+_BETWEEN = {
+    "a symbol in a math run": _math_run('<w:sym w:char="F061"/>'),
+    "a hyphen in a math run": _math_run("<w:noBreakHyphen/>"),
+    "a drawing in a math run": _math_run("<w:drawing/>"),
+    "a footnote in a math run": _math_run('<w:footnoteReference w:id="1"/>'),
+    "a comment in a math run": _math_run('<w:commentReference w:id="1"/>'),
+    "an empty radical": _equation("<m:rad><m:deg/><m:e/></m:rad>"),
+    "empty parentheses": _equation("<m:d><m:e/></m:d>"),
+    "a radical that another change marks": _equation(
+        '<m:rad><m:radPr><m:ctrlPr><w:ins w:id="9" w:author="b"/>'
+        "</m:ctrlPr></m:radPr></m:rad>"
+    ),
+    "an empty argument": _equation("<m:e/>"),
+    "an empty equation": _equation(""),
+    "an empty content control": "<w:sdt><w:sdtContent/></w:sdt>",
+    "a content control with no content": "<w:sdt><w:sdtPr/></w:sdt>",
+    "a content control with an empty run": (
+        "<w:sdt><w:sdtContent><w:r><w:rPr/></w:r></w:sdtContent></w:sdt>"
+    ),
+    "text": _run("a"),
+}
+
+
+@pytest.mark.parametrize("between", _BETWEEN.values(), ids=_BETWEEN.keys())
+def test_keeps_changes_apart_around_what_stands_between_them(
+    between: str,
+) -> None:
+    """Checks that rejecting one of two insertions alone is judged."""
+    body = _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
+        between,
+        _tracked("ins", _mark("end")),
+    )
+
+    _refuses(documents.docx(body), "field")
+
+
+def test_refuses_a_link_that_rejecting_one_of_two_insertions_leaves() -> None:
+    """Checks a file link between changes that a symbol keeps apart."""
+    nested = _mark("begin") + _code(" PAGE ") + _mark("separate")
+    body = _paragraph(
+        _mark("begin"),
+        _code(" HYPERLINK \\l "),
+        nested,
+        _tracked("ins", _mark("end") + _code(' \\o "') + nested),
+        _BETWEEN["a symbol in a math run"],
+        _tracked("ins", _mark("end") + _code(" file:x ") + nested),
+        _mark("end"),
+        _code('"'),
+        _mark("end"),
+    )
+
+    _refuses(documents.docx(body), "link")
+
+
+def _blank(text: str, tag: str = "t") -> str:
+    return f"<w:r><w:{tag}>{text}</w:{tag}></w:r>"
+
+
+# A space written as ordinary text, which reaches the words of a link.
+_ORDINARY_SPACES = {
+    "before a switch's value": _field(
+        _code(" HYPERLINK \\o "), _blank("\xa0"), _code('"file:///a"')
+    ),
+    "after the code": _field(
+        _code(" HYPERLINK"), _blank("\u3000"), _code('"https://a.invalid"')
+    ),
+    "in math text": _field(
+        _code(" HYPERLINK \\o "),
+        _math_run("<m:t>\xa0</m:t>"),
+        _code('"file:///a"'),
+    ),
+    "within an address": _field(
+        _code(" HYPERLINK https://a.invalid"),
+        _blank("\u2003"),
+        _code("\\o x"),
+    ),
+    "in deleted text": _field(
+        _code(" HYPERLINK \\o "),
+        _tracked("del", _blank("\xa0", "delText")),
+        _code('"file:///a"'),
+    ),
+    "among ordinary spaces": _field(
+        _code(" HYPERLINK \\o "), _blank(" \xa0 "), _code('"file:///a"')
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "body", _ORDINARY_SPACES.values(), ids=_ORDINARY_SPACES.keys()
+)
+def test_refuses_unusual_spaces_written_as_ordinary_text(body: str) -> None:
+    """Checks that the space itself is read, wherever it is written."""
+    _refuses(documents.docx(body), "link")
+
+
+def test_accepts_an_ordinary_space_written_as_ordinary_text() -> None:
+    """Checks that it parts the words of a link."""
+    body = _field(
+        _code(" HYPERLINK"), _blank(" "), _code('"https://a.invalid"')
+    )
+
+    _accepts(documents.docx(body))
 
 
 _MARKERS = (
@@ -1036,17 +1154,20 @@ _ORDINARY = {
     ),
     "a field inserted with a content control in its result": _paragraph(
         _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
-        "<w:sdt><w:sdtContent>",
+        "<w:sdt><w:sdtPr/><w:sdtEndPr/><w:sdtContent>",
         _tracked("ins", _run("1")),
         "</w:sdtContent></w:sdt>",
         _tracked("ins", _mark("end")),
     ),
     "a field inserted with an equation in its result": _paragraph(
         _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
-        '<m:oMath xmlns:m="http://schemas.openxmlformats.org/'
-        'officeDocument/2006/math"><m:f><m:num>',
+        f"<m:oMath {_M}><m:f><m:fPr><m:ctrlPr>",
+        _tracked("ins", "<w:rPr/>"),
+        "</m:ctrlPr></m:fPr><m:num>",
         _tracked("ins", "<m:r><m:t>1</m:t></m:r>"),
-        "</m:num></m:f></m:oMath>",
+        "</m:num><m:den>",
+        _tracked("ins", "<m:r><m:t>2</m:t></m:r>"),
+        "</m:den></m:f></m:oMath>",
         _tracked("ins", _mark("end")),
     ),
     "a field in an equation": _paragraph(

@@ -50,10 +50,10 @@ def _code(state: _State, text: str) -> _State:
     return (*state[:-1], field_codes.read(state[-1], text))
 
 
-def _space(state: _State) -> _State:
+def _space(state: _State, blank: str) -> _State:
     if not state or state[-1] == field_codes.RESULT:
         return state
-    return (*state[:-1], field_codes.read(state[-1], " "))
+    return (*state[:-1], field_codes.read(state[-1], blank))
 
 
 def _text(state: _State) -> _State:
@@ -73,6 +73,8 @@ class Reading:
         self._asked: tuple[set[_State], bool] = (self._states, False)
         # Each change being read, with the states from before it.
         self._open: list[tuple[object, set[_State]]] = []
+        # How many times content has been entered.
+        self.entered = 0
 
     def enter(self, changes: tuple[object, ...]) -> None:
         """Moves to content inside the given changes, outermost first.
@@ -81,6 +83,7 @@ class Reading:
         states from with and without its content are joined. Content next to
         content of the same change is kept or dropped together with it.
         """
+        self.entered += 1
         if not changes and not self._open:
             return
         kept = self._shared(changes)
@@ -164,9 +167,9 @@ class Reading:
         """Reads instruction text."""
         self._step(lambda state: _code(state, text))
 
-    def space(self) -> None:
-        """Reads what parts two words: a space, tab or break."""
-        self._step(_space)
+    def space(self, blank: str) -> None:
+        """Reads what parts two words: spaces, a tab or a break."""
+        self._step(lambda state: _space(state, blank))
 
     def text(self) -> None:
         """Reads ordinary text or a symbol."""

@@ -152,6 +152,31 @@ _MARKERS = frozenset(
     )
 )
 _LISTED = _CONTAINERS | _PIECES | _MARKERS
+# A content control, an equation and the arguments of its structures draw
+# nothing that stays when what they hold is gone. One with nothing to read in it
+# can show as an empty box, so it keeps the changes on each side of it apart.
+_WRAPPERS = frozenset(
+    [
+        f"{markup.WORD}sdt",
+        f"{markup.WORD}sdtContent",
+        *(
+            _MATH + name
+            for name in (
+                "oMath",
+                "e",
+                "num",
+                "den",
+                "sub",
+                "sup",
+                "deg",
+                "lim",
+                "fName",
+                "mr",
+            )
+        ),
+    ]
+)
+_RUNS = frozenset([f"{markup.WORD}r", f"{_MATH}r"])
 # The data a field keeps beside its mark, which is no part of its code.
 _FIELD_DATA = frozenset([f"{markup.WORD}fldData", f"{markup.WORD}ffData"])
 # The settings a code's containers can have. They and the field's data are not
@@ -230,6 +255,21 @@ def _marked(node: etree._Element) -> tuple[_Change, ...]:
         for mark in node.iterfind(f"{path}/*")
         if mark.tag in _MARK_TAGS
     )
+
+
+def _drawn(node: etree._Element) -> tuple[_Change, ...]:
+    """Reads the changes that a math structure records about what it draws.
+
+    Returns:
+        The changes, outermost first, or nothing.
+    """
+    tag = str(node.tag)
+    if not tag.startswith(_MATH):
+        return ()
+    properties = node.find(f"{tag}Pr/{_MATH}ctrlPr")
+    if properties is None:
+        return ()
+    return tuple(_change(mark) for mark in properties.iter(*_CHANGES))
 
 
 def _enter(around: _Around, reading: readings.Reading) -> None:
@@ -325,9 +365,9 @@ def _ordinary(node: etree._Element, reading: readings.Reading) -> None:
         if value.strip():
             reading.text()
         elif value:
-            reading.space()
+            reading.space(value)
     elif node.tag in _SPACES:
-        reading.space()
+        reading.space(" ")
 
 
 def _is_skipped(tag: str) -> bool:
@@ -343,11 +383,12 @@ def _is_skipped(tag: str) -> bool:
 
 def _is_in_run(node: etree._Element) -> bool:
     parent = node.getparent()
-    return parent is not None and parent.tag == f"{markup.WORD}r"
+    return parent is not None and parent.tag in _RUNS
 
 
 def _require_no_letters(text: str | None) -> None:
-    refusals.require_field(not (text or "").strip())
+    # Only what XML ignores between elements: any other space is a letter here.
+    refusals.require_field(not (text or "").strip(" \t\r\n"))
 
 
 def _element(
@@ -392,13 +433,15 @@ def _walk(
 ) -> None:
     """Reads what a judged element holds, but not what follows it."""
     tag = str(node.tag)
+    entered = reading.entered
     if tag in _FIELD_ELEMENTS:
         _field_element(node, around, reading)
     elif tag not in _CONTAINERS:
-        # Text, spaces and anything in a run keep the changes before and after
-        # them apart. A wrapper does not.
-        if tag in _TEXT | _SPACES or _is_in_run(node):
-            _enter(around, reading)
+        # What can be seen keeps the changes before and after it apart, and
+        # so does anything in a run. A math structure can be part of a change.
+        if tag not in _WRAPPERS and (tag not in _MARKERS or _is_in_run(node)):
+            changes = around.changes + _drawn(node)
+            _enter(around._replace(changes=changes), reading)
         # Outside a code, text and spaces change nothing.
         shown = tag in _TEXT or tag in _SPACES
         if shown and reading.in_code(around.changes[around.outside :]):
@@ -427,9 +470,11 @@ def _walk(
         _story(node, inside)
     else:
         _children(node, inside, reading)
+    if tag in _WRAPPERS and reading.entered == entered:
+        _enter(around, reading)
     if tag == f"{markup.WORD}p":
         _enter(around._replace(changes=around.changes + _marked(node)), reading)
-        reading.space()
+        reading.space(" ")
 
 
 def check(root: etree._Element) -> None:

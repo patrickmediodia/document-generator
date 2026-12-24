@@ -4,7 +4,8 @@ import FieldCodes.Check
 out, until the input ends.
 
 A line is a document in postfix order, its words parted by spaces. A word is the
-numbers of an instruction's letters, parted by commas, or the name of a mark, or
+numbers of an instruction's letters, parted by commas, the same after `~` for
+blanks in ordinary text, the name of a mark, or
 `both` or `either`, which join the last two items. -/
 
 /-- Reads one word of a line, keeping the items read so far on a stack. -/
@@ -15,11 +16,14 @@ def push : List Content → String → Option (List Content)
   | stack, "begin" => some (.plain [.begin] :: stack)
   | stack, "separate" => some (.plain [.separate] :: stack)
   | stack, "finish" => some (.plain [.finish] :: stack)
-  | stack, "space" => some (.plain [.space] :: stack)
+  | stack, "space" => some (.plain [.space ' '] :: stack)
   | stack, "text" => some (.plain [.text] :: stack)
   | stack, word => do
-    let points ← (word.splitOn ",").mapM String.toNat?
-    some (.plain (points.map fun point => .char (Char.ofNat point)) :: stack)
+    let blank := word.startsWith "~"
+    let digits := if blank then (word.drop 1).toString else word
+    let points ← (digits.splitOn ",").mapM String.toNat?
+    let mark := if blank then Mark.space else Mark.char
+    some (.plain (points.map fun point => mark (Char.ofNat point)) :: stack)
 
 /-- Judges one line. -/
 def answer (line : String) : String :=

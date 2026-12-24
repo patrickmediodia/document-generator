@@ -34,6 +34,7 @@ _DOCUMENTS = (
     (docs.edited(), 1000),
     (docs.disorder(), 500),
     (docs.links(), 500),
+    (docs.parted(), 500),
 )
 
 
@@ -71,6 +72,24 @@ _KNOWN: tuple[tuple[docs.Node, ...], ...] = (
     (_BEGIN, _letters("PAGE\xa0"), _FINISH),
     # The same space in a link's arguments, which the app refuses.
     (_BEGIN, _letters('HYPERLINK \\o\xa0"file:x"'), _FINISH),
+    # The same space written as ordinary text.
+    (
+        _BEGIN,
+        _letters("HYPERLINK \\o "),
+        docs.Mark("space", "\xa0"),
+        _letters('"file:x"'),
+        _FINISH,
+    ),
+    # Two insertions with a symbol between, which can be rejected one at a time.
+    (
+        docs.Parted(
+            docs.Change(
+                "ins", (_BEGIN, _letters("PAGE"), docs.Mark("separate"))
+            ),
+            docs.Mark("object"),
+            docs.Change("ins", (_FINISH,)),
+        ),
+    ),
 )
 
 

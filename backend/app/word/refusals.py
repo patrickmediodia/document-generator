@@ -1,7 +1,8 @@
-"""Words the refusals of a file: what was found and what to do.
+"""Words the refusals of a file's contents and structure.
 
-Each is the code and message of a `RefusedError`. No message repeats an
-address or text from the document.
+Each is the code and message of a `RefusedError`, and says what was found and
+what to do. No message repeats an address or text from the document. Refusals
+about the list of fields are worded where the fields are listed.
 """
 
 from app import api_models

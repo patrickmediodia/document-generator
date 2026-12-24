@@ -12,9 +12,11 @@ from hypothesis import strategies as st
 class Mark:
     """One thing Word reads.
 
-    The kind is "begin", "separate", "finish", "char", "space", "text" or
-    "break", which ends a paragraph. The form picks one of the ways Word can
-    write it.
+    The kind is "begin", "separate", "finish", "char", "space", "text",
+    "object" or "break", which ends a paragraph. An object is anything a reader
+    can see that is no field mark, such as a symbol in an equation or an empty
+    content control. A space with a value is that blank, written as ordinary
+    text. The form picks one of the ways Word can write it.
     """
 
     kind: str
@@ -50,6 +52,19 @@ class Replacement:
 
 
 @dataclasses.dataclass(frozen=True)
+class Parted:
+    """Two changes of one kind, author and date, with an object between them.
+
+    What stands between keeps them apart, so each is accepted or rejected on its
+    own.
+    """
+
+    first: Change
+    between: Mark
+    second: Change
+
+
+@dataclasses.dataclass(frozen=True)
 class Branches:
     """Content that Word versions read differently."""
 
@@ -64,7 +79,7 @@ class Simple:
     instruction: str
 
 
-type Node = Mark | Change | Replacement | Branches | Simple
+type Node = Mark | Change | Replacement | Parted | Branches | Simple
 
 _CODES = [
     *("PAGE", "DATE", " page ", "IF", "HYPERLINK", "PA", "GE"),
@@ -96,7 +111,15 @@ _JOINED = st.lists(st.sampled_from(_PIECES), min_size=2, max_size=6).map(
     "".join
 )
 _TEXTS = _letters(st.sampled_from(_CODES) | st.sampled_from(_PIECES) | _JOINED)
-_OTHER = st.one_of(_marks("space"), _marks("text"), _marks("break"))
+# Spaces that are not an ASCII one, as ordinary text.
+_BLANKS = _marks("space") | st.builds(
+    Mark,
+    st.just("space"),
+    st.sampled_from(["\xa0", "\u3000", " \u2003"]),
+    _FORMS,
+)
+_OBJECTS = st.builds(Mark, st.just("object"), st.just(""), st.integers(0, 11))
+_OTHER = st.one_of(_BLANKS, _marks("text"), _marks("break"))
 # A switch, an address or anything else, mostly parted from what is before it.
 _ARGUMENT = st.builds(
     str.__add__,
@@ -120,7 +143,7 @@ def _has_break(node: Node) -> bool:
         return node.kind == "break"
     if isinstance(node, Change):
         return any(map(_has_break, node.content))
-    if isinstance(node, Replacement):
+    if isinstance(node, Replacement | Parted):
         return _has_break(node.first) or _has_break(node.second)
     if isinstance(node, Branches):
         return any(map(_has_break, (*node.choice, *(node.fallback or ()))))
@@ -267,10 +290,12 @@ def disorder(draw: st.DrawFn) -> tuple[Node, ...]:
 def links(draw: st.DrawFn) -> tuple[Node, ...]:
     """One link whose address and switches are in pieces, some of them changed.
 
+    Some pieces are blanks written as ordinary text.
+
     Returns:
         The document.
     """
-    pieces = draw(st.lists(_letters(_ARGUMENT), max_size=5))
+    pieces = draw(st.lists(_letters(_ARGUMENT) | _BLANKS, max_size=5))
     start = draw(_letters(st.just("HYPERLINK")))
     return draw(
         _changed(
@@ -284,3 +309,24 @@ def links(draw: st.DrawFn) -> tuple[Node, ...]:
             typing_over=False,
         )
     )
+
+
+@st.composite
+def parted(draw: st.DrawFn) -> tuple[Node, ...]:
+    """Fields with results, inserted or deleted around an object.
+
+    The object stands anywhere, so it can part a field's marks from each other.
+
+    Returns:
+        The document.
+    """
+    items: list[Node] = []
+    for _ in range(draw(st.integers(1, 2))):
+        code = draw(_letters(st.sampled_from(["PAGE", "DATE", "IF "])))
+        items += [draw(_marks("begin")), code, draw(_marks("separate"))]
+        items.append(draw(_marks("finish")))
+    place = draw(st.integers(1, len(items) - 1))
+    tag = draw(_TAGS)
+    first = Change(tag, tuple(items[:place]))
+    second = Change(tag, tuple(items[place:]))
+    return (Parted(first, draw(_OBJECTS), second),)
