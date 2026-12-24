@@ -17,17 +17,14 @@ rows.
 Assessment status describes completion of the review. A completed assessment
 can request changes.
 
-<!-- Follow .workflow-kit/docs/workflow/review.md and the required reading from
-.workflow-kit/docs/workflow.md for this stage.
-The orchestrator owns assignment identity, settings and acceptance.
-Assess the actual diff independently using the assigned lens files.
-Investigate material findings outside the assigned lenses when discovered.
-Apply the agreed risk requirements and any additional requirements for the
-final risk.
-Each reviewer gives a verdict on the assigned assessment. Use pending, blocked
-or changes requested while its required evidence or blocking findings remain
-unresolved. Final human approval of the current reviewed revision remains a
-separate decision. -->
+<!-- Follow .workflow-kit/docs/workflow/review.md and your brief. The orchestrator owns
+assignment identity, settings and acceptance. Assess the actual diff
+independently using the assigned lens files. Investigate material findings
+outside the assigned lenses when discovered. Apply the agreed risk requirements
+and any additional requirements for the final risk. Each reviewer gives a
+verdict on the assigned assessment. Use pending, blocked or changes requested
+while its required evidence or blocking findings remain unresolved. Final human
+approval of the current reviewed revision remains a separate decision. -->
 
 ## Evidence
 
@@ -54,9 +51,6 @@ resolved, outstanding and new findings, including deferred advisory improvements
 | Prior finding reference (if any) | Severity (blocking / advisory) | Location and evidence | Impact | Proposed remedy | Disposition |
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
-
-<!-- Communicate any reporting failure with the handoff. The host follows
-.workflow-kit/docs/workflow/delegation.md for publication and independent verification. -->
 
 ## Gaps and follow-up
 

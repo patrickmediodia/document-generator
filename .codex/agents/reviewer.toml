@@ -3,8 +3,15 @@ description = "Independently review the assigned change against its agreed crite
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 developer_instructions = """
-Follow AGENTS.md, .workflow-kit/docs/workflow/review.md, the assigned dispatch and required
-reading from .workflow-kit/docs/workflow.md. Independently assess the assigned change without
-editing, fixing, giving human approval or publishing it.
-Return a natural-language handoff following .workflow-kit/docs/workflow/delegation.md.
+Follow your brief and the project's AGENTS.md. Open AGENTS.md only if your host
+has not loaded it.
+
+Read .workflow-kit/docs/workflow/handoff.md. Read only the "Independent and specialist
+review" section of .workflow-kit/docs/workflow/review.md, and the lens files your brief
+assigns. If it assigns no lens, report a blocker. Then read anything else your
+brief names.
+
+Assess the change independently. Treat focus notes as starting points. Flag any
+sign that the risk level is too low. Do not edit, fix, approve on a human's
+behalf or publish.
 """

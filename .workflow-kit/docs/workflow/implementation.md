@@ -2,6 +2,10 @@
 
 ## Worktrees and branches
 
+The first implementer on a ticket creates the worktree, or reuses the group's
+existing one, and reports its absolute path and branch. The orchestrator gives
+that path to later workers, who do not need this section.
+
 For Git repositories, use one dedicated worktree per group of related changes.
 For numbered issues, name branches `<issue-id>-<issue-slug>` using the unpadded
 numeric issue ID and a lowercase kebab-case slug, without a provider prefix
@@ -26,16 +30,16 @@ process and continue using the existing work record.
 
 See [Choosing tests](testing.md#where-to-start) when adding or adapting tests.
 
-Preserve behavior outside scope. Follow [verification](verification.md) for
-self-review. Return to [planning](planning.md) for material scope or risk
-changes and apply the [initial approval gate](approvals.md#initial-approval)
-when the change exceeds the approved mandate. Record material decisions in
-the plan and follow the [pull request rules](publication.md#pull-requests)
-for the handoff.
-
-Follow the planned [reuse decision](planning.md#reuse-or-implement-locally).
-If its assumptions fail, revisit it under the
-[existing change controls](approvals.md#changes-after-approval).
+Make only the approved change and preserve behavior outside scope. Self-review
+it under [check the change](verification.md#check-the-change). Commit locally
+and do not push. If the approved plan or its
+[reuse decision](planning.md#reuse-or-implement-locally) no longer works, stop
+and report why. Do not redesign it. Report material decisions and deviations in
+your handoff. If your brief asks for pull request text, include it, say whether
+the real app was run, and mark where links and later results go. The
+orchestrator handles
+[changes after approval](approvals.md#changes-after-approval) and has them
+recorded.
 
 When using or changing a library integration, consult its official
 documentation for the version in use as needed to confirm APIs, behavior,

@@ -7,8 +7,8 @@ Assess impact and reversibility, and select the highest applicable risk level.
 | Risk | Change | Minimum verification and review |
 | --- | --- | --- |
 | Lightweight | Small, reversible change preserving behavior and authority | Targeted checks and self-review covering the core lenses |
-| Standard | Bounded, compatible behavior change or substantial refactor | Relevant tests, one fresh independent reviewer covering all core lenses and a fresh specialist per triggered lens |
-| Elevated | Breaking change, operational impact or change in authority | Full check suite, a separate fresh independent reviewer per core lens and per triggered specialist lens, migration and rollback assessment |
+| Standard | Bounded, compatible behavior change or substantial refactor | Relevant tests, one fresh independent reviewer covering all core lenses, who [runs key checks](review.md#independent-and-specialist-review) unless current CI covers them, and a fresh specialist per triggered lens |
+| Elevated | Breaking change, operational impact or change in authority | Full check suite run by a separate verifier, a separate fresh independent reviewer per core lens and per triggered specialist lens, and an assigned migration and rollback assessment |
 | Critical | Irreversible change or severe impact | Elevated requirements, a fresh independent holistic reviewer examining interactions across the selected lenses, independent verification and explicit human approval before action |
 
 Self-review, mandatory project checks and stronger project requirements apply
@@ -16,7 +16,8 @@ at every level.
 
 ## Select review lenses
 
-Use the three core lenses for every change.
+Use the three core lenses for every change. Do not open lens files to select
+lenses. The trigger table is enough.
 
 - [Requirements and correctness](lenses/correctness.md)
 - [Architecture and maintainability](lenses/architecture.md)
@@ -44,18 +45,36 @@ one independent reviewer covering the three core lenses. An Elevated change
 to concurrent persistence that changes a shared schema needs three core
 reviewers and separate reliability and compatibility reviewers, plus any
 other triggered specialists. A Critical change adds the holistic review to
-its Elevated assignments.
+its Elevated assignments. Assign the migration and rollback assessment to the
+compatibility reviewer. If that lens is not triggered, assign it to the
+architecture reviewer.
 
 Follow the [review procedure](review.md) for assignments, independence,
 scope and synthesis.
 
 ## Reassess the reviewed change
 
-Reassess risk and lens selection against the actual diff before review and
-again from the final diff, including newly applicable triggers and their
-effects on assignments. Record risk and lens selection rationale, changes,
-required and completed reviews, verdicts, findings, gaps, decisions and
-approvals against the reviewed revision in the
-[work record](artifacts.md#documentation-and-work-records).
-Retain the agreed minimum checks and reviews, meet new risk requirements and
-[renew affected evidence](verification.md#renew-evidence).
+A classifier rates the actual diff on every ticket before review, or before
+final approval if the change is Lightweight. Rate again if a later change goes
+beyond fixing review findings, or a reviewer flags higher risk. Before final
+approval, the orchestrator confirms that the last rating still covers the final
+diff. The classifier returns the level, why the next level up does not apply,
+triggered lenses with reasons, and what it could not determine.
+
+Use the higher of the approved and classified levels. Keep the agreed minimum
+checks and reviews, meet any added ones and
+[renew affected evidence](verification.md#renew-evidence). Add a reviewer for
+each newly triggered lens, even if the level is unchanged.
+
+- **Rated higher.** Apply the stricter checks automatically. Return to
+  [initial approval](approvals.md#initial-approval) only if the change exceeds
+  the approved mandate or the level is now Critical. The orchestrator cannot
+  overrule the rating. If it disagrees, it asks the designated human.
+- **Rated lower.** Keep the approved level unless the designated human agrees
+  to lower it.
+- **Reviewers.** Any reviewer may flag higher risk. Send the question to a
+  classifier.
+
+Record the rating and rationale, lens changes, required and completed reviews,
+verdicts, findings, gaps, decisions and approvals against the reviewed revision
+in the [work record](artifacts.md#documentation-and-work-records).

@@ -3,6 +3,17 @@ name: Task
 about: Define the outcome, acceptance criteria and plan for a change.
 ---
 
+<!-- Keep this body current. Record changes, rationale, research, approvals and
+evidence in comments, following "Issue body and comments" in
+.workflow-kit/docs/workflow/publication.md. -->
+
+## Status
+
+- Stage (set by the orchestrator from .workflow-kit/docs/workflow.md):
+- Approvals (link each comment recording an approver and approved mandate):
+- Pull request:
+- Latest change (link to the newest change comment):
+
 ## User stories
 
 - **US-001** As a ..., I want ..., so that ...
@@ -24,47 +35,52 @@ inapplicable. -->
 <!-- Check off criteria and invariants only with current passing evidence,
 linked from the work record. Missing or stale evidence is unverified. -->
 
-## Scope and plan
+## Scope
 
-- In scope / out of scope:
-- Impact, affected consumers, compatibility and reversibility:
-- Risk and rationale (highest applicable level in .workflow-kit/docs/workflow/risk.md):
-- Deliverables and child tasks (T-001, ...; define each parent ID, title,
-  outcome and completion criteria before child IDs, titles, objectives,
-  roles, inputs, dependencies, constraints and expected evidence):
-- Planned checks (with CHECK IDs, successful behavior, relevant failures and
-  regressions):
-- Required review (based on .workflow-kit/docs/workflow/risk.md):
-- Migration and rollback assessment (when required):
-- Designated human approval of issue draft and plan (approver and approved
-  mandate):
-- Other required human decisions:
-- Research: Link relevant industry leaders' official best-practice guidance,
-  identify applicable versions and explain relevance. Distinguish documented
-  findings, local evidence and recommendations. Record attempted lookups,
-  gaps and unverified assumptions.
+- In scope:
+- Out of scope:
+- Impact (affected consumers, compatibility and reversibility):
 
 ## Decisions
 
-- Record choices and rationale, including material alternatives, trade-offs,
-  compatibility and why guidance was adopted, adapted or declined.
+<!-- One short sentence per decision in effect, linked to its comment. Remove
+replaced decisions; the comments keep them. -->
 
-<!-- Obtain approval before issue creation and confirm the published issue
-before implementation. Record and confirm plan changes before proceeding.
-Revisit the initial approval gate for material changes beyond the approved
-mandate. Record material decisions, deviations and other required approvals. -->
+- Decision (link to Change N)
 
-## Work evidence
+## Risk and review
 
-<!-- The orchestrator records rich context once here, in issue comments or
-in a linked durable work record. Track the run, parent and child IDs, current
-attempt UUID4, revision, owner, verified session/channel association and
-settings outcome, plus retired attempts and eligibility. Record handoffs and
-independent acceptance decisions separately. Send concise worker briefs and
-retain evidence links. Keep sensitive host/session data in the private record
-rather than public issues. -->
+- Risk and rationale (highest applicable level in .workflow-kit/docs/workflow/risk.md):
+- Required review (based on .workflow-kit/docs/workflow/risk.md):
 
-<!-- Record research findings, rationale, audits, verification outcomes and
-review summaries here or in issue comments, with the reviewed commit SHA and
-evidence links where applicable. Cross-link the pull request and link its
-native reviews and approvals here. -->
+## Tasks
+
+<!-- Define each parent ID, title, outcome and completion criteria before its
+child tasks. Give each child an ID, title, objective, role, inputs,
+dependencies, constraints and expected evidence. -->
+
+**P-1 Outcome.** Done when ...
+
+- **T-001** (P-1) ...
+
+## Planned checks
+
+<!-- Cover successful behavior, relevant failures and regressions. -->
+
+- **CHECK-001** (AC-001) ...
+
+## Migration and rollback
+
+<!-- Remove if not needed. .workflow-kit/docs/workflow/risk.md says when it is required. -->
+
+- ...
+
+## Human decisions
+
+- Initial approval of the issue and plan
+- Final approval before merge
+- Other decisions needed (who and when):
+
+<!-- Obtain approval before issue creation and confirm the published issue,
+including its approval comment, before implementation. Revisit the initial
+approval gate for material changes beyond the approved mandate. -->

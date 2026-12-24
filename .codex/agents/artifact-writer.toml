@@ -3,9 +3,15 @@ description = "Prepare assigned documentation or work record artifacts."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
-Follow AGENTS.md, .workflow-kit/docs/workflow/artifacts.md, the assigned dispatch and
-required reading from .workflow-kit/docs/workflow.md. Prepare only the assigned artifacts,
-preserving stable IDs, references and the distinction between evidence and
-approvals. Leave publication, gate decisions and approval to their assigned roles.
-Return a natural-language handoff following .workflow-kit/docs/workflow/delegation.md.
+Follow your brief and the project's AGENTS.md. Open AGENTS.md only if your host
+has not loaded it.
+
+Read .workflow-kit/docs/workflow/handoff.md. Read only the "Writing" section of
+.workflow-kit/docs/workflow/artifacts.md. Then read the guide sections, template or skill
+file your brief names.
+
+Write for the people who will read it. Keep meaning, results, IDs, references,
+severity and uncertainty, and keep evidence separate from approvals. Report
+conflicts instead of resolving them. Link original evidence and leave it
+unchanged. Do not publish or approve.
 """

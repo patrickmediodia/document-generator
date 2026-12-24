@@ -18,18 +18,11 @@ or records. -->
 
 - Revision (commit SHA where applicable):
 - Results and links:
-- Planning only: Link official best-practice guidance and applicable versions.
-  Explain relevance, decisions and rationale, including material alternatives,
-  trade-offs and compatibility. Distinguish documented findings, local evidence
-  and recommendations. Record attempted lookups, gaps and unverified assumptions.
 
 <!-- Link applicable checks, results by AC/INV, review reports and decisions.
 Include research findings, rationale and audit results as applicable for the
 issue or existing work record. For publication, link the confirmed result and
 applicable approval record. Flag missing or stale evidence as unverified. -->
-
-<!-- Communicate any reporting failure with the handoff. The host follows
-.workflow-kit/docs/workflow/delegation.md for publication and independent verification. -->
 
 ## Outstanding
 
