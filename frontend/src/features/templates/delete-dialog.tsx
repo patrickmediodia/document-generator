@@ -26,9 +26,9 @@ const useStyles = makeStyles({
   failure: {marginBlockStart: tokens.spacingVerticalM},
 });
 
-/** A short screen can leave a new failure out of view. */
+/** On a short screen, shows a new failure with the buttons under it. */
 function bringIntoView(element: HTMLElement | null) {
-  element?.scrollIntoView({block: 'nearest'});
+  element?.scrollIntoView({block: 'center'});
 }
 
 interface DeleteDialogProps {

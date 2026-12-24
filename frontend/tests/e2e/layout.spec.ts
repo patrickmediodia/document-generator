@@ -187,7 +187,7 @@ test('keeps the delete dialog usable on a short screen', async ({
   await expect(dialog.getByText('The store is offline.')).toBeInViewport({
     ratio: 1,
   });
-  await confirm.scrollIntoViewIfNeeded();
+  // Trying again takes no scrolling.
   await expect(confirm).toBeInViewport({ratio: 1});
 });
 
