@@ -14,7 +14,6 @@ from app.word import names
 from app.word import places
 
 _P = f"{markup.WORD}p"
-_T = f"{markup.WORD}t"
 _CHOICE = f"{markup.COMPATIBILITY}Choice"
 _FALLBACK = f"{markup.COMPATIBILITY}Fallback"
 _PROPERTIES = (
@@ -37,7 +36,7 @@ class _Fixed(enum.IntEnum):
 
 
 class _Walker:
-    """Walks parts in document order, collecting marker text by paragraph."""
+    """Walks parts in document order."""
 
     def __init__(self) -> None:
         self._position = 0
@@ -46,14 +45,14 @@ class _Walker:
     def _paragraph(
         self, node: etree._Element, fixed: _Fixed
     ) -> Iterator[places.Place | places.Skipped]:
-        runs: list[markers._Run] = []
-        yield from self.walk(node, runs, fixed)
-        yield from markers._markers(runs)
+        text = markers.ParagraphText()
+        yield from self.walk(node, text, fixed)
+        yield from text.markers()
 
     def walk(
         self,
         node: etree._Element,
-        runs: list[markers._Run],
+        text: markers.ParagraphText,
         fixed: _Fixed = _Fixed.NOTHING,
     ) -> Iterator[places.Place | places.Skipped]:
         """Walks below a node, recording the text of its paragraph.
@@ -74,36 +73,16 @@ class _Walker:
             if tag == _P:
                 yield from self._paragraph(child, fixed)
             elif tag == controls._SDT:
-                yield from self._control(child, runs, fixed)
-            elif (
-                tag == _T
-                or tag in markers._BREAKS
-                or tag in markers._CHARACTERS
-            ):
-                text = markers._BREAKS.get(str(tag)) or markers._CHARACTERS.get(
-                    str(tag)
+                yield from self._control(child, text, fixed)
+            elif tag in markers.TEXT_ELEMENTS:
+                text.add(
+                    self._position, child, fixed=fixed is not _Fixed.NOTHING
                 )
-                text = text or child.text or ""
-                # Each run keeps its element alive, so runs that cannot change
-                # what is found are left out: empty ones and repeated breaks.
-                if text and not (
-                    tag in markers._BREAKS
-                    and runs
-                    and runs[-1].element.tag in markers._BREAKS
-                ):
-                    runs.append(
-                        markers._Run(
-                            self._position,
-                            child,
-                            text,
-                            fixed is not _Fixed.NOTHING,
-                        )
-                    )
             else:
-                yield from self.walk(child, runs, fixed)
+                yield from self.walk(child, text, fixed)
 
     def _control(
-        self, node: etree._Element, runs: list[markers._Run], fixed: _Fixed
+        self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed
     ) -> Iterator[places.Place | places.Skipped]:
         properties = node.find(f"{markup.WORD}sdtPr")
         content = node.find(f"{markup.WORD}sdtContent")
@@ -115,7 +94,7 @@ class _Walker:
                 str(child.tag): controls._value(child) for child in properties
             }
         if f"{markup.WORD}group" in values:
-            yield from self.walk(content, runs, max(fixed, _Fixed.TEXT))
+            yield from self.walk(content, text, max(fixed, _Fixed.TEXT))
             return
         locked = (
             fixed is _Fixed.EVERYTHING
@@ -123,7 +102,7 @@ class _Walker:
         )
         if any(tag in values for tag in controls._CONTAINERS):
             inner = _Fixed.EVERYTHING if locked else fixed
-            yield from self.walk(content, runs, inner)
+            yield from self.walk(content, text, inner)
             return
         name, title = controls._names(values)
         label = title or names.label(name)
@@ -134,10 +113,9 @@ class _Walker:
         )
         if (locked or rich) and controls._holds_fields(content):
             inner = _Fixed.EVERYTHING if locked else fixed
-            yield from self.walk(content, runs, inner)
+            yield from self.walk(content, text, inner)
             return
-        # A control separates the text on each side of it.
-        runs.append(markers._Run(self._position, node, "\n", fixed=False))
+        text.separate(self._position, node)
         place = None
         if locked:
             yield places.Skipped(api_models.NoticeCode.LOCKED_CONTENT, label)
@@ -184,4 +162,4 @@ def locate(
     """
     walker = _Walker()
     for part in parts:
-        yield from walker.walk(part, [])
+        yield from walker.walk(part, markers.ParagraphText())

@@ -1,7 +1,7 @@
 """Finds `{{name}}` in the text of one paragraph."""
 
 import bisect
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 import dataclasses
 import itertools
 import re
@@ -22,7 +22,7 @@ _BREAKS = {
 }
 # Characters that Word saves as elements and a name can contain.
 _CHARACTERS = {f"{markup.WORD}noBreakHyphen": "-"}
-_EXCERPT_LENGTH = 60
+TEXT_ELEMENTS = frozenset([f"{markup.WORD}t", *_BREAKS, *_CHARACTERS])
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -35,35 +35,15 @@ class _Run:
     fixed: bool
 
 
-def _markers(runs: Sequence[_Run]) -> Iterator[places.Place | places.Skipped]:
-    joined = "".join(run.text for run in runs)
-    starts = list(
-        itertools.accumulate((len(run.text) for run in runs), initial=0)
-    )
-    texts = [run.element for run in runs]
-    rest: list[str] = []
-    end = 0
-    for match in _MARKER.finditer(joined):
-        name = names.read(match[1])
-        if not names.key(name):
-            continue
-        rest.append(joined[end : match.start()])
-        end = match.end()
-        index = bisect.bisect_right(starts, match.start()) - 1
-        last = bisect.bisect_left(starts, match.end())
-        if any(run.fixed for run in runs[index:last]):
-            yield places.Skipped(api_models.NoticeCode.LOCKED_CONTENT, name)
-            continue
-        yield places.Place(
-            key=f"name:{names.key(name)}",
-            kind=places.Kind.TEXT,
-            label=names.label(name),
-            element=texts[index],
-            texts=texts,
-            span=match.span(),
-            position=runs[index].position,
-        )
-    rest.append(joined[end:])
+_EXCERPT_LENGTH = 60
+
+
+def _malformed(rest: list[str]) -> Iterator[places.Skipped]:
+    """Reports braces that are left once the markers are taken out.
+
+    Yields:
+        The text around the first of them.
+    """
     # A separator keeps braces on both sides of a marker apart.
     left = "\x00".join(rest)
     found = [index for mark in ("{{", "}}") if (index := left.find(mark)) >= 0]
@@ -73,3 +53,64 @@ def _markers(runs: Sequence[_Run]) -> Iterator[places.Place | places.Skipped]:
             api_models.NoticeCode.MALFORMED_MARKER,
             left[start : start + _EXCERPT_LENGTH].replace("\x00", " "),
         )
+
+
+class ParagraphText:
+    """Collects the text of one paragraph, then finds the markers in it."""
+
+    def __init__(self) -> None:
+        """Starts with no text."""
+        self._runs: list[_Run] = []
+
+    def add(self, position: int, node: etree._Element, *, fixed: bool) -> None:
+        """Adds the text of one of `TEXT_ELEMENTS`."""
+        tag = str(node.tag)
+        text = _BREAKS.get(tag) or _CHARACTERS.get(tag) or node.text or ""
+        # Each run keeps its element alive, so runs that cannot change what is
+        # found are left out: empty ones and repeated breaks.
+        repeated_break = (
+            tag in _BREAKS
+            and self._runs
+            and self._runs[-1].element.tag in _BREAKS
+        )
+        if text and not repeated_break:
+            self._runs.append(_Run(position, node, text, fixed))
+
+    def separate(self, position: int, control: etree._Element) -> None:
+        """Keeps the text on each side of a control apart."""
+        self._runs.append(_Run(position, control, "\n", fixed=False))
+
+    def markers(self) -> Iterator[places.Place | places.Skipped]:
+        """Finds the markers.
+
+        Yields:
+            Each marker, then the first braces that are not part of one.
+        """
+        joined = "".join(run.text for run in self._runs)
+        lengths = (len(run.text) for run in self._runs)
+        starts = list(itertools.accumulate(lengths, initial=0))
+        texts = [run.element for run in self._runs]
+        rest: list[str] = []
+        end = 0
+        for match in _MARKER.finditer(joined):
+            name = names.read(match[1])
+            if not names.key(name):
+                continue
+            rest.append(joined[end : match.start()])
+            end = match.end()
+            first = bisect.bisect_right(starts, match.start()) - 1
+            last = bisect.bisect_left(starts, match.end())
+            if any(run.fixed for run in self._runs[first:last]):
+                yield places.Skipped(api_models.NoticeCode.LOCKED_CONTENT, name)
+                continue
+            yield places.Place(
+                key=f"name:{names.key(name)}",
+                kind=places.Kind.TEXT,
+                label=names.label(name),
+                element=texts[first],
+                texts=texts,
+                span=match.span(),
+                position=self._runs[first].position,
+            )
+        rest.append(joined[end:])
+        yield from _malformed(rest)
