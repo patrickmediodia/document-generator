@@ -6,40 +6,57 @@ disable-model-invocation: true
 
 # Prepare the human review
 
-Use the agreed issue or existing work record, agreed plan, reviewed revision,
-implementation handoff, required checks and required review reports. Follow
-the project's `AGENTS.md`, risk, verification, review and approval rules.
-As a worker, use the reading in your brief. If invoked directly, use the routes
-in `.workflow-kit/docs/workflow.md`. Identify the reviewed revision (commit SHA where
-applicable, including relevant uncommitted changes).
+To prepare:
+
+- Use the agreed issue or existing work record, agreed plan, reviewed revision,
+  implementation handoff, required checks and required review reports.
+- Follow the project's `AGENTS.md`, risk, verification, review and approval
+  rules. As a worker, use the reading in your brief. If invoked directly, use
+  the routes in `.workflow-kit/workflow/README.md`.
+- Identify the reviewed revision (commit SHA where applicable, including
+  relevant uncommitted changes).
 
 Read the complete work record, including all pages of subsequent comments or
-equivalent records. If the issue body is kept current and comments log its
-changes, start from the body, check that it reflects every approved change
-still in effect and use the comments for history and approvals. Report a
-missing change as unresolved. Do not reapply older changes to the body.
-Otherwise, reconcile the original agreed scope and requirements with
-approved amendments, retaining unaffected requirements and citing the
-controlling amendments. Flag conflicting, inaccessible or unapproved changes
-as unresolved. Treat any resulting uncertainty about mandatory requirements or
-their evidence as a blocker and report it to the orchestrator. Distinguish
-evidence about the current diff, historical results from earlier revisions and
-requests for additional scope. Verify that evidence addresses the reconciled
-requirements and corresponds to the reviewed change.
+equivalent records:
 
-Use the verified synthesis when the project's rules require multiple reviewers.
-A single independent review suffices when that is the project's requirement.
-If required reviews or synthesis are missing, or their inputs do not correspond
-to the reviewed revision, report the gap or mismatch to the orchestrator for
-resolution. Any brief prepared before these conditions are resolved is pending.
-Treat missing, stale, inconclusive or mismatched evidence as unverified.
+- **If the issue body is kept current and comments log its changes,** start from
+  the body, check that it reflects every approved change still in effect and use
+  the comments for history and approvals. Report a missing change as unresolved.
+  Do not reapply older changes to the body.
+- **Otherwise,** reconcile the original agreed scope and requirements with
+  approved amendments, retaining unaffected requirements and citing the
+  controlling amendments.
 
-Adapt the [Markdown template](assets/review.md) to return the brief for the
-orchestrator. Use the authorized destination if a file is requested. Link
-to the actual records (including the reviewed revisions) using durable links.
-When refreshing a brief, preserve all prior human decisions, their original
-revision history and supporting evidence. Record the new decision separately
-when the designated human makes it.
+In either case:
+
+- Flag conflicting, inaccessible or unapproved changes as unresolved. Treat any
+  resulting uncertainty about mandatory requirements or their evidence as a
+  blocker and report it to the orchestrator.
+- Distinguish evidence about the current diff, historical results from earlier
+  revisions and requests for additional scope.
+- Verify that evidence addresses the reconciled requirements and corresponds to
+  the reviewed change.
+
+For the review evidence:
+
+- Use the verified synthesis when the project's rules require multiple
+  reviewers. A single independent review suffices when that is the project's
+  requirement.
+- If required reviews or synthesis are missing, or their inputs do not
+  correspond to the reviewed revision, report the gap or mismatch to the
+  orchestrator for resolution. Any brief prepared before these conditions are
+  resolved is pending.
+- Treat missing, stale, inconclusive or mismatched evidence as unverified.
+
+When writing the brief:
+
+- Adapt the [Markdown template](assets/review.md) to return the brief for the
+  orchestrator. Use the authorized destination if a file is requested.
+- Link to the actual records (including the reviewed revisions) using durable
+  links.
+- When refreshing a brief, preserve all prior human decisions, their original
+  revision history and supporting evidence. Record the new decision separately
+  when the designated human makes it.
 
 ## What needs your attention
 
@@ -54,7 +71,7 @@ evidence.
   for each. Include unresolved blocking findings, missing required reviews or
   synthesis and failed or missing required checks. Include stale,
   inconclusive and revision-mismatched required evidence. For publication
-  requirements applicable to the decision, ask the publication worker to
+  requirements applicable to the decision, ask the orchestrator to
   verify them and record the result in the PR or existing work record.
 - **Decision** — Ask the designated approver a specific question. Explain
   the options, material trade-offs and the consequence of the choice. For
@@ -64,15 +81,18 @@ evidence.
   mitigation. Flag verification limits even when they do not block merging.
 - **Awareness** — Highlight material context that requires no action.
 
-Surface breaking changes, migrations, irreversible effects, material trade-offs
-and reviewer disagreements under the appropriate category. Explain how each
-disagreement was resolved or identify any remaining dissent and its disposition.
-Give the review outcome and a recommended next action before the explanation.
-Report readiness for the requested decision separately from the reviewers'
-verdicts. If a blocker remains, mark readiness pending and recommend waiting
-for its resolution even when all reviewers approve. Keep the outcome,
-readiness and recommendation concise, referring to attention items without
-listing them again.
+For the attention items, outcome, readiness and recommendation:
+
+- Surface breaking changes, migrations, irreversible effects, material
+  trade-offs and reviewer disagreements under the appropriate category. Explain
+  how each disagreement was resolved or identify any remaining dissent and its
+  disposition.
+- Give the review outcome and a recommended next action before the explanation.
+- Report readiness for the requested decision separately from the reviewers'
+  verdicts. If a blocker remains, mark readiness pending and recommend waiting
+  for its resolution even when all reviewers approve.
+- Keep the outcome, readiness and recommendation concise, referring to attention
+  items without listing them again.
 
 Use “Only the merge decision remains.” in place of the bullets only when
 merge is the requested decision, there is nothing else to flag and current
@@ -97,13 +117,17 @@ as needed.
   through relevant steps to an observable outcome. Include a meaningful
   failure path and recovery where applicable.
 
-Use descriptive Markdown headings. Make each layer add information and scale
-it to the complexity of the change. Omit irrelevant sections for simple
-changes. Where useful, replace the sample Mermaid diagrams with change-specific
-data flow and interaction diagrams. Label connections with the data or
-operation exchanged. Describe only actual or explicitly proposed components
-and interfaces. Distinguish intended behavior from verified outcomes and
-identify evidence gaps.
+When writing the layers:
+
+- Use descriptive Markdown headings.
+- Make each layer add information and scale it to the complexity of the change.
+  Omit irrelevant sections for simple changes.
+- Where useful, replace the sample Mermaid diagrams with change-specific data
+  flow and interaction diagrams. Label connections with the data or operation
+  exchanged.
+- Describe only actual or explicitly proposed components and interfaces.
+- Distinguish intended behavior from verified outcomes and identify evidence
+  gaps.
 
 Provide the requested component or walkthrough detail directly if the human
 asks for it, within the assigned review scope. Keep the full brief's required
@@ -131,10 +155,14 @@ confidentiality requirements at every depth, including when sharing an excerpt.
   decisions and their revisions when refreshing the brief. Leave new
   decisions for the designated human.
 
-Before handing off, reconcile the highlights, detailed results and required
-review evidence. Check links, diagram syntax where applicable, revision
-identity, criterion and invariant coverage (including all mandatory unresolved
-IDs among the blockers), check coverage and retained decision history. Replace
-all sample content and omit inapplicable sections. Return the brief or
-authorized file path and unresolved conditions to the orchestrator. The skill
-grants no permission to modify work records, publish, approve or merge changes.
+Before handing off:
+
+- Reconcile the highlights, detailed results and required review evidence.
+- Check links, diagram syntax where applicable, revision identity, criterion and
+  invariant coverage (including all mandatory unresolved IDs among the
+  blockers), check coverage and retained decision history.
+- Replace all sample content and omit inapplicable sections.
+
+Return the brief or authorized file path and unresolved conditions to the
+orchestrator. The skill grants no permission to modify work records, publish,
+approve or merge changes.

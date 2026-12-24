@@ -17,7 +17,7 @@ rows.
 Assessment status describes completion of the review. A completed assessment
 can request changes.
 
-<!-- Follow .workflow-kit/docs/workflow/review.md and your brief. The orchestrator owns
+<!-- Follow .workflow-kit/workflow/review.md and your brief. The orchestrator owns
 assignment identity, settings and acceptance. Assess the actual diff
 independently using the assigned lens files. Investigate material findings
 outside the assigned lenses when discovered. Apply the agreed risk requirements
@@ -30,7 +30,7 @@ approval of the current reviewed revision remains a separate decision. -->
 
 <!-- Cover every assigned AC and applicable INV by ID. Cite current evidence
 and its result. Record any evidence carried forward with its source revision and
-reuse rationale under .workflow-kit/docs/workflow/verification.md. Missing or stale evidence
+reuse rationale under .workflow-kit/workflow/verification.md. Missing or stale evidence
 is unverified. Record other required checks and their results. For
 documentation changes, check for stale snapshots and broken references. Flag
 proposed report removals when evidence is inaccessible from the work record,
@@ -43,10 +43,10 @@ needed guidance would be lost or affected links would remain broken. -->
 
 ## Findings
 
-<!-- Blocking findings are defects, unmet requirements or required evidence gaps
-that prevent approval. Resolve them before approval. Follow the disposition rules
-in .workflow-kit/docs/workflow/review.md, linking prior findings to their reports and recording
-resolved, outstanding and new findings, including deferred advisory improvements. -->
+<!-- Use the definition of blocking in .workflow-kit/workflow/review.md. Resolve blocking
+findings before approval. Follow the disposition rules in
+.workflow-kit/workflow/review.md, linking prior findings to their reports and recording
+resolved, outstanding and new findings, both blocking and advisory. -->
 
 | Prior finding reference (if any) | Severity (blocking / advisory) | Location and evidence | Impact | Proposed remedy | Disposition |
 | --- | --- | --- | --- | --- | --- |
