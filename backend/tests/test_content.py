@@ -769,11 +769,20 @@ _BETWEEN = {
         "</m:ctrlPr></m:radPr></m:rad>"
     ),
     "an empty argument": _equation("<m:e/>"),
-    "an empty equation": _equation(""),
     "an empty content control": "<w:sdt><w:sdtContent/></w:sdt>",
     "a content control with no content": "<w:sdt><w:sdtPr/></w:sdt>",
     "a content control with an empty run": (
         "<w:sdt><w:sdtContent><w:r><w:rPr/></w:r></w:sdtContent></w:sdt>"
+    ),
+    "a content control with only inserted empty text": (
+        "<w:sdt><w:sdtContent>"
+        + _tracked("ins", "<w:r><w:t/></w:r>")
+        + "</w:sdtContent></w:sdt>"
+    ),
+    "a content control with only an inserted page break mark": (
+        "<w:sdt><w:sdtContent>"
+        + _tracked("ins", "<w:r><w:lastRenderedPageBreak/></w:r>")
+        + "</w:sdtContent></w:sdt>"
     ),
     "text": _run("a"),
 }
@@ -1152,24 +1161,6 @@ _ORDINARY = {
         _mark("end"),
         "</w:hyperlink></w:sdtContent></w:sdt>",
     ),
-    "a field inserted with a content control in its result": _paragraph(
-        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
-        "<w:sdt><w:sdtPr/><w:sdtEndPr/><w:sdtContent>",
-        _tracked("ins", _run("1")),
-        "</w:sdtContent></w:sdt>",
-        _tracked("ins", _mark("end")),
-    ),
-    "a field inserted with an equation in its result": _paragraph(
-        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
-        f"<m:oMath {_M}><m:f><m:fPr><m:ctrlPr>",
-        _tracked("ins", "<w:rPr/>"),
-        "</m:ctrlPr></m:fPr><m:num>",
-        _tracked("ins", "<m:r><m:t>1</m:t></m:r>"),
-        "</m:num><m:den>",
-        _tracked("ins", "<m:r><m:t>2</m:t></m:r>"),
-        "</m:den></m:f></m:oMath>",
-        _tracked("ins", _mark("end")),
-    ),
     "a field in an equation": _paragraph(
         '<m:oMath xmlns:m="http://schemas.openxmlformats.org/'
         'officeDocument/2006/math"><m:e>',
@@ -1185,6 +1176,39 @@ _ORDINARY = {
 def test_accepts_fields_where_word_writes_them(body: str) -> None:
     """Checks text boxes and tracked edits of fields."""
     _accepts(documents.docx(body))
+
+
+# Fields inserted around a wrapper that records no change of its own.
+_WRAPPED_RESULTS = {
+    "a content control": _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
+        "<w:sdt><w:sdtPr/><w:sdtEndPr/><w:sdtContent>",
+        _tracked("ins", _run("1")),
+        "</w:sdtContent></w:sdt>",
+        _tracked("ins", _mark("end")),
+    ),
+    "an equation": _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
+        f"<m:oMath {_M}><m:f><m:fPr><m:ctrlPr>",
+        _tracked("ins", "<w:rPr/>"),
+        "</m:ctrlPr></m:fPr><m:num>",
+        _tracked("ins", "<m:r><m:t>1</m:t></m:r>"),
+        "</m:num><m:den>",
+        _tracked("ins", "<m:r><m:t>2</m:t></m:r>"),
+        "</m:den></m:f></m:oMath>",
+        _tracked("ins", _mark("end")),
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "body", _WRAPPED_RESULTS.values(), ids=_WRAPPED_RESULTS.keys()
+)
+def test_refuses_an_inserted_field_with_a_wrapper_in_its_result(
+    body: str,
+) -> None:
+    """Checks that only what records a change is part of it."""
+    _refuses(documents.docx(body), "field")
 
 
 def _by(author: int, content: str) -> str:

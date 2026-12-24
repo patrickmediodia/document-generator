@@ -65,9 +65,11 @@ describes Word fairly:
   non-breaking one, to part two words. Whether Word does is not known. Outside
   quotes in a link's arguments, both refuse every space but an ordinary one, a
   tab or a line break, in instruction text or ordinary text.
-- **Equations and content controls.** The model has neither. The comparison
-  writes them, and other things a reader can see, as ordinary text between two
-  changes. Which of them Word shows as parting two changes is not known.
+- **What parts two changes.** The model has no equations or content controls.
+  The comparison writes them as ordinary text between two changes, so it covers
+  only things that keep changes apart. An empty equation, or one holding only
+  empty inserted text, lets the changes around it join in the app. Which of
+  these Word shows as parting two changes is not known.
 - **Each change is decided on its own.** The comparison test decides which
   elements are one change: neighbors of one kind, author and date.
 - **Turning XML into the model's form is not proved.** The test does it while it

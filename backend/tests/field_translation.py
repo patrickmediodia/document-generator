@@ -122,9 +122,10 @@ _OBJECTS = (
         '<m:rad><m:radPr><m:ctrlPr><w:ins w:id="9" w:author="other"/>'
         "</m:ctrlPr></m:radPr></m:rad>"
     ),
-    _equation(""),
     "<w:sdt><w:sdtContent/></w:sdt>",
     "<w:sdt><w:sdtContent><w:r><w:rPr/></w:r></w:sdtContent></w:sdt>",
+    "<w:sdt><w:sdtContent><w:r><w:lastRenderedPageBreak/></w:r>"
+    "</w:sdtContent></w:sdt>",
     "<w:r><w:drawing/></w:r>",
     "<w:r><w:t>a</w:t></w:r>",
 )

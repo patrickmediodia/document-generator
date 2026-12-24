@@ -73,8 +73,6 @@ class Reading:
         self._asked: tuple[set[_State], bool] = (self._states, False)
         # Each change being read, with the states from before it.
         self._open: list[tuple[object, set[_State]]] = []
-        # How many times content has been entered.
-        self.entered = 0
 
     def enter(self, changes: tuple[object, ...]) -> None:
         """Moves to content inside the given changes, outermost first.
@@ -83,7 +81,6 @@ class Reading:
         states from with and without its content are joined. Content next to
         content of the same change is kept or dropped together with it.
         """
-        self.entered += 1
         if not changes and not self._open:
             return
         kept = self._shared(changes)
