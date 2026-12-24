@@ -12,7 +12,7 @@ from fastapi import testclient
 import pytest
 from starlette import types
 
-from app.routers import templates
+from app import uploads
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 HEADERS = {"host": "localhost", "content-type": DOCX}
@@ -64,7 +64,7 @@ def test_refuses_a_declared_size_beyond_reading_without_reading(
 
 def test_reads_at_most_a_gigabyte_of_an_oversized_upload() -> None:
     """Checks the limit that the next test lowers."""
-    assert templates.MAX_DISCARDED_BYTES == 1024**3
+    assert uploads.MAX_DISCARDED_BYTES == 1024**3
 
 
 def test_stops_reading_an_endless_body(
@@ -72,7 +72,7 @@ def test_stops_reading_an_endless_body(
 ) -> None:
     """Checks that reading to the end has its own limit."""
     # A low limit keeps the test small even if the body were kept.
-    monkeypatch.setattr(templates, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE))
+    monkeypatch.setattr(uploads, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE))
 
     status, _, read = asgi.upload(
         tmp_path, HEADERS, asgi.chunks(MEGABYTE, limit=21)
@@ -117,7 +117,7 @@ def test_limits_how_much_of_a_wrong_type_is_read(
     """Checks that the 415 answer has the same bounds as the 413 one."""
     if not headers:
         monkeypatch.setattr(
-            templates, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE)
+            uploads, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE)
         )
 
     status, _, read = asgi.upload(

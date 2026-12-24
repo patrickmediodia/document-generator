@@ -11,7 +11,6 @@ from app import errors
 # Uploads being received, waiting or being checked.
 PLACES = 16
 CHECKS_AT_ONCE = 3
-BODY_SECONDS = 30.0
 WAIT_SECONDS = 10.0
 
 
@@ -25,25 +24,6 @@ def busy() -> errors.RefusedError:
         api_models.ErrorCode.SERVER_BUSY,
         "Many files are being checked just now. Try again in a minute.",
     )
-
-
-@contextlib.asynccontextmanager
-async def body_limit() -> AsyncIterator[None]:
-    """Limits how long an upload's body can take to arrive.
-
-    Raises:
-        errors.RefusedError: It took too long. The connection closes, because
-            the client is still sending.
-    """
-    try:
-        async with asyncio.timeout(BODY_SECONDS):
-            yield
-    except TimeoutError as error:
-        raise errors.RefusedError(
-            api_models.ErrorCode.SERVER_BUSY,
-            "The upload took too long to arrive. Try again.",
-            close=True,
-        ) from error
 
 
 class UploadQueue:

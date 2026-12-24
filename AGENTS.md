@@ -35,6 +35,7 @@ types, and regenerate them from the specification whenever they need to change.
 
 ### Backend
 
+- Routers declare operations and call code elsewhere.
 - Follow Google's Python conventions when editing `.py` files. Use four-space
   indentation, type annotations and Google-style docstrings. Review changes
   against the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).

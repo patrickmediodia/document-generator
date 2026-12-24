@@ -21,6 +21,7 @@ import pydantic
 from app import api_models
 from app import errors
 from app.word import fields
+from app.word import media_types
 from app.word import packages
 
 # Address space, of which Python and its libraries use about 280 MB.
@@ -149,8 +150,7 @@ def sample() -> bytes:
         "[Content_Types].xml": (
             f'<Types xmlns="{package}/content-types">'
             '<Override PartName="/word/document.xml" ContentType="'
-            "application/vnd.openxmlformats-officedocument."
-            'wordprocessingml.document.main+xml"/></Types>'
+            f'{media_types.MAIN_PARTS[0]}"/></Types>'
         ),
         "_rels/.rels": (
             f'<Relationships xmlns="{package}/relationships">'
