@@ -83,6 +83,11 @@ than Playwright itself, which would test whatever was built last.
 To try Firefox, install it and pass `--project=firefox`. Playwright's WebKit
 needs Ubuntu's libraries, so it may not start on other systems.
 
+```sh
+(cd frontend && npx playwright install firefox)
+./scripts/test-browser.sh --project=firefox
+```
+
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
 template in their own data directory, `docgen-browser-tests` in the system's
 temporary directory. They build their Word files in code. Install Chromium
@@ -110,15 +115,20 @@ gallery and the delete dialog with the images in
 `frontend/tests/e2e/screenshots/`. Rendering differs between computers, so the
 images come from CI and only CI compares them. No pixel may differ.
 
-When the browser tests fail in CI, the job makes new images and uploads them as
-`new-screenshots`. It stays failed until the right images are committed. After
-an intended visual change, or for a new screenshot:
+When the browser tests fail in CI, the job makes new images. If any differs from
+the commit, it uploads them all as `new-screenshots`. It stays failed until the
+right images are committed. After an intended visual change, or for a new
+screenshot:
 
-1. Replace the images with the ones from the failed run. The run's number is at
-   the end of its address.
+1. Replace the images with the ones from the failed run. The run's number is the
+   one after `/runs/` in its address. The old images are removed only once the
+   new ones have arrived.
 
    ```sh
-   rm -rf frontend/tests/e2e/screenshots && gh run download <run-id> --name new-screenshots --dir frontend/tests/e2e/screenshots
+   new="$(mktemp -d)" &&
+     gh run download <run-id> --name new-screenshots --dir "$new/screenshots" &&
+     rm -rf frontend/tests/e2e/screenshots &&
+     mv "$new/screenshots" frontend/tests/e2e/
    ```
 
 2. Look at every changed image, then commit them.

@@ -21,6 +21,8 @@ function toList(result: ApiResult<TemplateSummary[]>): TemplateList {
 
 interface TemplateListControl {
   list: TemplateList;
+  /** Empty until the list is loaded. */
+  templates: TemplateSummary[];
   reload: () => void;
   /** Puts a new template at the top of the list. */
   addFirst: (added: TemplateSummary) => void;
@@ -58,6 +60,7 @@ export function useTemplateList(): TemplateListControl {
 
   return {
     list,
+    templates: list.status === 'ready' ? list.templates : [],
     reload() {
       setList({status: 'loading'});
       setAttempt((count) => count + 1);

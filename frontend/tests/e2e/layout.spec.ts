@@ -10,6 +10,18 @@ const longestName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);
 /** Text that leaves the window, or a box that hides what overflows it. */
 async function textPastTheEdge(page: Page) {
   return page.evaluate(() => {
+    // Where the window, or a box that hides overflow, cuts the element off.
+    function visibleEdge(element: Element | null) {
+      let edge = document.documentElement.clientWidth;
+      for (let box = element; box; box = box.parentElement) {
+        if (box !== document.body && box !== document.documentElement) {
+          if (getComputedStyle(box).overflowX !== 'visible') {
+            edge = Math.min(edge, box.getBoundingClientRect().right);
+          }
+        }
+      }
+      return edge;
+    }
     const walker = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT,
@@ -21,14 +33,7 @@ async function textPastTheEdge(page: Page) {
       const range = document.createRange();
       range.setStart(text, 0);
       range.setEnd(text, words.length);
-      let edge = document.documentElement.clientWidth;
-      for (let box = text.parentElement; box; box = box.parentElement) {
-        if (box !== document.body && box !== document.documentElement) {
-          if (getComputedStyle(box).overflowX !== 'visible') {
-            edge = Math.min(edge, box.getBoundingClientRect().right);
-          }
-        }
-      }
+      const edge = visibleEdge(text.parentElement);
       if ([...range.getClientRects()].some(({right}) => right > edge + 1)) {
         past.push(words.slice(0, 40));
       }
