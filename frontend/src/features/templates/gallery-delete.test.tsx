@@ -64,7 +64,10 @@ test.each([
     screen.getByRole('heading', {name: 'Add your first template'}),
   ).toBeDefined();
   expect(fetch.mock.calls.at(-1)?.[0]).toBe('/api/templates/id%20of%20Invoice');
-  expect(announce.mock.calls.at(-1)?.[0]).toContain('Invoice deleted.');
+  // The message bar announces itself a moment after it appears.
+  await waitFor(() =>
+    expect(announce.mock.calls.at(-1)?.[0]).toContain('Invoice deleted.'),
+  );
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
   );

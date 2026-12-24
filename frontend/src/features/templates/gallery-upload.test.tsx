@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, fireEvent, screen} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
@@ -76,7 +76,12 @@ test('puts the new template first and clears the search', async () => {
   expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
   expect(screen.getByText('Lease uploaded.')).toBeDefined();
   expect(screen.getByText('8 fields found.')).toBeDefined();
-  expect(announce.mock.calls.at(-1)?.[0]).toContain('Lease uploaded. 8 fields');
+  // The message bar announces itself a moment after it appears.
+  await waitFor(() =>
+    expect(announce.mock.calls.at(-1)?.[0]).toContain(
+      'Lease uploaded. 8 fields',
+    ),
+  );
   expect(screen.queryByRole('progressbar')).toBeNull();
 
   fireEvent.click(button('Dismiss'));
