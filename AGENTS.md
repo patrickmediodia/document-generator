@@ -1,10 +1,11 @@
 # Working on this project
 
-Every change follows the [Workflow Kit instructions](.workflow-kit/AGENTS.md),
-including separate workers for assigned steps and human approval gates. The
-orchestrator reads them before starting or resuming work. Workers follow their
-brief and role, these project instructions and the guides their brief or role
-names.
+Every change follows the [Workflow Kit instructions](.workflow-kit/AGENTS.md)
+and needs human approval. The main agent orchestrates and reads them before
+starting or resuming work. It makes Lightweight changes itself, without workers
+or independent review, does publication steps and gives other work to fresh
+workers. Workers follow their brief and role, these project instructions and
+the guides their brief or role names.
 
 ## HTTP API contract
 
@@ -52,7 +53,7 @@ Ruff preview lint pass checks these rules (`PLR1702`, `DOC201`, `DOC501`).
 Do not use `noqa` directives in Python source or stubs.
 
 Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html)
-and the [shell conventions](.workflow-kit/docs/workflow/implementation.md#bash)
+and the [shell conventions](.workflow-kit/workflow/implementation.md#bash)
 in the workflow. Preserve POSIX shell compatibility for scripts using
 `#!/bin/sh`. ShellCheck and shfmt check tracked shell scripts
 in their interpreter dialect and Bash run steps in GitHub Actions workflows.
@@ -109,7 +110,7 @@ approval. Accept the author's choice among equally sound designs.
    project conventions and engineering principles. Record the decision
    and rationale in the issue or pull request.
 
-Follow the [review procedure](.workflow-kit/docs/workflow/review.md) for
+Follow the [review procedure](.workflow-kit/workflow/review.md) for
 evidence, scope, verdicts and dispositions.
 
 <!-- workflow-kit:start -->

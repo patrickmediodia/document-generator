@@ -6,11 +6,15 @@ disable-model-invocation: true
 
 # Verify acceptance
 
-Use the agreed issue or work record, the change under assessment, and available
-verification evidence. Follow the project's `AGENTS.md` and the assigned scope.
-As a worker, use the reading in your brief. If invoked directly, use the routes
-in `.workflow-kit/docs/workflow.md`. This assessment works independently of custom agent
-roles.
+To prepare:
+
+- Use the agreed issue or work record, the change under assessment, and
+  available verification evidence.
+- Follow the project's `AGENTS.md` and the assigned scope. As a worker, use the
+  reading in your brief. If invoked directly, use the routes in
+  `.workflow-kit/workflow/README.md`.
+
+This assessment works independently of custom agent roles.
 
 1. Identify the agreed stories (US), acceptance criteria (AC), and invariants
    (INV). Preserve their IDs and wording. Map each story to its criteria from
@@ -28,15 +32,26 @@ roles.
      tied to the assessed change. A claimed pass without supporting evidence
      is unverified.
 
-Report the assessed revision where available, the story-to-criterion mapping,
-and individual AC and applicable INV results. Use a table for a standalone
-assessment or worker handoff where useful. Cite the actual check, observation
-or evidence link and its revision where available for each result. Explain
-missing mappings, unresolved gaps and the next check needed for each. Account
-for relevant unverified and failing requirements when reporting readiness.
+Report the following. Use a table for a standalone assessment or worker handoff
+where useful.
 
-Keep assessment results separate from human approvals and independent review
-verdicts. The project's existing verification, review and approval requirements
-continue to apply. For an assigned worker handoff, return the evidence within
-scope in natural language following `.workflow-kit/docs/workflow/handoff.md`. The skill
-itself grants no permission to modify work records, publish or approve changes.
+- The assessed revision where available
+- The story-to-criterion mapping
+- Individual AC and applicable INV results. For each result, cite the actual
+  check, observation or evidence link and its revision where available
+- An explanation of missing mappings, unresolved gaps and the next check needed
+  for each
+
+Account for relevant unverified and failing requirements when reporting
+readiness.
+
+When returning the assessment:
+
+- Keep assessment results separate from human approvals and independent review
+  verdicts.
+- For an assigned worker handoff, return the evidence within scope in natural
+  language following `.workflow-kit/workflow/handoff.md`.
+
+The project's existing verification, review and approval requirements continue
+to apply. The skill itself grants no permission to modify work records, publish
+or approve changes.

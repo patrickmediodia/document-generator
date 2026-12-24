@@ -6,24 +6,33 @@ disable-model-invocation: true
 
 # Give the reviewer the context
 
-Use the agreed issue or existing work record, the plan, the assigned review
-scope, the change and the evidence under review. Follow the project's
-`AGENTS.md` and applicable review requirements. As a worker, use the reading in
-your brief. If invoked directly, use the routes in `.workflow-kit/docs/workflow.md`. Identify
-the reviewed revision (commit SHA where applicable, including relevant
-uncommitted changes).
+To prepare:
+
+- Use the agreed issue or existing work record, the plan, the assigned review
+  scope, the change and the evidence under review.
+- Follow the project's `AGENTS.md` and applicable review requirements. As a
+  worker, use the reading in your brief. If invoked directly, use the routes in
+  `.workflow-kit/workflow/README.md`.
+- Identify the reviewed revision (commit SHA where applicable, including
+  relevant uncommitted changes).
 
 Read the complete work record, including all pages of subsequent comments or
-equivalent records. If the issue body is kept current and comments log its
-changes, start from the body, check that it reflects every approved change
-still in effect and use the comments for history and approvals. Report a
-missing change as unresolved. Do not reapply older changes to the body.
-Otherwise, reconcile the original agreed scope and requirements with
-approved amendments, retaining unaffected requirements and citing the
-controlling amendments. Keep conflicting, inaccessible or unapproved changes
-unresolved and flag them to the orchestrator. Distinguish evidence about the
-current diff, historical results from earlier revisions and requests for
-additional scope.
+equivalent records:
+
+- **If the issue body is kept current and comments log its changes,** start from
+  the body, check that it reflects every approved change still in effect and use
+  the comments for history and approvals. Report a missing change as unresolved.
+  Do not reapply older changes to the body.
+- **Otherwise,** reconcile the original agreed scope and requirements with
+  approved amendments, retaining unaffected requirements and citing the
+  controlling amendments.
+
+In either case:
+
+- Keep conflicting, inaccessible or unapproved changes unresolved and flag them
+  to the orchestrator.
+- Distinguish evidence about the current diff, historical results from earlier
+  revisions and requests for additional scope.
 
 Use progressive disclosure so the reviewer can understand the change at a
 glance and explore it in more depth as needed. By default, write just a few
@@ -51,21 +60,26 @@ add information. For simple changes, skip irrelevant detail and unnecessary
 headings. Explain only interfaces and behavior that actually exist or are
 explicitly proposed.
 
-At every depth, link to the agreed issue or work record, the plan and current
-evidence for material claims within the assigned scope and confidentiality
-requirements. Keep detailed results in their original reports. Distinguish
-expected outcomes from verified results. Treat missing, stale, inconclusive
-or revision-mismatched evidence as unverified and identify the gap when
-stating a result.
+At every depth:
 
-For an independent review, keep other reviewers' conclusions, findings and
-synthesis private until the assigned reviewer has reached their own assessment.
-Extract neutral facts about the agreed change and its revision from permitted
-requirements, diff and verification evidence. Exclude peer conclusions and any
-links or references that expose them. If citing a controlling amendment or
-other source would expose peer conclusions, ask the orchestrator for a safe
-reference or excerpt and flag the citation gap privately. Leave required
-reports and approval decisions to their assigned roles.
+- Link to the agreed issue or work record, the plan and current evidence for
+  material claims within the assigned scope and confidentiality requirements.
+- Keep detailed results in their original reports.
+- Distinguish expected outcomes from verified results.
+- Treat missing, stale, inconclusive or revision-mismatched evidence as
+  unverified and identify the gap when stating a result.
 
-Return the introduction within the assigned scope. The skill grants no
-permission to modify work records, publish, approve or merge changes.
+For an independent review:
+
+- Keep other reviewers' conclusions, findings and synthesis private until the
+  assigned reviewer has reached their own assessment.
+- Extract neutral facts about the agreed change and its revision from permitted
+  requirements, diff and verification evidence.
+- Exclude peer conclusions and any links or references that expose them. If
+  citing a controlling amendment or other source would expose peer conclusions,
+  ask the orchestrator for a safe reference or excerpt and flag the citation gap
+  privately.
+
+Leave required reports and approval decisions to their assigned roles. Return
+the introduction within the assigned scope. The skill grants no permission to
+modify work records, publish, approve or merge changes.

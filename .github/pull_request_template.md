@@ -4,7 +4,7 @@ Closes #...
 
 <!-- Repeat Closes for each completed issue (Closes #..., Closes #...). Use
 Refs #... for partial or related work. Link this pull request from the issue.
-Follow the issue-closure checks in .workflow-kit/docs/workflow/publication.md before and
+Follow the issue-closure checks in .workflow-kit/workflow/publication.md before and
 after merge. -->
 
 ## Changes
@@ -38,7 +38,7 @@ verification outcomes recorded on the issue. -->
 ## Review
 
 - Final risk (rationale if changed):
-- Required review (based on .workflow-kit/docs/workflow/risk.md):
+- Required review (based on .workflow-kit/workflow/risk.md):
 
 | Review role / reviewer | Reviewed revision | Verdict | Report link |
 | --- | --- | --- | --- |
