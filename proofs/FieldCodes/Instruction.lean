@@ -72,9 +72,20 @@ def endAtSlash (links : Bool) (seen : Seen) (c : Char) : Option Field :=
   (judge links seen '\\').bind fun next =>
     if next.isWhole then between links .gap c else none
 
+/-- Whether a character is a blank that Word could read as part of an argument of
+a link: any but the space, the tab and the line ends. -/
+def isUnusualBlank (c : Char) : Bool :=
+  isBlank c && ![0x09, 0x0A, 0x0D, 0x20].contains c.toNat
+
+/-- Whether the reading stands inside quotes. -/
+def Mode.isQuoted : Mode → Bool
+  | quoted | quotedEscape => true
+  | _ => false
+
 /-- Reads a character of the arguments. -/
 def argument (links : Bool) (mode : Mode) (seen : Seen) (c : Char) : Option Field :=
   let ends := isBlank c || c == '"'
+  if links && !mode.isQuoted && isUnusualBlank c then none else
   match mode with
   | .gap | .value => between links mode c
   | .quoted =>

@@ -30,6 +30,10 @@ def accepts (content : Content) : Bool := content.isAccepted listedCodes
 #guard !accepts (field (.both (text "PA") (.both (.plain [.space]) (text "GE"))))
 -- The address is allowed, and the value of `\o` is not an address.
 #guard accepts (field (text " HYPERLINK \"https://a.invalid\" \\o \"file:x\""))
+-- A non-breaking space does not part a switch from its value.
+#guard !accepts (field (text " HYPERLINK \\o\u00a0\"file:x\""))
+-- Inside quotes it can stand.
+#guard accepts (field (text " HYPERLINK \"https://a.invalid\" \\o \"a\u00a0b\""))
 -- A shared folder.
 #guard !accepts (field (text " HYPERLINK \\\\server"))
 -- An address that stops inside its scheme.

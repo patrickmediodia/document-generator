@@ -354,6 +354,41 @@ def test_refuses_other_addresses_in_link_fields(instruction: str) -> None:
     _refuses(documents.docx(_simple(instruction)), "link")
 
 
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        ' HYPERLINK\t\\o "a\xa0tip"\n"https://example.invalid/a" ',
+        ' HYPERLINK "https://example.invalid/a\u2003b" ',
+        ' HYPERLINK "https://example.invalid/a" \\o "a\\\xa0b" ',
+        " DATE\xa0\\@\u2003yyyy ",
+    ],
+)
+def test_accepts_unusual_spaces_outside_the_words_of_a_link(
+    instruction: str,
+) -> None:
+    """Checks quoted arguments, and fields that are not links."""
+    _accepts(documents.docx(_field(_code(instruction))))
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        ' HYPERLINK \\o\xa0"file:///a" ',
+        ' HYPERLINK\u3000"https://example.invalid/a" ',
+        ' HYPERLINK \u2003"https://example.invalid/a" ',
+        " HYPERLINK https://example.invalid/a\x85",
+        ' HYPERLINK \\l\u2028"a" ',
+        ' HYPERLINK \\o \\\u202f "https://example.invalid/a" ',
+        ' HYPERLINK "https://example.invalid/a"\xa0',
+    ],
+)
+def test_refuses_unusual_spaces_between_the_words_of_a_link(
+    instruction: str,
+) -> None:
+    """Checks spaces that Word could read as part of an argument."""
+    _refuses(documents.docx(_field(_code(instruction))), "link")
+
+
 def _settings(content: str) -> bytes:
     return documents.docx(
         parts={"word/settings.xml": documents.part("settings", content)}

@@ -68,6 +68,8 @@ _KNOWN: tuple[tuple[docs.Node, ...], ...] = (
     ),
     # A space that is not an ASCII one ends a code.
     (_BEGIN, _letters("PAGE\xa0"), _FINISH),
+    # The same space in a link's arguments, which the app refuses.
+    (_BEGIN, _letters('HYPERLINK \\o\xa0"file:x"'), _FINISH),
 )
 
 

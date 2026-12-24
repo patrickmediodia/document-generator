@@ -32,6 +32,9 @@ _CODE_STARTS = frozenset(
     for length in range(1, len(code) + 1)
 )
 _SCHEMES = ("http", "https", "mailto", "tel")
+# What parts two words of a link outside quotes. Word could read any other
+# space as part of an argument.
+_LINK_SPACES = frozenset(" \t\n\r")
 # Stands in an address for what a nested field supplies.
 _NESTED = "\x00"
 
@@ -156,6 +159,13 @@ def _argument(field: Field, char: str) -> Field:
         The field after it.
     """
     mode = field.mode
+    if (
+        field.links
+        and mode not in ("quoted", "quoted escape")
+        and char.isspace()
+        and char not in _LINK_SPACES
+    ):
+        raise errors.RefusedError(*refusals.LINK)
     if mode in ("gap", "value"):
         return _between(field, char)
     if mode == "quoted":
