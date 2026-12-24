@@ -1,4 +1,8 @@
-import {makeStyles, SearchBox} from '@fluentui/react-components';
+import {
+  makeStyles,
+  SearchBox,
+  useMergedRefs,
+} from '@fluentui/react-components';
 import type {ReactElement, KeyboardEvent, Ref} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
@@ -27,10 +31,13 @@ export function TemplateSearch({
   ref,
 }: TemplateSearchProps): ReactElement {
   const styles = useStyles();
+  // As in upload-button.tsx, Fluent types this ref as never. Passing it through
+  // the input slot instead would take the ref that the clear button needs.
+  const inputRef = useMergedRefs(ref);
 
   return (
     <SearchBox
-      input={{ref}}
+      ref={inputRef}
       className={styles.search}
       aria-label="Search templates"
       placeholder="Search templates"
