@@ -8,7 +8,7 @@ breaking changes with their affected consumers, migration and rollback plans.
 Use the existing planning, risk and approval gates for any change in mandate.
 
 Regenerate the committed Pydantic models and TypeScript types using the
-[documented command](../README.md#api-contract). Keep references within the
+[documented command](development.md#api-contract). Keep references within the
 contract file. Generated files must be reproduced by the locked tools, so make
 changes through the specification or generation tooling. Keep route handlers
 and frontend runtime validation in handwritten code, using the generated
@@ -25,3 +25,15 @@ and direct symbol imports. Model docstrings affect the published schema, so
 model descriptions come from OpenAPI. The generator emits direct symbol
 imports. Keep other style and strict type checks enabled and review these
 exceptions whenever generation changes.
+
+## Health schema migration
+
+`GET /api/health` still returns HTTP 200 with `application/json` and exactly
+`{"status":"ok"}`. The previous published response schema permitted an empty
+map with optional arbitrary string keys whose values were `"ok"`. The new
+`HealthResponse` schema requires `status` with literal value `"ok"`.
+Regenerated clients may need to replace map-shaped types and fixtures lacking
+`status` with the named response shape. The operation ID
+`health_api_health_get` remains the same. There is no data migration. Revert
+the contract, generated definitions, integration, tooling and documentation
+together if a rollback is required.
