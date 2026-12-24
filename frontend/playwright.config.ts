@@ -7,18 +7,32 @@ export default defineConfig({
   testDir: './tests/e2e',
   workers: 1,
   use: {
-    baseURL: 'http://127.0.0.1:15173',
+    baseURL: 'http://127.0.0.1:18000',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     video: 'retain-on-failure',
   },
+  projects: [
+    // The API serves the built frontend, as the app is meant to run.
+    {name: 'chromium'},
+    {
+      name: 'development',
+      // The journey covers the development proxy, and only the development
+      // server has its own setting against other origins.
+      testMatch: ['journey.spec.ts', 'origins.spec.ts'],
+      use: {baseURL: 'http://127.0.0.1:15173'},
+    },
+  ],
   webServer: [
     {
       cwd: '../backend',
       command:
         'uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18000',
       // Browser tests never touch the default data directory.
-      env: {DOCGEN_DATA_DIR: join(tmpdir(), 'docgen-browser-tests')},
+      env: {
+        DOCGEN_DATA_DIR: join(tmpdir(), 'docgen-browser-tests'),
+        DOCGEN_FRONTEND_DIR: join(import.meta.dirname, 'dist'),
+      },
       port: 18000,
       timeout: 30_000,
     },
