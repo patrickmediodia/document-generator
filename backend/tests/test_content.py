@@ -260,13 +260,17 @@ def test_accepts_the_listed_field_codes(name: str) -> None:
         " AUTOOPEN ",
         " INCLUDETEXT a ",
         " BookmarkName ",
-        "",
         " PAGE9 ",
     ],
 )
 def test_refuses_field_codes_not_on_the_list(instruction: str) -> None:
     """Checks fetching, embedding, printing and unknown codes."""
     _refuses(documents.docx(_simple(instruction)), "field")
+
+
+def test_accepts_a_field_with_no_code() -> None:
+    """Checks a field that runs nothing."""
+    _accepts(documents.docx(_simple(" ")))
 
 
 @pytest.mark.parametrize(
@@ -544,6 +548,10 @@ def _field(*content: str) -> str:
     return _paragraph(_mark("begin"), *content, _mark("end"))
 
 
+def _run(text: str) -> str:
+    return f"<w:r><w:t>{text}</w:t></w:r>"
+
+
 def _branches(choice: str, fallback: str) -> str:
     return (
         f'<mc:AlternateContent {_MC} xmlns:x="urn:x">'
@@ -560,12 +568,24 @@ def _ignored(content: str) -> str:
     return f'<x:a {_MC} xmlns:x="urn:x" mc:Ignorable="x">{content}</x:a>'
 
 
+def _text_box(content: str) -> str:
+    inside = f"<w:txbxContent>{content}</w:txbxContent>"
+    return _paragraph(
+        "<w:r>",
+        _branches(
+            f"<w:drawing><x:shape>{inside}</x:shape></w:drawing>",
+            f"<w:pict><x:shape>{inside}</x:shape></w:pict>",
+        ),
+        "</w:r>",
+    )
+
+
 _HIDDEN = {
     "a branch supplies the name": _field(
         _branches(_PAGE, _code(_FETCH)),
     ),
     "branches begin the field": _paragraph(
-        _branches(_mark("begin") + _PAGE, _mark("begin") + _PAGE),
+        _branches(_mark("begin") + _PAGE, _mark("begin")),
         _code(_FETCH),
         _mark("end"),
     ),
@@ -649,6 +669,53 @@ _HIDDEN = {
         _branches(f"<w:r><w:t>{_FETCH}</w:t></w:r>", ""), _PAGE
     ),
     "a comment splits the code": _field(_code(" REF<!--b-->X a ")),
+    "a nested field that accepting removes": _field(
+        _tracked(
+            "del",
+            _code(" PAGE ", "delInstrText")
+            + _mark("begin")
+            + _code(" DATE ", "delInstrText")
+            + _mark("separate"),
+        ),
+        _run(_FETCH),
+        _tracked("del", _mark("end")),
+        _PAGE,
+    ),
+    "a nested field that rejecting removes": _field(
+        _tracked(
+            "ins",
+            _PAGE + _mark("begin") + _code(" DATE ") + _mark("separate"),
+        ),
+        _run(_FETCH),
+        _tracked("ins", _mark("end")),
+        _PAGE,
+    ),
+    "result text between three insertions": _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
+        _run(_FETCH),
+        _tracked("ins", _mark("end")),
+    ),
+    "a tab that keeps two words apart": _field(
+        _code("PRINT"), "<w:r><w:tab/></w:r>", _code("DATE")
+    ),
+    "a line break that keeps two words apart": _field(
+        _code("PRINT"), "<w:r><w:br/></w:r>", _code("DATE")
+    ),
+    "a paragraph end that keeps two words apart": _paragraph(
+        _mark("begin"), _code("PRINT")
+    )
+    + _paragraph(_code("DATE"), _mark("end")),
+    "a symbol in a code": _field(
+        _code("PA"), '<w:r><w:sym w:char="0047"/></w:r>', _code("GE")
+    ),
+    "a field that begins in a text box and ends outside it": _paragraph(
+        _text_box(_paragraph(_mark("begin"), _PAGE)), _mark("end")
+    ),
+    "a field with no alternative for older readers": _field(
+        f'<mc:AlternateContent {_MC}><mc:Choice Requires="x">{_PAGE}'
+        "</mc:Choice></mc:AlternateContent>",
+        _code(_FETCH),
+    ),
     "an unknown mark": _paragraph(_mark("begin"), _PAGE, _mark("stop")),
     "a field that begins in a branch and ends outside": _paragraph(
         _branches(_mark("begin") + _PAGE, ""), _mark("end")
@@ -675,18 +742,6 @@ _HIDDEN = {
 def test_refuses_fields_that_word_could_read_otherwise(body: str) -> None:
     """Checks hidden codes, and field elements where Word writes none."""
     _refuses(documents.docx(body), "field")
-
-
-def _text_box(content: str) -> str:
-    inside = f"<w:txbxContent>{content}</w:txbxContent>"
-    return _paragraph(
-        "<w:r>",
-        _branches(
-            f"<w:drawing><x:shape>{inside}</x:shape></w:drawing>",
-            f"<w:pict><x:shape>{inside}</x:shape></w:pict>",
-        ),
-        "</w:r>",
-    )
 
 
 _NUMBERED = _field(_PAGE, _mark("separate"))
@@ -734,6 +789,24 @@ _ORDINARY = {
         _code(" IF "),
         '<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>',
     ),
+    "a deleted field whose code is in two deletions": _paragraph(
+        _tracked("del", _mark("begin") + _code(" PA", "delInstrText")),
+        _tracked("del", _code("GE ", "delInstrText") + _mark("end")),
+    ),
+    "a code typed into an inserted field as two insertions": _paragraph(
+        _tracked("ins", _mark("begin")),
+        _tracked("ins", _code(" PA")),
+        _tracked("ins", _code("GE ")),
+        _tracked("ins", _mark("end")),
+    ),
+    "a deleted field across paragraphs": "".join(
+        (
+            '<w:p><w:pPr><w:rPr><w:del w:id="2" w:author="a"/></w:rPr></w:pPr>',
+            _tracked("del", _mark("begin") + _code(" TOC ", "delInstrText")),
+            "</w:p>",
+            _paragraph(_tracked("del", _mark("separate") + _mark("end"))),
+        )
+    ),
     "a field across paragraphs": _paragraph(_mark("begin"), _code(" TOC "))
     + _paragraph(_mark("separate"))
     + _NUMBERED
@@ -762,16 +835,28 @@ def test_accepts_fields_where_word_writes_them(body: str) -> None:
     _accepts(documents.docx(body))
 
 
-@pytest.mark.parametrize("changes", [8, 9])
-def test_limits_the_tracked_changes_in_one_instruction(changes: int) -> None:
-    """Checks the bound on the choices that are tried."""
-    switches = [_tracked("ins", _code("\\\\h "))] * changes
-    data = documents.docx(_field(_PAGE, *switches))
+def _by(author: int, content: str) -> str:
+    return f'<w:ins w:id="1" w:author="{author}">{content}</w:ins>'
 
-    if changes > 8:
-        _refuses(data, "field")
-    else:
-        _accepts(data)
+
+def test_accepts_many_tracked_changes_that_read_alike() -> None:
+    """Checks that changes which leave one reading cost one."""
+    switches = [_by(number, _code("\\\\h ")) for number in range(40)]
+
+    _accepts(documents.docx(_field(_PAGE, *switches)))
+
+
+def test_limits_the_readings_that_tracked_changes_leave() -> None:
+    """Checks the bound on the ways a document can read at once."""
+    halves = [
+        _by(number, _mark("begin") + _PAGE + _mark("separate") * (number % 2))
+        for number in range(10)
+    ]
+
+    _refuses(
+        documents.docx(_paragraph(_mark("begin"), _PAGE, *halves)),
+        "too many tracked changes",
+    )
 
 
 def test_refuses_an_online_video() -> None:

@@ -172,7 +172,6 @@ class Checker:
         """
         self._command = command
         self._seconds = seconds
-        self.running: set[asyncio.subprocess.Process] = set()
 
     async def check(self, content: bytes) -> results.Accepted:
         """Checks a document.
@@ -187,12 +186,10 @@ class Checker:
             errors.RefusedError: The file cannot be used or checked.
         """
         process = await _start(self._command)
-        self.running.add(process)
         try:
             output, status = await _converse(process, content, self._seconds)
         finally:
             await _end(process)
-            self.running.discard(process)
         _require_success(status)
         result = await asyncio.to_thread(_parse, output)
         if isinstance(result, results.Refused):

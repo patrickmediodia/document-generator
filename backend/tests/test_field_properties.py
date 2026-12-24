@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 from lxml import etree
 
 from app import errors
-from app.word.rules import field_codes
+from app.word.rules import instructions
 
 _NAMESPACES = (
     'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
@@ -34,7 +34,7 @@ def _refused(body: str) -> bool:
         f"<w:document {_NAMESPACES}><w:body>{body}</w:body></w:document>"
     )
     try:
-        field_codes.check(root)
+        instructions.check(root)
     except errors.RefusedError:
         return True
     return False
@@ -102,33 +102,47 @@ def _nothing(unused_deleted: bool) -> str:
     return ""
 
 
-# Content that would change how a field reads, if it counted.
+def _ordinary_text(text: str) -> _Node:
+    def render(deleted: bool) -> str:
+        element = "w:delText" if deleted else "w:t"
+        return f"<w:r><{element}>{text}</{element}></w:r>"
+
+    return render
+
+
+_CHANGES = [_inside("w:ins"), _inside("w:moveTo"), _deletion]
+
+
+def _branch_alone(chosen: str) -> _Wrapper:
+    return _branch(chosen, _nothing)
+
+
+# Ways in which some version of the text leaves the content out.
+_REMOVABLE = st.one_of(
+    st.sampled_from(_CHANGES),
+    st.sampled_from(["Choice", "Fallback"]).map(_branch_alone),
+)
+# Places where Word writes no field, so any field element refuses.
+_MISPLACED = st.sampled_from(
+    [
+        _inside("x:a"),
+        _inside("w:r"),
+        _inside("w:pPr"),
+        _inside('w:fldSimple w:instr="="'),
+    ]
+)
+_NAMES = st.sampled_from([_page_code, _text(" QUOTE "), _text(" PA")])
+# Content that could change how a field reads.
 _DECOYS = st.sampled_from(
     [
-        _page_code,
-        _text(" QUOTE "),
+        _text(" \\h "),
         _mark("end"),
         _mark("begin"),
         _join(_page_code, _mark("end")),
         _field(_page_code),
-        _join(_mark("begin"), _page_code),
+        _ordinary_text("a"),
+        _raw("<w:r><w:tab/></w:r>"),
     ]
-)
-_CHANGES = [_inside("w:ins"), _inside("w:moveTo"), _deletion]
-_BRANCHES = st.builds(
-    _branch, st.sampled_from(["Choice", "Fallback"]), st.just(_nothing)
-)
-# Ways in which some version of the text leaves the content out.
-_REMOVABLE = st.one_of(
-    st.sampled_from([*_CHANGES, _inside("w:moveFrom"), _inside("x:a")]),
-    _BRANCHES,
-    st.builds(_branch, st.just("Choice"), _DECOYS),
-)
-_ANY_WRAPPER = st.one_of(
-    _REMOVABLE,
-    st.sampled_from(
-        [_inside("w:r"), _inside("w:pPr"), _inside('w:fldSimple w:instr="="')]
-    ),
 )
 
 
@@ -140,24 +154,32 @@ def _wrapped(node: _Node, wrappers: list[_Wrapper]) -> _Node:
 
 @st.composite
 def _decoy(draw: st.DrawFn) -> _Node:
-    wrappers = [draw(_REMOVABLE), *draw(st.lists(_ANY_WRAPPER, max_size=2))]
-    return _wrapped(draw(_DECOYS), draw(st.permutations(wrappers)))
+    """Content that some version of the text leaves out.
+
+    Returns:
+        Mostly a listed name, which hides nothing once it is left out.
+    """
+    if draw(st.integers(0, 3)):
+        return _wrapped(draw(_NAMES), [draw(_REMOVABLE)])
+    wrappers = draw(st.lists(st.one_of(_REMOVABLE, _MISPLACED), max_size=2))
+    return _wrapped(draw(_DECOYS), [draw(_REMOVABLE), *wrappers])
 
 
 @st.composite
-def _shown_part(draw: st.DrawFn, text: str) -> _Node:
+def _shown_part(draw: st.DrawFn, node: _Node) -> _Node:
     """Wraps a part of a code so that some version of the text still has it.
 
     Returns:
         The wrapped part.
     """
-    stray = draw(st.sampled_from(["", "", "begin", "end", "separate"]))
     shown = st.one_of(
         st.sampled_from(_CHANGES),
-        _BRANCHES,
-        st.builds(_branch, st.just("Fallback"), _DECOYS),
+        st.sampled_from(["Choice", "Fallback"]).map(_branch_alone),
+        st.sampled_from([_page_code, _nothing]).map(
+            lambda other: _branch("Fallback", other)
+        ),
     )
-    return _wrapped(_text(text, stray), draw(st.lists(shown, max_size=2)))
+    return _wrapped(node, draw(st.lists(shown, max_size=2)))
 
 
 _FORBIDDEN = st.sampled_from(
@@ -167,39 +189,45 @@ _FORBIDDEN = st.sampled_from(
         " HYPERLINK file:///a.invalid ",
     ]
 )
+_CONTAINERS = st.sampled_from(
+    [
+        "<w:p>{}</w:p>",
+        "<w:tbl><w:tr><w:tc><w:p>{}</w:p></w:tc></w:tr></w:tbl>",
+        "<w:sdt><w:sdtContent><w:p>{}</w:p></w:sdtContent></w:sdt>",
+        (
+            "<w:p><w:r><w:pict><x:b><w:txbxContent><w:p>{}</w:p>"
+            "</w:txbxContent></x:b></w:pict></w:r></w:p>"
+        ),
+        "<w:ins><w:p>{}</w:p></w:ins>",
+    ]
+)
 
 
 @st.composite
-def _containers(draw: st.DrawFn, content: str) -> str:
-    paragraph = f"<w:p>{content}</w:p>"
-    around = draw(
-        st.sampled_from(
-            [
-                "{}",
-                "<w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>",
-                "<w:sdt><w:sdtContent>{}</w:sdtContent></w:sdt>",
-                (
-                    "<w:p><w:r><w:pict><x:b><w:txbxContent>{}</w:txbxContent>"
-                    "</x:b></w:pict></w:r></w:p>"
-                ),
-                "<w:ins>{}</w:ins>",
-            ]
-        )
-    )
-    return around.format(paragraph)
+def _forbidden_somewhere(draw: st.DrawFn) -> tuple[str, str]:
+    """A forbidden code among decoys, and the same with a listed code instead.
 
-
-@st.composite
-def _forbidden_somewhere(draw: st.DrawFn) -> str:
+    Returns:
+        Both bodies. The second shows whether the code is why the first is
+        refused.
+    """
     code = draw(_FORBIDDEN)
     cuts = sorted(draw(st.lists(st.integers(1, len(code) - 1), max_size=2)))
     ends = [0, *cuts, len(code)]
-    nodes: list[_Node] = []
+    element = draw(st.sampled_from([_text, _text, _ordinary_text]))
+    forbidden: list[_Node] = []
+    listed: list[_Node] = []
     for start, end in itertools.pairwise(ends):
-        nodes.extend(draw(st.lists(_decoy(), max_size=2)))
-        nodes.append(draw(_shown_part(code[start:end])))
-    nodes.extend(draw(st.lists(_decoy(), max_size=1)))
-    return draw(_containers(_field(*nodes)(False)))
+        decoys = draw(st.lists(_decoy(), max_size=1))
+        word = " DATE " if start == 0 else " \\h "
+        forbidden += [*decoys, draw(_shown_part(element(code[start:end])))]
+        listed += [*decoys, _text(word)]
+    after = draw(st.lists(_decoy(), max_size=1))
+    around = draw(_CONTAINERS)
+    return (
+        around.format(_field(*forbidden, *after)(False)),
+        around.format(_field(*listed, *after)(False)),
+    )
 
 
 @dataclasses.dataclass
@@ -230,11 +258,20 @@ def _allowed_field(draw: st.DrawFn, depth: int = 2) -> _Node:
     words = draw(_LISTED)
     name = _text(words.name)
     holds_field = depth > 0 and draw(st.booleans())
-    # Replacing the name of a field that holds another one is refused: one
-    # choice of the changes would leave the inner field to name it.
+    # A change to the name of a field that holds another one is refused: one
+    # choice would leave the inner field to name it.
     if not holds_field and draw(st.booleans()):
-        other = _text(draw(_LISTED).name)
-        name = _join(_deletion(other), _inside("w:ins")(name))
+        if draw(st.booleans()):
+            other = _text(draw(_LISTED).name)
+            name = _join(_deletion(other), _inside("w:ins")(name))
+        else:
+            # Two neighbouring changes by one author, which Word shows as one.
+            one = _inside('w:ins w:author="a"')
+            middle = len(words.name) // 2
+            name = _join(
+                one(_text(words.name[:middle])),
+                one(_text(words.name[middle:])),
+            )
     switch = draw(
         st.sampled_from(
             [
@@ -248,7 +285,10 @@ def _allowed_field(draw: st.DrawFn, depth: int = 2) -> _Node:
     # A field can go on in the next paragraph.
     paragraph_end = draw(st.sampled_from([_nothing, _raw("</w:p><w:p>")]))
     code = [name, paragraph_end, switch]
-    result: list[_Node] = [_raw("<w:r><w:t>1</w:t></w:r>")]
+    edit = st.sampled_from([None, *_CHANGES])
+    shown = _ordinary_text(draw(st.sampled_from(["1", "DATE", " "])))
+    wrap = draw(edit)
+    result: list[_Node] = [shown if wrap is None else wrap(shown)]
     if holds_field:
         code.append(draw(_allowed_field(depth - 1)))
     if depth and draw(st.booleans()):
@@ -267,8 +307,13 @@ def _allowed_field(draw: st.DrawFn, depth: int = 2) -> _Node:
 
 @st.composite
 def _allowed(draw: st.DrawFn) -> str:
+    """Listed fields in one of the places that hold them.
+
+    Returns:
+        The body.
+    """
     fields = draw(st.lists(_allowed_field(), min_size=1, max_size=3))
-    return draw(_containers(_join(*fields)(False)))
+    return draw(_CONTAINERS).format(_join(*fields)(False))
 
 
 _TAGS = [
@@ -310,11 +355,18 @@ def _element(draw: st.DrawFn, children: st.SearchStrategy[str]) -> str:
 _ANYTHING = st.recursive(_element(st.just("")), _element, max_leaves=15)
 
 
-@_SETTINGS
-@hypothesis.given(_forbidden_somewhere())
-def test_refuses_a_forbidden_code_in_any_version(body: str) -> None:
+def test_refuses_a_forbidden_code_in_any_version() -> None:
     """Checks that no structure hides a code that some version shows."""
-    assert _refused(body)
+    for_the_code: list[bool] = []
+
+    def refuses(bodies: tuple[str, str]) -> None:
+        forbidden, listed = bodies
+        assert _refused(forbidden)
+        for_the_code.append(not _refused(listed))
+
+    _SETTINGS(hypothesis.given(_forbidden_somewhere())(refuses))()
+    # Otherwise most examples are refused before any code is read.
+    assert sum(for_the_code) > len(for_the_code) / 2
 
 
 @_SETTINGS

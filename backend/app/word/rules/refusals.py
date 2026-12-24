@@ -47,6 +47,10 @@ FIELD = _unsafe(
     "outside content, or one whose name another field supplies",
     "Remove the field in Word, or turn it into ordinary text",
 )
+TOO_MANY_CHANGES = _unsafe(
+    "holds a field with too many tracked changes to check",
+    "In Word, accept or reject the tracked changes",
+)
 ONLINE_VIDEO = _unsafe(
     "holds an online video",
     "Remove the video in Word, or replace it with a link to it",

@@ -1,6 +1,7 @@
 """Tests checking a document in a process of its own, with real processes."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 import ctypes
 import errno
 import json
@@ -223,15 +224,39 @@ def test_the_next_check_works() -> None:
     asyncio.run(run())
 
 
-def test_cancelling_a_check_ends_its_process() -> None:
+def _recording[**P](
+    start: Callable[P, Awaitable[asyncio.subprocess.Process]],
+    started: list[asyncio.subprocess.Process],
+) -> Callable[P, Awaitable[asyncio.subprocess.Process]]:
+    """Wraps the call that starts a process, to keep what it started.
+
+    Returns:
+        The wrapped call.
+    """
+
+    async def record(
+        *args: P.args, **options: P.kwargs
+    ) -> asyncio.subprocess.Process:
+        started.append(await start(*args, **options))
+        return started[-1]
+
+    return record
+
+
+def test_cancelling_a_check_ends_its_process(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Checks a request that is abandoned."""
+    started: list[asyncio.subprocess.Process] = []
+    start = _recording(asyncio.create_subprocess_exec, started)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", start)
 
     async def run() -> None:
         checker = checking.Checker(_probe("sleep"), SECONDS)
         running = asyncio.create_task(checker.check(GOOD))
-        while not checker.running:
+        while not started:
             await asyncio.sleep(0.01)
-        process = next(iter(checker.running))
+        process = started[0]
         running.cancel()
         with pytest.raises(asyncio.CancelledError):
             await running

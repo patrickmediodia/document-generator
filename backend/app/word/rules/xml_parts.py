@@ -4,7 +4,7 @@ from lxml import etree
 
 from app import errors
 from app.word.rules import drawings
-from app.word.rules import field_codes
+from app.word.rules import instructions
 from app.word.rules import refusals
 
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -39,6 +39,6 @@ def check(name: str, root: etree._Element) -> None:
     # It holds web page code, which Word runs to play the video.
     if next(root.iter("{*}webVideoPr"), None) is not None:
         raise errors.RefusedError(*refusals.ONLINE_VIDEO)
-    field_codes.check(root)
+    instructions.check(root)
     _check_mail_merge(root)
     drawings.check(name, root)
