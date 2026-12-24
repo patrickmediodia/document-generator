@@ -21,9 +21,13 @@ A version is safe when every field in it:
 
 - ends, and has at most 19 others open around it
 - has a listed code or none, with no ordinary text in the code
+- gets no part of its code from a field inside it
 - links only to `http`, `https`, `mailto`, `tel` or a place in the document
 - parts a link's arguments, outside quotes, only with ordinary spaces, tabs and
   line breaks
+
+Nor does the document have a separator or end with no field open, or
+instruction text outside a field's instruction.
 
 The statement is `accepted_iff_every_version_safe` in
 [`Proof.lean`](../proofs/FieldCodes/Proof.lean). The build fails if the proof is

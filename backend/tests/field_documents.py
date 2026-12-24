@@ -151,10 +151,12 @@ def _replacement(draw: st.DrawFn, span: tuple[Node, ...]) -> Replacement:
 
 
 @st.composite
-def _changed(draw: st.DrawFn, items: list[Node]) -> tuple[Node, ...]:
+def _changed(
+    draw: st.DrawFn, items: list[Node], typing_over: bool = True
+) -> tuple[Node, ...]:
     """Puts some spans of the items in tracked changes or branches.
 
-    Some are typed over instead.
+    With `typing_over`, some are typed over instead.
 
     Returns:
         The items.
@@ -170,7 +172,7 @@ def _changed(draw: st.DrawFn, items: list[Node]) -> tuple[Node, ...]:
         if not any(map(_has_break, span)) and draw(st.integers(0, 4)) == 0:
             items[start:end] = [draw(_branches(span))]
             continue
-        if draw(st.integers(0, 3)) == 0:
+        if typing_over and draw(st.integers(0, 3)) == 0:
             items[start:end] = [draw(_replacement(span))]
             continue
         cuts = draw(st.frozensets(st.integers(1, 3), max_size=2))
@@ -277,6 +279,8 @@ def links(draw: st.DrawFn) -> tuple[Node, ...]:
                 start,
                 *pieces,
                 draw(_marks("finish")),
-            ]
+            ],
+            # A typed code mostly refuses a link, so none is typed here.
+            typing_over=False,
         )
     )
