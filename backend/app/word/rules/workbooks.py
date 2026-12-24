@@ -6,8 +6,8 @@ import posixpath
 from lxml import etree
 
 from app import errors
+from app.word import refusals
 from app.word.rules import addresses
-from app.word.rules import refusals
 
 
 def check_names(names: Iterable[str]) -> None:

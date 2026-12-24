@@ -12,8 +12,8 @@ from typing import NamedTuple
 from lxml import etree
 
 from app import errors
+from app.word import refusals
 from app.word.rules import readings
-from app.word.rules import refusals
 
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"

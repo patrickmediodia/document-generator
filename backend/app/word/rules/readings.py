@@ -9,8 +9,8 @@ way it came there, and refuses the story if any of them is not allowed.
 from collections.abc import Callable, Iterable
 
 from app import errors
+from app.word import refusals
 from app.word.rules import field_codes
-from app.word.rules import refusals
 
 # More states at once than this are refused.
 MAX_STATES = 64

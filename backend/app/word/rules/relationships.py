@@ -7,8 +7,8 @@ it, as the Open XML SDK lists them.
 from lxml import etree
 
 from app import errors
+from app.word import refusals
 from app.word.rules import addresses
-from app.word.rules import refusals
 
 _OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 _MS = "http://schemas.microsoft.com/office/"

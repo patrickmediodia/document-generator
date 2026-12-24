@@ -3,9 +3,9 @@
 from lxml import etree
 
 from app import errors
+from app.word import refusals
 from app.word.rules import drawings
 from app.word.rules import instructions
-from app.word.rules import refusals
 
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 

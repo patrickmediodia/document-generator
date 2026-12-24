@@ -6,7 +6,7 @@ import re
 from lxml import etree
 
 from app import errors
-from app.word.rules import refusals
+from app.word import refusals
 
 _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
 _ADDRESS_ATTRIBUTES = ("href", "src", "althref")

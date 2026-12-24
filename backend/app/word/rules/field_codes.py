@@ -11,7 +11,7 @@ outside content. ADDIN holds data for citation tools.
 from typing import NamedTuple
 
 from app import errors
-from app.word.rules import refusals
+from app.word import refusals
 
 _CODES = """
 = ADDIN ADDRESSBLOCK ADVANCE ASK AUTHOR AUTONUM AUTONUMLGL AUTONUMOUT

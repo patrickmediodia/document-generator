@@ -71,3 +71,40 @@ WORKBOOK = _unsafe(
     "embedded objects",
     "Remove them from the chart's data, or paste the chart as a picture",
 )
+# Each refusal is a code and what the client should do.
+NOT_WORD = (
+    api_models.ErrorCode.NOT_WORD_DOCUMENT,
+    (
+        "This is not a Word document that can be used. Save it in Word as a "
+        ".docx or .dotx file, without a password and not as Strict Open XML, "
+        "then upload it."
+    ),
+)
+DAMAGED = (
+    api_models.ErrorCode.DAMAGED_FILE,
+    (
+        "The file is damaged. Open it in Word, save it again as a new file, "
+        "then upload that file."
+    ),
+)
+TOO_LARGE = (
+    api_models.ErrorCode.CONTENTS_TOO_LARGE,
+    (
+        "The document holds too much. Make it smaller, for example by "
+        "removing pages or pictures, then upload it again."
+    ),
+)
+NOT_A_CHART_WORKBOOK = (
+    api_models.ErrorCode.UNSAFE_CONTENT,
+    (
+        "The document holds an embedded file that is not an ordinary chart "
+        "workbook. Remove it in Word, then upload the document again."
+    ),
+)
+TYPE_DECLARED = (
+    api_models.ErrorCode.UNSAFE_CONTENT,
+    (
+        "The document declares a document type, which is not allowed. Save it "
+        "in Word as a new file, then upload that file."
+    ),
+)
