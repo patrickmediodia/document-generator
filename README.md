@@ -87,7 +87,11 @@ the migration pull request.
 Codex and Claude Code have the same eight roles. The Claude Code roles need
 version 2.1.354 or later. See the
 [role guide](https://github.com/patrickmediodia/workflow-kit/blob/7faaf20ff628451fcc190750c46d4b558204e407/adapters/README.md)
-to check or customize them.
+to check or customize them. By default, Claude Code reads `AGENTS.md` directly
+only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in
+the working directory or above. Your personal `~/.claude/CLAUDE.md` does not
+count. If you add any of the first three, import the project rules with
+`@AGENTS.md` in the `CLAUDE.md` beside `AGENTS.md`, creating it if needed.
 
 The `verify-acceptance`, `review-overview` and `review-artifact` skills are
 unmanaged copies from v0.3.0, kept identical in `.agents/skills/` for Codex and
@@ -96,6 +100,15 @@ example with `$verify-acceptance` in Codex or `/verify-acceptance` in Claude
 Code. Their only local change is the `.workflow-kit/docs/` path prefix. When
 changing releases, copy the matching skills to both folders by hand and reapply
 that prefix.
+
+The manager does not manage this README or the project rules in `AGENTS.md`, and
+`workflow-kit status` does not report when they are out of date. After any
+release change, including a return to v0.2.0 with
+`workflow-kit use v0.2.0 --host none`, update them by hand.
+
+- In this README, update the version, commit, install command and pinned links.
+- In `AGENTS.md`, check the opening paragraph on what the orchestrator and
+  workers read against the selected release.
 
 After uninstalling, repair or remove the remaining links to `.workflow-kit/` in
 `AGENTS.md`, this README and the skills. The [MIT license](.workflow-kit/LICENSE)
