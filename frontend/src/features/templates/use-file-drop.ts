@@ -19,6 +19,10 @@ export function useFileDrop(
   const dragOver = useEffectEvent((event: DragEvent) => {
     if (carriesFiles(event)) {
       event.preventDefault();
+      if (event.dataTransfer) {
+        // "none" shows the "not allowed" pointer.
+        event.dataTransfer.dropEffect = wanted ? 'copy' : 'none';
+      }
       setIsOver(true);
     }
   });

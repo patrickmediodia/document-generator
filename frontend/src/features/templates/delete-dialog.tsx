@@ -18,9 +18,18 @@ import type {TemplateSummary} from './template-answers';
 import {useDelete} from './use-delete';
 
 const useStyles = makeStyles({
+  // On a short screen the whole dialog scrolls, so a long title cannot push the
+  // buttons out of reach.
+  surface: {overflowY: 'auto'},
+  body: {maxHeight: 'none'},
   title: {overflowWrap: 'anywhere'},
   failure: {marginBlockStart: tokens.spacingVerticalM},
 });
+
+/** A short screen can leave a new failure out of view. */
+function bringIntoView(element: HTMLElement | null) {
+  element?.scrollIntoView({block: 'nearest'});
+}
 
 interface DeleteDialogProps {
   template: TemplateSummary;
@@ -49,8 +58,8 @@ export function DeleteDialog({
         }
       }}
     >
-      <DialogSurface>
-        <DialogBody>
+      <DialogSurface className={styles.surface}>
+        <DialogBody className={styles.body}>
           <DialogTitle className={styles.title}>
             {`Delete "${template.name}"?`}
           </DialogTitle>
@@ -59,18 +68,16 @@ export function DeleteDialog({
               "You can't undo this. The Word file you uploaded it from isn't affected."
             }
             {failure !== undefined && (
-              <MessageBar
-                className={styles.failure}
-                intent="error"
-                layout="multiline"
-              >
-                <MessageBarBody>
-                  <MessageBarTitle>
-                    {"Couldn't delete the template."}{' '}
-                  </MessageBarTitle>
-                  {failure}
-                </MessageBarBody>
-              </MessageBar>
+              <div ref={bringIntoView} className={styles.failure}>
+                <MessageBar intent="error" layout="multiline">
+                  <MessageBarBody>
+                    <MessageBarTitle>
+                      {"Couldn't delete the template."}{' '}
+                    </MessageBarTitle>
+                    {failure}
+                  </MessageBarBody>
+                </MessageBar>
+              </div>
             )}
           </DialogContent>
           <DialogActions>

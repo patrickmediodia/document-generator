@@ -1,10 +1,21 @@
 /* Refuses, before any request, what the API would refuse for sure. */
 import type {FailedUpload} from './result-message';
-import type {Upload} from './templates-api';
-import {wordContentType} from './word-file';
+import type {Upload, WordContentType} from './templates-api';
 
 /** The API's own limit. */
 const maxBytes = 10 * 1024 * 1024;
+
+const wordType =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml';
+
+/** The content type to upload a file with, judged by its name alone. */
+function wordContentType(fileName: string): WordContentType | undefined {
+  const name = fileName.toLowerCase();
+  if (name.endsWith('.docx')) {
+    return `${wordType}.document`;
+  }
+  return name.endsWith('.dotx') ? `${wordType}.template` : undefined;
+}
 
 function refused(
   what: string,

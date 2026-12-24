@@ -199,6 +199,39 @@ test('offers to refresh when an upload gets no usable answer', async () => {
   expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
 });
 
+test('clears the search on refresh, so that a saved template shows', async () => {
+  await openLibrary(() => new Response(null, {status: 500}));
+  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
+  chooseFiles(wordFile('Lease.docx'));
+  await screen.findByRole('button', {name: 'Refresh list'});
+
+  fireEvent.click(button('Refresh list'));
+
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
+});
+
+test('moves focus to the search box if success removes the focused control', async () => {
+  let answer: ((response: Response) => void) | undefined;
+  await openLibrary(
+    async () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  );
+  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
+  chooseFiles(wordFile('Lease.docx'));
+  const clearSearch = screen.getByText<HTMLButtonElement>('Clear search');
+  clearSearch.focus();
+  expect(hasFocus(clearSearch)).toBe(true);
+
+  answer?.(createdTemplate('Lease', 1));
+
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('searchbox'))).toBe(true),
+  );
+});
+
 test('gives an upload sixty seconds', async () => {
   await openLibrary(noAnswer);
   vi.useFakeTimers();

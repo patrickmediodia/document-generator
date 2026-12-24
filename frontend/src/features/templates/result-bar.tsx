@@ -8,10 +8,12 @@ import {
 } from '@fluentui/react-components';
 import {DismissRegular} from '@fluentui/react-icons';
 import {useState} from 'react';
-import type {ReactElement, Ref} from 'react';
+import type {ReactElement} from 'react';
 
 import type {Recovery, ResultMessage} from './result-message';
 import {ResultText} from './result-text';
+import type {Upload} from './templates-api';
+import type {GalleryRefs} from './use-gallery-refs';
 
 const shownNotices = 3;
 
@@ -38,30 +40,45 @@ function recoveryLabel(recovery: Recovery) {
 }
 
 interface ResultBarProps {
-  ref: Ref<HTMLDivElement>;
-  result: ResultMessage;
-  onDismiss: () => void;
-  onRecover: (recovery: Recovery) => void;
-  /** Called after "Show all", which removes the button that had focus. */
-  onShowAll: () => void;
+  refs: GalleryRefs;
+  message: ResultMessage;
+  onClear: () => void;
+  onChooseFile: () => void;
+  onRetryUpload: (upload: Upload) => void;
+  onRefreshList: () => void;
 }
 
+/** Shows the latest result, and does what the person picks to do about it. */
 export function ResultBar({
-  ref,
-  result,
-  onDismiss,
-  onRecover,
-  onShowAll,
+  refs: {resultRef, uploadButtonRef, headingRef},
+  message,
+  onClear,
+  onChooseFile,
+  onRetryUpload,
+  onRefreshList,
 }: ResultBarProps): ReactElement {
   const styles = useStyles();
   const [showsAll, setShowsAll] = useState(false);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
-  const barRef = useMergedRefs(ref);
-  const intent = hasNotices(result) ? 'warning' : intents[result.kind];
+  const barRef = useMergedRefs(resultRef);
+
+  function recover(recovery: Recovery) {
+    if (recovery.action === 'choose') {
+      onChooseFile();
+    } else if (recovery.action === 'retry') {
+      headingRef.current?.focus();
+      onRetryUpload(recovery.upload);
+    } else {
+      onClear();
+      onRefreshList();
+    }
+  }
+
+  const intent = hasNotices(message) ? 'warning' : intents[message.kind];
   const hidesNotices =
-    result.kind === 'uploaded' &&
-    result.notices.length > shownNotices &&
+    message.kind === 'uploaded' &&
+    message.notices.length > shownNotices &&
     !showsAll;
 
   return (
@@ -74,7 +91,7 @@ export function ResultBar({
     >
       <MessageBarBody className={styles.body}>
         <ResultText
-          result={result}
+          result={message}
           noticeLimit={showsAll ? Infinity : shownNotices}
         />
       </MessageBarBody>
@@ -84,23 +101,27 @@ export function ResultBar({
             appearance="transparent"
             icon={<DismissRegular />}
             aria-label="Dismiss"
-            onClick={onDismiss}
+            onClick={() => {
+              uploadButtonRef.current?.focus();
+              onClear();
+            }}
           />
         }
       >
-        {result.kind === 'uploadFailed' && (
-          <Button onClick={() => onRecover(result.recovery)}>
-            {recoveryLabel(result.recovery)}
+        {message.kind === 'uploadFailed' && (
+          <Button onClick={() => recover(message.recovery)}>
+            {recoveryLabel(message.recovery)}
           </Button>
         )}
         {hidesNotices && (
           <Button
             onClick={() => {
               setShowsAll(true);
-              onShowAll();
+              // This button goes away, so the message takes its focus.
+              resultRef.current?.focus();
             }}
           >
-            {`Show all ${result.notices.length} items`}
+            {`Show all ${message.notices.length} items`}
           </Button>
         )}
       </MessageBarActions>

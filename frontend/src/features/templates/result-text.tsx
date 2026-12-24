@@ -1,9 +1,33 @@
 /* The words of each result, as the parts of a message bar. */
-import {MessageBarTitle} from '@fluentui/react-components';
+import {makeStyles, MessageBarTitle, tokens} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
-import {NoticeList} from './notice-list';
 import type {ResultMessage} from './result-message';
+
+const useStyles = makeStyles({
+  list: {
+    marginBlock: tokens.spacingVerticalXS,
+    paddingInlineStart: tokens.spacingHorizontalXL,
+    overflowWrap: 'anywhere',
+  },
+});
+
+function NoticeList({notices}: {notices: string[]}): ReactElement {
+  const styles = useStyles();
+  // Notices have no identity of their own, and the same one can come twice.
+  const items = notices.map((notice, position) => ({
+    key: `${position}`,
+    notice,
+  }));
+
+  return (
+    <ul className={styles.list}>
+      {items.map(({key, notice}) => (
+        <li key={key}>{notice}</li>
+      ))}
+    </ul>
+  );
+}
 
 type Uploaded = Extract<ResultMessage, {kind: 'uploaded'}>;
 

@@ -5,9 +5,11 @@ import type {ApiResult} from '@/lib/request-api';
 
 import {readTemplateList, readUploadedTemplate} from './template-answers';
 import type {TemplateSummary, UploadedTemplate} from './template-answers';
-import type {WordContentType} from './word-file';
 
 const templatesPath = '/api/templates' satisfies keyof paths;
+
+export type WordContentType =
+  keyof paths['/api/templates']['post']['requestBody']['content'];
 
 /** A file that passed the checks, with the type to send it as. */
 export interface Upload {

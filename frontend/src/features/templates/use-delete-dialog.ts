@@ -2,7 +2,7 @@ import {useState} from 'react';
 
 import type {TemplateSummary} from './template-answers';
 
-interface PageDelete {
+interface DeleteDialogState {
   /** The template that the dialog asks about. */
   doomed: TemplateSummary | undefined;
   ask: (template: TemplateSummary) => void;
@@ -10,9 +10,10 @@ interface PageDelete {
   finish: (template: TemplateSummary) => void;
 }
 
-export function usePageDelete(
+/** Remembers which template the delete dialog asks about. */
+export function useDeleteDialog(
   onDeleted: (template: TemplateSummary) => void,
-): PageDelete {
+): DeleteDialogState {
   const [doomed, setDoomed] = useState<TemplateSummary>();
 
   return {

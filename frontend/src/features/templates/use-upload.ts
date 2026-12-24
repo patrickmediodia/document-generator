@@ -1,5 +1,6 @@
 import {useAnnounce} from '@fluentui/react-components';
 import {useRef, useState} from 'react';
+import type {RefObject} from 'react';
 
 import {checkFiles} from './check-files';
 import {describeUpload} from './describe-upload';
@@ -7,11 +8,22 @@ import type {ResultMessage} from './result-message';
 import type {TemplateSummary} from './template-answers';
 import {uploadTemplate} from './templates-api';
 import type {Upload} from './templates-api';
+import type {GalleryRefs} from './use-gallery-refs';
 import {useRequestSignal} from './use-request-signal';
 
 export const progressText = 'Checking the document for fields…';
 
-interface UploadEvents {
+/** Moves focus to the fallback if the focused control left the page. */
+function rescueFocus(fallbackRef: RefObject<HTMLElement | null>) {
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) {
+      fallbackRef.current?.focus();
+    }
+  });
+}
+
+interface UploadOptions {
+  refs: GalleryRefs;
   onStart: () => void;
   onFinish: (message: ResultMessage, added?: TemplateSummary) => void;
 }
@@ -24,12 +36,32 @@ interface UploadControl {
   retry: (upload: Upload) => void;
 }
 
-export function useUpload({onStart, onFinish}: UploadEvents): UploadControl {
+export function useUpload({
+  refs: {resultRef, uploadButtonRef, searchRef},
+  onStart,
+  onFinish,
+}: UploadOptions): UploadControl {
   const [fileName, setFileName] = useState<string>();
   // State alone would let a second file in before the page renders again.
   const sendingRef = useRef(false);
   const newSignal = useRequestSignal();
   const {announce} = useAnnounce();
+
+  function begin() {
+    // The old message goes away, so focus cannot stay in it.
+    if (resultRef.current?.contains(document.activeElement) === true) {
+      uploadButtonRef.current?.focus();
+    }
+    // The result will show at the top of the page.
+    window.scrollTo({top: 0});
+    onStart();
+  }
+
+  function finish(message: ResultMessage, added?: TemplateSummary) {
+    onFinish(message, added);
+    // Success clears the search, which can remove the focused control.
+    rescueFocus(searchRef);
+  }
 
   async function send(upload: Upload) {
     sendingRef.current = true;
@@ -42,7 +74,7 @@ export function useUpload({onStart, onFinish}: UploadEvents): UploadControl {
     }
     sendingRef.current = false;
     setFileName(undefined);
-    onFinish(
+    finish(
       describeUpload(upload, result),
       result.kind === 'ok' ? result.data.summary : undefined,
     );
@@ -54,17 +86,17 @@ export function useUpload({onStart, onFinish}: UploadEvents): UploadControl {
       if (sendingRef.current || !first) {
         return;
       }
-      onStart();
+      begin();
       const checked = checkFiles([first, ...others]);
       if ('refused' in checked) {
-        onFinish(checked.refused);
+        finish(checked.refused);
       } else {
         void send(checked.upload);
       }
     },
     retry(upload) {
       if (!sendingRef.current) {
-        onStart();
+        begin();
         void send(upload);
       }
     },

@@ -16,7 +16,8 @@ afterEach(resetPage);
 const overlayText = 'Drop a Word file to upload it';
 
 function transfer(...files: File[]) {
-  return {dataTransfer: {types: ['Files'], files}};
+  // A browser offers "copy" for a dragged file unless the page says otherwise.
+  return {dataTransfer: {types: ['Files'], files, dropEffect: 'copy'}};
 }
 
 async function openLibrary() {
@@ -29,13 +30,15 @@ async function openLibrary() {
 
 /** Drags a file over the page and drops it, and says what the page did. */
 function dragAndDrop() {
-  const overPrevented = !fireEvent.dragOver(window, transfer());
+  const over = transfer();
+  const overPrevented = !fireEvent.dragOver(window, over);
+  const {dropEffect} = over.dataTransfer;
   const overlay = screen.queryByText(overlayText) !== null;
   const dropPrevented = !fireEvent.drop(
     window,
     transfer(wordFile('Lease.docx')),
   );
-  return {overPrevented, dropPrevented, overlay};
+  return {overPrevented, dropPrevented, overlay, dropEffect};
 }
 
 test('uploads a file dropped on the page', async () => {
@@ -45,6 +48,7 @@ test('uploads a file dropped on the page', async () => {
     overPrevented: true,
     dropPrevented: true,
     overlay: true,
+    dropEffect: 'copy',
   });
   expect(screen.getByText('Uploading Lease.docx')).toBeDefined();
   expect(screen.queryByText(overlayText)).toBeNull();
@@ -74,7 +78,13 @@ test('leaves dragged text alone', async () => {
   expect(screen.queryByText(overlayText)).toBeNull();
 });
 
-const ignored = {overPrevented: true, dropPrevented: true, overlay: false};
+const ignored = {
+  overPrevented: true,
+  dropPrevented: true,
+  overlay: false,
+  // The pointer shows that a drop is not allowed.
+  dropEffect: 'none',
+};
 
 test('ignores a drop while the list loads', () => {
   const {fetch} = renderGallery(async (_request, init) => noAnswer(init));

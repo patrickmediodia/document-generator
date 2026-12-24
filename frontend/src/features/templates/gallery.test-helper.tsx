@@ -39,6 +39,9 @@ export function renderGallery(api: Api): Gallery {
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
   vi.stubGlobal('scrollTo', vi.fn());
+  Object.assign(Element.prototype, {
+    scrollIntoView: vi.fn<Element['scrollIntoView']>(),
+  });
   const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
     async (url, init) => api(`${init.method ?? 'GET'} ${url}`, init),
   );

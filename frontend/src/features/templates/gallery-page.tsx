@@ -7,7 +7,7 @@ import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {DeleteDialog} from './delete-dialog';
 import {DropOverlay} from './drop-overlay';
 import {GalleryToolbar} from './gallery-toolbar';
-import {PageResult} from './page-result';
+import {ResultBar} from './result-bar';
 import {searchTemplates} from './search-templates';
 import {TemplateCollection} from './template-collection';
 import {TemplateCount} from './template-count';
@@ -15,10 +15,11 @@ import {TemplateSearch} from './template-search';
 import {UploadButton} from './upload-button';
 import {UploadProgress} from './upload-progress';
 import {useGalleryRefs} from './use-gallery-refs';
-import {usePageDelete} from './use-page-delete';
-import {usePageUpload} from './use-page-upload';
+import {useDeleteDialog} from './use-delete-dialog';
+import {useFileDrop} from './use-file-drop';
 import {useResult} from './use-result';
 import {useTemplateList} from './use-template-list';
+import {useUpload} from './use-upload';
 
 const useStyles = makeStyles({
   page: {
@@ -48,15 +49,14 @@ export function GalleryPage(): ReactElement {
   const {list, reload, addFirst, remove} = useTemplateList();
   const {result, show, clear} = useResult();
   const [search, setSearch] = useState('');
-  const deletion = usePageDelete((template) => {
+  const deletion = useDeleteDialog((template) => {
     remove(template.id);
     show({kind: 'deleted', name: template.name});
     // After the dialog has let go of focus.
     requestAnimationFrame(() => headingRef.current?.focus());
   });
-  const upload = usePageUpload({
+  const upload = useUpload({
     refs,
-    takesDrops: list.status === 'ready' && !deletion.doomed,
     onStart: clear,
     onFinish(message, added) {
       if (added) {
@@ -66,6 +66,11 @@ export function GalleryPage(): ReactElement {
       show(message);
     },
   });
+  const takesDrops =
+    list.status === 'ready' &&
+    !deletion.doomed &&
+    upload.fileName === undefined;
+  const invitesDrop = useFileDrop(takesDrops, upload.start);
   const templates = list.status === 'ready' ? list.templates : [];
   const matches = searchTemplates(templates, search);
 
@@ -76,6 +81,12 @@ export function GalleryPage(): ReactElement {
   function retryList() {
     headingRef.current?.focus();
     reload();
+  }
+
+  function refreshList() {
+    // A search could hide the template that may have been saved.
+    setSearch('');
+    retryList();
   }
 
   return (
@@ -97,7 +108,7 @@ export function GalleryPage(): ReactElement {
         <UploadProgress fileName={upload.fileName} />
       )}
       {result && (
-        <PageResult
+        <ResultBar
           // A new element for every message, so that each one is announced.
           key={result.id}
           refs={refs}
@@ -105,7 +116,7 @@ export function GalleryPage(): ReactElement {
           onClear={clear}
           onChooseFile={chooseFile}
           onRetryUpload={upload.retry}
-          onRefreshList={retryList}
+          onRefreshList={refreshList}
         />
       )}
       <TemplateCount
@@ -124,7 +135,7 @@ export function GalleryPage(): ReactElement {
         onRetry={retryList}
         onDelete={deletion.ask}
       />
-      {upload.invitesDrop && <DropOverlay />}
+      {invitesDrop && <DropOverlay />}
       {deletion.doomed && (
         <DeleteDialog
           template={deletion.doomed}
