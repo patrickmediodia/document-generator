@@ -91,6 +91,13 @@ function restrictImports(patterns, paths = [oneProvider]) {
   return {'no-restricted-imports': ['error', {paths, patterns}]};
 }
 
+// Only the shared `test` fails on page errors.
+const noBareTest = {
+  name: '@playwright/test',
+  importNames: ['default', 'test'],
+  message: 'Import test from ./library, which fails on page errors.',
+};
+
 /* Syntax that no other rule reports. */
 
 const moduleSyntax = [
@@ -521,6 +528,10 @@ export default defineConfig(
       'playwright/require-to-pass-timeout': 'error',
       'playwright/require-to-throw-message': 'error',
     },
+  },
+  {
+    files: ['tests/e2e/**/*.spec.{ts,tsx}'],
+    rules: restrictImports([], [noBareTest]),
   },
   {
     // Generated from openapi.yaml.

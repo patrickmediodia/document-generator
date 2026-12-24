@@ -143,6 +143,12 @@ const faults: Fault[] = [
     rule: 'playwright/no-wait-for-timeout',
   },
   {
+    fault: 'a browser test without the page error check',
+    file: 'tests/e2e/a.spec.ts',
+    code: "import {test} from '@playwright/test';",
+    rule: 'no-restricted-imports',
+  },
+  {
     fault: 'a changed parameter',
     file: 'src/lib/a.ts',
     code: 'export function f(a) { a = 1; return a; }',

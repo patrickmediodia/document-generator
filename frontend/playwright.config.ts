@@ -6,6 +6,12 @@ import {defineConfig} from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
   workers: 1,
+  // Rendering differs between computers, so only CI compares screenshots, and
+  // it also makes the references.
+  ignoreSnapshots: (process.env.CI ?? '') === '',
+  snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
+  // Playwright would otherwise let every pixel be slightly off in color.
+  expect: {toHaveScreenshot: {threshold: 0}},
   use: {
     baseURL: 'http://127.0.0.1:18000',
     screenshot: 'only-on-failure',
@@ -21,6 +27,17 @@ export default defineConfig({
       // server has its own setting against other origins.
       testMatch: ['journey.spec.ts', 'origins.spec.ts'],
       use: {baseURL: 'http://127.0.0.1:15173'},
+    },
+    // The journey is enough to find where browser engines differ.
+    {
+      name: 'firefox',
+      testMatch: 'journey.spec.ts',
+      use: {browserName: 'firefox'},
+    },
+    {
+      name: 'webkit',
+      testMatch: 'journey.spec.ts',
+      use: {browserName: 'webkit'},
     },
   ],
   webServer: [
