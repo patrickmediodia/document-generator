@@ -1,6 +1,10 @@
 """Tests which fields and notices are found in a document."""
 
+from collections.abc import Mapping
+import typing
+
 import documents
+from lxml import etree
 import pytest
 
 from app import api_models
@@ -554,3 +558,103 @@ def test_leaves_out_what_a_locked_gallery_control_holds() -> None:
     )
 
     assert _codes(body) == ([], [Notice.LOCKED_CONTENT] * 2)
+
+
+def test_a_part_linked_more_than_once_counts_once() -> None:
+    """Checks repeated relationships to one part."""
+    data = documents.docx(
+        parts={
+            "word/header1.xml": documents.part(
+                "hdr", documents.paragraph("{{a}}")
+            )
+        },
+        links=(
+            ("header", "header1.xml"),
+            ("header", "header1.xml"),
+            ("header", "./HEADER1.xml"),
+            ("footer", "header1.xml"),
+            ("footer", "document.xml"),
+        ),
+    )
+
+    assert [field.root.occurrences for field in _scan(data).fields] == [1]
+
+
+class _Counting(etree.ElementBase):
+    """An element that records the searches made from it."""
+
+    searches: typing.ClassVar[list[tuple[str, str]]] = []
+
+    def find(
+        self,
+        path: str | etree.QName,
+        namespaces: (
+            Mapping[None, str]
+            | Mapping[str, str]
+            | Mapping[str | None, str]
+            | None
+        ) = None,
+    ) -> typing.Self | None:
+        """Records the search, then makes it.
+
+        Returns:
+            The first match.
+        """
+        self.searches.append((str(self.tag), str(path)))
+        return super().find(path, namespaces)
+
+
+def _counted(body: str) -> list[etree._Element]:
+    parser = etree.XMLParser()
+    parser.set_element_class_lookup(
+        etree.ElementDefaultClassLookup(element=_Counting)
+    )
+    _Counting.searches.clear()
+    return [etree.fromstring(documents.part("document", body), parser)]
+
+
+def test_looks_once_for_the_form_a_parent_holds() -> None:
+    """Checks many fallbacks beside each other."""
+    body = (
+        documents.paragraph("{{a}}")
+        + "<mc:AlternateContent>"
+        + "<mc:Fallback/>" * 100
+        + "</mc:AlternateContent>"
+    )
+
+    fields.scan(_counted(body))
+
+    choice = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+    assert [path for _, path in _Counting.searches].count(
+        f"{choice}Choice"
+    ) == 1
+
+
+def test_counts_each_removed_run_once() -> None:
+    """Checks deletions inside deletions beside text that is still there."""
+    run = documents.paragraph_run
+    removed = "<w:del><w:moveFrom>" + run("old") + "</w:moveFrom></w:del>"
+    body = documents.control(
+        documents.TEXT, removed + run("new"), tag="kept"
+    ) + documents.control(documents.TEXT, removed, tag="gone")
+
+    assert [field["id"] for field in _fields(body)] == ["name:kept"]
+
+
+def test_a_tag_of_underscores_leaves_the_title_in_use() -> None:
+    """Checks a tag that cannot be matched by."""
+    body = documents.control(documents.TEXT, tag="__", title="Full name")
+
+    assert [(f["id"], f["label"]) for f in _fields(body)] == [
+        ("name:full name", "Full name")
+    ]
+
+
+def test_keeps_a_non_breaking_hyphen_in_a_marker() -> None:
+    """Checks the hyphen that Word saves as an element."""
+    body = (
+        "<w:p><w:r><w:t>{{co</w:t><w:noBreakHyphen/><w:t>name}}</w:t>"
+        "</w:r></w:p>" + documents.paragraph("{{co-name}}")
+    )
+
+    assert _fields(body) == [_field("name:co-name", "text", "Co-name", 2)]

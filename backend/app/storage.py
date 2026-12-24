@@ -63,6 +63,8 @@ class TemplateStore:
             with contextlib.closing(connection):
                 # Keep temporary data, which may hold content, off the disk.
                 connection.execute("PRAGMA temp_store = MEMORY")
+                # Deleted templates are private documents, so overwrite them.
+                connection.execute("PRAGMA secure_delete = ON")
                 connection.autocommit = False
                 with connection:
                     yield connection

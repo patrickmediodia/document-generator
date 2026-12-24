@@ -19,7 +19,7 @@ from app.word import packages
 _WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml."
 _MEDIA_TYPES = (f"{_WORD}document", f"{_WORD}template")
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-# How much of an oversized upload is read, and thrown away, before answering.
+# How much of a refused upload is read, and thrown away, before answering.
 MAX_DISCARDED_BYTES = 1024 * 1024 * 1024
 _EXTENSIONS = ("docx", "dotx", "docm", "dotm", "doc", "dot")
 
@@ -46,54 +46,60 @@ def _template_name(filename: str) -> str:
     return base or "Untitled template"
 
 
-async def _read_body(request: fastapi.Request) -> bytes:
-    """Reads an upload, keeping no more of it than the limit.
+async def _read_body(request: fastapi.Request, keep: int) -> bytes | None:
+    """Reads a body to its end, keeping it only if it is small enough.
 
     The server drops the connection if it answers while a client is still
     sending, and the client then sees a network error instead of the refusal.
-    So the rest of an oversized body is read and thrown away first.
+    So the body of a refused upload is read and thrown away first.
+
+    Args:
+        request: The upload.
+        keep: The largest size to return.
 
     Returns:
-        The body.
-
-    Raises:
-        errors.RefusedError: The body is too large.
+        The body, or None if it is larger than that.
     """
-    too_large = errors.RefusedError(
-        api_models.ErrorCode.FILE_TOO_LARGE,
-        "The file is over 10 MB. Make it smaller, for example by compressing "
-        "its pictures, then upload it again.",
-    )
     declared = request.headers.get("content-length", "")
     if declared.isdecimal() and int(declared) > MAX_DISCARDED_BYTES:
-        raise too_large
+        return None
     size = 0
     body = bytearray()
     async for chunk in request.stream():
         size += len(chunk)
-        if size <= MAX_UPLOAD_BYTES:
+        if size <= keep:
             body += chunk
             continue
         body.clear()
         if size > MAX_DISCARDED_BYTES:
-            raise too_large
-    if size > MAX_UPLOAD_BYTES:
-        raise too_large
-    return bytes(body)
+            return None
+    return bytes(body) if size <= keep else None
 
 
-def _require_word_type(request: fastapi.Request) -> None:
-    """Checks the upload's content type.
+async def _read_upload(request: fastapi.Request) -> bytes:
+    """Checks an upload's content type and size, then reads it.
+
+    Returns:
+        The file.
 
     Raises:
-        errors.RefusedError: It is not a Word document type.
+        errors.RefusedError: It is not a Word document type or is too large.
     """
     media = request.headers.get("content-type", "").partition(";")[0]
     if media.strip().lower() not in _MEDIA_TYPES:
+        await _read_body(request, keep=0)
         raise errors.RefusedError(
             api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE,
             "Send a .docx or .dotx file with its Word content type.",
         )
+    content = await _read_body(request, keep=MAX_UPLOAD_BYTES)
+    if content is None:
+        raise errors.RefusedError(
+            api_models.ErrorCode.FILE_TOO_LARGE,
+            "The file is over 10 MB. Make it smaller, for example by "
+            "compressing its pictures, then upload it again.",
+        )
+    return content
 
 
 def _require_found[Found](found: Found | None) -> Found:
@@ -183,8 +189,7 @@ async def upload_template(
     Returns:
         The new template.
     """
-    _require_word_type(request)
-    content = await _read_body(request)
+    content = await _read_upload(request)
     async with checking:
         return await concurrency.run_in_threadpool(
             _create, store, clock, filename, content

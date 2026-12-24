@@ -2,7 +2,10 @@
 
 import io
 import pathlib
+import posixpath
 import socket
+import tracemalloc
+import typing
 import warnings
 import zipfile
 
@@ -593,3 +596,99 @@ def test_reading_opens_no_connection_or_file(tmp_path: pathlib.Path) -> None:
 
         with pytest.raises(BlockingIOError):
             server.accept()
+
+
+def test_checks_a_workbook_once_however_often_it_is_linked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks charts that share one workbook and name it in several ways."""
+    workbook = "word/embeddings/a.xlsx"
+    targets = documents.relationships(
+        ("package", "../embeddings/a.xlsx"),
+        ("package", "../embeddings/a.xlsx"),
+        ("package", "./../embeddings/A.xlsx"),
+    )
+    data = documents.docx(
+        parts={
+            workbook: _workbook({"a": "b"}),
+            **{f"word/charts/chart{n}.xml": "<chart/>" for n in (1, 2)},
+            **{f"word/charts/_rels/chart{n}.xml.rels": targets for n in (1, 2)},
+        },
+        types={f"word/charts/chart{n}.xml": _CHART for n in (1, 2)},
+    )
+    opened: list[str] = []
+    real = zipfile.ZipFile.open
+
+    def record(
+        archive: zipfile.ZipFile,
+        name: str | zipfile.ZipInfo,
+        mode: typing.Literal["r", "w"] = "r",
+    ) -> typing.IO[bytes]:
+        opened.append(name if isinstance(name, str) else name.filename)
+        return real(archive, name, mode)
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", record)
+
+    packages.open_package(data)
+
+    # Once to find damage and once to look inside.
+    assert opened.count(workbook) == 2
+
+
+def test_does_not_copy_a_content_type_for_each_entry() -> None:
+    """Checks a long content type that many entries share."""
+    size = 1024 * 1024
+    types = documents.content_types(
+        {"word/document.xml": documents.MAIN}
+    ).replace(
+        "</Types>",
+        f'<Default Extension="bin" ContentType="{"A" * size}"/></Types>',
+    )
+    data = documents.docx(
+        parts={
+            "[Content_Types].xml": types,
+            **{f"word/media/{n}.bin": b"" for n in range(100)},
+        }
+    )
+
+    tracemalloc.start()
+    try:
+        packages.open_package(data)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert peak < 20 * size
+
+
+def test_does_not_resolve_a_long_part_name_for_each_link(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks many links from a part with a long name."""
+    folder = "w/" * 5_000
+    main = f"{folder}document.xml"
+    links = documents.relationships(
+        *(("image", "a.png"),) * 500, *(("header", "header.xml"),) * 500
+    )
+    data = documents.archive(
+        {
+            "[Content_Types].xml": documents.content_types(
+                {main: documents.MAIN}
+            ),
+            "_rels/.rels": documents.relationships(("officeDocument", main)),
+            main: documents.part("document", "<w:body/>"),
+            f"{folder}header.xml": documents.part("hdr", "<w:p/>"),
+            f"{folder}_rels/document.xml.rels": links,
+        }
+    )
+    lengths: list[int] = []
+    real = posixpath.normpath
+
+    def record(path: str) -> str:
+        lengths.append(len(path))
+        return real(path)
+
+    monkeypatch.setattr(posixpath, "normpath", record)
+
+    assert len(packages.open_package(data)) == 2
+    assert sum(lengths) < 10 * len(main)

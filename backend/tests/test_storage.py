@@ -6,6 +6,7 @@ import contextlib
 import pathlib
 import shutil
 import sqlite3
+import zipfile
 
 import apps
 import documents
@@ -55,6 +56,28 @@ def test_keeps_the_exact_file_across_a_restart(
     ]
     assert _database(data_directory, "PRAGMA user_version") == [(1,)]
     assert data_directory.stat().st_mode & 0o777 == 0o700
+
+
+def test_overwrites_a_deleted_template(data_directory: pathlib.Path) -> None:
+    """Checks that no copy of a deleted file stays in the database."""
+    marker = b"Marker4711" * 2_000
+    content = documents.docx(
+        documents.paragraph("{{a}}"),
+        parts={"word/media/a.bin": marker},
+        compression=zipfile.ZIP_STORED,
+    )
+    database = data_directory / "templates.sqlite3"
+    with _client(data_directory) as client:
+        assert _upload(client, content) == 201
+        assert b"Marker4711" in database.read_bytes()
+        payload: object = client.get("/api/templates").json()
+        assert isinstance(payload, dict)
+        identifier = payload["templates"][0]["id"]
+
+        deleted = client.delete(f"/api/templates/{identifier}")
+
+    assert deleted.status_code == 204
+    assert b"Marker4711" not in database.read_bytes()
 
 
 def test_parallel_uploads_are_all_stored(

@@ -51,6 +51,8 @@ MAX_NOTICES = 50
 _QUOTE_LENGTH = 60
 # Text that a marker's name cannot contain.
 _BREAKS = {f"{_W}tab": "\t", f"{_W}br": "\n", f"{_W}cr": "\n"}
+# Characters that Word saves as elements and a name can contain.
+_CHARACTERS = {f"{_W}noBreakHyphen": "-"}
 _PROPERTIES = (f"{_W}pPr", f"{_W}rPr", f"{_W}sdtPr", f"{_W}sdtEndPr")
 _NOTICES = {
     api_models.NoticeCode.MALFORMED_MARKER: (
@@ -194,10 +196,17 @@ def _deleted(content: etree._Element) -> bool:
     """
     if next(content.iter(_SDT), None) is not None:
         return False
-    removed = sum(
-        1 for node in content.iter(*_REMOVED) for _ in node.iter(f"{_W}r")
+    removed = False
+    walker = etree.iterwalk(
+        content, events=("start",), tag=(*_REMOVED, f"{_W}r")
     )
-    return removed > 0 and removed >= sum(1 for _ in content.iter(f"{_W}r"))
+    for _, node in walker:
+        if node.tag not in _REMOVED:
+            return False
+        # Skipping what it holds counts each removed run once.
+        walker.skip_subtree()
+        removed = removed or next(node.iter(f"{_W}r"), None) is not None
+    return removed
 
 
 def _quote(text: str) -> str:
@@ -216,7 +225,9 @@ def _names(values: dict[str, str]) -> tuple[str, str]:
         The name the control matches by, and its title.
     """
     title = _valid_name(values.get(f"{_W}alias", ""))
-    return _valid_name(values.get(f"{_W}tag", "")) or title, title
+    tag = _valid_name(values.get(f"{_W}tag", ""))
+    # A tag of only underscores has nothing to match by.
+    return tag if _key(tag) else title, title
 
 
 def _holds_fields(content: etree._Element) -> bool:
@@ -365,21 +376,23 @@ class _Walker:
         Yields:
             The places and skipped items below the node.
         """
+        two_forms: bool | None = None
         for child in node:
             tag = child.tag
             # Word saves some content, such as text boxes, in two forms. Only
             # the first is read, so that it counts once.
-            if tag in _IGNORED or (
-                tag == _FALLBACK and node.find(_CHOICE) is not None
-            ):
+            if tag == _FALLBACK and two_forms is None:
+                two_forms = node.find(_CHOICE) is not None
+            if tag in _IGNORED or (tag == _FALLBACK and two_forms):
                 continue
             self._position += 1
             if tag == _P:
                 yield from self._paragraph(child, fixed)
             elif tag == _SDT:
                 yield from self._control(child, runs, fixed)
-            elif tag == _T or tag in _BREAKS:
-                text = _BREAKS.get(str(tag), child.text or "")
+            elif tag == _T or tag in _BREAKS or tag in _CHARACTERS:
+                text = _BREAKS.get(str(tag)) or _CHARACTERS.get(str(tag))
+                text = text or child.text or ""
                 # Each run keeps its element alive, so runs that cannot change
                 # what is found are left out: empty ones and repeated breaks.
                 if text and not (

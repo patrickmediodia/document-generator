@@ -45,14 +45,19 @@ This agreement is between {{company_name}} and {{client_name}}.
 If a name in braces appears several times, the form asks for it once and fills in
 every place.
 
-Templates can be `.docx` or `.dotx` files up to 10 MB. Files with macros or
-password protection are refused. See [templates](docs/templates.md) for the
-limits, what else is refused and where templates are stored.
+Templates can be `.docx` or `.dotx` files up to 10 MB, with up to 500 fields.
+Unpacked, a file can hold up to 100 MB, of which 20 MB can be text markup (XML).
+Files with macros, password protection, embedded objects or links to outside
+files are refused. See [templates](docs/templates.md) for every limit and
+refusal.
 
 ## Your documents stay with you
 
 The app runs on your own computer, for one person. It keeps the templates you
 upload until you delete them. It does not keep your answers or finished documents.
+
+Templates are stored in `backend/data`, or in the directory named by
+`DOCGEN_DATA_DIR`. To remove them all, stop the app and delete that directory.
 
 There is no login, so do not expose it to a network or the internet.
 

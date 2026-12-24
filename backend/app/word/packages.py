@@ -1,6 +1,6 @@
 """Opens uploaded Word packages and refuses unsafe or damaged ones."""
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping
 import io
 import posixpath
 import re
@@ -134,12 +134,23 @@ def _parse(data: bytes) -> etree._Element:
     return root
 
 
-def _resolve(source: str, target: str) -> str:
-    """Returns the lower-case name of the part a relationship points to."""
-    path = posixpath.join(
-        "/", posixpath.dirname(source), urllib.parse.unquote(target)
-    )
-    return posixpath.normpath(path).lstrip("/").lower()
+def _part_names(source: str, targets: Iterable[str]) -> Iterator[str]:
+    """Finds the parts that relationships of one part point to.
+
+    Targets that differ only in spelling are resolved once, because the
+    source's name can be long and a target can be repeated many times.
+
+    Yields:
+        The lower-case name each distinct target points to.
+    """
+    folder = posixpath.join("/", posixpath.dirname(source))
+    seen: set[str] = set()
+    for target in targets:
+        path = posixpath.normpath(urllib.parse.unquote(target)).lower()
+        if path not in seen:
+            seen.add(path)
+            joined = posixpath.join(folder, path)
+            yield posixpath.normpath(joined).lstrip("/").lower()
 
 
 def _rels_name(source: str) -> str:
@@ -195,6 +206,30 @@ def _field_codes(root: etree._Element) -> Iterator[str]:
         yield "".join(pieces)
 
 
+def _workbook_targets(
+    root: etree._Element, source_type: str | None
+) -> Iterator[str]:
+    """Checks each relationship of a part.
+
+    Args:
+        root: The relationships part.
+        source_type: The content type of the part they belong to.
+
+    Yields:
+        The target of each embedded package.
+
+    Raises:
+        errors.RefusedError: A relationship is not allowed.
+    """
+    for node in root.iter(f"{_RELS}Relationship"):
+        _check_relationship(node)
+        if not node.get("Type", "").lower().endswith("/package"):
+            continue
+        if source_type not in _CHART_TYPES:
+            raise errors.RefusedError(*_UNSAFE)
+        yield node.get("Target", "")
+
+
 class _Package:
     """Reads the parts of one archive by their case-insensitive names."""
 
@@ -205,6 +240,7 @@ class _Package:
             errors.RefusedError: The entries cannot be accepted.
         """
         self._archive = archive
+        self._workbooks: set[str] = set()
         entries = archive.infolist()
         if (
             len(entries) > MAX_ENTRIES
@@ -275,19 +311,20 @@ class _Package:
             raise errors.RefusedError(*_TOO_LARGE)
         root = self._xml("[content_types].xml")
         defaults = {
-            node.get("Extension", "").lower(): node.get("ContentType", "")
+            node.get("Extension", "").lower(): node.get(
+                "ContentType", ""
+            ).lower()
             for node in root.iter(f"{_TYPES}Default")
         }
         overrides = {
             node.get("PartName", "").lstrip("/").lower(): node.get(
                 "ContentType", ""
-            )
+            ).lower()
             for node in root.iter(f"{_TYPES}Override")
         }
+        # Many entries can share one long type, so none of them copies it.
         return {
-            name: overrides.get(
-                name, defaults.get(name.rpartition(".")[2], "")
-            ).lower()
+            name: overrides.get(name, defaults.get(name.rpartition(".")[2], ""))
             for name in self._entries
         }
 
@@ -295,7 +332,7 @@ class _Package:
         """Reads the relationships of a part.
 
         Returns:
-            The type and part name of each relationship.
+            The type and target of each relationship.
 
         Raises:
             errors.RefusedError: The relationships cannot be accepted.
@@ -306,7 +343,7 @@ class _Package:
         if self._entries[name].file_size > MAX_XML_BYTES:
             raise errors.RefusedError(*_TOO_LARGE)
         return [
-            (node.get("Type", ""), _resolve(source, node.get("Target", "")))
+            (node.get("Type", ""), node.get("Target", ""))
             for node in self._xml(name).iter(f"{_RELS}Relationship")
         ]
 
@@ -332,20 +369,19 @@ class _Package:
         Raises:
             errors.RefusedError: The package declares either one.
         """
+        # Each distinct type is searched once, however many parts share it.
+        kinds = set(types.values())
         if any(
-            name.endswith(("vbaproject.bin", "vbadata.xml"))
-            or "macroenabled" in kind
-            or "vba" in kind
-            for name, kind in types.items()
-        ):
+            name.endswith(("vbaproject.bin", "vbadata.xml")) for name in types
+        ) or any("macroenabled" in kind or "vba" in kind for kind in kinds):
             raise errors.RefusedError(*_MACROS)
-        if any(
-            "oleobject" in kind or "activex" in kind for kind in types.values()
-        ):
+        if any("oleobject" in kind or "activex" in kind for kind in kinds):
             raise errors.RefusedError(*_UNSAFE)
 
     def _check_workbook(self, name: str) -> None:
         """Accepts only an ordinary workbook as an embedded package.
+
+        Each workbook is opened once, however many charts link to it.
 
         Raises:
             errors.RefusedError: The embedded package is anything else.
@@ -354,6 +390,9 @@ class _Package:
             raise errors.RefusedError(*_MACROS)
         if not name.endswith(".xlsx") or name not in self._entries:
             raise errors.RefusedError(*_UNSAFE)
+        if name in self._workbooks:
+            return
+        self._workbooks.add(name)
         try:
             with zipfile.ZipFile(io.BytesIO(self._read(name))) as workbook:
                 members = workbook.namelist()
@@ -375,36 +414,63 @@ class _Package:
             source = posixpath.join(
                 posixpath.dirname(folder), base.removesuffix(".rels")
             )
-            for node in root.iter(f"{_RELS}Relationship"):
-                _check_relationship(node)
-                if not node.get("Type", "").lower().endswith("/package"):
-                    continue
-                if types.get(source) not in _CHART_TYPES:
-                    raise errors.RefusedError(*_UNSAFE)
-                self._check_workbook(_resolve(source, node.get("Target", "")))
+            targets = _workbook_targets(root, types.get(source))
+            for workbook in _part_names(source, targets):
+                self._check_workbook(workbook)
         elif next(root.iter(_OLE_ELEMENT), None) is not None or any(
             _FETCHING_CODE.match(code) for code in _field_codes(root)
         ):
             raise errors.RefusedError(*_UNSAFE)
 
     def _check_parts(
-        self, types: Mapping[str, str], field_parts: Sequence[str]
+        self, types: Mapping[str, str], field_parts: Collection[str]
     ) -> list[etree._Element]:
         """Parses and checks every XML part.
+
+        Args:
+            types: The content type of each part.
+            field_parts: The parts that hold fields, in the order they are read.
 
         Returns:
             The roots of the parts that hold fields, which are the only ones
             kept in memory.
         """
-        self._check_xml_size(types, field_parts)
+        wanted = set(field_parts)
+        self._check_xml_size(types, wanted)
         kept: dict[str, etree._Element] = {}
         for name in self._entries:
-            if name in field_parts or _is_xml(name, types[name]):
+            if name in wanted or _is_xml(name, types[name]):
                 root = self._xml(name)
                 self._check_part(name, root, types)
-                if name in field_parts:
+                if name in wanted:
                     kept[name] = root
         return [kept[name] for name in field_parts]
+
+    def _field_part_names(self, main: str) -> list[str]:
+        """Lists the parts that can hold fields.
+
+        Args:
+            main: The main part's name.
+
+        Returns:
+            The main part, then each part it links to, once, in reading order.
+
+        Raises:
+            errors.RefusedError: A linked part is missing.
+        """
+        relationships = self._targets(main)
+        linked: dict[str, int] = {}
+        for order, wanted in enumerate(_FIELD_PARTS):
+            targets = (
+                target for kind, target in relationships if kind == wanted
+            )
+            for name in _part_names(main, targets):
+                if name not in self._entries:
+                    raise errors.RefusedError(*_DAMAGED)
+                linked.setdefault(name, order)
+        linked.pop(main, None)
+        ordered = sorted(linked, key=lambda n: (linked[n], len(n), n))
+        return [main, *ordered]
 
     def field_parts(self) -> list[etree._Element]:
         """Checks the package.
@@ -417,29 +483,19 @@ class _Package:
         """
         types = self._content_types()
         self._check_types(types)
-        main = next(
-            (
-                name
-                for kind, name in self._targets("")
-                if kind == f"{_OFFICE}officeDocument"
-            ),
-            None,
+        documents = (
+            target
+            for kind, target in self._targets("")
+            if kind == f"{_OFFICE}officeDocument"
         )
+        main = next(_part_names("", documents), None)
         if main is None:
             raise errors.RefusedError(*_NOT_WORD)
         if main not in self._entries:
             raise errors.RefusedError(*_DAMAGED)
         if types[main] not in _MAIN_TYPES:
             raise errors.RefusedError(*_NOT_WORD)
-        linked = sorted(
-            (_FIELD_PARTS.index(kind), len(name), name)
-            for kind, name in self._targets(main)
-            if kind in _FIELD_PARTS
-        )
-        field_parts = [main, *(name for *_, name in linked)]
-        if any(name not in self._entries for name in field_parts):
-            raise errors.RefusedError(*_DAMAGED)
-        found = self._check_parts(types, field_parts)
+        found = self._check_parts(types, self._field_part_names(main))
         if found[0].tag != f"{_DOCUMENT}document":
             raise errors.RefusedError(*_NOT_WORD)
         return found

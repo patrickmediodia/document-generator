@@ -3,7 +3,9 @@
 The API keeps Word templates and the fields found in them. See
 [openapi.yaml](../openapi.yaml) for the operations. It has no login, so it accepts
 requests only for `localhost`, `127.0.0.1` or `[::1]`, and refuses uploads and
-deletions from other websites. Keep the server bound to `127.0.0.1`.
+deletions from other websites. The development and preview servers do not let
+pages from other origins read its responses. Keep the server bound to
+`127.0.0.1`.
 
 ## Data directory
 
@@ -14,8 +16,8 @@ The server creates the directory, and does not start if it cannot write to it or
 if a newer version of the app wrote the data.
 
 To remove every template, stop the server and delete the data directory. A
-single template can be deleted through the API. The uploaded file name appears
-in the server's local access log.
+single template can be deleted through the API, which also overwrites it in the
+database file. The uploaded file name appears in the server's local access log.
 
 ## Accepted files and limits
 

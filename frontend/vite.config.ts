@@ -16,6 +16,7 @@ export default defineConfig({
   resolve: {
     alias: {'@': fileURLToPath(new URL('./src', import.meta.url))},
   },
-  server: {proxy: apiProxy, strictPort: true},
-  preview: {proxy: apiProxy, strictPort: true},
+  // Without CORS headers, no other origin can read what these servers answer.
+  server: {cors: false, proxy: apiProxy, strictPort: true},
+  preview: {cors: false, proxy: apiProxy, strictPort: true},
 });

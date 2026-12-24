@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import logging
 import pathlib
 import sqlite3
+import tracemalloc
 
 import asgi
 import documents
@@ -79,6 +80,53 @@ def test_stops_reading_an_endless_body(
 
     assert (status, read) == (413, 21)
     assert not _stored(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("content_type", "status"), [(DOCX, 413), ("text/plain", 415)]
+)
+def test_keeps_no_refused_body_in_memory(
+    tmp_path: pathlib.Path, content_type: str, status: int
+) -> None:
+    """Checks that a body is thrown away as it is read."""
+    headers = {**HEADERS, "content-type": content_type}
+
+    tracemalloc.start()
+    try:
+        answered, _, read = asgi.upload(tmp_path, headers, _body(40))
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert (answered, read) == (status, 41)
+    # An accepted upload of up to 10 MB may be held while it is read.
+    assert peak < 20 * len(MEGABYTE)
+
+
+@pytest.mark.parametrize(
+    ("headers", "limit"),
+    [({"content-length": str(1024**3 + 1)}, 0), ({}, 21)],
+    ids=["declared", "endless"],
+)
+def test_limits_how_much_of_a_wrong_type_is_read(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    headers: dict[str, str],
+    limit: int,
+) -> None:
+    """Checks that the 415 answer has the same bounds as the 413 one."""
+    if not headers:
+        monkeypatch.setattr(
+            templates, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE)
+        )
+
+    status, _, read = asgi.upload(
+        tmp_path,
+        {"host": "localhost", "content-type": "text/plain", **headers},
+        asgi.chunks(MEGABYTE, limit=limit),
+    )
+
+    assert (status, read) == (415, limit)
 
 
 def test_an_interrupted_upload_stores_nothing_and_logs_no_error(
