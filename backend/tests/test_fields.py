@@ -264,6 +264,7 @@ def _codes(body: str) -> tuple[list[str], list[str]]:
         documents.paragraph("{{never closed"),
         documents.paragraph("never opened}}"),
         documents.paragraph("{{ }}"),
+        documents.paragraph("{{_}}"),
         documents.paragraph("{{" + "n" * 101 + "}}"),
         documents.paragraph("{{a{b}}"),
         documents.paragraph("{{{three}}}"),
@@ -280,6 +281,7 @@ def _codes(body: str) -> tuple[list[str], list[str]]:
         "unclosed",
         "unopened",
         "empty",
+        "underscores-only",
         "too-long",
         "brace-inside",
         "triple-braces",
@@ -540,3 +542,15 @@ def test_handles_the_deepest_document_the_parser_accepts() -> None:
 
     assert [field["id"] for field in _fields(body)] == ["name:deep"]
     assert _codes("<w:p>" * deepest + "</w:p>" * deepest) == ([], [])
+
+
+def test_leaves_out_what_a_locked_gallery_control_holds() -> None:
+    """Checks the lock of a control that only wraps other content."""
+    body = documents.control(
+        "<w:docPartObj/>",
+        documents.paragraph("{{fixed}}")
+        + documents.control(documents.TEXT, tag="inner"),
+        lock="sdtContentLocked",
+    )
+
+    assert _codes(body) == ([], [Notice.LOCKED_CONTENT] * 2)

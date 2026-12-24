@@ -215,3 +215,18 @@ def test_the_environment_names_the_data_directory(
         monkeypatch.setenv("DOCGEN_DATA_DIR", value)
 
     assert main.data_directory() == expected
+
+
+def test_a_missing_database_is_not_replaced_by_an_empty_one(
+    client: testclient.TestClient, data_directory: pathlib.Path
+) -> None:
+    """Checks that a lost file is reported rather than hidden."""
+    path = data_directory / "templates.sqlite3"
+    moved = path.with_name("moved")
+    path.rename(moved)
+
+    assert client.get("/api/templates").status_code == 503
+    assert not path.exists()
+
+    moved.rename(path)
+    assert client.get("/api/templates").status_code == 200

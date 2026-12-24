@@ -323,7 +323,7 @@ class _Walker:
         end = 0
         for match in _MARKER.finditer(joined):
             name = _valid_name(match[1])
-            if not name:
+            if not _key(name):
                 continue
             rest.append(joined[end : match.start()])
             end = match.end()
@@ -409,14 +409,15 @@ class _Walker:
         if f"{_W}group" in values:
             yield from self.walk(content, runs, max(fixed, _Fixed.TEXT))
             return
-        if any(tag in values for tag in _CONTAINERS):
-            yield from self.walk(content, runs, fixed)
-            return
-        name, title = _names(values)
-        label = title or _label(name)
         locked = (
             fixed is _Fixed.EVERYTHING or values.get(f"{_W}lock", "") in _LOCKS
         )
+        if any(tag in values for tag in _CONTAINERS):
+            inner = _Fixed.EVERYTHING if locked else fixed
+            yield from self.walk(content, runs, inner)
+            return
+        name, title = _names(values)
+        label = title or _label(name)
         rich = properties is None or not any(
             child.tag in _CONTROL_TYPES or child.tag in _UNSUPPORTED
             for child in properties
