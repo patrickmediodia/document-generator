@@ -75,12 +75,13 @@ def _compare(model: field_model.Model, nodes: tuple[docs.Node, ...]) -> bool:
         True if the app accepts it.
     """
     xml = field_translation.to_xml(nodes)
+    line = field_translation.to_model(nodes)
+    safe = model.accepts(line)
     try:
         instructions.check(etree.fromstring(xml))
     except errors.RefusedError:
         return False
-    line = field_translation.to_model(nodes)
-    assert model.accepts(line), f"only the app accepts {nodes!r}\n{xml}\n{line}"
+    assert safe, f"only the app accepts {nodes!r}\n{xml}\n{line}"
     return True
 
 
