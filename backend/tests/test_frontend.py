@@ -14,7 +14,11 @@ SCRIPT = "console.log('built');"
 
 @pytest.fixture(name="build_directory")
 def _build_directory(tmp_path: pathlib.Path) -> pathlib.Path:
-    """A folder laid out like the output of the frontend build."""
+    """Writes a folder laid out like the output of the frontend build.
+
+    Returns:
+        The folder.
+    """
     directory = tmp_path / "dist"
     (directory / "assets").mkdir(parents=True)
     (directory / "index.html").write_text(PAGE, encoding="utf-8")
