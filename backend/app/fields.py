@@ -289,7 +289,7 @@ def _control_place(
     )
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class _Run:
     """A piece of a paragraph's text."""
 
@@ -380,14 +380,19 @@ class _Walker:
                 yield from self._control(child, runs, fixed)
             elif tag == _T or tag in _BREAKS:
                 text = _BREAKS.get(str(tag), child.text or "")
-                runs.append(
-                    _Run(
-                        self._position,
-                        child,
-                        text,
-                        fixed is not _Fixed.NOTHING,
+                # Each run keeps its element alive, so runs that cannot change
+                # what is found are left out: empty ones and repeated breaks.
+                if text and not (
+                    tag in _BREAKS and runs and runs[-1].element.tag in _BREAKS
+                ):
+                    runs.append(
+                        _Run(
+                            self._position,
+                            child,
+                            text,
+                            fixed is not _Fixed.NOTHING,
+                        )
                     )
-                )
             else:
                 yield from self.walk(child, runs, fixed)
 
