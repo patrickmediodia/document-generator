@@ -31,13 +31,19 @@ failure state. Leave out images that prove nothing new.
 
    ```sh
    npx playwright screenshot --viewport-size=320,568 --color-scheme=dark \
-     --full-page http://localhost:5173 <output>/status-dark-320.png
+     --full-page --wait-for-selector="text=API connected." \
+     http://localhost:5173 <output>/status-dark-320.png
    ```
+
+   Wait for text that appears only in the state you are proving, so that the still
+   does not show a loading state.
 
 5. For video, use a throwaway Playwright script with
    [`recordVideo`](https://playwright.dev/docs/videos). Set its `size` to the
    viewport and close the context to save the file. Attach the WebM as it is.
-   Keep it to one behavior and under 30 seconds.
+   Keep it to one behavior and under 30 seconds. Save it as a `.cjs` file and run
+   it with `NODE_PATH` set to the full path of `frontend/node_modules`, so that it
+   finds Playwright.
 6. Open every file and watch every video. Check that it shows what you claim.
 
 The repository is public, and only GitHub Support can delete an upload. Recapture
