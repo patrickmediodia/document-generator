@@ -1,48 +1,68 @@
 # Documents Generator
 
-Turn a Word template into a form. Upload the document, fill in its fields and
-download the finished copy.
+Turn any Word document into a form. Upload it once, then fill in the form
+whenever you need a new copy, and download the result as Word or PDF.
 
-It is a web app for one person, running on their own computer. Your templates and
-answers never leave it.
+Use it for documents you write again and again, such as contracts, invoices,
+offer letters, certificates and leave requests.
 
 > [!NOTE]
-> The app is being built. The `main` branch has the app shell and its API
-> connection. See [what works today](#what-works-today).
+> The app is still being built, and this page describes the first full release.
+> So far, `main` has the app's Fluent UI shell and its connection to the API.
+> [Uploading templates](https://github.com/patrickmediodia/document-generator/issues/50)
+> is in progress, and the [gallery](https://github.com/patrickmediodia/document-generator/issues/53)
+> is next.
 
-## How it works
+## What it does
 
-1. **Upload** a `.docx` document or a `.dotx` template.
-2. **Pick** it from a gallery of cards.
-3. **Fill in** a form made from the fields in the document, beside a preview.
-4. **Download** the result as Word or PDF.
+1. **Upload a Word document.** The app finds the parts meant to be filled in.
+2. **Choose a template.** Your documents appear as cards that you can search.
+3. **Fill in the form.** Each field gets the right input, with a preview of the
+   document beside it.
+4. **Download the result.** The Word file keeps the original formatting. The PDF
+   matches the preview.
 
-The app finds two kinds of field, and one document can use both.
+## Make a template
 
-| In Word | Example | In the form |
-| --- | --- | --- |
-| Content controls, from Word's Developer tab | A date picker or dropdown list | The matching input |
-| Text in double braces | `{{client_name}}` | A text box |
+Mark the parts to fill in with either method, or use both in one document.
 
-Only templates are kept. Answers and finished documents are not saved.
+**Type a name in double braces.** This is the quickest way, and gives a text box.
 
-## What works today
+```text
+This agreement is between {{company_name}} and {{client_name}}.
+```
 
-| Part | Status |
+**Add content controls** from Word's Developer tab for other kinds of field.
+
+| In Word | In the form |
 | --- | --- |
-| Microsoft look, using Fluent UI | Done |
-| Upload, check and store templates | [In progress](https://github.com/patrickmediodia/document-generator/issues/50) |
-| Template gallery | [Planned](https://github.com/patrickmediodia/document-generator/issues/53) |
-| Form and Word download | Planned |
-| Run with containers | Planned |
-| Preview and PDF download | Planned |
+| Plain or rich text | Text box |
+| Date picker | Date |
+| Drop-down list | List of choices |
+| Combo box | List of choices, or type your own |
+| Check box | Check box |
 
-## Run locally
+If a name in braces appears several times, the form asks for it once and fills in
+every place.
+
+Templates can be `.docx` or `.dotx` files up to 10 MB. Files with macros or
+password protection are refused.
+
+## Your documents stay with you
+
+The app runs on your own computer, for one person. It keeps the templates you
+upload until you delete them. It does not keep your answers or finished documents.
+
+There is no login, so do not expose it to a network or the internet.
+
+## Try it
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
 [Node.js](https://nodejs.org/) 22.12 or later (20.19+ also works).
 
-Start the API in one terminal. Repeat these steps to update an existing setup.
+### Run locally
+
+Start the API in one terminal.
 
 ```sh
 cd backend
@@ -51,7 +71,7 @@ uv sync --locked
 uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Start the web app in a second terminal.
+Start the app in a second terminal, then open <http://localhost:5173>.
 
 ```sh
 cd frontend
@@ -59,47 +79,23 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5173>. The [API docs](http://127.0.0.1:8000/docs) list the
-available operations.
+## For developers
 
-**There is no login.** Keep both servers on this computer, and do not expose them
-to a network or the internet.
-
-## How it is built
-
-| Folder or file | Contents |
-| --- | --- |
-| `frontend/` | React and TypeScript, with [Fluent UI React v9](https://storybooks.fluentui.dev/react/) |
-| `backend/` | Python API, with [FastAPI](https://fastapi.tiangolo.com/) |
-| `openapi.yaml` | The contract between them, which generates types for both |
-| `scripts/` | Checks and tests, shared by developers and CI |
-| `docs/` | Guides for contributors |
-
-## Contribute
-
-Every change follows [AGENTS.md](AGENTS.md) and needs the owner's approval. Read
-[Workflow Kit](docs/workflow-kit.md) for how changes are planned and reviewed, and
-[HTTP API changes](docs/http-api.md) before changing the API.
+The app uses React with [Fluent UI](https://storybooks.fluentui.dev/react/) and a
+Python API built with [FastAPI](https://fastapi.tiangolo.com/). Start with
+[AGENTS.md](AGENTS.md), [how changes are made](docs/workflow-kit.md) and
+[API changes](docs/http-api.md).
 
 ### Check the code
 
-Run these from the project root before handing over a change.
-
-```sh
-./scripts/check-static.sh
-./scripts/test-unit.sh
-./scripts/test-browser.sh
-```
-
-[Development](docs/development.md#check-the-code) explains what each one covers and
-where tests belong.
+Run `./scripts/check-static.sh`, `./scripts/test-unit.sh` and
+`./scripts/test-browser.sh`. See
+[what they cover and where tests belong](docs/development.md#check-the-code).
 
 ### Browser tests
 
-The browser tests need Chromium once. Follow the
-[browser setup](docs/development.md#browser-tests).
+See the [browser setup](docs/development.md#browser-tests).
 
 ### Check one stack
 
-To check only the frontend or backend, use the
-[commands for one stack](docs/development.md#check-one-stack).
+See the [commands for one stack](docs/development.md#check-one-stack).
