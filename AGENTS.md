@@ -32,6 +32,11 @@ types, and regenerate them from the specification whenever they need to change.
   not hard-coded colors or theme CSS variables. Keep one `FluentProvider` at the
   application root. Do not add another component library or CSS framework, or a
   Fluent `-preview` or `-compat` package, without an approved plan.
+- ESLint applies the recommended React Hooks and JSX accessibility rules to
+  `frontend/src/`. Fix the code rather than disabling a rule. If a rule is wrong
+  for a line, disable only that rule on that line and give the reason after `--`.
+  The accessibility rules cannot see what Fluent components render, so also check
+  names, focus and keyboard use in the browser.
 
 ### Backend
 
