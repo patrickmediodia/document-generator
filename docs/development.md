@@ -38,7 +38,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | --- | --- | --- |
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
-| `./scripts/test-browser.sh` | The production build, then Playwright with Chromium | For browser, API integration or browser test changes |
+| `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | For browser, API integration or browser test changes |
 
 The CI workflow runs the same three scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
@@ -64,17 +64,23 @@ pinned in `backend/uv.lock`.
 
 ### Browser tests
 
-The script builds the app, so a failed build stops it before any test. CI runs
-the same script. Playwright then runs two projects:
+The script builds the app and checks the [page size](#page-size), so a failed
+build or a page over the limit stops it before any test. CI runs the same
+script. Playwright has these projects:
 
-| Project | What serves the page | Tests |
-| --- | --- | --- |
-| `chromium` | FastAPI, with the build | All |
-| `development` | Vite's development server | The main journey and the check on other origins |
+| Project | What serves the page | Tests | Runs |
+| --- | --- | --- | --- |
+| `chromium` | FastAPI, with the build | All | Locally and in CI |
+| `development` | Vite's development server | The main journey and the check on other origins | Locally and in CI |
+| `firefox`, `webkit` | FastAPI, with the build | The main journey | In CI |
 
-Arguments go to Playwright, for example
-`./scripts/test-browser.sh --project=development`. Run the script rather than
-Playwright itself, which would test whatever was built last.
+Without arguments, the script runs what the last column says. Arguments go to
+Playwright, and then every project runs unless you name one, for example
+`./scripts/test-browser.sh journey --project=chromium`. Run the script rather
+than Playwright itself, which would test whatever was built last.
+
+To try Firefox, install it and pass `--project=firefox`. Playwright's WebKit
+needs Ubuntu's libraries, so it may not start on other systems.
 
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
 template in their own data directory, `docgen-browser-tests` in the system's
@@ -85,6 +91,42 @@ on first use and after Playwright upgrades.
 (cd frontend && npx playwright install chromium --only-shell)
 ./scripts/test-browser.sh
 ```
+
+#### Page errors
+
+A test fails on any console error or uncaught error that it does not expect.
+Import `test` from `./library`, which lint enforces. When a test causes an error
+on purpose, name it for that test or block. Each named error must also appear.
+
+```ts
+test.use(causesErrors(errorStatus(503), noAnswer));
+```
+
+#### Screenshots
+
+[`screenshots.spec.ts`](../frontend/tests/e2e/screenshots.spec.ts) compares the
+gallery and the delete dialog with the images in
+`frontend/tests/e2e/screenshots/`. Rendering differs between computers, so the
+images come from CI and only CI compares them. No pixel may differ.
+
+When the browser tests fail in CI, the job makes new images and uploads them as
+`new-screenshots`. It stays failed until the right images are committed. After
+an intended visual change, or for a new screenshot:
+
+1. Replace the images with the ones from the failed run. The run's number is at
+   the end of its address.
+
+   ```sh
+   rm -rf frontend/tests/e2e/screenshots && gh run download <run-id> --name new-screenshots --dir frontend/tests/e2e/screenshots
+   ```
+
+2. Look at every changed image, then commit them.
+3. In the pull request, name each changed image and why it changed.
+
+If images change twice without a code change, CI's computer has probably changed
+its fonts. Consider running the job in Playwright's own image.
+
+#### Failures
 
 Replay failures with the seed from the test title, for example
 `BROWSER_SEED=42 ./scripts/test-browser.sh` (default seed `42`).
@@ -98,6 +140,20 @@ from `frontend/` with the reported path.
 In `frontend/`, run `npm run check` and `npm test`. Use `npm run build` for
 the production build.
 
+#### Page size
+
+The browser test script fails when the build's JavaScript and CSS, compressed,
+are over the limit in
+[`check_page_size.py`](../scripts/ci/check_page_size.py). Raise the limit only
+with a reason in the pull request. After `npm run build`, run it alone from the
+repository root:
+
+```sh
+uv run --project backend --locked python scripts/ci/check_page_size.py frontend/dist
+```
+
+### Try the build
+
 The API serves a build only when `DOCGEN_FRONTEND_DIR` names its folder. To try
 one, run this in `backend/`, then open <http://127.0.0.1:8000>.
 
@@ -108,6 +164,8 @@ DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host
 The app does not start if the folder is missing. A relative path starts from the
 folder where you run the command. Developing needs no build: use
 [the two servers](../README.md#run-locally).
+
+### Repository checks
 
 From the repository root, run the repository-wide development checks
 individually.

@@ -4,18 +4,11 @@ import type {Page} from '@playwright/test';
 import {chooseFile, draggedFile, wordUpload} from './files';
 import {test} from './library';
 
-/** Collects what goes wrong and every host the page asks. */
-function watch(page: Page) {
-  const errors: string[] = [];
+/** Collects every host the page asks. */
+function watchHosts(page: Page) {
   const hosts = new Set<string>();
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      errors.push(message.text());
-    }
-  });
-  page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (request) => hosts.add(new URL(request.url()).host));
-  return {errors, hosts};
+  return hosts;
 }
 
 async function expectBothUploaded(page: Page) {
@@ -24,14 +17,16 @@ async function expectBothUploaded(page: Page) {
     wordUpload('Invoice.docx', '{{client}}', '{{total}}', '{{a', '{{b'),
   );
   await expect(
-    page.getByText('Invoice uploaded, with 2 items to check.'),
+    page.getByText('Invoice uploaded, with 2 items to check.', {exact: true}),
   ).toBeVisible();
-  await expect(page.getByText('2 fields found.')).toBeVisible();
+  await expect(page.getByText('2 fields found.', {exact: true})).toBeVisible();
 
   await page.locator('body').dispatchEvent('drop', {
     dataTransfer: await draggedFile(page, 'Offer letter.docx'),
   });
-  await expect(page.getByText('Offer letter uploaded.')).toBeVisible();
+  await expect(
+    page.getByText('Offer letter uploaded.', {exact: true}),
+  ).toBeVisible();
   await expect(page.getByRole('heading', {level: 2})).toHaveText([
     'Offer letter',
     'Invoice',
@@ -42,7 +37,7 @@ test('uploads, searches, survives a reload and deletes', async ({
   page,
   baseURL,
 }) => {
-  const {errors, hosts} = watch(page);
+  const hosts = watchHosts(page);
   await page.goto('/');
   await expect(
     page.getByRole('heading', {name: 'Add your first template'}),
@@ -56,13 +51,12 @@ test('uploads, searches, survives a reload and deletes', async ({
 
   await page.getByRole('button', {name: 'Delete Invoice'}).click();
   await page.getByRole('button', {name: 'Delete', exact: true}).click();
-  await expect(page.getByText('Invoice deleted.')).toBeVisible();
+  await expect(page.getByText('Invoice deleted.', {exact: true})).toBeVisible();
   await expect(page.getByRole('heading', {level: 2})).toHaveText([
     'Offer letter',
   ]);
 
   // eslint-disable-next-line playwright/no-networkidle -- Only a quiet network shows that no late request leaves the host.
   await page.waitForLoadState('networkidle');
-  expect(errors).toStrictEqual([]);
   expect([...hosts]).toStrictEqual([new URL(baseURL ?? '').host]);
 });

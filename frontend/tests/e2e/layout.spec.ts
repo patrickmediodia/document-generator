@@ -3,9 +3,10 @@ import type {APIRequestContext, Page, Route} from '@playwright/test';
 
 import {wordUpload} from './files';
 import {addTemplates, test} from './library';
+import {causesErrors, errorStatus, noAnswer} from './page-errors';
 
 // 250 characters and ".docx" make the longest file name the API takes.
-const longName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);
+const longestName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);
 /** Text that leaves the window, or a box that hides what overflows it. */
 async function textPastTheEdge(page: Page) {
   return page.evaluate(() => {
@@ -140,55 +141,63 @@ async function expectDeleteStatesToFit(
   await expectNothingClipped(page);
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  for (const width of [320, 1280]) {
-    for (const [kind, name] of Object.entries(longNames)) {
-      test(`fits a long name ${kind} everywhere at ${width}px in ${colorScheme}`, async ({
-        page,
-        request,
-      }) => {
-        await addTemplates(request, 'Invoice');
-        await page.setViewportSize({width, height: 800});
-        await page.emulateMedia({colorScheme});
-        await page.goto('/');
-        await expect(
-          page.getByRole('heading', {name: 'Invoice'}),
-        ).toBeVisible();
+test.describe(() => {
+  test.use(causesErrors(errorStatus(503), noAnswer));
 
-        await expectUploadStatesToFit(page, name);
-        await expectDeleteStatesToFit(page, request, name);
-      });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const width of [320, 1280]) {
+      for (const [kind, name] of Object.entries(longNames)) {
+        test(`fits a long name ${kind} everywhere at ${width}px in ${colorScheme}`, async ({
+          page,
+          request,
+        }) => {
+          await addTemplates(request, 'Invoice');
+          await page.setViewportSize({width, height: 800});
+          await page.emulateMedia({colorScheme});
+          await page.goto('/');
+          await expect(
+            page.getByRole('heading', {name: 'Invoice'}),
+          ).toBeVisible();
+
+          await expectUploadStatesToFit(page, name);
+          await expectDeleteStatesToFit(page, request, name);
+        });
+      }
     }
   }
-}
+});
 
-test('keeps the delete dialog usable on a short screen', async ({
-  page,
-  request,
-}) => {
-  const name = longNames['without spaces'];
-  await addTemplates(request, name);
-  await page.setViewportSize({width: 320, height: 480});
-  await page.route('/api/templates/*', (route) =>
-    route.fulfill({
-      status: 503,
-      json: {code: 'storage_unavailable', message: 'The store is offline.'},
-    }),
-  );
-  await page.goto('/');
-  await page.getByRole('button', {name: `Delete ${name}`}).click();
-  const dialog = page.getByRole('alertdialog');
-  const confirm = dialog.getByRole('button', {name: 'Delete'});
+test.describe(() => {
+  test.use(causesErrors(errorStatus(503)));
 
-  await confirm.scrollIntoViewIfNeeded();
-  await expect(confirm).toBeInViewport({ratio: 1});
-  await confirm.click();
+  test('keeps the delete dialog usable on a short screen', async ({
+    page,
+    request,
+  }) => {
+    const name = longNames['without spaces'];
+    await addTemplates(request, name);
+    await page.setViewportSize({width: 320, height: 480});
+    await page.route('/api/templates/*', (route) =>
+      route.fulfill({
+        status: 503,
+        json: {code: 'storage_unavailable', message: 'The store is offline.'},
+      }),
+    );
+    await page.goto('/');
+    await page.getByRole('button', {name: `Delete ${name}`}).click();
+    const dialog = page.getByRole('alertdialog');
+    const confirm = dialog.getByRole('button', {name: 'Delete'});
 
-  await expect(dialog.getByText('The store is offline.')).toBeInViewport({
-    ratio: 1,
+    await confirm.scrollIntoViewIfNeeded();
+    await expect(confirm).toBeInViewport({ratio: 1});
+    await confirm.click();
+
+    await expect(dialog.getByText('The store is offline.')).toBeInViewport({
+      ratio: 1,
+    });
+    // Trying again takes no scrolling.
+    await expect(confirm).toBeInViewport({ratio: 1});
   });
-  // Trying again takes no scrolling.
-  await expect(confirm).toBeInViewport({ratio: 1});
 });
 
 const sizes = [
@@ -205,12 +214,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
       page,
       request,
     }) => {
-      await addTemplates(request, 'A', 'B', 'C', 'D', 'E', longName);
+      await addTemplates(request, 'A', 'B', 'C', 'D', 'E', longestName);
       await page.setViewportSize({width, height: 800});
       await page.emulateMedia({colorScheme});
       await page.goto('/');
 
-      await expect(page.getByRole('heading', {name: longName})).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: longestName}),
+      ).toBeVisible();
       await expect(page.getByRole('main')).toHaveCSS('max-width', '1344px');
       const lefts = await page
         .getByRole('listitem')
@@ -220,11 +231,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(new Set(lefts).size).toBe(columns);
       await expectNothingClipped(page);
 
-      await page.getByRole('button', {name: `Delete ${longName}`}).click();
+      await page.getByRole('button', {name: `Delete ${longestName}`}).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expectNothingClipped(page);
       await page.getByRole('button', {name: 'Cancel'}).click();
-      await page.getByRole('searchbox').fill(longName.repeat(2));
+      await page.getByRole('searchbox').fill(longestName.repeat(2));
       await expect(page.getByRole('heading', {level: 2})).toContainText(
         'No templates match',
       );
@@ -232,3 +243,28 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test.describe('at 200% zoom', () => {
+  // Zooming a 1280 by 800 window halves what fits in it.
+  test.use({viewport: {width: 640, height: 400}, deviceScaleFactor: 2});
+
+  test('cuts nothing off and keeps the dialog buttons in view', async ({
+    page,
+    request,
+  }) => {
+    await addTemplates(request, 'Invoice', longestName);
+    await page.goto('/');
+    await expect(page.getByRole('heading', {name: longestName})).toBeVisible();
+    await expectNothingClipped(page);
+
+    await page.getByRole('button', {name: 'Delete Invoice'}).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expectNothingClipped(page);
+    for (const name of ['Cancel', 'Delete']) {
+      await expect(dialog.getByRole('button', {name})).toBeInViewport({
+        ratio: 1,
+      });
+    }
+  });
+});

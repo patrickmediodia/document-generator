@@ -2,6 +2,10 @@ import {expect} from '@playwright/test';
 
 import {chooseFile, wordUpload} from './files';
 import {test} from './library';
+import {causesErrors, errorStatus} from './page-errors';
+
+// The file without fields is refused.
+test.use(causesErrors(errorStatus(422)));
 
 test('announces loading, uploads, refusals, deletion and counts', async ({
   page,
