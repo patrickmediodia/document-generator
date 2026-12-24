@@ -192,6 +192,13 @@ const faults: Fault[] = [
     rule: 'no-restricted-syntax',
     message: 'Write TypeScript',
   })),
+  ...['src/a.spec.ts', 'src/features/a/a.spec.tsx'].map((file) => ({
+    fault: `a unit test named ${file}, even one that turns lint off`,
+    file,
+    code: '/* eslint-disable */\ntest.only();',
+    rule: 'no-restricted-syntax',
+    message: 'Name unit tests *.test.ts or *.test.tsx',
+  })),
   {
     fault: 'a fixed wait in a .tsx browser test',
     file: 'tests/e2e/a.spec.tsx',

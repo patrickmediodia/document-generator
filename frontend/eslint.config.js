@@ -532,6 +532,20 @@ export default defineConfig(
     },
   },
   {
+    // Vitest also runs these, but only *.test files get the unit test rules.
+    files: ['src/**/*.spec.{ts,tsx}'],
+    linterOptions: {noInlineConfig: true},
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Program',
+          message: 'Name unit tests *.test.ts or *.test.tsx.',
+        },
+      ],
+    },
+  },
+  {
     // Only TypeScript gets every rule. Last, so that nothing overrides it.
     files: otherScriptFiles,
     ignores: ['eslint.config.js'],
