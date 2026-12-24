@@ -1,7 +1,12 @@
 import {vi} from 'vitest';
 
+interface ColorSchemeStub {
+  set: (next: boolean) => void;
+  listenerCount: () => number;
+}
+
 /** Stands in for the system color preference, which jsdom does not provide. */
-export function stubColorScheme(dark: boolean) {
+export function stubColorScheme(dark: boolean): ColorSchemeStub {
   const query = '(prefers-color-scheme: dark)';
   const listeners = new Set<() => void>();
   let matches = dark;

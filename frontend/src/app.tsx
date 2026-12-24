@@ -8,15 +8,12 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {useEffect, useState} from 'react';
+import type {ReactElement} from 'react';
 
-import type {paths} from '@/api-types';
+import {checkApiHealth} from '@/lib/check-api-health';
 import {useSystemTheme} from '@/use-system-theme';
 
 type ApiStatus = 'checking' | 'connected' | 'unavailable';
-type HealthResponse =
-  paths['/api/health']['get']['responses'][200]['content']['application/json'];
-
-const healthyResponse: HealthResponse = {status: 'ok'};
 
 const statusMessages: Record<ApiStatus, string> = {
   checking: 'Checking the API connection…',
@@ -52,22 +49,7 @@ function StatusPage() {
 
     async function checkApi() {
       try {
-        const response = await fetch('/api/health', {
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error(`Health check failed with HTTP ${response.status}.`);
-        }
-
-        const data: unknown = await response.json();
-        if (
-          typeof data !== 'object' ||
-          data === null ||
-          !('status' in data) ||
-          data.status !== healthyResponse.status
-        ) {
-          throw new Error('Unexpected health check response.');
-        }
+        await checkApiHealth(controller.signal);
       } catch {
         if (!controller.signal.aborted) {
           setApiStatus('unavailable');
@@ -99,7 +81,7 @@ function StatusPage() {
 }
 
 /** The application root, which provides the theme to every screen. */
-export function App() {
+export function App(): ReactElement {
   useDocumentStyles();
   const theme = useSystemTheme();
 

@@ -11,7 +11,7 @@ async function expectConnected(page: Page, navigate: () => Promise<unknown>) {
   expect(response.request().method()).toBe('GET');
   expect(response.status()).toBe(200);
   const data: unknown = await response.json();
-  expect(data).toEqual({status: 'ok'});
+  expect(data).toStrictEqual({status: 'ok'});
   await expect(
     page.getByRole('heading', {name: 'Documents Generator'}),
   ).toBeVisible();
@@ -39,7 +39,7 @@ for (const fault of ['network', 'server', 'payload']) {
   const values = createHash('sha256').update(`${seed}:${fault}`).digest();
   const width = 320 + (values.readUInt16BE(0) % 1121);
   const height = 480 + (values.readUInt16BE(2) % 601);
-  const fail = (route: Route) => {
+  async function fail(route: Route) {
     if (fault === 'network') {
       return route.abort();
     }
@@ -50,7 +50,7 @@ for (const fault of ['network', 'server', 'payload']) {
       });
     }
     return route.fulfill({json: {status: values.readUInt8(4)}});
-  };
+  }
 
   test(`recovers from ${fault} failure at ${width}x${height} (seed ${seed})`, async ({
     page,

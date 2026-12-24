@@ -18,7 +18,7 @@ test('follows the system color preference without a reload', async ({page}) => {
   await page.goto('/');
   await expectBackground(page, backgrounds.light);
   await page.evaluate(() => {
-    document.body.dataset['loadedOnce'] = 'true';
+    document.body.dataset.loadedOnce = 'true';
   });
 
   await page.emulateMedia({colorScheme: 'dark'});
@@ -46,7 +46,7 @@ async function expectLaidOut(page: Page) {
     };
   });
   expect(layout.overflow).toBe(0);
-  expect(layout.main).toEqual(layout.window);
+  expect(layout.main).toStrictEqual(layout.window);
   expect(layout.clipped).toBe(0);
 }
 
@@ -88,9 +88,10 @@ for (const colorScheme of schemes) {
 
     await page.goto('/');
     await expect(page.getByRole('status')).toHaveText('API connected.');
+    // eslint-disable-next-line playwright/no-networkidle -- Only a quiet network shows that no late request leaves the host.
     await page.waitForLoadState('networkidle');
 
-    expect(errors).toEqual([]);
-    expect([...hosts]).toEqual([new URL(baseURL ?? '').host]);
+    expect(errors).toStrictEqual([]);
+    expect([...hosts]).toStrictEqual([new URL(baseURL ?? '').host]);
   });
 }
