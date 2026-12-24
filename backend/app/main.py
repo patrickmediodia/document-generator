@@ -28,6 +28,8 @@ _LOGGER = logging.getLogger("uvicorn.error")
 _WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml."
 _MEDIA_TYPES = (f"{_WORD}document", f"{_WORD}template")
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+# How much of an oversized upload is read, and thrown away, before answering.
+MAX_DISCARDED_BYTES = 1024 * 1024 * 1024
 # Any other refusal is 422.
 _STATUSES = {
     api_models.ErrorCode.REQUEST_NOT_ALLOWED: 403,
@@ -149,7 +151,11 @@ def _add_error_handlers(application: fastapi.FastAPI) -> None:
 
 
 async def _read_body(request: fastapi.Request) -> bytes:
-    """Reads an upload, stopping as soon as it is over the limit.
+    """Reads an upload, keeping no more of it than the limit.
+
+    The server drops the connection if it answers while a client is still
+    sending, and the client then sees a network error instead of the refusal.
+    So the rest of an oversized body is read and thrown away first.
 
     Returns:
         The body.
@@ -163,13 +169,20 @@ async def _read_body(request: fastapi.Request) -> bytes:
         "its pictures, then upload it again.",
     )
     declared = request.headers.get("content-length", "")
-    if declared.isdecimal() and int(declared) > MAX_UPLOAD_BYTES:
+    if declared.isdecimal() and int(declared) > MAX_DISCARDED_BYTES:
         raise too_large
+    size = 0
     body = bytearray()
     async for chunk in request.stream():
-        body += chunk
-        if len(body) > MAX_UPLOAD_BYTES:
+        size += len(chunk)
+        if size <= MAX_UPLOAD_BYTES:
+            body += chunk
+            continue
+        body.clear()
+        if size > MAX_DISCARDED_BYTES:
             raise too_large
+    if size > MAX_UPLOAD_BYTES:
+        raise too_large
     return bytes(body)
 
 

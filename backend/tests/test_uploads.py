@@ -1,5 +1,6 @@
 """Tests how upload bodies are read and what is logged about them."""
 
+from collections.abc import Iterator
 import logging
 import pathlib
 import sqlite3
@@ -22,28 +23,49 @@ def _stored(directory: pathlib.Path) -> int:
     return int(row[0])
 
 
-def test_refuses_a_declared_size_without_reading(
+def _body(megabytes: int) -> Iterator[types.Message]:
+    for _ in range(megabytes):
+        yield {"type": "http.request", "body": MEGABYTE, "more_body": True}
+    yield {"type": "http.request", "body": b"", "more_body": False}
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_reads_an_oversized_body_to_its_end_before_refusing(
+    tmp_path: pathlib.Path, declared: bool
+) -> None:
+    """Checks that a client still sending gets the answer, not a reset."""
+    headers = dict(HEADERS)
+    if declared:
+        headers["content-length"] = str(30 * len(MEGABYTE))
+
+    status, payload, read = asgi.upload(tmp_path, headers, _body(30))
+
+    assert (status, read) == (413, 31)
+    assert isinstance(payload, dict)
+    assert payload["code"] == "file_too_large"
+    assert not _stored(tmp_path)
+
+
+def test_refuses_a_declared_size_beyond_reading_without_reading(
     tmp_path: pathlib.Path,
 ) -> None:
     """Checks the early refusal from Content-Length."""
     status, _, read = asgi.upload(
         tmp_path,
-        {**HEADERS, "content-length": str(10 * 1024 * 1024 + 1)},
+        {**HEADERS, "content-length": str(1024**3 + 1)},
         asgi.chunks(MEGABYTE, lambda: True),
     )
 
     assert (status, read) == (413, 0)
 
 
-def test_stops_reading_once_over_the_limit(tmp_path: pathlib.Path) -> None:
-    """Checks a body that never ends."""
-    status, payload, read = asgi.upload(
+def test_stops_reading_an_endless_body(tmp_path: pathlib.Path) -> None:
+    """Checks that reading to the end has its own limit."""
+    status, _, read = asgi.upload(
         tmp_path, HEADERS, asgi.chunks(MEGABYTE, lambda: True)
     )
 
-    assert (status, read) == (413, 11)
-    assert isinstance(payload, dict)
-    assert payload["code"] == "file_too_large"
+    assert (status, read) == (413, 1025)
     assert not _stored(tmp_path)
 
 
