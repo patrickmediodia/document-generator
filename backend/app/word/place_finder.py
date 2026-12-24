@@ -10,7 +10,6 @@ from app import api_models
 from app.word import controls
 from app.word import markers
 from app.word import markup
-from app.word import names
 from app.word import places
 
 _P = f"{markup.WORD}p"
@@ -22,8 +21,9 @@ _PROPERTIES = (
     f"{markup.WORD}sdtPr",
     f"{markup.WORD}sdtEndPr",
 )
+_SDT = f"{markup.WORD}sdt"
 # Elements whose content is not part of the document's text.
-_IGNORED = frozenset(controls._REMOVED + _PROPERTIES)
+_IGNORED = frozenset(controls.REMOVED + _PROPERTIES)
 
 
 class _Fixed(enum.IntEnum):
@@ -72,7 +72,7 @@ class _Walker:
             self._position += 1
             if tag == _P:
                 yield from self._paragraph(child, fixed)
-            elif tag == controls._SDT:
+            elif tag == _SDT:
                 yield from self._control(child, text, fixed)
             elif tag in markers.TEXT_ELEMENTS:
                 text.add(
@@ -84,68 +84,48 @@ class _Walker:
     def _control(
         self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed
     ) -> Iterator[places.Place | places.Skipped]:
-        properties = node.find(f"{markup.WORD}sdtPr")
-        content = node.find(f"{markup.WORD}sdtContent")
-        if content is None or controls._deleted(content):
+        control = controls.read(node)
+        if control is None:
             return
-        values: dict[str, str] = {}
-        if properties is not None:
-            values = {
-                str(child.tag): controls._value(child) for child in properties
-            }
-        if f"{markup.WORD}group" in values:
-            yield from self.walk(content, text, max(fixed, _Fixed.TEXT))
+        if control.is_group:
+            inner = max(fixed, _Fixed.TEXT)
+            yield from self.walk(control.content, text, inner)
             return
-        locked = (
-            fixed is _Fixed.EVERYTHING
-            or values.get(f"{markup.WORD}lock", "") in controls._LOCKS
+        locked = fixed is _Fixed.EVERYTHING or control.is_locked
+        looks_inside = control.is_wrapper or (
+            (locked or control.is_rich) and control.holds_fields()
         )
-        if any(tag in values for tag in controls._CONTAINERS):
+        if looks_inside:
             inner = _Fixed.EVERYTHING if locked else fixed
-            yield from self.walk(content, text, inner)
-            return
-        name, title = controls._names(values)
-        label = title or names.label(name)
-        rich = properties is None or not any(
-            child.tag in controls._CONTROL_TYPES
-            or child.tag in controls._UNSUPPORTED
-            for child in properties
-        )
-        if (locked or rich) and controls._holds_fields(content):
-            inner = _Fixed.EVERYTHING if locked else fixed
-            yield from self.walk(content, text, inner)
+            yield from self.walk(control.content, text, inner)
             return
         text.separate(self._position, node)
-        place = None
         if locked:
-            yield places.Skipped(api_models.NoticeCode.LOCKED_CONTENT, label)
-        elif any(tag in values for tag in controls._UNSUPPORTED) or (
-            rich and not controls._plain(content)
-        ):
-            yield places.Skipped(
-                api_models.NoticeCode.UNSUPPORTED_CONTROL, label
-            )
-        elif properties is not None:
-            place = controls._control_place(node, properties, content)
-        if place is None:
-            return
-        if (
-            place.kind is places.Kind.CHOICE
-            and not place.options
-            and not place.allows_other
-        ):
-            yield places.Skipped(
-                api_models.NoticeCode.UNSUPPORTED_CONTROL, label
-            )
-            return
-        if not place.key:
-            self._unnamed += 1
-            place = dataclasses.replace(
-                place,
-                key=f"control:{self._unnamed}",
-                label=f"{place.kind.value.title()} {self._unnamed}",
-            )
-        yield dataclasses.replace(place, position=self._position)
+            code = api_models.NoticeCode.LOCKED_CONTENT
+            yield places.Skipped(code, control.label)
+        else:
+            yield from self._place_of(control)
+
+    def _place_of(
+        self, control: controls.Control
+    ) -> Iterator[places.Place | places.Skipped]:
+        """Places what fills a control, numbering one that has no name.
+
+        Yields:
+            The place, or why there is none.
+        """
+        found = control.place()
+        if isinstance(found, places.Place):
+            if not found.key:
+                self._unnamed += 1
+                found = dataclasses.replace(
+                    found,
+                    key=f"control:{self._unnamed}",
+                    label=f"{found.kind.value.title()} {self._unnamed}",
+                )
+            yield dataclasses.replace(found, position=self._position)
+        elif found is not None:
+            yield found
 
 
 def locate(
