@@ -1,8 +1,4 @@
-import {
-  makeStyles,
-  SearchBox,
-  useMergedRefs,
-} from '@fluentui/react-components';
+import {makeStyles, SearchBox, useMergedRefs} from '@fluentui/react-components';
 import type {ReactElement, KeyboardEvent, Ref} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';

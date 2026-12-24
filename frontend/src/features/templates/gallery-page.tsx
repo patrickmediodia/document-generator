@@ -1,4 +1,5 @@
-import {Caption1, makeStyles, tokens} from '@fluentui/react-components';
+import {makeStyles, tokens} from '@fluentui/react-components';
+import {useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
@@ -6,13 +7,18 @@ import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {DeleteDialog} from './delete-dialog';
 import {DropOverlay} from './drop-overlay';
 import {GalleryToolbar} from './gallery-toolbar';
-import {ResultBar} from './result-bar';
-import {countTemplates} from './search-templates';
+import {PageResult} from './page-result';
+import {searchTemplates} from './search-templates';
 import {TemplateCollection} from './template-collection';
+import {TemplateCount} from './template-count';
 import {TemplateSearch} from './template-search';
 import {UploadButton} from './upload-button';
 import {UploadProgress} from './upload-progress';
-import {useGallery, useGalleryRefs} from './use-gallery';
+import {useGalleryRefs} from './use-gallery-refs';
+import {usePageDelete} from './use-page-delete';
+import {usePageUpload} from './use-page-upload';
+import {useResult} from './use-result';
+import {useTemplateList} from './use-template-list';
 
 const useStyles = makeStyles({
   page: {
@@ -33,17 +39,44 @@ const useStyles = makeStyles({
       paddingBlock: tokens.spacingVerticalL,
     },
   },
-  count: {color: tokens.colorNeutralForeground3},
 });
 
 export function GalleryPage(): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
-  const {headingRef, uploadButtonRef, fileInputRef, searchRef, resultRef} =
-    refs;
-  const gallery = useGallery(refs);
-  const {list, templates, matches, search, result, doomed} = gallery;
-  const hasTemplates = templates.length > 0;
+  const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
+  const {list, reload, addFirst, remove} = useTemplateList();
+  const {result, show, clear} = useResult();
+  const [search, setSearch] = useState('');
+  const deletion = usePageDelete((template) => {
+    remove(template.id);
+    show({kind: 'deleted', name: template.name});
+    // After the dialog has let go of focus.
+    requestAnimationFrame(() => headingRef.current?.focus());
+  });
+  const upload = usePageUpload({
+    refs,
+    takesDrops: list.status === 'ready' && !deletion.doomed,
+    onStart: clear,
+    onFinish(message, added) {
+      if (added) {
+        addFirst(added);
+        setSearch('');
+      }
+      show(message);
+    },
+  });
+  const templates = list.status === 'ready' ? list.templates : [];
+  const matches = searchTemplates(templates, search);
+
+  function chooseFile() {
+    fileInputRef.current?.click();
+  }
+
+  function retryList() {
+    headingRef.current?.focus();
+    reload();
+  }
 
   return (
     <main className={styles.page}>
@@ -52,51 +85,51 @@ export function GalleryPage(): ReactElement {
           ref={uploadButtonRef}
           inputRef={fileInputRef}
           disabled={list.status !== 'ready'}
-          busy={gallery.uploading !== undefined}
-          onOpen={gallery.chooseFile}
-          onChoose={gallery.upload}
+          busy={upload.fileName !== undefined}
+          onOpen={chooseFile}
+          onChoose={upload.start}
         />
-        {hasTemplates && (
-          <TemplateSearch
-            ref={searchRef}
-            value={search}
-            onChange={gallery.setSearch}
-          />
+        {templates.length > 0 && (
+          <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
         )}
       </GalleryToolbar>
-      {gallery.uploading !== undefined && (
-        <UploadProgress fileName={gallery.uploading} />
+      {upload.fileName !== undefined && (
+        <UploadProgress fileName={upload.fileName} />
       )}
       {result && (
-        <ResultBar
+        <PageResult
           // A new element for every message, so that each one is announced.
           key={result.id}
-          ref={resultRef}
-          result={result.message}
-          onDismiss={gallery.dismiss}
-          onRecover={gallery.recover}
-          onShowAll={gallery.focusResult}
+          refs={refs}
+          message={result.message}
+          onClear={clear}
+          onChooseFile={chooseFile}
+          onRetryUpload={upload.retry}
+          onRefreshList={retryList}
         />
       )}
-      {/* Stays on the page, so that a changed count is announced. */}
-      <Caption1 role="status" className={styles.count}>
-        {hasTemplates &&
-          countTemplates(matches.length, templates.length, search)}
-      </Caption1>
+      <TemplateCount
+        shown={matches.length}
+        total={templates.length}
+        isSearching={search.trim() !== ''}
+      />
       <TemplateCollection
         list={list}
         matches={matches}
         search={search}
-        onClearSearch={gallery.clearSearch}
-        onRetry={gallery.retryList}
-        onDelete={gallery.askToDelete}
+        onClearSearch={() => {
+          setSearch('');
+          searchRef.current?.focus();
+        }}
+        onRetry={retryList}
+        onDelete={deletion.ask}
       />
-      {gallery.invitesDrop && <DropOverlay />}
-      {doomed && (
+      {upload.invitesDrop && <DropOverlay />}
+      {deletion.doomed && (
         <DeleteDialog
-          template={doomed}
-          onCancel={gallery.cancelDelete}
-          onDeleted={() => gallery.finishDelete(doomed)}
+          template={deletion.doomed}
+          onCancel={deletion.cancel}
+          onDeleted={deletion.finish}
         />
       )}
     </main>

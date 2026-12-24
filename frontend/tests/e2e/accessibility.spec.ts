@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {addTemplates, chooseFile, test, wordUpload} from './library';
+import {chooseFile, wordUpload} from './files';
+import {addTemplates, test} from './library';
 
 async function expectNoViolations(page: Page) {
   const scan = await new AxeBuilder({page})

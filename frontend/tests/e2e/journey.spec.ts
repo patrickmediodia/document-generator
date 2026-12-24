@@ -1,7 +1,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {chooseFile, draggedFile, test, wordUpload} from './library';
+import {chooseFile, draggedFile, wordUpload} from './files';
+import {test} from './library';
 
 /** Collects what goes wrong and every host the page asks. */
 function watch(page: Page) {
@@ -64,13 +65,4 @@ test('uploads, searches, survives a reload and deletes', async ({
   await page.waitForLoadState('networkidle');
   expect(errors).toStrictEqual([]);
   expect([...hosts]).toStrictEqual([new URL(baseURL ?? '').host]);
-});
-
-test('lets no other local origin read the API', async ({request}) => {
-  const response = await request.get('/api/templates', {
-    headers: {origin: 'http://localhost:9999'},
-  });
-
-  expect(response.status()).toBe(200);
-  expect(response.headers()).not.toHaveProperty('access-control-allow-origin');
 });

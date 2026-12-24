@@ -4,15 +4,17 @@ import {act, fireEvent, screen} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
-  chooseFiles,
   createdTemplate,
-  hasFocus,
   listOf,
   noAnswer,
   refusal,
+  summary,
+} from './api-answers.test-helper';
+import {
+  chooseFiles,
+  hasFocus,
   renderGallery,
   resetPage,
-  summary,
   wordFile,
 } from './gallery.test-helper';
 

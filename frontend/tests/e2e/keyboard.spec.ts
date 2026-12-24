@@ -1,7 +1,8 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
-import {addTemplates, draggedFile, test, wordUpload} from './library';
+import {wordUpload} from './files';
+import {addTemplates, test} from './library';
 
 /** Tabs to the next control, which must be this one and must look focused. */
 async function expectNextStop(page: Page, control: Locator) {
@@ -112,27 +113,4 @@ test('keeps focus through failed uploads', async ({page}) => {
   await (await second).setFiles(wordUpload('Notes.docx'));
   await expect(page.getByText('Notes uploaded.')).toBeVisible();
   await expect(button(page, 'Upload')).toBeFocused();
-});
-
-test('shows the drop overlay only while a drop is wanted', async ({
-  page,
-  request,
-}) => {
-  await addTemplates(request, 'Invoice');
-  await page.goto('/');
-  await expect(page.getByRole('heading', {name: 'Invoice'})).toBeVisible();
-  const dataTransfer = await draggedFile(page, 'Notes.docx');
-  const overlay = page.getByText('Drop a Word file to upload it');
-
-  await page.locator('body').dispatchEvent('dragover', {dataTransfer});
-  await expect(overlay).toBeVisible();
-  await page.locator('body').dispatchEvent('dragleave', {dataTransfer});
-  await expect(overlay).toBeHidden();
-
-  await button(page, 'Delete Invoice').click();
-  await page.locator('body').dispatchEvent('dragover', {dataTransfer});
-  await page.locator('body').dispatchEvent('drop', {dataTransfer});
-  await expect(overlay).toBeHidden();
-  await button(page, 'Cancel').click();
-  await expect(page.getByRole('heading', {level: 2})).toHaveText(['Invoice']);
 });

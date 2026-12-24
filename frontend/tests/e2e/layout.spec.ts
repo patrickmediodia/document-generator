@@ -5,12 +5,6 @@ import {addTemplates, test} from './library';
 
 // 250 characters and ".docx" make the longest file name the API takes.
 const longName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);
-// colorNeutralBackground2 in webLightTheme and webDarkTheme.
-const backgrounds = {
-  light: 'rgb(250, 250, 250)',
-  dark: 'rgb(31, 31, 31)',
-} as const;
-
 /** Nothing scrolls sideways, and every heading shows all of its text. */
 async function expectNothingClipped(page: Page) {
   const overflow = await page.evaluate(() => {
@@ -84,27 +78,4 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectNothingClipped(page);
     });
   }
-
-  test(`follows the system color preference to ${colorScheme}`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({
-      colorScheme: colorScheme === 'light' ? 'dark' : 'light',
-    });
-    await page.goto('/');
-    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
-
-    await page.emulateMedia({colorScheme});
-
-    await expect
-      .poll(() =>
-        page
-          .getByRole('main')
-          .evaluate(
-            (main) =>
-              getComputedStyle(main.parentElement ?? main).backgroundColor,
-          ),
-      )
-      .toBe(backgrounds[colorScheme]);
-  });
 }

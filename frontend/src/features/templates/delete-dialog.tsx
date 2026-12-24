@@ -25,7 +25,7 @@ const useStyles = makeStyles({
 interface DeleteDialogProps {
   template: TemplateSummary;
   onCancel: () => void;
-  onDeleted: () => void;
+  onDeleted: (template: TemplateSummary) => void;
 }
 
 /** Asks before deleting, and stays open until the template is gone. */
@@ -35,7 +35,9 @@ export function DeleteDialog({
   onDeleted,
 }: DeleteDialogProps): ReactElement {
   const styles = useStyles();
-  const {isDeleting, failure, confirm} = useDelete(template.id, onDeleted);
+  const {isDeleting, failure, confirm} = useDelete(template.id, () =>
+    onDeleted(template),
+  );
 
   return (
     <Dialog

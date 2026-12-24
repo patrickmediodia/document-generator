@@ -3,14 +3,11 @@
 import {fireEvent, screen} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
+import {listOf, noAnswer, refusal, summary} from './api-answers.test-helper';
 import {
   chooseFiles,
-  listOf,
-  noAnswer,
-  refusal,
   renderGallery,
   resetPage,
-  summary,
   wordFile,
 } from './gallery.test-helper';
 

@@ -1,6 +1,7 @@
 import {expect} from '@playwright/test';
 
-import {chooseFile, test, wordUpload} from './library';
+import {chooseFile, wordUpload} from './files';
+import {test} from './library';
 
 test('announces loading, uploads, refusals, deletion and counts', async ({
   page,
