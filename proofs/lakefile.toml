@@ -1,0 +1,15 @@
+name = "proofs"
+defaultTargets = ["FieldCodes", "fieldcodes"]
+builtinLint = true
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+linter.missingDocs = true
+
+[[lean_lib]]
+name = "FieldCodes"
+
+[[lean_exe]]
+name = "fieldcodes"
+root = "Main"
