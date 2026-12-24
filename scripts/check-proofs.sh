@@ -12,7 +12,8 @@ if [ "$#" -gt 0 ]; then
 fi
 cd proofs
 lake build
-lake env leanchecker FieldCodes
+# On many threads it takes gigabytes of memory, and longer.
+LEAN_NUM_THREADS=1 lake env leanchecker FieldCodes
 export FIELD_MODEL="${PWD}/.lake/build/bin/fieldcodes"
 cd ../backend
 uv run --locked python -m pytest tests/test_field_model.py -rsP
