@@ -14,8 +14,8 @@ inductive Mark where
   | finish
   /-- One letter of an instruction. -/
   | char (letter : Char)
-  /-- A tab, a break, a paragraph end or blank ordinary text. -/
-  | space
+  /-- A tab, a break, a paragraph end or one blank of ordinary text. -/
+  | space (blank : Char)
   /-- Ordinary text or a symbol. -/
   | text
 
@@ -36,7 +36,7 @@ def step (codes : List (List Char)) : State → Mark → State
   | .reading [], mark =>
     match mark with
     | .begin => .reading [.blank]
-    | .space | .text => .reading []
+    | .space _ | .text => .reading []
     | _ => .refused
   | .reading (field :: outer), mark =>
     let replace : Option Field → State
@@ -52,8 +52,8 @@ def step (codes : List (List Char)) : State → Mark → State
     | .separate => if field.isHarmless codes then .reading (.result :: outer) else .refused
     | .finish => if field.isHarmless codes then .reading outer else .refused
     | .char letter => if field = .result then .refused else replace (field.read codes letter)
-    | .space =>
-      if field = .result then .reading (field :: outer) else replace (field.read codes ' ')
+    | .space blank =>
+      if field = .result then .reading (field :: outer) else replace (field.read codes blank)
     | .text => if field = .result then .reading (field :: outer) else .refused
 
 /-- Whether the document can end here: every field has ended. -/

@@ -27,9 +27,16 @@ def accepts (content : Content) : Bool := content.isAccepted listedCodes
 -- Ordinary text in a code.
 #guard !accepts (field (.both (text "PAGE ") (.plain [.text])))
 -- A blank splits a code in two.
-#guard !accepts (field (.both (text "PA") (.both (.plain [.space]) (text "GE"))))
+#guard !accepts (field (.both (text "PA") (.both (.plain [.space ' ']) (text "GE"))))
 -- The address is allowed, and the value of `\o` is not an address.
 #guard accepts (field (text " HYPERLINK \"https://a.invalid\" \\o \"file:x\""))
+-- A non-breaking space does not part a switch from its value.
+#guard !accepts (field (text " HYPERLINK \\o\u00a0\"file:x\""))
+-- Inside quotes it can stand.
+#guard accepts (field (text " HYPERLINK \"https://a.invalid\" \\o \"a\u00a0b\""))
+-- The same space written as ordinary text does not part them either.
+#guard !accepts (field (.both (text "HYPERLINK \\o ")
+  (.both (.plain [.space '\u00a0']) (text "\"file:x\""))))
 -- A shared folder.
 #guard !accepts (field (text " HYPERLINK \\\\server"))
 -- An address that stops inside its scheme.

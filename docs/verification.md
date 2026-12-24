@@ -21,7 +21,13 @@ A version is safe when every field in it:
 
 - ends, and has at most 19 others open around it
 - has a listed code or none, with no ordinary text in the code
+- gets no part of its code from a field inside it
 - links only to `http`, `https`, `mailto`, `tel` or a place in the document
+- parts a link's arguments, outside quotes, only with ordinary spaces, tabs and
+  line breaks
+
+Nor does the document have a separator or end with no field open, or
+instruction text outside a field's instruction.
 
 The statement is `accepted_iff_every_version_safe` in
 [`Proof.lean`](../proofs/FieldCodes/Proof.lean). The build fails if the proof is
@@ -56,7 +62,14 @@ describes Word fairly:
   the same states and switch letters. A mistake in that design passes both the
   proof and the comparison.
 - **Blanks.** The model and the app take any Unicode space, such as a
-  non-breaking one, to part two words. Whether Word does is not known.
+  non-breaking one, to part two words. Whether Word does is not known. Outside
+  quotes in a link's arguments, both refuse every space but an ordinary one, a
+  tab or a line break, in instruction text or ordinary text.
+- **What parts two changes.** The model has no equations or content controls.
+  The comparison writes them as ordinary text between two changes, so it covers
+  only things that keep changes apart. An empty equation, or one holding only
+  empty inserted text, lets the changes around it join in the app. Which of
+  these Word shows as parting two changes is not known.
 - **Each change is decided on its own.** The comparison test decides which
   elements are one change: neighbors of one kind, author and date.
 - **Turning XML into the model's form is not proved.** The test does it while it

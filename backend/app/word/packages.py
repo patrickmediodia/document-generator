@@ -12,18 +12,17 @@ import zlib
 
 from lxml import etree
 
-from app import api_models
 from app import errors
+from app.word import markup
 from app.word import media_types
-from app.word.rules import refusals
+from app.word import refusals
 from app.word.rules import relationships
 from app.word.rules import workbooks
 from app.word.rules import xml_parts
 
 _RELS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
-_OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+_OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
 _TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
-_DOCUMENT = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MAX_ENTRIES = 2_000
 MAX_EXPANDED_BYTES = 100 * 1024 * 1024
 MAX_XML_BYTES = 20 * 1024 * 1024
@@ -36,45 +35,6 @@ _CHUNK_BYTES = 64 * 1024
 # The relationship types that hold fields, in the order they are read.
 _FIELD_PARTS = tuple(
     _OFFICE + name for name in ("header", "footer", "footnotes", "endnotes")
-)
-
-
-# Each refusal is a code and what the client should do.
-_NOT_WORD = (
-    api_models.ErrorCode.NOT_WORD_DOCUMENT,
-    (
-        "This is not a Word document that can be used. Save it in Word as a "
-        ".docx or .dotx file, without a password and not as Strict Open XML, "
-        "then upload it."
-    ),
-)
-_DAMAGED = (
-    api_models.ErrorCode.DAMAGED_FILE,
-    (
-        "The file is damaged. Open it in Word, save it again as a new file, "
-        "then upload that file."
-    ),
-)
-TOO_LARGE = (
-    api_models.ErrorCode.CONTENTS_TOO_LARGE,
-    (
-        "The document holds too much. Make it smaller, for example by "
-        "removing pages or pictures, then upload it again."
-    ),
-)
-_NOT_A_CHART_WORKBOOK = (
-    api_models.ErrorCode.UNSAFE_CONTENT,
-    (
-        "The document holds an embedded file that is not an ordinary chart "
-        "workbook. Remove it in Word, then upload the document again."
-    ),
-)
-_TYPE_DECLARED = (
-    api_models.ErrorCode.UNSAFE_CONTENT,
-    (
-        "The document declares a document type, which is not allowed. Save it "
-        "in Word as a new file, then upload that file."
-    ),
 )
 
 
@@ -120,14 +80,14 @@ def _parse(data: bytes) -> etree._Element:
         root = etree.fromstring(data, parser)
     except etree.XMLSyntaxError as error:
         if error.code == etree.ErrorTypes.ERR_NO_MEMORY:
-            raise errors.RefusedError(*TOO_LARGE) from error
+            raise errors.RefusedError(*refusals.TOO_LARGE) from error
         if _declares_type(data):
-            raise errors.RefusedError(*_TYPE_DECLARED) from error
+            raise errors.RefusedError(*refusals.TYPE_DECLARED) from error
         if error.code == etree.ErrorTypes.ERR_RESOURCE_LIMIT:
-            raise errors.RefusedError(*TOO_LARGE) from error
-        raise errors.RefusedError(*_DAMAGED) from error
+            raise errors.RefusedError(*refusals.TOO_LARGE) from error
+        raise errors.RefusedError(*refusals.DAMAGED) from error
     if root.getroottree().docinfo.doctype:
-        raise errors.RefusedError(*_TYPE_DECLARED)
+        raise errors.RefusedError(*refusals.TYPE_DECLARED)
     return root
 
 
@@ -181,7 +141,7 @@ def _workbook_targets(
         if not node.get("Type", "").lower().endswith("/package"):
             continue
         if source_type not in _CHART_TYPES:
-            raise errors.RefusedError(*_NOT_A_CHART_WORKBOOK)
+            raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK)
         yield node.get("Target", "")
 
 
@@ -201,15 +161,15 @@ class _Package:
             len(entries) > MAX_ENTRIES
             or sum(entry.file_size for entry in entries) > MAX_EXPANDED_BYTES
         ):
-            raise errors.RefusedError(*TOO_LARGE)
+            raise errors.RefusedError(*refusals.TOO_LARGE)
         self._entries = {entry.filename.lower(): entry for entry in entries}
         if len(self._entries) != len(entries):
-            raise errors.RefusedError(*_DAMAGED)
+            raise errors.RefusedError(*refusals.DAMAGED)
         if any(entry.flag_bits & 1 for entry in entries):
-            raise errors.RefusedError(*_NOT_WORD)
+            raise errors.RefusedError(*refusals.NOT_WORD)
         methods = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
         if any(entry.compress_type not in methods for entry in entries):
-            raise errors.RefusedError(*_DAMAGED)
+            raise errors.RefusedError(*refusals.DAMAGED)
 
     def _chunks(self, name: str) -> Iterator[bytes]:
         """Yields an entry's content, verifying its size and checksum.
@@ -227,7 +187,7 @@ class _Package:
                 size += len(chunk)
                 yield chunk
         if size != entry.file_size:
-            raise errors.RefusedError(*_DAMAGED)
+            raise errors.RefusedError(*refusals.DAMAGED)
 
     def _read(self, name: str) -> bytes:
         """Reads a whole entry.
@@ -239,7 +199,7 @@ class _Package:
             errors.RefusedError: The entry is missing or damaged.
         """
         if name not in self._entries:
-            raise errors.RefusedError(*_DAMAGED)
+            raise errors.RefusedError(*refusals.DAMAGED)
         return b"".join(self._chunks(name))
 
     def verify(self) -> None:
@@ -261,9 +221,9 @@ class _Package:
             errors.RefusedError: The list is missing or cannot be accepted.
         """
         if "[content_types].xml" not in self._entries:
-            raise errors.RefusedError(*_NOT_WORD)
+            raise errors.RefusedError(*refusals.NOT_WORD)
         if self._entries["[content_types].xml"].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*TOO_LARGE)
+            raise errors.RefusedError(*refusals.TOO_LARGE)
         root = self._xml("[content_types].xml")
         defaults = {
             node.get("Extension", "").lower(): node.get(
@@ -296,7 +256,7 @@ class _Package:
         if name not in self._entries:
             return []
         if self._entries[name].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*TOO_LARGE)
+            raise errors.RefusedError(*refusals.TOO_LARGE)
         return [
             (node.get("Type", ""), node.get("Target", ""))
             for node in self._xml(name).iter(f"{_RELS}Relationship")
@@ -316,7 +276,7 @@ class _Package:
             if name in field_parts or _is_xml(name, types[name])
         )
         if total > MAX_XML_BYTES:
-            raise errors.RefusedError(*TOO_LARGE)
+            raise errors.RefusedError(*refusals.TOO_LARGE)
 
     def _check_types(self, types: Mapping[str, str]) -> None:
         """Refuses macros and embedded objects by part name and type.
@@ -344,7 +304,7 @@ class _Package:
         if name.endswith((".xlsm", ".xlsb", ".xltm")):
             raise errors.RefusedError(*refusals.MACROS)
         if not name.endswith(".xlsx") or name not in self._entries:
-            raise errors.RefusedError(*_NOT_A_CHART_WORKBOOK)
+            raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK)
         if name in self._workbooks:
             return
         self._workbooks.add(name)
@@ -352,7 +312,7 @@ class _Package:
             with zipfile.ZipFile(io.BytesIO(self._read(name))) as archive:
                 _Package(archive).check_as_workbook()
         except (zipfile.BadZipFile, ValueError) as error:
-            raise errors.RefusedError(*_NOT_A_CHART_WORKBOOK) from error
+            raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK) from error
 
     def check_as_workbook(self) -> None:
         """Checks the package as a chart's workbook.
@@ -363,7 +323,7 @@ class _Package:
         """
         size = sum(entry.file_size for entry in self._archive.infolist())
         if size > MAX_WORKBOOK_BYTES:
-            raise errors.RefusedError(*TOO_LARGE)
+            raise errors.RefusedError(*refusals.TOO_LARGE)
         workbooks.check_names(self._entries)
         if "[content_types].xml" in self._entries:
             self._check_types(self._content_types())
@@ -433,7 +393,7 @@ class _Package:
             targets = (target for kind, target in declared if kind == wanted)
             for name in _part_names(main, targets):
                 if name not in self._entries:
-                    raise errors.RefusedError(*_DAMAGED)
+                    raise errors.RefusedError(*refusals.DAMAGED)
                 linked.setdefault(name, order)
         linked.pop(main, None)
         ordered = sorted(linked, key=lambda n: (linked[n], len(n), n))
@@ -457,14 +417,14 @@ class _Package:
         )
         main = next(_part_names("", documents), None)
         if main is None:
-            raise errors.RefusedError(*_NOT_WORD)
+            raise errors.RefusedError(*refusals.NOT_WORD)
         if main not in self._entries:
-            raise errors.RefusedError(*_DAMAGED)
+            raise errors.RefusedError(*refusals.DAMAGED)
         if types[main] not in media_types.MAIN_PARTS:
-            raise errors.RefusedError(*_NOT_WORD)
+            raise errors.RefusedError(*refusals.NOT_WORD)
         found = self._check_parts(types, self._field_part_names(main))
-        if found[0].tag != f"{_DOCUMENT}document":
-            raise errors.RefusedError(*_NOT_WORD)
+        if found[0].tag != f"{markup.WORD}document":
+            raise errors.RefusedError(*refusals.NOT_WORD)
         return found
 
 
@@ -483,7 +443,7 @@ def open_package(data: bytes) -> list[etree._Element]:
     """
     # Older Word files and password-protected files are not zip files.
     if not data.startswith(b"PK\x03\x04"):
-        raise errors.RefusedError(*_NOT_WORD)
+        raise errors.RefusedError(*refusals.NOT_WORD)
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             package = _Package(archive)
@@ -497,11 +457,11 @@ def open_package(data: bytes) -> list[etree._Element]:
         NotImplementedError,
         ValueError,
     ) as error:
-        raise errors.RefusedError(*_DAMAGED) from error
+        raise errors.RefusedError(*refusals.DAMAGED) from error
     except OSError as error:
         if error.errno == errno.ENOMEM:
-            raise errors.RefusedError(*TOO_LARGE) from error
+            raise errors.RefusedError(*refusals.TOO_LARGE) from error
         # The process's own limit says nothing about the file.
         if error.errno in (errno.EMFILE, errno.ENFILE):
             raise
-        raise errors.RefusedError(*_DAMAGED) from error
+        raise errors.RefusedError(*refusals.DAMAGED) from error

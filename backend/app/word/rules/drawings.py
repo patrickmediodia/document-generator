@@ -6,7 +6,8 @@ import re
 from lxml import etree
 
 from app import errors
-from app.word.rules import refusals
+from app.word import markup
+from app.word import refusals
 
 _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
 _ADDRESS_ATTRIBUTES = ("href", "src", "althref")
@@ -65,9 +66,7 @@ def _check_svg(root: etree._Element) -> None:
 
 
 def _check_vml(nodes: Iterator[etree._Element]) -> None:
-    relationship = (
-        "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
-    )
+    relationship = f"{{{markup.OFFICE_RELATIONSHIPS}}}"
     for node in nodes:
         for key, value in node.items():
             # A relationship ID is judged with its relationship.
@@ -96,7 +95,7 @@ def check(name: str, root: etree._Element) -> None:
         _check_vml(
             root.iter(
                 "{urn:schemas-microsoft-com:vml}*",
-                "{urn:schemas-microsoft-com:office:office}*",
+                f"{markup.OFFICE_VML}*",
                 "{urn:schemas-microsoft-com:office:word}*",
             )
         )

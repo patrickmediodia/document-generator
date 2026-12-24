@@ -3,22 +3,21 @@
 from lxml import etree
 
 from app import errors
+from app.word import markup
+from app.word import refusals
 from app.word.rules import drawings
 from app.word.rules import instructions
-from app.word.rules import refusals
-
-_WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
 def _check_mail_merge(root: etree._Element) -> None:
     sources = (
-        f"{_WORD}query",
-        f"{_WORD}connectString",
-        f"{_WORD}dataSource",
-        f"{_WORD}headerSource",
-        f"{_WORD}odso",
+        f"{markup.WORD}query",
+        f"{markup.WORD}connectString",
+        f"{markup.WORD}dataSource",
+        f"{markup.WORD}headerSource",
+        f"{markup.WORD}odso",
     )
-    for merge in root.iter(f"{_WORD}mailMerge"):
+    for merge in root.iter(f"{markup.WORD}mailMerge"):
         if next(merge.iter(*sources), None) is not None:
             raise errors.RefusedError(*refusals.MAIL_MERGE)
 
@@ -33,7 +32,7 @@ def check(name: str, root: etree._Element) -> None:
     Raises:
         errors.RefusedError: The part holds content that is not allowed.
     """
-    ole = "{urn:schemas-microsoft-com:office:office}OLEObject"
+    ole = f"{markup.OFFICE_VML}OLEObject"
     if next(root.iter(ole), None) is not None:
         raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
     # It holds web page code, which Word runs to play the video.

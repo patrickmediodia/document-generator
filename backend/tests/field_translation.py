@@ -36,6 +36,8 @@ def _word(node: docs.Node) -> str:
             return f"{to_model(node.content)} nothing either"
         case docs.Replacement():
             return to_model((node.first, node.second))
+        case docs.Parted():
+            return to_model((node.first, node.between, node.second))
         case docs.Branches():
             other = to_model(node.fallback or ())
             return f"{to_model(node.choice)} {other} either"
@@ -46,6 +48,10 @@ def _word(node: docs.Node) -> str:
             return _numbers(node.value)
         case docs.Mark(kind="break"):
             return "space"
+        case docs.Mark(kind="object"):
+            return "text"
+        case docs.Mark(kind="space", value=value) if value:
+            return f"~{_numbers(value)}"
         case docs.Mark():
             return node.kind
 
@@ -57,7 +63,7 @@ def has_choice(nodes: Sequence[docs.Node]) -> bool:
         True if it does.
     """
     for node in nodes:
-        if isinstance(node, docs.Replacement) and has_choice(
+        if isinstance(node, docs.Replacement | docs.Parted) and has_choice(
             (node.first, node.second)
         ):
             return True
@@ -99,6 +105,34 @@ class _Paragraph:
         return f"<w:p>{properties}{self.content}</w:p>"
 
 
+def _equation(content: str) -> str:
+    namespace = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+    return f'<m:oMath xmlns:m="{namespace}">{content}</m:oMath>'
+
+
+# Things that a reader can see, none of them a field's mark.
+_OBJECTS = (
+    _equation('<m:r><w:sym w:char="F061"/></m:r>'),
+    _equation("<m:r><w:noBreakHyphen/></m:r>"),
+    _equation("<m:r><w:drawing/></m:r>"),
+    _equation('<m:r><w:footnoteReference w:id="1"/></m:r>'),
+    _equation("<m:rad><m:deg/><m:e/></m:rad>"),
+    _equation("<m:d><m:e/></m:d>"),
+    _equation(
+        '<m:rad><m:radPr><m:ctrlPr><w:ins w:id="9" w:author="other"/>'
+        "</m:ctrlPr></m:radPr></m:rad>"
+    ),
+    "<w:sdt><w:sdtContent/></w:sdt>",
+    "<w:sdt><w:sdtContent><w:r><w:rPr/></w:r></w:sdtContent></w:sdt>",
+    (
+        "<w:sdt><w:sdtContent><w:r><w:lastRenderedPageBreak/></w:r>"
+        "</w:sdtContent></w:sdt>"
+    ),
+    "<w:r><w:drawing/></w:r>",
+    "<w:r><w:t>a</w:t></w:r>",
+)
+
+
 def _run(node: docs.Mark, removed: bool) -> str:
     if node.kind in ("begin", "separate", "finish"):
         kind = "end" if node.kind == "finish" else node.kind
@@ -107,7 +141,11 @@ def _run(node: docs.Mark, removed: bool) -> str:
         tag = "delInstrText" if removed and node.form % 2 else "instrText"
         inside = f"<w:{tag}>{saxutils.escape(node.value)}</w:{tag}>"
         return f"<w:r>{inside}</w:r>"
+    if node.kind == "object":
+        return _OBJECTS[node.form % len(_OBJECTS)]
     tag = "delText" if removed else "t"
+    if node.kind == "space" and node.value:
+        return f"<w:r><w:{tag}>{node.value}</w:{tag}></w:r>"
     if node.kind == "space":
         forms = ["<w:tab/>", "<w:br/>", "<w:cr/>", f"<w:{tag}> </w:{tag}>"]
     else:
@@ -150,6 +188,11 @@ class _Writer:
                     other = dataclasses.replace(key, tag=node.second.tag)
                     self._change(node.first, key, around, written)
                     self._change(node.second, other, around, written)
+                case docs.Parted():
+                    key = self._key(node.first)
+                    self._change(node.first, key, around, written)
+                    written[-1].content += _run(node.between, removed=False)
+                    self._change(node.second, key, around, written)
                 case docs.Mark():
                     removed = any(
                         key.tag in ("del", "moveFrom") for key in around

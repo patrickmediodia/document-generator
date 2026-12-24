@@ -7,6 +7,7 @@ import fastapi
 
 from app import api_models
 from app import dependencies
+from app import local_source
 from app.word import media_types
 
 
@@ -20,7 +21,7 @@ _INVALID = _error("The request is invalid.")
 
 router = fastapi.APIRouter(
     prefix="/api/templates",
-    dependencies=[fastapi.Depends(dependencies.require_local_source)],
+    dependencies=[fastapi.Depends(local_source.require_local_source)],
     responses={
         403: _error("The request came from another website or host."),
         503: _error("The template store is unavailable."),

@@ -9,8 +9,8 @@ way it came there, and refuses the story if any of them is not allowed.
 from collections.abc import Callable, Iterable
 
 from app import errors
+from app.word import refusals
 from app.word.rules import field_codes
-from app.word.rules import refusals
 
 # More states at once than this are refused.
 MAX_STATES = 64
@@ -25,50 +25,40 @@ def _is_in_code(states: set[_State]) -> bool:
     return any(state and state[-1] != field_codes.RESULT for state in states)
 
 
-def _require(holds: bool) -> None:
-    """Refuses a field that Word would not have written this way.
-
-    Raises:
-        errors.RefusedError: The condition does not hold.
-    """
-    if not holds:
-        raise errors.RefusedError(*refusals.FIELD)
-
-
 def _begin(state: _State) -> _State:
-    _require(len(state) < MAX_OPEN_FIELDS)
+    refusals.require_field(len(state) < MAX_OPEN_FIELDS)
     if state:
         state = (*state[:-1], field_codes.nest(state[-1]))
     return (*state, field_codes.Field())
 
 
 def _separate(state: _State) -> _State:
-    _require(bool(state))
+    refusals.require_field(bool(state))
     field_codes.end_instruction(state[-1])
     return (*state[:-1], field_codes.RESULT)
 
 
 def _end(state: _State) -> _State:
-    _require(bool(state))
+    refusals.require_field(bool(state))
     field_codes.end_instruction(state[-1])
     return state[:-1]
 
 
 def _code(state: _State, text: str) -> _State:
     # Instruction text stands only in a field, before its result.
-    _require(bool(state) and state[-1] != field_codes.RESULT)
+    refusals.require_field(bool(state) and state[-1] != field_codes.RESULT)
     return (*state[:-1], field_codes.read(state[-1], text))
 
 
-def _space(state: _State) -> _State:
+def _space(state: _State, blank: str) -> _State:
     if not state or state[-1] == field_codes.RESULT:
         return state
-    return (*state[:-1], field_codes.read(state[-1], " "))
+    return (*state[:-1], field_codes.read(state[-1], blank))
 
 
 def _text(state: _State) -> _State:
     # Ordinary text could become part of the code of the field around it.
-    _require(not state or state[-1] == field_codes.RESULT)
+    refusals.require_field(not state or state[-1] == field_codes.RESULT)
     return state
 
 
@@ -174,9 +164,9 @@ class Reading:
         """Reads instruction text."""
         self._step(lambda state: _code(state, text))
 
-    def space(self) -> None:
-        """Reads what parts two words: a space, tab or break."""
-        self._step(_space)
+    def space(self, blank: str) -> None:
+        """Reads what parts two words: spaces, a tab or a break."""
+        self._step(lambda state: _space(state, blank))
 
     def text(self) -> None:
         """Reads ordinary text or a symbol."""
@@ -189,4 +179,4 @@ class Reading:
             errors.RefusedError: A field can be left open.
         """
         self.enter(())
-        _require(self._states == {()})
+        refusals.require_field(self._states == {()})

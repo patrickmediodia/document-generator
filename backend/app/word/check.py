@@ -15,6 +15,7 @@ from app import errors
 from app.word import fields
 from app.word import limits
 from app.word import packages
+from app.word import refusals
 from app.word import results
 from app.word import sample
 
@@ -37,7 +38,7 @@ def examine(content: bytes) -> results.Result:
     except errors.RefusedError as refused:
         return results.refused(refused.code, refused.message)
     except MemoryError:
-        return results.refused(*packages.TOO_LARGE)
+        return results.refused(*refusals.TOO_LARGE)
     return results.Accepted(fields=scan.fields, notices=scan.notices)
 
 
@@ -57,7 +58,7 @@ def main(
     if not isinstance(examine(sample.build()), results.Accepted):
         sys.exit(SETUP_FAILED_EXIT)
     # Made while there is memory to make it with.
-    too_large = results.refused(*packages.TOO_LARGE).model_dump_json()
+    too_large = results.refused(*refusals.TOO_LARGE).model_dump_json()
     try:
         limits.restrict()
     except OSError, ValueError:

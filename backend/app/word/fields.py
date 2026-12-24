@@ -15,16 +15,15 @@ from lxml import etree
 
 from app import api_models
 from app import errors
+from app.word import markup
 
-_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _W14 = "{http://schemas.microsoft.com/office/word/2010/wordml}"
 _W15 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
-_MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
-_P = f"{_W}p"
-_SDT = f"{_W}sdt"
-_T = f"{_W}t"
-_CHOICE = f"{_MC}Choice"
-_FALLBACK = f"{_MC}Fallback"
+_P = f"{markup.WORD}p"
+_SDT = f"{markup.WORD}sdt"
+_T = f"{markup.WORD}t"
+_CHOICE = f"{markup.COMPATIBILITY}Choice"
+_FALLBACK = f"{markup.COMPATIBILITY}Fallback"
 
 
 class _Fixed(enum.IntEnum):
@@ -50,10 +49,19 @@ MAX_FIELDS = 500
 MAX_NOTICES = 50
 _QUOTE_LENGTH = 60
 # Text that a marker's name cannot contain.
-_BREAKS = {f"{_W}tab": "\t", f"{_W}br": "\n", f"{_W}cr": "\n"}
+_BREAKS = {
+    f"{markup.WORD}tab": "\t",
+    f"{markup.WORD}br": "\n",
+    f"{markup.WORD}cr": "\n",
+}
 # Characters that Word saves as elements and a name can contain.
-_CHARACTERS = {f"{_W}noBreakHyphen": "-"}
-_PROPERTIES = (f"{_W}pPr", f"{_W}rPr", f"{_W}sdtPr", f"{_W}sdtEndPr")
+_CHARACTERS = {f"{markup.WORD}noBreakHyphen": "-"}
+_PROPERTIES = (
+    f"{markup.WORD}pPr",
+    f"{markup.WORD}rPr",
+    f"{markup.WORD}sdtPr",
+    f"{markup.WORD}sdtEndPr",
+)
 _NOTICES = {
     api_models.NoticeCode.MALFORMED_MARKER: (
         "Text that looks like a field was left as it is: {0}. Write it as "
@@ -70,26 +78,31 @@ _NOTICES = {
 }
 # Controls that only wrap other content.
 _CONTAINERS = (
-    f"{_W}docPartObj",
-    f"{_W}docPartList",
-    f"{_W}citation",
-    f"{_W}bibliography",
-    f"{_W}equation",
+    f"{markup.WORD}docPartObj",
+    f"{markup.WORD}docPartList",
+    f"{markup.WORD}citation",
+    f"{markup.WORD}bibliography",
+    f"{markup.WORD}equation",
     f"{_W15}repeatingSectionItem",
 )
-_UNSUPPORTED = (f"{_W}picture", f"{_W15}repeatingSection")
+_UNSUPPORTED = (f"{markup.WORD}picture", f"{_W15}repeatingSection")
 _LOCKS = ("contentLocked", "sdtContentLocked")
 # Content that a plain text value cannot replace.
-_OBJECTS = (f"{_W}tbl", f"{_W}drawing", f"{_W}pict", f"{_W}object")
-_REMOVED = (f"{_W}del", f"{_W}moveFrom")
+_OBJECTS = (
+    f"{markup.WORD}tbl",
+    f"{markup.WORD}drawing",
+    f"{markup.WORD}pict",
+    f"{markup.WORD}object",
+)
+_REMOVED = (f"{markup.WORD}del", f"{markup.WORD}moveFrom")
 # Elements whose content is not part of the document's text.
 _IGNORED = frozenset(_REMOVED + _PROPERTIES)
 MAX_NAME_LENGTH = 100
 _CONTROL_TYPES = {
-    f"{_W}text": Kind.TEXT,
-    f"{_W}date": Kind.DATE,
-    f"{_W}dropDownList": Kind.CHOICE,
-    f"{_W}comboBox": Kind.CHOICE,
+    f"{markup.WORD}text": Kind.TEXT,
+    f"{markup.WORD}date": Kind.DATE,
+    f"{markup.WORD}dropDownList": Kind.CHOICE,
+    f"{markup.WORD}comboBox": Kind.CHOICE,
     f"{_W14}checkbox": Kind.CHECKBOX,
 }
 
@@ -162,11 +175,11 @@ def _valid_name(name: str) -> str:
 
 
 def _value(node: etree._Element, name: str = "val") -> str:
-    return node.get(f"{_W}{name}", "")
+    return node.get(f"{markup.WORD}{name}", "")
 
 
 def _text(node: etree._Element) -> str:
-    return "".join(run.text or "" for run in node.iter(f"{_W}t"))
+    return "".join(run.text or "" for run in node.iter(f"{markup.WORD}t"))
 
 
 def _options(
@@ -178,7 +191,7 @@ def _options(
         The label and value of each item.
     """
     options: list[tuple[str, str]] = []
-    for item in choice.iter(f"{_W}listItem"):
+    for item in choice.iter(f"{markup.WORD}listItem"):
         value = _value(item, "value")
         label = _value(item, "displayText") or value
         if value and label != prompt:
@@ -198,14 +211,16 @@ def _deleted(content: etree._Element) -> bool:
         return False
     removed = False
     walker = etree.iterwalk(
-        content, events=("start",), tag=(*_REMOVED, f"{_W}r")
+        content, events=("start",), tag=(*_REMOVED, f"{markup.WORD}r")
     )
     for _, node in walker:
         if node.tag not in _REMOVED:
             return False
         # Skipping what it holds counts each removed run once.
         walker.skip_subtree()
-        removed = removed or next(node.iter(f"{_W}r"), None) is not None
+        removed = (
+            removed or next(node.iter(f"{markup.WORD}r"), None) is not None
+        )
     return removed
 
 
@@ -224,8 +239,8 @@ def _names(values: dict[str, str]) -> tuple[str, str]:
     Returns:
         The name the control matches by, and its title.
     """
-    title = _valid_name(values.get(f"{_W}alias", ""))
-    tag = _valid_name(values.get(f"{_W}tag", ""))
+    title = _valid_name(values.get(f"{markup.WORD}alias", ""))
+    tag = _valid_name(values.get(f"{markup.WORD}tag", ""))
     # A tag of only underscores has nothing to match by.
     return tag if _key(tag) else title, title
 
@@ -237,8 +252,8 @@ def _holds_fields(content: etree._Element) -> bool:
         True if it does.
     """
     text: list[str] = []
-    for node in content.iter(f"{_W}sdt", f"{_W}t"):
-        if node.tag == f"{_W}sdt":
+    for node in content.iter(f"{markup.WORD}sdt", f"{markup.WORD}t"):
+        if node.tag == f"{markup.WORD}sdt":
             return True
         text.append(node.text or "")
     joined = "".join(text)
@@ -251,7 +266,7 @@ def _plain(content: etree._Element) -> bool:
     Returns:
         True if it is.
     """
-    paragraphs = content.iter(f"{_W}p")
+    paragraphs = content.iter(f"{markup.WORD}p")
     next(paragraphs, None)
     return (
         next(paragraphs, None) is None
@@ -280,11 +295,11 @@ def _control_place(
     date_format = None
     options: tuple[tuple[str, str], ...] = ()
     if kind_node is not None and kind is Kind.DATE:
-        format_node = kind_node.find(f"{_W}dateFormat")
+        format_node = kind_node.find(f"{markup.WORD}dateFormat")
         if format_node is not None:
             date_format = _value(format_node) or None
     elif kind_node is not None and kind is Kind.CHOICE:
-        showing = properties.find(f"{_W}showingPlcHdr") is not None
+        showing = properties.find(f"{markup.WORD}showingPlcHdr") is not None
         options = _options(kind_node, _text(content) if showing else None)
     return Place(
         key=f"name:{_key(name)}" if _key(name) else "",
@@ -295,7 +310,7 @@ def _control_place(
         date_format=date_format,
         options=options,
         allows_other=(
-            kind_node is not None and kind_node.tag == f"{_W}comboBox"
+            kind_node is not None and kind_node.tag == f"{markup.WORD}comboBox"
         ),
     )
 
@@ -412,18 +427,19 @@ class _Walker:
     def _control(
         self, node: etree._Element, runs: list[_Run], fixed: _Fixed
     ) -> Iterator[Place | Skipped]:
-        properties = node.find(f"{_W}sdtPr")
-        content = node.find(f"{_W}sdtContent")
+        properties = node.find(f"{markup.WORD}sdtPr")
+        content = node.find(f"{markup.WORD}sdtContent")
         if content is None or _deleted(content):
             return
         values: dict[str, str] = {}
         if properties is not None:
             values = {str(child.tag): _value(child) for child in properties}
-        if f"{_W}group" in values:
+        if f"{markup.WORD}group" in values:
             yield from self.walk(content, runs, max(fixed, _Fixed.TEXT))
             return
         locked = (
-            fixed is _Fixed.EVERYTHING or values.get(f"{_W}lock", "") in _LOCKS
+            fixed is _Fixed.EVERYTHING
+            or values.get(f"{markup.WORD}lock", "") in _LOCKS
         )
         if any(tag in values for tag in _CONTAINERS):
             inner = _Fixed.EVERYTHING if locked else fixed

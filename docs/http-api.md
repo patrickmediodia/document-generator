@@ -31,6 +31,7 @@ guide, with absolute imports.
 | `main.py` | `create_app`, which registers the handlers and routers |
 | `routers/` | One module-level `APIRouter` for each group of operations |
 | `dependencies.py` | What operations receive, as `Annotated` aliases |
+| `local_source.py` | Refusing requests from other hosts and websites |
 | `uploads.py` | Reading an upload's body within its limits |
 | `upload_queue.py` | Giving each upload its place and turn |
 | `checking.py` | Running each document check in its own process |
