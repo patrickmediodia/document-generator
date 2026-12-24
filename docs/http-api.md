@@ -20,6 +20,25 @@ with the specification, check registered operations, and exercise actual
 HTTP responses and consumer behavior, including relevant failure cases. Run
 both the static generation check and the required test suites before handoff.
 
+## Compatible changes
+
+These changes keep existing clients working.
+
+- A new operation.
+- A new optional request parameter or property.
+- A new response property.
+- A new error code or notice code on an existing status.
+
+Removing or renaming anything, changing a type or a status code, making an
+optional input required or a response property optional, and narrowing what a
+request may hold are breaking changes. So is a new field type, because clients
+must know how to ask for its value.
+
+Clients must cope with error codes and notice codes they do not know. Show the
+response's `message`, and decide by the status code when the code is unknown.
+
+## Generated models
+
 The generated Python model file has narrow exceptions for class docstrings
 and direct symbol imports. Model docstrings affect the published schema, so
 model descriptions come from OpenAPI. The generator emits direct symbol
