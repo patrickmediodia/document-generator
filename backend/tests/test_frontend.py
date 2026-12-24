@@ -69,7 +69,7 @@ def test_unknown_paths_are_not_found(
 
 
 def test_missing_folder_stops_startup(tmp_path: pathlib.Path) -> None:
-    """Checks that the application is not built and names the folder."""
+    """Checks that creating the application fails and names the folder."""
     with pytest.raises(RuntimeError, match="'.*not-built' does not exist"):
         main.create_app(tmp_path / "not-built")
 
