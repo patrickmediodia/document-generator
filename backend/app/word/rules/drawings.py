@@ -16,12 +16,26 @@ def _local_name(name: str) -> str:
     return name.rpartition("}")[2].lower()
 
 
+def _url_leads_outside(after: str) -> bool:
+    """Judges the text that follows "url(" in a stylesheet.
+
+    Returns:
+        True if an address starts there that is not a place in the picture.
+    """
+    address = after.lstrip()
+    if address.startswith(("'", '"')):
+        address = address[1:].lstrip()
+    # A quote or bracket here means that the address is empty.
+    return address[:1] not in ("", "#", "'", '"', ")")
+
+
 def _check_css(text: str) -> None:
+    after_each_url = re.split(r"url\(", text, flags=re.IGNORECASE)[1:]
     # A backslash can spell out "url" or "@import" in another way.
     if (
         "\\" in text
         or "@import" in text.lower()
-        or re.search(r"url\(\s*['\"]?\s*(?!#)[^\s'\")]", text, re.IGNORECASE)
+        or any(_url_leads_outside(after) for after in after_each_url)
     ):
         raise errors.RefusedError(*refusals.DRAWING)
 
