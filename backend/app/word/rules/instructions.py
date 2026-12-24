@@ -144,7 +144,8 @@ def _marked(node: etree._Element) -> tuple[_Change, ...]:
         The change, or nothing.
     """
     path = _MARKS.get(str(node.tag))
-    if path is None:
+    # A large document can be mostly empty paragraphs.
+    if path is None or not len(node):
         return ()
     return tuple(
         _change(mark)
@@ -262,9 +263,10 @@ def _element(
         tag.startswith(_MATH) and not tag.endswith("Pr")
     )
     # A text box starts afresh, whatever drawing elements hold it.
-    inside = around._replace(
-        written=written and (around.written or tag == _TEXT_BOX)
-    )
+    written = written and (around.written or tag == _TEXT_BOX)
+    inside = around
+    if written != around.written:
+        inside = around._replace(written=written)
     if tag == _ALTERNATE:
         _alternatives(node, inside, reading)
     elif tag in _STORIES:

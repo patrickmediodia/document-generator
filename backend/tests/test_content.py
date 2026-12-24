@@ -260,6 +260,8 @@ def test_accepts_the_listed_field_codes(name: str) -> None:
         " AUTOOPEN ",
         " INCLUDETEXT a ",
         " BookmarkName ",
+        "PRINT",
+        " \u017fet a ",
         " PAGE9 ",
     ],
 )
@@ -705,6 +707,16 @@ _HIDDEN = {
         _mark("begin"), _code("PRINT")
     )
     + _paragraph(_code("DATE"), _mark("end")),
+    "blank text that keeps two words apart": _field(
+        _code("PRINT"), _run(" "), _code("DATE")
+    ),
+    "an instruction outside a field": _paragraph(_PAGE),
+    "a field in properties": _paragraph(
+        '<w:pPr><w:fldSimple w:instr=" PAGE "/></w:pPr>'
+    ),
+    "an element inside an instruction": _field(
+        "<w:r><w:instrText> PAGE <w:t/></w:instrText></w:r>"
+    ),
     "a symbol in a code": _field(
         _code("PA"), '<w:r><w:sym w:char="0047"/></w:r>', _code("GE")
     ),
@@ -857,6 +869,23 @@ def test_limits_the_readings_that_tracked_changes_leave() -> None:
         documents.docx(_paragraph(_mark("begin"), _PAGE, *halves)),
         "too many tracked changes",
     )
+
+
+@pytest.mark.parametrize("depth", [20, 21])
+def test_limits_how_deep_fields_nest(depth: int) -> None:
+    """Checks the depth that Word allows."""
+    inside = _mark("begin") + _code(" IF ")
+    data = documents.docx(_paragraph(inside * depth + _mark("end") * depth))
+
+    if depth > 20:
+        _refuses(data, "field")
+    else:
+        _accepts(data)
+
+
+def test_refuses_a_relative_address_that_starts_like_a_scheme() -> None:
+    """Checks a quoted address that ends before any colon."""
+    _refuses(documents.docx(_simple(' HYPERLINK "http" ')), "link")
 
 
 def test_refuses_an_online_video() -> None:

@@ -84,6 +84,8 @@ class Reading:
         states from with and without its content are joined. Content next to
         content of the same change is kept or dropped together with it.
         """
+        if not changes and not self._open:
+            return
         kept = 0
         for change, (other, _) in zip(changes, self._open, strict=False):
             if change != other:

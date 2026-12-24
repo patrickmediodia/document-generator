@@ -162,6 +162,7 @@ def _argument(field: Field, char: str) -> Field:
         if char == "\\":
             return field._replace(mode="quoted escape")
         if char == '"':
+            _finish(field)
             return field._replace(mode="gap", seen="")
         return field._replace(seen=_judge(field, field.seen, char))
     if mode == "quoted escape":
