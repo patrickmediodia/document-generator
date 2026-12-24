@@ -1,0 +1,87 @@
+"""Sends one request to an application without reading its body first."""
+
+import asyncio
+from collections.abc import Callable, Iterator
+import json
+import pathlib
+
+import fastapi
+from starlette import types
+
+from app import main
+
+
+def upload(
+    directory: pathlib.Path,
+    headers: dict[str, str],
+    messages: Iterator[types.Message],
+    method: str = "POST",
+    path: str = "/api/templates",
+) -> tuple[int, object, int]:
+    """Runs one request against a fresh application.
+
+    Args:
+        directory: The data directory, which is prepared first.
+        headers: The request headers.
+        messages: What the client sends, one message for each read.
+        method: The request method.
+        path: The request path.
+
+    Returns:
+        The status, the response body and how many messages were read.
+    """
+    application = main.create_app(directory)
+    scope: types.Scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": method,
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"filename=a.docx",
+        "headers": [
+            (name.encode(), value.encode()) for name, value in headers.items()
+        ],
+        "client": ("127.0.0.1", 1),
+        "server": ("127.0.0.1", 8000),
+    }
+    return asyncio.run(_run(application, scope, messages))
+
+
+async def _run(
+    application: fastapi.FastAPI,
+    scope: types.Scope,
+    messages: Iterator[types.Message],
+) -> tuple[int, object, int]:
+    read = 0
+    status = 0
+    body = bytearray()
+
+    async def receive() -> types.Message:
+        nonlocal read
+        read += 1
+        return next(messages)
+
+    async def send(message: types.Message) -> None:
+        nonlocal status
+        if message["type"] == "http.response.start":
+            status = int(message["status"])
+        else:
+            body.extend(message.get("body", b""))
+
+    async with application.router.lifespan_context(application):
+        await application(scope, receive, send)
+    payload: object = json.loads(body) if body else None
+    return status, payload, read
+
+
+def chunks(chunk: bytes, repeat: Callable[[], bool]) -> Iterator[types.Message]:
+    """Yields body messages for as long as asked.
+
+    Yields:
+        Each message.
+    """
+    while repeat():
+        yield {"type": "http.request", "body": chunk, "more_body": True}

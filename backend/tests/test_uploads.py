@@ -1,0 +1,98 @@
+"""Tests how upload bodies are read and what is logged about them."""
+
+import logging
+import pathlib
+import sqlite3
+
+import asgi
+import documents
+from fastapi import testclient
+import pytest
+from starlette import types
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+HEADERS = {"host": "localhost", "content-type": DOCX}
+MEGABYTE = bytes(1024 * 1024)
+
+
+def _stored(directory: pathlib.Path) -> int:
+    with sqlite3.connect(directory / "templates.sqlite3") as connection:
+        row = connection.execute("SELECT count(*) FROM templates").fetchone()
+    connection.close()
+    return int(row[0])
+
+
+def test_refuses_a_declared_size_without_reading(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Checks the early refusal from Content-Length."""
+    status, _, read = asgi.upload(
+        tmp_path,
+        {**HEADERS, "content-length": str(10 * 1024 * 1024 + 1)},
+        asgi.chunks(MEGABYTE, lambda: True),
+    )
+
+    assert (status, read) == (413, 0)
+
+
+def test_stops_reading_once_over_the_limit(tmp_path: pathlib.Path) -> None:
+    """Checks a body that never ends."""
+    status, payload, read = asgi.upload(
+        tmp_path, HEADERS, asgi.chunks(MEGABYTE, lambda: True)
+    )
+
+    assert (status, read) == (413, 11)
+    assert isinstance(payload, dict)
+    assert payload["code"] == "file_too_large"
+    assert not _stored(tmp_path)
+
+
+def test_an_interrupted_upload_stores_nothing_and_logs_no_error(
+    tmp_path: pathlib.Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Checks a client that disconnects part way through."""
+    half = documents.docx(documents.paragraph("{{a}}"))
+    messages: list[types.Message] = [
+        {"type": "http.request", "body": half, "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+
+    status, _, read = asgi.upload(tmp_path, HEADERS, iter(messages))
+
+    assert (status, read) == (400, 2)
+    assert not _stored(tmp_path)
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        documents.docx(documents.paragraph("Marked4711 {{Marked4711field}}")),
+        documents.docx(documents.paragraph("Marked4711 {{Marked4711")),
+        documents.docx(documents.paragraph("Marked4711")),
+        documents.docx("<w:p>Marked4711"),
+        documents.docx(parts={"a.xml": "<!DOCTYPE Marked4711><a/>"}),
+        documents.docx(
+            documents.paragraph("{{Marked4711}}")
+            + documents.control(documents.DATE, tag="Marked4711")
+        ),
+    ],
+    ids=["accepted", "notice", "no-fields", "damaged", "unsafe", "conflict"],
+)
+def test_document_text_is_never_logged(
+    client: testclient.TestClient,
+    content: bytes,
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """Checks every log record and the process's own output."""
+    caplog.set_level(logging.DEBUG)
+
+    client.post(
+        "/api/templates?filename=a.docx",
+        content=content,
+        headers={"content-type": DOCX},
+    )
+
+    output = capfd.readouterr()
+    assert "marked4711" not in (caplog.text + output.out + output.err).lower()

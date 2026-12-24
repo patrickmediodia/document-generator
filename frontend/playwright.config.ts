@@ -1,3 +1,6 @@
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
 import {defineConfig} from '@playwright/test';
 
 export default defineConfig({
@@ -14,6 +17,8 @@ export default defineConfig({
       cwd: '../backend',
       command:
         'uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18000',
+      // Browser tests never touch the default data directory.
+      env: {DOCGEN_DATA_DIR: join(tmpdir(), 'docgen-browser-tests')},
       port: 18000,
       timeout: 30_000,
     },

@@ -14,9 +14,9 @@ from app import main
 CONTRACT = pathlib.Path(__file__).resolve().parents[2] / "openapi.yaml"
 
 
-def test_health_returns_ok() -> None:
+def test_health_returns_ok(tmp_path: pathlib.Path) -> None:
     """Checks the status code and response consumed by the frontend."""
-    with testclient.TestClient(main.app) as client:
+    with testclient.TestClient(main.create_app(tmp_path)) as client:
         response = client.get("/api/health")
 
     assert response.status_code == 200
@@ -25,9 +25,9 @@ def test_health_returns_ok() -> None:
     assert payload == {"status": "ok"}
 
 
-def test_published_openapi_matches_contract() -> None:
+def test_published_openapi_matches_contract(tmp_path: pathlib.Path) -> None:
     """Checks the API-generated schema against the authoritative YAML."""
-    with testclient.TestClient(main.app) as client:
+    with testclient.TestClient(main.create_app(tmp_path)) as client:
         response = client.get("/openapi.json")
 
     assert response.status_code == 200
@@ -61,19 +61,20 @@ def test_registered_routes_match_contract() -> None:
                 expected.append((path, method.upper()))
 
     actual: list[tuple[str, str]] = []
-    for route in main.app.routes:
+    for route in routing.iter_route_contexts(main.app.routes):
         # FastAPI documentation routes are Starlette routes, not APIRoutes.
-        if isinstance(route, routing.APIRoute):
+        if isinstance(route.original_route, routing.APIRoute):
             assert route.methods is not None
+            assert route.path_format is not None
             actual.extend(
                 (route.path_format, method) for method in route.methods
             )
     assert sorted(actual) == sorted(expected)
 
 
-def test_docs_are_available() -> None:
+def test_docs_are_available(tmp_path: pathlib.Path) -> None:
     """Checks that Swagger UI loads and references the published schema."""
-    with testclient.TestClient(main.app) as client:
+    with testclient.TestClient(main.create_app(tmp_path)) as client:
         response = client.get("/docs")
 
     assert response.status_code == 200
