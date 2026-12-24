@@ -2,6 +2,33 @@
 
 Install the dependencies as described in [Run locally](../README.md#run-locally).
 
+## Frontend folders
+
+The structure follows
+[Bulletproof React](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md),
+using only the folders the app needs.
+
+```text
+frontend/src/
+  main.tsx        starts the app
+  app/            theme, app bar, error page
+  features/       one folder for each feature, with its requests
+    templates/    the gallery: cards, search, upload and delete
+  components/     what more than one part of the app uses
+  lib/            shared code without React, such as the request function
+  api-types.ts    generated from openapi.yaml
+```
+
+- Features do not import from each other. `app/` connects them.
+- `components/` and `lib/` never import from a feature or from `app/`.
+- Requests are sent through `lib/`.
+- Import files directly, without `index.ts` files that re-export others.
+- Add a folder only when it has something to hold.
+- Tests stay beside the code they cover. Browser tests are in
+  `frontend/tests/e2e/`.
+
+ESLint enforces the import rules.
+
 ## Check the code
 
 Run these scripts from the repository root. Repeat `npm ci` in `frontend/`
@@ -37,7 +64,9 @@ pinned in `backend/uv.lock`.
 
 ### Browser tests
 
-Keep ports `18000` and `15173` free for FastAPI and Vite. Install Chromium
+Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
+template in their own data directory, `docgen-browser-tests` in the system's
+temporary directory. They build their Word files in code. Install Chromium
 on first use and after Playwright upgrades.
 
 ```sh

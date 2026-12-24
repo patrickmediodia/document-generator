@@ -8,10 +8,8 @@ offer letters, certificates and leave requests.
 
 > [!NOTE]
 > The app is still being built, and this page describes the first full release.
-> So far, `main` has the app's Fluent UI shell and its connection to the API.
-> [Uploading templates](https://github.com/patrickmediodia/document-generator/issues/50)
-> is in progress, and the [gallery](https://github.com/patrickmediodia/document-generator/issues/53)
-> is next.
+> So far you can
+> [keep a library of templates](#your-templates). Filling them in comes next.
 
 ## What it does
 
@@ -21,6 +19,22 @@ offer letters, certificates and leave requests.
    document beside it.
 4. **Download the result.** The Word file keeps the original formatting. The PDF
    matches the preview.
+
+## Your templates
+
+The page shows each template as a card with its name, how many fields the app
+found and when you uploaded it.
+
+- **Find** one by typing part of its name in the search box.
+- **Add** one with **Upload**, or by dropping a `.docx` or `.dotx` file anywhere
+  on the page. Upload one file at a time. If the app left anything in the
+  document as it was, it lists it once, after the upload.
+- **Delete** one with the button on its card. The app asks first, and a deleted
+  template cannot be brought back.
+
+When something fails, the page says why and what to do next. It follows your
+system's light or dark setting, and everything works by keyboard. Cards do not
+open yet.
 
 ## Make a template
 
