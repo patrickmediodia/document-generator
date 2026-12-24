@@ -20,6 +20,30 @@ with the specification, check registered operations, and exercise actual
 HTTP responses and consumer behavior, including relevant failure cases. Run
 both the static generation check and the required test suites before handoff.
 
+## Backend layout
+
+The backend follows FastAPI's
+[bigger applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/)
+guide, with absolute imports.
+
+| Path in `backend/app/` | Holds |
+| --- | --- |
+| `main.py` | `create_app`, which registers the handlers and routers |
+| `routers/` | One module-level `APIRouter` for each group of operations |
+| `dependencies.py` | What operations receive, as `Annotated` aliases |
+| `config.py` | Settings read from the environment |
+| `exception_handlers.py` | Errors turned into the contract's error body |
+| `errors.py` | The refusal that carries an error code |
+| `storage.py` | The SQLite template store |
+| `api_models.py` | Models generated from the specification |
+| `word/` | Reading Word files, with no knowledge of HTTP or storage |
+
+The store and the lock around document checking are
+[lifespan dependencies](https://fastapi.tiangolo.com/advanced/lifespan/): each
+application creates its own at startup. Tests replace settings and the clock
+through `app.dependency_overrides`, and start the application before calling it.
+Keep blocking work in `def` operations or a thread pool.
+
 ## Compatible changes
 
 These changes keep existing clients working.
