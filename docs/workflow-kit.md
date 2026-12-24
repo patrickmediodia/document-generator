@@ -105,6 +105,11 @@ Code. Their only local change is the `.workflow-kit/` path prefix. When
 changing releases, copy the matching skills to both folders by hand and reapply
 that prefix.
 
+The `pr-media` skill belongs to this project and is not copied from Workflow Kit.
+Agents may invoke it themselves to show a change working in its pull request.
+Keep it identical in both folders, and leave it in place when changing releases.
+Attaching media needs [GitHub CLI](https://cli.github.com/) 2.99.0 or later.
+
 The manager does not manage this guide, the README or the project rules in
 `AGENTS.md`, and `workflow-kit status` does not report when they are out of date. After any
 release change, update them by hand.
