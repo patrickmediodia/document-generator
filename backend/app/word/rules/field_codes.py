@@ -12,6 +12,7 @@ from typing import NamedTuple
 
 from app import errors
 from app.word import refusals
+from app.word.rules import addresses
 
 _CODES = """
 = ADDIN ADDRESSBLOCK ADVANCE ASK AUTHOR AUTONUM AUTONUMLGL AUTONUMOUT
@@ -31,7 +32,6 @@ _CODE_STARTS = frozenset(
     for code in _LISTED_CODES
     for length in range(1, len(code) + 1)
 )
-_SCHEMES = ("http", "https", "mailto", "tel")
 # What parts two words of a link outside quotes. Word could read any other
 # space as part of an argument.
 _LINK_SPACES = frozenset(" \t\n\r")
@@ -60,16 +60,6 @@ RESULT = Field("result")
 _SAFE = ":"
 
 
-def _require(holds: bool) -> None:
-    """Refuses a field whose code is not allowed.
-
-    Raises:
-        errors.RefusedError: The condition does not hold.
-    """
-    if not holds:
-        raise errors.RefusedError(*refusals.FIELD)
-
-
 def _judge(field: Field, seen: str, char: str) -> str:
     """Adds a character to an address.
 
@@ -82,13 +72,15 @@ def _judge(field: Field, seen: str, char: str) -> str:
     """
     if seen == _SAFE:
         return _SAFE
-    _require(field.links)
+    refusals.require_field(field.links)
     if not seen and char.isspace():
         return ""
-    if (not seen and char == "#") or (char == ":" and seen in _SCHEMES):
+    if (not seen and char == "#") or (
+        char == ":" and seen in addresses.SCHEMES
+    ):
         return _SAFE
     longer = seen + char.lower()
-    if not any(scheme.startswith(longer) for scheme in _SCHEMES):
+    if not any(scheme.startswith(longer) for scheme in addresses.SCHEMES):
         raise errors.RefusedError(*refusals.LINK)
     return longer
 
@@ -100,7 +92,7 @@ def _finish(field: Field) -> None:
         errors.RefusedError: The name or the last argument is not allowed.
     """
     if field.mode == "name":
-        _require(not field.seen or field.seen in _LISTED_CODES)
+        refusals.require_field(not field.seen or field.seen in _LISTED_CODES)
     elif field.mode in ("\\", "escape", "quoted escape"):
         # A backslash at the very end stands for itself.
         _judge(field, field.seen, "\\")
@@ -117,12 +109,12 @@ def _name(field: Field, char: str) -> Field:
         if char == "\\":
             return Field("\\")
     elif char.isspace() or char in '\\"':
-        _require(field.seen in _LISTED_CODES)
+        refusals.require_field(field.seen in _LISTED_CODES)
         if field.seen != "HYPERLINK":
             return LISTED
         return _argument(Field("gap", links=True), char)
     longer = field.seen + char.upper()
-    _require(char.isascii() and longer in _CODE_STARTS)
+    refusals.require_field(char.isascii() and longer in _CODE_STARTS)
     return Field(seen=longer)
 
 
@@ -157,6 +149,9 @@ def _argument(field: Field, char: str) -> Field:
 
     Returns:
         The field after it.
+
+    Raises:
+        errors.RefusedError: It is not allowed here.
     """
     mode = field.mode
     if (
@@ -235,7 +230,7 @@ def nest(field: Field) -> Field:
     """
     if field in (LISTED, RESULT):
         return field
-    _require(field.mode != "name")
+    refusals.require_field(field.mode != "name")
     return read(field, _NESTED)
 
 

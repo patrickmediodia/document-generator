@@ -18,6 +18,7 @@ from lxml import etree
 import pytest
 
 from app import errors
+from app.word.rules import addresses
 from app.word.rules import field_codes
 from app.word.rules import instructions
 
@@ -153,7 +154,7 @@ def test_the_model_lists_every_code_the_app_lists(
     assert model.accepts(field_translation.to_model(nodes))
 
 
-@pytest.mark.parametrize("scheme", field_codes._SCHEMES)  # pylint: disable=protected-access
+@pytest.mark.parametrize("scheme", addresses.SCHEMES)
 def test_the_model_allows_every_scheme_the_app_allows(
     model: field_model.Model, scheme: str
 ) -> None:

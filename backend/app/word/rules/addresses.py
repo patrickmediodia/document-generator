@@ -3,6 +3,8 @@
 import re
 import urllib.parse
 
+# Web, email and phone addresses.
+SCHEMES = ("http", "https", "mailto", "tel")
 _SCHEME = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):")
 
 
@@ -16,12 +18,7 @@ def is_allowed_link(address: str) -> bool:
     if not address or address.startswith("#"):
         return True
     scheme = _SCHEME.match(address)
-    return scheme is not None and scheme[1].lower() in (
-        "http",
-        "https",
-        "mailto",
-        "tel",
-    )
+    return scheme is not None and scheme[1].lower() in SCHEMES
 
 
 def is_local_template(address: str) -> bool:

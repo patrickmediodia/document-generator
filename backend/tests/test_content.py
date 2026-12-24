@@ -1036,7 +1036,8 @@ _ORDINARY = {
     ),
     "a field inserted with a content control in its result": _paragraph(
         _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
-        f"<w:sdt><w:sdtContent>{_tracked('ins', _run('1'))}"
+        "<w:sdt><w:sdtContent>",
+        _tracked("ins", _run("1")),
         "</w:sdtContent></w:sdt>",
         _tracked("ins", _mark("end")),
     ),

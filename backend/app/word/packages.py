@@ -13,6 +13,7 @@ import zlib
 from lxml import etree
 
 from app import errors
+from app.word import markup
 from app.word import media_types
 from app.word import refusals
 from app.word.rules import relationships
@@ -20,9 +21,8 @@ from app.word.rules import workbooks
 from app.word.rules import xml_parts
 
 _RELS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
-_OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+_OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
 _TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
-_DOCUMENT = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MAX_ENTRIES = 2_000
 MAX_EXPANDED_BYTES = 100 * 1024 * 1024
 MAX_XML_BYTES = 20 * 1024 * 1024
@@ -423,7 +423,7 @@ class _Package:
         if types[main] not in media_types.MAIN_PARTS:
             raise errors.RefusedError(*refusals.NOT_WORD)
         found = self._check_parts(types, self._field_part_names(main))
-        if found[0].tag != f"{_DOCUMENT}document":
+        if found[0].tag != f"{markup.WORD}document":
             raise errors.RefusedError(*refusals.NOT_WORD)
         return found
 
