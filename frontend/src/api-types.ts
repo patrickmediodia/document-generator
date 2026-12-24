@@ -24,6 +24,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/templates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Templates
+     * @description Returns every template, newest first.
+     */
+    get: operations['list_templates_api_templates_get'];
+    put?: never;
+    /**
+     * Upload Template
+     * @description Checks, scans and stores a Word document.
+     */
+    post: operations['upload_template_api_templates_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/templates/{template_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Template
+     * @description Returns one template with its fields.
+     */
+    get: operations['get_template_api_templates__template_id__get'];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Template
+     * @description Deletes one template permanently.
+     */
+    delete: operations['delete_template_api_templates__template_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -35,6 +83,157 @@ export interface components {
        * @constant
        */
       status: 'ok';
+    };
+    /** ChoiceField */
+    ChoiceField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'choice';
+      /** Allows Other */
+      allows_other: boolean;
+      /** Options */
+      options: components['schemas']['ChoiceOption'][];
+    };
+    /** CheckboxField */
+    CheckboxField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'checkbox';
+    };
+    /** ChoiceOption */
+    ChoiceOption: {
+      /** Label */
+      label: string;
+      /** Value */
+      value: string;
+    };
+    /** DateField */
+    DateField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'date';
+      /** Date Format */
+      date_format: string | null;
+    };
+    /** ErrorResponse */
+    ErrorResponse: {
+      code: components['schemas']['ErrorCode'];
+      /** Message */
+      message: string;
+    };
+    /**
+     * ErrorCode
+     * @enum {string}
+     */
+    ErrorCode:
+      | 'invalid_request'
+      | 'request_not_allowed'
+      | 'template_not_found'
+      | 'file_too_large'
+      | 'unsupported_media_type'
+      | 'not_word_document'
+      | 'damaged_file'
+      | 'contents_too_large'
+      | 'contains_macros'
+      | 'unsafe_content'
+      | 'no_fields'
+      | 'field_conflict'
+      | 'storage_unavailable';
+    /** Notice */
+    Notice: {
+      code: components['schemas']['NoticeCode'];
+      /** Message */
+      message: string;
+    };
+    /**
+     * NoticeCode
+     * @enum {string}
+     */
+    NoticeCode: 'malformed_marker' | 'unsupported_control' | 'locked_content';
+    /** Template */
+    Template: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Uploaded At
+       * Format: date-time
+       */
+      uploaded_at: string;
+      /** Fields */
+      fields: components['schemas']['TemplateField'][];
+      /** Notices */
+      notices: components['schemas']['Notice'][];
+    };
+    /** TemplateField */
+    TemplateField:
+      | components['schemas']['TextField']
+      | components['schemas']['DateField']
+      | components['schemas']['ChoiceField']
+      | components['schemas']['CheckboxField'];
+    /** TemplateList */
+    TemplateList: {
+      /** Templates */
+      templates: components['schemas']['TemplateSummary'][];
+    };
+    /** TemplateSummary */
+    TemplateSummary: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Uploaded At
+       * Format: date-time
+       */
+      uploaded_at: string;
+      /** Field Count */
+      field_count: number;
+    };
+    /** TextField */
+    TextField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'text';
     };
   };
   responses: never;
@@ -61,6 +260,230 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HealthResponse'];
+        };
+      };
+    };
+  };
+  list_templates_api_templates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TemplateList'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  upload_template_api_templates_post: {
+    parameters: {
+      query: {
+        filename: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': string;
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.template': string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Template'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The file is over 10 MB. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The content type is not a Word document type. */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request or document was rejected. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_template_api_templates__template_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Template'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_template_api_templates__template_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
         };
       };
     };

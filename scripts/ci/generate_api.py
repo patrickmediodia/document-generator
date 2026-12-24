@@ -92,6 +92,7 @@ def _generate(temporary: pathlib.Path) -> None:
             "openapi",
             "--output-model-type",
             "pydantic_v2.BaseModel",
+            "--capitalise-enum-members",
             "--target-python-version",
             "3.14",
             "--disable-timestamp",
