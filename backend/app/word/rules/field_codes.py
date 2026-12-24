@@ -154,11 +154,12 @@ def _argument(field: Field, char: str) -> Field:
         errors.RefusedError: It is not allowed here.
     """
     mode = field.mode
+    # Spaces are rare, so they are asked about first.
     if (
-        field.links
-        and mode not in ("quoted", "quoted escape")
-        and char.isspace()
+        char.isspace()
         and char not in _LINK_SPACES
+        and field.links
+        and mode not in ("quoted", "quoted escape")
     ):
         raise errors.RefusedError(*refusals.LINK)
     if mode in ("gap", "value"):
