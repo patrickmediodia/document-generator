@@ -97,7 +97,7 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
     found_fields: dict[str, _Field] = {}
     left_out: dict[places.Skipped, None] = {}
     skipped_codes: set[api_models.NoticeCode] = set()
-    for found in place_finder.locate(parts):
+    for found in place_finder.find(parts):
         if isinstance(found, places.Skipped):
             skipped_codes.add(found.code)
             if len(left_out) < MAX_NOTICES:

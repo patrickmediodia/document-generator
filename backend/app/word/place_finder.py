@@ -1,4 +1,4 @@
-"""Finds every place a value goes, in document order."""
+"""Walks a document's parts to find every place a value goes."""
 
 from collections.abc import Iterator, Sequence
 import dataclasses
@@ -12,7 +12,8 @@ from app.word import markers
 from app.word import markup
 from app.word import places
 
-_P = f"{markup.WORD}p"
+_PARAGRAPH = f"{markup.WORD}p"
+_CONTROL = f"{markup.WORD}sdt"
 _CHOICE = f"{markup.COMPATIBILITY}Choice"
 _FALLBACK = f"{markup.COMPATIBILITY}Fallback"
 _PROPERTIES = (
@@ -21,7 +22,6 @@ _PROPERTIES = (
     f"{markup.WORD}sdtPr",
     f"{markup.WORD}sdtEndPr",
 )
-_SDT = f"{markup.WORD}sdt"
 # Elements whose content is not part of the document's text.
 _IGNORED = frozenset(controls.REMOVED + _PROPERTIES)
 
@@ -36,7 +36,7 @@ class _Fixed(enum.IntEnum):
 
 
 class _Walker:
-    """Walks parts in document order."""
+    """Walks parts in document order, counting elements and unnamed controls."""
 
     def __init__(self) -> None:
         self._position = 0
@@ -70,9 +70,9 @@ class _Walker:
             if tag in _IGNORED or (tag == _FALLBACK and two_forms):
                 continue
             self._position += 1
-            if tag == _P:
+            if tag == _PARAGRAPH:
                 yield from self._paragraph(child, fixed)
-            elif tag == _SDT:
+            elif tag == _CONTROL:
                 yield from self._control(child, text, fixed)
             elif tag in markers.TEXT_ELEMENTS:
                 text.add(
@@ -128,7 +128,7 @@ class _Walker:
             yield found
 
 
-def locate(
+def find(
     parts: Sequence[etree._Element],
 ) -> Iterator[places.Place | places.Skipped]:
     """Yields every place a value goes.
