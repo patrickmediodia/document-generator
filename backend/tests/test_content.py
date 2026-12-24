@@ -680,6 +680,9 @@ _UNREAD = {
     "letters inside elements in a field's data": _field(
         f"<w:fldData>{_TEXT}</w:fldData>", _PAGE
     ),
+    "letters directly in a simple field": _field(
+        _code(" IF "), f'<w:fldSimple w:instr=" PAGE ">{_FETCH}</w:fldSimple>'
+    ),
     "letters after a comment": _field(_PAGE, f"<!-- a -->{_FETCH}"),
     "letters inside a tab": _field(
         f"<w:r><w:tab>{_FETCH}</w:tab></w:r>", _PAGE
