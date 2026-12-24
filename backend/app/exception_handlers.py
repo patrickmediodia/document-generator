@@ -24,18 +24,20 @@ _STATUSES = {
 
 
 def _respond(
-    code: api_models.ErrorCode, message: str
+    code: api_models.ErrorCode, message: str, close: bool = False
 ) -> responses.JSONResponse:
     body = api_models.ErrorResponse(code=code, message=message)
     return responses.JSONResponse(
-        body.model_dump(mode="json"), _STATUSES.get(code, 422)
+        body.model_dump(mode="json"),
+        _STATUSES.get(code, 422),
+        {"connection": "close"} if close else None,
     )
 
 
 async def _refused(
     unused_request: fastapi.Request, error: errors.RefusedError
 ) -> responses.JSONResponse:
-    return _respond(error.code, error.message)
+    return _respond(error.code, error.message, error.close)
 
 
 async def _interrupted(

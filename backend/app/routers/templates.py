@@ -13,6 +13,7 @@ from app import api_models
 from app import dependencies
 from app import errors
 from app import storage
+from app import upload_queue
 from app.word import check
 
 _WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml."
@@ -185,20 +186,25 @@ async def upload_template(
     filename: Annotated[str, fastapi.Query(min_length=1, max_length=255)],
     store: dependencies.StoreDep,
     clock: dependencies.ClockDep,
-    checking: dependencies.CheckingLockDep,
+    uploads: dependencies.UploadQueueDep,
     checker: dependencies.CheckerDep,
 ) -> api_models.Template:
-    """Reads the upload, then checks and stores it off the event loop.
+    """Receives the upload, then checks and stores it when its turn comes.
 
     Returns:
         The new template.
     """
-    content = await _read_upload(request)
-    async with checking:
-        scan = await checker.check(content)
-        return await concurrency.run_in_threadpool(
-            _create, store, clock, filename, content, scan
-        )
+    with uploads.place() as placed:
+        async with upload_queue.body_limit():
+            if not placed:
+                await _read_body(request, keep=0)
+                raise upload_queue.busy()
+            content = await _read_upload(request)
+        async with uploads.turn():
+            scan = await checker.check(content)
+            return await concurrency.run_in_threadpool(
+                _create, store, clock, filename, content, scan
+            )
 
 
 @router.get("/{template_id}", responses={404: _NOT_FOUND, 422: _INVALID})

@@ -4,7 +4,6 @@ A lifespan dependency is created once when an application starts and belongs
 to that application alone.
 """
 
-import asyncio
 from collections.abc import AsyncIterator
 from collections.abc import Callable
 import datetime
@@ -21,6 +20,7 @@ from app import checking
 from app import config
 from app import errors
 from app import storage
+from app import upload_queue
 from app.word import check
 
 _LOCAL_HOST = re.compile(
@@ -58,19 +58,18 @@ StoreDep = Annotated[
 ]
 
 
-async def get_checking_lock() -> asyncio.Lock:
-    """Creates the lock that lets one document be checked at a time.
-
-    Checking a document can need much memory.
+async def get_upload_queue() -> upload_queue.UploadQueue:
+    """Creates the queue of uploads at startup.
 
     Returns:
-        The lock.
+        The queue.
     """
-    return asyncio.Lock()
+    return upload_queue.UploadQueue()
 
 
-CheckingLockDep = Annotated[
-    asyncio.Lock, fastapi.Depends(get_checking_lock, scope="lifespan")
+UploadQueueDep = Annotated[
+    upload_queue.UploadQueue,
+    fastapi.Depends(get_upload_queue, scope="lifespan"),
 ]
 
 
