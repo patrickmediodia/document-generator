@@ -15,6 +15,174 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+  /api/templates:
+    get:
+      summary: List Templates
+      description: Returns every template, newest first.
+      operationId: list_templates_api_templates_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateList'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Upload Template
+      description: Checks, scans and stores a Word document.
+      operationId: upload_template_api_templates_post
+      parameters:
+      - name: filename
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          title: Filename
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+            schema:
+              type: string
+              format: binary
+          application/vnd.openxmlformats-officedocument.wordprocessingml.template:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The file is over 10 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: The content type is not a Word document type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request or document was rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}:
+    get:
+      summary: Get Template
+      description: Returns one template with its fields.
+      operationId: get_template_api_templates__template_id__get
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete Template
+      description: Deletes one template permanently.
+      operationId: delete_template_api_templates__template_id__delete
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     HealthResponse:
@@ -27,3 +195,247 @@ components:
           const: ok
       required:
         - status
+    ChoiceField:
+      title: ChoiceField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: choice
+        allows_other:
+          title: Allows Other
+          type: boolean
+        options:
+          title: Options
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoiceOption'
+      required:
+      - id
+      - label
+      - occurrences
+      - type
+      - allows_other
+      - options
+    CheckboxField:
+      title: CheckboxField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: checkbox
+      required:
+      - id
+      - label
+      - occurrences
+      - type
+    ChoiceOption:
+      title: ChoiceOption
+      type: object
+      properties:
+        label:
+          title: Label
+          type: string
+        value:
+          title: Value
+          type: string
+      required:
+      - label
+      - value
+    DateField:
+      title: DateField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: date
+        date_format:
+          title: Date Format
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - id
+      - label
+      - occurrences
+      - type
+      - date_format
+    ErrorResponse:
+      title: ErrorResponse
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          title: Message
+          type: string
+      required:
+      - code
+      - message
+    ErrorCode:
+      title: ErrorCode
+      type: string
+      enum:
+      - invalid_request
+      - request_not_allowed
+      - template_not_found
+      - file_too_large
+      - unsupported_media_type
+      - not_word_document
+      - damaged_file
+      - contents_too_large
+      - contains_macros
+      - unsafe_content
+      - no_fields
+      - field_conflict
+      - storage_unavailable
+    Notice:
+      title: Notice
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/NoticeCode'
+        message:
+          title: Message
+          type: string
+      required:
+      - code
+      - message
+    NoticeCode:
+      title: NoticeCode
+      type: string
+      enum:
+      - malformed_marker
+      - unsupported_control
+      - locked_content
+    Template:
+      title: Template
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        uploaded_at:
+          title: Uploaded At
+          type: string
+          format: date-time
+        fields:
+          title: Fields
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateField'
+        notices:
+          title: Notices
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+      required:
+      - id
+      - name
+      - uploaded_at
+      - fields
+      - notices
+    TemplateField:
+      title: TemplateField
+      oneOf:
+      - $ref: '#/components/schemas/TextField'
+      - $ref: '#/components/schemas/DateField'
+      - $ref: '#/components/schemas/ChoiceField'
+      - $ref: '#/components/schemas/CheckboxField'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/TextField'
+          date: '#/components/schemas/DateField'
+          choice: '#/components/schemas/ChoiceField'
+          checkbox: '#/components/schemas/CheckboxField'
+    TemplateList:
+      title: TemplateList
+      type: object
+      properties:
+        templates:
+          title: Templates
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSummary'
+      required:
+      - templates
+    TemplateSummary:
+      title: TemplateSummary
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        uploaded_at:
+          title: Uploaded At
+          type: string
+          format: date-time
+        field_count:
+          title: Field Count
+          type: integer
+      required:
+      - id
+      - name
+      - uploaded_at
+      - field_count
+    TextField:
+      title: TextField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: text
+      required:
+      - id
+      - label
+      - occurrences
+      - type

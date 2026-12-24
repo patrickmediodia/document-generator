@@ -1,0 +1,83 @@
+"""Turns errors into the contract's error body."""
+
+import logging
+
+import fastapi
+from fastapi import exceptions
+from fastapi import responses
+from starlette import requests
+
+from app import api_models
+from app import errors
+from app import storage
+
+_LOGGER = logging.getLogger("uvicorn.error")
+# Any other refusal is 422.
+_STATUSES = {
+    api_models.ErrorCode.REQUEST_NOT_ALLOWED: 403,
+    api_models.ErrorCode.TEMPLATE_NOT_FOUND: 404,
+    api_models.ErrorCode.FILE_TOO_LARGE: 413,
+    api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
+    api_models.ErrorCode.STORAGE_UNAVAILABLE: 503,
+}
+
+
+def _respond(
+    code: api_models.ErrorCode, message: str
+) -> responses.JSONResponse:
+    body = api_models.ErrorResponse(code=code, message=message)
+    return responses.JSONResponse(
+        body.model_dump(mode="json"), _STATUSES.get(code, 422)
+    )
+
+
+async def _refused(
+    unused_request: fastapi.Request, error: errors.RefusedError
+) -> responses.JSONResponse:
+    return _respond(error.code, error.message)
+
+
+async def _interrupted(
+    unused_request: fastapi.Request, unused_error: requests.ClientDisconnect
+) -> responses.Response:
+    # Nobody is left to read this, and it is not an error of the server.
+    return responses.Response(status_code=400)
+
+
+async def _unavailable(
+    unused_request: fastapi.Request, error: storage.StorageError
+) -> responses.JSONResponse:
+    # The message describes the database, never what it holds.
+    _LOGGER.warning("The template store is unavailable: %s", error)
+    return _respond(
+        api_models.ErrorCode.STORAGE_UNAVAILABLE,
+        "Templates cannot be read or saved just now. Check the data directory "
+        "and free disk space, then try again.",
+    )
+
+
+async def _invalid(
+    unused_request: fastapi.Request, error: exceptions.RequestValidationError
+) -> responses.JSONResponse:
+    advice = "Use a template ID from the list of templates."
+    if any("filename" in detail["loc"] for detail in error.errors()):
+        advice = (
+            "Send the file's name, up to 255 characters, in the filename "
+            "parameter."
+        )
+    return _respond(
+        api_models.ErrorCode.INVALID_REQUEST,
+        f"The request is not valid. {advice}",
+    )
+
+
+def register(application: fastapi.FastAPI) -> None:
+    """Gives every refusal the published error body.
+
+    Args:
+        application: The application that gets the handlers.
+    """
+    application.exception_handler(errors.RefusedError)(_refused)
+    application.exception_handler(requests.ClientDisconnect)(_interrupted)
+    application.exception_handler(storage.StorageError)(_unavailable)
+    application.exception_handler(exceptions.RequestValidationError)(_invalid)
