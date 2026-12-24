@@ -45,7 +45,10 @@ LINK = _unsafe(
 FIELD = _unsafe(
     "holds a field that is not allowed, such as one that fetches or runs "
     "outside content, or one whose name another field supplies",
-    "Remove the field in Word, or turn it into ordinary text",
+    (
+        "Remove the field in Word, turn it into ordinary text, or accept or "
+        "reject the tracked changes"
+    ),
 )
 TOO_MANY_CHANGES = _unsafe(
     "holds a field with too many tracked changes to check",

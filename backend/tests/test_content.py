@@ -582,6 +582,150 @@ def _text_box(content: str) -> str:
     )
 
 
+def _in_math(content: str) -> str:
+    return (
+        '<m:oMath xmlns:m="http://schemas.openxmlformats.org/'
+        f'officeDocument/2006/math"><m:r>{content}</m:r></m:oMath>'
+    )
+
+
+def _in_run_branches(content: str) -> str:
+    return "".join(("<w:r>", _branches(content, content), "</w:r>"))
+
+
+def _unwrapped(content: str) -> str:
+    """A wrapper that a reader is told to look through.
+
+    Returns:
+        The wrapper in a run.
+    """
+    return (
+        f'<w:r><x:a {_MC} xmlns:x="urn:x" mc:Ignorable="x" '
+        f'mc:ProcessContent="x:a">{content}</x:a></w:r>'
+    )
+
+
+_TEXT = f"<w:t>{_FETCH}</w:t>"
+_PLACES = {
+    "math text": _in_math(f"<m:t>{_FETCH}</m:t>"),
+    "text in a math run": _in_math(_TEXT),
+    "text in a branch inside a run": _in_run_branches(_TEXT),
+    "text in a wrapper inside a run": _unwrapped(_TEXT),
+    "text in another namespace's properties": (
+        f'<x:aPr xmlns:x="urn:x">{_TEXT}</x:aPr>'
+    ),
+}
+
+
+def _left_by_a_change(kind: str, content: str) -> str:
+    """A nested field whose marks a change removes, around some content.
+
+    Returns:
+        The paragraph.
+    """
+    code = "delInstrText" if kind == "del" else "instrText"
+    inner = _code(" DATE ", code) + _mark("separate")
+    return _field(
+        _tracked(kind, _code(" PAGE ", code) + _mark("begin") + inner),
+        content,
+        _tracked(kind, _mark("end")),
+        _PAGE,
+    )
+
+
+_UNREAD = {
+    **{f"{name} in a code": _field(at, _PAGE) for name, at in _PLACES.items()},
+    "math text that accepting leaves": _left_by_a_change(
+        "del", _PLACES["math text"]
+    ),
+    "math text that rejecting leaves": _left_by_a_change(
+        "ins", _PLACES["math text"]
+    ),
+    "a branch's text that rejecting leaves": _left_by_a_change(
+        "ins", _PLACES["text in a branch inside a run"]
+    ),
+    "a tab in a branch inside a run": _field(
+        _code("PRINT"), _in_run_branches("<w:tab/>"), _code("DATE")
+    ),
+    "a symbol in a math run": _field(
+        _code("PA"), _in_math('<w:sym w:char="0047"/>'), _code("GE")
+    ),
+    "an emoji as Word saves it": _field(
+        _code(" PA"),
+        _in_run_branches(
+            '<e:symEx xmlns:e="urn:x" e:char="1F600"/>',
+        ),
+        _code("GE "),
+    ),
+    "a drawing": _field(_PAGE, "<w:r><w:drawing/></w:r>"),
+    "an unknown element": _field(_PAGE, '<x:a xmlns:x="urn:x"/>'),
+    "an unknown word element named like properties": _field(
+        _PAGE, "<w:r><w:aPr><w:tab/></w:aPr></w:r>"
+    ),
+    "an unknown word element": _field(_PAGE, "<w:r><w:unknown/></w:r>"),
+    "letters between elements": _field(_PAGE, f"<w:r/>{_FETCH}"),
+    "letters inside a run": _field(f"<w:r>{_FETCH}</w:r>", _PAGE),
+    "letters inside a marker": _field(
+        f'<w:proofErr w:type="spellStart">{_FETCH}</w:proofErr>', _PAGE
+    ),
+    "letters inside properties": _field(
+        f"<w:r><w:rPr>{_TEXT}</w:rPr></w:r>", _PAGE
+    ),
+    "letters after a change that rejecting removes": _field(
+        _PAGE, _tracked("ins", _mark("separate")) + _FETCH
+    ),
+    "letters inside a tab": _field(
+        f"<w:r><w:tab>{_FETCH}</w:tab></w:r>", _PAGE
+    ),
+}
+
+
+@pytest.mark.parametrize("body", _UNREAD.values(), ids=_UNREAD.keys())
+def test_refuses_what_is_not_listed_inside_a_code(body: str) -> None:
+    """Checks content that could be part of a code, wherever it stands."""
+    _refuses(documents.docx(body), "field")
+
+
+_MARKERS = (
+    '<w:bookmarkStart w:id="0" w:name="a"/><w:proofErr w:type="spellStart"/>'
+    '<w:commentRangeStart w:id="1"/><w:permStart w:id="2"/>'
+    "<w:r><w:rPr><w:b/></w:rPr><w:lastRenderedPageBreak/></w:r>"
+    '<w:r><w:commentReference w:id="1"/></w:r>'
+    '<w:moveFromRangeStart w:id="3"/><w:bookmarkEnd w:id="0"/>'
+)
+
+
+def test_accepts_listed_content_inside_a_code() -> None:
+    """Checks what Word writes among the pieces of a code."""
+    data = documents.docx(
+        _field(
+            _code(" MERGEFIELD"),
+            _MARKERS,
+            _code(" a "),
+        )
+        + _paragraph(
+            '<w:r><w:fldChar w:fldCharType="begin"><w:ffData>'
+            '<w:name w:val="a"/></w:ffData></w:fldChar></w:r>',
+            _code(" FORMTEXT "),
+            _mark("end"),
+        )
+        + _paragraph(
+            '<w:r><w:fldChar w:fldCharType="begin"><w:fldData>AAAA'
+            "</w:fldData></w:fldChar></w:r>",
+            _code(" ADDIN a "),
+            _mark("end"),
+        )
+    )
+
+    _accepts(data)
+
+
+@pytest.mark.parametrize("content", _PLACES.values(), ids=_PLACES.keys())
+def test_accepts_the_same_content_outside_a_code(content: str) -> None:
+    """Checks that the list applies to codes only."""
+    _accepts(documents.docx(_paragraph(content)))
+
+
 _HIDDEN = {
     "a branch supplies the name": _field(
         _branches(_PAGE, _code(_FETCH)),
@@ -711,6 +855,9 @@ _HIDDEN = {
         _code("PRINT"), _run(" "), _code("DATE")
     ),
     "an instruction outside a field": _paragraph(_PAGE),
+    "a field in a field's own data": _paragraph(
+        '<w:fldData><w:fldSimple w:instr=" PAGE "/></w:fldData>'
+    ),
     "a field in properties": _paragraph(
         '<w:pPr><w:fldSimple w:instr=" PAGE "/></w:pPr>'
     ),
@@ -886,6 +1033,13 @@ def test_limits_how_deep_fields_nest(depth: int) -> None:
 def test_refuses_a_relative_address_that_starts_like_a_scheme() -> None:
     """Checks a quoted address that ends before any colon."""
     _refuses(documents.docx(_simple(' HYPERLINK "http" ')), "link")
+
+
+def test_says_that_accepting_the_changes_can_help() -> None:
+    """Checks the advice for a field."""
+    data = documents.docx(_simple(" PRINT "))
+
+    _refuses(data, "or accept or reject the tracked changes")
 
 
 def test_refuses_an_online_video() -> None:

@@ -19,6 +19,7 @@ from app.word.rules import instructions
 _NAMESPACES = (
     'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
     'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+    'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" '
     'xmlns:x="urn:x" mc:Ignorable="x"'
 )
 _SETTINGS = hypothesis.settings(
@@ -108,6 +109,29 @@ def _ordinary_text(text: str) -> _Node:
         return f"<w:r><{element}>{text}</{element}></w:r>"
 
     return render
+
+
+def _in_run_branches(node: _Node) -> _Node:
+    both = _branch("Choice", node)(node)
+    return _inside("w:r")(both)
+
+
+# Places where text once went unread.
+_TEXT_PLACES = st.sampled_from(
+    [
+        lambda node: node,
+        lambda node: _inside("m:oMath")(_inside("m:r")(node)),
+        _in_run_branches,
+        lambda node: _inside("w:r")(
+            _inside('x:a mc:ProcessContent="x:a"')(node)
+        ),
+        _inside("x:aPr"),
+    ]
+)
+
+
+def _placed_text(text: str) -> st.SearchStrategy[_Node]:
+    return _TEXT_PLACES.map(lambda place: place(_ordinary_text(text)))
 
 
 _CHANGES = [_inside("w:ins"), _inside("w:moveTo"), _deletion]
@@ -214,13 +238,15 @@ def _forbidden_somewhere(draw: st.DrawFn) -> tuple[str, str]:
     code = draw(_FORBIDDEN)
     cuts = sorted(draw(st.lists(st.integers(1, len(code) - 1), max_size=2)))
     ends = [0, *cuts, len(code)]
-    element = draw(st.sampled_from([_text, _text, _ordinary_text]))
+    ordinary = draw(st.integers(0, 2)) == 0
     forbidden: list[_Node] = []
     listed: list[_Node] = []
     for start, end in itertools.pairwise(ends):
         decoys = draw(st.lists(_decoy(), max_size=1))
         word = " DATE " if start == 0 else " \\h "
-        forbidden += [*decoys, draw(_shown_part(element(code[start:end])))]
+        part = code[start:end]
+        node = draw(_placed_text(part)) if ordinary else _text(part)
+        forbidden += [*decoys, draw(_shown_part(node))]
         listed += [*decoys, _text(word)]
     after = draw(st.lists(_decoy(), max_size=1))
     around = draw(_CONTAINERS)
@@ -382,3 +408,85 @@ def test_reads_any_structure_without_failing(body: str) -> None:
     """Checks that the only failure is a refusal."""
     with contextlib.suppress(errors.RefusedError):
         _refused(body)
+
+
+# Names that hold nothing a reader sees, so letters in them are no part of a
+# code. The generator leaves them out.
+_UNSEEN = "fldData"
+_KNOWN_NAMES = [
+    f"{prefix}:{name}"
+    for prefix, name in (
+        ("w", "r"),
+        ("w", "p"),
+        ("w", "t"),
+        ("w", "instrText"),
+        ("w", "hyperlink"),
+        ("w", "sdtContent"),
+        ("w", "ins"),
+        ("w", "del"),
+        ("w", "fldSimple"),
+        ("w", "drawing"),
+        ("w", "pict"),
+        ("w", "object"),
+        ("w", "txbxContent"),
+        ("w", "bookmarkStart"),
+        ("w", "rPr"),
+        ("w", "pPr"),
+        ("m", "oMath"),
+        ("m", "r"),
+        ("m", "t"),
+        ("m", "rPr"),
+        ("m", "f"),
+        ("mc", "AlternateContent"),
+        ("mc", "Choice"),
+        ("mc", "Fallback"),
+    )
+]
+_MADE_UP_NAMES = st.builds(
+    lambda prefix, name, ending: f"{prefix}:{name}{ending}",
+    st.sampled_from(["w", "m", "x", "mc"]),
+    st.text("abcdefgh", min_size=1, max_size=4),
+    st.sampled_from(["", "Pr"]),
+).filter(lambda name: not name.endswith(_UNSEEN))
+_NAMES_AROUND = st.one_of(st.sampled_from(_KNOWN_NAMES), _MADE_UP_NAMES)
+
+
+# The properties among the names that are accepted in a code.
+_PROPERTY_NAMES = frozenset(["w:rPr", "w:pPr", "m:rPr"])
+
+
+@st.composite
+def _assembled(draw: st.DrawFn) -> str:
+    """A code that holds content in elements drawn from anywhere.
+
+    Returns:
+        The body: a name, the content and more of the name, so that the field
+        is allowed only if the content counts for nothing.
+    """
+    text = draw(st.booleans())
+    content = draw(
+        st.sampled_from(
+            ["a", "<w:t>a</w:t>", "<m:t>a</m:t>", "<w:delText>a</w:delText>"]
+            if text
+            else ["<w:tab/>", "<w:br/>", '<w:sym w:char="41"/>']
+        )
+    )
+    names = st.lists(_NAMES_AROUND, max_size=4)
+    if not text:
+        # Properties hold settings, such as tab stops, and nothing shown.
+        names = names.filter(_PROPERTY_NAMES.isdisjoint)
+    for name in draw(names):
+        content = f"<{name}>{content}</{name}>"
+    if draw(st.booleans()):
+        content = f"<w:r>{content}</w:r>"
+    field = _field(_text("PA"), _raw(content), _text("GE"))(False)
+    return draw(_CONTAINERS).format(field)
+
+
+@_SETTINGS
+@hypothesis.given(_assembled())
+def test_refuses_content_in_a_code_from_elements_of_any_name(
+    body: str,
+) -> None:
+    """Checks that no element hides what stands in a code."""
+    assert _refused(body)

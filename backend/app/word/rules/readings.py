@@ -21,6 +21,10 @@ MAX_OPEN_FIELDS = 20
 type _State = tuple[field_codes.Field, ...]
 
 
+def _is_in_code(states: set[_State]) -> bool:
+    return any(state and state[-1] != field_codes.RESULT for state in states)
+
+
 def _require(holds: bool) -> None:
     """Refuses a field that Word would not have written this way.
 
@@ -74,6 +78,9 @@ class Reading:
     def __init__(self) -> None:
         """Starts with no field open."""
         self._states: set[_State] = {()}
+        # The last states asked about, and whether one of them was in a code.
+        # A set of states is replaced, never changed.
+        self._asked: tuple[set[_State], bool] = (self._states, False)
         # Each change being read, with the states from before it.
         self._open: list[tuple[object, set[_State]]] = []
 
@@ -86,14 +93,41 @@ class Reading:
         """
         if not changes and not self._open:
             return
+        kept = self._shared(changes)
+        while len(self._open) > kept:
+            self._join(self._open.pop()[1])
+        self._open.extend((change, self._states) for change in changes[kept:])
+
+    def _shared(self, changes: tuple[object, ...]) -> int:
+        """Counts the open changes that are also around the given content.
+
+        Returns:
+            How many, from the outermost.
+        """
         kept = 0
         for change, (other, _) in zip(changes, self._open, strict=False):
             if change != other:
                 break
             kept += 1
-        while len(self._open) > kept:
-            self._join(self._open.pop()[1])
-        self._open.extend((change, self._states) for change in changes[kept:])
+        return kept
+
+    def in_code(self, changes: tuple[object, ...]) -> bool:
+        """Checks whether content here can be part of a field's code.
+
+        Args:
+            changes: The changes around the content, outermost first.
+
+        Returns:
+            True if a reader who sees it can be between the start of a field
+            and its separator or end.
+        """
+        if self._asked[0] is not self._states:
+            self._asked = (self._states, _is_in_code(self._states))
+        if not self._open:
+            return self._asked[1]
+        # The states from before a change that is over also reach this far.
+        over = self._open[self._shared(changes) :]
+        return self._asked[1] or any(_is_in_code(before) for _, before in over)
 
     def _join(self, others: set[_State]) -> None:
         """Adds other states a reader can be in.
