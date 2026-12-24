@@ -90,7 +90,7 @@ CheckerCommandDep = Annotated[
 async def get_checker(
     command: CheckerCommandDep,
 ) -> AsyncIterator[checking.Checker]:
-    """Prepares document checking at startup and stops it at shutdown.
+    """Prepares document checking at startup.
 
     Yields:
         The checker, which has checked a sample document.
@@ -105,10 +105,7 @@ async def get_checker(
         )
     checker = checking.Checker(command)
     await checker.verify()
-    try:
-        yield checker
-    finally:
-        checker.stop()
+    yield checker
 
 
 CheckerDep = Annotated[

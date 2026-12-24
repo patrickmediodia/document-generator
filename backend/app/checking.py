@@ -211,9 +211,3 @@ class Checker:
             raise RuntimeError(
                 f"The built-in sample document cannot be checked: {error}"
             ) from error
-
-    def stop(self) -> None:
-        """Ends every running check."""
-        for process in self.running:
-            with contextlib.suppress(ProcessLookupError):
-                process.kill()

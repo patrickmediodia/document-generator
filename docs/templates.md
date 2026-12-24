@@ -63,10 +63,16 @@ remove in Word.
 | Linked pictures and other linked content | Refused |
 | Attached template | A path that starts with a drive letter, or `file:///` and a folder. Web and network addresses are refused |
 | Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative links |
-| Word fields | Only [listed codes](../backend/app/word/rules/field_codes.py). Codes that fetch, run, embed or print are not listed, and neither is a code that another field supplies |
+| Word fields | Only [listed codes](../backend/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed: it names a macro to run, and the document itself cannot hold one |
+| Online video | Refused, as it holds web page code |
 | Mail merge data source | Refused |
 | Addresses in VML shapes and SVG pictures | Refused unless they point inside the document |
 | Chart workbook | An ordinary `.xlsx` without macros, outside links, data connections or embedded objects. Web links in cells are fine |
+
+Each field is judged as Word could show it: in each alternative that Word saves
+for one place, and with each tracked change accepted or rejected. A field is also
+refused if it is not written as Word writes one, is in a namespace other than
+Word's usual one, or has more than 8 tracked changes in its code.
 
 A link to a harmful website passes, as does a picture or font made to attack a
 bug in Word. Keep Word up to date.
@@ -74,7 +80,10 @@ bug in Word. Keep Word up to date.
 ## Checking uploads
 
 Each file is checked in a new process, and is kept in memory only until it is
-accepted.
+accepted. An upload whose client has left before its check starts is dropped. One
+whose client leaves during the check is stored if it passes. Stopping the server
+waits for the uploads it has already accepted, which can take up to about a
+minute.
 
 | Limit | Value | Refusal |
 | --- | --- | --- |
@@ -95,7 +104,8 @@ On Linux, a check cannot open a file or connection, start a process, write a
 file, leave a memory dump or read the server's memory. If a limit cannot be set,
 nothing is accepted. **Outside Linux, a check has only its own process and the
 time limit**, and the server warns about this when it starts. That is not tested
-on macOS or Windows. The server does not start if it cannot check a built-in
+on macOS or Windows. Do not run the server as root: root is exempt from some of
+these limits. The server does not start if it cannot check a built-in
 sample document.
 
 A check still runs as the same user as the server. An attack that takes over the

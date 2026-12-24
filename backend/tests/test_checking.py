@@ -223,24 +223,6 @@ def test_the_next_check_works() -> None:
     asyncio.run(run())
 
 
-def test_stopping_ends_running_checks() -> None:
-    """Checks what happens when the app stops."""
-
-    async def run() -> api_models.ErrorCode:
-        checker = checking.Checker(_probe("sleep"), SECONDS)
-        running = asyncio.create_task(checker.check(GOOD))
-        while not checker.running:
-            await asyncio.sleep(0.01)
-        checker.stop()
-        with pytest.raises(errors.RefusedError) as caught:
-            async with asyncio.timeout(5):
-                await running
-        assert not checker.running
-        return caught.value.code
-
-    assert asyncio.run(run()) == Code.CHECK_FAILED
-
-
 def test_cancelling_a_check_ends_its_process() -> None:
     """Checks a request that is abandoned."""
 
