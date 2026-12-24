@@ -22,6 +22,17 @@ export default defineConfig({
       testMatch: ['journey.spec.ts', 'origins.spec.ts'],
       use: {baseURL: 'http://127.0.0.1:15173'},
     },
+    // The journey is enough to find where browser engines differ.
+    {
+      name: 'firefox',
+      testMatch: 'journey.spec.ts',
+      use: {browserName: 'firefox'},
+    },
+    {
+      name: 'webkit',
+      testMatch: 'journey.spec.ts',
+      use: {browserName: 'webkit'},
+    },
   ],
   webServer: [
     {

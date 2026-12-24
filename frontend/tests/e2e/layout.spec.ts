@@ -6,7 +6,7 @@ import {addTemplates, test} from './library';
 import {causesErrors, errorStatus, noAnswer} from './page-errors';
 
 // 250 characters and ".docx" make the longest file name the API takes.
-const longName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);
+const longestName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);
 /** Text that leaves the window, or a box that hides what overflows it. */
 async function textPastTheEdge(page: Page) {
   return page.evaluate(() => {
@@ -214,12 +214,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
       page,
       request,
     }) => {
-      await addTemplates(request, 'A', 'B', 'C', 'D', 'E', longName);
+      await addTemplates(request, 'A', 'B', 'C', 'D', 'E', longestName);
       await page.setViewportSize({width, height: 800});
       await page.emulateMedia({colorScheme});
       await page.goto('/');
 
-      await expect(page.getByRole('heading', {name: longName})).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: longestName}),
+      ).toBeVisible();
       await expect(page.getByRole('main')).toHaveCSS('max-width', '1344px');
       const lefts = await page
         .getByRole('listitem')
@@ -229,11 +231,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(new Set(lefts).size).toBe(columns);
       await expectNothingClipped(page);
 
-      await page.getByRole('button', {name: `Delete ${longName}`}).click();
+      await page.getByRole('button', {name: `Delete ${longestName}`}).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expectNothingClipped(page);
       await page.getByRole('button', {name: 'Cancel'}).click();
-      await page.getByRole('searchbox').fill(longName.repeat(2));
+      await page.getByRole('searchbox').fill(longestName.repeat(2));
       await expect(page.getByRole('heading', {level: 2})).toContainText(
         'No templates match',
       );
@@ -241,3 +243,28 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test.describe('at 200% zoom', () => {
+  // Zooming a 1280 by 800 window halves what fits in it.
+  test.use({viewport: {width: 640, height: 400}, deviceScaleFactor: 2});
+
+  test('cuts nothing off and keeps the dialog buttons in view', async ({
+    page,
+    request,
+  }) => {
+    await addTemplates(request, 'Invoice', longestName);
+    await page.goto('/');
+    await expect(page.getByRole('heading', {name: longestName})).toBeVisible();
+    await expectNothingClipped(page);
+
+    await page.getByRole('button', {name: 'Delete Invoice'}).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toBeVisible();
+    await expectNothingClipped(page);
+    for (const name of ['Cancel', 'Delete']) {
+      await expect(dialog.getByRole('button', {name})).toBeInViewport({
+        ratio: 1,
+      });
+    }
+  });
+});

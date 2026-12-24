@@ -24,10 +24,8 @@ async function openTwo(page: Page, request: APIRequestContext) {
   await expect(page.getByRole('heading', {name: 'Offer'})).toBeVisible();
 }
 
-test('reaches every control in the order it appears', async ({
-  page,
-  request,
-}) => {
+/** Tabs through the gallery. Every stop must look focused. */
+async function expectEveryStop(page: Page, request: APIRequestContext) {
   await openTwo(page, request);
   const search = page.getByRole('searchbox');
 
@@ -42,6 +40,18 @@ test('reaches every control in the order it appears', async ({
   await page.keyboard.press('Enter');
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('');
+}
+
+test('reaches every control in the order it appears', async ({
+  page,
+  request,
+}) => {
+  await expectEveryStop(page, request);
+});
+
+test('shows where focus is in forced colors', async ({page, request}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  await expectEveryStop(page, request);
 });
 
 test('keeps focus around the delete dialog', async ({page, request}) => {

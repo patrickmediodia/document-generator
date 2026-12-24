@@ -61,7 +61,7 @@ jobs:
       - *install-frontend
       - *install-backend
       - working-directory: frontend
-        run: npx playwright install --with-deps chromium --only-shell
+        run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: ./scripts/test-browser.sh
       - name: Report browser seed
         if: failure()
