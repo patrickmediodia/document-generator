@@ -4,6 +4,7 @@ import type {Page} from '@playwright/test';
 
 import {chooseFile, wordUpload} from './files';
 import {addTemplates, test} from './library';
+import {causesErrors, errorStatus} from './page-errors';
 
 async function expectNoViolations(page: Page) {
   const scan = await new AxeBuilder({page})
@@ -59,20 +60,27 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectNoViolations(page);
     });
 
-    test('has no violations during and after uploads', async ({page}) => {
-      await page.goto('/');
-      await chooseFile(page, wordUpload('Empty.docx', 'No fields.'));
-      await expect(page.getByText("Couldn't upload Empty.docx.")).toBeVisible();
-      await expectNoViolations(page);
+    test.describe(() => {
+      // The file without fields is refused.
+      test.use(causesErrors(errorStatus(422)));
 
-      await chooseFile(page, wordUpload('Notes.docx', '{{a}}', '{{b'));
-      await expect(page.getByText(/^Notes uploaded, with/u)).toBeVisible();
-      await expectNoViolations(page);
+      test('has no violations during and after uploads', async ({page}) => {
+        await page.goto('/');
+        await chooseFile(page, wordUpload('Empty.docx', 'No fields.'));
+        await expect(
+          page.getByText("Couldn't upload Empty.docx."),
+        ).toBeVisible();
+        await expectNoViolations(page);
 
-      await page.route('/api/templates?*', hold);
-      await chooseFile(page, wordUpload('Slow.docx'));
-      await expect(page.getByRole('progressbar')).toBeVisible();
-      await expectNoViolations(page);
+        await chooseFile(page, wordUpload('Notes.docx', '{{a}}', '{{b'));
+        await expect(page.getByText(/^Notes uploaded, with/u)).toBeVisible();
+        await expectNoViolations(page);
+
+        await page.route('/api/templates?*', hold);
+        await chooseFile(page, wordUpload('Slow.docx'));
+        await expect(page.getByRole('progressbar')).toBeVisible();
+        await expectNoViolations(page);
+      });
     });
   });
 }

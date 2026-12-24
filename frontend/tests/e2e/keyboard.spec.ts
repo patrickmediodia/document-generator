@@ -3,6 +3,7 @@ import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
 import {wordUpload} from './files';
 import {addTemplates, test} from './library';
+import {causesErrors, errorStatus, noAnswer} from './page-errors';
 
 /** Tabs to the next control, which must be this one and must look focused. */
 async function expectNextStop(page: Page, control: Locator) {
@@ -84,33 +85,40 @@ test('clears a search without matches and dismisses a message', async ({
   await expect(button(page, 'Upload')).toBeFocused();
 });
 
-test('keeps focus through failed uploads', async ({page}) => {
-  await page.route('/api/templates?*', (route) =>
-    route.fulfill({status: 503, json: {code: 'server_busy', message: 'Busy.'}}),
-  );
-  await page.goto('/');
-  const chooser = page.waitForEvent('filechooser');
-  await button(page, 'Upload').press('Enter');
-  await (await chooser).setFiles(wordUpload('Notes.docx'));
+test.describe(() => {
+  test.use(causesErrors(errorStatus(503), noAnswer));
 
-  await button(page, 'Try again').press('Enter');
-  await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+  test('keeps focus through failed uploads', async ({page}) => {
+    await page.route('/api/templates?*', (route) =>
+      route.fulfill({
+        status: 503,
+        json: {code: 'server_busy', message: 'Busy.'},
+      }),
+    );
+    await page.goto('/');
+    const chooser = page.waitForEvent('filechooser');
+    await button(page, 'Upload').press('Enter');
+    await (await chooser).setFiles(wordUpload('Notes.docx'));
 
-  await page.unroute('/api/templates?*');
-  await page.route('/api/templates?*', (route) => route.abort());
-  await button(page, 'Try again').press('Enter');
-  await button(page, 'Refresh list').press('Enter');
-  await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+    await button(page, 'Try again').press('Enter');
+    await expect(page.getByRole('heading', {level: 1})).toBeFocused();
 
-  await page.getByLabel('Word file').setInputFiles({
-    ...wordUpload('old.docx'),
-    name: 'old.doc',
+    await page.unroute('/api/templates?*');
+    await page.route('/api/templates?*', (route) => route.abort());
+    await button(page, 'Try again').press('Enter');
+    await button(page, 'Refresh list').press('Enter');
+    await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+
+    await page.getByLabel('Word file').setInputFiles({
+      ...wordUpload('old.docx'),
+      name: 'old.doc',
+    });
+    await button(page, 'Dismiss').focus();
+    const second = page.waitForEvent('filechooser');
+    await button(page, 'Choose another file').press('Enter');
+    await page.unroute('/api/templates?*');
+    await (await second).setFiles(wordUpload('Notes.docx'));
+    await expect(page.getByText('Notes uploaded.')).toBeVisible();
+    await expect(button(page, 'Upload')).toBeFocused();
   });
-  await button(page, 'Dismiss').focus();
-  const second = page.waitForEvent('filechooser');
-  await button(page, 'Choose another file').press('Enter');
-  await page.unroute('/api/templates?*');
-  await (await second).setFiles(wordUpload('Notes.docx'));
-  await expect(page.getByText('Notes uploaded.')).toBeVisible();
-  await expect(button(page, 'Upload')).toBeFocused();
 });

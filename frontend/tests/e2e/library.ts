@@ -1,7 +1,8 @@
 /* The template library behind the browser tests. */
-import {test as base, expect} from '@playwright/test';
+import {expect} from '@playwright/test';
 import type {APIRequestContext} from '@playwright/test';
 
+import {test as base} from './page-errors';
 import {wordDocument} from './word-file';
 
 const wordType =
@@ -16,7 +17,10 @@ async function emptyLibrary(request: APIRequestContext) {
   }
 }
 
-/** Every test that uses this starts from an empty library. */
+/**
+ * Every test that uses this starts from an empty library, and fails on a page
+ * error that it does not expect.
+ */
 export const test = base.extend<{startsEmpty: undefined}>({
   startsEmpty: [
     async ({request}, use) => {

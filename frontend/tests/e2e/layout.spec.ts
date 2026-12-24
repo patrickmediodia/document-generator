@@ -3,6 +3,7 @@ import type {APIRequestContext, Page, Route} from '@playwright/test';
 
 import {wordUpload} from './files';
 import {addTemplates, test} from './library';
+import {causesErrors, errorStatus, noAnswer} from './page-errors';
 
 // 250 characters and ".docx" make the longest file name the API takes.
 const longName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);
@@ -140,55 +141,63 @@ async function expectDeleteStatesToFit(
   await expectNothingClipped(page);
 }
 
-for (const colorScheme of ['light', 'dark'] as const) {
-  for (const width of [320, 1280]) {
-    for (const [kind, name] of Object.entries(longNames)) {
-      test(`fits a long name ${kind} everywhere at ${width}px in ${colorScheme}`, async ({
-        page,
-        request,
-      }) => {
-        await addTemplates(request, 'Invoice');
-        await page.setViewportSize({width, height: 800});
-        await page.emulateMedia({colorScheme});
-        await page.goto('/');
-        await expect(
-          page.getByRole('heading', {name: 'Invoice'}),
-        ).toBeVisible();
+test.describe(() => {
+  test.use(causesErrors(errorStatus(503), noAnswer));
 
-        await expectUploadStatesToFit(page, name);
-        await expectDeleteStatesToFit(page, request, name);
-      });
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const width of [320, 1280]) {
+      for (const [kind, name] of Object.entries(longNames)) {
+        test(`fits a long name ${kind} everywhere at ${width}px in ${colorScheme}`, async ({
+          page,
+          request,
+        }) => {
+          await addTemplates(request, 'Invoice');
+          await page.setViewportSize({width, height: 800});
+          await page.emulateMedia({colorScheme});
+          await page.goto('/');
+          await expect(
+            page.getByRole('heading', {name: 'Invoice'}),
+          ).toBeVisible();
+
+          await expectUploadStatesToFit(page, name);
+          await expectDeleteStatesToFit(page, request, name);
+        });
+      }
     }
   }
-}
+});
 
-test('keeps the delete dialog usable on a short screen', async ({
-  page,
-  request,
-}) => {
-  const name = longNames['without spaces'];
-  await addTemplates(request, name);
-  await page.setViewportSize({width: 320, height: 480});
-  await page.route('/api/templates/*', (route) =>
-    route.fulfill({
-      status: 503,
-      json: {code: 'storage_unavailable', message: 'The store is offline.'},
-    }),
-  );
-  await page.goto('/');
-  await page.getByRole('button', {name: `Delete ${name}`}).click();
-  const dialog = page.getByRole('alertdialog');
-  const confirm = dialog.getByRole('button', {name: 'Delete'});
+test.describe(() => {
+  test.use(causesErrors(errorStatus(503)));
 
-  await confirm.scrollIntoViewIfNeeded();
-  await expect(confirm).toBeInViewport({ratio: 1});
-  await confirm.click();
+  test('keeps the delete dialog usable on a short screen', async ({
+    page,
+    request,
+  }) => {
+    const name = longNames['without spaces'];
+    await addTemplates(request, name);
+    await page.setViewportSize({width: 320, height: 480});
+    await page.route('/api/templates/*', (route) =>
+      route.fulfill({
+        status: 503,
+        json: {code: 'storage_unavailable', message: 'The store is offline.'},
+      }),
+    );
+    await page.goto('/');
+    await page.getByRole('button', {name: `Delete ${name}`}).click();
+    const dialog = page.getByRole('alertdialog');
+    const confirm = dialog.getByRole('button', {name: 'Delete'});
 
-  await expect(dialog.getByText('The store is offline.')).toBeInViewport({
-    ratio: 1,
+    await confirm.scrollIntoViewIfNeeded();
+    await expect(confirm).toBeInViewport({ratio: 1});
+    await confirm.click();
+
+    await expect(dialog.getByText('The store is offline.')).toBeInViewport({
+      ratio: 1,
+    });
+    // Trying again takes no scrolling.
+    await expect(confirm).toBeInViewport({ratio: 1});
   });
-  // Trying again takes no scrolling.
-  await expect(confirm).toBeInViewport({ratio: 1});
 });
 
 const sizes = [
