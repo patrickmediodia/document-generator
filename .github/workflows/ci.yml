@@ -53,7 +53,8 @@ jobs:
   browser:
     env:
       BROWSER_SEED: ${{ vars.BROWSER_SEED || '42' }}
-    runs-on: ubuntu-latest
+    # The reference screenshots match how this image renders.
+    runs-on: ubuntu-24.04
     steps:
       - *checkout
       - *setup-node
@@ -62,7 +63,8 @@ jobs:
       - *install-backend
       - working-directory: frontend
         run: npx playwright install --with-deps --only-shell chromium firefox webkit
-      - run: ./scripts/test-browser.sh
+      - id: browser-tests
+        run: ./scripts/test-browser.sh
       - name: Report browser seed
         if: failure()
         run: printf 'BROWSER_SEED=%s\n' "$BROWSER_SEED"
@@ -72,5 +74,18 @@ jobs:
         with:
           name: browser-results
           path: frontend/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+      # These come last, because a new run clears the results of the one before.
+      - name: Make new screenshots
+        if: failure() && steps.browser-tests.outcome == 'failure'
+        run: ./scripts/test-browser.sh screenshots --project=chromium --update-snapshots=changed
+      - name: Upload new screenshots
+        if: failure() && steps.browser-tests.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: new-screenshots
+          path: frontend/tests/e2e/screenshots
+          overwrite: true
           retention-days: 7
           if-no-files-found: ignore

@@ -6,6 +6,10 @@ import {defineConfig} from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
   workers: 1,
+  // Rendering differs between computers, so only CI compares screenshots, and
+  // it also makes the references.
+  ignoreSnapshots: (process.env.CI ?? '') === '',
+  snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
   use: {
     baseURL: 'http://127.0.0.1:18000',
     screenshot: 'only-on-failure',
