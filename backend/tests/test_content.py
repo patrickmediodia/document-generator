@@ -649,7 +649,16 @@ _HIDDEN = {
         _branches(f"<w:r><w:t>{_FETCH}</w:t></w:r>", ""), _PAGE
     ),
     "a comment splits the code": _field(_code(" REF<!--b-->X a ")),
-    "an unknown mark": _field(_PAGE, _mark("stop")),
+    "an unknown mark": _paragraph(_mark("begin"), _PAGE, _mark("stop")),
+    "a field that begins in a branch and ends outside": _paragraph(
+        _branches(_mark("begin") + _PAGE, ""), _mark("end")
+    ),
+    "a field that a change would halve": _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE), _mark("end")
+    ),
+    "deleted text outside a deletion": _field(
+        _code(" PAGE ", "delInstrText")
+    ),
     "a nested field left first by one choice": _field(
         _tracked("del", _code(" IF ", "delInstrText")),
         _tracked("ins", _code(" IF ")),
@@ -753,6 +762,18 @@ _ORDINARY = {
 def test_accepts_fields_where_word_writes_them(body: str) -> None:
     """Checks text boxes and tracked edits of fields."""
     _accepts(documents.docx(body))
+
+
+@pytest.mark.parametrize("changes", [8, 9])
+def test_limits_the_tracked_changes_in_one_instruction(changes: int) -> None:
+    """Checks the bound on the choices that are tried."""
+    switches = [_tracked("ins", _code("\\\\h "))] * changes
+    data = documents.docx(_field(_PAGE, *switches))
+
+    if changes > 8:
+        _refuses(data, "field")
+    else:
+        _accepts(data)
 
 
 def test_refuses_an_online_video() -> None:
