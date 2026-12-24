@@ -4,6 +4,7 @@ import {cleanup, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {App} from './app';
+import {stubColorScheme} from './color-scheme.test-helper';
 
 afterEach(() => {
   cleanup();
@@ -11,6 +12,7 @@ afterEach(() => {
 });
 
 function renderWithHealthCheck(respond: () => Response) {
+  stubColorScheme(false);
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     if (url !== '/api/health' || (init?.method ?? 'GET') !== 'GET') {
       throw new Error(`Unexpected request to ${url}`);
