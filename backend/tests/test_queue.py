@@ -339,6 +339,62 @@ def test_waits_up_to_ten_seconds_for_a_turn(
     _run(data_directory, test)
 
 
+async def _assert_all_free(app: _App) -> None:
+    """Takes all sixteen places and all three turns."""
+    contents = [bytes([100 + number]) for number in range(16)]
+    app.checker.held.update(contents)
+    sent = [await app.send(content) for content in contents]
+    assert app.checker.running == set(contents[:3])
+    assert not any(upload.status for upload in sent)
+    for content, upload in zip(contents, sent):
+        app.checker.finish(content)
+        assert await upload.answer() == (201, "")
+        await _settle()
+
+
+def test_drops_an_upload_whose_sender_left_before_its_turn(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that it is neither checked nor stored, and holds nothing."""
+
+    async def test(app: _App) -> None:
+        busy = [bytes([number]) for number in range(3)]
+        app.checker.held.update(busy)
+        running = [await app.send(content) for content in busy]
+        gone = await app.send(b"gone")
+
+        gone.disconnect()
+        for content, upload in zip(busy, running):
+            app.checker.finish(content)
+            await upload.answer()
+        await gone.answer()
+
+        assert b"gone" not in app.checker.started
+        assert await app.stored() == 3
+        await _assert_all_free(app)
+
+    _run(data_directory, test)
+
+
+def test_frees_everything_after_a_sender_leaves_during_its_check(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that the check ends and gives back its place and turn."""
+
+    async def test(app: _App) -> None:
+        app.checker.held.add(b"gone")
+        gone = await app.send(b"gone")
+
+        gone.disconnect()
+        app.checker.finish(b"gone")
+
+        await gone.answer()
+        assert await app.stored() == 1
+        await _assert_all_free(app)
+
+    _run(data_directory, test)
+
+
 def test_keeps_no_turn_for_one_who_stopped_waiting(
     data_directory: pathlib.Path,
 ) -> None:

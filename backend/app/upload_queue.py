@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator, Iterator
 import contextlib
 
 import fastapi
+from starlette import requests
 
 from app import api_models
 from app import errors
@@ -80,6 +81,7 @@ class UploadQueue:
         Raises:
             errors.RefusedError: There is no place or turn, or the body cannot
                 be accepted.
+            requests.ClientDisconnect: The client left before its turn.
         """
         with self._place() as placed:
             async with uploads.body_limit():
@@ -88,4 +90,8 @@ class UploadQueue:
                     raise errors.RefusedError(*BUSY)
                 content = await uploads.read(request)
             async with self._turn():
+                # Nobody would see the result, and a retry would store the
+                # file twice.
+                if await request.is_disconnected():
+                    raise requests.ClientDisconnect
                 yield content
