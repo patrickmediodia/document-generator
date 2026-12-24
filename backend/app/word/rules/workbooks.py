@@ -78,7 +78,7 @@ class Workbook(parts.Parts):
             errors.RefusedError: It is too large, or holds macros, outside
                 links, data connections or embedded objects.
         """
-        size = sum(entry.file_size for entry in self._archive.infolist())
+        size = sum(entry.file_size for entry in self._zipped.infolist())
         if size > MAX_WORKBOOK_BYTES:
             raise errors.RefusedError(*refusals.TOO_LARGE)
         check_names(self._entries)

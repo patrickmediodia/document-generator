@@ -91,7 +91,7 @@ class _Package(parts.Parts):
             return
         self._workbooks.add(name)
         try:
-            with zipfile.ZipFile(io.BytesIO(self._read(name))) as archive:
+            with zipfile.ZipFile(io.BytesIO(self.read(name))) as archive:
                 workbooks.Workbook(archive).check_as_workbook()
         except (zipfile.BadZipFile, ValueError) as error:
             raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK) from error

@@ -1,6 +1,6 @@
 """Reads the entries of a zip file within limits."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, KeysView
 import zipfile
 
 from app import errors
@@ -14,14 +14,14 @@ _CHUNK_BYTES = 64 * 1024
 class Archive:
     """The entries of one zip file, by their case-insensitive names."""
 
-    def __init__(self, archive: zipfile.ZipFile) -> None:
-        """Checks the archive's list of entries before reading any of them.
+    def __init__(self, zipped: zipfile.ZipFile) -> None:
+        """Checks the zip file's list of entries before reading any of them.
 
         Raises:
             errors.RefusedError: The entries cannot be accepted.
         """
-        self._archive = archive
-        entries = archive.infolist()
+        self._zipped = zipped
+        entries = zipped.infolist()
         if (
             len(entries) > MAX_ENTRIES
             or sum(entry.file_size for entry in entries) > MAX_EXPANDED_BYTES
@@ -36,6 +36,19 @@ class Archive:
         if any(entry.compress_type not in methods for entry in entries):
             raise errors.RefusedError(*refusals.DAMAGED)
 
+    @property
+    def names(self) -> KeysView[str]:
+        """The entries' names in lower case, in the order they are stored."""
+        return self._entries.keys()
+
+    def size(self, name: str) -> int:
+        """Gets the size an entry declares, which reading it verifies.
+
+        Returns:
+            The size in bytes.
+        """
+        return self._entries[name].file_size
+
     def _chunks(self, name: str) -> Iterator[bytes]:
         """Yields an entry's content, verifying its size and checksum.
 
@@ -47,14 +60,14 @@ class Archive:
         """
         entry = self._entries[name]
         size = 0
-        with self._archive.open(entry) as source:
+        with self._zipped.open(entry) as source:
             while chunk := source.read(_CHUNK_BYTES):
                 size += len(chunk)
                 yield chunk
         if size != entry.file_size:
             raise errors.RefusedError(*refusals.DAMAGED)
 
-    def _read(self, name: str) -> bytes:
+    def read(self, name: str) -> bytes:
         """Reads a whole entry.
 
         Returns:

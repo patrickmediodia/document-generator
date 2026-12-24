@@ -55,7 +55,7 @@ class Parts(archive.Archive):
     """A package whose parts can be found."""
 
     def _xml(self, name: str) -> etree._Element:
-        return xml_reading.parse(self._read(name))
+        return xml_reading.parse(self.read(name))
 
     def _content_types(self) -> dict[str, str]:
         """Reads the content type list.
