@@ -124,8 +124,10 @@ _OBJECTS = (
     ),
     "<w:sdt><w:sdtContent/></w:sdt>",
     "<w:sdt><w:sdtContent><w:r><w:rPr/></w:r></w:sdtContent></w:sdt>",
-    "<w:sdt><w:sdtContent><w:r><w:lastRenderedPageBreak/></w:r>"
-    "</w:sdtContent></w:sdt>",
+    (
+        "<w:sdt><w:sdtContent><w:r><w:lastRenderedPageBreak/></w:r>"
+        "</w:sdtContent></w:sdt>"
+    ),
     "<w:r><w:drawing/></w:r>",
     "<w:r><w:t>a</w:t></w:r>",
 )
