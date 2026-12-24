@@ -11,7 +11,8 @@ description: Show that a change works with screenshots or video in its pull requ
 - **The proof is in movement or sequence,** such as a transition, focus order or
   recovery after an error. Use a short video as well.
 - **Nothing visible changed.** Paste the request and response, or the command
-  and its output, as text. Do not screenshot text.
+  and its output, as text. Do not screenshot text. Remove credentials, cookies,
+  authorization headers and local paths first.
 
 Media supports the required checks and does not replace them. For each visible
 criterion, cover what it names: themes, widths, and failure and empty states. If
@@ -21,7 +22,9 @@ failure state. Leave out images that prove nothing new.
 ## Capture
 
 1. Commit first. Run the real app from a clean checkout of the commit under
-   review, following "Run locally" in `README.md`. Do not use mockups.
+   review, following "Run locally" and the browser setup in `README.md`. Check
+   that the ports you capture serve this checkout and not another one. Do not use
+   mockups.
 2. Use synthetic data only. Cause failures for real where you can, for example by
    stopping the API.
 3. Save media outside the repository, or in the ignored `frontend/test-results/`,
@@ -55,8 +58,9 @@ its criterion, state, theme and width.
 
 ## Attach
 
-Only the orchestrator attaches media, as part of updating the pull request under
-`.workflow-kit/workflow/publication.md`. It opens every file itself first.
+Only the orchestrator, or a publisher it dispatches, attaches media, as part of
+updating the pull request under `.workflow-kit/workflow/publication.md`. They
+open every file first.
 
 This needs GitHub CLI 2.99.0 or later, write access, and an OAuth or personal
 access token. GitHub App tokens, including the one in GitHub Actions, cannot
@@ -78,15 +82,18 @@ upload. Images can be 10 MB, and so can videos on a free plan.
 
    Alt text says what the image shows. Video has none, so its caption must say
    what happens. A video reference must be alone in its paragraph to play inline.
-3. Attach every file in one command. It replaces the names with uploaded links.
+3. From the folder that holds the media, attach every file in one command. It
+   replaces the names with uploaded links.
 
    ```sh
-   gh pr edit <number> --body-file body.md \
+   gh pr edit <number> --repo patrickmediodia/document-generator \
+     --body-file body.md \
      --attach status-dark-320.png --attach recovery.webm
    ```
 
-4. If the command fails, reread the live body before retrying. Some files may
-   have uploaded, so attach only the missing ones.
+4. If the command fails, some files may have uploaded. Save the live body as
+   `body.md` again before retrying, and attach only the files it still names
+   locally.
 
 If `gh` cannot attach, ask the user to update it or to drag the files into the
 pull request in a browser. Keep the evidence pending until then. Do not use
@@ -97,10 +104,14 @@ another host, a media branch or an unofficial upload tool.
 - Every link loads. Use a GET request without signing in, because HEAD requests
   fail: `curl -sL -o /dev/null -w '%{http_code} %{content_type}\n' <url>` should
   print `200` and an image or video type.
-- Everything renders. Fetch the body with
-  `gh api repos/{owner}/{repo}/pulls/<number> -H 'Accept: application/vnd.github.html+json' --jq .body_html`
-  and count one `<img` or `<video` for each file, with no local file name left.
-  Do not post this output, because it contains signed links.
+- No local file name is left in the body that
+  `gh pr view <number> --repo patrickmediodia/document-generator --json body`
+  returns.
+- Everything renders. Fetch the rendered body with
+  `gh api repos/patrickmediodia/document-generator/pulls/<number> -H 'Accept: application/vnd.github.html+json' --jq .body_html`
+  and count one `<img` or `<video` for each file. A video player shows its file
+  name, which is expected. Do not post this output, because it contains signed
+  links.
 
 ## When the revision changes
 

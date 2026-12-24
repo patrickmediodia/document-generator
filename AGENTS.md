@@ -95,10 +95,11 @@ check fails or has not run.
 
 When a change affects something people can see, show it working in the pull
 request with screenshots or video of the app at the reviewed commit. For other
-changes, show the request and response or the command output as text. Follow the
-`pr-media` skill when planning, capturing and attaching this evidence, in
-[Claude Code](.claude/skills/pr-media/SKILL.md) or
-[Codex](.agents/skills/pr-media/SKILL.md). Only the orchestrator attaches media.
+changes in behavior, show the request and response or the command output as text.
+Follow the `pr-media` skill when planning, capturing and attaching this evidence,
+in [Claude Code](.claude/skills/pr-media/SKILL.md) or
+[Codex](.agents/skills/pr-media/SKILL.md). Only the orchestrator, or a publisher it
+dispatches, attaches media.
 
 ## Project review standard
 
