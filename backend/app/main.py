@@ -20,9 +20,9 @@ from starlette import requests
 from app import access
 from app import api_models
 from app import errors
-from app import fields
-from app import packages
 from app import storage
+from app.word import fields
+from app.word import packages
 
 _LOGGER = logging.getLogger("uvicorn.error")
 _WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml."

@@ -5,8 +5,8 @@ import pytest
 
 from app import api_models
 from app import errors
-from app import fields
-from app import packages
+from app.word import fields
+from app.word import packages
 
 Code = api_models.ErrorCode
 Notice = api_models.NoticeCode

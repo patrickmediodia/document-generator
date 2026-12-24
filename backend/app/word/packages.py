@@ -1,4 +1,4 @@
-"""Opens uploaded Word packages."""
+"""Opens uploaded Word packages and refuses unsafe or damaged ones."""
 
 from collections.abc import Collection, Iterator, Mapping, Sequence
 import io
