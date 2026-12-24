@@ -1,9 +1,10 @@
 /*
  * Rules for every JavaScript and TypeScript file.
  *
- * Forbids code that is hard to read or easy to get wrong: long functions, deep
- * nesting, forgotten console messages, lint turned off without a reason, and
- * variables that silently resolve to a browser global.
+ * Forbids code that is hard to read or easy to get wrong: long functions or
+ * functions with more than 8 paths through them, deep nesting, forgotten console
+ * messages, lint turned off without a reason, and variables that silently
+ * resolve to a browser global.
  */
 import js from '@eslint/js';
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
@@ -31,10 +32,12 @@ export const everyFile = {
       {allow: ['eslint-disable-line', 'eslint-disable-next-line']},
     ],
     '@eslint-community/eslint-comments/require-description': 'error',
+    complexity: ['error', 8],
     curly: ['error', 'all'],
     eqeqeq: ['error', 'always', {null: 'ignore'}],
     'func-style': ['error', 'declaration', {allowTypeAnnotation: true}],
-    'max-lines': ['error', {skipBlankLines: true, skipComments: true}],
+    // A file has one job, which review checks. A line count does not.
+    'max-lines': 'off',
     'max-lines-per-function': [
       'error',
       {max: 100, skipBlankLines: true, skipComments: true},

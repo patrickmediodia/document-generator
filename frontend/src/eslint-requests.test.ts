@@ -24,6 +24,15 @@ const faults: Fault[] = [
     rule: 'no-restricted-properties',
     message: 'Send requests through lib/',
   })),
+  ...['navigator', 'window.navigator', 'globalThis.navigator'].map(
+    (object) => ({
+      fault: `a request through ${object}.sendBeacon`,
+      file: 'src/features/a/a.ts',
+      code: `${object}.sendBeacon('/a');`,
+      rule: 'no-restricted-properties',
+      message: 'Send requests through lib/',
+    }),
+  ),
 ];
 
 test.each(faults)(

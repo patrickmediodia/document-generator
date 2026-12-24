@@ -20,5 +20,6 @@ export const requestProperties = [
       message: requestMessage,
     })),
   ),
-  {object: 'navigator', property: 'sendBeacon', message: requestMessage},
+  // Any object, so that window.navigator.sendBeacon counts too.
+  {property: 'sendBeacon', message: requestMessage},
 ];

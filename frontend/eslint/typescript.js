@@ -76,7 +76,6 @@ export const generatedTypes = {
   rules: {
     '@typescript-eslint/consistent-indexed-object-style': 'off',
     '@typescript-eslint/naming-convention': 'off',
-    'max-lines': 'off',
   },
 };
 

@@ -62,10 +62,6 @@ export default defineConfig(
     },
   },
   {
-    files: lintFiles,
-    rules: {'max-lines': 'off'},
-  },
-  {
     files: typescriptFiles,
     ...typedCode,
     languageOptions: {

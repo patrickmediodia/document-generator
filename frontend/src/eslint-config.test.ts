@@ -10,6 +10,12 @@ import {
   type Sample,
 } from './eslint.test-helper';
 
+/** A function that has this many paths through it. */
+function functionWithPaths(paths: number): string {
+  const branches = 'if (a) { b(); }\n'.repeat(paths - 1);
+  return `export function f(a, b) {\n${branches}}`;
+}
+
 const faults: Fault[] = [
   {
     fault: 'unchecked API data',
@@ -67,6 +73,13 @@ const faults: Fault[] = [
     rule: 'max-depth',
   },
   {
+    fault: 'a function with too many paths',
+    file: 'src/lib/a.ts',
+    code: functionWithPaths(9),
+    rule: 'complexity',
+    message: 'Maximum allowed is 8',
+  },
+  {
     fault: 'a conditional hook',
     file: 'src/features/a/a.ts',
     code: 'export function useA(on) { if (on) { useState(on); } }',
@@ -105,12 +118,28 @@ test.each(faults)(
 
 const accepted: Sample[] = [
   {file: 'eslint.config.js', code: 'f();', rule: 'no-restricted-syntax'},
+  {file: 'eslint/colors.js', code: 'f();', rule: 'no-restricted-syntax'},
 ];
 
 test.each(accepted)(
   'lint accepts $code',
   async (sample) => {
     expect(await lint(sample)).toStrictEqual([]);
+  },
+  lintTimeout,
+);
+
+test.each([
+  {
+    allowed: 'a function with 8 paths',
+    code: functionWithPaths(8),
+    rule: 'complexity',
+  },
+  {allowed: 'a long file', code: 'f();\n'.repeat(400), rule: 'max-lines'},
+])(
+  'lint accepts $allowed',
+  async ({code, rule}) => {
+    expect(await lint({file: 'src/lib/a.ts', code, rule})).toStrictEqual([]);
   },
   lintTimeout,
 );
