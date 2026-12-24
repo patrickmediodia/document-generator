@@ -47,6 +47,10 @@ FIELD = _unsafe(
     "outside content, or one whose name another field supplies",
     "Remove the field in Word, or turn it into ordinary text",
 )
+ONLINE_VIDEO = _unsafe(
+    "holds an online video",
+    "Remove the video in Word, or replace it with a link to it",
+)
 MAIL_MERGE = _unsafe(
     "is connected to a mail merge data source",
     "In Word, turn it back into a normal document",

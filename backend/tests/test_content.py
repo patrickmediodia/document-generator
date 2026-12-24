@@ -76,6 +76,8 @@ def _link(kind: str, target: str, mode: str = "External") -> bytes:
         f"{_MS}2007/relationships/stylesWithEffects",
         f"{_MS}2007/relationships/hdphoto",
         f"{_MS}2007/relationships/customData",
+        f"{_MS}2019/05/relationships/documenttasks",
+        f"{_MS}2020/10/relationships/intelligence",
         f"{_MS}2007/relationships/customDataProps",
         f"{_MS}2020/02/relationships/classificationlabels",
         f"{_PACKAGE}metadata/core-properties",
@@ -304,7 +306,9 @@ def test_checks_deleted_and_current_field_codes_apart() -> None:
         (
             "<w:p>",
             _mark("begin"),
+            '<w:del w:id="1">',
             _code(" PAGE ", "delInstrText"),
+            "</w:del>",
             _code(" INCLUDETEXT a "),
             _mark("end"),
             "</w:p>",
@@ -525,3 +529,218 @@ def test_limits_the_expanded_size_of_a_chart_workbook() -> None:
 def test_names_embedded_objects(kind: str, mode: str) -> None:
     """Checks that the advice names what to remove."""
     _refuses(_link(kind, "a.bin", mode), "embedded object")
+
+
+_MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+_FETCH = ' INCLUDEPICTURE "https://example.invalid/a.png" '
+_PAGE = _code(" PAGE ")
+
+
+def _paragraph(*content: str) -> str:
+    return "".join(("<w:p>", *content, "</w:p>"))
+
+
+def _field(*content: str) -> str:
+    return _paragraph(_mark("begin"), *content, _mark("end"))
+
+
+def _branches(choice: str, fallback: str) -> str:
+    return (
+        f'<mc:AlternateContent {_MC} xmlns:x="urn:x">'
+        f'<mc:Choice Requires="x">{choice}</mc:Choice>'
+        f"<mc:Fallback>{fallback}</mc:Fallback></mc:AlternateContent>"
+    )
+
+
+def _tracked(kind: str, content: str) -> str:
+    return f'<w:{kind} w:id="1" w:author="a">{content}</w:{kind}>'
+
+
+def _ignored(content: str) -> str:
+    return f'<x:a {_MC} xmlns:x="urn:x" mc:Ignorable="x">{content}</x:a>'
+
+
+_HIDDEN = {
+    "a branch supplies the name": _field(
+        _branches(_PAGE, _code(_FETCH)),
+    ),
+    "branches begin the field": _paragraph(
+        _branches(_mark("begin") + _PAGE, _mark("begin") + _PAGE),
+        _code(_FETCH),
+        _mark("end"),
+    ),
+    "a field in a branch supplies the name": _field(
+        _branches(_mark("begin") + _code(" QUOTE a ") + _mark("end"), ""),
+        _PAGE,
+    ),
+    "an ignored element supplies the name": _field(
+        _ignored(_PAGE), _code(_FETCH)
+    ),
+    "an ignored element ends the field": _paragraph(
+        _mark("begin"),
+        _ignored(_PAGE + _mark("end")),
+        _code(_FETCH),
+        _mark("end"),
+    ),
+    "an ignored element inside a run": _field(
+        "".join(
+            ("<w:r>", _ignored("<w:instrText> PAGE </w:instrText>"), "</w:r>")
+        ),
+        _code(_FETCH),
+    ),
+    "properties supply the name": _field(
+        f"<w:pPr>{_PAGE}</w:pPr>", _code(_FETCH)
+    ),
+    "a simple field supplies the name": _field(
+        f'<w:fldSimple w:instr=" QUOTE a ">{_PAGE}</w:fldSimple>',
+        _code(_FETCH),
+    ),
+    "an insertion hides the code": _field(
+        _tracked("ins", _PAGE), _code(_FETCH)
+    ),
+    "moved text hides the code": _field(
+        _tracked("moveTo", _PAGE), _code(_FETCH)
+    ),
+    "one change of two is accepted": _field(
+        _tracked("del", _code(" PAGE ", "delInstrText")),
+        _tracked("ins", _PAGE),
+        _code(_FETCH),
+    ),
+    "one change inside another": _field(
+        _tracked("ins", _tracked("del", _code(" PAGE ", "delInstrText"))),
+        _code(_FETCH),
+    ),
+    "an inserted table row hides the code": "".join(
+        (
+            "<w:tbl><w:tr><w:tc>",
+            _paragraph(_mark("begin")),
+            '</w:tc></w:tr><w:tr><w:trPr><w:ins w:id="1"/></w:trPr><w:tc>',
+            _paragraph(_PAGE),
+            "</w:tc></w:tr><w:tr><w:tc>",
+            _paragraph(_code(_FETCH), _mark("end")),
+            "</w:tc></w:tr></w:tbl>",
+        )
+    ),
+    "a second mark on the text": _field(
+        f'<w:r><w:instrText w:fldCharType="begin">{_FETCH}</w:instrText></w:r>'
+    ),
+    "a stray mark hides text between insertions": _field(
+        _tracked("ins", _PAGE),
+        f'<w:r><w:instrText w:fldCharType="begin">{_FETCH}</w:instrText></w:r>',
+        _tracked("ins", _PAGE),
+    ),
+    "text after the result starts": _field(
+        _code(" PRINT"), _mark("separate"), _code("DATE ")
+    ),
+    "ordinary text in the code": _field(
+        f"<w:r><w:t>{_FETCH}</w:t></w:r>", _PAGE
+    ),
+    "ordinary text in a branch in the code": _field(
+        _branches(f"<w:r><w:t>{_FETCH}</w:t></w:r>", ""), _PAGE
+    ),
+    "a comment splits the code": _field(_code(" REF<!--b-->X a ")),
+    "an unknown mark": _field(_PAGE, _mark("stop")),
+    "a nested field left first by one choice": _field(
+        _tracked("del", _code(" IF ", "delInstrText")),
+        _tracked("ins", _code(" IF ")),
+        _mark("begin") + _code(" PAGE ") + _mark("end"),
+    ),
+    "a field that never ends": _paragraph(_mark("begin"), _PAGE),
+    "a field that never begins": _paragraph(_PAGE, _mark("end")),
+    "another namespace": (
+        '<s:p xmlns:s="http://purl.oclc.org/ooxml/wordprocessingml/main">'
+        '<s:fldSimple s:instr=" PAGE "/></s:p>'
+    ),
+}
+
+
+@pytest.mark.parametrize("body", _HIDDEN.values(), ids=_HIDDEN.keys())
+def test_refuses_fields_that_word_could_read_otherwise(body: str) -> None:
+    """Checks hidden codes, and field elements where Word writes none."""
+    _refuses(documents.docx(body), "field")
+
+
+def _text_box(content: str) -> str:
+    inside = f"<w:txbxContent>{content}</w:txbxContent>"
+    return _paragraph(
+        "<w:r>",
+        _branches(
+            f"<w:drawing><x:shape>{inside}</x:shape></w:drawing>",
+            f"<w:pict><x:shape>{inside}</x:shape></w:pict>",
+        ),
+        "</w:r>",
+    )
+
+
+_NUMBERED = _field(_PAGE, _mark("separate"))
+_DELETED_PAGE = _tracked("del", _code(" PAGE ", "delInstrText"))
+_ORDINARY = {
+    "fields in a text box": _text_box(_NUMBERED),
+    "a text box inside a field's result": _paragraph(
+        _mark("begin"), _PAGE, _mark("separate")
+    )
+    + _text_box(_NUMBERED)
+    + _paragraph(_mark("end")),
+    "a switch removed": _field(
+        _code(" MERGEFIELD a "),
+        _tracked("del", _code("\\* Upper ", "delInstrText")),
+    ),
+    "a code replaced": _field(
+        _DELETED_PAGE,
+        _tracked("ins", _code(" NUMPAGES ")),
+        _code("\\* Arabic "),
+    ),
+    "an address replaced": _field(
+        _code(' HYPERLINK "'),
+        _tracked("del", _code("https://a.invalid", "delInstrText")),
+        _tracked("ins", _code("https://b.invalid")),
+        _code('" '),
+    ),
+    "a field inserted": _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("end"))
+    ),
+    "a field deleted": _paragraph(
+        _tracked(
+            "del",
+            _mark("begin") + _code(" PAGE ", "delInstrText") + _mark("end"),
+        )
+    ),
+    "a field in a deleted text box": _paragraph(
+        _tracked("del", _text_box(_NUMBERED))
+    ),
+    "a field across paragraphs": _paragraph(_mark("begin"), _code(" TOC "))
+    + _paragraph(_mark("separate"))
+    + _NUMBERED
+    + _paragraph(_mark("end")),
+    "a field in a content control and a link": _paragraph(
+        "<w:sdt><w:sdtContent><w:hyperlink>",
+        _mark("begin"),
+        _PAGE,
+        _mark("end"),
+        "</w:hyperlink></w:sdtContent></w:sdt>",
+    ),
+    "a field in an equation": _paragraph(
+        '<m:oMath xmlns:m="http://schemas.openxmlformats.org/'
+        'officeDocument/2006/math"><m:e>',
+        _mark("begin"),
+        _PAGE,
+        _mark("end"),
+        "</m:e></m:oMath>",
+    ),
+}
+
+
+@pytest.mark.parametrize("body", _ORDINARY.values(), ids=_ORDINARY.keys())
+def test_accepts_fields_where_word_writes_them(body: str) -> None:
+    """Checks text boxes and tracked edits of fields."""
+    _accepts(documents.docx(body))
+
+
+def test_refuses_an_online_video() -> None:
+    """Checks a video that carries web page code."""
+    video = (
+        '<v:webVideoPr xmlns:v="http://schemas.microsoft.com/office/word/'
+        '2012/wordprocessingDrawing" embeddedHtml="a"/>'
+    )
+
+    _refuses(documents.docx(parts={"word/a.xml": video}), "online video")

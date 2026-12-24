@@ -36,6 +36,9 @@ def check(name: str, root: etree._Element) -> None:
     ole = "{urn:schemas-microsoft-com:office:office}OLEObject"
     if next(root.iter(ole), None) is not None:
         raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
+    # It holds web page code, which Word runs to play the video.
+    if next(root.iter("{*}webVideoPr"), None) is not None:
+        raise errors.RefusedError(*refusals.ONLINE_VIDEO)
     field_codes.check(root)
     _check_mail_merge(root)
     drawings.check(name, root)

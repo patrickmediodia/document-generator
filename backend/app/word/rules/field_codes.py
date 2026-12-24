@@ -6,6 +6,7 @@ outside content. ADDIN holds data for citation tools.
 """
 
 from collections.abc import Iterator
+import itertools
 import re
 
 from lxml import etree
@@ -30,7 +31,19 @@ USERNAME XE
 _LISTED = frozenset(_CODES.split())
 
 
-def _link_arguments(arguments: str) -> Iterator[str]:
+# A quoted argument, a switch, or a bare word.
+_ARGUMENT = re.compile(
+    r'"(?P<quoted>(?:[^"\\]|\\.)*)"?'
+    r'|(?P<switch>\\[A-Za-z*#@!](?![^\s"]))'
+    r'|(?P<word>[^\s"]+)'
+)
+# The switches of HYPERLINK that take a value, which is not an address.
+_SWITCHES_WITH_VALUE = ("\\l", "\\o", "\\t", "\\*")
+# The most tracked changes that one instruction can hold.
+MAX_CHANGES = 8
+
+
+def _link_addresses(arguments: str) -> Iterator[str]:
     """Yields what a HYPERLINK code can use as its address.
 
     Args:
@@ -39,18 +52,17 @@ def _link_arguments(arguments: str) -> Iterator[str]:
     Yields:
         Each argument that does not belong to a switch.
     """
-    # A quoted argument, a switch, or a word.
-    token = r'"((?:[^"\\]|\\.)*)"?|(\\[A-Za-z*#@!](?![^\s"]))|([^\s"]+)'
-    skip = False
-    for quoted, switch, word in re.findall(token, arguments):
-        if skip:
-            skip = False
-        elif switch:
-            # These switches take an argument that is not an address.
-            skip = switch.lower() in ("\\l", "\\o", "\\t", "\\*")
-        else:
+    found = _ARGUMENT.finditer(arguments)
+    for argument in found:
+        switch = argument["switch"]
+        if switch is None:
+            text = argument["quoted"]
+            if text is None:
+                text = argument["word"]
             # In a field code, a backslash stands before each real one.
-            yield re.sub(r"\\(.)", r"\1", quoted or word)
+            yield re.sub(r"\\(.)", r"\1", text)
+        elif switch.lower() in _SWITCHES_WITH_VALUE:
+            next(found, None)
 
 
 def _check_instruction(code: str) -> None:
@@ -58,9 +70,42 @@ def _check_instruction(code: str) -> None:
     if first is None or first[1].upper() not in _LISTED:
         raise errors.RefusedError(*refusals.FIELD)
     if first[1].upper() == "HYPERLINK":
-        for address in _link_arguments(code[first.end() :]):
+        for address in _link_addresses(code[first.end() :]):
             if not addresses.is_allowed_link(address):
                 raise errors.RefusedError(*refusals.LINK)
+
+
+def _versions(pieces: list[instructions.Piece]) -> Iterator[str]:
+    """Yields the instruction for each way of accepting and rejecting.
+
+    Args:
+        pieces: The instruction and the changes each piece depends on.
+
+    Yields:
+        The text that Word shows after each choice.
+
+    Raises:
+        errors.RefusedError: There are too many changes to try each choice.
+    """
+    changes = list({change for piece in pieces for change in piece.changes})
+    if len(changes) > MAX_CHANGES:
+        raise errors.RefusedError(*refusals.FIELD)
+    for choice in itertools.product((True, False), repeat=len(changes)):
+        accepted = dict(zip(changes, choice))
+        yield "".join(
+            piece.text
+            for piece in pieces
+            if all(accepted[change] == change.adds for change in piece.changes)
+        )
+
+
+def _runs_nothing(code: str) -> bool:
+    """Checks for an instruction without a name, only switches at most.
+
+    Returns:
+        True if it is blank or starts with a switch.
+    """
+    return not code.strip() or code.lstrip().startswith("\\")
 
 
 def check(root: etree._Element) -> None:
@@ -68,7 +113,11 @@ def check(root: etree._Element) -> None:
 
     Raises:
         errors.RefusedError: A code is not listed, is supplied by another field
-            or links elsewhere.
+            or links elsewhere, or a field is not as Word writes it.
     """
-    for code in instructions.read(root):
-        _check_instruction(code)
+    for pieces in instructions.read(root):
+        tracked = any(piece.changes for piece in pieces)
+        for code in _versions(pieces):
+            # Some choices of changes remove the name and leave no field code.
+            if not (tracked and _runs_nothing(code)):
+                _check_instruction(code)

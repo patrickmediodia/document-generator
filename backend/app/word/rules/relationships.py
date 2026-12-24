@@ -69,7 +69,9 @@ _LISTED = frozenset(
                 "2014/relationships/chartEx",
                 "2016/09/relationships/commentsIds",
                 "2018/08/relationships/commentsExtensible",
+                "2019/05/relationships/documenttasks",
                 "2020/02/relationships/classificationlabels",
+                "2020/10/relationships/intelligence",
             )
         ),
         *(
