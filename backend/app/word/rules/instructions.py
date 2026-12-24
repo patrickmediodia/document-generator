@@ -392,6 +392,7 @@ def _element(
 def _walk(
     node: etree._Element, around: _Around, reading: readings.Reading
 ) -> None:
+    """Reads what a judged element holds, but not what follows it."""
     tag = str(node.tag)
     if tag in _FIELD_ELEMENTS:
         _field_element(node, around, reading)

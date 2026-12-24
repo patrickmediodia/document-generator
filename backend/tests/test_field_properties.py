@@ -116,7 +116,7 @@ def _in_run_branches(node: _Node) -> _Node:
     return _inside("w:r")(both)
 
 
-# Places where text once went unread.
+# Places that can hold text inside a code.
 _TEXT_PLACES = st.sampled_from(
     [
         lambda node: node,
