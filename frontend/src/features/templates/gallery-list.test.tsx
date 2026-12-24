@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+
+import {act, fireEvent, screen} from '@testing-library/react';
+import {afterEach, expect, test, vi} from 'vitest';
+
+import {listOf, noAnswer, refusal, summary} from './api-answers.test-helper';
+import {hasFocus, renderGallery, resetPage} from './gallery.test-helper';
+
+afterEach(resetPage);
+
+function cardNames() {
+  return screen
+    .getAllByRole('heading', {level: 2})
+    .map((heading) => heading.textContent);
+}
+
+function uploadButton() {
+  return screen.getByRole<HTMLButtonElement>('button', {name: 'Upload'});
+}
+
+function search(text: string) {
+  fireEvent.change(screen.getByRole('searchbox', {name: 'Search templates'}), {
+    target: {value: text},
+  });
+}
+
+test('shows a card for each template in the order of the API', async () => {
+  renderGallery(() => listOf(summary('Zebra', 1), summary('Apple', 3)));
+
+  await screen.findByRole('heading', {level: 2, name: 'Zebra'});
+
+  expect(screen.getByRole('heading', {level: 1}).textContent).toBe('Templates');
+  expect(cardNames()).toStrictEqual(['Zebra', 'Apple']);
+  expect(screen.getByRole('status').textContent).toBe('2 templates');
+  expect(screen.getByText('1 field')).toBeDefined();
+  expect(screen.getByText('3 fields')).toBeDefined();
+  const date = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'}).format(
+    new Date('2026-12-20T12:00:00Z'),
+  );
+  expect(screen.getAllByText(date)).toHaveLength(2);
+  expect(screen.getByRole('button', {name: 'Delete Apple'})).toBeDefined();
+});
+
+test('announces loading and shows placeholders after one second', async () => {
+  vi.useFakeTimers();
+  const {announce} = renderGallery(async (_request, init) => noAnswer(init));
+
+  expect(screen.getByText('Loading templates…')).toBeDefined();
+  expect(announce.mock.calls[0]?.[0]).toBe('Loading templates…');
+  expect(uploadButton().disabled).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(999));
+  expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByRole('progressbar', {hidden: true})).toBeDefined();
+});
+
+test('invites the first upload when the library is empty', async () => {
+  renderGallery(() => listOf());
+
+  const title = await screen.findByRole('heading', {
+    name: 'Add your first template',
+  });
+
+  expect(title).toBeDefined();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(uploadButton().disabled).toBe(false);
+});
+
+test.each([
+  {typed: '  INVOICE ', shown: 'Invoice'},
+  {typed: 'Re\u0301sume\u0301', shown: 'R\u00e9sum\u00e9'},
+  {typed: 'me\u0301mo', shown: 'me\u0301mo'},
+  {typed: 'm\u00e9mo', shown: 'me\u0301mo'},
+])('finds "$shown" when "$typed" is typed', async ({typed, shown}) => {
+  renderGallery(() =>
+    listOf(
+      summary('Invoice'),
+      summary('R\u00e9sum\u00e9'),
+      summary('me\u0301mo'),
+    ),
+  );
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+
+  search(typed);
+
+  expect(cardNames()).toStrictEqual([shown]);
+  expect(screen.getByRole('status').textContent).toBe('1 of 3 templates');
+});
+
+test('offers to clear a search that matches nothing', async () => {
+  renderGallery(() => listOf(summary('Invoice')));
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+
+  search(' zz ');
+  expect(
+    screen.getByRole('heading', {name: 'No templates match "zz"'}),
+  ).toBeDefined();
+  expect(screen.getByRole('status').textContent).toBe('0 of 1 template');
+  fireEvent.click(screen.getByText('Clear search'));
+
+  expect(cardNames()).toStrictEqual(['Invoice']);
+  expect(hasFocus(screen.getByRole('searchbox'))).toBe(true);
+});
+
+test.each([
+  {
+    failure: 'a refusal',
+    answer: () => refusal(503, 'Free some disk space.'),
+    reason: 'Free some disk space.',
+  },
+  {
+    failure: 'an unreadable answer',
+    answer: () => new Response('?'),
+    reason: 'Check that the app is running, then try again.',
+  },
+])('explains $failure and loads again', async ({answer, reason}) => {
+  let failing = true;
+  renderGallery(() => (failing ? answer() : listOf(summary('Invoice'))));
+  await screen.findByRole('heading', {name: "Couldn't load your templates"});
+  expect(screen.getByRole('alert').textContent).toContain(reason);
+
+  failing = false;
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
+});
+
+test('fails after ten seconds without an answer', async () => {
+  vi.useFakeTimers();
+  renderGallery(async (_request, init) => noAnswer(init));
+
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+  expect(
+    screen.getByRole('heading', {name: "Couldn't load your templates"}),
+  ).toBeDefined();
+});
+
+test('cancels the request when the page is left', () => {
+  const signals: AbortSignal[] = [];
+  const {unmount} = renderGallery(async (_request, init) => {
+    signals.push(...(init.signal ? [init.signal] : []));
+    return noAnswer(init);
+  });
+
+  unmount();
+
+  expect(signals.map((signal) => signal.aborted)).toStrictEqual([true]);
+});

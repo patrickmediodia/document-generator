@@ -5,7 +5,7 @@ import {act, cleanup, render, screen} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {App} from './app';
-import {stubColorScheme} from './color-scheme.test-helper';
+import {stubColorScheme} from '@/components/color-scheme.test-helper';
 
 afterEach(() => {
   cleanup();
@@ -24,7 +24,7 @@ function appliedToken(name: string): string | undefined {
 }
 
 function renderApp() {
-  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({status: 'ok'})));
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({templates: []})));
   render(<App />);
 }
 
@@ -59,6 +59,7 @@ test('follows a change of the system color preference', () => {
 test('stops listening for preference changes when unmounted', () => {
   const colorScheme = stubColorScheme(false);
   renderApp();
+  expect(colorScheme.listenerCount()).toBeGreaterThan(0);
 
   cleanup();
 

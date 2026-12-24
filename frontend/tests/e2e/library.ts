@@ -1,0 +1,43 @@
+/* The template library behind the browser tests. */
+import {test as base, expect} from '@playwright/test';
+import type {APIRequestContext} from '@playwright/test';
+
+import {wordDocument} from './word-file';
+
+const wordType =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+async function emptyLibrary(request: APIRequestContext) {
+  const response = await request.get('/api/templates');
+  const body: unknown = await response.json();
+  const ids = JSON.stringify(body).matchAll(/"id":"(?<id>[^"]+)"/gu);
+  for (const match of ids) {
+    await request.delete(`/api/templates/${match.groups?.id ?? ''}`);
+  }
+}
+
+/** Every test that uses this starts from an empty library. */
+export const test = base.extend<{startsEmpty: undefined}>({
+  startsEmpty: [
+    async ({request}, use) => {
+      await emptyLibrary(request);
+      await use(undefined);
+    },
+    {auto: true},
+  ],
+});
+
+/** Adds templates through the API. The last one is shown first. */
+export async function addTemplates(
+  request: APIRequestContext,
+  ...names: string[]
+): Promise<void> {
+  for (const name of names) {
+    const response = await request.post('/api/templates', {
+      params: {filename: `${name}.docx`},
+      headers: {'content-type': wordType},
+      data: wordDocument('For {{client}} on {{date}}.'),
+    });
+    expect(response.status()).toBe(201);
+  }
+}

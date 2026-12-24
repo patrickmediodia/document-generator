@@ -1,0 +1,308 @@
+// @vitest-environment jsdom
+
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {afterEach, expect, test, vi} from 'vitest';
+
+import {
+  createdTemplate,
+  listOf,
+  noAnswer,
+  refusal,
+  summary,
+} from './api-answers.test-helper';
+import {
+  chooseFiles,
+  hasFocus,
+  renderGallery,
+  resetPage,
+  wordFile,
+} from './gallery.test-helper';
+
+afterEach(resetPage);
+
+type Upload = (init: RequestInit) => Response | Promise<Response>;
+
+/** A library that holds one template and answers uploads as told. */
+async function openLibrary(upload: Upload) {
+  const gallery = renderGallery((request, init) =>
+    request.startsWith('POST') ? upload(init) : listOf(summary('Invoice')),
+  );
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  return gallery;
+}
+
+function uploads(fetch: ReturnType<typeof renderGallery>['fetch']) {
+  return fetch.mock.calls.filter(([, init]) => init.method === 'POST');
+}
+
+function button(name: string) {
+  return screen.getByRole<HTMLButtonElement>('button', {name});
+}
+
+function cardNames() {
+  return screen
+    .getAllByRole('heading', {level: 2})
+    .map((heading) => heading.textContent);
+}
+
+test('names the file and keeps search working during an upload', async () => {
+  const {announce, fetch} = await openLibrary(noAnswer);
+  button('Upload').focus();
+
+  chooseFiles(wordFile('Lease.docx'));
+  chooseFiles(wordFile('Second.docx'));
+
+  expect(screen.getByText('Uploading Lease.docx')).toBeDefined();
+  const progress = screen.getByRole('progressbar');
+  expect(progress.getAttribute('aria-valuenow')).toBeNull();
+  expect(announce.mock.calls.at(-1)?.[0]).toBe(
+    'Uploading Lease.docx. Checking the document for fields…',
+  );
+  expect(button('Upload').getAttribute('aria-disabled')).toBe('true');
+  expect(hasFocus(button('Upload'))).toBe(true);
+  expect(uploads(fetch)).toHaveLength(1);
+  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
+  expect(screen.getByRole('status').textContent).toBe('0 of 1 template');
+});
+
+test('puts the new template first and clears the search', async () => {
+  const {announce} = await openLibrary(() => createdTemplate('Lease', 8));
+  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
+
+  chooseFiles(wordFile('Lease.docx'));
+
+  await screen.findByRole('heading', {level: 2, name: 'Lease'});
+  expect(cardNames()).toStrictEqual(['Lease', 'Invoice']);
+  expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
+  expect(screen.getByText('Lease uploaded.')).toBeDefined();
+  expect(screen.getByText('8 fields found.')).toBeDefined();
+  // The message bar announces itself a moment after it appears.
+  await waitFor(() =>
+    expect(announce.mock.calls.at(-1)?.[0]).toContain(
+      'Lease uploaded. 8 fields',
+    ),
+  );
+  expect(screen.queryByRole('progressbar')).toBeNull();
+
+  fireEvent.click(button('Dismiss'));
+  expect(screen.queryByText('Lease uploaded.')).toBeNull();
+  expect(hasFocus(button('Upload'))).toBe(true);
+});
+
+test.each([
+  {notices: [], title: 'Lease uploaded.', listed: 0},
+  {notices: ['A'], title: 'Lease uploaded, with 1 item to check.', listed: 1},
+  {
+    notices: ['A', 'B', 'C'],
+    title: 'Lease uploaded, with 3 items to check.',
+    listed: 3,
+  },
+  {
+    notices: ['A', 'B', 'C', '<b>D</b>'],
+    title: 'Lease uploaded, with 4 items to check.',
+    listed: 3,
+  },
+])('lists $listed of the notices', async ({notices, title, listed}) => {
+  await openLibrary(() => createdTemplate('Lease', 1, notices));
+
+  chooseFiles(wordFile('Lease.docx'));
+
+  await screen.findByText(title);
+  const items = screen
+    .queryAllByRole('listitem')
+    .map((item) => item.textContent);
+  // The cards are list items too.
+  expect(items.slice(0, -2)).toStrictEqual(notices.slice(0, listed));
+  const showAll = screen.queryByRole('button', {name: /^Show all/u});
+  expect(showAll !== null).toBe(notices.length > 3);
+});
+
+test('shows every notice on request and keeps focus on the message', async () => {
+  await openLibrary(() => createdTemplate('Lease', 2, ['A', 'B', 'C', 'D']));
+  chooseFiles(wordFile('Lease.docx'));
+
+  fireEvent.click(
+    await screen.findByRole('button', {name: 'Show all 4 items'}),
+  );
+
+  expect(screen.getByText('D')).toBeDefined();
+  expect(screen.queryByRole('button', {name: /^Show all/u})).toBeNull();
+  expect(hasFocus(screen.getByRole('group'))).toBe(true);
+});
+
+test.each([413, 415, 422])(
+  'offers another file after a %i refusal',
+  async (status) => {
+    await openLibrary(() => refusal(status, 'Not this one.'));
+    const picker = vi.spyOn(screen.getByLabelText('Word file'), 'click');
+
+    chooseFiles(wordFile('Lease.docx'));
+    await screen.findByText("Couldn't upload Lease.docx.");
+
+    expect(screen.getByText('Not this one.')).toBeDefined();
+    fireEvent.click(button('Choose another file'));
+    expect(picker).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each([
+  {status: 403, code: 'request_not_allowed'},
+  {status: 422 + 81, code: 'server_busy'},
+  {status: 500, code: 'something_new'},
+])('resends the same file after $code', async ({status, code}) => {
+  let failing = true;
+  const {fetch} = await openLibrary(() =>
+    failing
+      ? refusal(status, 'Wait a bit.', code)
+      : createdTemplate('Lease', 2),
+  );
+  const file = wordFile('Lease.docx');
+  chooseFiles(file);
+  await screen.findByText('Wait a bit.');
+
+  failing = false;
+  fireEvent.click(button('Try again'));
+
+  await screen.findByText('Lease uploaded.');
+  expect(uploads(fetch).map(([, init]) => init.body)).toStrictEqual([
+    file,
+    file,
+  ]);
+  expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
+});
+
+test('shows the reason of a check that failed, unknown to the page', async () => {
+  await openLibrary(() => refusal(422, 'The check failed.', 'check_failed'));
+
+  chooseFiles(wordFile('Lease.docx'));
+
+  await screen.findByText('The check failed.');
+  expect(button('Choose another file')).toBeDefined();
+});
+
+test('offers to refresh when an upload gets no usable answer', async () => {
+  const {fetch} = await openLibrary(() => new Response(null, {status: 500}));
+  chooseFiles(wordFile('Lease.docx'));
+  await screen.findByText("Couldn't confirm the upload of Lease.docx.");
+  expect(
+    screen.getByText(
+      'The template may have been saved. Refresh the list before you upload it again.',
+    ),
+  ).toBeDefined();
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+
+  fireEvent.click(button('Refresh list'));
+
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  expect(screen.queryByText(/Couldn't confirm/u)).toBeNull();
+  expect(uploads(fetch)).toHaveLength(1);
+  expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
+});
+
+test('clears the search on refresh, so that a saved template shows', async () => {
+  await openLibrary(() => new Response(null, {status: 500}));
+  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
+  chooseFiles(wordFile('Lease.docx'));
+  await screen.findByRole('button', {name: 'Refresh list'});
+
+  fireEvent.click(button('Refresh list'));
+
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
+});
+
+test('moves focus to the search box if success removes the focused control', async () => {
+  let answer: ((response: Response) => void) | undefined;
+  await openLibrary(
+    async () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  );
+  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
+  chooseFiles(wordFile('Lease.docx'));
+  const clearSearch = screen.getByText<HTMLButtonElement>('Clear search');
+  clearSearch.focus();
+  expect(hasFocus(clearSearch)).toBe(true);
+
+  answer?.(createdTemplate('Lease', 1));
+
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('searchbox'))).toBe(true),
+  );
+});
+
+test('gives an upload sixty seconds', async () => {
+  await openLibrary(noAnswer);
+  vi.useFakeTimers();
+  chooseFiles(wordFile('Lease.docx'));
+
+  await act(() => vi.advanceTimersByTimeAsync(59_999));
+  expect(screen.getByRole('progressbar')).toBeDefined();
+
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(
+    screen.getByText("Couldn't confirm the upload of Lease.docx."),
+  ).toBeDefined();
+});
+
+test('cancels an upload when the page is left', async () => {
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const {unmount} = await openLibrary(async (init) => {
+    signals.push(init.signal);
+    return noAnswer(init);
+  });
+  chooseFiles(wordFile('Lease.docx'));
+
+  unmount();
+
+  expect(signals.map((signal) => signal?.aborted)).toStrictEqual([true]);
+});
+
+const limit = 10 * 1024 * 1024;
+
+test.each([
+  {
+    refused: 'several files',
+    files: [wordFile('a.docx'), wordFile('b.docx'), wordFile('c.docx')],
+    title: "Couldn't upload 3 files.",
+    reason: 'Upload one file at a time.',
+    action: 'Choose a file',
+  },
+  {
+    refused: 'another format',
+    files: [wordFile('old.doc')],
+    title: "Couldn't upload old.doc.",
+    reason:
+      'Only Word files ending in .docx or .dotx can be uploaded. For another Word format, save a copy as .docx first.',
+    action: 'Choose another file',
+  },
+  {
+    refused: 'a file one byte over 10 MB',
+    files: [wordFile('big.docx', limit + 1)],
+    title: "Couldn't upload big.docx.",
+    reason:
+      'The file is over 10 MB. Reduce its size, for example by compressing its pictures in Word.',
+    action: 'Choose another file',
+  },
+])('refuses $refused at once', async ({files, title, reason, action}) => {
+  const {fetch} = await openLibrary(noAnswer);
+
+  chooseFiles(...files);
+
+  expect(screen.getByText(title)).toBeDefined();
+  expect(screen.getByText(reason)).toBeDefined();
+  expect(button(action)).toBeDefined();
+  expect(uploads(fetch)).toHaveLength(0);
+});
+
+test.each([wordFile('exactly.docx', limit), wordFile('UPPER.DOTX')])(
+  'sends $name',
+  async (file) => {
+    const {fetch} = await openLibrary(noAnswer);
+
+    chooseFiles(file);
+
+    expect(uploads(fetch)).toHaveLength(1);
+  },
+);
