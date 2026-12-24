@@ -1,6 +1,7 @@
 """Opens uploaded Word packages and refuses unsafe or damaged ones."""
 
 from collections.abc import Collection, Iterable, Iterator, Mapping
+import errno
 import io
 import posixpath
 import re
@@ -59,7 +60,7 @@ _DAMAGED = (
         "then upload that file."
     ),
 )
-_TOO_LARGE = (
+TOO_LARGE = (
     api_models.ErrorCode.CONTENTS_TOO_LARGE,
     (
         "The document holds too much. Make it smaller, for example by "
@@ -124,10 +125,12 @@ def _parse(data: bytes) -> etree._Element:
     try:
         root = etree.fromstring(data, parser)
     except etree.XMLSyntaxError as error:
+        if error.code == etree.ErrorTypes.ERR_NO_MEMORY:
+            raise errors.RefusedError(*TOO_LARGE) from error
         if _declares_type(data):
             raise errors.RefusedError(*_UNSAFE) from error
         if error.code == etree.ErrorTypes.ERR_RESOURCE_LIMIT:
-            raise errors.RefusedError(*_TOO_LARGE) from error
+            raise errors.RefusedError(*TOO_LARGE) from error
         raise errors.RefusedError(*_DAMAGED) from error
     if root.getroottree().docinfo.doctype:
         raise errors.RefusedError(*_UNSAFE)
@@ -246,7 +249,7 @@ class _Package:
             len(entries) > MAX_ENTRIES
             or sum(entry.file_size for entry in entries) > MAX_EXPANDED_BYTES
         ):
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
         self._entries = {entry.filename.lower(): entry for entry in entries}
         if len(self._entries) != len(entries):
             raise errors.RefusedError(*_DAMAGED)
@@ -308,7 +311,7 @@ class _Package:
         if "[content_types].xml" not in self._entries:
             raise errors.RefusedError(*_NOT_WORD)
         if self._entries["[content_types].xml"].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
         root = self._xml("[content_types].xml")
         defaults = {
             node.get("Extension", "").lower(): node.get(
@@ -341,7 +344,7 @@ class _Package:
         if name not in self._entries:
             return []
         if self._entries[name].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
         return [
             (node.get("Type", ""), node.get("Target", ""))
             for node in self._xml(name).iter(f"{_RELS}Relationship")
@@ -361,7 +364,7 @@ class _Package:
             if name in field_parts or _is_xml(name, types[name])
         )
         if total > MAX_XML_BYTES:
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
 
     def _check_types(self, types: Mapping[str, str]) -> None:
         """Refuses macros and embedded objects by part name and type.
@@ -527,7 +530,13 @@ def open_package(data: bytes) -> list[etree._Element]:
         struct.error,
         EOFError,
         NotImplementedError,
-        OSError,
         ValueError,
     ) as error:
+        raise errors.RefusedError(*_DAMAGED) from error
+    except OSError as error:
+        if error.errno == errno.ENOMEM:
+            raise errors.RefusedError(*TOO_LARGE) from error
+        # The process's own limit says nothing about the file.
+        if error.errno in (errno.EMFILE, errno.ENFILE):
+            raise
         raise errors.RefusedError(*_DAMAGED) from error

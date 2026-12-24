@@ -5,18 +5,23 @@ to that application alone.
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from collections.abc import Callable
 import datetime
+import logging
 import re
+import sys
 from typing import Annotated
 import urllib.parse
 
 import fastapi
 
 from app import api_models
+from app import checking
 from app import config
 from app import errors
 from app import storage
+from app.word import check
 
 _LOCAL_HOST = re.compile(
     r"(localhost|127\.0\.0\.1|\[::1\])(:\d+)?", re.IGNORECASE
@@ -66,6 +71,49 @@ async def get_checking_lock() -> asyncio.Lock:
 
 CheckingLockDep = Annotated[
     asyncio.Lock, fastapi.Depends(get_checking_lock, scope="lifespan")
+]
+
+
+def get_checker_command() -> tuple[str, ...]:
+    """Gives the program that checks a document.
+
+    Returns:
+        The program and its arguments.
+    """
+    return checking.COMMAND
+
+
+CheckerCommandDep = Annotated[
+    tuple[str, ...], fastapi.Depends(get_checker_command, scope="lifespan")
+]
+
+
+async def get_checker(
+    command: CheckerCommandDep,
+) -> AsyncIterator[checking.Checker]:
+    """Prepares document checking at startup and stops it at shutdown.
+
+    Yields:
+        The checker, which has checked a sample document.
+    """
+    if sys.platform == "linux":
+        # A check runs as the same user, and must not read the app's memory.
+        check.forbid_dumps()
+    else:
+        logging.getLogger("uvicorn.error").warning(
+            "Outside Linux, a document check has its own process and a time "
+            "limit only."
+        )
+    checker = checking.Checker(command)
+    await checker.verify()
+    try:
+        yield checker
+    finally:
+        checker.stop()
+
+
+CheckerDep = Annotated[
+    checking.Checker, fastapi.Depends(get_checker, scope="lifespan")
 ]
 
 

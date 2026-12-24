@@ -19,6 +19,7 @@ _STATUSES = {
     api_models.ErrorCode.FILE_TOO_LARGE: 413,
     api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
     api_models.ErrorCode.STORAGE_UNAVAILABLE: 503,
+    api_models.ErrorCode.SERVER_BUSY: 503,
 }
 
 

@@ -13,8 +13,7 @@ from app import api_models
 from app import dependencies
 from app import errors
 from app import storage
-from app.word import fields
-from app.word import packages
+from app.word import check
 
 _WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml."
 _MEDIA_TYPES = (f"{_WORD}document", f"{_WORD}template")
@@ -134,13 +133,13 @@ def _create(
     clock: Callable[[], datetime.datetime],
     filename: str,
     content: bytes,
+    scan: check.Accepted,
 ) -> api_models.Template:
-    """Checks a document, finds its fields and stores it.
+    """Stores a document that was accepted.
 
     Returns:
         The new template.
     """
-    scan = fields.scan(packages.open_package(content))
     template = api_models.Template(
         id=uuid.uuid4(),
         name=_template_name(filename),
@@ -187,6 +186,7 @@ async def upload_template(
     store: dependencies.StoreDep,
     clock: dependencies.ClockDep,
     checking: dependencies.CheckingLockDep,
+    checker: dependencies.CheckerDep,
 ) -> api_models.Template:
     """Reads the upload, then checks and stores it off the event loop.
 
@@ -195,8 +195,9 @@ async def upload_template(
     """
     content = await _read_upload(request)
     async with checking:
+        scan = await checker.check(content)
         return await concurrency.run_in_threadpool(
-            _create, store, clock, filename, content
+            _create, store, clock, filename, content, scan
         )
 
 
