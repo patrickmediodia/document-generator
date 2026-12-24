@@ -1,4 +1,6 @@
-import {expect, test} from '@playwright/test';
+import {expect} from '@playwright/test';
+
+import {test} from './library';
 
 // colorNeutralBackground2 in webLightTheme and webDarkTheme.
 const backgrounds = {
