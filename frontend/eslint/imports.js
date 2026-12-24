@@ -1,0 +1,90 @@
+/*
+ * Rules for what each folder may import and export.
+ *
+ * Forbids imports that tie folders together: a feature importing another one,
+ * shared code importing a feature, packages in lib/, and new packages anywhere.
+ * Forbids re-exports and default exports, so a name is found where it is defined.
+ */
+
+export const fluentOnly = {
+  regex: '^@fluentui/(?!react-(components|icons)$)',
+  message:
+    'Import Fluent UI v9 from @fluentui/react-components or @fluentui/react-icons.',
+};
+const approvedPackages = {
+  regex: String.raw`^(?!\.|@/|react$|react-dom(/client)?$|@fluentui/)`,
+  message: 'A new package in the application needs an approved plan.',
+};
+export const noPackages = {
+  regex: String.raw`^(?!\.|@/)`,
+  message: 'lib/ has no React, Fluent UI or other packages.',
+};
+const noStylesheets = {
+  regex: String.raw`\.(css|less|sass|scss)$`,
+  message: 'Style with makeStyles and tokens.',
+};
+const noTestCode = {
+  regex: String.raw`\.test(-helper)?$`,
+  message: 'Application code cannot import test code.',
+};
+export const noApp = {
+  regex: String.raw`^(@|\.\.(/\.\.)*)/(app|main)(/|$)`,
+  message: 'Only main.tsx and app/ import from app/.',
+};
+export const noFeatures = {
+  regex: '(^|/)features/',
+  message: 'Shared code cannot import from a feature.',
+};
+export const noComponents = {
+  regex: '(^|/)components/',
+  message: 'lib/ cannot import from components/.',
+};
+export const noOtherFeatures = {
+  regex: '(^|/)features/',
+  message:
+    'Features do not import each other. Use a relative path inside a feature, and connect features in app/.',
+};
+const oneProvider = {
+  name: '@fluentui/react-components',
+  importNames: ['FluentProvider'],
+  message: 'Keep one FluentProvider, in app/.',
+};
+export const applicationImports = [
+  fluentOnly,
+  approvedPackages,
+  noStylesheets,
+  noTestCode,
+];
+
+export function restrictImports(patterns, paths = [oneProvider]) {
+  return {'no-restricted-imports': ['error', {paths, patterns}]};
+}
+
+export const moduleSyntax = [
+  {
+    selector: 'ExportAllDeclaration, ExportNamedDeclaration[declaration=null]',
+    message: 'Export where the code is defined. Do not re-export.',
+  },
+];
+
+export const lazyImport = {
+  selector: 'ImportExpression',
+  message: 'Only app/ loads code on demand.',
+};
+
+export const noDefaultExports = {
+  rules: {
+    'no-restricted-exports': [
+      'error',
+      {
+        restrictDefaultExports: {
+          direct: true,
+          named: true,
+          defaultFrom: true,
+          namedFrom: true,
+          namespaceFrom: true,
+        },
+      },
+    ],
+  },
+};
