@@ -657,6 +657,9 @@ _UNREAD = {
         ),
         _code("GE "),
     ),
+    "a content control": _field(
+        f"<w:sdt><w:sdtContent>{_PAGE}</w:sdtContent></w:sdt>"
+    ),
     "a drawing": _field(_PAGE, "<w:r><w:drawing/></w:r>"),
     "an unknown element": _field(_PAGE, '<x:a xmlns:x="urn:x"/>'),
     "an unknown word element named like properties": _field(

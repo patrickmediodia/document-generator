@@ -92,7 +92,8 @@ _AROUND_FIELDS = _STORIES | frozenset(
 )
 # The list of what a field's code can hold, in three parts: what is walked into,
 # what is read, and markers that hold nothing a reader sees. Anything else is
-# refused there, as are letters outside what is read.
+# refused there, as are letters outside what is read. Content controls are not
+# listed, because Word can replace their text with data kept elsewhere.
 _CONTAINERS = frozenset(
     [
         _ALTERNATE,
@@ -107,8 +108,6 @@ _CONTAINERS = frozenset(
                 "tbl",
                 "tr",
                 "tc",
-                "sdt",
-                "sdtContent",
                 "hyperlink",
                 "smartTag",
                 "customXml",
@@ -170,8 +169,6 @@ _SETTINGS = _FIELD_DATA | frozenset(
                 "tblPrEx",
                 "trPr",
                 "tcPr",
-                "sdtPr",
-                "sdtEndPr",
                 "smartTagPr",
                 "customXmlPr",
             )

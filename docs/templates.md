@@ -73,10 +73,11 @@ Each field is judged as Word could show it: in each alternative that Word saves
 for one place, and with each tracked change accepted or rejected. Neighbouring
 changes of one kind by one author at one time count as one. Ordinary text, a tab
 or a break inside a code counts too, and anything else that shows there, such as
-a symbol or a picture, refuses the document. A field is also refused if it is not
-written as Word writes one, is in a namespace other than Word's usual one, or is
-nested more than 20 deep. A document whose tracked changes leave more than 64
-ways to read one place is refused: accept or reject the changes in Word.
+a symbol, a picture or a content control, refuses the document. A field is also
+refused if it is not written as Word writes one, is in a namespace other than
+Word's usual one, or is nested more than 20 deep. A document whose tracked
+changes leave more than 64 ways to read one place is refused: accept or reject
+the changes in Word.
 
 A link to a harmful website passes, as does a picture or font made to attack a
 bug in Word. Keep Word up to date.
