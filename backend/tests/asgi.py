@@ -5,10 +5,9 @@ from collections.abc import Callable, Iterator
 import json
 import pathlib
 
+import apps
 import fastapi
 from starlette import types
-
-from app import main
 
 
 def upload(
@@ -30,7 +29,7 @@ def upload(
     Returns:
         The status, the response body and how many messages were read.
     """
-    application = main.create_app(directory)
+    application = apps.create(directory)
     scope: types.Scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -71,7 +70,9 @@ async def _run(
         else:
             body.extend(message.get("body", b""))
 
-    async with application.router.lifespan_context(application):
+    async with application.router.lifespan_context(application) as state:
+        # A server hands the lifespan's state to every request.
+        scope["state"] = dict(state or {})
         await application(scope, receive, send)
     payload: object = json.loads(body) if body else None
     return status, payload, read

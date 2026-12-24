@@ -2,6 +2,7 @@
 
 import pathlib
 
+import apps
 from fastapi import routing
 from fastapi import testclient
 import pydantic
@@ -16,7 +17,7 @@ CONTRACT = pathlib.Path(__file__).resolve().parents[2] / "openapi.yaml"
 
 def test_health_returns_ok(tmp_path: pathlib.Path) -> None:
     """Checks the status code and response consumed by the frontend."""
-    with testclient.TestClient(main.create_app(tmp_path)) as client:
+    with testclient.TestClient(apps.create(tmp_path)) as client:
         response = client.get("/api/health")
 
     assert response.status_code == 200
@@ -27,7 +28,7 @@ def test_health_returns_ok(tmp_path: pathlib.Path) -> None:
 
 def test_published_openapi_matches_contract(tmp_path: pathlib.Path) -> None:
     """Checks the API-generated schema against the authoritative YAML."""
-    with testclient.TestClient(main.create_app(tmp_path)) as client:
+    with testclient.TestClient(apps.create(tmp_path)) as client:
         response = client.get("/openapi.json")
 
     assert response.status_code == 200
@@ -74,7 +75,7 @@ def test_registered_routes_match_contract() -> None:
 
 def test_docs_are_available(tmp_path: pathlib.Path) -> None:
     """Checks that Swagger UI loads and references the published schema."""
-    with testclient.TestClient(main.create_app(tmp_path)) as client:
+    with testclient.TestClient(apps.create(tmp_path)) as client:
         response = client.get("/docs")
 
     assert response.status_code == 200

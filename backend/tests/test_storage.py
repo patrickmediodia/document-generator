@@ -7,11 +7,12 @@ import pathlib
 import shutil
 import sqlite3
 
+import apps
 import documents
 from fastapi import testclient
 import pytest
 
-from app import main
+from app import config
 from app import storage
 
 LETTER = documents.docx(documents.paragraph("{{a}}"))
@@ -20,7 +21,7 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 def _client(directory: pathlib.Path) -> testclient.TestClient:
     return testclient.TestClient(
-        main.create_app(directory), base_url="http://localhost"
+        apps.create(directory), base_url="http://localhost"
     )
 
 
@@ -199,8 +200,8 @@ def test_refuses_to_start_with_an_unusable_directory(
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        (None, pathlib.Path(main.__file__).resolve().parents[1] / "data"),
-        ("", pathlib.Path(main.__file__).resolve().parents[1] / "data"),
+        (None, pathlib.Path(config.__file__).resolve().parents[1] / "data"),
+        ("", pathlib.Path(config.__file__).resolve().parents[1] / "data"),
         ("/srv/templates", pathlib.Path("/srv/templates")),
     ],
 )
@@ -214,7 +215,7 @@ def test_the_environment_names_the_data_directory(
     if value is not None:
         monkeypatch.setenv("DOCGEN_DATA_DIR", value)
 
-    assert main.data_directory() == expected
+    assert config.read_settings().data_directory == expected
 
 
 def test_a_missing_database_is_not_replaced_by_an_empty_one(
@@ -230,3 +231,12 @@ def test_a_missing_database_is_not_replaced_by_an_empty_one(
 
     moved.rename(path)
     assert client.get("/api/templates").status_code == 200
+
+
+def test_each_application_has_its_own_store(tmp_path: pathlib.Path) -> None:
+    """Checks that two running applications share nothing."""
+    with _client(tmp_path / "one") as one, _client(tmp_path / "two") as two:
+        assert _upload(one) == 201
+        payload: object = two.get("/api/templates").json()
+
+    assert payload == {"templates": []}

@@ -5,12 +5,11 @@ import pathlib
 import uuid
 import zipfile
 
+import apps
 import documents
 from fastapi import testclient
 import httpx2
 import pytest
-
-from app import main
 
 LETTER = documents.docx(documents.paragraph("Dear {{client_name}},"))
 TEXT_FIELD = {
@@ -112,7 +111,7 @@ def test_lists_newest_first_and_allows_repeated_names(
         datetime.datetime(2026, 1, day, tzinfo=datetime.UTC)
         for day in (2, 3, 1)
     )
-    application = main.create_app(data_directory, clock=lambda: next(times))
+    application = apps.create(data_directory, clock=lambda: next(times))
     with testclient.TestClient(
         application, base_url="http://localhost"
     ) as client:
