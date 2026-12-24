@@ -107,8 +107,7 @@ test.use(causesErrors(errorStatus(503), noAnswer));
 [`screenshots.spec.ts`](../frontend/tests/e2e/screenshots.spec.ts) compares the
 gallery and the delete dialog with the images in
 `frontend/tests/e2e/screenshots/`. Rendering differs between computers, so the
-images come from CI and only CI compares them. No pixel may differ, although
-Playwright ignores a very small change of color within a pixel.
+images come from CI and only CI compares them. No pixel may differ.
 
 When the browser tests fail in CI, the job makes new images and uploads them as
 `new-screenshots`. It stays failed until the right images are committed. After

@@ -10,6 +10,8 @@ export default defineConfig({
   // it also makes the references.
   ignoreSnapshots: (process.env.CI ?? '') === '',
   snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
+  // Playwright would otherwise let every pixel be slightly off in color.
+  expect: {toHaveScreenshot: {threshold: 0}},
   use: {
     baseURL: 'http://127.0.0.1:18000',
     screenshot: 'only-on-failure',
