@@ -25,9 +25,10 @@ FastAPI or inspect `GET /api/health` in the [API docs](http://127.0.0.1:8000/doc
 
 ## Plan a change
 
-This project uses [Workflow Kit v0.2.0](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.2.0)
-at commit `ecaf6ee3dd531fbc62bd840fd35ce30b01595785`.
-Follow [AGENTS.md](AGENTS.md) and the [workflow index](.workflow-kit/docs/workflow.md).
+This project uses [Workflow Kit v0.3.0](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.3.0)
+at commit `7faaf20ff628451fcc190750c46d4b558204e407`.
+Follow [AGENTS.md](AGENTS.md). Orchestrators also follow the
+[workflow index](.workflow-kit/docs/workflow.md), and workers follow their brief and role.
 See [Manage Workflow Kit](#manage-workflow-kit) to check or change the installation.
 
 [Plan the change](.workflow-kit/docs/workflow/planning.md) and obtain the
@@ -45,43 +46,56 @@ before and after merge.
 
 Every orchestrated run requires verified state publication through a running
 writer, including planning, manual workers and resumed work. The writer needs
-Linux and runs from a Workflow Kit v0.2.0 checkout or verified archive outside
+Linux and runs from a Workflow Kit v0.3.0 checkout or verified archive outside
 this project. Installing the `workflow-kit` command alone does not set it up.
 Start the writer and confirm it is ready before dispatching or resuming work.
 Keep affected work pending if the writer or saved state is unavailable or
 unconfirmed. Follow the
-[v0.2.0 state publication guide](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/docs/monitor.md).
+[v0.3.0 state publication guide](https://github.com/patrickmediodia/workflow-kit/blob/7faaf20ff628451fcc190750c46d4b558204e407/docs/monitor.md).
 The terminal viewer is optional.
 
 ### Manage Workflow Kit
 
 The `workflow-kit` command manages `.workflow-kit/`, the issue and pull request
-templates in `.github/`, the roles in `.codex/agents/` and the marked link in
-`AGENTS.md`. Keep project rules outside these files so that upgrades and
-removal stay clean. Install the pinned command with uv.
+templates in `.github/`, the worker roles in `.codex/agents/` and
+`.claude/agents/`, and the marked link in `AGENTS.md`. Keep project rules outside
+these files so that upgrades and removal stay clean.
+
+Install or update the pinned command with uv before running it in this project.
+The v0.2.0 command cannot read this installation.
 
 ```sh
-uv tool install --python 3.14 \
-  "git+https://github.com/patrickmediodia/workflow-kit@ecaf6ee3dd531fbc62bd840fd35ce30b01595785"
+uv tool install --reinstall --python 3.14 \
+  "git+https://github.com/patrickmediodia/workflow-kit@7faaf20ff628451fcc190750c46d4b558204e407"
 ```
 
 | Command | Action |
 | --- | --- |
-| `workflow-kit status` | Show the installed version and any local edits |
+| `workflow-kit status` | Show the installed version, hosts and any local edits |
 | `workflow-kit status --check` | Check for a newer release |
 | `workflow-kit upgrade` | Preview the newest release |
-| `workflow-kit rollback` | Preview the previous managed release |
+| `workflow-kit use --host codex claude` | Preview a change of hosts, naming every host to keep |
+| `workflow-kit use v0.2.0 --host none` | Preview a return to v0.2.0 without roles |
 | `workflow-kit uninstall` | Preview removal of unchanged managed files |
 
-Review a preview, then apply it as described in the
-[setup guide](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/docs/setup.md#switch-releases-or-roll-back).
-Rollback needs an earlier managed release. To return to the previously copied
-files, revert the migration pull request.
+Review a preview, then repeat the command with `--apply` as described in the
+[setup guide](https://github.com/patrickmediodia/workflow-kit/blob/7faaf20ff628451fcc190750c46d4b558204e407/docs/setup.md#switch-releases-or-roll-back).
+`workflow-kit rollback` cannot restore v0.2.0 because this command cannot
+install that release's roles. To return to the previously copied files, revert
+the migration pull request.
 
-The `verify-acceptance`, `review-overview` and `review-artifact` skills in
-`.agents/skills/` are unmanaged copies from v0.2.0. Their only local change is
-the `.workflow-kit/docs/` path prefix. When changing releases, copy the
-matching skills by hand and reapply that prefix.
+Codex and Claude Code have the same eight roles. The Claude Code roles need
+version 2.1.354 or later. See the
+[role guide](https://github.com/patrickmediodia/workflow-kit/blob/7faaf20ff628451fcc190750c46d4b558204e407/adapters/README.md)
+to check or customize them.
+
+The `verify-acceptance`, `review-overview` and `review-artifact` skills are
+unmanaged copies from v0.3.0, kept identical in `.agents/skills/` for Codex and
+`.claude/skills/` for Claude Code. They run only when you invoke them, for
+example with `$verify-acceptance` in Codex or `/verify-acceptance` in Claude
+Code. Their only local change is the `.workflow-kit/docs/` path prefix. When
+changing releases, copy the matching skills to both folders by hand and reapply
+that prefix.
 
 After uninstalling, repair or remove the remaining links to `.workflow-kit/` in
 `AGENTS.md`, this README and the skills. The [MIT license](.workflow-kit/LICENSE)
@@ -157,7 +171,7 @@ directories or inside their default excluded directories and config files.
 Check actual test collection when changing runner settings or
 adding new suites and keep this guard aligned with those changes.
 
-The gate adopts the [Workflow Kit v0.2.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/ecaf6ee3dd531fbc62bd840fd35ce30b01595785/docs/releasing.md)
+The gate adopts the [Workflow Kit v0.3.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/7faaf20ff628451fcc190750c46d4b558204e407/docs/contributing.md#development-checks)
 for ShellCheck, shfmt, prohibited Python `noqa` directives and selected Ruff
 preview rules. The shell checker lints and compares formatting without
 running the scripts or workflow snippets. It checks tracked shell files and

@@ -1,8 +1,10 @@
 # Working on this project
 
 Every change follows the [Workflow Kit instructions](.workflow-kit/AGENTS.md),
-including separate workers for assigned steps and human approval gates. Read
-them before starting or resuming work.
+including separate workers for assigned steps and human approval gates. The
+orchestrator reads them before starting or resuming work. Workers follow their
+brief and role, these project instructions and the guides their brief or role
+names.
 
 ## HTTP API contract
 
