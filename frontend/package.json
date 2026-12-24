@@ -17,10 +17,12 @@
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.3",
+    "@fluentui/react-icons": "^2.0.348",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint-react/eslint-plugin": "5.30.10",
     "@eslint/js": "9.39.5",

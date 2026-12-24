@@ -1,0 +1,90 @@
+/** How a request to the API ended. */
+export type ApiResult<Data> =
+  | {kind: 'ok'; data: Data}
+  | {kind: 'refused'; status: number; code: string; message: string}
+  /** No usable answer arrived, so the API may or may not have acted. */
+  | {kind: 'unanswered'}
+  | {kind: 'cancelled'};
+
+export interface ApiRequest<Data> {
+  url: string;
+  method: 'DELETE' | 'GET' | 'POST';
+  body?: Blob;
+  contentType?: string;
+  expectedStatus: number;
+  timeLimitMs: number;
+  signal: AbortSignal;
+  /** Reads a successful response, giving undefined if it is unusable. */
+  readData: (response: Response) => Promise<Data | undefined>;
+}
+
+type Refusal = Extract<ApiResult<never>, {kind: 'refused'}>;
+
+async function readRefusal(response: Response): Promise<Refusal | undefined> {
+  if (response.status < 400) {
+    return undefined;
+  }
+  const body: unknown = await response.json();
+  if (
+    typeof body !== 'object' ||
+    body === null ||
+    !('code' in body && 'message' in body) ||
+    typeof body.code !== 'string' ||
+    typeof body.message !== 'string'
+  ) {
+    return undefined;
+  }
+  const {code, message} = body;
+  return {kind: 'refused', status: response.status, code, message};
+}
+
+async function exchange<Data>(
+  {url, method, body, contentType, ...request}: ApiRequest<Data>,
+  signal: AbortSignal,
+): Promise<ApiResult<Data>> {
+  const response = await fetch(url, {
+    method,
+    signal,
+    ...(body && {body}),
+    ...(contentType !== undefined && {
+      headers: {'content-type': contentType},
+    }),
+  });
+  if (response.status !== request.expectedStatus) {
+    return (await readRefusal(response)) ?? {kind: 'unanswered'};
+  }
+  const data = await request.readData(response);
+  return data === undefined ? {kind: 'unanswered'} : {kind: 'ok', data};
+}
+
+/**
+ * Sends a request and reports how it ended. It never rejects. After the caller's
+ * signal aborts, the only report is that the request was cancelled.
+ */
+export async function requestApi<Data>(
+  request: ApiRequest<Data>,
+): Promise<ApiResult<Data>> {
+  const {signal, timeLimitMs} = request;
+  const exchangeController = new AbortController();
+  function abort() {
+    exchangeController.abort();
+  }
+  const timer = setTimeout(abort, timeLimitMs);
+  signal.addEventListener('abort', abort);
+
+  let result: ApiResult<Data>;
+  try {
+    result = await exchange(request, exchangeController.signal);
+  } catch {
+    result = {kind: 'unanswered'};
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
+
+  if (signal.aborted) {
+    return {kind: 'cancelled'};
+  }
+  // An answer that arrives after the time limit does not count.
+  return exchangeController.signal.aborted ? {kind: 'unanswered'} : result;
+}
