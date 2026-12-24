@@ -38,7 +38,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | --- | --- | --- |
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
-| `./scripts/test-browser.sh` | Playwright with Chromium, Vite and FastAPI | For browser, API integration or browser test changes |
+| `./scripts/test-browser.sh` | The production build, then Playwright with Chromium | For browser, API integration or browser test changes |
 
 The CI workflow runs the same three scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
@@ -64,6 +64,18 @@ pinned in `backend/uv.lock`.
 
 ### Browser tests
 
+The script builds the app, so a failed build stops it before any test. CI runs
+the same script. Playwright then runs two projects:
+
+| Project | What serves the page | Tests |
+| --- | --- | --- |
+| `chromium` | FastAPI, with the build | All |
+| `development` | Vite's development server | The main journey and the check on other origins |
+
+Arguments go to Playwright, for example
+`./scripts/test-browser.sh --project=development`. Run the script rather than
+Playwright itself, which would test whatever was built last.
+
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
 template in their own data directory, `docgen-browser-tests` in the system's
 temporary directory. They build their Word files in code. Install Chromium
@@ -85,6 +97,17 @@ from `frontend/` with the reported path.
 
 In `frontend/`, run `npm run check` and `npm test`. Use `npm run build` for
 the production build.
+
+The API serves a build only when `DOCGEN_FRONTEND_DIR` names its folder. To try
+one, run this in `backend/`, then open <http://127.0.0.1:8000>.
+
+```sh
+DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+The app does not start if the folder is missing. A relative path starts from the
+folder where you run the command. Developing needs no build: use
+[the two servers](../README.md#run-locally).
 
 From the repository root, run the repository-wide development checks
 individually.

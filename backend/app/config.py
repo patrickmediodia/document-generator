@@ -27,3 +27,14 @@ def read_settings() -> Settings:
     """
     directory = os.environ.get("DOCGEN_DATA_DIR") or _DEFAULT_DATA_DIRECTORY
     return Settings(data_directory=pathlib.Path(directory))
+
+
+def read_frontend_directory() -> pathlib.Path | None:
+    """Reads where the built frontend is.
+
+    Returns:
+        DOCGEN_FRONTEND_DIR, or None when it is unset or empty, which leaves
+        the frontend unserved.
+    """
+    directory = os.environ.get("DOCGEN_FRONTEND_DIR")
+    return pathlib.Path(directory) if directory else None
