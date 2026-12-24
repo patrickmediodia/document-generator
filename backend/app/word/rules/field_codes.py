@@ -99,13 +99,9 @@ def _versions(pieces: list[instructions.Piece]) -> Iterator[str]:
         )
 
 
-def _runs_nothing(code: str) -> bool:
-    """Checks for an instruction without a name, only switches at most.
-
-    Returns:
-        True if it is blank or starts with a switch.
-    """
-    return not code.strip() or code.lstrip().startswith("\\")
+# A formatting switch with its value, or another switch.
+_SWITCH = r'\\[*@#]\s*(?:"[^"]*"|[^\s"\\]+)|\\[A-Za-z!]'
+_ONLY_SWITCHES = re.compile(rf"\s*(?:(?:{_SWITCH})\s*)*")
 
 
 def check(root: etree._Element) -> None:
@@ -119,5 +115,5 @@ def check(root: etree._Element) -> None:
         tracked = any(piece.changes for piece in pieces)
         for code in _versions(pieces):
             # Some choices of changes remove the name and leave no field code.
-            if not (tracked and _runs_nothing(code)):
+            if not (tracked and _ONLY_SWITCHES.fullmatch(code)):
                 _check_instruction(code)

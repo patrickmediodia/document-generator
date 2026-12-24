@@ -19,6 +19,7 @@ from app.word.rules import refusals
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 _COMPATIBILITY = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+_ALTERNATE = f"{_COMPATIBILITY}AlternateContent"
 # Stands in a field's instruction for a field nested in it.
 NESTED = "\x00"
 
@@ -54,7 +55,7 @@ _STORIES = frozenset(
 # The elements, besides math, that Word writes around fields.
 _AROUND_FIELDS = _STORIES | frozenset(
     [
-        f"{_COMPATIBILITY}AlternateContent",
+        _ALTERNATE,
         *(
             _WORD + name
             for name in (
@@ -137,8 +138,6 @@ class _Place:
     changes: frozenset[Change] = frozenset()
     # Word writes field elements here.
     written: bool = True
-    # Inside a deletion, whose instructions Word writes as delInstrText.
-    deleted: bool = False
     # A field around this story has not reached its result.
     in_outer_code: bool = False
 
@@ -190,7 +189,10 @@ class _Reader:
     ) -> Iterator[list[Piece]]:
         tag = node.tag
         if tag in _FIELD_ELEMENTS:
+            parent = node.getparent()
+            # AlternateContent holds only its branches.
             _require(place.written)
+            _require(parent is None or parent.tag != _ALTERNATE)
         if tag == _SIMPLE:
             yield self._simple(node, place, fields)
         elif tag == _CHARACTER:
@@ -199,7 +201,7 @@ class _Reader:
             self._instruction(node, place, fields)
             return
         elif tag in _TEXT and _in_code(place, fields):
-            _require(not (node.text or "").strip())
+            _require(not str(node.xpath("string()")).strip())
         inside = self._enter(node, place, fields)
         if tag in _STORIES:
             yield from self.story(node, inside)
@@ -219,15 +221,17 @@ class _Reader:
             tag.startswith(_MATH) and not tag.endswith("Pr")
         )
         changes = place.changes | self._changes_of(node)
-        in_code = _in_code(place, fields)
-        if tag in _STORIES:
-            # Word writes no branch or text box inside an instruction.
-            written = written and not in_code
         # A text box starts afresh, whatever drawing elements hold it.
         written = written and (place.written or tag == _TEXT_BOX)
-        # A deleted text box keeps its own instructions as they were.
-        deleted = tag == f"{_WORD}del" or (place.deleted and tag != _TEXT_BOX)
-        return _Place(changes, written, deleted, in_code)
+        if tag == _SIMPLE:
+            # It holds a result, even inside another field's instruction.
+            return _Place(changes, written)
+        in_outer_code = place.in_outer_code
+        if tag in _STORIES:
+            in_outer_code = _in_code(place, fields)
+            # Word writes no branch or text box inside an instruction.
+            written = written and not in_outer_code
+        return _Place(changes, written, in_outer_code)
 
     def _changes_of(self, node: etree._Element) -> frozenset[Change]:
         if node.tag in _ADDING or node.tag in _REMOVING:
@@ -270,9 +274,7 @@ class _Reader:
     ) -> None:
         _require(bool(fields) and not fields[-1].has_result)
         _require(next(node.iterchildren(etree.Element), None) is None)
-        if node.tag == _INSTRUCTION:
-            _require(not place.deleted)
-        else:
+        if node.tag == _DELETED_INSTRUCTION:
             _require(False in _kinds(place.changes))
         # The string value leaves comments out and keeps the text after them.
         fields[-1].add(str(node.xpath("string()")), place.changes)

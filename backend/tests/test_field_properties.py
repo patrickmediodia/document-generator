@@ -245,7 +245,9 @@ def _allowed_field(draw: st.DrawFn, depth: int = 2) -> _Node:
             ]
         )
     )
-    code = [name, switch]
+    # A field can go on in the next paragraph.
+    paragraph_end = draw(st.sampled_from([_nothing, _raw("</w:p><w:p>")]))
+    code = [name, paragraph_end, switch]
     result: list[_Node] = [_raw("<w:r><w:t>1</w:t></w:r>")]
     if holds_field:
         code.append(draw(_allowed_field(depth - 1)))
@@ -258,7 +260,9 @@ def _allowed_field(draw: st.DrawFn, depth: int = 2) -> _Node:
         )
     field = _field(*code, _mark("separate"), *result)
     change = draw(st.sampled_from([None, _inside("w:ins"), _deletion]))
-    return field if change is None or depth < 2 else change(field)
+    # A change cannot wrap the end of a paragraph from inside it.
+    split = "</w:p><w:p>" in field(False)
+    return field if change is None or depth < 2 or split else change(field)
 
 
 @st.composite

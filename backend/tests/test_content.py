@@ -629,6 +629,16 @@ _HIDDEN = {
         f'<w:r><w:instrText w:fldCharType="begin">{_FETCH}</w:instrText></w:r>',
         _tracked("ins", _PAGE),
     ),
+    "ordinary text after a comment in the code": _field(
+        f"<w:r><w:t><!--a-->{_FETCH}</w:t></w:r>", _PAGE
+    ),
+    "a switch before the code that one choice shows": _field(
+        _tracked("ins", _PAGE), _code("\\\\x" + _FETCH)
+    ),
+    "a field straight in alternate content": _paragraph(
+        f'<mc:AlternateContent {_MC}><w:fldSimple w:instr=" PAGE "/>'
+        "</mc:AlternateContent>"
+    ),
     "text after the result starts": _field(
         _code(" PRINT"), _mark("separate"), _code("DATE ")
     ),
@@ -707,6 +717,15 @@ _ORDINARY = {
     ),
     "a field in a deleted text box": _paragraph(
         _tracked("del", _text_box(_NUMBERED))
+    ),
+    "a result that starts in a later paragraph": _paragraph(
+        _mark("begin"), _code(" TOC ")
+    )
+    + _paragraph(_mark("separate"), "<w:r><w:t>a</w:t></w:r>")
+    + _paragraph(_mark("end")),
+    "a simple field inside a field's instruction": _field(
+        _code(" IF "),
+        '<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>',
     ),
     "a field across paragraphs": _paragraph(_mark("begin"), _code(" TOC "))
     + _paragraph(_mark("separate"))
