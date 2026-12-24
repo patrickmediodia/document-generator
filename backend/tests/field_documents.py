@@ -38,6 +38,18 @@ class Change:
 
 
 @dataclasses.dataclass(frozen=True)
+class Replacement:
+    """Text typed over other text.
+
+    Word records a deletion next to an insertion, with one author and date.
+    They are still two changes, each accepted or rejected on its own.
+    """
+
+    first: Change
+    second: Change
+
+
+@dataclasses.dataclass(frozen=True)
 class Branches:
     """Content that Word versions read differently."""
 
@@ -52,7 +64,7 @@ class Simple:
     instruction: str
 
 
-type Node = Mark | Change | Branches | Simple
+type Node = Mark | Change | Replacement | Branches | Simple
 
 _CODES = [
     *("PAGE", "DATE", " page ", "IF", "HYPERLINK", "PA", "GE"),
@@ -108,6 +120,8 @@ def _has_break(node: Node) -> bool:
         return node.kind == "break"
     if isinstance(node, Change):
         return any(map(_has_break, node.content))
+    if isinstance(node, Replacement):
+        return _has_break(node.first) or _has_break(node.second)
     if isinstance(node, Branches):
         return any(map(_has_break, (*node.choice, *(node.fallback or ()))))
     return False
@@ -122,8 +136,25 @@ def _branches(draw: st.DrawFn, span: tuple[Node, ...]) -> Branches:
 
 
 @st.composite
+def _replacement(draw: st.DrawFn, span: tuple[Node, ...]) -> Replacement:
+    """Types a code over the items, or takes them for text typed over.
+
+    Returns:
+        The deletion and the insertion, in either order.
+    """
+    typed = (draw(_letters(st.sampled_from(_CODES))),)
+    deleted, inserted = draw(st.sampled_from([(span, typed), (typed, span)]))
+    changes = [Change("del", deleted), Change("ins", inserted)]
+    if draw(st.booleans()):
+        changes.reverse()
+    return Replacement(*changes)
+
+
+@st.composite
 def _changed(draw: st.DrawFn, items: list[Node]) -> tuple[Node, ...]:
     """Puts some spans of the items in tracked changes or branches.
+
+    Some are typed over instead.
 
     Returns:
         The items.
@@ -138,6 +169,9 @@ def _changed(draw: st.DrawFn, items: list[Node]) -> tuple[Node, ...]:
         # Branches stand inside one paragraph.
         if not any(map(_has_break, span)) and draw(st.integers(0, 4)) == 0:
             items[start:end] = [draw(_branches(span))]
+            continue
+        if draw(st.integers(0, 3)) == 0:
+            items[start:end] = [draw(_replacement(span))]
             continue
         cuts = draw(st.frozensets(st.integers(1, 3), max_size=2))
         items[start:end] = [

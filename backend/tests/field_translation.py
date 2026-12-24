@@ -34,6 +34,8 @@ def _word(node: docs.Node) -> str:
     match node:
         case docs.Change():
             return f"{to_model(node.content)} nothing either"
+        case docs.Replacement():
+            return to_model((node.first, node.second))
         case docs.Branches():
             other = to_model(node.fallback or ())
             return f"{to_model(node.choice)} {other} either"
@@ -55,6 +57,10 @@ def has_choice(nodes: Sequence[docs.Node]) -> bool:
         True if it does.
     """
     for node in nodes:
+        if isinstance(node, docs.Replacement) and has_choice(
+            (node.first, node.second)
+        ):
+            return True
         if (
             isinstance(node, docs.Change)
             and to_model(node.content) != "nothing"
@@ -137,7 +143,13 @@ class _Writer:
                     written[-1].mark = around
                     written.append(_Paragraph())
                 case docs.Change():
-                    self._change(node, around, written)
+                    self._change(node, self._key(node), around, written)
+                case docs.Replacement():
+                    # Only their kinds tell the two apart.
+                    key = self._key(node.first)
+                    other = dataclasses.replace(key, tag=node.second.tag)
+                    self._change(node.first, key, around, written)
+                    self._change(node.second, other, around, written)
                 case docs.Mark():
                     removed = any(
                         key.tag in ("del", "moveFrom") for key in around
@@ -153,10 +165,10 @@ class _Writer:
     def _change(
         self,
         change: docs.Change,
+        key: _Key,
         around: tuple[_Key, ...],
         written: list[_Paragraph],
     ) -> None:
-        key = self._key(change)
         ends = [
             0,
             *sorted(cut for cut in change.cuts if cut < len(change.content)),

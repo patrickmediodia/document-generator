@@ -57,6 +57,15 @@ _KNOWN: tuple[tuple[docs.Node, ...], ...] = (
         docs.Change("ins", (_BEGIN,), shares_author=True),
         docs.Change("ins", (_FINISH,), shares_author=True),
     ),
+    # Text typed over: two changes that only their kinds tell apart.
+    (
+        _BEGIN,
+        docs.Replacement(
+            docs.Change("ins", (_letters("PAGE "),)),
+            docs.Change("del", (_letters("INCLUDETEXT x"),)),
+        ),
+        _FINISH,
+    ),
     # A space that is not an ASCII one ends a code.
     (_BEGIN, _letters("PAGE\xa0"), _FINISH),
 )
@@ -138,5 +147,15 @@ def test_the_model_lists_every_code_the_app_lists(
     """Checks a code that no random document might draw."""
     # The model keeps its own list, so that a code added to the app shows.
     nodes = (_BEGIN, _letters(code), _FINISH)
+
+    assert model.accepts(field_translation.to_model(nodes))
+
+
+@pytest.mark.parametrize("scheme", field_codes._SCHEMES)  # pylint: disable=protected-access
+def test_the_model_allows_every_scheme_the_app_allows(
+    model: field_model.Model, scheme: str
+) -> None:
+    """Checks a scheme that no random link might draw."""
+    nodes = (_BEGIN, _letters(f"HYPERLINK {scheme}:a"), _FINISH)
 
     assert model.accepts(field_translation.to_model(nodes))
