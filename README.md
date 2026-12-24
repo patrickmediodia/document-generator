@@ -106,7 +106,10 @@ The manager does not manage this README or the project rules in `AGENTS.md`, and
 release change, including a return to v0.2.0 with
 `workflow-kit use v0.2.0 --host none`, update them by hand.
 
-- In this README, update the version, commit, install command and pinned links.
+- In this README, update the version, commit and pinned links. When upgrading,
+  also update the install command. After a return to v0.2.0, keep the v0.3.0
+  command, because the v0.2.0 command cannot read an installation that had Claude
+  Code roles just before.
 - In `AGENTS.md`, check the opening paragraph on what the orchestrator and
   workers read against the selected release.
 
