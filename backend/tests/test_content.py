@@ -674,6 +674,10 @@ _UNREAD = {
     "letters after a change that rejecting removes": _field(
         _PAGE, _tracked("ins", _mark("separate")) + _FETCH
     ),
+    "letters inside elements in a field's data": _field(
+        f"<w:fldData>{_TEXT}</w:fldData>", _PAGE
+    ),
+    "letters after a comment": _field(_PAGE, f"<!-- a -->{_FETCH}"),
     "letters inside a tab": _field(
         f"<w:r><w:tab>{_FETCH}</w:tab></w:r>", _PAGE
     ),
@@ -683,6 +687,18 @@ _UNREAD = {
 @pytest.mark.parametrize("body", _UNREAD.values(), ids=_UNREAD.keys())
 def test_refuses_what_is_not_listed_inside_a_code(body: str) -> None:
     """Checks content that could be part of a code, wherever it stands."""
+    _refuses(documents.docx(body), "field")
+
+
+def test_keeps_changes_apart_around_a_run_with_a_marker() -> None:
+    """Checks that changes on each side of a run are judged apart."""
+    begun = _mark("begin") + _code(" PAGE ") + _mark("separate")
+    body = _paragraph(
+        _tracked("ins", begun),
+        '<w:r><w:commentReference w:id="1"/></w:r>',
+        _tracked("ins", _mark("end")),
+    )
+
     _refuses(documents.docx(body), "field")
 
 

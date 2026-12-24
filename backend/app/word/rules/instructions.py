@@ -308,14 +308,25 @@ def _field_element(
         _require(next(node.iterchildren(etree.Element), None) is None)
         if node.tag == _DELETED_INSTRUCTION:
             _require(any(change.tag in _REMOVING for change in around.changes))
-        # The string value leaves comments out and keeps the text after them.
-        reading.code(str(node.xpath("string()")))
+        reading.code(_string(node))
+
+
+def _string(node: etree._Element) -> str:
+    """Reads the letters in an element, leaving comments out.
+
+    Returns:
+        The letters.
+    """
+    # Far quicker than XPath's string value, which is the same.
+    return etree.tostring(
+        node, method="text", encoding="unicode", with_tail=False
+    )
 
 
 def _ordinary(node: etree._Element, reading: readings.Reading) -> None:
     """Reads what is not a field element but can stand in a code."""
     if node.tag in _TEXT:
-        value = str(node.xpath("string()"))
+        value = _string(node)
         if value.strip():
             reading.text()
         elif value:
@@ -369,9 +380,9 @@ def _element(
     if _is_skipped(tag):
         if reading.in_code(here):
             _require(tag in _SETTINGS)
-            # A field's data is written as letters.
-            if tag != f"{_WORD}fldData":
-                _require_no_letters(str(node.xpath("string()")))
+            # A field's data is written as letters, and holds no elements.
+            if tag != f"{_WORD}fldData" or len(node) > 0:
+                _require_no_letters(_string(node))
     else:
         _require(tag in _LISTED or not reading.in_code(here))
         _walk(node, inside, reading)
