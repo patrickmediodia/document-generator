@@ -35,9 +35,9 @@ LETTERED = TEXT | {CODE, DELETED_CODE}
 READ_WHOLE = frozenset([SIMPLE_FIELD, CODE, DELETED_CODE])
 
 # A field begins and ends inside one of these.
-STORIES = _all(
-    markup.WORD, "txbxContent hdr ftr footnote endnote comment docPartBody"
-)
+STORIES = _all(markup.WORD, "hdr ftr footnote endnote comment docPartBody") | {
+    TEXT_BOX
+}
 # The elements, besides math, that Word writes around fields.
 AROUND_FIELDS = (
     STORIES

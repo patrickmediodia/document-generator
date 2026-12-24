@@ -178,7 +178,7 @@ def _in_gap(field: Field, char: str) -> Field:
 def _after_backslash(field: Field, char: str) -> Field:
     if (char.isascii() and char.isalpha()) or char in "*#@!":
         return field._replace(mode=Mode.SWITCH, seen=char)
-    # No switch starts so: the two are read as the end of a bare argument.
+    # A backslash that starts no switch stands before a real character.
     return _after_word_escape(field, char)
 
 
