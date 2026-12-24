@@ -1,6 +1,6 @@
 """Finds a package's parts: their types and what they link to."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 import posixpath
 import urllib.parse
 
@@ -9,6 +9,7 @@ from lxml import etree
 from app import errors
 from app.word import archive
 from app.word import markup
+from app.word import media_types
 from app.word import refusals
 from app.word import xml_reading
 
@@ -21,7 +22,7 @@ _FIELD_PARTS = tuple(
 )
 
 
-def _part_names(source: str, targets: Iterable[str]) -> Iterator[str]:
+def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
     """Finds the parts that relationships of one part point to.
 
     Targets that differ only in spelling are resolved once, because the
@@ -45,92 +46,139 @@ def _rels_name(source: str) -> str:
     return posixpath.join(folder, "_rels", f"{base}.rels")
 
 
-def _is_xml(name: str, content_type: str) -> bool:
+def source_of(name: str) -> str:
+    """Names the part that a relationships part belongs to.
+
+    Returns:
+        The source's name, or an empty string for the package itself.
+    """
+    folder, base = posixpath.split(name)
+    return posixpath.join(posixpath.dirname(folder), base.removesuffix(".rels"))
+
+
+def is_xml(name: str, content_type: str) -> bool:
+    """Tells whether a part is read as XML, by its name or its type.
+
+    Returns:
+        True if it is.
+    """
     return name.endswith(
         (".xml", ".rels", ".vml", ".svg")
     ) or content_type.endswith(("xml", "vmldrawing"))
 
 
-class Parts(archive.Archive):
-    """A package whose parts can be found."""
+def relationships(root: etree._Element) -> Iterator[etree._Element]:
+    """Finds the relationships that a relationships part lists.
 
-    def _xml(self, name: str) -> etree._Element:
-        return xml_reading.parse(self.read(name))
+    Returns:
+        Each Relationship element.
+    """
+    return root.iter(f"{_RELS}Relationship")
 
-    def _content_types(self) -> dict[str, str]:
-        """Reads the content type list.
 
-        Returns:
-            The lower-case declared type of each part.
+def content_types(package: archive.Archive) -> dict[str, str]:
+    """Reads the content type list.
 
-        Raises:
-            errors.RefusedError: The list is missing or cannot be accepted.
-        """
-        if "[content_types].xml" not in self._entries:
-            raise errors.RefusedError(*refusals.NOT_WORD)
-        if (
-            self._entries["[content_types].xml"].file_size
-            > xml_reading.MAX_XML_BYTES
-        ):
-            raise errors.RefusedError(*refusals.TOO_LARGE)
-        root = self._xml("[content_types].xml")
-        defaults = {
-            node.get("Extension", "").lower(): node.get(
-                "ContentType", ""
-            ).lower()
-            for node in root.iter(f"{_TYPES}Default")
-        }
-        overrides = {
-            node.get("PartName", "").lstrip("/").lower(): node.get(
-                "ContentType", ""
-            ).lower()
-            for node in root.iter(f"{_TYPES}Override")
-        }
-        # Many entries can share one long type, so none of them copies it.
-        return {
-            name: overrides.get(name, defaults.get(name.rpartition(".")[2], ""))
-            for name in self._entries
-        }
+    Returns:
+        The lower-case declared type of each part.
 
-    def _targets(self, source: str) -> list[tuple[str, str]]:
-        """Reads the relationships of a part.
+    Raises:
+        errors.RefusedError: The list is missing or cannot be accepted.
+    """
+    name = "[content_types].xml"
+    if name not in package.names:
+        raise errors.RefusedError(*refusals.NOT_WORD)
+    if package.size(name) > xml_reading.MAX_XML_BYTES:
+        raise errors.RefusedError(*refusals.TOO_LARGE)
+    root = xml_reading.parse(package.read(name))
+    defaults = {
+        node.get("Extension", "").lower(): node.get("ContentType", "").lower()
+        for node in root.iter(f"{_TYPES}Default")
+    }
+    overrides = {
+        node.get("PartName", "").lstrip("/").lower(): node.get(
+            "ContentType", ""
+        ).lower()
+        for node in root.iter(f"{_TYPES}Override")
+    }
+    # Many entries can share one long type, so none of them copies it.
+    return {
+        part: overrides.get(part, defaults.get(part.rpartition(".")[2], ""))
+        for part in package.names
+    }
 
-        Returns:
-            The type and target of each relationship.
 
-        Raises:
-            errors.RefusedError: The relationships cannot be accepted.
-        """
-        name = _rels_name(source)
-        if name not in self._entries:
-            return []
-        if self._entries[name].file_size > xml_reading.MAX_XML_BYTES:
-            raise errors.RefusedError(*refusals.TOO_LARGE)
-        return [
-            (node.get("Type", ""), node.get("Target", ""))
-            for node in self._xml(name).iter(f"{_RELS}Relationship")
-        ]
+def _targets(package: archive.Archive, source: str) -> list[tuple[str, str]]:
+    """Reads the relationships of a part.
 
-    def _field_part_names(self, main: str) -> list[str]:
-        """Lists the parts that can hold fields.
+    Returns:
+        The type and target of each relationship.
 
-        Args:
-            main: The main part's name.
+    Raises:
+        errors.RefusedError: The relationships cannot be accepted.
+    """
+    name = _rels_name(source)
+    if name not in package.names:
+        return []
+    if package.size(name) > xml_reading.MAX_XML_BYTES:
+        raise errors.RefusedError(*refusals.TOO_LARGE)
+    root = xml_reading.parse(package.read(name))
+    return [
+        (node.get("Type", ""), node.get("Target", ""))
+        for node in relationships(root)
+    ]
 
-        Returns:
-            The main part, then each part it links to, once, in reading order.
 
-        Raises:
-            errors.RefusedError: A linked part is missing.
-        """
-        declared = self._targets(main)
-        linked: dict[str, int] = {}
-        for order, wanted in enumerate(_FIELD_PARTS):
-            targets = (target for kind, target in declared if kind == wanted)
-            for name in _part_names(main, targets):
-                if name not in self._entries:
-                    raise errors.RefusedError(*refusals.DAMAGED)
-                linked.setdefault(name, order)
-        linked.pop(main, None)
-        ordered = sorted(linked, key=lambda n: (linked[n], len(n), n))
-        return [main, *ordered]
+def main_part(package: archive.Archive, types: Mapping[str, str]) -> str:
+    """Finds the part that holds a Word document's body.
+
+    Args:
+        package: The package.
+        types: The content type of each part.
+
+    Returns:
+        The part's name.
+
+    Raises:
+        errors.RefusedError: The package is not a Word document, or the part is
+            missing.
+    """
+    documents = (
+        target
+        for kind, target in _targets(package, "")
+        if kind == f"{_OFFICE}officeDocument"
+    )
+    main = next(linked_names("", documents), None)
+    if main is None:
+        raise errors.RefusedError(*refusals.NOT_WORD)
+    if main not in package.names:
+        raise errors.RefusedError(*refusals.DAMAGED)
+    if types[main] not in media_types.MAIN_PARTS:
+        raise errors.RefusedError(*refusals.NOT_WORD)
+    return main
+
+
+def field_part_names(package: archive.Archive, main: str) -> list[str]:
+    """Lists the parts that can hold fields.
+
+    Args:
+        package: The package.
+        main: The main part's name.
+
+    Returns:
+        The main part, then each part it links to, once, in reading order.
+
+    Raises:
+        errors.RefusedError: A linked part is missing.
+    """
+    declared = _targets(package, main)
+    linked: dict[str, int] = {}
+    for order, wanted in enumerate(_FIELD_PARTS):
+        targets = (target for kind, target in declared if kind == wanted)
+        for name in linked_names(main, targets):
+            if name not in package.names:
+                raise errors.RefusedError(*refusals.DAMAGED)
+            linked.setdefault(name, order)
+    linked.pop(main, None)
+    ordered = sorted(linked, key=lambda n: (linked[n], len(n), n))
+    return [main, *ordered]

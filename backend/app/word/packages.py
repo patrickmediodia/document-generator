@@ -1,9 +1,8 @@
-"""Opens uploaded Word packages and refuses unsafe or damaged ones."""
+"""Opens a Word file and returns the parts that can hold fields."""
 
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 import errno
 import io
-import posixpath
 import struct
 import zipfile
 import zlib
@@ -11,8 +10,8 @@ import zlib
 from lxml import etree
 
 from app import errors
+from app.word import archive
 from app.word import markup
-from app.word import media_types
 from app.word import parts
 from app.word import refusals
 from app.word import xml_reading
@@ -42,7 +41,7 @@ def _workbook_targets(
     Raises:
         errors.RefusedError: A relationship is not allowed.
     """
-    for node in root.iter(f"{parts._RELS}Relationship"):
+    for node in parts.relationships(root):
         relationships.check(node)
         if not node.get("Type", "").lower().endswith("/package"):
             continue
@@ -51,121 +50,96 @@ def _workbook_targets(
         yield node.get("Target", "")
 
 
-class _Package(parts.Parts):
-    """Checks one package."""
+def _check_workbooks(
+    package: archive.Archive, names: Iterable[str], checked: set[str]
+) -> None:
+    """Checks each workbook once, however many charts link to it.
 
-    def __init__(self, archive: zipfile.ZipFile) -> None:
-        """Lists the entries, and starts with no workbook checked."""
-        super().__init__(archive)
-        self._workbooks: set[str] = set()
+    Args:
+        package: The document.
+        names: The embedded packages that one part links to.
+        checked: The workbooks already checked, which this adds to.
+    """
+    for name in names:
+        if name not in checked:
+            workbooks.check(package, name)
+            checked.add(name)
 
-    def _check_xml_size(
-        self, types: Mapping[str, str], field_parts: Collection[str]
-    ) -> None:
-        """Limits the XML of the whole document.
 
-        Raises:
-            errors.RefusedError: The XML parts are too large together.
-        """
-        total = sum(
-            entry.file_size
-            for name, entry in self._entries.items()
-            if name in field_parts or parts._is_xml(name, types[name])
-        )
-        if total > xml_reading.MAX_XML_BYTES:
-            raise errors.RefusedError(*refusals.TOO_LARGE)
+def _check_xml_size(
+    package: archive.Archive,
+    types: Mapping[str, str],
+    field_parts: Collection[str],
+) -> None:
+    """Limits the XML of the whole document.
 
-    def _check_workbook(self, name: str) -> None:
-        """Accepts only an ordinary workbook as an embedded package.
+    Raises:
+        errors.RefusedError: The XML parts are too large together.
+    """
+    total = sum(
+        package.size(name)
+        for name in package.names
+        if name in field_parts or parts.is_xml(name, types[name])
+    )
+    if total > xml_reading.MAX_XML_BYTES:
+        raise errors.RefusedError(*refusals.TOO_LARGE)
 
-        Each workbook is opened once, however many charts link to it.
 
-        Raises:
-            errors.RefusedError: The embedded package is anything else.
-        """
-        if name.endswith((".xlsm", ".xlsb", ".xltm")):
-            raise errors.RefusedError(*refusals.MACROS)
-        if not name.endswith(".xlsx") or name not in self._entries:
-            raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK)
-        if name in self._workbooks:
-            return
-        self._workbooks.add(name)
-        try:
-            with zipfile.ZipFile(io.BytesIO(self.read(name))) as archive:
-                workbooks.Workbook(archive).check_as_workbook()
-        except (zipfile.BadZipFile, ValueError) as error:
-            raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK) from error
+def _check_parts(
+    package: archive.Archive,
+    types: Mapping[str, str],
+    field_parts: Collection[str],
+) -> list[etree._Element]:
+    """Parses and checks every XML part.
 
-    def _check_part(
-        self, name: str, root: etree._Element, types: Mapping[str, str]
-    ) -> None:
-        """Checks what one XML part refers to and what its fields do.
+    Args:
+        package: The document.
+        types: The content type of each part.
+        field_parts: The parts that hold fields, in the order they are read.
 
-        Raises:
-            errors.RefusedError: The part holds content that is not allowed.
-        """
-        if name.endswith(".rels"):
-            folder, base = posixpath.split(name)
-            source = posixpath.join(
-                posixpath.dirname(folder), base.removesuffix(".rels")
-            )
-            targets = _workbook_targets(root, types.get(source))
-            for workbook in parts._part_names(source, targets):
-                self._check_workbook(workbook)
-        else:
-            xml_parts.check(name, root)
+    Returns:
+        The roots of the parts that hold fields, which are the only ones kept
+        in memory.
 
-    def _check_parts(
-        self, types: Mapping[str, str], field_parts: Collection[str]
-    ) -> list[etree._Element]:
-        """Parses and checks every XML part.
+    Raises:
+        errors.RefusedError: A part holds content that is not allowed.
+    """
+    wanted = set(field_parts)
+    _check_xml_size(package, types, wanted)
+    kept: dict[str, etree._Element] = {}
+    checked: set[str] = set()
+    for name in package.names:
+        if name in wanted or parts.is_xml(name, types[name]):
+            root = xml_reading.parse(package.read(name))
+            if name.endswith(".rels"):
+                source = parts.source_of(name)
+                targets = _workbook_targets(root, types.get(source))
+                linked = parts.linked_names(source, targets)
+                _check_workbooks(package, linked, checked)
+            else:
+                xml_parts.check(name, root)
+            if name in wanted:
+                kept[name] = root
+    return [kept[name] for name in field_parts]
 
-        Args:
-            types: The content type of each part.
-            field_parts: The parts that hold fields, in the order they are read.
 
-        Returns:
-            The roots of the parts that hold fields, which are the only ones
-            kept in memory.
-        """
-        wanted = set(field_parts)
-        self._check_xml_size(types, wanted)
-        kept: dict[str, etree._Element] = {}
-        for name in self._entries:
-            if name in wanted or parts._is_xml(name, types[name]):
-                root = self._xml(name)
-                self._check_part(name, root, types)
-                if name in wanted:
-                    kept[name] = root
-        return [kept[name] for name in field_parts]
+def _field_parts(package: archive.Archive) -> list[etree._Element]:
+    """Checks a package's parts.
 
-    def field_parts(self) -> list[etree._Element]:
-        """Checks the package.
+    Returns:
+        The roots of the parts that can hold fields.
 
-        Returns:
-            The roots of the parts that can hold fields.
-
-        Raises:
-            errors.RefusedError: The package cannot be used.
-        """
-        types = self._content_types()
-        part_types.check(types)
-        documents = (
-            target
-            for kind, target in self._targets("")
-            if kind == f"{parts._OFFICE}officeDocument"
-        )
-        main = next(parts._part_names("", documents), None)
-        if main is None:
-            raise errors.RefusedError(*refusals.NOT_WORD)
-        if main not in self._entries:
-            raise errors.RefusedError(*refusals.DAMAGED)
-        if types[main] not in media_types.MAIN_PARTS:
-            raise errors.RefusedError(*refusals.NOT_WORD)
-        found = self._check_parts(types, self._field_part_names(main))
-        if found[0].tag != f"{markup.WORD}document":
-            raise errors.RefusedError(*refusals.NOT_WORD)
-        return found
+    Raises:
+        errors.RefusedError: The package cannot be used.
+    """
+    types = parts.content_types(package)
+    part_types.check(types)
+    main = parts.main_part(package, types)
+    names = parts.field_part_names(package, main)
+    found = _check_parts(package, types, names)
+    if found[0].tag != f"{markup.WORD}document":
+        raise errors.RefusedError(*refusals.NOT_WORD)
+    return found
 
 
 def open_package(data: bytes) -> list[etree._Element]:
@@ -185,10 +159,10 @@ def open_package(data: bytes) -> list[etree._Element]:
     if not data.startswith(b"PK\x03\x04"):
         raise errors.RefusedError(*refusals.NOT_WORD)
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            package = _Package(archive)
+        with zipfile.ZipFile(io.BytesIO(data)) as zipped:
+            package = archive.Archive(zipped)
             package.verify()
-            return package.field_parts()
+            return _field_parts(package)
     except (
         zipfile.BadZipFile,
         zlib.error,
