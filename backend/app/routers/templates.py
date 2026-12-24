@@ -166,6 +166,10 @@ def list_templates(store: dependencies.StoreDep) -> api_models.TemplateList:
         413: _error("The file is over 10 MB."),
         415: _error("The content type is not a Word document type."),
         422: _error("The request or document was rejected."),
+        503: _error(
+            "The template store is unavailable, or too many files are being "
+            "checked."
+        ),
     },
     openapi_extra={
         "requestBody": {

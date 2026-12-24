@@ -95,7 +95,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: The template store is unavailable.
+          description: The template store is unavailable, or too many files are
+            being checked.
           content:
             application/json:
               schema:
@@ -319,6 +320,8 @@ components:
       - no_fields
       - field_conflict
       - storage_unavailable
+      - check_failed
+      - server_busy
     Notice:
       title: Notice
       type: object

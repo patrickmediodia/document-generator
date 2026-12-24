@@ -51,6 +51,8 @@ class ErrorCode(StrEnum):
     NO_FIELDS = "no_fields"
     FIELD_CONFLICT = "field_conflict"
     STORAGE_UNAVAILABLE = "storage_unavailable"
+    CHECK_FAILED = "check_failed"
+    SERVER_BUSY = "server_busy"
 
 
 class NoticeCode(StrEnum):
