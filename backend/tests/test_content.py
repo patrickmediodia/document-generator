@@ -656,9 +656,7 @@ _HIDDEN = {
     "a field that a change would halve": _paragraph(
         _tracked("ins", _mark("begin") + _PAGE), _mark("end")
     ),
-    "deleted text outside a deletion": _field(
-        _code(" PAGE ", "delInstrText")
-    ),
+    "deleted text outside a deletion": _field(_code(" PAGE ", "delInstrText")),
     "a nested field left first by one choice": _field(
         _tracked("del", _code(" IF ", "delInstrText")),
         _tracked("ins", _code(" IF ")),
