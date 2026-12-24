@@ -52,6 +52,11 @@ _KNOWN: tuple[tuple[docs.Node, ...], ...] = (
         _letters("INCLUDETEXT x"),
         _FINISH,
     ),
+    # One author's changes of two dates, which can be accepted one at a time.
+    (
+        docs.Change("ins", (_BEGIN,), shares_author=True),
+        docs.Change("ins", (_FINISH,), shares_author=True),
+    ),
     # A space that is not an ASCII one ends a code.
     (_BEGIN, _letters("PAGE\xa0"), _FINISH),
 )

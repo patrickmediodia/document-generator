@@ -63,6 +63,11 @@ _PIECES = [
     *("http", "s", ":", "https://a", "mailto:", "tel:", "file", "//a"),
     *("#", "x", "*", "l", "PAGE", "a b", '\\"'),
 ]
+_SWITCHES = [f"\\{letter}" for letter in "lothnm*@"]
+_ADDRESSES = [
+    *("https://a", '"https://a"', "http://a", "mailto:a", "tel:1", "#x"),
+    *("file:x", "ftp:x", "//a", "\\\\a", "htt"),
+]
 _TAGS = st.sampled_from(["ins", "del", "moveTo", "moveFrom"])
 _FORMS = st.integers(0, 3)
 
@@ -80,10 +85,16 @@ _JOINED = st.lists(st.sampled_from(_PIECES), min_size=2, max_size=6).map(
 )
 _TEXTS = _letters(st.sampled_from(_CODES) | st.sampled_from(_PIECES) | _JOINED)
 _OTHER = st.one_of(_marks("space"), _marks("text"), _marks("break"))
+# A switch, an address or anything else, mostly parted from what is before it.
+_ARGUMENT = st.builds(
+    str.__add__,
+    st.sampled_from([" ", " ", " ", "", "\t"]),
+    st.one_of(*map(st.sampled_from, (_SWITCHES, _ADDRESSES, _PIECES))),
+)
 _LINKS = st.builds(
-    lambda start, rest: f"{start}HYPERLINK {rest}",
+    lambda start, rest: f"{start}HYPERLINK{rest}",
     st.sampled_from(["", " "]),
-    st.lists(st.sampled_from(_PIECES), max_size=7).map("".join),
+    st.lists(_ARGUMENT, max_size=4).map("".join),
 )
 # What mostly leaves a field allowed, so that many documents are accepted.
 _HARMLESS = st.one_of(
@@ -223,8 +234,8 @@ def links(draw: st.DrawFn) -> tuple[Node, ...]:
     Returns:
         The document.
     """
-    pieces = draw(st.lists(_letters(st.sampled_from(_PIECES)), max_size=8))
-    start = draw(_letters(st.just("HYPERLINK ")))
+    pieces = draw(st.lists(_letters(_ARGUMENT), max_size=5))
+    start = draw(_letters(st.just("HYPERLINK")))
     return draw(
         _changed(
             [

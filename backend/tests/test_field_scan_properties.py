@@ -183,11 +183,12 @@ def test_any_markup_is_read_or_refused(body: str) -> None:
         assert len(set(ids)) == len(ids)
 
 
+def _near(limit: int) -> st.SearchStrategy[int]:
+    return st.sampled_from([limit - 1, limit, limit + 1])
+
+
 @hypothesis.settings(_SETTINGS, max_examples=20)
-@hypothesis.given(
-    st.integers(fields.MAX_FIELDS - 5, fields.MAX_FIELDS + 5),
-    st.integers(fields.MAX_NOTICES - 5, fields.MAX_NOTICES + 5),
-)
+@hypothesis.given(_near(fields.MAX_FIELDS), _near(fields.MAX_NOTICES))
 def test_keeps_its_limits_on_large_documents(
     names: int, malformed: int
 ) -> None:
