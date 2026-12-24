@@ -7,7 +7,6 @@ import fastapi
 
 from app import api_models
 from app import dependencies
-from app import template_library
 from app import uploads
 from app.word import media_types
 
@@ -31,9 +30,11 @@ router = fastapi.APIRouter(
 
 
 @router.get("")
-def list_templates(store: dependencies.StoreDep) -> api_models.TemplateList:
+def list_templates(
+    library: dependencies.LibraryDep,
+) -> api_models.TemplateList:
     """Returns every template, newest first."""
-    return api_models.TemplateList(templates=store.summaries())
+    return api_models.TemplateList(templates=library.summaries())
 
 
 @router.post(
@@ -62,10 +63,8 @@ def list_templates(store: dependencies.StoreDep) -> api_models.TemplateList:
 async def upload_template(
     request: fastapi.Request,
     filename: Annotated[str, fastapi.Query(min_length=1, max_length=255)],
-    store: dependencies.StoreDep,
-    clock: dependencies.ClockDep,
     queue: dependencies.UploadQueueDep,
-    checker: dependencies.CheckerDep,
+    library: dependencies.LibraryDep,
 ) -> api_models.Template:
     """Receives the upload, then checks and stores it when its turn comes.
 
@@ -73,17 +72,15 @@ async def upload_template(
         The new template.
     """
     async with uploads.received(request, queue) as content:
-        return await template_library.create(
-            checker, store, clock, filename, content
-        )
+        return await library.add(filename, content)
 
 
 @router.get("/{template_id}", responses={404: _NOT_FOUND, 422: _INVALID})
 def get_template(
-    template_id: uuid.UUID, store: dependencies.StoreDep
+    template_id: uuid.UUID, library: dependencies.LibraryDep
 ) -> api_models.Template:
     """Returns one template with its fields."""
-    return template_library.require_found(store.get(template_id))
+    return library.get(template_id)
 
 
 @router.delete(
@@ -92,7 +89,7 @@ def get_template(
     responses={404: _NOT_FOUND, 422: _INVALID},
 )
 def delete_template(
-    template_id: uuid.UUID, store: dependencies.StoreDep
+    template_id: uuid.UUID, library: dependencies.LibraryDep
 ) -> None:
     """Deletes one template permanently."""
-    template_library.require_found(store.delete(template_id))
+    library.delete(template_id)

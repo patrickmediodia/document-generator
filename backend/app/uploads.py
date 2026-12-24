@@ -11,9 +11,6 @@ from app import errors
 from app import upload_queue
 from app.word import media_types
 
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-# How much of a refused upload is read, and thrown away, before answering.
-MAX_DISCARDED_BYTES = 1024 * 1024 * 1024
 BODY_SECONDS = 30.0
 
 
@@ -34,6 +31,10 @@ async def _body_limit() -> AsyncIterator[None]:
             "The upload took too long to arrive. Try again.",
             close=True,
         ) from error
+
+
+# How much of a refused upload is read, and thrown away, before answering.
+MAX_DISCARDED_BYTES = 1024 * 1024 * 1024
 
 
 async def _read_body(request: fastapi.Request, keep: int) -> bytes | None:
@@ -64,6 +65,9 @@ async def _read_body(request: fastapi.Request, keep: int) -> bytes | None:
         if size > MAX_DISCARDED_BYTES:
             return None
     return bytes(body) if size <= keep else None
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
 async def _read(request: fastapi.Request) -> bytes:
@@ -116,7 +120,7 @@ async def received(
         async with _body_limit():
             if not placed:
                 await _read_body(request, keep=0)
-                raise upload_queue.busy()
+                raise errors.RefusedError(*upload_queue.BUSY)
             content = await _read(request)
         async with queue.turn():
             yield content

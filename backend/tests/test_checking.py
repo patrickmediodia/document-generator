@@ -21,7 +21,10 @@ from app import checking
 from app import dependencies
 from app import errors
 from app.word import check
+from app.word import limits
 from app.word import packages
+from app.word import results
+from app.word import sample
 
 Code = api_models.ErrorCode
 PROBES = pathlib.Path(__file__).with_name("probes.py")
@@ -38,7 +41,7 @@ def _check(
     content: bytes,
     command: tuple[str, ...] = checking.COMMAND,
     seconds: float = SECONDS,
-) -> check.Accepted:
+) -> results.Accepted:
     return asyncio.run(checking.Checker(command, seconds).check(content))
 
 
@@ -62,8 +65,8 @@ def test_the_app_has_the_published_limits() -> None:
     """Checks the limits that other tests shorten."""
     assert checking.CHECK_SECONDS == 10
     assert checking.MAX_RESULT_BYTES == 8 * 1024 * 1024
-    assert check.ADDRESS_SPACE_BYTES == 768 * 1024 * 1024
-    assert check.CPU_SECONDS == 12
+    assert limits.ADDRESS_SPACE_BYTES == 768 * 1024 * 1024
+    assert limits.CPU_SECONDS == 12
     assert check.ALARM_SECONDS <= 15
 
 
@@ -84,9 +87,9 @@ def test_passes_on_why_a_document_is_refused() -> None:
 
 def test_the_built_in_sample_has_every_kind_of_field() -> None:
     """Checks what is used to warm up and to test the program at start."""
-    result = check.examine(check.sample())
+    result = check.examine(sample.build())
 
-    assert isinstance(result, check.Accepted)
+    assert isinstance(result, results.Accepted)
     assert {field.root.type for field in result.fields} == {
         "text",
         "date",
@@ -108,9 +111,7 @@ def test_the_process_cannot_reach_anything(
     secret = ctypes.create_string_buffer(b"secret!")
     application = apps.create(data_directory)
     with testclient.TestClient(application, base_url="http://localhost"):
-        observed = _observed(
-            "attempts", str(ctypes.addressof(secret)).encode()
-        )
+        observed = _observed("attempts", str(ctypes.addressof(secret)).encode())
 
     assert observed == {
         "open": "EMFILE",
@@ -244,7 +245,7 @@ def test_cancelling_a_check_ends_its_process() -> None:
         running = asyncio.create_task(checker.check(GOOD))
         while not checker.running:
             await asyncio.sleep(0.01)
-        (process,) = checker.running
+        process = next(iter(checker.running))
         running.cancel()
         with pytest.raises(asyncio.CancelledError):
             await running
@@ -278,9 +279,10 @@ def test_the_app_does_not_start_if_the_sample_cannot_be_checked(
         lambda: _probe("crash")
     )
 
-    with pytest.raises(RuntimeError, match="sample"):
-        with testclient.TestClient(application):
-            pass
+    client = testclient.TestClient(application)
+
+    with pytest.raises(RuntimeError, match="sample"), client:
+        pass
 
 
 def test_reports_the_parser_running_out_of_memory(
@@ -297,7 +299,7 @@ def test_reports_the_parser_running_out_of_memory(
 
     result = check.examine(GOOD)
 
-    assert isinstance(result, check.Refused)
+    assert isinstance(result, results.Refused)
     assert result.code == Code.CONTENTS_TOO_LARGE
 
 
@@ -316,7 +318,7 @@ def test_reports_running_out_of_memory(
 
     result = check.examine(GOOD)
 
-    assert isinstance(result, check.Refused)
+    assert isinstance(result, results.Refused)
     assert result.code == Code.CONTENTS_TOO_LARGE
 
 

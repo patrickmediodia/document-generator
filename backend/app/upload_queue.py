@@ -1,8 +1,7 @@
 """Shares the document checks among uploads, first come, first served."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 import contextlib
 
 from app import api_models
@@ -14,16 +13,10 @@ CHECKS_AT_ONCE = 3
 WAIT_SECONDS = 10.0
 
 
-def busy() -> errors.RefusedError:
-    """Describes a queue with no room.
-
-    Returns:
-        The refusal.
-    """
-    return errors.RefusedError(
-        api_models.ErrorCode.SERVER_BUSY,
-        "Many files are being checked just now. Try again in a minute.",
-    )
+BUSY = (
+    api_models.ErrorCode.SERVER_BUSY,
+    "Many files are being checked just now. Try again in a minute.",
+)
 
 
 class UploadQueue:
@@ -62,7 +55,7 @@ class UploadQueue:
             async with asyncio.timeout(WAIT_SECONDS):
                 await self._turns.acquire()
         except TimeoutError as error:
-            raise busy() from error
+            raise errors.RefusedError(*BUSY) from error
         try:
             yield
         finally:

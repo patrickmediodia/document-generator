@@ -329,9 +329,9 @@ class _Package:
         if any(
             name.endswith(("vbaproject.bin", "vbadata.xml")) for name in types
         ) or any("macroenabled" in kind or "vba" in kind for kind in kinds):
-            raise refusals.macros()
+            raise errors.RefusedError(*refusals.MACROS)
         if any("oleobject" in kind or "activex" in kind for kind in kinds):
-            raise refusals.embedded_object()
+            raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
 
     def _check_workbook(self, name: str) -> None:
         """Accepts only an ordinary workbook as an embedded package.
@@ -342,7 +342,7 @@ class _Package:
             errors.RefusedError: The embedded package is anything else.
         """
         if name.endswith((".xlsm", ".xlsb", ".xltm")):
-            raise refusals.macros()
+            raise errors.RefusedError(*refusals.MACROS)
         if not name.endswith(".xlsx") or name not in self._entries:
             raise errors.RefusedError(*_NOT_A_CHART_WORKBOOK)
         if name in self._workbooks:
@@ -427,12 +427,10 @@ class _Package:
         Raises:
             errors.RefusedError: A linked part is missing.
         """
-        relationships = self._targets(main)
+        declared = self._targets(main)
         linked: dict[str, int] = {}
         for order, wanted in enumerate(_FIELD_PARTS):
-            targets = (
-                target for kind, target in relationships if kind == wanted
-            )
+            targets = (target for kind, target in declared if kind == wanted)
             for name in _part_names(main, targets):
                 if name not in self._entries:
                     raise errors.RefusedError(*_DAMAGED)
@@ -481,6 +479,7 @@ def open_package(data: bytes) -> list[etree._Element]:
 
     Raises:
         errors.RefusedError: The file cannot be used.
+        OSError: The process has too many open files.
     """
     # Older Word files and password-protected files are not zip files.
     if not data.startswith(b"PK\x03\x04"):

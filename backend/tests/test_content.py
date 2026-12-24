@@ -153,7 +153,13 @@ def test_refuses_a_template_elsewhere(target: str) -> None:
 
 @pytest.mark.parametrize(
     "target",
-    [_WEB, "http://example.invalid", "mailto:a@example.invalid", "tel:+1", "#a"],
+    [
+        _WEB,
+        "http://example.invalid",
+        "mailto:a@example.invalid",
+        "tel:+1",
+        "#a",
+    ],
 )
 def test_accepts_web_email_phone_and_document_links(target: str) -> None:
     """Checks the links that are allowed."""
@@ -222,21 +228,21 @@ def _nested(before: str, inner: str, after: str) -> str:
     )
 
 
-@pytest.mark.parametrize(
-    "name",
-    (
-        "= ADDIN ADDRESSBLOCK ADVANCE ASK AUTHOR AUTONUM AUTONUMLGL AUTONUMOUT "
-        "AUTOTEXT AUTOTEXTLIST BARCODE BIBLIOGRAPHY CITATION COMMENTS COMPARE "
-        "CREATEDATE DATE DISPLAYBARCODE DOCPROPERTY DOCVARIABLE EDITTIME EQ "
-        "FILENAME FILESIZE FILLIN FORMCHECKBOX FORMDROPDOWN FORMTEXT "
-        "GOTOBUTTON GREETINGLINE HYPERLINK IF INDEX INFO KEYWORDS LASTSAVEDBY "
-        "LISTNUM MACROBUTTON MERGEBARCODE MERGEFIELD MERGEREC MERGESEQ NEXT "
-        "NEXTIF NOTEREF NUMCHARS NUMPAGES NUMWORDS PAGE PAGEREF PRINTDATE "
-        "PRIVATE QUOTE REF REVNUM SAVEDATE SECTION SECTIONPAGES SEQ SET SKIPIF "
-        "STYLEREF SUBJECT SYMBOL TA TC TEMPLATE TIME TITLE TOA TOC "
-        "USERADDRESS USERINITIALS USERNAME XE"
-    ).split(),
-)
+_CODES = """
+= ADDIN ADDRESSBLOCK ADVANCE ASK AUTHOR AUTONUM AUTONUMLGL AUTONUMOUT
+AUTOTEXT AUTOTEXTLIST BARCODE BIBLIOGRAPHY CITATION COMMENTS COMPARE
+CREATEDATE DATE DISPLAYBARCODE DOCPROPERTY DOCVARIABLE EDITTIME EQ
+FILENAME FILESIZE FILLIN FORMCHECKBOX FORMDROPDOWN FORMTEXT GOTOBUTTON
+GREETINGLINE HYPERLINK IF INDEX INFO KEYWORDS LASTSAVEDBY LISTNUM
+MACROBUTTON MERGEBARCODE MERGEFIELD MERGEREC MERGESEQ NEXT NEXTIF
+NOTEREF NUMCHARS NUMPAGES NUMWORDS PAGE PAGEREF PRINTDATE PRIVATE QUOTE
+REF REVNUM SAVEDATE SECTION SECTIONPAGES SEQ SET SKIPIF STYLEREF SUBJECT
+SYMBOL TA TC TEMPLATE TIME TITLE TOA TOC USERADDRESS USERINITIALS
+USERNAME XE
+"""
+
+
+@pytest.mark.parametrize("name", _CODES.split())
 def test_accepts_the_listed_field_codes(name: str) -> None:
     """Checks every standard field that stays in the document."""
     _accepts(documents.docx(_simple(f" {name.lower()} \\* MERGEFORMAT ")))
@@ -408,7 +414,9 @@ def test_accepts_drawings_that_point_inside_the_document(data: bytes) -> None:
         _vml_part(f'<img src="{_WEB}"/>'),
         _svg(f'<image href="{_WEB}"/>'),
         _svg(f'<image href="{_WEB}"/>', name="word/media/a.SVG"),
-        _svg(f'<image xmlns:l="http://www.w3.org/1999/xlink" l:href="{_WEB}"/>'),
+        _svg(
+            f'<image xmlns:l="http://www.w3.org/1999/xlink" l:href="{_WEB}"/>'
+        ),
         _svg(f'<x:img src="{_WEB}"/>'),
         _svg(f'<rect fill="url({_WEB}#g)"/>'),
         _svg(f"<rect style=\"fill: URL( '{_WEB}' )\"/>"),

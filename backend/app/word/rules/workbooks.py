@@ -5,6 +5,7 @@ import posixpath
 
 from lxml import etree
 
+from app import errors
 from app.word.rules import addresses
 from app.word.rules import refusals
 
@@ -20,14 +21,14 @@ def check_names(names: Iterable[str]) -> None:
     """
     for name in names:
         if name.endswith("vbaproject.bin"):
-            raise refusals.macros()
+            raise errors.RefusedError(*refusals.MACROS)
         if name == "xl/connections.xml" or posixpath.dirname(name) in (
             "xl/externallinks",
             "xl/embeddings",
             "xl/activex",
             "xl/querytables",
         ):
-            raise refusals.workbook()
+            raise errors.RefusedError(*refusals.WORKBOOK)
 
 
 def check_relationship(node: etree._Element) -> None:
@@ -53,11 +54,11 @@ def check_relationship(node: etree._Element) -> None:
             "/activexcontrolbinary",
         )
     ):
-        raise refusals.workbook()
+        raise errors.RefusedError(*refusals.WORKBOOK)
     if node.get("TargetMode", "").lower() == "external":
         if not (
             kind.endswith("/hyperlink") and addresses.is_allowed_link(target)
         ):
-            raise refusals.workbook()
+            raise errors.RefusedError(*refusals.WORKBOOK)
     elif addresses.is_address(target):
-        raise refusals.workbook()
+        raise errors.RefusedError(*refusals.WORKBOOK)

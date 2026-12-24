@@ -1,8 +1,7 @@
 """Tests how uploads take turns, with controlled time and checks."""
 
 import asyncio
-from collections.abc import Awaitable
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 import json
 import pathlib
 import selectors
@@ -15,13 +14,12 @@ from starlette import types
 
 from app import api_models
 from app import dependencies
-from app import errors
 from app import upload_queue
 from app import uploads
-from app.word import check
+from app.word import results
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-_RESULT = check.Accepted(
+_RESULT = results.Accepted(
     fields=[
         api_models.TemplateField.model_validate(
             {"id": "a", "label": "A", "occurrences": 1, "type": "text"}
@@ -66,7 +64,7 @@ class _Checker:
         self._gates: dict[bytes, asyncio.Event] = {}
         self.held: set[bytes] = set()
 
-    async def check(self, content: bytes) -> check.Accepted:
+    async def check(self, content: bytes) -> results.Accepted:
         """Records the start of a check and waits if the document is held.
 
         Returns:
@@ -97,6 +95,7 @@ class _Upload:
         self.status = 0
         self.headers: dict[str, str] = {}
         self.read = 0
+        self.message = ""
         self._body = bytearray()
         self._messages: asyncio.Queue[types.Message] = asyncio.Queue()
         scope: types.Scope = {
@@ -157,10 +156,13 @@ class _Upload:
         await self.task
         payload: object = json.loads(self._body) if self._body else {}
         assert isinstance(payload, dict)
+        self.message = str(payload.get("message", ""))
         return self.status, str(payload.get("code", ""))
 
 
 class _App:
+    """A started application and its checker."""
+
     def __init__(
         self,
         application: fastapi.FastAPI,
@@ -234,18 +236,18 @@ def test_checks_three_at_once_in_the_order_the_bodies_arrived(
     async def test(app: _App) -> None:
         contents = [bytes([number]) for number in range(6)]
         app.checker.held.update(contents)
-        uploads = [app.upload() for _ in contents]
+        started = [app.upload() for _ in contents]
         await _settle()
         order = [4, 2, 0, 5, 1, 3]
         for number in order:
-            uploads[number].send(contents[number])
+            started[number].send(contents[number])
             await _settle()
 
         assert app.checker.started == [contents[n] for n in order[:3]]
 
         for count, number in enumerate(order):
             app.checker.finish(contents[number])
-            assert await uploads[number].answer() == (201, "")
+            assert await started[number].answer() == (201, "")
             await _settle()
             assert len(app.checker.running) <= 3
             assert app.checker.started == [
@@ -321,6 +323,9 @@ def test_waits_up_to_ten_seconds_for_a_turn(
         await _pass(0.001)
 
         assert await early.answer() == (503, "server_busy")
+        assert early.message == (
+            "Many files are being checked just now. Try again in a minute."
+        )
         assert not late.status
         app.checker.finish(busy[0])
         assert await running[0].answer() == (201, "")
@@ -351,11 +356,11 @@ def test_keeps_no_turn_for_one_who_stopped_waiting(
             await upload.answer()
         again = [bytes([number]) for number in range(3, 6)]
         app.checker.held.update(again)
-        uploads = [await app.send(content) for content in again]
+        started = [await app.send(content) for content in again]
 
         assert app.checker.running == set(again)
 
-        for content, upload in zip(again, uploads):
+        for content, upload in zip(again, started):
             app.checker.finish(content)
             assert await upload.answer() == (201, "")
 
@@ -413,7 +418,7 @@ def test_gives_a_refused_body_thirty_seconds_too(
 def test_a_slow_check_holds_up_nobody_else(
     data_directory: pathlib.Path,
 ) -> None:
-    """Checks uploads, lists and deletions beside one long check."""
+    """Checks started, lists and deletions beside one long check."""
 
     async def test(app: _App) -> None:
         app.checker.held.add(b"slow")
@@ -436,7 +441,7 @@ def test_a_slow_check_holds_up_nobody_else(
 def test_keeps_the_turn_until_the_template_is_stored(
     data_directory: pathlib.Path,
 ) -> None:
-    """Checks that at most three uploads write at once."""
+    """Checks that at most three started write at once."""
     release = threading.Event()
     real = dependencies.get_clock()
 
@@ -445,43 +450,15 @@ def test_keeps_the_turn_until_the_template_is_stored(
             release.wait(10)
             return real()
 
-        app.application.dependency_overrides[dependencies.get_clock] = (
-            lambda: clock
+        app.application.dependency_overrides[dependencies.get_clock] = lambda: (
+            clock
         )
-        uploads = [await app.send(bytes([number])) for number in range(4)]
+        started = [await app.send(bytes([number])) for number in range(4)]
 
         assert len(app.checker.started) == 3
 
         release.set()
-        for upload in uploads:
+        for upload in started:
             assert await upload.answer() == (201, "")
 
     _run(data_directory, test)
-
-
-def test_busy_refusals_say_to_try_again() -> None:
-    """Checks the advice."""
-
-    async def test() -> list[str]:
-        queue = upload_queue.UploadQueue()
-        messages: list[str] = []
-        taken = [queue.turn() for _ in range(3)]
-        for turn in taken:
-            await turn.__aenter__()
-        try:
-            async with queue.turn():
-                pass
-        except errors.RefusedError as refused:
-            messages.append(refused.message)
-        return messages
-
-    with asyncio.Runner(loop_factory=_Loop) as runner:
-
-        async def drive() -> list[str]:
-            waiting = asyncio.create_task(test())
-            await _pass(10)
-            return await waiting
-
-        assert runner.run(drive()) == [
-            "Many files are being checked just now. Try again in a minute."
-        ]

@@ -11,39 +11,49 @@ import pydantic
 from app import api_models
 from app import errors
 from app.word import check
+from app.word import results
+from app.word import sample
 
 COMMAND = (sys.executable, "-B", "-m", "app.word.check")
 CHECK_SECONDS = 10.0
-MAX_RESULT_BYTES = 8 * 1024 * 1024
-# The child finds the app package here, as it has no environment.
-_DIRECTORY = pathlib.Path(__file__).resolve().parents[1]
-_CHUNK_BYTES = 64 * 1024
-_ANSWER: pydantic.TypeAdapter[check.Result] = pydantic.TypeAdapter(check.Result)
 _LOGGER = logging.getLogger("uvicorn.error")
 
 
-def _failed() -> errors.RefusedError:
-    return errors.RefusedError(
-        api_models.ErrorCode.CHECK_FAILED,
+_FAILED = (
+    api_models.ErrorCode.CHECK_FAILED,
+    (
         "This document could not be checked. Save it in Word as a new file, "
-        "or make it simpler, then upload that file.",
-    )
+        "or make it simpler, then upload that file."
+    ),
+)
+_CANNOT_START = (
+    api_models.ErrorCode.SERVER_BUSY,
+    "Files cannot be checked just now. Try again in a minute.",
+)
 
 
-def _cannot_start() -> errors.RefusedError:
-    return errors.RefusedError(
-        api_models.ErrorCode.SERVER_BUSY,
-        "Files cannot be checked just now. Try again in a minute.",
-    )
+async def _start(command: tuple[str, ...]) -> asyncio.subprocess.Process:
+    """Starts the checking program with pipes and an empty environment.
 
+    Returns:
+        The process.
 
-def _parse(output: bytes) -> check.Result:
+    Raises:
+        errors.RefusedError: It cannot start.
+    """
     try:
-        return _ANSWER.validate_json(output, strict=True)
-    except pydantic.ValidationError as error:
-        # The error quotes the answer, which can hold document content.
-        _LOGGER.warning("A check gave an answer in another shape.")
-        raise _failed() from error
+        return await asyncio.create_subprocess_exec(
+            *command,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+            env={},
+            # The child finds the app package here, as it has no environment.
+            cwd=pathlib.Path(__file__).resolve().parents[1],
+        )
+    except OSError as error:
+        _LOGGER.warning("A check cannot start: %s", error)
+        raise errors.RefusedError(*_CANNOT_START) from error
 
 
 async def _send(process: asyncio.subprocess.Process, content: bytes) -> None:
@@ -53,6 +63,10 @@ async def _send(process: asyncio.subprocess.Process, content: bytes) -> None:
         process.stdin.write(content)
         await process.stdin.drain()
     process.stdin.close()
+
+
+MAX_RESULT_BYTES = 8 * 1024 * 1024
+_CHUNK_BYTES = 64 * 1024
 
 
 async def _receive(process: asyncio.subprocess.Process) -> bytes:
@@ -69,8 +83,30 @@ async def _receive(process: asyncio.subprocess.Process) -> bytes:
     while chunk := await process.stdout.read(_CHUNK_BYTES):
         output += chunk
         if len(output) > MAX_RESULT_BYTES:
-            raise _failed()
+            raise errors.RefusedError(*_FAILED)
     return bytes(output)
+
+
+async def _converse(
+    process: asyncio.subprocess.Process, content: bytes, seconds: float
+) -> tuple[bytes, int]:
+    """Gives the process the file and waits for it to answer and end.
+
+    Returns:
+        What it wrote, and its exit status.
+
+    Raises:
+        errors.RefusedError: It took too long or wrote too much.
+    """
+    try:
+        async with asyncio.timeout(seconds):
+            _, output = await asyncio.gather(
+                _send(process, content), _receive(process)
+            )
+            return output, await process.wait()
+    except TimeoutError as error:
+        _LOGGER.warning("A check was stopped at its time limit.")
+        raise errors.RefusedError(*_FAILED) from error
 
 
 async def _end(process: asyncio.subprocess.Process) -> None:
@@ -84,6 +120,40 @@ async def _end(process: asyncio.subprocess.Process) -> None:
     while await process.stdout.read(_CHUNK_BYTES):
         pass
     await process.wait()
+
+
+def _require_success(status: int) -> None:
+    """Judges how the process ended.
+
+    Raises:
+        errors.RefusedError: It could not set its limits or did not end well.
+    """
+    if status == check.SETUP_FAILED_EXIT:
+        _LOGGER.warning("A check could not set its limits.")
+        raise errors.RefusedError(*_CANNOT_START)
+    if status != 0:
+        _LOGGER.warning("A check ended with status %d.", status)
+        raise errors.RefusedError(*_FAILED)
+
+
+def _parse(output: bytes) -> results.Result:
+    """Reads an answer, if it has the expected shape.
+
+    Returns:
+        The answer.
+
+    Raises:
+        errors.RefusedError: It has another shape.
+    """
+    adapter: pydantic.TypeAdapter[results.Result] = pydantic.TypeAdapter(
+        results.Result
+    )
+    try:
+        return adapter.validate_json(output, strict=True)
+    except pydantic.ValidationError as error:
+        # The error quotes the answer, which can hold document content.
+        _LOGGER.warning("A check gave an answer in another shape.")
+        raise errors.RefusedError(*_FAILED) from error
 
 
 class Checker:
@@ -104,50 +174,7 @@ class Checker:
         self._seconds = seconds
         self.running: set[asyncio.subprocess.Process] = set()
 
-    async def _run(self, content: bytes) -> bytes:
-        """Runs the program on one file.
-
-        Returns:
-            What it wrote.
-
-        Raises:
-            errors.RefusedError: It could not start, took too long, wrote too
-                much or did not end well.
-        """
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *self._command,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL,
-                env={},
-                cwd=_DIRECTORY,
-            )
-        except OSError as error:
-            _LOGGER.warning("A check cannot start: %s", error)
-            raise _cannot_start() from error
-        self.running.add(process)
-        try:
-            async with asyncio.timeout(self._seconds):
-                _, output = await asyncio.gather(
-                    _send(process, content), _receive(process)
-                )
-                status = await process.wait()
-        except TimeoutError as error:
-            _LOGGER.warning("A check was stopped at its time limit.")
-            raise _failed() from error
-        finally:
-            await _end(process)
-            self.running.discard(process)
-        if status == check.SETUP_FAILED_EXIT:
-            _LOGGER.warning("A check could not set its limits.")
-            raise _cannot_start()
-        if status != 0:
-            _LOGGER.warning("A check ended with status %d.", status)
-            raise _failed()
-        return output
-
-    async def check(self, content: bytes) -> check.Accepted:
+    async def check(self, content: bytes) -> results.Accepted:
         """Checks a document.
 
         Args:
@@ -159,9 +186,16 @@ class Checker:
         Raises:
             errors.RefusedError: The file cannot be used or checked.
         """
-        output = await self._run(content)
+        process = await _start(self._command)
+        self.running.add(process)
+        try:
+            output, status = await _converse(process, content, self._seconds)
+        finally:
+            await _end(process)
+            self.running.discard(process)
+        _require_success(status)
         result = await asyncio.to_thread(_parse, output)
-        if isinstance(result, check.Refused):
+        if isinstance(result, results.Refused):
             raise errors.RefusedError(result.code, result.message)
         return result
 
@@ -172,7 +206,7 @@ class Checker:
             RuntimeError: The sample cannot be checked.
         """
         try:
-            await self.check(check.sample())
+            await self.check(sample.build())
         except errors.RefusedError as error:
             raise RuntimeError(
                 f"The built-in sample document cannot be checked: {error}"

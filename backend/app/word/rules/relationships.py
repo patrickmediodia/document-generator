@@ -6,6 +6,7 @@ it, as the Open XML SDK lists them.
 
 from lxml import etree
 
+from app import errors
 from app.word.rules import addresses
 from app.word.rules import refusals
 
@@ -88,21 +89,21 @@ _LISTED = frozenset(
 def _check_outside(kind: str, target: str) -> None:
     if kind == _HYPERLINK:
         if not addresses.is_allowed_link(target):
-            raise refusals.link()
+            raise errors.RefusedError(*refusals.LINK)
     elif kind == _TEMPLATE:
         if not addresses.is_local_template(target):
-            raise refusals.remote_template()
+            raise errors.RefusedError(*refusals.REMOTE_TEMPLATE)
     else:
-        raise refusals.linked_content()
+        raise errors.RefusedError(*refusals.LINKED_CONTENT)
 
 
 def _check_inside(kind: str, target: str) -> None:
     if kind not in _LISTED:
-        raise refusals.extra_part()
+        raise errors.RefusedError(*refusals.EXTRA_PART)
     if addresses.is_address(target):
         if kind == _HYPERLINK:
-            raise refusals.link()
-        raise refusals.linked_content()
+            raise errors.RefusedError(*refusals.LINK)
+        raise errors.RefusedError(*refusals.LINKED_CONTENT)
 
 
 def check(node: etree._Element) -> None:
@@ -117,9 +118,9 @@ def check(node: etree._Element) -> None:
     kind = node.get("Type", "")
     target = node.get("Target", "")
     if kind.lower().endswith("/vbaproject"):
-        raise refusals.macros()
+        raise errors.RefusedError(*refusals.MACROS)
     if kind.lower().endswith(_EMBEDDED):
-        raise refusals.embedded_object()
+        raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
     if node.get("TargetMode", "").lower() == "external":
         _check_outside(kind, target)
     else:

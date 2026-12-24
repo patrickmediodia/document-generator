@@ -1,4 +1,4 @@
-"""Adds documents to the template library and finds what is in it."""
+"""The shared library of templates."""
 
 from collections.abc import Callable
 import datetime
@@ -11,9 +11,7 @@ from app import api_models
 from app import checking
 from app import errors
 from app import storage
-from app.word import check
-
-_EXTENSIONS = ("docx", "dotx", "docm", "dotm", "doc", "dot")
+from app.word import results
 
 
 def _template_name(filename: str) -> str:
@@ -25,71 +23,96 @@ def _template_name(filename: str) -> str:
     base = filename.replace("\\", "/").rpartition("/")[2]
     base = "".join(c for c in base if unicodedata.category(c) != "Cc").strip()
     stem, dot, extension = base.rpartition(".")
-    if dot and extension.lower() in _EXTENSIONS:
+    word = ("docx", "dotx", "docm", "dotm", "doc", "dot")
+    if dot and extension.lower() in word:
         base = stem.strip()
     return base or "Untitled template"
 
 
-def _store(
-    store: storage.TemplateStore,
-    clock: Callable[[], datetime.datetime],
-    filename: str,
-    content: bytes,
-    scan: check.Accepted,
-) -> api_models.Template:
-    """Stores a document that was accepted.
-
-    Returns:
-        The new template.
-    """
-    template = api_models.Template(
-        id=uuid.uuid4(),
-        name=_template_name(filename),
-        uploaded_at=clock(),
-        fields=scan.fields,
-        notices=scan.notices,
-    )
-    store.add(template, content)
-    return template
+_NOT_FOUND = (
+    api_models.ErrorCode.TEMPLATE_NOT_FOUND,
+    "No template has this ID. Refresh the list of templates.",
+)
 
 
-async def create(
-    checker: checking.Checker,
-    store: storage.TemplateStore,
-    clock: Callable[[], datetime.datetime],
-    filename: str,
-    content: bytes,
-) -> api_models.Template:
-    """Checks a document and, if it is accepted, stores it.
+class TemplateLibrary:
+    """Adds, lists, reads and deletes templates."""
 
-    Args:
-        checker: Checks the document.
-        store: Where templates are kept.
-        clock: Gives the upload time.
-        filename: The uploaded file's name.
-        content: The file.
+    def __init__(
+        self,
+        store: storage.TemplateStore,
+        checker: checking.Checker,
+        clock: Callable[[], datetime.datetime],
+    ) -> None:
+        """Sets what the library is made of.
 
-    Returns:
-        The new template.
-    """
-    scan = await checker.check(content)
-    return await concurrency.run_in_threadpool(
-        _store, store, clock, filename, content, scan
-    )
+        Args:
+            store: Where templates are kept.
+            checker: Checks a document before it is added.
+            clock: Gives the upload time.
+        """
+        self._store = store
+        self._checker = checker
+        self._clock = clock
 
-
-def require_found[Found](found: Found | None) -> Found:
-    """Checks the result of looking up a template.
-
-    Returns:
-        What was found.
-
-    Raises:
-        errors.RefusedError: There is no such template.
-    """
-    if not found:
-        raise errors.RefusedError(
-            api_models.ErrorCode.TEMPLATE_NOT_FOUND,
-            "No template has this ID. Refresh the list of templates.",
+    def _keep(
+        self, filename: str, content: bytes, scan: results.Accepted
+    ) -> api_models.Template:
+        template = api_models.Template(
+            id=uuid.uuid4(),
+            name=_template_name(filename),
+            uploaded_at=self._clock(),
+            fields=scan.fields,
+            notices=scan.notices,
         )
-    return found
+        self._store.add(template, content)
+        return template
+
+    async def add(self, filename: str, content: bytes) -> api_models.Template:
+        """Checks a document and, if it is accepted, stores it.
+
+        Args:
+            filename: The uploaded file's name.
+            content: The file.
+
+        Returns:
+            The new template.
+
+        Raises:
+            errors.RefusedError: The document cannot be used or checked.
+        """
+        scan = await self._checker.check(content)
+        return await concurrency.run_in_threadpool(
+            self._keep, filename, content, scan
+        )
+
+    def summaries(self) -> list[api_models.TemplateSummary]:
+        """Lists the templates.
+
+        Returns:
+            Every template's summary, newest first.
+        """
+        return self._store.summaries()
+
+    def get(self, identifier: uuid.UUID) -> api_models.Template:
+        """Reads one template.
+
+        Returns:
+            The template.
+
+        Raises:
+            errors.RefusedError: There is no such template.
+        """
+        template = self._store.get(identifier)
+        if template is None:
+            raise errors.RefusedError(*_NOT_FOUND)
+        return template
+
+    def delete(self, identifier: uuid.UUID) -> None:
+        """Deletes one template.
+
+        Raises:
+            errors.RefusedError: There is no such template.
+        """
+        if not self._store.delete(identifier):
+            raise errors.RefusedError(*_NOT_FOUND)

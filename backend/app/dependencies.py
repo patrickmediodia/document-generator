@@ -4,8 +4,7 @@ A lifespan dependency is created once when an application starts and belongs
 to that application alone.
 """
 
-from collections.abc import AsyncIterator
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 import datetime
 import logging
 import re
@@ -20,8 +19,9 @@ from app import checking
 from app import config
 from app import errors
 from app import storage
+from app import template_library
 from app import upload_queue
-from app.word import check
+from app.word import limits
 
 _LOCAL_HOST = re.compile(
     r"(localhost|127\.0\.0\.1|\[::1\])(:\d+)?", re.IGNORECASE
@@ -97,7 +97,7 @@ async def get_checker(
     """
     if sys.platform == "linux":
         # A check runs as the same user, and must not read the app's memory.
-        check.forbid_dumps()
+        limits.forbid_dumps()
     else:
         logging.getLogger("uvicorn.error").warning(
             "Outside Linux, a document check has its own process and a time "
@@ -131,6 +131,22 @@ def get_clock() -> Callable[[], datetime.datetime]:
 
 ClockDep = Annotated[
     Callable[[], datetime.datetime], fastapi.Depends(get_clock)
+]
+
+
+async def get_library(
+    store: StoreDep, checker: CheckerDep, clock: ClockDep
+) -> template_library.TemplateLibrary:
+    """Puts together the template library for one request.
+
+    Returns:
+        The library.
+    """
+    return template_library.TemplateLibrary(store, checker, clock)
+
+
+LibraryDep = Annotated[
+    template_library.TemplateLibrary, fastapi.Depends(get_library)
 ]
 
 

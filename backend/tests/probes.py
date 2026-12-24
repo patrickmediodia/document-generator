@@ -22,10 +22,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 # pylint: disable=wrong-import-position
 from app import api_models
 from app.word import check
+from app.word import limits
+from app.word import results
 
 
-def _report(observed: dict[str, object]) -> check.Result:
-    return check.Refused(
+def _report(observed: dict[str, object]) -> results.Result:
+    return results.Refused(
         code=api_models.ErrorCode.DAMAGED_FILE, message=json.dumps(observed)
     )
 
@@ -56,7 +58,7 @@ def _read_memory(process: int, address: int) -> None:
         raise OSError(ctypes.get_errno(), "not read")
 
 
-def _attempts(written: int, content: bytes) -> check.Result:
+def _attempts(written: int, content: bytes) -> results.Result:
     child = _outcome(os.fork)
     return _report(
         {
@@ -75,23 +77,23 @@ def _attempts(written: int, content: bytes) -> check.Result:
     )
 
 
-def _spin(unused_content: bytes) -> check.Result:
+def _spin(unused_content: bytes) -> results.Result:
     while True:
         pass
 
 
-def _sleep(unused_content: bytes) -> check.Result:
+def _sleep(unused_content: bytes) -> results.Result:
     time.sleep(60)
     raise AssertionError("Slept through every limit")
 
 
-def _crash(unused_content: bytes) -> check.Result:
+def _crash(unused_content: bytes) -> results.Result:
     os.kill(os.getpid(), signal.SIGKILL)
     raise AssertionError("Still alive")
 
 
-def _allocate(unused_content: bytes) -> check.Result:
-    held = bytearray(check.ADDRESS_SPACE_BYTES)
+def _allocate(unused_content: bytes) -> results.Result:
+    held = bytearray(limits.ADDRESS_SPACE_BYTES)
     return _report({"held": len(held)})
 
 
@@ -151,7 +153,7 @@ def main() -> None:
             descriptor = output.fileno()
             check.main(lambda content: _attempts(descriptor, content))
     elif name == "low-limit":
-        limit = check.ADDRESS_SPACE_BYTES // 2
+        limit = limits.ADDRESS_SPACE_BYTES // 2
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
         check.main()
     elif name == "alarm":

@@ -34,13 +34,15 @@ guide, with absolute imports.
 | `uploads.py` | Reading an upload within its limits |
 | `upload_queue.py` | The places and turns that uploads share |
 | `checking.py` | Running each document check in its own process |
-| `template_library.py` | Adding and finding templates |
+| `template_library.py` | Adding, finding and deleting templates |
 | `config.py` | Settings read from the environment |
 | `exception_handlers.py` | Errors turned into the contract's error body |
 | `errors.py` | The refusal that carries an error code |
 | `storage.py` | The SQLite template store |
 | `api_models.py` | Models generated from the specification |
 | `word/` | Reading Word files, with no knowledge of HTTP or storage |
+| `word/check.py` | The program that checks one document in its own process |
+| `word/rules/` | What a document can hold |
 
 The store, the upload queue and the checker are
 [lifespan dependencies](https://fastapi.tiangolo.com/advanced/lifespan/): each

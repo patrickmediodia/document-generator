@@ -2,6 +2,7 @@
 
 from lxml import etree
 
+from app import errors
 from app.word.rules import drawings
 from app.word.rules import field_codes
 from app.word.rules import refusals
@@ -19,7 +20,7 @@ def _check_mail_merge(root: etree._Element) -> None:
     )
     for merge in root.iter(f"{_WORD}mailMerge"):
         if next(merge.iter(*sources), None) is not None:
-            raise refusals.mail_merge()
+            raise errors.RefusedError(*refusals.MAIL_MERGE)
 
 
 def check(name: str, root: etree._Element) -> None:
@@ -34,7 +35,7 @@ def check(name: str, root: etree._Element) -> None:
     """
     ole = "{urn:schemas-microsoft-com:office:office}OLEObject"
     if next(root.iter(ole), None) is not None:
-        raise refusals.embedded_object()
+        raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
     field_codes.check(root)
     _check_mail_merge(root)
     drawings.check(name, root)

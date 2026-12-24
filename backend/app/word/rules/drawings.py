@@ -5,6 +5,7 @@ import re
 
 from lxml import etree
 
+from app import errors
 from app.word.rules import refusals
 
 _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
@@ -22,27 +23,26 @@ def _check_css(text: str) -> None:
         or "@import" in text.lower()
         or re.search(r"url\(\s*['\"]?\s*(?!#)[^\s'\")]", text, re.IGNORECASE)
     ):
-        raise refusals.drawing()
+        raise errors.RefusedError(*refusals.DRAWING)
 
 
 def _check_svg_attribute(key: str, value: str) -> None:
     name = _local_name(key)
     if key == "{http://www.w3.org/XML/1998/namespace}base":
-        raise refusals.drawing()
+        raise errors.RefusedError(*refusals.DRAWING)
     if name in _ADDRESS_ATTRIBUTES:
         # A raster picture held in the address cannot refer to anything.
         picture = re.match(r"data:image/(png|jpeg|gif)[;,]", value)
         if not (value.startswith("#") or picture):
-            raise refusals.drawing()
+            raise errors.RefusedError(*refusals.DRAWING)
     elif name in ("style", "fill", "stroke", "filter", "mask", "clip-path"):
         _check_css(value)
 
 
 def _check_svg(root: etree._Element) -> None:
     # A stylesheet instruction stands beside the root element.
-    beside = (*root.itersiblings(preceding=True), *root.itersiblings())
-    if any(node.tag is etree.ProcessingInstruction for node in beside):
-        raise refusals.drawing()
+    if root.xpath("/processing-instruction()"):
+        raise errors.RefusedError(*refusals.DRAWING)
     for node in root.iter(etree.Element):
         if _local_name(str(node.tag)) == "style":
             _check_css("".join(node.itertext()))
@@ -59,9 +59,9 @@ def _check_vml(nodes: Iterator[etree._Element]) -> None:
             # A relationship ID is judged with its relationship.
             if key.startswith(relationship):
                 continue
-            if _local_name(key) in _ADDRESS_ATTRIBUTES:
-                if value and not value.startswith("#"):
-                    raise refusals.drawing()
+            outside = value and not value.startswith("#")
+            if outside and _local_name(key) in _ADDRESS_ATTRIBUTES:
+                raise errors.RefusedError(*refusals.DRAWING)
 
 
 def check(name: str, root: etree._Element) -> None:

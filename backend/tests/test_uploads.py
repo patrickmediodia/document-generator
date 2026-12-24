@@ -116,9 +116,7 @@ def test_limits_how_much_of_a_wrong_type_is_read(
 ) -> None:
     """Checks that the 415 answer has the same bounds as the 413 one."""
     if not headers:
-        monkeypatch.setattr(
-            uploads, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE)
-        )
+        monkeypatch.setattr(uploads, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE))
 
     status, _, read = asgi.upload(
         tmp_path,
