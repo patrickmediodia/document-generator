@@ -84,7 +84,7 @@ def test_parallel_uploads_are_all_stored(
     client: testclient.TestClient,
 ) -> None:
     """Checks concurrent requests."""
-    with futures.ThreadPoolExecutor(20) as pool:
+    with futures.ThreadPoolExecutor(12) as pool:
         statuses = list(pool.map(lambda _: _upload(client), range(40)))
 
     assert statuses == [201] * 40

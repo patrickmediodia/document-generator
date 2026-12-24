@@ -1,0 +1,73 @@
+"""The refusals of content rules: what was found and what to remove.
+
+Each is the code and message of a `RefusedError`. No message repeats an
+address or text from the document.
+"""
+
+from app import api_models
+
+
+def _unsafe(found: str, remedy: str) -> tuple[api_models.ErrorCode, str]:
+    return (
+        api_models.ErrorCode.UNSAFE_CONTENT,
+        f"The document {found}. {remedy}, then upload the document again.",
+    )
+
+
+MACROS = (
+    api_models.ErrorCode.CONTAINS_MACROS,
+    (
+        "The document contains macros. Save it in Word as a .docx or .dotx "
+        "file, which leaves macros out, then upload it."
+    ),
+)
+EMBEDDED_OBJECT = _unsafe(
+    "holds an embedded object, control or imported file",
+    "Remove it in Word",
+)
+LINKED_CONTENT = _unsafe(
+    "holds a linked picture or other linked content",
+    "Embed or remove it in Word",
+)
+EXTRA_PART = _unsafe(
+    "holds an add-in pane, toolbar or other extra part that is not allowed",
+    "Remove it in Word, or copy the text into a new document",
+)
+REMOTE_TEMPLATE = _unsafe(
+    "is attached to a template on the web or a network",
+    "In Word, change the attached template to Normal",
+)
+LINK = _unsafe(
+    "holds a link that is not a web, email or phone address or a place in the "
+    "document, such as a link to a file or shared folder",
+    "Remove the link in Word",
+)
+FIELD = _unsafe(
+    "holds a field that is not allowed, such as one that fetches or runs "
+    "outside content, or one whose name another field supplies",
+    (
+        "Remove the field in Word, turn it into ordinary text, or accept or "
+        "reject the tracked changes"
+    ),
+)
+TOO_MANY_CHANGES = _unsafe(
+    "holds a field with too many tracked changes to check",
+    "In Word, accept or reject the tracked changes",
+)
+ONLINE_VIDEO = _unsafe(
+    "holds an online video",
+    "Remove the video in Word, or replace it with a link to it",
+)
+MAIL_MERGE = _unsafe(
+    "is connected to a mail merge data source",
+    "In Word, turn it back into a normal document",
+)
+DRAWING = _unsafe(
+    "holds a drawing that refers to something outside it",
+    "Replace the drawing with a picture in Word",
+)
+WORKBOOK = _unsafe(
+    "holds a chart whose workbook has outside links, data connections or "
+    "embedded objects",
+    "Remove them from the chart's data, or paste the chart as a picture",
+)

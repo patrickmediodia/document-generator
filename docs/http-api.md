@@ -31,14 +31,20 @@ guide, with absolute imports.
 | `main.py` | `create_app`, which registers the handlers and routers |
 | `routers/` | One module-level `APIRouter` for each group of operations |
 | `dependencies.py` | What operations receive, as `Annotated` aliases |
+| `uploads.py` | Reading an upload's body within its limits |
+| `upload_queue.py` | Giving each upload its place and turn |
+| `checking.py` | Running each document check in its own process |
+| `template_library.py` | Adding, finding and deleting templates |
 | `config.py` | Settings read from the environment |
 | `exception_handlers.py` | Errors turned into the contract's error body |
 | `errors.py` | The refusal that carries an error code |
 | `storage.py` | The SQLite template store |
 | `api_models.py` | Models generated from the specification |
 | `word/` | Reading Word files, with no knowledge of HTTP or storage |
+| `word/check.py` | The program that checks one document in its own process |
+| `word/rules/` | What a document can hold |
 
-The store and the lock around document checking are
+The store, the upload queue and the checker are
 [lifespan dependencies](https://fastapi.tiangolo.com/advanced/lifespan/): each
 application creates its own at startup. Tests replace settings and the clock
 through `app.dependency_overrides`, and start the application before calling it.

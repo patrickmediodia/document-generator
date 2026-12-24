@@ -1,9 +1,9 @@
 """Opens uploaded Word packages and refuses unsafe or damaged ones."""
 
 from collections.abc import Collection, Iterable, Iterator, Mapping
+import errno
 import io
 import posixpath
-import re
 import struct
 import urllib.parse
 from xml.parsers import expat
@@ -14,27 +14,23 @@ from lxml import etree
 
 from app import api_models
 from app import errors
+from app.word import media_types
+from app.word.rules import refusals
+from app.word.rules import relationships
+from app.word.rules import workbooks
+from app.word.rules import xml_parts
 
 _RELS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 _OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 _TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 _DOCUMENT = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-_WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml."
-_MAIN_TYPES = (f"{_WORD}document.main+xml", f"{_WORD}template.main+xml")
 MAX_ENTRIES = 2_000
 MAX_EXPANDED_BYTES = 100 * 1024 * 1024
 MAX_XML_BYTES = 20 * 1024 * 1024
-_OLE_ELEMENT = "{urn:schemas-microsoft-com:office:office}OLEObject"
-_EMBEDDED = ("/oleobject", "/control", "/activexcontrolbinary", "/afchunk")
-_ALLOWED_LINKS = (f"{_OFFICE}hyperlink", f"{_OFFICE}attachedTemplate")
+MAX_WORKBOOK_BYTES = 10 * 1024 * 1024
 _CHART_TYPES = (
     "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
     "application/vnd.ms-office.chartex+xml",
-)
-_FETCHING_CODE = re.compile(
-    r"\s*(DDEAUTO|DDE|DATABASE|IMPORT|INCLUDE|INCLUDEPICTURE|INCLUDETEXT|"
-    r"LINK|RD)(?![A-Z])",
-    re.IGNORECASE,
 )
 _CHUNK_BYTES = 64 * 1024
 # The relationship types that hold fields, in the order they are read.
@@ -59,26 +55,25 @@ _DAMAGED = (
         "then upload that file."
     ),
 )
-_TOO_LARGE = (
+TOO_LARGE = (
     api_models.ErrorCode.CONTENTS_TOO_LARGE,
     (
         "The document holds too much. Make it smaller, for example by "
         "removing pages or pictures, then upload it again."
     ),
 )
-_MACROS = (
-    api_models.ErrorCode.CONTAINS_MACROS,
-    (
-        "The document contains macros. Save it in Word as a .docx or .dotx "
-        "file, which leaves macros out, then upload it."
-    ),
-)
-_UNSAFE = (
+_NOT_A_CHART_WORKBOOK = (
     api_models.ErrorCode.UNSAFE_CONTENT,
     (
-        "The document holds embedded or linked content that is not allowed, "
-        "such as embedded objects, linked pictures or fields that fetch "
-        "files. Remove it in Word, then upload the document again."
+        "The document holds an embedded file that is not an ordinary chart "
+        "workbook. Remove it in Word, then upload the document again."
+    ),
+)
+_TYPE_DECLARED = (
+    api_models.ErrorCode.UNSAFE_CONTENT,
+    (
+        "The document declares a document type, which is not allowed. Save it "
+        "in Word as a new file, then upload that file."
     ),
 )
 
@@ -124,13 +119,15 @@ def _parse(data: bytes) -> etree._Element:
     try:
         root = etree.fromstring(data, parser)
     except etree.XMLSyntaxError as error:
+        if error.code == etree.ErrorTypes.ERR_NO_MEMORY:
+            raise errors.RefusedError(*TOO_LARGE) from error
         if _declares_type(data):
-            raise errors.RefusedError(*_UNSAFE) from error
+            raise errors.RefusedError(*_TYPE_DECLARED) from error
         if error.code == etree.ErrorTypes.ERR_RESOURCE_LIMIT:
-            raise errors.RefusedError(*_TOO_LARGE) from error
+            raise errors.RefusedError(*TOO_LARGE) from error
         raise errors.RefusedError(*_DAMAGED) from error
     if root.getroottree().docinfo.doctype:
-        raise errors.RefusedError(*_UNSAFE)
+        raise errors.RefusedError(*_TYPE_DECLARED)
     return root
 
 
@@ -159,51 +156,9 @@ def _rels_name(source: str) -> str:
 
 
 def _is_xml(name: str, content_type: str) -> bool:
-    return name.endswith((".xml", ".rels", ".vml")) or content_type.endswith(
-        "xml"
-    )
-
-
-def _check_relationship(node: etree._Element) -> None:
-    """Refuses a relationship to active or outside content.
-
-    Raises:
-        errors.RefusedError: The relationship is not allowed.
-    """
-    kind = node.get("Type", "").lower()
-    if kind.endswith("/vbaproject"):
-        raise errors.RefusedError(*_MACROS)
-    external = node.get("TargetMode", "").lower() == "external"
-    if kind.endswith(_EMBEDDED) or (
-        external and node.get("Type") not in _ALLOWED_LINKS
-    ):
-        raise errors.RefusedError(*_UNSAFE)
-
-
-def _field_codes(root: etree._Element) -> Iterator[str]:
-    """Yields the instruction of every Word field in a part.
-
-    A complex field spreads its instruction over several elements, and fields
-    nest, so each open field collects its own text.
-    """
-    open_fields: list[list[str]] = []
-    for node in root.iter(
-        f"{_DOCUMENT}fldSimple",
-        f"{_DOCUMENT}fldChar",
-        f"{_DOCUMENT}instrText",
-        f"{_DOCUMENT}delInstrText",
-    ):
-        if node.tag == f"{_DOCUMENT}fldSimple":
-            yield node.get(f"{_DOCUMENT}instr", "")
-        elif node.tag != f"{_DOCUMENT}fldChar":
-            if open_fields:
-                open_fields[-1].append(node.text or "")
-        elif node.get(f"{_DOCUMENT}fldCharType") == "begin":
-            open_fields.append([])
-        elif node.get(f"{_DOCUMENT}fldCharType") == "end" and open_fields:
-            yield "".join(open_fields.pop())
-    for pieces in open_fields:
-        yield "".join(pieces)
+    return name.endswith(
+        (".xml", ".rels", ".vml", ".svg")
+    ) or content_type.endswith(("xml", "vmldrawing"))
 
 
 def _workbook_targets(
@@ -222,11 +177,11 @@ def _workbook_targets(
         errors.RefusedError: A relationship is not allowed.
     """
     for node in root.iter(f"{_RELS}Relationship"):
-        _check_relationship(node)
+        relationships.check(node)
         if not node.get("Type", "").lower().endswith("/package"):
             continue
         if source_type not in _CHART_TYPES:
-            raise errors.RefusedError(*_UNSAFE)
+            raise errors.RefusedError(*_NOT_A_CHART_WORKBOOK)
         yield node.get("Target", "")
 
 
@@ -246,7 +201,7 @@ class _Package:
             len(entries) > MAX_ENTRIES
             or sum(entry.file_size for entry in entries) > MAX_EXPANDED_BYTES
         ):
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
         self._entries = {entry.filename.lower(): entry for entry in entries}
         if len(self._entries) != len(entries):
             raise errors.RefusedError(*_DAMAGED)
@@ -308,7 +263,7 @@ class _Package:
         if "[content_types].xml" not in self._entries:
             raise errors.RefusedError(*_NOT_WORD)
         if self._entries["[content_types].xml"].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
         root = self._xml("[content_types].xml")
         defaults = {
             node.get("Extension", "").lower(): node.get(
@@ -341,7 +296,7 @@ class _Package:
         if name not in self._entries:
             return []
         if self._entries[name].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
         return [
             (node.get("Type", ""), node.get("Target", ""))
             for node in self._xml(name).iter(f"{_RELS}Relationship")
@@ -361,7 +316,7 @@ class _Package:
             if name in field_parts or _is_xml(name, types[name])
         )
         if total > MAX_XML_BYTES:
-            raise errors.RefusedError(*_TOO_LARGE)
+            raise errors.RefusedError(*TOO_LARGE)
 
     def _check_types(self, types: Mapping[str, str]) -> None:
         """Refuses macros and embedded objects by part name and type.
@@ -374,9 +329,9 @@ class _Package:
         if any(
             name.endswith(("vbaproject.bin", "vbadata.xml")) for name in types
         ) or any("macroenabled" in kind or "vba" in kind for kind in kinds):
-            raise errors.RefusedError(*_MACROS)
+            raise errors.RefusedError(*refusals.MACROS)
         if any("oleobject" in kind or "activex" in kind for kind in kinds):
-            raise errors.RefusedError(*_UNSAFE)
+            raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
 
     def _check_workbook(self, name: str) -> None:
         """Accepts only an ordinary workbook as an embedded package.
@@ -387,19 +342,35 @@ class _Package:
             errors.RefusedError: The embedded package is anything else.
         """
         if name.endswith((".xlsm", ".xlsb", ".xltm")):
-            raise errors.RefusedError(*_MACROS)
+            raise errors.RefusedError(*refusals.MACROS)
         if not name.endswith(".xlsx") or name not in self._entries:
-            raise errors.RefusedError(*_UNSAFE)
+            raise errors.RefusedError(*_NOT_A_CHART_WORKBOOK)
         if name in self._workbooks:
             return
         self._workbooks.add(name)
         try:
-            with zipfile.ZipFile(io.BytesIO(self._read(name))) as workbook:
-                members = workbook.namelist()
+            with zipfile.ZipFile(io.BytesIO(self._read(name))) as archive:
+                _Package(archive).check_as_workbook()
         except (zipfile.BadZipFile, ValueError) as error:
-            raise errors.RefusedError(*_UNSAFE) from error
-        if any(m.lower().endswith("vbaproject.bin") for m in members):
-            raise errors.RefusedError(*_MACROS)
+            raise errors.RefusedError(*_NOT_A_CHART_WORKBOOK) from error
+
+    def check_as_workbook(self) -> None:
+        """Checks the package as a chart's workbook.
+
+        Raises:
+            errors.RefusedError: It is too large, or holds macros, outside
+                links, data connections or embedded objects.
+        """
+        size = sum(entry.file_size for entry in self._archive.infolist())
+        if size > MAX_WORKBOOK_BYTES:
+            raise errors.RefusedError(*TOO_LARGE)
+        workbooks.check_names(self._entries)
+        if "[content_types].xml" in self._entries:
+            self._check_types(self._content_types())
+        for name in self._entries:
+            if name.endswith(".rels"):
+                for node in self._xml(name).iter(f"{_RELS}Relationship"):
+                    workbooks.check_relationship(node)
 
     def _check_part(
         self, name: str, root: etree._Element, types: Mapping[str, str]
@@ -417,10 +388,8 @@ class _Package:
             targets = _workbook_targets(root, types.get(source))
             for workbook in _part_names(source, targets):
                 self._check_workbook(workbook)
-        elif next(root.iter(_OLE_ELEMENT), None) is not None or any(
-            _FETCHING_CODE.match(code) for code in _field_codes(root)
-        ):
-            raise errors.RefusedError(*_UNSAFE)
+        else:
+            xml_parts.check(name, root)
 
     def _check_parts(
         self, types: Mapping[str, str], field_parts: Collection[str]
@@ -458,12 +427,10 @@ class _Package:
         Raises:
             errors.RefusedError: A linked part is missing.
         """
-        relationships = self._targets(main)
+        declared = self._targets(main)
         linked: dict[str, int] = {}
         for order, wanted in enumerate(_FIELD_PARTS):
-            targets = (
-                target for kind, target in relationships if kind == wanted
-            )
+            targets = (target for kind, target in declared if kind == wanted)
             for name in _part_names(main, targets):
                 if name not in self._entries:
                     raise errors.RefusedError(*_DAMAGED)
@@ -493,7 +460,7 @@ class _Package:
             raise errors.RefusedError(*_NOT_WORD)
         if main not in self._entries:
             raise errors.RefusedError(*_DAMAGED)
-        if types[main] not in _MAIN_TYPES:
+        if types[main] not in media_types.MAIN_PARTS:
             raise errors.RefusedError(*_NOT_WORD)
         found = self._check_parts(types, self._field_part_names(main))
         if found[0].tag != f"{_DOCUMENT}document":
@@ -512,6 +479,7 @@ def open_package(data: bytes) -> list[etree._Element]:
 
     Raises:
         errors.RefusedError: The file cannot be used.
+        OSError: The process has too many open files.
     """
     # Older Word files and password-protected files are not zip files.
     if not data.startswith(b"PK\x03\x04"):
@@ -527,7 +495,13 @@ def open_package(data: bytes) -> list[etree._Element]:
         struct.error,
         EOFError,
         NotImplementedError,
-        OSError,
         ValueError,
     ) as error:
+        raise errors.RefusedError(*_DAMAGED) from error
+    except OSError as error:
+        if error.errno == errno.ENOMEM:
+            raise errors.RefusedError(*TOO_LARGE) from error
+        # The process's own limit says nothing about the file.
+        if error.errno in (errno.EMFILE, errno.ENFILE):
+            raise
         raise errors.RefusedError(*_DAMAGED) from error

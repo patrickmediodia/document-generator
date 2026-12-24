@@ -4,19 +4,24 @@ A lifespan dependency is created once when an application starts and belongs
 to that application alone.
 """
 
-import asyncio
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 import datetime
+import logging
 import re
+import sys
 from typing import Annotated
 import urllib.parse
 
 import fastapi
 
 from app import api_models
+from app import checking
 from app import config
 from app import errors
 from app import storage
+from app import template_library
+from app import upload_queue
+from app.word import limits
 
 _LOCAL_HOST = re.compile(
     r"(localhost|127\.0\.0\.1|\[::1\])(:\d+)?", re.IGNORECASE
@@ -53,19 +58,58 @@ StoreDep = Annotated[
 ]
 
 
-async def get_checking_lock() -> asyncio.Lock:
-    """Creates the lock that lets one document be checked at a time.
-
-    Checking a document can need much memory.
+async def get_upload_queue() -> upload_queue.UploadQueue:
+    """Creates the queue of uploads at startup.
 
     Returns:
-        The lock.
+        The queue.
     """
-    return asyncio.Lock()
+    return upload_queue.UploadQueue()
 
 
-CheckingLockDep = Annotated[
-    asyncio.Lock, fastapi.Depends(get_checking_lock, scope="lifespan")
+UploadQueueDep = Annotated[
+    upload_queue.UploadQueue,
+    fastapi.Depends(get_upload_queue, scope="lifespan"),
+]
+
+
+def get_checker_command() -> tuple[str, ...]:
+    """Gives the program that checks a document.
+
+    Returns:
+        The program and its arguments.
+    """
+    return checking.COMMAND
+
+
+CheckerCommandDep = Annotated[
+    tuple[str, ...], fastapi.Depends(get_checker_command, scope="lifespan")
+]
+
+
+async def get_checker(
+    command: CheckerCommandDep,
+) -> AsyncIterator[checking.Checker]:
+    """Prepares document checking at startup.
+
+    Yields:
+        The checker, which has checked a sample document.
+    """
+    if sys.platform == "linux":
+        # A check runs as the same user, and must not read the app's memory.
+        limits.forbid_dumps()
+    else:
+        logging.getLogger("uvicorn.error").warning(
+            "Outside Linux, a document check has its own process and a time "
+            "limit only."
+        )
+    checker = checking.Checker(command)
+    await checker.verify()
+    yield checker
+
+
+CheckerDep = Annotated[
+    checking.Checker, fastapi.Depends(get_checker, scope="lifespan")
 ]
 
 
@@ -84,6 +128,22 @@ def get_clock() -> Callable[[], datetime.datetime]:
 
 ClockDep = Annotated[
     Callable[[], datetime.datetime], fastapi.Depends(get_clock)
+]
+
+
+async def get_library(
+    store: StoreDep, checker: CheckerDep, clock: ClockDep
+) -> template_library.TemplateLibrary:
+    """Puts together the template library for one request.
+
+    Returns:
+        The library.
+    """
+    return template_library.TemplateLibrary(store, checker, clock)
+
+
+LibraryDep = Annotated[
+    template_library.TemplateLibrary, fastapi.Depends(get_library)
 ]
 
 

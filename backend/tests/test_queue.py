@@ -1,0 +1,549 @@
+"""Tests how uploads take turns, with controlled time and checks."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+import json
+import pathlib
+import selectors
+import threading
+from typing import override
+
+import apps
+import fastapi
+from starlette import types
+
+from app import api_models
+from app import dependencies
+from app import upload_queue
+from app import uploads
+from app.word import results
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_RESULT = results.Accepted(
+    fields=[
+        api_models.TemplateField.model_validate(
+            {"id": "a", "label": "A", "occurrences": 1, "type": "text"}
+        )
+    ],
+    notices=[],
+)
+
+
+class _Loop(asyncio.SelectorEventLoop):
+    """An event loop whose time passes only when a test says."""
+
+    def __init__(self) -> None:
+        super().__init__(selectors.DefaultSelector())
+        self.now = 0.0
+
+    @override
+    def time(self) -> float:
+        return self.now
+
+
+async def _settle() -> None:
+    """Lets everything that is ready run."""
+    for _ in range(100):
+        await asyncio.sleep(0)
+
+
+async def _pass(seconds: float) -> None:
+    loop = asyncio.get_running_loop()
+    assert isinstance(loop, _Loop)
+    await _settle()
+    loop.now += seconds
+    await _settle()
+
+
+class _Checker:
+    """Accepts a document when the test lets it."""
+
+    def __init__(self) -> None:
+        self.started: list[bytes] = []
+        self.running: set[bytes] = set()
+        self._gates: dict[bytes, asyncio.Event] = {}
+        self.held: set[bytes] = set()
+
+    async def check(self, content: bytes) -> results.Accepted:
+        """Records the start of a check and waits if the document is held.
+
+        Returns:
+            One field.
+        """
+        self.started.append(content)
+        self.running.add(content)
+        gate = self._gates.setdefault(content, asyncio.Event())
+        if content in self.held:
+            await gate.wait()
+        self.running.discard(content)
+        return _RESULT
+
+    def finish(self, content: bytes) -> None:
+        """Lets a held check end."""
+        self._gates[content].set()
+
+
+class _Upload:
+    """One upload whose body arrives when the test says."""
+
+    def __init__(
+        self,
+        application: fastapi.FastAPI,
+        state: dict[str, object],
+        content_type: str = DOCX,
+    ) -> None:
+        self.status = 0
+        self.headers: dict[str, str] = {}
+        self.read = 0
+        self.message = ""
+        self._body = bytearray()
+        self._messages: asyncio.Queue[types.Message] = asyncio.Queue()
+        scope: types.Scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/templates",
+            "raw_path": b"/api/templates",
+            "root_path": "",
+            "query_string": b"filename=a.docx",
+            "headers": [
+                (b"host", b"localhost"),
+                (b"content-type", content_type.encode()),
+            ],
+            "client": ("127.0.0.1", 1),
+            "server": ("127.0.0.1", 8000),
+            "state": dict(state),
+        }
+
+        async def run() -> None:
+            await application(scope, self._receive, self._send)
+
+        self.task = asyncio.create_task(run())
+
+    async def _receive(self) -> types.Message:
+        message = await self._messages.get()
+        self.read += 1
+        return message
+
+    async def _send(self, message: types.Message) -> None:
+        if message["type"] == "http.response.start":
+            self.status = message["status"]
+            self.headers = {
+                name.decode(): value.decode()
+                for name, value in message["headers"]
+            }
+        else:
+            self._body.extend(message.get("body", b""))
+
+    def send(self, chunk: bytes, more: bool = False) -> None:
+        """Sends part of the body, or all of it."""
+        self._messages.put_nowait(
+            {"type": "http.request", "body": chunk, "more_body": more}
+        )
+
+    def disconnect(self) -> None:
+        """Ends the connection."""
+        self._messages.put_nowait({"type": "http.disconnect"})
+
+    async def answer(self) -> tuple[int, str]:
+        """Waits for the response.
+
+        Returns:
+            The status and the error code, or an empty string.
+        """
+        await self.task
+        payload: object = json.loads(self._body) if self._body else {}
+        assert isinstance(payload, dict)
+        self.message = str(payload.get("message", ""))
+        return self.status, str(payload.get("code", ""))
+
+
+class _App:
+    """A started application and its checker."""
+
+    def __init__(
+        self,
+        application: fastapi.FastAPI,
+        state: dict[str, object],
+        checker: _Checker,
+    ) -> None:
+        self.application = application
+        self.state = state
+        self.checker = checker
+
+    def upload(self, content_type: str = DOCX) -> _Upload:
+        """Starts a request.
+
+        Returns:
+            The upload, with no body sent yet.
+        """
+        return _Upload(self.application, self.state, content_type)
+
+    async def send(self, content: bytes) -> _Upload:
+        """Starts a request and sends its whole body.
+
+        Returns:
+            The upload.
+        """
+        upload = self.upload()
+        upload.send(content)
+        await _settle()
+        return upload
+
+    async def stored(self) -> int:
+        """Counts the templates.
+
+        Returns:
+            The count.
+        """
+        store = dependencies.get_store(
+            self.application.dependency_overrides[dependencies.get_settings]()
+        )
+        return len(await asyncio.to_thread(store.summaries))
+
+
+def _run(
+    directory: pathlib.Path,
+    test: Callable[[_App], Awaitable[None]],
+) -> None:
+    checker = _Checker()
+    application = apps.create(directory)
+    application.dependency_overrides[dependencies.get_checker] = lambda: checker
+
+    async def run() -> None:
+        async with application.router.lifespan_context(application) as state:
+            await test(_App(application, dict(state or {}), checker))
+
+    with asyncio.Runner(loop_factory=_Loop) as runner:
+        runner.run(run())
+
+
+def test_the_app_has_the_published_limits() -> None:
+    """Checks the numbers that the other tests count to."""
+    assert upload_queue.PLACES == 16
+    assert upload_queue.CHECKS_AT_ONCE == 3
+    assert uploads.BODY_SECONDS == 30
+    assert upload_queue.WAIT_SECONDS == 10
+
+
+def test_checks_three_at_once_in_the_order_the_bodies_arrived(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the turns."""
+
+    async def test(app: _App) -> None:
+        contents = [bytes([number]) for number in range(6)]
+        app.checker.held.update(contents)
+        started = [app.upload() for _ in contents]
+        await _settle()
+        order = [4, 2, 0, 5, 1, 3]
+        for number in order:
+            started[number].send(contents[number])
+            await _settle()
+
+        assert app.checker.started == [contents[n] for n in order[:3]]
+
+        for count, number in enumerate(order):
+            app.checker.finish(contents[number])
+            assert await started[number].answer() == (201, "")
+            await _settle()
+            assert len(app.checker.running) <= 3
+            assert app.checker.started == [
+                contents[n] for n in order[: min(6, count + 4)]
+            ]
+
+    _run(data_directory, test)
+
+
+def test_takes_sixteen_uploads_from_before_their_bodies_arrive(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the seventeenth upload, which is read before it is refused."""
+
+    async def test(app: _App) -> None:
+        waiting = [app.upload() for _ in range(16)]
+        await _settle()
+        extra = app.upload()
+        extra.send(b"a", more=True)
+        await _settle()
+        assert not extra.status
+        extra.send(b"b")
+
+        assert await extra.answer() == (503, "server_busy")
+        assert extra.read == 2
+        assert not app.checker.started
+        assert not await app.stored()
+
+        for upload in waiting:
+            upload.send(b"x")
+        for upload in waiting:
+            assert await upload.answer() == (201, "")
+        later = await app.send(b"y")
+        assert await later.answer() == (201, "")
+
+    _run(data_directory, test)
+
+
+def test_frees_the_place_of_an_upload_that_ends_early(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks disconnections and refusals."""
+
+    async def test(app: _App) -> None:
+        for _ in range(17):
+            gone = app.upload()
+            gone.disconnect()
+            assert (await gone.answer())[0] == 400
+            wrong = app.upload("text/plain")
+            wrong.send(b"x")
+            assert await wrong.answer() == (415, "unsupported_media_type")
+
+        assert await (await app.send(b"a")).answer() == (201, "")
+
+    _run(data_directory, test)
+
+
+def test_waits_up_to_ten_seconds_for_a_turn(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the wait just before and at its limit."""
+
+    async def test(app: _App) -> None:
+        busy = [bytes([number]) for number in range(3)]
+        app.checker.held.update(busy)
+        running = [await app.send(content) for content in busy]
+        early = await app.send(b"early")
+        await _pass(5)
+        late = await app.send(b"late")
+        await _pass(4.999)
+        assert not early.status
+
+        await _pass(0.001)
+
+        assert await early.answer() == (503, "server_busy")
+        assert early.message == (
+            "Many files are being checked just now. Try again in a minute."
+        )
+        assert not late.status
+        app.checker.finish(busy[0])
+        assert await running[0].answer() == (201, "")
+        assert await late.answer() == (201, "")
+        assert b"early" not in app.checker.started
+        assert await app.stored() == 2
+        for content, upload in zip(busy[1:], running[1:]):
+            app.checker.finish(content)
+            assert await upload.answer() == (201, "")
+
+    _run(data_directory, test)
+
+
+async def _assert_all_free(app: _App) -> None:
+    """Takes all sixteen places and all three turns."""
+    contents = [bytes([100 + number]) for number in range(16)]
+    app.checker.held.update(contents)
+    sent = [await app.send(content) for content in contents]
+    assert app.checker.running == set(contents[:3])
+    assert not any(upload.status for upload in sent)
+    for content, upload in zip(contents, sent):
+        app.checker.finish(content)
+        assert await upload.answer() == (201, "")
+        await _settle()
+
+
+def test_drops_an_upload_whose_sender_left_before_its_turn(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that it is neither checked nor stored, and holds nothing."""
+
+    async def test(app: _App) -> None:
+        busy = [bytes([number]) for number in range(3)]
+        app.checker.held.update(busy)
+        running = [await app.send(content) for content in busy]
+        gone = await app.send(b"gone")
+
+        gone.disconnect()
+        for content, upload in zip(busy, running):
+            app.checker.finish(content)
+            await upload.answer()
+        await gone.answer()
+
+        assert b"gone" not in app.checker.started
+        assert await app.stored() == 3
+        await _assert_all_free(app)
+
+    _run(data_directory, test)
+
+
+def test_frees_everything_after_a_sender_leaves_during_its_check(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that the check ends and gives back its place and turn."""
+
+    async def test(app: _App) -> None:
+        app.checker.held.add(b"gone")
+        gone = await app.send(b"gone")
+
+        gone.disconnect()
+        app.checker.finish(b"gone")
+
+        await gone.answer()
+        assert await app.stored() == 1
+        await _assert_all_free(app)
+
+    _run(data_directory, test)
+
+
+def test_keeps_no_turn_for_one_who_stopped_waiting(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that all three turns come back after waits run out."""
+
+    async def test(app: _App) -> None:
+        busy = [bytes([number]) for number in range(3)]
+        app.checker.held.update(busy)
+        running = [await app.send(content) for content in busy]
+        gone = await app.send(b"gone")
+        await _pass(10)
+        assert await gone.answer() == (503, "server_busy")
+        for content, upload in zip(busy, running):
+            app.checker.finish(content)
+            await upload.answer()
+        again = [bytes([number]) for number in range(3, 6)]
+        app.checker.held.update(again)
+        started = [await app.send(content) for content in again]
+
+        assert app.checker.running == set(again)
+
+        for content, upload in zip(again, started):
+            app.checker.finish(content)
+            assert await upload.answer() == (201, "")
+
+    _run(data_directory, test)
+
+
+def test_gives_a_body_thirty_seconds_to_arrive(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the arrival limit, however steadily the body trickles in."""
+
+    async def test(app: _App) -> None:
+        for content_type in (DOCX, "text/plain"):
+            slow = app.upload(content_type)
+            slow.send(b"a", more=True)
+            await _pass(29)
+            slow.send(b"b", more=True)
+            await _pass(0.999)
+            assert not slow.status
+
+            await _pass(0.001)
+
+            assert await slow.answer() == (503, "server_busy")
+            assert slow.headers["connection"] == "close"
+        assert not app.checker.started
+        assert not await app.stored()
+
+    _run(data_directory, test)
+
+
+def test_gives_a_refused_body_thirty_seconds_too(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the limit on reading an upload there is no place for."""
+
+    async def test(app: _App) -> None:
+        waiting = [app.upload() for _ in range(16)]
+        await _pass(1)
+        extra = app.upload()
+        await _pass(29.999)
+        assert not extra.status
+        for upload in waiting:
+            upload.send(b"x")
+        for upload in waiting:
+            await upload.answer()
+
+        await _pass(0.001)
+
+        assert await extra.answer() == (503, "server_busy")
+        assert extra.headers["connection"] == "close"
+
+    _run(data_directory, test)
+
+
+def test_a_slow_check_holds_up_nobody_else(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks started, lists and deletions beside one long check."""
+
+    async def test(app: _App) -> None:
+        app.checker.held.add(b"slow")
+        slow = await app.send(b"slow")
+        for number in range(5):
+            assert await (await app.send(bytes([number]))).answer() == (201, "")
+        store = dependencies.get_store(
+            app.application.dependency_overrides[dependencies.get_settings]()
+        )
+        listed = await asyncio.to_thread(store.summaries)
+        assert len(listed) == 5
+        assert await asyncio.to_thread(store.delete, listed[0].id)
+        assert not slow.status
+        app.checker.finish(b"slow")
+        assert await slow.answer() == (201, "")
+
+    _run(data_directory, test)
+
+
+def test_nothing_holds_a_document_before_it_is_accepted(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the list and every file while a document is being checked."""
+    content = b"Marker4711"
+
+    def written() -> list[pathlib.Path]:
+        return [
+            path
+            for path in data_directory.parent.rglob("*")
+            if path.is_file() and content in path.read_bytes()
+        ]
+
+    async def test(app: _App) -> None:
+        app.checker.held.add(content)
+        upload = await app.send(content)
+
+        assert app.checker.started == [content]
+        assert not await app.stored()
+        assert not written()
+
+        app.checker.finish(content)
+        assert await upload.answer() == (201, "")
+        # The search does find the document once it is stored.
+        assert written()
+
+    _run(data_directory, test)
+
+
+def test_keeps_the_turn_until_the_template_is_stored(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that at most three started write at once."""
+    release = threading.Event()
+    real = dependencies.get_clock()
+
+    async def test(app: _App) -> None:
+        def clock() -> object:
+            release.wait(10)
+            return real()
+
+        app.application.dependency_overrides[dependencies.get_clock] = lambda: (
+            clock
+        )
+        started = [await app.send(bytes([number])) for number in range(4)]
+
+        assert len(app.checker.started) == 3
+
+        release.set()
+        for upload in started:
+            assert await upload.answer() == (201, "")
+
+    _run(data_directory, test)

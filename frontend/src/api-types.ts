@@ -162,7 +162,9 @@ export interface components {
       | 'unsafe_content'
       | 'no_fields'
       | 'field_conflict'
-      | 'storage_unavailable';
+      | 'storage_unavailable'
+      | 'check_failed'
+      | 'server_busy';
     /** Notice */
     Notice: {
       code: components['schemas']['NoticeCode'];
@@ -363,7 +365,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description The template store is unavailable. */
+      /** @description The template store is unavailable, or too many files are being checked. */
       503: {
         headers: {
           [name: string]: unknown;
