@@ -3,7 +3,7 @@
  *
  * Forbids a Fluent button or field that screen readers cannot name. Forbids
  * writing HTML as text, which can run a script from a file name or an answer.
- * Forbids React code in lib/.
+ * Forbids React code in lib/, which holds code that needs no React.
  */
 
 function lacksAttribute(names) {
