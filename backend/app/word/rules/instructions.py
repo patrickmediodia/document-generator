@@ -266,10 +266,13 @@ def _drawn(node: etree._Element) -> tuple[_Change, ...]:
     tag = str(node.tag)
     if not tag.startswith(_MATH):
         return ()
-    properties = node.find(f"{tag}Pr/{_MATH}ctrlPr")
-    if properties is None:
-        return ()
-    return tuple(_change(mark) for mark in properties.iter(*_CHANGES))
+    # Far quicker than a path, and a large document can hold many structures.
+    return tuple(
+        _change(mark)
+        for properties in node.iterchildren(f"{tag}Pr")
+        for control in properties.iterchildren(f"{_MATH}ctrlPr")
+        for mark in control.iter(*_CHANGES)
+    )
 
 
 def _enter(around: _Around, reading: readings.Reading) -> None:
@@ -440,8 +443,13 @@ def _walk(
         # What can be seen keeps the changes before and after it apart, and
         # so does anything in a run. A math structure can be part of a change.
         if tag not in _WRAPPERS and (tag not in _MARKERS or _is_in_run(node)):
-            changes = around.changes + _drawn(node)
-            _enter(around._replace(changes=changes), reading)
+            # A large document enters mostly text, which holds no elements.
+            drawn = _drawn(node) if len(node) else ()
+            if drawn:
+                changes = around.changes + drawn
+                _enter(around._replace(changes=changes), reading)
+            else:
+                _enter(around, reading)
         # Outside a code, text and spaces change nothing.
         shown = tag in _TEXT or tag in _SPACES
         if shown and reading.in_code(around.changes[around.outside :]):
