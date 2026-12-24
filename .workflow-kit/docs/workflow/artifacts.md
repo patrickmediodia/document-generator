@@ -1,5 +1,11 @@
 # Artifacts and work records
 
+## Writing
+
+Keep documentation, issues, pull requests and comments clear, concise, and easy
+to scan. Use plain language, avoid repetition, and include only the context and
+examples readers need.
+
 ## Documentation and work records
 
 Keep current project instructions, constraints and reusable guidance in the
@@ -9,10 +15,11 @@ audit reports, test snapshots and review summaries out of the working tree.
 
 Record research findings, decisions and rationale, audit results, verification
 outcomes and review summaries on the corresponding GitHub issue, including the
-reviewed commit SHA and links to supporting evidence where applicable. An issue
-comment is sufficient. Cross-link the issue and pull request. Keep native
-reviews and approvals on the pull request and link them from the issue. Without
-GitHub, use the existing work record.
+reviewed commit SHA and links to supporting evidence where applicable. Follow
+[issue body and comments](publication.md#issue-body-and-comments) for what goes
+where. Cross-link the issue and pull request. Keep native reviews and approvals
+on the pull request and link them from the issue. Without GitHub, use the
+existing work record.
 
 Review changed documentation for stale snapshots and broken references. Before
 removing a historical report, verify that its evidence is accessible from the

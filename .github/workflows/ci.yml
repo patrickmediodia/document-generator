@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   static:
     runs-on: ubuntu-latest
@@ -25,6 +29,7 @@ jobs:
       - &setup-uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: '0.13.6'
           python-version: '3.14'
           enable-cache: false
       - &install-frontend

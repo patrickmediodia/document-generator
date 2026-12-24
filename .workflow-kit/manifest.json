@@ -1,0 +1,71 @@
+{
+  "checksums": {
+    ".claude/agents/artifact-writer.md": "7c655eb6d45542fdcbd27726cc0ce2182efb232721e5bb782ab771e41190e5a6",
+    ".claude/agents/classifier.md": "c1c8a228bd4c564ea8c2af2459068636e14667f5ba204706accb33741dab50ae",
+    ".claude/agents/implementer.md": "8da318fcb33d010cdc7321f8ebe767062ef3a1b15b5ada81a5174480050fdbb5",
+    ".claude/agents/planner.md": "a6cbb844df2af043ac6787c00ee32721490375eb4c8ff584cb507b9e2f90d8de",
+    ".claude/agents/publisher.md": "5495874eb964a9cf63c669367a20d1ef01620f5759bac36ea40bac6e2cab2138",
+    ".claude/agents/reviewer.md": "78e264c6b56ee6127544b0af998c3b92da8b3189a090a4c45d5a5d486f681317",
+    ".claude/agents/synthesizer.md": "cf0c92b9f5d79e9a1b0a4a9eca8a08dfe0390594e2ebbd9cc520dd298ac37503",
+    ".claude/agents/verifier.md": "238bf7d7221bcbe2668a53c34065f57aa5e80f83ed43214833fde8a2a5ad6c88",
+    ".codex/agents/artifact-writer.toml": "b87629a02ab2b3f079502138ea2996974e688790a4587c924540304f21028f15",
+    ".codex/agents/classifier.toml": "9e01b76fb1f32bbabeb800b3538c63288ca445cb51ba687bb895c02cf805fd94",
+    ".codex/agents/implementer.toml": "b94f394d4e157928d89192ceaf8cb0a67244dfb7f379ce924f5232c5f9b05603",
+    ".codex/agents/planner.toml": "69d57d1cf96a1f2aafd565e517b4aeaf484dc0e37ebf4534c0b41c6df0c7b203",
+    ".codex/agents/publisher.toml": "41599d7252fe9d2c51b9899bdc2e46477fddbae40b6fac56e68cc2fe52fcc26e",
+    ".codex/agents/reviewer.toml": "1b5ab867d5440da215bb6d1724d95f03b1ef8baa35cc2bc6bc30bc1d0e4d7a94",
+    ".codex/agents/synthesizer.toml": "459871d85faddb93bb27f10666e981077b0686a651b30a020556199eabcbfd7d",
+    ".codex/agents/verifier.toml": "c1fbef132cfe601644f002b5d1bb985c5e3ecf909d48ee43f2e836900cfde7c2",
+    ".github/ISSUE_TEMPLATE/task.md": "920e93501a129addad215ec892d56c5e365cfc9a525e253f3398556f9c4ce821",
+    ".github/pull_request_template.md": "03a6511c671b9c5870fd739aee490acaee2f61667367f31d35105e96b963fb3f",
+    ".workflow-kit/AGENTS.md": "f04830329eba8e675d7ed50171e783d621f9ff68a1e68006f0d12d8e669cf811",
+    ".workflow-kit/LICENSE": "2f1dc33f0340d3a2278941c299a36108f30fbff2b903271f326b7ed9052f6999",
+    ".workflow-kit/docs/workflow.md": "2619e6f0600a007cbd4cf1b0cfccbda7183fa4df7b1ec3c5e71a3fa762e1e4f6",
+    ".workflow-kit/docs/workflow/approvals.md": "b5fd55a74649f6ede13784bc9902b6fa66fd2a1139cb94e63c98656e670ba2a5",
+    ".workflow-kit/docs/workflow/artifacts.md": "3a0f053f809e3348bc172311d92e6286e0d2b5ee46a300a632e145727e56211d",
+    ".workflow-kit/docs/workflow/delegation.md": "3bc3dc0fb94e9c44c41d5a85ac96f0f50f1564124a1d56e4ba788713604b8e23",
+    ".workflow-kit/docs/workflow/handoff.md": "251bf4b8a40c126886bcd97dd4ece9b719c7fb905d8cb64c3139c795f7d749a0",
+    ".workflow-kit/docs/workflow/implementation.md": "e92d9ff8b71c2351d7390a7c0efe3b3a59c19855fe4b9ccdeaee295bb0da0200",
+    ".workflow-kit/docs/workflow/lenses/architecture.md": "a530802c3f2a10abdd0bfc00b3ecf9a517e417454330983799f1f4d1c90175ac",
+    ".workflow-kit/docs/workflow/lenses/compatibility.md": "6e247ae5db228bc243a903b361602d3fd93b48f019fa532ea0738d998d4425ca",
+    ".workflow-kit/docs/workflow/lenses/correctness.md": "dc954adb51d3999c76b5b230a538b24533d830798e7ae85f89c2ea27972bcb0c",
+    ".workflow-kit/docs/workflow/lenses/performance.md": "1a5db4097acde2cea24eab3576a1293e469eb4789e9d0fc24a91562ca6451487",
+    ".workflow-kit/docs/workflow/lenses/reliability.md": "4e7a6b06d3c060e6aa10cd4e351ad1a70b4921e9f9cce05d3be728ed58035436",
+    ".workflow-kit/docs/workflow/lenses/security.md": "9bd82ed15234d8bf31959596302b4e8c539c556fb293934ce166b8624ac47868",
+    ".workflow-kit/docs/workflow/lenses/testing.md": "d4aaf0aed4ef161df2a6bd2d9a2f9361a3d0b3283f5e0f58f646049f2bb88e57",
+    ".workflow-kit/docs/workflow/lenses/usability.md": "5ec174dec2485dd696067816f7f4023beb756e163c55fbc5f04b8540a8a749e0",
+    ".workflow-kit/docs/workflow/planning.md": "cf86068b8a2bf5a842083d7d637470bb9ceeb7a784d90a1df6613a267c484d3e",
+    ".workflow-kit/docs/workflow/publication.md": "f2be400f1fe49fdaeda398aa1ed49b8227d663b0e03dfd2fe5e68fce47a885ec",
+    ".workflow-kit/docs/workflow/review.md": "3284ce05c0d21f29006c1af87b4dcf16062b68639b469c7f9ff901fcc88fef8e",
+    ".workflow-kit/docs/workflow/risk.md": "bf64ac3a6c41851d439999f2cd4f153470e7238233f98c2d3550364086f66ba9",
+    ".workflow-kit/docs/workflow/testing.md": "66c838bef4e5d11523279861f551d18c56621fdc8d4e0a06e50a247dfc16a005",
+    ".workflow-kit/docs/workflow/verification.md": "5a2160a29ff2301ee24497f6392982262944352d5c814ae93b7efb4f1a75974c",
+    ".workflow-kit/templates/dispatch.md": "1530c3dd71c33ed3ec7eddf806f0de09af628d1e7fe2385c816bdd0ce484259a",
+    ".workflow-kit/templates/handoff.md": "3463d782fd448a25223e08825915e0bd9c0b23e0cca4395a838f5c7ef4b261e8",
+    ".workflow-kit/templates/review.md": "8937dec013915a921c77bacea443d40ef9fc01d6867760810c7877c4b7917317"
+  },
+  "commit": "7faaf20ff628451fcc190750c46d4b558204e407",
+  "components": [
+    "templates",
+    "github",
+    "codex",
+    "claude"
+  ],
+  "marker": {
+    "newline": "\n",
+    "root_created": false,
+    "separator": false
+  },
+  "previous": {
+    "commit": "ecaf6ee3dd531fbc62bd840fd35ce30b01595785",
+    "components": [
+      "templates",
+      "github",
+      "codex"
+    ],
+    "version": "v0.2.0"
+  },
+  "repository": "patrickmediodia/workflow-kit",
+  "schema": 1,
+  "version": "v0.3.0"
+}
