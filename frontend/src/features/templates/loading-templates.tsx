@@ -3,6 +3,7 @@ import {
   Caption1,
   Card,
   makeStyles,
+  mergeClasses,
   Skeleton,
   SkeletonItem,
   tokens,
@@ -16,6 +17,11 @@ const message = 'Loading templates…';
 
 const useStyles = makeStyles({
   message: {color: tokens.colorNeutralForeground3},
+  // Spans the column that a card gives its delete button.
+  lines: {gridColumn: 'span 2', paddingInlineEnd: tokens.spacingHorizontalM},
+  name: {width: '70%'},
+  fields: {width: '35%'},
+  date: {width: '55%'},
 });
 
 /** True once a wait is long enough that placeholders will not just flash. */
@@ -30,16 +36,17 @@ function useLongWait() {
 
 function PlaceholderCards() {
   const layout = useCardStyles();
+  const styles = useStyles();
 
   return (
     <Skeleton className={layout.grid} aria-label={message}>
       {['first', 'second', 'third', 'fourth'].map((key) => (
         <Card key={key} className={layout.card}>
           <div className={layout.preview} />
-          <div className={layout.text}>
-            <SkeletonItem size={16} />
-            <SkeletonItem size={12} />
-            <SkeletonItem size={12} />
+          <div className={mergeClasses(layout.text, styles.lines)}>
+            <SkeletonItem size={16} className={styles.name} />
+            <SkeletonItem size={12} className={styles.fields} />
+            <SkeletonItem size={12} className={styles.date} />
           </div>
         </Card>
       ))}

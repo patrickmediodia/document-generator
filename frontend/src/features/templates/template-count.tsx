@@ -2,7 +2,11 @@ import {Caption1, makeStyles, tokens} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
 const useStyles = makeStyles({
-  count: {color: tokens.colorNeutralForeground3},
+  count: {
+    color: tokens.colorNeutralForeground3,
+    // Takes no room, not even the gap, and is still there to announce into.
+    ':empty': {position: 'absolute'},
+  },
 });
 
 interface TemplateCountProps {
