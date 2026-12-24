@@ -7,7 +7,6 @@ import fastapi
 
 from app import api_models
 from app import dependencies
-from app import uploads
 from app.word import media_types
 
 
@@ -71,7 +70,7 @@ async def upload_template(
     Returns:
         The new template.
     """
-    async with uploads.received(request, queue) as content:
+    async with queue.admit(request) as content:
         return await library.add(filename, content)
 
 

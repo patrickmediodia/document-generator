@@ -1,11 +1,14 @@
-"""Shares the document checks among uploads, first come, first served."""
+"""Gives each upload its place and turn, first come, first served."""
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
 import contextlib
 
+import fastapi
+
 from app import api_models
 from app import errors
+from app import uploads
 
 # Uploads being received, waiting or being checked.
 PLACES = 16
@@ -29,7 +32,7 @@ class UploadQueue:
         self._turns = asyncio.Semaphore(CHECKS_AT_ONCE)
 
     @contextlib.contextmanager
-    def place(self) -> Iterator[bool]:
+    def _place(self) -> Iterator[bool]:
         """Holds one of the places for an upload, if one is free.
 
         Yields:
@@ -45,7 +48,7 @@ class UploadQueue:
             self._taken -= 1
 
     @contextlib.asynccontextmanager
-    async def turn(self) -> AsyncIterator[None]:
+    async def _turn(self) -> AsyncIterator[None]:
         """Waits for a turn to check and store a document.
 
         Raises:
@@ -60,3 +63,29 @@ class UploadQueue:
             yield
         finally:
             self._turns.release()
+
+    @contextlib.asynccontextmanager
+    async def admit(self, request: fastapi.Request) -> AsyncIterator[bytes]:
+        """Receives an upload and lets it through when its turn comes.
+
+        The upload holds a place from before its body is read, and a turn for
+        as long as the context lasts.
+
+        Args:
+            request: The upload, whose body is unread.
+
+        Yields:
+            The file.
+
+        Raises:
+            errors.RefusedError: There is no place or turn, or the body cannot
+                be accepted.
+        """
+        with self._place() as placed:
+            async with uploads.body_limit():
+                if not placed:
+                    await uploads.discard(request)
+                    raise errors.RefusedError(*BUSY)
+                content = await uploads.read(request)
+            async with self._turn():
+                yield content

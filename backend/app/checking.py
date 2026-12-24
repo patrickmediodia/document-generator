@@ -1,4 +1,4 @@
-"""Runs each document check in a new process, and trusts none of its answer."""
+"""Runs each document check in a new process."""
 
 import asyncio
 import contextlib
