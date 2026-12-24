@@ -80,8 +80,16 @@ jobs:
       - name: Make new screenshots
         if: failure() && steps.browser-tests.outcome == 'failure'
         run: ./scripts/test-browser.sh screenshots --project=chromium --update-snapshots=changed
-      - name: Upload new screenshots
+      - name: Look for changed screenshots
+        id: screenshots
         if: failure() && steps.browser-tests.outcome == 'failure'
+        run: |
+          changes="$(git status --porcelain -- frontend/tests/e2e/screenshots)"
+          if [[ -n "${changes}" ]]; then
+            echo 'changed=true' >>"${GITHUB_OUTPUT}"
+          fi
+      - name: Upload new screenshots
+        if: failure() && steps.screenshots.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: new-screenshots
