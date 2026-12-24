@@ -1,5 +1,5 @@
 /*
- * Rules for React components and their styles.
+ * Rules from plugins for React: hooks, effects, accessible markup and styles.
  *
  * Forbids misused hooks and effects, markup that keyboard and screen reader
  * users cannot use, and Griffel styles that do not do what they say. Forbids

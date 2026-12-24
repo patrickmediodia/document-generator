@@ -2,8 +2,8 @@
  * Rules for TypeScript, and against writing anything else.
  *
  * Forbids unchecked types, such as casts and `!`, because they hide the errors
- * that the compiler would find. Forbids .js, .jsx and similar files, because
- * only TypeScript gets every rule.
+ * that the compiler would find. Forbids .js, .jsx and similar files, except the
+ * lint configuration itself, because only TypeScript gets every rule.
  */
 import tseslint from 'typescript-eslint';
 

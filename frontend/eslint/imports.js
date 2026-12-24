@@ -1,9 +1,11 @@
 /*
- * Rules for what each folder may import and export.
+ * Rules for what each folder may hold, import and export.
  *
  * Forbids imports that tie folders together: a feature importing another one,
- * shared code importing a feature, packages in lib/, and new packages anywhere.
- * Forbids re-exports and default exports, so a name is found where it is defined.
+ * shared code importing a feature, or application code importing test code.
+ * Forbids new packages, stylesheets, a second FluentProvider, and loading code
+ * on demand outside app/. Keeps React and packages out of lib/. Forbids
+ * re-exports and default exports, so a name is found where it is defined.
  */
 
 export const fluentOnly = {
@@ -70,6 +72,11 @@ export const moduleSyntax = [
 export const lazyImport = {
   selector: 'ImportExpression',
   message: 'Only app/ loads code on demand.',
+};
+
+export const noReactCode = {
+  selector: 'JSXElement, JSXFragment',
+  message: 'lib/ has no React code.',
 };
 
 export const noDefaultExports = {

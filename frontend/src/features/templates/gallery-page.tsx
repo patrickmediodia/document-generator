@@ -42,20 +42,11 @@ const useStyles = makeStyles({
   },
 });
 
-/** Files can be dropped once the templates are listed and nothing else runs. */
-function canTakeDrops(gallery: {
-  isListed: boolean;
-  isDeleting: boolean;
-  isUploading: boolean;
-}): boolean {
-  return gallery.isListed && !gallery.isDeleting && !gallery.isUploading;
-}
-
 export function GalleryPage(): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
   const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
-  const {list, reload, addFirst, remove} = useTemplateList();
+  const {list, templates, reload, addFirst, remove} = useTemplateList();
   const {result, show, clear} = useResult();
   const [search, setSearch] = useState('');
   const deletion = useDeleteDialog((template) => {
@@ -75,13 +66,11 @@ export function GalleryPage(): ReactElement {
       show(message);
     },
   });
-  const takesDrops = canTakeDrops({
-    isListed: list.status === 'ready',
-    isDeleting: deletion.doomed !== undefined,
-    isUploading: upload.fileName !== undefined,
-  });
+  const takesDrops =
+    list.status === 'ready' &&
+    !deletion.doomed &&
+    upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);
-  const templates = list.status === 'ready' ? list.templates : [];
   const matches = searchTemplates(templates, search);
 
   function chooseFile() {

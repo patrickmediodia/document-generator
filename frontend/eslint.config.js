@@ -2,11 +2,7 @@
 import {defineConfig, globalIgnores} from 'eslint/config';
 
 import {styleSyntax} from './eslint/colors.js';
-import {
-  fluentNameSyntax,
-  htmlProperties,
-  noReactCode,
-} from './eslint/components.js';
+import {fluentNameSyntax, htmlProperties} from './eslint/components.js';
 import {
   applicationImports,
   fluentOnly,
@@ -18,6 +14,7 @@ import {
   noFeatures,
   noOtherFeatures,
   noPackages,
+  noReactCode,
   restrictImports,
 } from './eslint/imports.js';
 import {confusingGlobals, everyFile} from './eslint/javascript.js';

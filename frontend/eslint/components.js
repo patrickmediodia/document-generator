@@ -1,9 +1,8 @@
 /*
- * Rules for what components render.
+ * Our own rules for what components render: names and HTML.
  *
  * Forbids a Fluent button or field that screen readers cannot name. Forbids
  * writing HTML as text, which can run a script from a file name or an answer.
- * Forbids React code in lib/, which holds code that needs no React.
  */
 
 function lacksAttribute(names) {
@@ -32,8 +31,3 @@ export const htmlProperties = [
   'outerHTML',
   'srcdoc',
 ].map((property) => ({property, message: 'Render text with React.'}));
-
-export const noReactCode = {
-  selector: 'JSXElement, JSXFragment',
-  message: 'lib/ has no React code.',
-};

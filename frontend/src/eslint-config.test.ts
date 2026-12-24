@@ -122,7 +122,7 @@ const accepted: Sample[] = [
 ];
 
 test.each(accepted)(
-  'lint accepts $code',
+  'lint accepts $code in $file',
   async (sample) => {
     expect(await lint(sample)).toStrictEqual([]);
   },
