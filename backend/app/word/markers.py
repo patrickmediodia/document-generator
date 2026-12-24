@@ -11,7 +11,6 @@ from lxml import etree
 from app import api_models
 from app.word import markup
 from app.word import names
-from app.word import notices
 from app.word import places
 
 _MARKER = re.compile(r"(?<!\{)\{\{([^{}\t\n]*)\}\}(?!\})")
@@ -23,6 +22,7 @@ _BREAKS = {
 }
 # Characters that Word saves as elements and a name can contain.
 _CHARACTERS = {f"{markup.WORD}noBreakHyphen": "-"}
+_EXCERPT_LENGTH = 60
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -44,8 +44,8 @@ def _markers(runs: Sequence[_Run]) -> Iterator[places.Place | places.Skipped]:
     rest: list[str] = []
     end = 0
     for match in _MARKER.finditer(joined):
-        name = names._valid_name(match[1])
-        if not names._key(name):
+        name = names.read(match[1])
+        if not names.key(name):
             continue
         rest.append(joined[end : match.start()])
         end = match.end()
@@ -55,9 +55,9 @@ def _markers(runs: Sequence[_Run]) -> Iterator[places.Place | places.Skipped]:
             yield places.Skipped(api_models.NoticeCode.LOCKED_CONTENT, name)
             continue
         yield places.Place(
-            key=f"name:{names._key(name)}",
+            key=f"name:{names.key(name)}",
             kind=places.Kind.TEXT,
-            label=names._label(name),
+            label=names.label(name),
             element=texts[index],
             texts=texts,
             span=match.span(),
@@ -71,5 +71,5 @@ def _markers(runs: Sequence[_Run]) -> Iterator[places.Place | places.Skipped]:
         start = max(0, min(found) - 20)
         yield places.Skipped(
             api_models.NoticeCode.MALFORMED_MARKER,
-            left[start : start + notices._QUOTE_LENGTH].replace("\x00", " "),
+            left[start : start + _EXCERPT_LENGTH].replace("\x00", " "),
         )

@@ -31,10 +31,28 @@ def _quote(text: str) -> str:
     return f"\u201c{text}\u201d"
 
 
-def _notice(skipped: places.Skipped) -> api_models.Notice:
+def notice(skipped: places.Skipped) -> api_models.Notice:
+    """Says what was left out and what to do about it.
+
+    Returns:
+        The published notice.
+    """
     return api_models.Notice(
         code=skipped.code,
         message=_NOTICES[skipped.code].format(_quote(skipped.text)),
+    )
+
+
+def conflict(label: str) -> str:
+    """Says that places with one name cannot take the same value.
+
+    Returns:
+        The message.
+    """
+    return (
+        f"The name {_quote(label)} is used for different kinds of field or "
+        "different lists. Give each its own name, then upload the document "
+        "again."
     )
 
 
@@ -45,7 +63,12 @@ _LEFT_OUT = {
 }
 
 
-def _no_fields_message(codes: Collection[api_models.NoticeCode]) -> str:
+def no_fields(codes: Collection[api_models.NoticeCode]) -> str:
+    """Says that there is nothing to fill, and what was left out.
+
+    Returns:
+        The message.
+    """
     message = (
         "No fields to fill were found. In Word, type {{name}} where a value "
         "goes, or insert a content control, then upload the document again."

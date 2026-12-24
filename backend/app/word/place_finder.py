@@ -126,7 +126,7 @@ class _Walker:
             yield from self.walk(content, runs, inner)
             return
         name, title = controls._names(values)
-        label = title or names._label(name)
+        label = title or names.label(name)
         rich = properties is None or not any(
             child.tag in controls._CONTROL_TYPES
             or child.tag in controls._UNSUPPORTED

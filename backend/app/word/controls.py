@@ -93,10 +93,10 @@ def _names(values: dict[str, str]) -> tuple[str, str]:
     Returns:
         The name the control matches by, and its title.
     """
-    title = names._valid_name(values.get(f"{markup.WORD}alias", ""))
-    tag = names._valid_name(values.get(f"{markup.WORD}tag", ""))
+    title = names.read(values.get(f"{markup.WORD}alias", ""))
+    tag = names.read(values.get(f"{markup.WORD}tag", ""))
     # A tag of only underscores has nothing to match by.
-    return tag if names._key(tag) else title, title
+    return tag if names.key(tag) else title, title
 
 
 def _holds_fields(content: etree._Element) -> bool:
@@ -156,9 +156,9 @@ def _control_place(
         showing = properties.find(f"{markup.WORD}showingPlcHdr") is not None
         options = _options(kind_node, _text(content) if showing else None)
     return places.Place(
-        key=f"name:{names._key(name)}" if names._key(name) else "",
+        key=f"name:{names.key(name)}" if names.key(name) else "",
         kind=kind,
-        label=title or names._label(name),
+        label=title or names.label(name),
         element=node,
         titled=bool(title),
         date_format=date_format,

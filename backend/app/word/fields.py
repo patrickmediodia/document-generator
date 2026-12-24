@@ -43,9 +43,7 @@ class _Field:
         ):
             raise errors.RefusedError(
                 api_models.ErrorCode.FIELD_CONFLICT,
-                f"The name {notices._quote(self.first.label)} is used for "
-                "different kinds of field or different lists. Give each its "
-                "own name, then upload the document again.",
+                notices.conflict(self.first.label),
             )
         self.count += 1
         # A value can be typed freely only where every place allows it.
@@ -117,10 +115,10 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
     if not found_fields:
         raise errors.RefusedError(
             api_models.ErrorCode.NO_FIELDS,
-            notices._no_fields_message(skipped_codes),
+            notices.no_fields(skipped_codes),
         )
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
     return Scan(
         [field.build() for field in ordered],
-        [notices._notice(skipped) for skipped in left_out],
+        [notices.notice(skipped) for skipped in left_out],
     )
