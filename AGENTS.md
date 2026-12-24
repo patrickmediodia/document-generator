@@ -93,6 +93,14 @@ Rerun affected checks after edits. Record commands, results and the reviewed
 revision in the pull request or work record. Keep work pending if any required
 check fails or has not run.
 
+When a change affects something people can see, show it working in the pull
+request with screenshots or video of the app at the reviewed commit. For other
+changes in behavior, show the request and response or the command output as text.
+Follow the `pr-media` skill when planning, capturing and attaching this evidence,
+in [Claude Code](.claude/skills/pr-media/SKILL.md) or
+[Codex](.agents/skills/pr-media/SKILL.md). Only the orchestrator, or a publisher it
+dispatches, attaches media.
+
 ## Project review standard
 
 Apply [Google's code review standard](https://google.github.io/eng-practices/review/reviewer/standard.html).
