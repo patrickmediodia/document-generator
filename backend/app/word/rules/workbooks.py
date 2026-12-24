@@ -68,7 +68,7 @@ def check_relationship(node: etree._Element) -> None:
         raise errors.RefusedError(*refusals.WORKBOOK)
 
 
-class Workbook(parts.Parts, part_types.PartTypes):
+class Workbook(parts.Parts):
     """The package that holds a chart's data."""
 
     def check_as_workbook(self) -> None:
@@ -83,7 +83,7 @@ class Workbook(parts.Parts, part_types.PartTypes):
             raise errors.RefusedError(*refusals.TOO_LARGE)
         check_names(self._entries)
         if "[content_types].xml" in self._entries:
-            self._check_types(self._content_types())
+            part_types.check(self._content_types())
         for name in self._entries:
             if name.endswith(".rels"):
                 for node in self._xml(name).iter(f"{parts._RELS}Relationship"):

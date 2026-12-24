@@ -51,7 +51,7 @@ def _workbook_targets(
         yield node.get("Target", "")
 
 
-class _Package(parts.Parts, part_types.PartTypes):
+class _Package(parts.Parts):
     """Checks one package."""
 
     def __init__(self, archive: zipfile.ZipFile) -> None:
@@ -149,7 +149,7 @@ class _Package(parts.Parts, part_types.PartTypes):
             errors.RefusedError: The package cannot be used.
         """
         types = self._content_types()
-        self._check_types(types)
+        part_types.check(types)
         documents = (
             target
             for kind, target in self._targets("")
