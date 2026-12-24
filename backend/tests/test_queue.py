@@ -4,12 +4,11 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection
 import json
 import pathlib
-import selectors
 import threading
-from typing import override
 
 from anyio import to_thread
 import apps
+import controlled_time
 import fastapi
 from starlette import types
 
@@ -30,18 +29,6 @@ _RESULT = results.Accepted(
 )
 
 
-class _Loop(asyncio.SelectorEventLoop):
-    """An event loop whose time passes only when a test says."""
-
-    def __init__(self) -> None:
-        super().__init__(selectors.DefaultSelector())
-        self.now = 0.0
-
-    @override
-    def time(self) -> float:
-        return self.now
-
-
 async def _settle(blocked: Collection[object] = ()) -> None:
     """Lets everything that is ready run, and FastAPI's threads finish.
 
@@ -59,7 +46,7 @@ async def _settle(blocked: Collection[object] = ()) -> None:
 
 async def _pass(seconds: float) -> None:
     loop = asyncio.get_running_loop()
-    assert isinstance(loop, _Loop)
+    assert isinstance(loop, controlled_time.Loop)
     await _settle()
     loop.now += seconds
     await _settle()
@@ -232,7 +219,7 @@ def _run(
         async with application.router.lifespan_context(application) as state:
             await test(_App(application, dict(state or {}), checker))
 
-    with asyncio.Runner(loop_factory=_Loop) as runner:
+    with asyncio.Runner(loop_factory=controlled_time.Loop) as runner:
         runner.run(run())
 
 

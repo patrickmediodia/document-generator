@@ -39,8 +39,9 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | For browser, API integration or browser test changes |
+| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules |
 
-The CI workflow runs the same three scripts with locked dependencies. Stage
+The CI workflow runs the same four scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 

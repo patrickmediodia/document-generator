@@ -54,6 +54,18 @@ types, and regenerate them from the specification whenever they need to change.
   Even with [strict mypy](backend/pyproject.toml) (`disallow_any_explicit`,
   `ignore-without-code`), `response.json()` can still yield an inferred `Any`.
 
+### Lean
+
+- Follow the [Mathlib style](https://mathlib.org/contribute/style.html) in
+  `proofs/`: 100 columns and two-space proofs. Lean has no official formatter, so
+  review covers layout.
+- Lean's own linters run in the build, and a warning is an error. Every
+  definition needs a description.
+- Each file starts with its job in plain words. No proof uses `sorry` or an added
+  axiom. Use no library beyond Lean itself.
+- Run `./scripts/check-proofs.sh` for changes to `proofs/` or to the field rules.
+  See [Verification](docs/verification.md).
+
 ### Development tooling
 
 Frontend checks use ESLint, Knip, Prettier and strict TypeScript with the

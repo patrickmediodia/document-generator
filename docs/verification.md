@@ -1,0 +1,107 @@
+# Verification
+
+Example tests cover the cases someone thought of. Two stronger checks cover the
+parts where a mistake costs most.
+
+- **Property tests** state a rule once and try it on many random inputs.
+- **One Lean proof** covers a model of the field code rule, and random
+  comparison connects that model to the app. [Lean](https://lean-lang.org/) is a
+  language whose compiler checks proofs.
+
+**The proof covers the model, not the Python.** The comparison is strong
+evidence that the app is at least as strict as the model. It is not proof.
+
+## Proved
+
+In words: the model accepts a document exactly when every version of it, read
+alone, is safe. A version is what is left after each tracked change is accepted
+or rejected, so this holds for more versions than any test could try.
+
+A version is safe when every field in it:
+
+- ends, and has at most 19 others open around it
+- has a listed code or none, with no ordinary text in the code
+- links only to `http`, `https`, `mailto`, `tel` or a place in the document
+
+The statement is `accepted_iff_every_version_safe` in
+[`Proof.lean`](../proofs/FieldCodes/Proof.lean). The build fails if the proof is
+unfinished or uses more than Lean's three standard axioms.
+
+To judge what it is worth, read what a safe version is, and ask whether it
+describes Word fairly:
+
+| File in `proofs/FieldCodes/` | Says |
+| --- | --- |
+| `Content.lean` | What a document is, and its versions |
+| `Reader.lean` | How one version is read: fields, nesting and at most 20 open |
+| `Instruction.lean` | How a code and its arguments are read |
+| `Address.lean` | Which link addresses are allowed |
+| `Codes.lean` | Which codes and schemes are listed |
+| `Examples.lean` | What the check says about small documents |
+
+## Tested
+
+| Test in `backend/tests/` | Rule |
+| --- | --- |
+| `test_field_model.py` | The app accepts no random document that the model refuses |
+| `test_field_properties.py` | The app's field rules on random structures, including that ordinary edited fields are accepted |
+| `test_queue_properties.py` | The upload queue keeps its limits and order, and gives everything back |
+| `test_field_scan_properties.py` | Finding fields never crashes, repeats exactly and points at each marker |
+
+## Assumed, and not modeled
+
+- **Word reads fields as the model does.** Word itself was not run.
+- **The model shares the app's design.** `Instruction.lean`, `Address.lean`,
+  `Reader.lean` and `Check.lean` follow the app's `field_codes.py` and `readings.py` closely, with
+  the same states and switch letters. A mistake in that design passes both the
+  proof and the comparison.
+- **Blanks.** The model and the app take any Unicode space, such as a
+  non-breaking one, to part two words. Whether Word does is not known.
+- **Each change is decided on its own.** The comparison test decides which
+  elements are one change: neighbors of one kind, author and date.
+- **Turning XML into the model's form is not proved.** The test does it while it
+  writes each document, for runs, paragraphs, tracked changes, alternative
+  content and `fldSimple` without content.
+- **Only the app has these rules,** which refuse more: at most 64 ways of reading
+  a place, only listed elements inside a code, field elements only where Word
+  writes them, and `delInstrText` only in a removing change.
+- **Not in the comparison:** text boxes and other separate stories, changes to
+  table rows and cells, and dates or authors that are missing.
+
+## Run the checks
+
+The unit tests need no Lean. They skip the comparison and print why. To change
+`proofs/` or compare before pushing, install Lean with
+[elan](https://github.com/leanprover/elan), then run this from the repository
+root:
+
+```sh
+./scripts/check-proofs.sh         # the same documents on every run
+./scripts/check-proofs.sh 20000   # many more, from a new seed
+```
+
+The `proofs` job in CI runs the first one, with the Lean version that
+[`lean-toolchain`](../proofs/lean-toolchain) names. To change the version, also
+change the checksum in [the workflow](../.github/workflows/ci.yml).
+
+## Replay a failure
+
+The same commit draws the same inputs, so running the test again repeats it.
+
+- **Property tests** print the smallest failing input or list of events. Add an
+  input with `@hypothesis.example`, or write the events as an example test.
+- **The comparison** prints the document. To try it on every run, add it to
+  `_KNOWN` in `test_field_model.py`. Do this for a failure from a new seed,
+  because later runs do not draw it again.
+
+## Which check to use
+
+- **Example test:** one behavior that can be written down. Start here.
+- **Property test:** a rule for every input, such as a limit, a round trip or
+  "never crashes". In the browser code, use it once there is such a rule with
+  many orders of events. The page has none now.
+- **Proof:** a rule where a failure is severe and random inputs cannot reach most
+  cases. Each model is a second description to keep in step, so add one rarely.
+
+If the model blocks useful work, delete `proofs/`, its job and the comparison.
+Nothing in the app depends on them.
