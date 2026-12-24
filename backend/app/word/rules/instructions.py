@@ -145,7 +145,7 @@ def _marked(node: etree._Element) -> tuple[_Change, ...]:
     """
     path = _MARKS.get(str(node.tag))
     # A large document can be mostly empty paragraphs.
-    if path is None or not len(node):
+    if path is None or len(node) == 0:
         return ()
     return tuple(
         _change(mark)
