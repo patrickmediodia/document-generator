@@ -1,0 +1,22 @@
+{
+  "include": [
+    "files",
+    "dependencies",
+    "unlisted",
+    "binaries",
+    "unresolved",
+    "exports",
+    "types",
+    "enumMembers",
+    "namespaceMembers",
+    "duplicates",
+    "cycles"
+  ],
+  "rules": {
+    "cycles": "error"
+  },
+  "ignoreDependencies": ["openapi-typescript"],
+  "ignoreIssues": {
+    "src/api-types.ts": ["types"]
+  }
+}

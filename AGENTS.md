@@ -32,6 +32,14 @@ types, and regenerate them from the specification whenever they need to change.
   not hard-coded colors or theme CSS variables. Keep one `FluentProvider` at the
   application root. Do not add another component library or CSS framework, or a
   Fluent `-preview` or `-compat` package, without an approved plan.
+- ESLint and Knip enforce these conventions, the import rules between folders, and
+  unused code. The rules are in `frontend/eslint.config.js`. Fix the code rather
+  than disabling a rule. If a rule is wrong for a line, disable only that rule on
+  that line and give the reason after `--`. If it is wrong for correct code in
+  general, propose a configuration change. When you add a group of rules, add a
+  planted fault to `frontend/src/eslint-config.test.ts`. Lint cannot see what
+  Fluent components render, so also check names, focus and keyboard use in the
+  browser.
 
 ### Backend
 
@@ -47,7 +55,7 @@ types, and regenerate them from the specification whenever they need to change.
 
 ### Development tooling
 
-Frontend checks use ESLint, Prettier and strict TypeScript with the
+Frontend checks use ESLint, Knip, Prettier and strict TypeScript with the
 [locked npm dependencies](frontend/package-lock.json). Python checks use Ruff,
 Pylint and strict mypy with the [locked uv dependencies](backend/uv.lock).
 Limit nesting and document actual returns and raised exceptions. The separate

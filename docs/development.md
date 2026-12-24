@@ -9,7 +9,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 
 | Command | Coverage | When to run |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
 | `./scripts/test-browser.sh` | Playwright with Chromium, Vite and FastAPI | For browser, API integration or browser test changes |
 

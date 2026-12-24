@@ -14,11 +14,11 @@ afterEach(() => {
 
 // FluentProvider publishes its theme as CSS variables on its own element.
 function appliedToken(name: string): string | undefined {
-  const provider = screen.getByRole('main').parentElement;
+  const main = screen.getByRole('main');
   return [...document.styleSheets]
     .flatMap((sheet) => [...sheet.cssRules])
     .filter((rule) => rule instanceof CSSStyleRule)
-    .filter((rule) => provider?.matches(rule.selectorText))
+    .filter((rule) => main.matches(`:is(${rule.selectorText}) *`))
     .map((rule) => rule.style.getPropertyValue(`--${name}`).trim())
     .find((value) => value !== '');
 }
