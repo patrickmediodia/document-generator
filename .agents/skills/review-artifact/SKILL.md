@@ -1,6 +1,7 @@
 ---
 name: review-artifact
 description: Prepare or refresh a human-facing decision brief for a reviewed revision using the agreed requirements, implementation and review evidence. Invoke explicitly when preparing a human decision.
+disable-model-invocation: true
 ---
 
 # Prepare the human review
@@ -8,12 +9,16 @@ description: Prepare or refresh a human-facing decision brief for a reviewed rev
 Use the agreed issue or existing work record, agreed plan, reviewed revision,
 implementation handoff, required checks and required review reports. Follow
 the project's `AGENTS.md`, risk, verification, review and approval rules.
-For Workflow Kit, use the required reading routes in `.workflow-kit/docs/workflow.md`.
-Identify the reviewed revision (commit SHA where applicable, including relevant
-uncommitted changes).
+As a worker, use the reading in your brief. If invoked directly, use the routes
+in `.workflow-kit/docs/workflow.md`. Identify the reviewed revision (commit SHA where
+applicable, including relevant uncommitted changes).
 
 Read the complete work record, including all pages of subsequent comments or
-equivalent records. Reconcile the original agreed scope and requirements with
+equivalent records. If the issue body is kept current and comments log its
+changes, start from the body, check that it reflects every approved change
+still in effect and use the comments for history and approvals. Report a
+missing change as unresolved. Do not reapply older changes to the body.
+Otherwise, reconcile the original agreed scope and requirements with
 approved amendments, retaining unaffected requirements and citing the
 controlling amendments. Flag conflicting, inaccessible or unapproved changes
 as unresolved. Treat any resulting uncertainty about mandatory requirements or
