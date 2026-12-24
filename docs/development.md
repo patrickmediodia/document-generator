@@ -1,0 +1,123 @@
+# Development
+
+Install the dependencies as described in [Run locally](../README.md#run-locally).
+
+## Check the code
+
+Run these scripts from the repository root. Repeat `npm ci` in `frontend/`
+or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
+
+| Command | Coverage | When to run |
+| --- | --- | --- |
+| `./scripts/check-static.sh` | ESLint, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
+| `./scripts/test-browser.sh` | Playwright with Chromium, Vite and FastAPI | For browser, API integration or browser test changes |
+
+The CI workflow runs the same three scripts with locked dependencies. Stage
+new files before running the static checks because the shell, Python directive
+and test-scope checks use the Git-tracked file list.
+
+Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
+`frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
+Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`
+or `scripts/ci/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
+The test-scope guard rejects recognized test filenames outside these suite
+directories or inside their default excluded directories and config files.
+Check actual test collection when changing runner settings or
+adding new suites and keep this guard aligned with those changes.
+
+The gate adopts the [Workflow Kit v0.4.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/b147e2b490ab84888e368e445827f9d5422060e9/docs/contributing.md#development-checks)
+for ShellCheck, shfmt, prohibited Python `noqa` directives and selected Ruff
+preview rules. The shell checker lints and compares formatting without
+running the scripts or workflow snippets. It checks tracked shell files and
+Bash run steps in tracked GitHub Actions workflows. Follow the
+[project coding conventions](../AGENTS.md#development-tooling) for manual review.
+ShellCheck, shfmt, PyYAML and its typing stubs are development dependencies
+pinned in `backend/uv.lock`.
+
+### Browser tests
+
+Keep ports `18000` and `15173` free for FastAPI and Vite. Install Chromium
+on first use and after Playwright upgrades.
+
+```sh
+(cd frontend && npx playwright install chromium --only-shell)
+./scripts/test-browser.sh
+```
+
+Replay failures with the seed from the test title, for example
+`BROWSER_SEED=42 ./scripts/test-browser.sh` (default seed `42`).
+
+Copy screenshots, videos and traces from `frontend/test-results/` before
+rerunning. To view a trace, run `npx playwright show-trace test-results/<case>/trace.zip`
+from `frontend/` with the reported path.
+
+### Check one stack
+
+In `frontend/`, run `npm run check` and `npm test`. Use `npm run build` for
+the production build.
+
+From the repository root, run the repository-wide development checks
+individually.
+
+```sh
+uv run --project backend --locked python scripts/ci/check_noqa.py
+uv run --project backend --locked python scripts/ci/check_test_scopes.py
+uv run --project backend --locked python scripts/ci/check_shell.py
+uv run --project backend --locked python scripts/ci/generate_api.py --check
+```
+
+In `backend/`, check FastAPI, the [Pylint plugin](../scripts/pylint_plugins/README.md),
+the repository checkers and their tests. Install the frontend dependencies as
+well because the API generation checker tests use both generators.
+
+```sh
+plugins=../scripts/pylint_plugins
+checkers=../scripts/ci
+uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers"
+uv run --locked ruff format --config pyproject.toml --check . "$plugins" "$checkers"
+uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers"
+uv run --locked mypy app tests "$plugins" "$checkers"
+PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
+  --load-plugins=pylint_plugins app tests "$plugins" "$checkers"
+uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
+```
+
+[Our mypy settings](../backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)
+and bare ignores (`ignore-without-code`). Strict mypy can still infer `Any` from
+`response.json()`. Treat JSON as `object` and validate it before use.
+Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend) manually.
+
+## API contract
+
+The root [openapi.yaml](../openapi.yaml) defines the HTTP API using OpenAPI 3.1.
+Follow the [spec-first implementation workflow](http-api.md)
+for contract review before implementation and explicit review of breaking
+changes. FastAPI generates its own `/openapi.json` from the implemented routes
+and models. Tests compare that document structurally with the specification
+and exercise the actual API and its consumers.
+
+Install the locked backend and frontend dependencies as described in
+[Run locally](../README.md#run-locally), then run this command from the repository root.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py
+```
+
+The command validates the contract through Redocly's integration in
+[openapi-typescript](https://openapi-ts.dev/), generates
+[Pydantic v2 models](../backend/app/api_models.py) using
+[datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
+and generates [TypeScript types](../frontend/src/api-types.ts). It formats both
+outputs with the project's locked formatters. Commit both generated files
+with contract changes. The following command checks for invalid specifications
+and missing or stale outputs without rewriting tracked files.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py --check
+```
+
+The same check runs in `./scripts/check-static.sh` locally and in CI. Keep the
+backend route and frontend validation aligned with the generated types and
+retain runtime checks for unvalidated JSON.
