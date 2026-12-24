@@ -996,6 +996,20 @@ _ORDINARY = {
         _mark("end"),
         "</w:hyperlink></w:sdtContent></w:sdt>",
     ),
+    "a field inserted with a content control in its result": _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
+        f"<w:sdt><w:sdtContent>{_tracked('ins', _run('1'))}"
+        "</w:sdtContent></w:sdt>",
+        _tracked("ins", _mark("end")),
+    ),
+    "a field inserted with an equation in its result": _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
+        '<m:oMath xmlns:m="http://schemas.openxmlformats.org/'
+        'officeDocument/2006/math"><m:f><m:num>',
+        _tracked("ins", "<m:r><m:t>1</m:t></m:r>"),
+        "</m:num></m:f></m:oMath>",
+        _tracked("ins", _mark("end")),
+    ),
     "a field in an equation": _paragraph(
         '<m:oMath xmlns:m="http://schemas.openxmlformats.org/'
         'officeDocument/2006/math"><m:e>',

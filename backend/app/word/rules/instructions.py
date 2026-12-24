@@ -396,9 +396,9 @@ def _walk(
     if tag in _FIELD_ELEMENTS:
         _field_element(node, around, reading)
     elif tag not in _CONTAINERS:
-        # What can be seen keeps the changes before and after it apart, and
-        # so does anything in a run.
-        if tag not in _MARKERS or _is_in_run(node):
+        # Text, spaces and anything in a run keep the changes before and after
+        # them apart. A wrapper does not.
+        if tag in _TEXT | _SPACES or _is_in_run(node):
             _enter(around, reading)
         # Outside a code, text and spaces change nothing.
         shown = tag in _TEXT or tag in _SPACES
