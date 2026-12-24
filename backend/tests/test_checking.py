@@ -341,7 +341,7 @@ def test_does_not_report_too_many_open_files_as_damage(
 
 def test_stops_a_slow_document_at_the_time_limit() -> None:
     """Checks a small file that the real program needs many seconds for."""
-    run = f"<w:r><w:t>{'{{a}}' * 1_300_000}</w:t></w:r>"
+    run = documents.paragraph_run("{{a}}" * 1_300_000)
     content = documents.docx(f"<w:p>{run * 3}</w:p>")
 
     assert len(content) < 100_000
