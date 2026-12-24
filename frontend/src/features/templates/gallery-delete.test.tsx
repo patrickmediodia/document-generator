@@ -14,6 +14,10 @@ function deleted() {
   return new Response(null, {status: 204});
 }
 
+function button(name: string) {
+  return screen.getByRole<HTMLButtonElement>('button', {name});
+}
+
 async function openDialog(deletion: Deletion) {
   const gallery = renderGallery((request, init) =>
     request.startsWith('DELETE') ? deletion(init) : listOf(summary('Invoice')),
@@ -21,24 +25,22 @@ async function openDialog(deletion: Deletion) {
   const opener = await screen.findByRole('button', {name: 'Delete Invoice'});
   fireEvent.click(opener);
   await screen.findByRole('alertdialog', {name: 'Delete "Invoice"?'});
-  return gallery;
-}
-
-function button(name: string) {
-  return screen.getByRole<HTMLButtonElement>('button', {name});
+  // In jsdom, the dialog drops out of role queries a moment after it opens, so
+  // its buttons are found at once.
+  return {...gallery, cancel: button('Cancel'), confirm: button('Delete')};
 }
 
 // Where focus goes is left to the browser tests: jsdom has no layout.
 test.each([
-  {way: 'Cancel', leave: () => fireEvent.click(button('Cancel'))},
+  {way: 'Cancel', leave: (cancel: Element) => fireEvent.click(cancel)},
   {
     way: 'Escape',
-    leave: () => fireEvent.keyDown(button('Cancel'), {key: 'Escape'}),
+    leave: (cancel: Element) => fireEvent.keyDown(cancel, {key: 'Escape'}),
   },
 ])('changes nothing on $way', async ({leave}) => {
-  const {fetch} = await openDialog(deleted);
+  const {fetch, cancel} = await openDialog(deleted);
 
-  leave();
+  leave(cancel);
 
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   expect(screen.getByRole('heading', {name: 'Invoice'})).toBeDefined();
@@ -52,9 +54,9 @@ test.each([
     respond: () => refusal(404, 'Gone.', 'template_not_found'),
   },
 ])('removes the card once the API $answer', async ({respond}) => {
-  const {fetch, announce} = await openDialog(respond);
+  const {fetch, announce, confirm} = await openDialog(respond);
 
-  fireEvent.click(button('Delete'));
+  fireEvent.click(confirm);
   expect(screen.getByText('Delete "Invoice"?')).toBeDefined();
 
   await screen.findByText('Invoice deleted.');
@@ -75,47 +77,48 @@ test.each([
 
 test('stays open with the reason, and can try again', async () => {
   let failing = true;
-  await openDialog(() =>
+  const {confirm} = await openDialog(() =>
     failing ? refusal(503, 'The store is busy.') : deleted(),
   );
-  fireEvent.click(button('Delete'));
+  fireEvent.click(confirm);
   await screen.findByText('The store is busy.');
   expect(screen.getByText("Couldn't delete the template.")).toBeDefined();
   expect(screen.queryByText('Invoice deleted.')).toBeNull();
 
   failing = false;
-  fireEvent.click(button('Delete'));
+  fireEvent.click(confirm);
 
   await screen.findByText('Invoice deleted.');
 });
 
 test('holds still while deleting and gives up after ten seconds', async () => {
-  const {fetch} = await openDialog(noAnswer);
+  const {fetch, cancel, confirm} = await openDialog(noAnswer);
   vi.useFakeTimers();
 
-  fireEvent.click(button('Delete'));
-  fireEvent.click(button('Deleting…'));
-  fireEvent.click(button('Cancel'));
-  fireEvent.keyDown(button('Cancel'), {key: 'Escape'});
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  fireEvent.click(cancel);
+  fireEvent.keyDown(cancel, {key: 'Escape'});
   await act(() => vi.advanceTimersByTimeAsync(9999));
 
-  expect(button('Deleting…').getAttribute('aria-disabled')).toBe('true');
-  expect(button('Cancel').getAttribute('aria-disabled')).toBe('true');
+  expect(confirm.textContent).toBe('Deleting…');
+  expect(confirm.getAttribute('aria-disabled')).toBe('true');
+  expect(cancel.getAttribute('aria-disabled')).toBe('true');
   expect(fetch).toHaveBeenCalledTimes(2);
 
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(screen.getByText("The app didn't respond. Try again.")).toBeDefined();
-  expect(button('Delete')).toBeDefined();
+  expect(confirm.textContent).toBe('Delete');
   expect(screen.queryByText('Invoice deleted.')).toBeNull();
 });
 
 test('cancels the deletion when the page is left', async () => {
   const signals: (AbortSignal | null | undefined)[] = [];
-  const {unmount} = await openDialog(async (init) => {
+  const {unmount, confirm} = await openDialog(async (init) => {
     signals.push(init.signal);
     return noAnswer(init);
   });
-  fireEvent.click(button('Delete'));
+  fireEvent.click(confirm);
 
   unmount();
 
