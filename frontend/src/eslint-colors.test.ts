@@ -48,6 +48,82 @@ const faults: Fault[] = [
     "shorthands.borderTop('solid', '1px', 'red');",
     "shorthands.outline('1px', 'solid', 'red');",
   ].map(fixedColor),
+  // One sample for each way that eslint/color-patterns.js knows.
+  ...[
+    "export const a = '#fff !important';",
+    "export const a = '#fff;';",
+    "export const a = 'solid #abc';",
+    "export const a = 'dashed #abc';",
+    "export const a = 'dotted #abc';",
+    "export const a = 'double #abc';",
+    "export const a = 'groove #abc';",
+    "export const a = 'ridge #abc';",
+    "export const a = 'inset #abc';",
+    "export const a = 'outset #abc';",
+    "export const a = 'thin #abc';",
+    "export const a = 'medium #abc';",
+    "export const a = 'thick #abc';",
+    "export const a = '2px #abc';",
+    "export const a = '1em #abc';",
+    "export const a = '1rem #abc';",
+    "export const a = '0 #abc';",
+    "export const a = '#abc solid';",
+    "export const a = '#abc thin';",
+    "export const a = '#abc #def';",
+    "export const a = 'color: #fff';",
+    "export const a = 'background: #fff';",
+    "export const a = 'rgb(0, 0, 0)';",
+    "export const a = 'rgba(0, 0, 0, 0.5)';",
+    "export const a = 'hsl(0 0% 0%)';",
+    "export const a = 'hwb(0 0% 0%)';",
+    "export const a = 'lab(0 0 0)';",
+    "export const a = 'lch(0 0 0)';",
+    "export const a = 'oklab(0 0 0)';",
+    "export const a = 'oklch(0 0 0)';",
+    "export const a = 'color(srgb 0 0 0)';",
+    "export const a = 'color-mix(in srgb, red, blue)';",
+  ].map(fixedColor),
+  // A hex color counts anywhere in style code.
+  ...[
+    "makeStyles({a: {boxShadow: 'a #abc'}});",
+    "makeResetStyles({boxShadow: 'a #abc'});",
+    "makeStaticStyles({a: {boxShadow: 'a #abc'}});",
+    "shorthands.gap('a #abc');",
+    "export const A = () => <p style={{boxShadow: 'a #abc'}} />;",
+  ].map(fixedColor),
+  // Named colors.
+  ...[
+    "makeStyles({a: {color: 'red'}});",
+    "makeStyles({a: {backgroundColor: 'red'}});",
+    "shorthands.borderRight('1px', 'solid', 'red');",
+    "shorthands.borderBottom('1px', 'solid', 'red');",
+    "shorthands.borderLeft('1px', 'solid', 'red');",
+    "shorthands.textDecoration('underline', 'solid', 'red');",
+  ].map(fixedColor),
+  ...[
+    {
+      code: "makeStyles({a: {margin: 'var(--space)'}});",
+      message: 'not theme CSS variables',
+    },
+    {
+      code: 'export const A = () => <p className="a" />;',
+      message: 'join classes with mergeClasses',
+    },
+    {
+      code: "export const A = () => <p className={'a ' + b} />;",
+      message: 'join classes with mergeClasses',
+    },
+    {
+      code: 'export const A = () => <p style={{margin: 0}} />;',
+      message: 'Put fixed styles in makeStyles',
+    },
+  ].map(({code, message}) => ({
+    fault: `styling written as ${code}`,
+    file: feature,
+    code,
+    rule: 'no-restricted-syntax',
+    message,
+  })),
 ];
 
 test.each(faults)(
