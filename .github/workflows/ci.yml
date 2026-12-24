@@ -65,6 +65,8 @@ jobs:
         run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - id: browser-tests
         run: ./scripts/test-browser.sh
+      - run: ./scripts/test-browser.sh journey --repeat-each=3
+      - run: ./scripts/test-browser.sh screenshots --project=chromium --repeat-each=10
       - name: Report browser seed
         if: failure()
         run: printf 'BROWSER_SEED=%s\n' "$BROWSER_SEED"
