@@ -3,7 +3,7 @@ import {
   FluentProvider,
   webLightTheme,
 } from '@fluentui/react-components';
-import {cleanup, render} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {vi} from 'vitest';
 import type {Mock} from 'vitest';
 
@@ -40,6 +40,33 @@ export function refusal(
   code = 'some_code',
 ): Response {
   return Response.json({code, message}, {status});
+}
+
+export function createdTemplate(
+  name: string,
+  fieldCount: number,
+  notices: string[] = [],
+): Response {
+  const {id, uploaded_at: uploadedAt} = summary(name);
+  return Response.json(
+    {
+      id,
+      name,
+      uploaded_at: uploadedAt,
+      fields: Array.from({length: fieldCount}, () => ({})),
+      notices: notices.map((message) => ({message})),
+    },
+    {status: 201},
+  );
+}
+
+/** A file as a browser might give it, without a type. */
+export function wordFile(name: string, size = 4): File {
+  return new File([new Uint8Array(size)], name);
+}
+
+export function chooseFiles(...files: File[]): void {
+  fireEvent.change(screen.getByLabelText('Word file'), {target: {files}});
 }
 
 /** A request that no answer arrives for. It ends when it is aborted. */

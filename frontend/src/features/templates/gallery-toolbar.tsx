@@ -1,10 +1,4 @@
-import {
-  Button,
-  makeStyles,
-  tokens,
-  typographyStyles,
-} from '@fluentui/react-components';
-import {ArrowUploadRegular} from '@fluentui/react-icons';
+import {makeStyles, tokens, typographyStyles} from '@fluentui/react-components';
 import type {ReactElement, ReactNode, Ref} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
@@ -27,14 +21,12 @@ const useStyles = makeStyles({
 
 interface GalleryToolbarProps {
   headingRef: Ref<HTMLHeadingElement>;
-  uploadDisabled: boolean;
-  /** The search box, when there is something to search. */
+  /** The upload button, and the search box when there is something to search. */
   children: ReactNode;
 }
 
 export function GalleryToolbar({
   headingRef,
-  uploadDisabled,
   children,
 }: GalleryToolbarProps): ReactElement {
   const styles = useStyles();
@@ -44,13 +36,6 @@ export function GalleryToolbar({
       <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
         Templates
       </h1>
-      <Button
-        appearance="primary"
-        icon={<ArrowUploadRegular />}
-        disabled={uploadDisabled}
-      >
-        Upload
-      </Button>
       {children}
     </div>
   );

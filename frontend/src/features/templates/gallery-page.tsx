@@ -1,14 +1,18 @@
-import type {ReactElement} from 'react';
 import {Caption1, makeStyles, tokens} from '@fluentui/react-components';
-import {useRef, useState} from 'react';
+import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 
+import {DeleteDialog} from './delete-dialog';
+import {DropOverlay} from './drop-overlay';
 import {GalleryToolbar} from './gallery-toolbar';
-import {countTemplates, searchTemplates} from './search-templates';
+import {ResultBar} from './result-bar';
+import {countTemplates} from './search-templates';
 import {TemplateCollection} from './template-collection';
 import {TemplateSearch} from './template-search';
-import {useTemplateList} from './use-template-list';
+import {UploadButton} from './upload-button';
+import {UploadProgress} from './upload-progress';
+import {useGallery, useGalleryRefs} from './use-gallery';
 
 const useStyles = makeStyles({
   page: {
@@ -34,35 +38,46 @@ const useStyles = makeStyles({
 
 export function GalleryPage(): ReactElement {
   const styles = useStyles();
-  const {list, reload} = useTemplateList();
-  const [search, setSearch] = useState('');
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  const templates = list.status === 'ready' ? list.templates : [];
-  const matches = searchTemplates(templates, search);
+  const refs = useGalleryRefs();
+  const {headingRef, uploadButtonRef, fileInputRef, searchRef, resultRef} =
+    refs;
+  const gallery = useGallery(refs);
+  const {list, templates, matches, search, result, doomed} = gallery;
   const hasTemplates = templates.length > 0;
-
-  function retry() {
-    headingRef.current?.focus();
-    reload();
-  }
-
-  function clearSearch() {
-    setSearch('');
-    searchRef.current?.focus();
-  }
 
   return (
     <main className={styles.page}>
-      <GalleryToolbar
-        headingRef={headingRef}
-        uploadDisabled={list.status !== 'ready'}
-      >
+      <GalleryToolbar headingRef={headingRef}>
+        <UploadButton
+          ref={uploadButtonRef}
+          inputRef={fileInputRef}
+          disabled={list.status !== 'ready'}
+          busy={gallery.uploading !== undefined}
+          onOpen={gallery.chooseFile}
+          onChoose={gallery.upload}
+        />
         {hasTemplates && (
-          <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
+          <TemplateSearch
+            ref={searchRef}
+            value={search}
+            onChange={gallery.setSearch}
+          />
         )}
       </GalleryToolbar>
+      {gallery.uploading !== undefined && (
+        <UploadProgress fileName={gallery.uploading} />
+      )}
+      {result && (
+        <ResultBar
+          // A new element for every message, so that each one is announced.
+          key={result.id}
+          ref={resultRef}
+          result={result.message}
+          onDismiss={gallery.dismiss}
+          onRecover={gallery.recover}
+          onShowAll={gallery.focusResult}
+        />
+      )}
       {/* Stays on the page, so that a changed count is announced. */}
       <Caption1 role="status" className={styles.count}>
         {hasTemplates &&
@@ -72,10 +87,18 @@ export function GalleryPage(): ReactElement {
         list={list}
         matches={matches}
         search={search}
-        onClearSearch={clearSearch}
-        onRetry={retry}
-        onDelete={() => undefined}
+        onClearSearch={gallery.clearSearch}
+        onRetry={gallery.retryList}
+        onDelete={gallery.askToDelete}
       />
+      {gallery.invitesDrop && <DropOverlay />}
+      {doomed && (
+        <DeleteDialog
+          template={doomed}
+          onCancel={gallery.cancelDelete}
+          onDeleted={() => gallery.finishDelete(doomed)}
+        />
+      )}
     </main>
   );
 }
