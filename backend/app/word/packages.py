@@ -1,12 +1,10 @@
 """Opens uploaded Word packages and refuses unsafe or damaged ones."""
 
-from collections.abc import Collection, Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 import errno
 import io
 import posixpath
 import struct
-import urllib.parse
-from xml.parsers import expat
 import zipfile
 import zlib
 
@@ -15,110 +13,18 @@ from lxml import etree
 from app import errors
 from app.word import markup
 from app.word import media_types
+from app.word import parts
 from app.word import refusals
+from app.word import xml_reading
+from app.word.rules import part_types
 from app.word.rules import relationships
 from app.word.rules import workbooks
 from app.word.rules import xml_parts
 
-_RELS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
-_OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
-_TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
-MAX_ENTRIES = 2_000
-MAX_EXPANDED_BYTES = 100 * 1024 * 1024
-MAX_XML_BYTES = 20 * 1024 * 1024
-MAX_WORKBOOK_BYTES = 10 * 1024 * 1024
 _CHART_TYPES = (
     "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
     "application/vnd.ms-office.chartex+xml",
 )
-_CHUNK_BYTES = 64 * 1024
-# The relationship types that hold fields, in the order they are read.
-_FIELD_PARTS = tuple(
-    _OFFICE + name for name in ("header", "footer", "footnotes", "endnotes")
-)
-
-
-class _TypeDeclaredError(Exception):
-    """Stops reading at a type declaration."""
-
-
-def _stop(*_: object) -> None:
-    raise _TypeDeclaredError
-
-
-def _declares_type(data: bytes) -> bool:
-    """Looks for a type declaration in XML that may not parse as a whole.
-
-    Returns:
-        True if the XML declares a type.
-    """
-    parser = expat.ParserCreate()
-    parser.StartDoctypeDeclHandler = _stop
-    try:
-        parser.Parse(data, True)
-    except _TypeDeclaredError:
-        return True
-    except expat.ExpatError, LookupError, ValueError:
-        return False
-    return False
-
-
-def _parse(data: bytes) -> etree._Element:
-    """Parses one XML part without reading anything outside it.
-
-    Returns:
-        The part's root element.
-
-    Raises:
-        errors.RefusedError: The part is not XML, declares a type or is beyond
-            the parser's limits.
-    """
-    parser = etree.XMLParser(
-        resolve_entities=False, no_network=True, load_dtd=False
-    )
-    try:
-        root = etree.fromstring(data, parser)
-    except etree.XMLSyntaxError as error:
-        if error.code == etree.ErrorTypes.ERR_NO_MEMORY:
-            raise errors.RefusedError(*refusals.TOO_LARGE) from error
-        if _declares_type(data):
-            raise errors.RefusedError(*refusals.TYPE_DECLARED) from error
-        if error.code == etree.ErrorTypes.ERR_RESOURCE_LIMIT:
-            raise errors.RefusedError(*refusals.TOO_LARGE) from error
-        raise errors.RefusedError(*refusals.DAMAGED) from error
-    if root.getroottree().docinfo.doctype:
-        raise errors.RefusedError(*refusals.TYPE_DECLARED)
-    return root
-
-
-def _part_names(source: str, targets: Iterable[str]) -> Iterator[str]:
-    """Finds the parts that relationships of one part point to.
-
-    Targets that differ only in spelling are resolved once, because the
-    source's name can be long and a target can be repeated many times.
-
-    Yields:
-        The lower-case name each distinct target points to.
-    """
-    folder = posixpath.join("/", posixpath.dirname(source))
-    seen: set[str] = set()
-    for target in targets:
-        path = posixpath.normpath(urllib.parse.unquote(target)).lower()
-        if path not in seen:
-            seen.add(path)
-            joined = posixpath.join(folder, path)
-            yield posixpath.normpath(joined).lstrip("/").lower()
-
-
-def _rels_name(source: str) -> str:
-    folder, base = posixpath.split(source)
-    return posixpath.join(folder, "_rels", f"{base}.rels")
-
-
-def _is_xml(name: str, content_type: str) -> bool:
-    return name.endswith(
-        (".xml", ".rels", ".vml", ".svg")
-    ) or content_type.endswith(("xml", "vmldrawing"))
 
 
 def _workbook_targets(
@@ -136,7 +42,7 @@ def _workbook_targets(
     Raises:
         errors.RefusedError: A relationship is not allowed.
     """
-    for node in root.iter(f"{_RELS}Relationship"):
+    for node in root.iter(f"{parts._RELS}Relationship"):
         relationships.check(node)
         if not node.get("Type", "").lower().endswith("/package"):
             continue
@@ -145,122 +51,13 @@ def _workbook_targets(
         yield node.get("Target", "")
 
 
-class _Package:
-    """Reads the parts of one archive by their case-insensitive names."""
+class _Package(parts.Parts, part_types.PartTypes):
+    """Checks one package."""
 
     def __init__(self, archive: zipfile.ZipFile) -> None:
-        """Checks the archive's list of entries before reading any of them.
-
-        Raises:
-            errors.RefusedError: The entries cannot be accepted.
-        """
-        self._archive = archive
+        """Lists the entries, and starts with no workbook checked."""
+        super().__init__(archive)
         self._workbooks: set[str] = set()
-        entries = archive.infolist()
-        if (
-            len(entries) > MAX_ENTRIES
-            or sum(entry.file_size for entry in entries) > MAX_EXPANDED_BYTES
-        ):
-            raise errors.RefusedError(*refusals.TOO_LARGE)
-        self._entries = {entry.filename.lower(): entry for entry in entries}
-        if len(self._entries) != len(entries):
-            raise errors.RefusedError(*refusals.DAMAGED)
-        if any(entry.flag_bits & 1 for entry in entries):
-            raise errors.RefusedError(*refusals.NOT_WORD)
-        methods = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
-        if any(entry.compress_type not in methods for entry in entries):
-            raise errors.RefusedError(*refusals.DAMAGED)
-
-    def _chunks(self, name: str) -> Iterator[bytes]:
-        """Yields an entry's content, verifying its size and checksum.
-
-        Reading in chunks bounds what one call expands, whatever size the
-        entry declares.
-
-        Raises:
-            errors.RefusedError: The entry is not the size it declares.
-        """
-        entry = self._entries[name]
-        size = 0
-        with self._archive.open(entry) as source:
-            while chunk := source.read(_CHUNK_BYTES):
-                size += len(chunk)
-                yield chunk
-        if size != entry.file_size:
-            raise errors.RefusedError(*refusals.DAMAGED)
-
-    def _read(self, name: str) -> bytes:
-        """Reads a whole entry.
-
-        Returns:
-            The entry's content.
-
-        Raises:
-            errors.RefusedError: The entry is missing or damaged.
-        """
-        if name not in self._entries:
-            raise errors.RefusedError(*refusals.DAMAGED)
-        return b"".join(self._chunks(name))
-
-    def verify(self) -> None:
-        """Reads every entry once, to find damage."""
-        for name in self._entries:
-            for _ in self._chunks(name):
-                pass
-
-    def _xml(self, name: str) -> etree._Element:
-        return _parse(self._read(name))
-
-    def _content_types(self) -> dict[str, str]:
-        """Reads the content type list.
-
-        Returns:
-            The lower-case declared type of each part.
-
-        Raises:
-            errors.RefusedError: The list is missing or cannot be accepted.
-        """
-        if "[content_types].xml" not in self._entries:
-            raise errors.RefusedError(*refusals.NOT_WORD)
-        if self._entries["[content_types].xml"].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*refusals.TOO_LARGE)
-        root = self._xml("[content_types].xml")
-        defaults = {
-            node.get("Extension", "").lower(): node.get(
-                "ContentType", ""
-            ).lower()
-            for node in root.iter(f"{_TYPES}Default")
-        }
-        overrides = {
-            node.get("PartName", "").lstrip("/").lower(): node.get(
-                "ContentType", ""
-            ).lower()
-            for node in root.iter(f"{_TYPES}Override")
-        }
-        # Many entries can share one long type, so none of them copies it.
-        return {
-            name: overrides.get(name, defaults.get(name.rpartition(".")[2], ""))
-            for name in self._entries
-        }
-
-    def _targets(self, source: str) -> list[tuple[str, str]]:
-        """Reads the relationships of a part.
-
-        Returns:
-            The type and target of each relationship.
-
-        Raises:
-            errors.RefusedError: The relationships cannot be accepted.
-        """
-        name = _rels_name(source)
-        if name not in self._entries:
-            return []
-        if self._entries[name].file_size > MAX_XML_BYTES:
-            raise errors.RefusedError(*refusals.TOO_LARGE)
-        return [
-            (node.get("Type", ""), node.get("Target", ""))
-            for node in self._xml(name).iter(f"{_RELS}Relationship")
-        ]
 
     def _check_xml_size(
         self, types: Mapping[str, str], field_parts: Collection[str]
@@ -273,25 +70,10 @@ class _Package:
         total = sum(
             entry.file_size
             for name, entry in self._entries.items()
-            if name in field_parts or _is_xml(name, types[name])
+            if name in field_parts or parts._is_xml(name, types[name])
         )
-        if total > MAX_XML_BYTES:
+        if total > xml_reading.MAX_XML_BYTES:
             raise errors.RefusedError(*refusals.TOO_LARGE)
-
-    def _check_types(self, types: Mapping[str, str]) -> None:
-        """Refuses macros and embedded objects by part name and type.
-
-        Raises:
-            errors.RefusedError: The package declares either one.
-        """
-        # Each distinct type is searched once, however many parts share it.
-        kinds = set(types.values())
-        if any(
-            name.endswith(("vbaproject.bin", "vbadata.xml")) for name in types
-        ) or any("macroenabled" in kind or "vba" in kind for kind in kinds):
-            raise errors.RefusedError(*refusals.MACROS)
-        if any("oleobject" in kind or "activex" in kind for kind in kinds):
-            raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
 
     def _check_workbook(self, name: str) -> None:
         """Accepts only an ordinary workbook as an embedded package.
@@ -310,27 +92,9 @@ class _Package:
         self._workbooks.add(name)
         try:
             with zipfile.ZipFile(io.BytesIO(self._read(name))) as archive:
-                _Package(archive).check_as_workbook()
+                workbooks.Workbook(archive).check_as_workbook()
         except (zipfile.BadZipFile, ValueError) as error:
             raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK) from error
-
-    def check_as_workbook(self) -> None:
-        """Checks the package as a chart's workbook.
-
-        Raises:
-            errors.RefusedError: It is too large, or holds macros, outside
-                links, data connections or embedded objects.
-        """
-        size = sum(entry.file_size for entry in self._archive.infolist())
-        if size > MAX_WORKBOOK_BYTES:
-            raise errors.RefusedError(*refusals.TOO_LARGE)
-        workbooks.check_names(self._entries)
-        if "[content_types].xml" in self._entries:
-            self._check_types(self._content_types())
-        for name in self._entries:
-            if name.endswith(".rels"):
-                for node in self._xml(name).iter(f"{_RELS}Relationship"):
-                    workbooks.check_relationship(node)
 
     def _check_part(
         self, name: str, root: etree._Element, types: Mapping[str, str]
@@ -346,7 +110,7 @@ class _Package:
                 posixpath.dirname(folder), base.removesuffix(".rels")
             )
             targets = _workbook_targets(root, types.get(source))
-            for workbook in _part_names(source, targets):
+            for workbook in parts._part_names(source, targets):
                 self._check_workbook(workbook)
         else:
             xml_parts.check(name, root)
@@ -368,36 +132,12 @@ class _Package:
         self._check_xml_size(types, wanted)
         kept: dict[str, etree._Element] = {}
         for name in self._entries:
-            if name in wanted or _is_xml(name, types[name]):
+            if name in wanted or parts._is_xml(name, types[name]):
                 root = self._xml(name)
                 self._check_part(name, root, types)
                 if name in wanted:
                     kept[name] = root
         return [kept[name] for name in field_parts]
-
-    def _field_part_names(self, main: str) -> list[str]:
-        """Lists the parts that can hold fields.
-
-        Args:
-            main: The main part's name.
-
-        Returns:
-            The main part, then each part it links to, once, in reading order.
-
-        Raises:
-            errors.RefusedError: A linked part is missing.
-        """
-        declared = self._targets(main)
-        linked: dict[str, int] = {}
-        for order, wanted in enumerate(_FIELD_PARTS):
-            targets = (target for kind, target in declared if kind == wanted)
-            for name in _part_names(main, targets):
-                if name not in self._entries:
-                    raise errors.RefusedError(*refusals.DAMAGED)
-                linked.setdefault(name, order)
-        linked.pop(main, None)
-        ordered = sorted(linked, key=lambda n: (linked[n], len(n), n))
-        return [main, *ordered]
 
     def field_parts(self) -> list[etree._Element]:
         """Checks the package.
@@ -413,9 +153,9 @@ class _Package:
         documents = (
             target
             for kind, target in self._targets("")
-            if kind == f"{_OFFICE}officeDocument"
+            if kind == f"{parts._OFFICE}officeDocument"
         )
-        main = next(_part_names("", documents), None)
+        main = next(parts._part_names("", documents), None)
         if main is None:
             raise errors.RefusedError(*refusals.NOT_WORD)
         if main not in self._entries:

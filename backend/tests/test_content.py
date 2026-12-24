@@ -9,6 +9,7 @@ import pytest
 from app import api_models
 from app import errors
 from app.word import packages
+from app.word.rules import workbooks
 
 Code = api_models.ErrorCode
 _WEB = "https://example.invalid/a"
@@ -553,8 +554,8 @@ def test_refuses_a_chart_workbook_declared_as_macro_enabled() -> None:
 def test_limits_the_expanded_size_of_a_chart_workbook() -> None:
     """Checks the limit at its edge."""
     used = len("<workbook/>")
-    assert packages.MAX_WORKBOOK_BYTES == 10 * 1024 * 1024
-    limit = packages.MAX_WORKBOOK_BYTES - used
+    assert workbooks.MAX_WORKBOOK_BYTES == 10 * 1024 * 1024
+    limit = workbooks.MAX_WORKBOOK_BYTES - used
 
     _accepts(_chart({"a.bin": "a" * limit}))
     with pytest.raises(errors.RefusedError) as caught:
