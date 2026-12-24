@@ -562,7 +562,7 @@ def test_accepts_ordinary_field_codes() -> None:
     body = (
         _simple_field(" PAGE ")
         + _complex_field(' HYPERLINK "http://example.com/INCLUDETEXT" ')
-        + _complex_field(" LINKS ")
+        + _complex_field(" SECTIONPAGES ")
         + _complex_field(" MERGEFIELD Link ")
         + _complex_field(" MACROBUTTON NoMacro [Click here] ")
     )
