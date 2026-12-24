@@ -87,7 +87,8 @@ jobs:
       - *install-backend
       - name: Install Lean
         run: |
-          version="$(cut -d v -f 2 proofs/lean-toolchain)"
+          toolchain="$(cat proofs/lean-toolchain)"
+          version="${toolchain##*:v}"
           name="lean-${version}-linux"
           archive="${RUNNER_TEMP}/${name}.tar.zst"
           releases='https://github.com/leanprover/lean4/releases/download'
