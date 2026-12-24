@@ -26,10 +26,12 @@ types, and regenerate them from the specification whenever they need to change.
 - Keep TypeScript strict, including `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes`. Treat unvalidated API data as `unknown` and narrow it
   before use. Use `import type` for imports used only as types.
-- Use shadcn/ui for shared UI components. Keep them in
-  `frontend/src/components/ui/` and use the theme tokens in
-  `frontend/src/styles.css`. When adding or changing a shadcn component, consult
-  the [upstream shadcn agent skill](https://raw.githubusercontent.com/shadcn-ui/ui/main/skills/shadcn/SKILL.md).
+- Use [Fluent UI React v9](https://storybooks.fluentui.dev/react/) for UI
+  components. Import them from `@fluentui/react-components`, and icons from
+  `@fluentui/react-icons`. Style with `makeStyles`, `mergeClasses` and `tokens`,
+  not hard-coded colors or theme CSS variables. Keep one `FluentProvider` at the
+  application root. Do not add another component library or CSS framework, or a
+  Fluent `-preview` or `-compat` package, without an approved plan.
 
 ### Backend
 
