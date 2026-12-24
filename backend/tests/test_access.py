@@ -109,7 +109,7 @@ def test_refuses_another_origin_before_reading_the_body(
             "content-type": DOCX,
             "sec-fetch-site": "cross-site",
         },
-        asgi.chunks(b"x", lambda: True),
+        asgi.chunks(b"x", limit=0),
     )
 
     assert (status, read) == (403, 0)

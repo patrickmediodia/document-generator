@@ -1,7 +1,7 @@
 """Sends one request to an application without reading its body first."""
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 import json
 import pathlib
 
@@ -78,11 +78,22 @@ async def _run(
     return status, payload, read
 
 
-def chunks(chunk: bytes, repeat: Callable[[], bool]) -> Iterator[types.Message]:
-    """Yields body messages for as long as asked.
+def chunks(chunk: bytes, limit: int) -> Iterator[types.Message]:
+    """Yields the messages of a body that does not end when it should.
+
+    The body is bounded, so that an application that reads too far fails the
+    test instead of filling memory.
+
+    Args:
+        chunk: What each message carries.
+        limit: How many messages the application may read.
 
     Yields:
         Each message.
+
+    Raises:
+        AssertionError: The application read more messages than allowed.
     """
-    while repeat():
+    for _ in range(limit):
         yield {"type": "http.request", "body": chunk, "more_body": True}
+    raise AssertionError(f"Read more than {limit} body messages")
