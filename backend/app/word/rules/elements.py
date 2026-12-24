@@ -2,163 +2,89 @@
 
 from app.word import markup
 
-_MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
-_ALTERNATE = f"{markup.COMPATIBILITY}AlternateContent"
-_CHOICE = f"{markup.COMPATIBILITY}Choice"
-_FALLBACK = f"{markup.COMPATIBILITY}Fallback"
 
-_SIMPLE = f"{markup.WORD}fldSimple"
-_CHARACTER = f"{markup.WORD}fldChar"
-_INSTRUCTION = f"{markup.WORD}instrText"
-_DELETED_INSTRUCTION = f"{markup.WORD}delInstrText"
-_FIELD_NAMES = ("fldSimple", "fldChar", "instrText", "delInstrText")
-_FIELD_ELEMENTS = frozenset(markup.WORD + name for name in _FIELD_NAMES)
-_TEXT = frozenset([f"{markup.WORD}t", f"{markup.WORD}delText", f"{_MATH}t"])
-_SPACES = frozenset(markup.WORD + name for name in ("tab", "ptab", "br", "cr"))
+def _all(namespace: str, names: str) -> frozenset[str]:
+    return frozenset(namespace + name for name in names.split())
 
-_TEXT_BOX = f"{markup.WORD}txbxContent"
+
+MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+PARAGRAPH = f"{markup.WORD}p"
+TEXT_BOX = f"{markup.WORD}txbxContent"
+RUNS = frozenset([f"{markup.WORD}r", f"{MATH}r"])
+
+# Word saves some content in several forms, of which a reader sees one.
+ALTERNATIVES = f"{markup.COMPATIBILITY}AlternateContent"
+FALLBACK = f"{markup.COMPATIBILITY}Fallback"
+BRANCHES = frozenset([f"{markup.COMPATIBILITY}Choice", FALLBACK])
+
+# What a field is made of.
+SIMPLE_FIELD = f"{markup.WORD}fldSimple"
+FIELD_MARK = f"{markup.WORD}fldChar"
+CODE = f"{markup.WORD}instrText"
+DELETED_CODE = f"{markup.WORD}delInstrText"
+FIELD = frozenset([SIMPLE_FIELD, FIELD_MARK, CODE, DELETED_CODE])
+# The data a field keeps beside its mark, which is no part of its code.
+STORED_TEXT = f"{markup.WORD}fldData"
+FIELD_DATA = frozenset([STORED_TEXT, f"{markup.WORD}ffData"])
+
+TEXT = _all(markup.WORD, "t delText") | {f"{MATH}t"}
+SPACES = _all(markup.WORD, "tab ptab br cr")
+# Their letters are read, so they need no other judging.
+LETTERED = TEXT | {CODE, DELETED_CODE}
+# Read as they are met, so nothing inside them is walked.
+READ_WHOLE = frozenset([SIMPLE_FIELD, CODE, DELETED_CODE])
+
 # A field begins and ends inside one of these.
-_STORIES = frozenset(
-    [
-        _TEXT_BOX,
-        *(
-            markup.WORD + name
-            for name in (
-                "hdr",
-                "ftr",
-                "footnote",
-                "endnote",
-                "comment",
-                "docPartBody",
-            )
-        ),
-    ]
+STORIES = _all(
+    markup.WORD, "txbxContent hdr ftr footnote endnote comment docPartBody"
 )
 # The elements, besides math, that Word writes around fields.
-_AROUND_FIELDS = _STORIES | frozenset(
-    [
-        _ALTERNATE,
-        _CHOICE,
-        _FALLBACK,
-        _SIMPLE,
-        *(
-            markup.WORD + name
-            for name in (
-                "document",
-                "body",
-                "p",
-                "r",
-                "tbl",
-                "tr",
-                "tc",
-                "sdt",
-                "sdtContent",
-                "hyperlink",
-                "smartTag",
-                "customXml",
-                "ins",
-                "del",
-                "moveFrom",
-                "moveTo",
-                "dir",
-                "bdo",
-                "ruby",
-                "rt",
-                "rubyBase",
-                "footnotes",
-                "endnotes",
-                "comments",
-                "glossaryDocument",
-                "docParts",
-                "docPart",
-            )
-        ),
-    ]
-)
-# The list of what a field's code can hold, in three parts: what is walked into,
-# what is read, and markers that hold nothing a reader sees. Anything else is
-# refused there, as are letters outside what is read. Content controls are not
-# listed, because Word can replace their text with data kept elsewhere.
-_CONTAINERS = frozenset(
-    [
-        _ALTERNATE,
-        _CHOICE,
-        _FALLBACK,
-        _SIMPLE,
-        *(
-            markup.WORD + name
-            for name in (
-                "p",
-                "r",
-                "tbl",
-                "tr",
-                "tc",
-                "hyperlink",
-                "smartTag",
-                "customXml",
-                "ins",
-                "del",
-                "moveFrom",
-                "moveTo",
-                "dir",
-                "bdo",
-            )
-        ),
-        *(_MATH + name for name in ("oMathPara", "oMath", "r")),
-    ]
-)
-_PIECES = _FIELD_ELEMENTS | _TEXT | _SPACES
-# Their letters are read, so they need no other judging.
-_LETTERED = _TEXT | {_INSTRUCTION, _DELETED_INSTRUCTION}
-_MARKERS = frozenset(
-    markup.WORD + name
-    for name in (
-        "tblGrid",
-        "gridCol",
-        "bookmarkStart",
-        "bookmarkEnd",
-        "proofErr",
-        "permStart",
-        "permEnd",
-        "commentRangeStart",
-        "commentRangeEnd",
-        "commentReference",
-        "lastRenderedPageBreak",
-        "moveFromRangeStart",
-        "moveFromRangeEnd",
-        "moveToRangeStart",
-        "moveToRangeEnd",
-        "customXmlInsRangeStart",
-        "customXmlInsRangeEnd",
-        "customXmlDelRangeStart",
-        "customXmlDelRangeEnd",
-        "customXmlMoveFromRangeStart",
-        "customXmlMoveFromRangeEnd",
-        "customXmlMoveToRangeStart",
-        "customXmlMoveToRangeEnd",
+AROUND_FIELDS = (
+    STORIES
+    | BRANCHES
+    | {ALTERNATIVES, SIMPLE_FIELD}
+    | _all(
+        markup.WORD,
+        """
+        document body p r tbl tr tc sdt sdtContent hyperlink smartTag customXml
+        ins del moveFrom moveTo dir bdo ruby rt rubyBase footnotes endnotes
+        comments glossaryDocument docParts docPart
+        """,
     )
 )
-_LISTED = _CONTAINERS | _PIECES | _MARKERS
-_RUNS = frozenset([f"{markup.WORD}r", f"{_MATH}r"])
-# The data a field keeps beside its mark, which is no part of its code.
-_FIELD_DATA = frozenset([f"{markup.WORD}fldData", f"{markup.WORD}ffData"])
-# The settings a code's containers can have. They and the field's data are not
-# walked, and hold nothing a reader sees.
-_SETTINGS = _FIELD_DATA | frozenset(
-    [
-        *(
-            markup.WORD + name
-            for name in (
-                "pPr",
-                "rPr",
-                "tblPr",
-                "tblPrEx",
-                "trPr",
-                "tcPr",
-                "smartTagPr",
-                "customXmlPr",
-            )
-        ),
-        *(_MATH + name for name in ("oMathParaPr", "rPr")),
-    ]
+
+# What a field's code can hold: elements that hold more of it, what is read, and
+# markers that hold nothing a reader sees. Content controls are left out,
+# because Word can replace their text with data kept elsewhere.
+CODE_CONTAINERS = (
+    BRANCHES
+    | {ALTERNATIVES, SIMPLE_FIELD}
+    | _all(
+        markup.WORD,
+        """
+        p r tbl tr tc hyperlink smartTag customXml ins del moveFrom moveTo dir
+        bdo
+        """,
+    )
+    | _all(MATH, "oMathPara oMath r")
+)
+MARKERS = _all(
+    markup.WORD,
+    """
+    tblGrid gridCol bookmarkStart bookmarkEnd proofErr permStart permEnd
+    commentRangeStart commentRangeEnd commentReference lastRenderedPageBreak
+    moveFromRangeStart moveFromRangeEnd moveToRangeStart moveToRangeEnd
+    customXmlInsRangeStart customXmlInsRangeEnd customXmlDelRangeStart
+    customXmlDelRangeEnd customXmlMoveFromRangeStart customXmlMoveFromRangeEnd
+    customXmlMoveToRangeStart customXmlMoveToRangeEnd
+    """,
+)
+ALLOWED_IN_CODE = CODE_CONTAINERS | FIELD | TEXT | SPACES | MARKERS
+# The settings that those can have, which hold nothing a reader sees.
+SETTINGS_IN_CODE = (
+    FIELD_DATA
+    | _all(
+        markup.WORD, "pPr rPr tblPr tblPrEx trPr tcPr smartTagPr customXmlPr"
+    )
+    | _all(MATH, "oMathParaPr rPr")
 )
