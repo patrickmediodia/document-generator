@@ -17,6 +17,9 @@ In words: the model accepts a document exactly when every version of it, read
 alone, is safe. A version is what is left after each tracked change is accepted
 or rejected, so this holds for more versions than any test could try.
 
+A version is safe when every field in it ends, holds a listed code, and links
+only to `http`, `https`, `mailto`, `tel` or a place in the document.
+
 The statement is `accepted_iff_every_version_safe` in
 [`Proof.lean`](../proofs/FieldCodes/Proof.lean). The build fails if the proof is
 unfinished or uses more than Lean's three standard axioms.
@@ -45,6 +48,10 @@ describes Word fairly:
 ## Assumed, and not modeled
 
 - **Word reads fields as the model does.** Word itself was not run.
+- **The model shares the app's design.** `Instruction.lean`, `Address.lean` and
+  `Check.lean` follow the app's `field_codes.py` and `readings.py` closely, with
+  the same states and switch letters. A mistake in that design passes both the
+  proof and the comparison.
 - **Blanks.** The model and the app take any Unicode space, such as a
   non-breaking one, to part two words. Whether Word does is not known.
 - **Each change is decided on its own.** The comparison test decides which
@@ -60,7 +67,7 @@ describes Word fairly:
 
 ## Run the checks
 
-The unit tests need no Lean. They skip the comparison and say so. To change
+The unit tests need no Lean. They skip the comparison and print why. To change
 `proofs/` or compare before pushing, install Lean with
 [elan](https://github.com/leanprover/elan), then run this from the repository
 root:
@@ -80,8 +87,9 @@ The same commit draws the same inputs, so running the test again repeats it.
 
 - **Property tests** print the smallest failing input or list of events. Add an
   input with `@hypothesis.example`, or write the events as an example test.
-- **The comparison** prints the document. Add it to `_KNOWN` in
-  `test_field_model.py`, which also keeps one found with a new seed.
+- **The comparison** prints the document. To try it on every run, add it to
+  `_KNOWN` in `test_field_model.py`. Do this for a failure from a new seed,
+  because later runs do not draw it again.
 
 ## Which check to use
 

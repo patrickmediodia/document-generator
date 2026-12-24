@@ -1,6 +1,5 @@
 name = "proofs"
 defaultTargets = ["FieldCodes", "fieldcodes"]
-builtinLint = true
 
 [leanOptions]
 autoImplicit = false

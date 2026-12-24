@@ -52,7 +52,8 @@ def step (codes : List (List Char)) : State → Mark → State
     | .separate => if field.isHarmless codes then .reading (.result :: outer) else .refused
     | .finish => if field.isHarmless codes then .reading outer else .refused
     | .char letter => if field = .result then .refused else replace (field.read codes letter)
-    | .space => if field = .result then .reading (field :: outer) else replace (field.read codes ' ')
+    | .space =>
+      if field = .result then .reading (field :: outer) else replace (field.read codes ' ')
     | .text => if field = .result then .reading (field :: outer) else .refused
 
 /-- Whether the document can end here: every field has ended. -/
