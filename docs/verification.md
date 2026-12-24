@@ -17,8 +17,11 @@ In words: the model accepts a document exactly when every version of it, read
 alone, is safe. A version is what is left after each tracked change is accepted
 or rejected, so this holds for more versions than any test could try.
 
-A version is safe when every field in it ends, holds a listed code, and links
-only to `http`, `https`, `mailto`, `tel` or a place in the document.
+A version is safe when every field in it:
+
+- ends, and has at most 19 others open around it
+- has a listed code or none, with no ordinary text in the code
+- links only to `http`, `https`, `mailto`, `tel` or a place in the document
 
 The statement is `accepted_iff_every_version_safe` in
 [`Proof.lean`](../proofs/FieldCodes/Proof.lean). The build fails if the proof is
@@ -48,8 +51,8 @@ describes Word fairly:
 ## Assumed, and not modeled
 
 - **Word reads fields as the model does.** Word itself was not run.
-- **The model shares the app's design.** `Instruction.lean`, `Address.lean` and
-  `Check.lean` follow the app's `field_codes.py` and `readings.py` closely, with
+- **The model shares the app's design.** `Instruction.lean`, `Address.lean`,
+  `Reader.lean` and `Check.lean` follow the app's `field_codes.py` and `readings.py` closely, with
   the same states and switch letters. A mistake in that design passes both the
   proof and the comparison.
 - **Blanks.** The model and the app take any Unicode space, such as a
