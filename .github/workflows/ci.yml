@@ -101,6 +101,26 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  container:
+    # Builds the image that people run, and checks it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The update check starts the base revision.
+          fetch-depth: 0
+          persist-credentials: false
+      - *setup-node
+      - *setup-uv
+      - *install-frontend
+      - *install-backend
+      - working-directory: frontend
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: ./scripts/test-container.sh
+        env:
+          DOCGEN_BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+
   dependencies:
     # Compares the packages of a pull request with those of its base.
     if: github.event_name == 'pull_request'

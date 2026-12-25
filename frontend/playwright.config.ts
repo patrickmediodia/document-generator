@@ -3,6 +3,33 @@ import {join} from 'node:path';
 
 import {defineConfig} from '@playwright/test';
 
+/**
+ * An app that already runs, such as a container's, to test instead of starting
+ * one. The tests delete every template in it.
+ */
+const runningApp = process.env.DOCGEN_TEST_URL;
+
+const servers = [
+  {
+    cwd: '../backend',
+    command:
+      'uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18000',
+    // Browser tests never touch the default data directory.
+    env: {
+      DOCGEN_DATA_DIR: join(tmpdir(), 'docgen-browser-tests'),
+      DOCGEN_FRONTEND_DIR: join(import.meta.dirname, 'dist'),
+    },
+    port: 18000,
+    timeout: 30_000,
+  },
+  {
+    command: 'npm run dev -- --host 127.0.0.1 --port 15173',
+    env: {DOCGEN_BROWSER_TEST: '1'},
+    port: 15173,
+    timeout: 30_000,
+  },
+];
+
 export default defineConfig({
   testDir: './tests/e2e',
   workers: 1,
@@ -13,7 +40,7 @@ export default defineConfig({
   // Playwright would otherwise let every pixel be slightly off in color.
   expect: {toHaveScreenshot: {threshold: 0}},
   use: {
-    baseURL: 'http://127.0.0.1:18000',
+    baseURL: runningApp ?? 'http://127.0.0.1:18000',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     video: 'retain-on-failure',
@@ -40,24 +67,5 @@ export default defineConfig({
       use: {browserName: 'webkit'},
     },
   ],
-  webServer: [
-    {
-      cwd: '../backend',
-      command:
-        'uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18000',
-      // Browser tests never touch the default data directory.
-      env: {
-        DOCGEN_DATA_DIR: join(tmpdir(), 'docgen-browser-tests'),
-        DOCGEN_FRONTEND_DIR: join(import.meta.dirname, 'dist'),
-      },
-      port: 18000,
-      timeout: 30_000,
-    },
-    {
-      command: 'npm run dev -- --host 127.0.0.1 --port 15173',
-      env: {DOCGEN_BROWSER_TEST: '1'},
-      port: 15173,
-      timeout: 30_000,
-    },
-  ],
+  webServer: runningApp === undefined ? servers : [],
 });
