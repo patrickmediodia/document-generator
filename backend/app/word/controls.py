@@ -248,8 +248,8 @@ class Control:
             The box, or None if it stays no field: it has a kind of its own,
             only wraps, holds other controls or more than a value can replace.
         """
-        holds_controls = next(self.content.iter(f"{markup.WORD}sdt"), None)
-        if not self.is_rich or self.is_wrapper or holds_controls is not None:
+        holds_controls = _holds_controls(self.content)
+        if not self.is_rich or self.is_wrapper or holds_controls:
             return None
         found = self.place()
         if not isinstance(found, places.Place):
