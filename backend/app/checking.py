@@ -15,6 +15,7 @@ from app.word import fill
 from app.word import isolated
 from app.word import results
 from app.word import sample
+from app.word import system_calls
 from app.word.filling import order
 
 CHECK_COMMAND = (sys.executable, "-B", "-m", "app.word.check")
@@ -70,7 +71,10 @@ def _require_success(status: int, refusals: _Refusals) -> None:
         errors.RefusedError: It could not set its limits or did not end well.
     """
     if status == isolated.SETUP_FAILED_EXIT:
-        _LOGGER.warning("A document process could not set its limits.")
+        _LOGGER.warning(
+            "A document process could not set its limits or its filter of "
+            "system calls. The rules of a container can forbid both."
+        )
         raise errors.RefusedError(*refusals.unstarted)
     if status != 0:
         _LOGGER.warning("A document process ended with status %d.", status)
@@ -226,8 +230,12 @@ class DocumentPrograms:
         """Checks and fills the built-in sample, to find a broken program.
 
         Raises:
-            RuntimeError: The sample cannot be checked or filled.
+            RuntimeError: The sample cannot be checked or filled, or this
+                processor cannot run the programs' filter.
         """
+        reason = system_calls.unsupported_reason()
+        if reason is not None:
+            raise RuntimeError(reason)
         try:
             await self.check(sample.build())
             await self._run(
