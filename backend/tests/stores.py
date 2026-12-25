@@ -15,7 +15,7 @@ from fastapi import testclient
 import httpx2
 
 from app import api_models
-from app import storage
+from app.database import sqlite
 
 LETTER = documents.docx(documents.paragraph("{{a}}"))
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -76,32 +76,44 @@ def unmatched(directory: pathlib.Path) -> list[tuple[object, ...]]:
     )
 
 
+def template(
+    content: bytes,
+    name: str = "Template",
+    uploaded_at: datetime.datetime | None = None,
+) -> api_models.Template:
+    """Describes a file as a template without fields or notices.
+
+    Returns:
+        The template, with a new ID, uploaded now unless a time is given.
+    """
+    return api_models.Template(
+        id=uuid.uuid4(),
+        name=name,
+        uploaded_at=uploaded_at or datetime.datetime.now(datetime.UTC),
+        sha256=hashlib.sha256(content).hexdigest(),
+        fields=[],
+        notices=[],
+    )
+
+
 def add_large_templates(directory: pathlib.Path) -> None:
     """Creates a library with five templates whose files are 5 MB each."""
-    store = storage.TemplateStore(directory)
+    store = sqlite.Database(directory)
     store.prepare()
     for number in range(5):
         content = bytes([number]) * 5 * 1024 * 1024
-        template = api_models.Template(
-            id=uuid.uuid4(),
-            name="Large",
-            uploaded_at=datetime.datetime.now(datetime.UTC),
-            sha256=hashlib.sha256(content).hexdigest(),
-            fields=[],
-            notices=[],
-        )
-        store.add(template, content)
+        store.add(template(content, "Large"), content)
 
 
 # Its own process, because the app's tests make theirs unreadable.
 _COUNT_READS = """
 import pathlib, sys
-from app import storage
+from app.database import sqlite
 
 def bytes_read():
     return int(pathlib.Path("/proc/self/io").read_text().split()[1])
 
-store = storage.TemplateStore(pathlib.Path(sys.argv[1]))
+store = sqlite.Database(pathlib.Path(sys.argv[1]))
 before = bytes_read()
 getattr(store, sys.argv[2])()
 print(bytes_read() - before)

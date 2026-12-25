@@ -1,4 +1,4 @@
-"""Stores templates in one SQLite file."""
+"""Keeps templates and their files in one SQLite database."""
 
 from collections.abc import Iterator
 import contextlib
@@ -8,7 +8,8 @@ import sqlite3
 import uuid
 
 from app import api_models
-from app import storage_format
+from app import errors
+from app.database import sqlite_format
 
 FILE_NAME = "templates.sqlite3"
 LOCK_TIMEOUT_SECONDS = 5.0
@@ -21,12 +22,8 @@ _TEMPLATE = (
 )
 
 
-class StorageError(Exception):
-    """The store cannot be read or written."""
-
-
 def _why_not_started(
-    directory: pathlib.Path, version: int, error: OSError | StorageError
+    directory: pathlib.Path, version: int, error: OSError | errors.StorageError
 ) -> str:
     """Says why the library cannot be opened, and what to do about it.
 
@@ -46,7 +43,7 @@ def _why_not_started(
             " Nothing was changed. Stop that copy, or wait until it has"
             " started, then start this one again."
         )
-    if 0 < version < storage_format.SCHEMA_VERSION:
+    if 0 < version < sqlite_format.SCHEMA_VERSION:
         return (
             f"The library in {directory} could not be upgraded: {error}."
             " Nothing was changed. If the disk is full, make room. Check that"
@@ -58,7 +55,7 @@ def _why_not_started(
     )
 
 
-class TemplateStore:
+class Database:
     """Reads and writes templates, one connection and transaction at a time."""
 
     def __init__(self, directory: pathlib.Path) -> None:
@@ -104,7 +101,7 @@ class TemplateStore:
                 yield connection
                 connection.execute("COMMIT")
         except (sqlite3.Error, ValueError) as error:
-            raise StorageError(str(error).partition("\n")[0]) from error
+            raise errors.StorageError(str(error).partition("\n")[0]) from error
 
     def prepare(self) -> None:
         """Creates the data directory and library, or brings it up to date.
@@ -119,12 +116,14 @@ class TemplateStore:
         try:
             directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             with self._transaction("rwc", "IMMEDIATE") as connection:
-                version = storage_format.read_version(connection)
-                if version > storage_format.SCHEMA_VERSION:
-                    raise StorageError("a newer version of the app wrote it")
-                storage_format.bring_up_to_date(connection)
-        except (OSError, StorageError) as error:
-            raise StorageError(
+                version = sqlite_format.read_version(connection)
+                if version > sqlite_format.SCHEMA_VERSION:
+                    raise errors.StorageError(
+                        "a newer version of the app wrote it"
+                    )
+                sqlite_format.bring_up_to_date(connection)
+        except (OSError, errors.StorageError) as error:
+            raise errors.StorageError(
                 _why_not_started(directory, version, error)
             ) from error
 
@@ -161,7 +160,7 @@ class TemplateStore:
                     (template.sha256,),
                 ).fetchone()
                 if row is None:
-                    raise StorageError("a hash has no template")
+                    raise errors.StorageError("a hash has no template")
                 return api_models.Template.model_validate_json(row[0])
             connection.execute(
                 "INSERT INTO templates VALUES (?, ?, ?, ?, ?, ?)",

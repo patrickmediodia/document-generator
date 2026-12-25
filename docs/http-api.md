@@ -41,9 +41,10 @@ guide, with absolute imports.
 | `template_library.py` | Adding, finding and deleting templates |
 | `config.py` | Settings read from the environment |
 | `exception_handlers.py` | Errors turned into the contract's error body |
-| `errors.py` | The refusal that carries an error code |
-| `storage.py` | The SQLite template store |
-| `storage_format.py` | The store's tables, and upgrading an older library |
+| `errors.py` | The errors that one part raises for another |
+| `database/` | Keeping templates in a database. Only this package may import `sqlite3`, which lint enforces |
+| `database/sqlite.py` | The operations on the templates in SQLite |
+| `database/sqlite_format.py` | The SQLite tables, and upgrading an older library |
 | `api_models.py` | Models generated from the specification |
 | `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |
