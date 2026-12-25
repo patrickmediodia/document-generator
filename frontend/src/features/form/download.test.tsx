@@ -325,6 +325,10 @@ test('keeps the answers when a download fails again after a deletion', async () 
   press('Download Word file');
 
   await screen.findByText(/Your answers are still here/u);
+  // Lets every effect of that answer run before the answers are read.
+  await act(async () => {
+    await Promise.resolve();
+  });
   expect(textbox('Client').value).toBe('Ada');
   expect(textbox('Total').value).toBe('12');
 });
