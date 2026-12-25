@@ -60,6 +60,8 @@ def _start(command: tuple[str, ...]) -> int:
         command,
         environment,
         file_actions=silenced,
+        # A session of its own, so that it cannot reach the service's.
+        setsid=True,
         setsigmask=(),
         setsigdef=(signal.SIGPIPE,),
     )
@@ -75,6 +77,10 @@ def run(document: bytes, connection: socket.socket) -> int | None:
     """
     try:
         process = _start(_prepare(document))
+        # Never ahead of the service, whatever is done to its priority: an
+        # idle process has no right to stop being one. Python cannot spawn
+        # a program as idle, so it is made idle before it reads the document.
+        os.sched_setscheduler(process, os.SCHED_IDLE, os.sched_param(0))
         handle = os.pidfd_open(process)
     except OSError:
         return None

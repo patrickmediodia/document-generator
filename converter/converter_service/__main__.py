@@ -12,12 +12,14 @@ from converter_service import conversion
 from converter_service import ending
 from converter_service import leftovers
 from converter_service import messages
+from converter_service import own_settings
 from converter_service import privacy
 from converter_service import result
 from converter_service import stop_signal
 
 SOCKET = "/run/converter/converter.sock"
 RETRY_SECONDS = 0.5
+_CONNECTION_ENDED = (OSError, messages.BrokenError)
 # Sentences are fixed: nothing of a document may reach the logs.
 _log = logging.getLogger("converter")
 
@@ -31,15 +33,36 @@ def _empty() -> None:
         sys.exit(1)
 
 
-def _clean() -> None:
-    ending.end_all_others()
+def _end_others(noted: tuple[object, ...]) -> dict[int, int]:
+    """Ends all others, and ends the service too if one of them changed it.
+
+    Nothing is repaired: the restart gives a process with fresh settings.
+
+    Returns:
+        The wait status of every process collected.
+    """
+    statuses = ending.end_all_others()
+    try:
+        changed = own_settings.read() != noted
+    except OSError:
+        changed = True
+    if changed:
+        _log.error("The converter's own process was changed. Stopping.")
+        sys.exit(1)
+    return statuses
+
+
+def _clean(noted: tuple[object, ...]) -> None:
+    _end_others(noted)
     _empty()
 
 
-def _handle(connection: socket.socket, document: bytes) -> None:
+def _handle(
+    connection: socket.socket, document: bytes, noted: tuple[object, ...]
+) -> None:
     """Converts one document and answers, always in this order."""
     process = conversion.run(document, connection)
-    statuses = ending.end_all_others()
+    statuses = _end_others(noted)
     pdf = None
     if process is not None and statuses.get(process) == 0:
         pdf = result.read(conversion.RESULT)
@@ -67,10 +90,10 @@ def _connect() -> socket.socket:
             return connection
 
 
-def _serve(connection: socket.socket) -> None:
+def _serve(connection: socket.socket, noted: tuple[object, ...]) -> None:
     while True:
         messages.send_ready(connection)
-        _handle(connection, messages.read_document(connection))
+        _handle(connection, messages.read_document(connection), noted)
 
 
 def _log_only_a_sentence(*_: object) -> None:
@@ -84,12 +107,14 @@ def main() -> None:
     sys.excepthook = _log_only_a_sentence
     privacy.forbid_reading()
     stop_signal.handle()
+    # After the last thread has started, and before any document.
+    noted = own_settings.read()
     while True:
-        _clean()
+        _clean(noted)
         with _connect() as connection:
             try:
-                _serve(connection)
-            except OSError, messages.BrokenError:
+                _serve(connection, noted)
+            except _CONNECTION_ENDED:
                 _log.warning("The connection ended. Connecting again.")
         time.sleep(RETRY_SECONDS)
 

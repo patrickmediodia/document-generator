@@ -12,7 +12,9 @@ import pathlib
 import sys
 import time
 
+import clutter
 import harm
+import meddling
 
 
 def _request(document: bytes) -> dict[str, object]:
@@ -49,6 +51,10 @@ def _report(result: pathlib.Path, seen: dict[str, object]) -> None:
     _write(result, json.dumps(seen))
 
 
+def _text(request: dict[str, object], name: str) -> str:
+    return str(request[name])
+
+
 # What a document can ask for that only tells what was seen.
 _SEEN: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
     "outside_group": lambda _: harm.leave_the_group(),
@@ -61,6 +67,24 @@ _SEEN: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
     "shared_memory": lambda request: harm.keep_shared_memory(
         str(request["kind"])
     ),
+    "meddle": lambda request: meddling.change(_text(request, "kind")),
+    "meddle_refused": lambda _: meddling.try_what_is_refused(),
+    "starve": lambda request: meddling.starve(
+        int(_number(request, "spinners")), _number(request, "seconds")
+    ),
+    "lower_session": lambda _: meddling.lower_the_session(),
+    "deep": lambda request: clutter.deep(
+        _text(request, "place"), int(_number(request, "depth"))
+    ),
+    "awkward": lambda request: clutter.awkward(
+        _text(request, "place"), int(_number(request, "files"))
+    ),
+    "fill": lambda request: clutter.fill(
+        _text(request, "place"),
+        int(_number(request, "files")),
+        _number(request, "seconds"),
+    ),
+    "list_places": lambda _: clutter.list_places(),
 }
 
 

@@ -193,6 +193,10 @@ class Converter:
         """
         return output("exec", self.name, *command)
 
+    def slow_down(self) -> None:
+        """Leaves the converter a twentieth of one processor."""
+        output("update", "--cpus=0.05", self.name)
+
     def stop(self) -> float:
         """Asks the converter to stop.
 

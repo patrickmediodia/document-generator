@@ -3,6 +3,8 @@
 !converter_service/*.py
 !fonts.conf
 !tests/app_side.py
+!tests/clutter.py
 !tests/harm.py
+!tests/meddling.py
 !tests/pdf_reading.py
 !tests/stand_in.py
