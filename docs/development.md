@@ -53,10 +53,11 @@ and test-scope checks use the Git-tracked file list.
 Two more checks run only on GitHub, for every pull request:
 
 - **`dependencies`** fails when a pull request adds a package with a known
-  vulnerability rated high or critical, development tools included. Choose a
-  fixed version. If there is none, ask the maintainer before allowing it.
-- **`codeql`** scans the code for security mistakes. It also runs after each merge
-  and once a week. Fix a finding, or dismiss a false alarm on GitHub with a
+  vulnerability rated high or critical, development tools included. The run's
+  summary page lists them all, and its log only the first. Choose a fixed
+  version. If there is none, ask the maintainer before allowing it.
+- **`codeql`** scans the code for security mistakes. It also runs after each merge,
+  and weekly on `main`. Fix a finding, or dismiss a false alarm on GitHub with a
   written reason.
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
