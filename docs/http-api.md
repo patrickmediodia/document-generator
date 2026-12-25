@@ -18,7 +18,8 @@ Add or update public-interface tests for the approved contract, applying TDD
 for new behavior. Compare FastAPI's independently generated OpenAPI document
 with the specification, check registered operations, and exercise actual
 HTTP responses and consumer behavior, including relevant failure cases. Run
-both the static generation check and the required test suites before handoff.
+the static generation check and the affected tests before handoff. CI runs every
+suite.
 
 ## Backend layout
 
