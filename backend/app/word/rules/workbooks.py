@@ -87,7 +87,7 @@ def _check_contents(workbook: archive.Archive) -> None:
     for name in workbook.names:
         if name.endswith(".rels"):
             root = xml_reading.parse(workbook.read(name))
-            for node in parts.relationships(root):
+            for node in parts.relationship_elements(root):
                 _check_relationship(node)
 
 

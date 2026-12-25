@@ -41,7 +41,7 @@ def _workbook_targets(
     Raises:
         errors.RefusedError: A relationship is not allowed.
     """
-    for node in parts.relationships(root):
+    for node in parts.relationship_elements(root):
         relationships.check(node)
         if not node.get("Type", "").lower().endswith("/package"):
             continue
