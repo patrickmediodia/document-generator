@@ -8,6 +8,8 @@ own list of field codes, without the ones that fetch, run, embed or print
 outside content. ADDIN holds data for citation tools.
 """
 
+from collections.abc import Callable
+import enum
 from typing import NamedTuple
 
 from app import errors
@@ -39,23 +41,44 @@ _LINK_SPACES = frozenset(" \t\n\r")
 _NESTED = "\x00"
 
 
+class Mode(enum.StrEnum):
+    """What the next character of an instruction can continue."""
+
+    # The code itself, such as HYPERLINK.
+    NAME = enum.auto()
+    # Between two words.
+    GAP = enum.auto()
+    # A switch, after its backslash and after its letter.
+    BACKSLASH = enum.auto()
+    SWITCH = enum.auto()
+    BEFORE_SWITCH_VALUE = enum.auto()
+    # An argument without quotes, and after a backslash in it.
+    WORD = enum.auto()
+    WORD_ESCAPE = enum.auto()
+    # An argument in quotes, and after a backslash in it.
+    QUOTED = enum.auto()
+    QUOTED_ESCAPE = enum.auto()
+    # Nothing more in the instruction can matter.
+    LISTED = enum.auto()
+    # Past the separator.
+    RESULT = enum.auto()
+
+
+_IN_QUOTES = (Mode.QUOTED, Mode.QUOTED_ESCAPE)
+
+
 class Field(NamedTuple):
-    """What has been read of one open field.
+    """What has been read of one open field."""
 
-    Its mode is "name" while the code is read, then "listed" when nothing more
-    can matter, or "result" past the separator. The arguments of HYPERLINK, and
-    the switches of a field without a code, have the modes of `_argument`.
-    """
-
-    mode: str = "name"
-    # The name so far, or how far the address has been judged.
+    mode: Mode = Mode.NAME
+    # The name so far, the letter of a switch, or how far an address is judged.
     seen: str = ""
     # Whether arguments are addresses. Without a code, none are allowed.
     links: bool = False
 
 
-LISTED = Field("listed")
-RESULT = Field("result")
+LISTED = Field(Mode.LISTED)
+RESULT = Field(Mode.RESULT)
 # An address that is allowed, whatever follows.
 _SAFE = ":"
 
@@ -85,63 +108,152 @@ def _judge(field: Field, seen: str, char: str) -> str:
     return longer
 
 
+def _extend(field: Field, mode: Mode, char: str) -> Field:
+    """Adds a character to an argument, and judges it as part of an address.
+
+    Returns:
+        The field after it.
+    """
+    return field._replace(mode=mode, seen=_judge(field, field.seen, char))
+
+
+def _require_judged(address: str) -> None:
+    """Refuses an argument that ended before its scheme did.
+
+    Raises:
+        errors.RefusedError: It is neither empty nor allowed.
+    """
+    if address not in ("", _SAFE):
+        raise errors.RefusedError(*refusals.LINK)
+
+
 def _finish(field: Field) -> None:
     """Judges a field whose instruction is over.
 
     Raises:
         errors.RefusedError: The name or the last argument is not allowed.
     """
-    if field.mode == "name":
+    if field.mode is Mode.NAME:
         refusals.require_field(not field.seen or field.seen in _LISTED_CODES)
-    elif field.mode in ("\\", "escape", "quoted escape"):
+    elif field.mode in (Mode.BACKSLASH, Mode.WORD_ESCAPE, Mode.QUOTED_ESCAPE):
         # A backslash at the very end stands for itself.
         _judge(field, field.seen, "\\")
-    elif field.mode in ("word", "quoted") and field.seen not in ("", _SAFE):
-        raise errors.RefusedError(*refusals.LINK)
+    elif field.mode in (Mode.WORD, Mode.QUOTED):
+        _require_judged(field.seen)
 
 
-def _name(field: Field, char: str) -> Field:
+def _in_name(field: Field, char: str) -> Field:
     if not field.seen:
         if char.isspace():
             return field
         if char == "=":
             return LISTED
         if char == "\\":
-            return Field("\\")
+            return Field(Mode.BACKSLASH)
     elif char.isspace() or char in '\\"':
-        refusals.require_field(field.seen in _LISTED_CODES)
-        if field.seen != "HYPERLINK":
-            return LISTED
-        return _argument(Field("gap", links=True), char)
+        return _after_name(field.seen, char)
     longer = field.seen + char.upper()
     refusals.require_field(char.isascii() and longer in _CODE_STARTS)
     return Field(seen=longer)
 
 
-def _word(field: Field, seen: str, char: str) -> Field:
-    return field._replace(mode="word", seen=_judge(field, seen, char))
+def _after_name(name: str, char: str) -> Field:
+    refusals.require_field(name in _LISTED_CODES)
+    if name != "HYPERLINK":
+        return LISTED
+    # The character that ends the name is also the first of the arguments.
+    return _next(Field(Mode.GAP, links=True), char)
 
 
-def _between(field: Field, char: str) -> Field:
-    """Reads a character that no argument holds yet.
+def _in_gap(field: Field, char: str) -> Field:
+    if char.isspace():
+        return field
+    if char == '"':
+        return field._replace(mode=Mode.QUOTED)
+    if char == "\\":
+        return field._replace(mode=Mode.BACKSLASH)
+    return _extend(field, Mode.WORD, char)
+
+
+def _after_backslash(field: Field, char: str) -> Field:
+    if (char.isascii() and char.isalpha()) or char in "*#@!":
+        return field._replace(mode=Mode.SWITCH, seen=char)
+    # A backslash that starts no switch stands before a real character.
+    return _continue_word(field, char)
+
+
+def _after_switch(field: Field, char: str) -> Field:
+    takes_value = field.seen.lower() in ("lot*" if field.links else "*@#")
+    if char.isspace() or char == '"':
+        gap = Field(Mode.GAP, links=field.links)
+        if not takes_value:
+            return _in_gap(gap, char)
+        # The value of a switch is not an address, so it needs no judging.
+        value = gap._replace(mode=Mode.BEFORE_SWITCH_VALUE, seen=_SAFE)
+        return _before_switch_value(value, char)
+    if takes_value and not field.links:
+        # The value is attached to the switch.
+        return field._replace(mode=Mode.WORD, seen=_SAFE)
+    # Something is attached to the switch, so both are read as an argument.
+    word = _extend(field._replace(seen=""), Mode.WORD, field.seen)
+    return _extend(word, Mode.WORD, char)
+
+
+def _before_switch_value(field: Field, char: str) -> Field:
+    if char.isspace():
+        return field
+    if char == '"':
+        return field._replace(mode=Mode.QUOTED)
+    return _in_word(field, char)
+
+
+def _in_word(field: Field, char: str) -> Field:
+    if char == "\\":
+        return field._replace(mode=Mode.WORD_ESCAPE)
+    return _continue_word(field, char)
+
+
+def _continue_word(field: Field, char: str) -> Field:
+    """Ends an argument without quotes, or adds a character to it.
 
     Returns:
         The field after it.
     """
-    # The value of a switch is not an address, so it needs no judging.
-    seen = _SAFE if field.mode == "value" else ""
-    if char.isspace():
-        return field
-    if char == '"':
-        return field._replace(mode="quoted", seen=seen)
+    if char.isspace() or char == '"':
+        _finish(field)
+        return _in_gap(Field(Mode.GAP, links=field.links), char)
+    return _extend(field, Mode.WORD, char)
+
+
+def _in_quotes(field: Field, char: str) -> Field:
     if char == "\\":
-        mode = "escape" if field.mode == "value" else "\\"
-        return field._replace(mode=mode, seen=seen)
-    return _word(field, seen, char)
+        return field._replace(mode=Mode.QUOTED_ESCAPE)
+    if char == '"':
+        _finish(field)
+        return Field(Mode.GAP, links=field.links)
+    return _extend(field, Mode.QUOTED, char)
 
 
-def _argument(field: Field, char: str) -> Field:
-    """Reads a character of the arguments.
+def _after_quoted_escape(field: Field, char: str) -> Field:
+    return _extend(field, Mode.QUOTED, char)
+
+
+# How each mode reads the next character.
+_READERS: dict[Mode, Callable[[Field, str], Field]] = {
+    Mode.NAME: _in_name,
+    Mode.GAP: _in_gap,
+    Mode.BACKSLASH: _after_backslash,
+    Mode.SWITCH: _after_switch,
+    Mode.BEFORE_SWITCH_VALUE: _before_switch_value,
+    Mode.WORD: _in_word,
+    Mode.WORD_ESCAPE: _continue_word,
+    Mode.QUOTED: _in_quotes,
+    Mode.QUOTED_ESCAPE: _after_quoted_escape,
+}
+
+
+def _next(field: Field, char: str) -> Field:
+    """Reads one character of an instruction.
 
     A switch is a backslash and one character. A quoted or bare argument is an
     address unless a switch takes it as its value, and a backslash in it stands
@@ -153,47 +265,15 @@ def _argument(field: Field, char: str) -> Field:
     Raises:
         errors.RefusedError: It is not allowed here.
     """
-    mode = field.mode
     # Spaces are rare, so they are asked about first.
     if (
         char.isspace()
         and char not in _LINK_SPACES
         and field.links
-        and mode not in ("quoted", "quoted escape")
+        and field.mode not in _IN_QUOTES
     ):
         raise errors.RefusedError(*refusals.LINK)
-    if mode in ("gap", "value"):
-        return _between(field, char)
-    if mode == "quoted":
-        if char == "\\":
-            return field._replace(mode="quoted escape")
-        if char == '"':
-            _finish(field)
-            return field._replace(mode="gap", seen="")
-        return field._replace(seen=_judge(field, field.seen, char))
-    if mode == "quoted escape":
-        seen = _judge(field, field.seen, char)
-        return field._replace(mode="quoted", seen=seen)
-    # A switch, whose letter is the second character of the mode.
-    is_switch = len(mode) == len("\\x")
-    takes_value = is_switch and mode[1].lower() in (
-        "lot*" if field.links else "*@#"
-    )
-    if char.isspace() or char == '"':
-        if not is_switch:
-            _finish(field)
-        gap = field._replace(mode="value" if takes_value else "gap", seen="")
-        return _between(gap, char)
-    if mode == "\\" and (char.isascii() and char.isalpha() or char in "*#@!"):
-        return field._replace(mode=f"\\{char}")
-    if is_switch:
-        # Something is attached to the switch.
-        if takes_value and not field.links:
-            return field._replace(mode="word", seen=_SAFE)
-        return _word(field, _judge(field, field.seen, mode[1]), char)
-    if mode == "word" and char == "\\":
-        return field._replace(mode="escape")
-    return _word(field, field.seen, char)
+    return _READERS[field.mode](field, char)
 
 
 def read(field: Field, text: str) -> Field:
@@ -212,10 +292,7 @@ def read(field: Field, text: str) -> Field:
     for char in text:
         if field is LISTED:
             break
-        if field.mode == "name":
-            field = _name(field, char)
-        else:
-            field = _argument(field, char)
+        field = _next(field, char)
     return field
 
 
@@ -231,7 +308,7 @@ def nest(field: Field) -> Field:
     """
     if field in (LISTED, RESULT):
         return field
-    refusals.require_field(field.mode != "name")
+    refusals.require_field(field.mode is not Mode.NAME)
     return read(field, _NESTED)
 
 

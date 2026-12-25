@@ -1,8 +1,8 @@
 """Walks a part and reads what its fields are made of, in document order.
 
 A field element anywhere Word does not write one refuses the document, and so
-does anything inside a field's code that is not listed here. What can be read is
-handed to `readings`, with the tracked changes around it.
+does anything inside a field's code that `elements` does not list. What can be
+read is handed to `readings`, with the tracked changes around it.
 """
 
 from collections.abc import Callable
@@ -13,228 +13,28 @@ from lxml import etree
 
 from app.word import markup
 from app.word import refusals
+from app.word.rules import elements
 from app.word.rules import readings
-
-_MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
-_ALTERNATE = f"{markup.COMPATIBILITY}AlternateContent"
-_CHOICE = f"{markup.COMPATIBILITY}Choice"
-_FALLBACK = f"{markup.COMPATIBILITY}Fallback"
-
-_SIMPLE = f"{markup.WORD}fldSimple"
-_CHARACTER = f"{markup.WORD}fldChar"
-_INSTRUCTION = f"{markup.WORD}instrText"
-_DELETED_INSTRUCTION = f"{markup.WORD}delInstrText"
-_FIELD_NAMES = ("fldSimple", "fldChar", "instrText", "delInstrText")
-_FIELD_ELEMENTS = frozenset(markup.WORD + name for name in _FIELD_NAMES)
-_TEXT = frozenset([f"{markup.WORD}t", f"{markup.WORD}delText", f"{_MATH}t"])
-_SPACES = frozenset(markup.WORD + name for name in ("tab", "ptab", "br", "cr"))
-
-_TEXT_BOX = f"{markup.WORD}txbxContent"
-# A field begins and ends inside one of these.
-_STORIES = frozenset(
-    [
-        _TEXT_BOX,
-        *(
-            markup.WORD + name
-            for name in (
-                "hdr",
-                "ftr",
-                "footnote",
-                "endnote",
-                "comment",
-                "docPartBody",
-            )
-        ),
-    ]
-)
-# The elements, besides math, that Word writes around fields.
-_AROUND_FIELDS = _STORIES | frozenset(
-    [
-        _ALTERNATE,
-        _CHOICE,
-        _FALLBACK,
-        _SIMPLE,
-        *(
-            markup.WORD + name
-            for name in (
-                "document",
-                "body",
-                "p",
-                "r",
-                "tbl",
-                "tr",
-                "tc",
-                "sdt",
-                "sdtContent",
-                "hyperlink",
-                "smartTag",
-                "customXml",
-                "ins",
-                "del",
-                "moveFrom",
-                "moveTo",
-                "dir",
-                "bdo",
-                "ruby",
-                "rt",
-                "rubyBase",
-                "footnotes",
-                "endnotes",
-                "comments",
-                "glossaryDocument",
-                "docParts",
-                "docPart",
-            )
-        ),
-    ]
-)
-# The list of what a field's code can hold, in three parts: what is walked into,
-# what is read, and markers that hold nothing a reader sees. Anything else is
-# refused there, as are letters outside what is read. Content controls are not
-# listed, because Word can replace their text with data kept elsewhere.
-_CONTAINERS = frozenset(
-    [
-        _ALTERNATE,
-        _CHOICE,
-        _FALLBACK,
-        _SIMPLE,
-        *(
-            markup.WORD + name
-            for name in (
-                "p",
-                "r",
-                "tbl",
-                "tr",
-                "tc",
-                "hyperlink",
-                "smartTag",
-                "customXml",
-                "ins",
-                "del",
-                "moveFrom",
-                "moveTo",
-                "dir",
-                "bdo",
-            )
-        ),
-        *(_MATH + name for name in ("oMathPara", "oMath", "r")),
-    ]
-)
-_PIECES = _FIELD_ELEMENTS | _TEXT | _SPACES
-# Their letters are read, so they need no other judging.
-_LETTERED = _TEXT | {_INSTRUCTION, _DELETED_INSTRUCTION}
-_MARKERS = frozenset(
-    markup.WORD + name
-    for name in (
-        "tblGrid",
-        "gridCol",
-        "bookmarkStart",
-        "bookmarkEnd",
-        "proofErr",
-        "permStart",
-        "permEnd",
-        "commentRangeStart",
-        "commentRangeEnd",
-        "commentReference",
-        "lastRenderedPageBreak",
-        "moveFromRangeStart",
-        "moveFromRangeEnd",
-        "moveToRangeStart",
-        "moveToRangeEnd",
-        "customXmlInsRangeStart",
-        "customXmlInsRangeEnd",
-        "customXmlDelRangeStart",
-        "customXmlDelRangeEnd",
-        "customXmlMoveFromRangeStart",
-        "customXmlMoveFromRangeEnd",
-        "customXmlMoveToRangeStart",
-        "customXmlMoveToRangeEnd",
-    )
-)
-_LISTED = _CONTAINERS | _PIECES | _MARKERS
-_RUNS = frozenset([f"{markup.WORD}r", f"{_MATH}r"])
-# The data a field keeps beside its mark, which is no part of its code.
-_FIELD_DATA = frozenset([f"{markup.WORD}fldData", f"{markup.WORD}ffData"])
-# The settings a code's containers can have. They and the field's data are not
-# walked, and hold nothing a reader sees.
-_SETTINGS = _FIELD_DATA | frozenset(
-    [
-        *(
-            markup.WORD + name
-            for name in (
-                "pPr",
-                "rPr",
-                "tblPr",
-                "tblPrEx",
-                "trPr",
-                "tcPr",
-                "smartTagPr",
-                "customXmlPr",
-            )
-        ),
-        *(_MATH + name for name in ("oMathParaPr", "rPr")),
-    ]
-)
-_CHANGES = tuple(
-    markup.WORD + name for name in ("ins", "del", "moveFrom", "moveTo")
-)
-_REMOVING = frozenset(
-    markup.WORD + name for name in ("del", "moveFrom", "cellDel")
-)
-# Where a paragraph, table row or cell records its own change.
-_MARKS = {
-    f"{markup.WORD}p": f"{markup.WORD}pPr/{markup.WORD}rPr",
-    f"{markup.WORD}tr": f"{markup.WORD}trPr",
-    f"{markup.WORD}tc": f"{markup.WORD}tcPr",
-}
-_MARK_TAGS = frozenset(
-    [*_CHANGES, f"{markup.WORD}cellIns", f"{markup.WORD}cellDel"]
-)
-
-
-class _Change(NamedTuple):
-    """A tracked change. Neighbours that compare equal are shown as one."""
-
-    tag: str
-    author: object
-    date: str | None
+from app.word.rules import tracked_changes
 
 
 class _Around(NamedTuple):
     """What surrounds an element."""
 
-    changes: tuple[_Change, ...] = ()
+    changes: tuple[tracked_changes.Change, ...] = ()
     # How many of the changes are around the whole story.
     outside: int = 0
     # Word writes field elements here.
     written: bool = True
 
+    def inside(self, changes: tuple[tracked_changes.Change, ...]) -> _Around:
+        return self._replace(changes=self.changes + changes)
 
-def _change(node: etree._Element) -> _Change:
-    # Without an author nothing says that two changes are one.
-    author = node.get(f"{markup.WORD}author") or node
-    return _Change(str(node.tag), author, node.get(f"{markup.WORD}date"))
+    def enter(self, reading: readings.Reading) -> None:
+        reading.enter(self.changes[self.outside :])
 
-
-def _marked(node: etree._Element) -> tuple[_Change, ...]:
-    """Reads the change that a paragraph, row or cell records about itself.
-
-    Returns:
-        The change, or nothing.
-    """
-    path = _MARKS.get(str(node.tag))
-    # A large document can be mostly empty paragraphs.
-    if path is None or len(node) == 0:
-        return ()
-    return tuple(
-        _change(mark)
-        for mark in node.iterfind(f"{path}/*")
-        if mark.tag in _MARK_TAGS
-    )
-
-
-def _enter(around: _Around, reading: readings.Reading) -> None:
-    reading.enter(around.changes[around.outside :])
+    def in_code(self, reading: readings.Reading) -> bool:
+        return reading.in_code(self.changes[self.outside :])
 
 
 def _children(
@@ -257,57 +57,23 @@ def _alternatives(
 
     def branch(child: etree._Element) -> None:
         _element(child, around, reading)
-        _enter(around, reading)
+        around.enter(reading)
 
     ways: list[Callable[[], None]] = []
     for child in node:
-        if child.tag in (_CHOICE, _FALLBACK):
+        if child.tag in elements.BRANCHES:
             ways.append(functools.partial(branch, child))
         else:
             # Only the branches are read, so no field belongs elsewhere.
             _element(child, around._replace(written=False), reading)
-    if node.find(_FALLBACK) is None:
+    if node.find(elements.FALLBACK) is None:
         # A reader that understands no choice sees nothing.
         ways.append(lambda: None)
-    _enter(around, reading)
+    around.enter(reading)
     reading.fork(ways)
 
 
-def _field_element(
-    node: etree._Element, around: _Around, reading: readings.Reading
-) -> None:
-    refusals.require_field(around.written)
-    _enter(around, reading)
-    if node.tag == _SIMPLE:
-        instruction = node.get(f"{markup.WORD}instr")
-        refusals.require_field(instruction is not None)
-        reading.begin()
-        reading.code(str(instruction))
-        reading.separate()
-        reading.end()
-        # Its content is the result.
-        _story(node, around)
-    elif node.tag == _CHARACTER:
-        kind = node.get(f"{markup.WORD}fldCharType")
-        refusals.require_field(kind in ("begin", "separate", "end"))
-        if kind == "begin":
-            reading.begin()
-        elif kind == "separate":
-            reading.separate()
-        else:
-            reading.end()
-    else:
-        refusals.require_field(
-            next(node.iterchildren(etree.Element), None) is None
-        )
-        if node.tag == _DELETED_INSTRUCTION:
-            refusals.require_field(
-                any(change.tag in _REMOVING for change in around.changes)
-            )
-        reading.code(_string(node))
-
-
-def _string(node: etree._Element) -> str:
+def _letters(node: etree._Element) -> str:
     """Reads the letters in an element, leaving comments out.
 
     Returns:
@@ -319,15 +85,132 @@ def _string(node: etree._Element) -> str:
     )
 
 
-def _ordinary(node: etree._Element, reading: readings.Reading) -> None:
-    """Reads what is not a field element but can stand in a code."""
-    if node.tag in _TEXT:
-        value = _string(node)
-        if value.strip():
-            reading.text()
-        elif value:
-            reading.space(value)
-    elif node.tag in _SPACES:
+def _field_element(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    refusals.require_field(around.written)
+    around.enter(reading)
+    if node.tag == elements.SIMPLE_FIELD:
+        _simple_field(node, around, reading)
+    elif node.tag == elements.FIELD_MARK:
+        _field_mark(node, reading)
+    else:
+        _instruction(node, around, reading)
+
+
+def _simple_field(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    instruction = node.get(f"{markup.WORD}instr")
+    refusals.require_field(instruction is not None)
+    reading.begin()
+    reading.code(str(instruction))
+    reading.separate()
+    reading.end()
+    # Its content is the result.
+    _story(node, around)
+
+
+def _field_mark(node: etree._Element, reading: readings.Reading) -> None:
+    kind = node.get(f"{markup.WORD}fldCharType")
+    refusals.require_field(kind in ("begin", "separate", "end"))
+    if kind == "begin":
+        reading.begin()
+    elif kind == "separate":
+        reading.separate()
+    else:
+        reading.end()
+
+
+def _instruction(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    refusals.require_field(next(node.iterchildren(etree.Element), None) is None)
+    if node.tag == elements.DELETED_CODE:
+        refusals.require_field(any(change.removes for change in around.changes))
+    reading.code(_letters(node))
+
+
+def _shown(node: etree._Element, reading: readings.Reading) -> None:
+    """Reads text or a space that stands in a code."""
+    if node.tag in elements.SPACES:
+        reading.space(" ")
+        return
+    letters = _letters(node)
+    if letters.strip():
+        reading.text()
+    elif letters:
+        reading.space(letters)
+
+
+def _is_in_run(node: etree._Element) -> bool:
+    parent = node.getparent()
+    return parent is not None and parent.tag in elements.RUNS
+
+
+def _other(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    """Reads what is no field element and holds no more of a code."""
+    # What can be seen keeps the changes before and after it apart, and so does
+    # anything in a run.
+    if node.tag not in elements.MARKERS or _is_in_run(node):
+        around.enter(reading)
+    # Outside a code, text and spaces change nothing.
+    shown = node.tag in elements.TEXT or node.tag in elements.SPACES
+    if shown and around.in_code(reading):
+        _shown(node, reading)
+
+
+def _require_no_letters(text: str | None) -> None:
+    # Only what XML ignores between elements: any other space is a letter here.
+    refusals.require_field(not (text or "").strip(" \t\r\n"))
+
+
+def _is_written_inside(node: etree._Element, around: _Around) -> bool:
+    """Checks whether Word writes field elements inside an element.
+
+    Returns:
+        True if it does.
+    """
+    tag = str(node.tag)
+    written = tag in elements.AROUND_FIELDS or (
+        tag.startswith(elements.MATH) and not tag.endswith("Pr")
+    )
+    # A text box starts afresh, whatever drawing elements hold it.
+    return written and (around.written or tag == elements.TEXT_BOX)
+
+
+def _inside(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    written = _is_written_inside(node, around)
+    if written != around.written:
+        around = around._replace(written=written)
+    if node.tag == elements.ALTERNATIVES:
+        _alternatives(node, around, reading)
+    elif node.tag in elements.STORIES:
+        _story(node, around)
+    else:
+        _children(node, around, reading)
+
+
+def _walk(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    """Reads what a judged element holds, but not what follows it."""
+    if node.tag in elements.FIELD:
+        _field_element(node, around, reading)
+    elif node.tag not in elements.CODE_CONTAINERS:
+        _other(node, around, reading)
+    # A field element can have just started a code.
+    text = node.text
+    if text and node.tag not in elements.LETTERED and around.in_code(reading):
+        _require_no_letters(text)
+    if node.tag not in elements.READ_WHOLE:
+        _inside(node, around, reading)
+    if node.tag == elements.PARAGRAPH:
+        around.inside(tracked_changes.recorded(node)).enter(reading)
         reading.space(" ")
 
 
@@ -337,19 +220,40 @@ def _is_skipped(tag: str) -> bool:
     Returns:
         True if the element is not walked into.
     """
-    if tag in _FIELD_DATA:
+    if tag in elements.FIELD_DATA:
         return True
-    return tag.startswith((markup.WORD, _MATH)) and tag.endswith("Pr")
+    return tag.startswith((markup.WORD, elements.MATH)) and tag.endswith("Pr")
 
 
-def _is_in_run(node: etree._Element) -> bool:
-    parent = node.getparent()
-    return parent is not None and parent.tag in _RUNS
+def _skipped(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    """Judges an element that is not walked into."""
+    if not around.in_code(reading):
+        return
+    refusals.require_field(node.tag in elements.SETTINGS_IN_CODE)
+    # A field's data is written as letters, and holds no elements.
+    if node.tag != elements.STORED_TEXT or len(node) > 0:
+        _require_no_letters(_letters(node))
 
 
-def _require_no_letters(text: str | None) -> None:
-    # Only what XML ignores between elements: any other space is a letter here.
-    refusals.require_field(not (text or "").strip(" \t\r\n"))
+def _named(
+    node: etree._Element, around: _Around, reading: readings.Reading
+) -> None:
+    """Judges an element with a name, then walks into it if it is read."""
+    tag = str(node.tag)
+    if changes := tracked_changes.around_content(node):
+        around = around.inside(changes)
+    if tag.endswith("Pr") or tag in elements.FIELD_DATA:
+        # Neither is read, so neither can hold a field.
+        refusals.require_field(next(node.iter(*elements.FIELD), None) is None)
+    if _is_skipped(tag):
+        _skipped(node, around, reading)
+    else:
+        refusals.require_field(
+            tag in elements.ALLOWED_IN_CODE or not around.in_code(reading)
+        )
+        _walk(node, around, reading)
 
 
 def _element(
@@ -359,79 +263,12 @@ def _element(
 
     Every element is met here, so what a code can hold is decided here.
     """
-    if not isinstance(node.tag, str):
-        # A comment or instruction to software, of which only the tail counts.
-        if reading.in_code(around.changes[around.outside :]):
-            _require_no_letters(node.tail)
-        return
-    tag = node.tag
-    inside = around
-    if tag in _CHANGES:
-        inside = around._replace(changes=(*around.changes, _change(node)))
-    elif tag != f"{markup.WORD}p" and (marked := _marked(node)):
-        inside = around._replace(changes=around.changes + marked)
-    here = inside.changes[inside.outside :]
-    if tag.endswith("Pr") or tag in _FIELD_DATA:
-        # Neither is read, so neither can hold a field.
-        refusals.require_field(next(node.iter(*_FIELD_ELEMENTS), None) is None)
-    if _is_skipped(tag):
-        if reading.in_code(here):
-            refusals.require_field(tag in _SETTINGS)
-            # A field's data is written as letters, and holds no elements.
-            if tag != f"{markup.WORD}fldData" or len(node) > 0:
-                _require_no_letters(_string(node))
-    else:
-        refusals.require_field(tag in _LISTED or not reading.in_code(here))
-        _walk(node, inside, reading)
+    # A comment or an instruction to software has no name, and is not read.
+    if isinstance(node.tag, str):
+        _named(node, around, reading)
     # What follows the element is outside any change that it is.
-    tail = node.tail
-    if tail and reading.in_code(around.changes[around.outside :]):
-        _require_no_letters(tail)
-
-
-def _walk(
-    node: etree._Element, around: _Around, reading: readings.Reading
-) -> None:
-    """Reads what a judged element holds, but not what follows it."""
-    tag = str(node.tag)
-    if tag in _FIELD_ELEMENTS:
-        _field_element(node, around, reading)
-    elif tag not in _CONTAINERS:
-        # What can be seen keeps the changes before and after it apart, and
-        # so does anything in a run.
-        if tag not in _MARKERS or _is_in_run(node):
-            _enter(around, reading)
-        # Outside a code, text and spaces change nothing.
-        shown = tag in _TEXT or tag in _SPACES
-        if shown and reading.in_code(around.changes[around.outside :]):
-            _ordinary(node, reading)
-    # A field element can have just started a code.
-    text = node.text
-    if (
-        text
-        and tag not in _LETTERED
-        and reading.in_code(around.changes[around.outside :])
-    ):
-        _require_no_letters(text)
-    if tag in (_INSTRUCTION, _DELETED_INSTRUCTION, _SIMPLE):
-        return
-    written = tag in _AROUND_FIELDS or (
-        tag.startswith(_MATH) and not tag.endswith("Pr")
-    )
-    # A text box starts afresh, whatever drawing elements hold it.
-    written = written and (around.written or tag == _TEXT_BOX)
-    inside = around
-    if written != around.written:
-        inside = around._replace(written=written)
-    if tag == _ALTERNATE:
-        _alternatives(node, inside, reading)
-    elif tag in _STORIES:
-        _story(node, inside)
-    else:
-        _children(node, inside, reading)
-    if tag == f"{markup.WORD}p":
-        _enter(around._replace(changes=around.changes + _marked(node)), reading)
-        reading.space(" ")
+    if node.tail and around.in_code(reading):
+        _require_no_letters(node.tail)
 
 
 def check(root: etree._Element) -> None:
@@ -442,10 +279,11 @@ def check(root: etree._Element) -> None:
             way of reading the part has a field that is not allowed.
     """
     found = False
-    for node in root.iter(*(f"{{*}}{name}" for name in _FIELD_NAMES)):
+    names = (etree.QName(tag).localname for tag in elements.FIELD)
+    for node in root.iter(*(f"{{*}}{name}" for name in names)):
         # Word's own namespace is the only one that is read.
-        refusals.require_field(node.tag in _FIELD_ELEMENTS)
+        refusals.require_field(node.tag in elements.FIELD)
         found = True
     if found:
-        written = str(root.tag) in _AROUND_FIELDS
+        written = str(root.tag) in elements.AROUND_FIELDS
         _story(root, _Around(written=written))
