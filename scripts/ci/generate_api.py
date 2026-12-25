@@ -99,6 +99,7 @@ def _generate_models(models: pathlib.Path) -> None:
             "--output-model-type",
             "pydantic_v2.BaseModel",
             "--capitalise-enum-members",
+            "--field-constraints",
             "--target-python-version",
             "3.14",
             "--disable-timestamp",

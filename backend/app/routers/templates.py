@@ -42,6 +42,10 @@ def list_templates(
     status_code=201,
     description="Checks, scans and stores a Word document.",
     responses={
+        200: {
+            "model": api_models.Template,
+            "description": "The file is already stored",
+        },
         413: _error("The file is over 10 MB."),
         415: _error("The content type is not a Word document type."),
         422: _error("The request or document was rejected."),
@@ -62,6 +66,7 @@ def list_templates(
 )
 async def upload_template(
     request: fastapi.Request,
+    response: fastapi.Response,
     filename: Annotated[str, fastapi.Query(min_length=1, max_length=255)],
     queue: dependencies.UploadQueueDep,
     library: dependencies.LibraryDep,
@@ -69,10 +74,14 @@ async def upload_template(
     """Receives the upload, then checks and stores it when its turn comes.
 
     Returns:
-        The new template.
+        The new template, or with status 200 the one that already holds the
+        file.
     """
     async with queue.admit(request) as content:
-        return await library.add(filename, content)
+        uploaded = await library.add(filename, content)
+    if uploaded.was_stored:
+        response.status_code = 200
+    return uploaded.template
 
 
 @router.get("/{template_id}", responses={404: _NOT_FOUND, 422: _INVALID})

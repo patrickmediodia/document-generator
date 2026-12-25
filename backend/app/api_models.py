@@ -65,6 +65,7 @@ class TemplateSummary(BaseModel):
     id: UUID = Field(..., title="Id")
     name: str = Field(..., title="Name")
     uploaded_at: AwareDatetime = Field(..., title="Uploaded At")
+    sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     field_count: int = Field(..., title="Field Count")
 
 
@@ -110,5 +111,6 @@ class Template(BaseModel):
     id: UUID = Field(..., title="Id")
     name: str = Field(..., title="Name")
     uploaded_at: AwareDatetime = Field(..., title="Uploaded At")
+    sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     fields: list[TemplateField] = Field(..., title="Fields")
     notices: list[Notice] = Field(..., title="Notices")

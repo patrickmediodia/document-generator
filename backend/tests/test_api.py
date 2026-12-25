@@ -1,6 +1,7 @@
 """Tests the template operations over HTTP."""
 
 import datetime
+import hashlib
 import pathlib
 import uuid
 import zipfile
@@ -62,6 +63,7 @@ def test_uploads_then_lists_gets_and_deletes(
         "id": identifier,
         "name": "Letter",
         "uploaded_at": template["uploaded_at"],
+        "sha256": hashlib.sha256(LETTER).hexdigest(),
         "fields": [TEXT_FIELD],
         "notices": [],
     }
@@ -72,6 +74,7 @@ def test_uploads_then_lists_gets_and_deletes(
                 "id": identifier,
                 "name": "Letter",
                 "uploaded_at": template["uploaded_at"],
+                "sha256": template["sha256"],
                 "field_count": 1,
             }
         ]
@@ -115,8 +118,9 @@ def test_lists_newest_first_and_allows_repeated_names(
     with testclient.TestClient(
         application, base_url="http://localhost"
     ) as client:
-        for _ in range(3):
-            assert _upload(client).status_code == 201
+        for number in range(3):
+            content = documents.docx(documents.paragraph("{{a}}", str(number)))
+            assert _upload(client, content).status_code == 201
         listed = _object(client.get("/api/templates"))["templates"]
 
     assert isinstance(listed, list)
@@ -126,6 +130,7 @@ def test_lists_newest_first_and_allows_repeated_names(
         "2026-01-01",
     ]
     assert len({item["id"] for item in listed}) == 3
+    assert [item["name"] for item in listed] == ["Letter"] * 3
 
 
 def _assert_error(response: httpx2.Response, status: int, code: str) -> str:
