@@ -70,7 +70,7 @@ export function FingerprintDialog({
     >
       <DialogSurface className={styles.surface}>
         <DialogBody className={styles.body}>
-          <DialogTitle className={styles.title} action={null}>
+          <DialogTitle className={styles.title}>
             {`Fingerprint of "${name}"`}
           </DialogTitle>
           <DialogContent>

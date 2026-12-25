@@ -25,7 +25,11 @@ const useStyles = makeStyles({
     outline: `${tokens.strokeWidthThick} solid ${tokens.colorBrandStroke1}`,
     outlineOffset: tokens.strokeWidthThick,
   },
-  hash: {fontFamily: tokens.fontFamilyMonospace},
+  // Underlined, so that color is not all that shows it can be selected.
+  hash: {
+    fontFamily: tokens.fontFamilyMonospace,
+    textDecorationLine: 'underline',
+  },
   delete: {
     alignSelf: 'start',
     marginBlockStart: tokens.spacingVerticalS,
