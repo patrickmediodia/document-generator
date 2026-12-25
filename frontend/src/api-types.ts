@@ -195,6 +195,7 @@ export interface components {
       | 'no_fields'
       | 'field_conflict'
       | 'storage_unavailable'
+      | 'template_file_damaged'
       | 'check_failed'
       | 'server_busy'
       | 'answers_too_large'
@@ -594,6 +595,15 @@ export interface operations {
       };
       /** @description The request or an answer was rejected. */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The file of the template is missing or damaged. */
+      500: {
         headers: {
           [name: string]: unknown;
         };

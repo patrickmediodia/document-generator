@@ -60,6 +60,7 @@ class ErrorCode(StrEnum):
     NO_FIELDS = "no_fields"
     FIELD_CONFLICT = "field_conflict"
     STORAGE_UNAVAILABLE = "storage_unavailable"
+    TEMPLATE_FILE_DAMAGED = "template_file_damaged"
     CHECK_FAILED = "check_failed"
     SERVER_BUSY = "server_busy"
     ANSWERS_TOO_LARGE = "answers_too_large"

@@ -37,7 +37,17 @@ def test_one_damaged_file_leaves_the_rest_working(
     sha256 = str(damaged["sha256"])
     stores.file_path(data_directory, sha256).write_bytes(b"other bytes")
 
-    assert _fill(client, damaged["id"]) == 503
+    damaged_id = damaged["id"]
+    refused = client.post(
+        f"/api/templates/{damaged_id}/documents", json={"answers": {}}
+    )
+    assert refused.status_code == 500
+    assert refused.json() == {
+        "code": "template_file_damaged",
+        "message": "The file of this template is missing or damaged. Upload"
+        " the same file again to repair it, or ask the person who runs the app"
+        " to restore it.",
+    }
     assert _fill(client, whole["id"]) == 200
     assert client.get("/api/templates").status_code == 200
     identifier = damaged["id"]

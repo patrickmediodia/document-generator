@@ -6,6 +6,7 @@ import pathlib
 import sqlite3
 from unittest import mock
 
+import documents
 from fastapi import testclient
 import pytest
 import stores
@@ -154,6 +155,38 @@ def test_a_damaged_row_is_unavailable(
     identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
 
     assert client.get(f"/api/templates/{identifier}").status_code == 503
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        "UPDATE templates SET fields = 'private words' WHERE rowid = 1",
+        "UPDATE templates SET fields = '5' WHERE rowid = 1",
+        "UPDATE templates SET name = CAST(x'ff' AS TEXT) WHERE rowid = 1",
+        "UPDATE templates SET uploaded_at = 'private words' WHERE rowid = 1",
+        "UPDATE templates SET id = 'no id' WHERE rowid = 1",
+    ],
+)
+def test_the_list_leaves_out_a_row_that_cannot_be_read(
+    client: testclient.TestClient,
+    data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+    spoil: str,
+) -> None:
+    """Checks that the other templates are listed, and the row is named."""
+    assert _upload(client) == 201
+    other = documents.docx(documents.paragraph("{{b}}"))
+    assert stores.upload(client, other, "Other.docx").status_code == 201
+    stores.query(data_directory, spoil)
+
+    response = client.get("/api/templates")
+
+    assert response.status_code == 200
+    payload: object = response.json()
+    assert isinstance(payload, dict)
+    assert [each["name"] for each in payload["templates"]] == ["Other"]
+    assert "row 1 " in caplog.text
+    assert "private words" not in caplog.text
 
 
 def test_refuses_to_start_with_data_from_a_newer_version(
