@@ -6,6 +6,7 @@ The checking program reads it to warm up, and the app checks it at start.
 import io
 import zipfile
 
+from app.word import markup
 from app.word import media_types
 
 
@@ -15,8 +16,9 @@ def build() -> bytes:
     Returns:
         The file.
     """
-    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-    checkbox = "http://schemas.microsoft.com/office/word/2010/wordml"
+    # Without the braces that element names need around them.
+    word = markup.WORD.strip("{}")
+    checkbox = markup.WORD_2010.strip("{}")
     package = "http://schemas.openxmlformats.org/package/2006"
     office = "http://schemas.openxmlformats.org/officeDocument/2006"
     controls = "".join(

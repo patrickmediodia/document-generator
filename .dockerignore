@@ -3,6 +3,7 @@
 **
 
 !backend/app/*.py
+!backend/app/database/*.py
 !backend/app/routers/*.py
 !backend/app/word/*.py
 !backend/app/word/rules/*.py

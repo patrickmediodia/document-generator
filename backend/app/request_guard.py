@@ -13,6 +13,7 @@ from app import local_source
 from app import uploads
 
 MAX_BODY_BYTES = 1024 * 1024
+_TOO_SLOW = "The answers took too long to arrive. Try again."
 _Handler = Callable[[fastapi.Request], Coroutine[None, None, fastapi.Response]]
 
 
@@ -27,7 +28,7 @@ async def _admit(request: fastapi.Request) -> fastapi.Request:
             slow.
     """
     local_source.require_local_source(request)
-    async with uploads.body_limit():
+    async with uploads.body_limit(_TOO_SLOW):
         body = await uploads.read_within(request, MAX_BODY_BYTES)
     if body is None:
         raise errors.RefusedError(

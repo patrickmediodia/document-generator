@@ -1,6 +1,10 @@
-"""Defines the refusal that clients are told about."""
+"""Defines the errors that one part of the app raises for another."""
 
 from app import api_models
+
+
+class StorageError(Exception):
+    """Templates cannot be read or saved."""
 
 
 class RefusedError(Exception):

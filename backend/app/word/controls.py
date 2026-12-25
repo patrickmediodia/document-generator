@@ -64,16 +64,14 @@ def _options(
     return tuple(options)
 
 
-_WORD_2010 = "{http://schemas.microsoft.com/office/word/2010/wordml}"
 _KINDS = {
     f"{markup.WORD}text": places.Kind.TEXT,
     f"{markup.WORD}date": places.Kind.DATE,
     f"{markup.WORD}dropDownList": places.Kind.CHOICE,
     f"{markup.WORD}comboBox": places.Kind.CHOICE,
-    f"{_WORD_2010}checkbox": places.Kind.CHECKBOX,
+    f"{markup.WORD_2010}checkbox": places.Kind.CHECKBOX,
 }
-_WORD_2012 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
-_UNSUPPORTED = (f"{markup.WORD}picture", f"{_WORD_2012}repeatingSection")
+_UNSUPPORTED = (f"{markup.WORD}picture", f"{markup.WORD_2012}repeatingSection")
 # Controls that only wrap other content.
 _WRAPPERS = (
     f"{markup.WORD}docPartObj",
@@ -81,7 +79,7 @@ _WRAPPERS = (
     f"{markup.WORD}citation",
     f"{markup.WORD}bibliography",
     f"{markup.WORD}equation",
-    f"{_WORD_2012}repeatingSectionItem",
+    f"{markup.WORD_2012}repeatingSectionItem",
 )
 # Content that a plain text value cannot replace.
 _OBJECTS = (

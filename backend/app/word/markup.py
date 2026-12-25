@@ -3,6 +3,8 @@
 from lxml import etree
 
 WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+WORD_2010 = "{http://schemas.microsoft.com/office/word/2010/wordml}"
+WORD_2012 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
 COMPATIBILITY = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 OFFICE_VML = "{urn:schemas-microsoft-com:office:office}"
 # Without braces, because relationship types start with it too.

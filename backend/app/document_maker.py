@@ -7,7 +7,7 @@ from fastapi import concurrency
 
 from app import checking
 from app import template_library
-from app import upload_queue
+from app import work_queue
 from app.word.filling import prepare
 
 
@@ -17,18 +17,18 @@ class DocumentMaker:
     def __init__(
         self,
         library: template_library.TemplateLibrary,
-        checker: checking.Checker,
-        queue: upload_queue.UploadQueue,
+        programs: checking.DocumentPrograms,
+        queue: work_queue.WorkQueue,
     ) -> None:
         """Sets what documents are made with.
 
         Args:
             library: Holds the templates.
-            checker: Runs the isolated processes.
+            programs: Check and fill documents.
             queue: Limits how much is done at once.
         """
         self._library = library
-        self._checker = checker
+        self._programs = programs
         self._queue = queue
 
     async def make(
@@ -58,8 +58,8 @@ class DocumentMaker:
             content = await concurrency.run_in_threadpool(
                 self._library.content, identifier
             )
-            scan = await self._checker.find_fields(content)
+            scan = await self._programs.find_fields(content)
             written = await concurrency.run_in_threadpool(
                 prepare.make, scan, answers
             )
-            return await self._checker.fill(content, written)
+            return await self._programs.fill(content, written)
