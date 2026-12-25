@@ -29,7 +29,7 @@ for number in 1 2 3; do
   echo "::warning::Attempt ${number} to download ${what} failed or hung."
   if [ "$(id -u)" -eq 0 ]; then
     # Finishes packages that a stopped installer left half set up.
-    dpkg --configure -a || true
+    attempt dpkg --configure -a || true
   fi
 done
 echo "::error::Could not download ${what}: all 3 attempts failed or hung."

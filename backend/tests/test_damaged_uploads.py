@@ -15,6 +15,9 @@ import pytest
 from app import api_models
 from app.word import check
 from app.word import fill
+from app.word import packages
+from app.word import place_finder
+from app.word import places
 from app.word import results
 from app.word.filling import prepare
 
@@ -37,6 +40,15 @@ def _answer(
             return chooser.choice(_TEXTS)
 
 
+def _has_a_field_in_a_control(content: bytes) -> bool:
+    return any(
+        isinstance(found, places.Place)
+        and not found.slices
+        and not found.second_form
+        for found in place_finder.find(packages.open_package(content))
+    )
+
+
 def _try(content: bytes, chooser: random.Random) -> str:
     """Uploads a file, fills it and uploads the filled copy.
 
@@ -52,9 +64,10 @@ def _try(content: bytes, chooser: random.Random) -> str:
     if not made.startswith(b"PK"):
         return results.Refused.model_validate_json(made).code
     again = check.examine(made)
-    # A template of only markers has no fields once they are written over.
     if isinstance(again, results.Refused):
         assert again.code == api_models.ErrorCode.NO_FIELDS, again
+        # Only markers are written over, so no field may have been a control.
+        assert not _has_a_field_in_a_control(content), again
     return "filled"
 
 

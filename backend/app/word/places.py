@@ -1,4 +1,4 @@
-"""Describes a place that a value fills, or content that none can fill."""
+"""Describes places to fill, what cannot be filled and what becomes a field."""
 
 from collections.abc import Sequence
 import dataclasses
