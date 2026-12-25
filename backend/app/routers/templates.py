@@ -50,8 +50,8 @@ def list_templates(
         415: _error("The content type is not a Word document type."),
         422: _error("The request or document was rejected."),
         503: _error(
-            "The template store is unavailable, or too many files are being "
-            "checked."
+            "The template store is unavailable, too many files are being "
+            "checked, or the library or its disk is full."
         ),
     },
     openapi_extra={

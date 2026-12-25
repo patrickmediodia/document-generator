@@ -229,6 +229,8 @@ export interface components {
       | 'field_conflict'
       | 'storage_unavailable'
       | 'template_file_damaged'
+      | 'library_full'
+      | 'disk_full'
       | 'check_failed'
       | 'server_busy'
       | 'answers_too_large'
@@ -462,7 +464,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description The template store is unavailable, or too many files are being checked. */
+      /** @description The template store is unavailable, too many files are being checked, or the library or its disk is full. */
       503: {
         headers: {
           [name: string]: unknown;
