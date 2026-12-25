@@ -32,6 +32,7 @@ guide, with absolute imports.
 | `routers/` | One module-level `APIRouter` for each group of operations |
 | `dependencies.py` | What operations receive, as `Annotated` aliases |
 | `local_source.py` | Refusing requests from other hosts and websites |
+| `request_guard.py` | Refusing a document request before its body is parsed |
 | `uploads.py` | Reading an upload's body within its limits |
 | `upload_queue.py` | Giving each upload its place and turn |
 | `checking.py` | Running each document check in its own process |

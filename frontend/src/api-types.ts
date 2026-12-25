@@ -72,6 +72,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/templates/{template_id}/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Document
+     * @description Fills a template and returns the Word document. Stores nothing.
+     */
+    post: operations['create_document_api_templates__template_id__documents_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -139,6 +159,13 @@ export interface components {
       /** Date Format */
       date_format: string | null;
     };
+    /** DocumentRequest */
+    DocumentRequest: {
+      /** Answers */
+      answers: {
+        [key: string]: string | boolean;
+      };
+    };
     /** ErrorResponse */
     ErrorResponse: {
       code: components['schemas']['ErrorCode'];
@@ -164,7 +191,9 @@ export interface components {
       | 'field_conflict'
       | 'storage_unavailable'
       | 'check_failed'
-      | 'server_busy';
+      | 'server_busy'
+      | 'answers_too_large'
+      | 'invalid_answers';
     /** Notice */
     Notice: {
       code: components['schemas']['NoticeCode'];
@@ -471,6 +500,77 @@ export interface operations {
         };
       };
       /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_document_api_templates__template_id__documents_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentRequest'];
+      };
+    };
+    responses: {
+      /** @description The finished document. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document': string;
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The answers are too large. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request or an answer was rejected. */
       422: {
         headers: {
           [name: string]: unknown;
