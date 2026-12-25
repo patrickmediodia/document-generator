@@ -124,11 +124,11 @@ class FileFolder:
                     file.flush()
                     os.fsync(file.fileno())
                 part.replace(path)
-            except OSError:
-                # Nobody else removes it if the file it repairs stays in use.
+            finally:
+                # Still there only after a failure. Nobody else removes it if
+                # the file that it repairs stays in use.
                 with contextlib.suppress(OSError):
                     part.unlink(missing_ok=True)
-                raise
 
     def flush_folder(self, sha256: str) -> None:
         """Puts on the disk that a file is there, or that it is gone.

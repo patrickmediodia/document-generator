@@ -55,7 +55,11 @@ def _use(store: template_store.TemplateStore, end: float) -> int:
 
 
 def start(store: template_store.TemplateStore) -> None:
-    """Starts a copy of the app, unless the library is locked too long."""
+    """Starts a copy of the app, unless the library is locked too long.
+
+    Raises:
+        StorageError: The start failed for another reason.
+    """
     try:
         store.prepare()
     except errors.StorageError as error:

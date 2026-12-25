@@ -40,7 +40,8 @@ def test_one_damaged_file_leaves_the_rest_working(
     assert _fill(client, damaged["id"]) == 503
     assert _fill(client, whole["id"]) == 200
     assert client.get("/api/templates").status_code == 200
-    assert client.get(f"/api/templates/{damaged['id']}").status_code == 200
+    identifier = damaged["id"]
+    assert client.get(f"/api/templates/{identifier}").status_code == 200
     assert sha256 in caplog.text
 
 

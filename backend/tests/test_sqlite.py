@@ -48,7 +48,8 @@ def test_overwrites_deleted_details(data_directory: pathlib.Path) -> None:
         assert b"Marker4711" in database.read_bytes()
         assert digest.encode() in database.read_bytes()
 
-        deleted = client.delete(f"/api/templates/{template['id']}")
+        identifier = template["id"]
+        deleted = client.delete(f"/api/templates/{identifier}")
 
     assert deleted.status_code == 204
     assert not stores.file_path(data_directory, digest).exists()

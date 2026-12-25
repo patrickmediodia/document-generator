@@ -136,6 +136,9 @@ class Change:
 
         Returns:
             True if the record was removed now, so that the file may go.
+
+        Raises:
+            IntegrityError: Something but a reference refused the removal.
         """
         try:
             cursor = self._connection.execute(
@@ -298,6 +301,9 @@ class Database:
         Raises:
             StorageError: The database cannot be read or written.
         """
+        # A block that raises must not be saved, and is not: the transaction
+        # commits only after its yield returns, and closing rolls back.
+        # pylint: disable-next=contextmanager-generator-missing-cleanup
         with self._changing, self._transaction("IMMEDIATE") as connection:
             yield Change(connection, sha256)
 
