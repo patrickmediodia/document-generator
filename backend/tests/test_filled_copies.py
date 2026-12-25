@@ -115,3 +115,41 @@ def test_a_prompt_in_a_list_does_not_make_two_lists_differ() -> None:
     again = filled.fill(template, {"name:list": "One"})
 
     assert _ids(again) == ["name:list"]
+
+
+def _mark(kind: str) -> str:
+    return f'<w:r><w:fldChar w:fldCharType="{kind}"/></w:r>'
+
+
+_CODE = "<w:r><w:instrText> PAGE </w:instrText></w:r>"
+_SHOWN = documents.paragraph_run("1")
+
+
+@pytest.mark.parametrize(
+    ("before", "held", "after"),
+    [
+        (_mark("begin") + _CODE + _mark("separate"), _mark("end"), ""),
+        ("", _mark("begin") + _CODE, _mark("separate") + _mark("end")),
+    ],
+    ids=["end", "beginning"],
+)
+def test_a_box_that_holds_part_of_a_field_is_not_filled(
+    before: str, held: str, after: str
+) -> None:
+    """Checks that filling never takes a field apart."""
+    box = documents.control(documents.CHECKBOX, held, tag="tick")
+    template = documents.docx(
+        f"<w:p>{before}{box}{after}</w:p>" + documents.paragraph("{{who}}")
+    )
+
+    assert _ids(template) == ["name:who"]
+    # The only other field is a marker, which is written over.
+    assert _refusal(filled.fill(template, {})) == api_models.ErrorCode.NO_FIELDS
+
+
+def test_a_box_that_holds_a_whole_field_is_filled() -> None:
+    """Checks that only a field that reaches outside a box matters."""
+    field = _mark("begin") + _CODE + _mark("separate") + _SHOWN + _mark("end")
+    box = documents.control(documents.TEXT, field, tag="page")
+
+    assert _ids(documents.docx(f"<w:p>{box}</w:p>")) == ["name:page"]

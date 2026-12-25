@@ -42,6 +42,25 @@ def _is_removed(content: etree._Element) -> bool:
     return removed
 
 
+def _holds_part_of_a_field(content: etree._Element) -> bool:
+    """Checks whether a field reaches from inside some content to outside.
+
+    Returns:
+        True if it does, so that replacing the content would break the field.
+    """
+    opened = 0
+    for node in content.iter(f"{markup.WORD}fldChar"):
+        kind = node.get(f"{markup.WORD}fldCharType")
+        if kind == "begin":
+            opened += 1
+        elif not opened:
+            # An end or a separator of a field that began outside.
+            return True
+        elif kind == "end":
+            opened -= 1
+    return opened > 0
+
+
 def _is_ticked(checkbox: etree._Element) -> bool:
     """Reads the state of a checkbox control, as Word does.
 
@@ -204,6 +223,8 @@ class Control:
 
     def _is_fillable(self) -> bool:
         if any(tag in self.values for tag in _UNSUPPORTED):
+            return False
+        if _holds_part_of_a_field(self.content):
             return False
         return not self.is_rich or self._is_plain()
 

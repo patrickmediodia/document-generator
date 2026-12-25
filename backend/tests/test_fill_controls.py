@@ -400,3 +400,14 @@ def test_gives_an_empty_control_in_alternative_content_a_paragraph(
 
     assert not _misplaced(root)
     assert filled.paragraphs(root) == ["new"]
+
+
+def test_a_paragraph_inside_a_paragraph_is_emptied() -> None:
+    """Checks content that Word does not write, but that is accepted."""
+    # A paragraph after a table is cleared rather than removed.
+    held = "<w:p/><w:tbl/><w:p><w:p/></w:p>"
+    box = documents.control(documents.TEXT, held, tag="a")
+
+    data = filled.fill(documents.docx(box), {"name:a": "answer"})
+
+    assert filled.paragraphs(filled.part(data))[0] == "answer"
