@@ -121,16 +121,17 @@ Restored copy 20261225-090000: 12 templates. It replaced 14 templates. Start the
 
 **If `save` makes no copy,** because the present library is damaged, keep the
 library as it is before you restore. With the app stopped, this copies the
-database and every file into a new folder:
+database and every file into a new folder inside your backup folder:
 
 ```sh
 docker compose stop app
-docker compose cp app:/data ./library-before-restore
+docker compose run --rm --entrypoint cp backup -r /data /backup/library-before-restore
 ```
 
-`backup` cannot restore that folder, but each uploaded file is in it, under
-`files/`, to upload again. It holds private documents, so delete it when you no
-longer need it.
+`restore` cannot use that folder, but each uploaded file is in it, under
+`files/`, to upload again. It holds private documents and, like the rest of the
+backup folder, belongs to the app's user: open or delete it with `sudo`, or with
+`podman unshare` on Podman without root. Delete it when you no longer need it.
 
 A damaged copy, or one of a newer version, is refused and the library stays as it
 was. A restore works also over a damaged library or one of a newer version, and
