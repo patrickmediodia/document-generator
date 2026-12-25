@@ -135,6 +135,10 @@ export function useTemplateList({
       changeTemplates((templates) =>
         templates.filter(({id}) => id !== removedId),
       );
+      // A list asked for before the deletion would bring it back.
+      if (isAskingRef.current) {
+        refresh();
+      }
       onRemoved(removedId);
     },
   };
