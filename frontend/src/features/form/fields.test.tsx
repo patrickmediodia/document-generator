@@ -1,0 +1,183 @@
+// @vitest-environment jsdom
+
+import {fireEvent, screen} from '@testing-library/react';
+import {afterEach, expect, test} from 'vitest';
+
+import {
+  checkbox,
+  choice,
+  date,
+  library,
+  renderApp,
+  resetApp,
+  templateId,
+  text,
+} from './form.test-helper';
+
+const address = `#/templates/${templateId}`;
+const cities = ['Leeds', 'London', 'Paris'];
+
+afterEach(resetApp);
+
+async function openForm(...fields: Parameters<typeof library>[0]) {
+  renderApp(library(fields), address);
+  await screen.findByRole('heading', {level: 1, name: 'Offer'});
+}
+
+function textbox(name: string) {
+  return screen.getByRole<HTMLTextAreaElement>('textbox', {name});
+}
+
+function combobox(name: string) {
+  return screen.getByRole<HTMLInputElement>('combobox', {name});
+}
+
+function write(element: Element, value: string) {
+  fireEvent.change(element, {target: {value}});
+}
+
+function press(element: Element, key: string) {
+  fireEvent.keyDown(element, {key});
+}
+
+test('shows every field once, in order, with its control', async () => {
+  await openForm(
+    text('Client', 3),
+    date('Start'),
+    choice('Office', false, ...cities),
+    choice('City', true, ...cities),
+    checkbox('Remote'),
+  );
+
+  expect(textbox('Client').tagName).toBe('TEXTAREA');
+  expect(screen.getByLabelText('Start').getAttribute('type')).toBe('date');
+  expect(combobox('Office').tagName).toBe('BUTTON');
+  expect(combobox('Office').textContent).toBe('Choose an option');
+  expect(combobox('City').placeholder).toBe('Choose or type');
+  const remote = screen.getByRole<HTMLInputElement>('checkbox', {
+    name: 'Remote',
+  });
+  expect(remote.checked).toBe(false);
+  expect(screen.getAllByText('Used in 3 places')).toHaveLength(1);
+  expect(textbox('Client').getAttribute('aria-describedby')).not.toBeNull();
+  expect(textbox('Client').required).toBe(false);
+  expect(screen.queryByText('*')).toBeNull();
+});
+
+test('keeps fields with the same label apart', async () => {
+  await openForm(
+    {...text('Name'), id: 'first'},
+    {...text('Name'), id: 'second'},
+  );
+  const [first, second] = screen.getAllByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Name',
+  });
+
+  write(first ?? document.body, 'Ada');
+
+  expect(first?.value).toBe('Ada');
+  expect(second?.value).toBe('');
+});
+
+test('takes 10,000 characters, and says at once that more is too long', async () => {
+  await openForm(text('Notes'));
+  const notes = textbox('Notes');
+  const error = 'Use 10,000 characters or fewer';
+  // Each of these is one character, though JavaScript counts two.
+  write(notes, '𝒜'.repeat(10_000));
+  expect(screen.queryByText(error)).toBeNull();
+
+  write(notes, 'a'.repeat(10_001));
+
+  expect(screen.getByRole('alert').textContent).toContain(error);
+  expect(notes.getAttribute('aria-invalid')).toBe('true');
+  expect(notes.value).toHaveLength(10_001);
+  write(notes, 'a');
+  expect(screen.queryByText(error)).toBeNull();
+});
+
+test('shows an unfinished date on leaving, until it is fixed', async () => {
+  await openForm(date('Start'));
+  const start = screen.getByLabelText<HTMLInputElement>('Start');
+  const error = 'Enter a complete date, or clear it';
+  let isBad = true;
+  Object.defineProperty(start, 'validity', {
+    get: () => ({badInput: isBad}),
+  });
+
+  expect(screen.queryByText(error)).toBeNull();
+  fireEvent.blur(start);
+  expect(screen.getByRole('alert').textContent).toContain(error);
+
+  isBad = false;
+  write(start, '2026-12-24');
+
+  expect(screen.queryByText(error)).toBeNull();
+});
+
+test.each(['Lon', 'Xyz'])(
+  'keeps "%s", typed in a combo box, through Tab, Escape and leaving',
+  async (typed) => {
+    await openForm(choice('City', true, ...cities));
+    const city = combobox('City');
+    fireEvent.click(city);
+    write(city, typed);
+
+    press(city, 'Tab');
+    fireEvent.blur(city);
+    expect(city.value).toBe(typed);
+
+    fireEvent.focus(city);
+    write(city, `${typed}!`);
+    write(city, typed);
+    press(city, 'Escape');
+    fireEvent.mouseDown(document.body);
+
+    expect(city.value).toBe(typed);
+  },
+);
+
+test('filters a combo box, and shows no empty list', async () => {
+  await openForm(choice('City', true, ...cities));
+  const city = combobox('City');
+  fireEvent.click(city);
+  expect(screen.getAllByRole('option')).toHaveLength(3);
+
+  write(city, 'lo');
+  expect(screen.getByRole('option').textContent).toBe('London');
+
+  write(city, 'Xyz');
+  expect(screen.queryByRole('listbox')).toBeNull();
+  press(city, 'Enter');
+  expect(city.value).toBe('Xyz');
+});
+
+test('takes the highlighted option on Enter, and a clicked one', async () => {
+  await openForm(choice('City', true, ...cities));
+  const city = combobox('City');
+  fireEvent.click(city);
+  write(city, 'Lon');
+
+  press(city, 'Enter');
+  expect(city.value).toBe('London');
+
+  fireEvent.click(city);
+  expect(screen.getAllByRole('option')).toHaveLength(3);
+  fireEvent.click(screen.getByRole('option', {name: 'Paris'}));
+  expect(city.value).toBe('Paris');
+
+  write(city, '');
+  expect(city.value).toBe('');
+});
+
+test('chooses from a dropdown, and clears it', async () => {
+  await openForm(choice('Office', false, ...cities));
+  const office = combobox('Office');
+  fireEvent.click(office);
+
+  fireEvent.click(screen.getByRole('option', {name: 'Paris'}));
+  expect(office.textContent).toBe('Paris');
+
+  fireEvent.click(screen.getByRole('button', {name: 'Clear Office'}));
+  expect(office.textContent).toBe('Choose an option');
+});

@@ -13,7 +13,7 @@ import {usePageAddress} from './use-page-address';
 
 export function Pages(): ReactElement {
   const {openId, leftId} = usePageAddress();
-  const {unfinished, actions} = useDrafts();
+  const {draftOf, unfinished, actions} = useDrafts();
   useLeaveWarning(unfinished.size > 0);
 
   if (openId === undefined) {
@@ -26,5 +26,12 @@ export function Pages(): ReactElement {
     );
   }
   // A new page for every template, so that nothing of another one stays.
-  return <LazyFormPage key={openId} templateId={openId} />;
+  return (
+    <LazyFormPage
+      key={openId}
+      templateId={openId}
+      draft={draftOf(openId)}
+      actions={actions}
+    />
+  );
 }
