@@ -1,7 +1,6 @@
-"""Runs each check and filling of a document in a new process."""
+"""Runs the programs that check and fill documents, and reads their answers."""
 
 import asyncio
-import contextlib
 import logging
 import pathlib
 import sys
@@ -11,6 +10,7 @@ import pydantic
 
 from app import api_models
 from app import errors
+from app import limited_process
 from app.word import fill
 from app.word import isolated
 from app.word import results
@@ -20,8 +20,12 @@ from app.word.filling import order
 COMMAND = (sys.executable, "-B", "-m", "app.word.check")
 FILL_COMMAND = (sys.executable, "-B", "-m", "app.word.fill")
 CHECK_SECONDS = 10.0
+MAX_RESULT_BYTES = 8 * 1024 * 1024
+# A file of 10 MB with 5 million characters added to it, and room to spare.
+MAX_DOCUMENT_BYTES = 48 * 1024 * 1024
+# The child finds the app package here, as it has no environment.
+_APP_PARENT = pathlib.Path(__file__).resolve().parents[1]
 _LOGGER = logging.getLogger("uvicorn.error")
-
 
 _FAILED = (
     api_models.ErrorCode.CHECK_FAILED,
@@ -57,109 +61,6 @@ class _Refusals(NamedTuple):
 
 _UPLOAD = _Refusals(_FAILED, _CANNOT_CHECK)
 _FILLING = _Refusals(_NOT_FILLED, _CANNOT_FILL)
-
-
-# The child finds the app package here, as it has no environment.
-_APP_PARENT = pathlib.Path(__file__).resolve().parents[1]
-
-
-async def _start(
-    command: tuple[str, ...], unstarted: _Failure
-) -> asyncio.subprocess.Process:
-    """Starts a document program with pipes and an empty environment.
-
-    Returns:
-        The process.
-
-    Raises:
-        errors.RefusedError: It cannot start.
-    """
-    try:
-        return await asyncio.create_subprocess_exec(
-            *command,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-            env={},
-            cwd=_APP_PARENT,
-        )
-    except OSError as error:
-        _LOGGER.warning("A document process cannot start: %s", error)
-        raise errors.RefusedError(*unstarted) from error
-
-
-async def _send(process: asyncio.subprocess.Process, content: bytes) -> None:
-    assert process.stdin is not None
-    # A process that ends early is judged by how it ended.
-    with contextlib.suppress(BrokenPipeError, ConnectionResetError):
-        process.stdin.write(content)
-        await process.stdin.drain()
-    process.stdin.close()
-
-
-MAX_RESULT_BYTES = 8 * 1024 * 1024
-# A file of 10 MB with 5 million characters added to it, and room to spare.
-MAX_DOCUMENT_BYTES = 48 * 1024 * 1024
-_CHUNK_BYTES = 64 * 1024
-
-
-async def _receive(
-    process: asyncio.subprocess.Process, limit: int, failure: _Failure
-) -> bytes:
-    """Reads the answer up to the size limit.
-
-    Returns:
-        The answer.
-
-    Raises:
-        errors.RefusedError: The answer is too large.
-    """
-    assert process.stdout is not None
-    output = bytearray()
-    while chunk := await process.stdout.read(_CHUNK_BYTES):
-        output += chunk
-        if len(output) > limit:
-            raise errors.RefusedError(*failure)
-    return bytes(output)
-
-
-async def _converse(
-    process: asyncio.subprocess.Process,
-    content: bytes,
-    seconds: float,
-    limit: int,
-    failure: _Failure,
-) -> tuple[bytes, int]:
-    """Gives the process the file and waits for it to answer and end.
-
-    Returns:
-        What it wrote, and its exit status.
-
-    Raises:
-        errors.RefusedError: It took too long or wrote too much.
-    """
-    try:
-        async with asyncio.timeout(seconds):
-            _, output = await asyncio.gather(
-                _send(process, content), _receive(process, limit, failure)
-            )
-            return output, await process.wait()
-    except TimeoutError as error:
-        _LOGGER.warning("A document process was stopped at its time limit.")
-        raise errors.RefusedError(*failure) from error
-
-
-async def _end(process: asyncio.subprocess.Process) -> None:
-    """Kills a process that is still running and collects it."""
-    if process.returncode is None:
-        # It can end between the test above and the signal.
-        with contextlib.suppress(ProcessLookupError):
-            process.kill()
-    assert process.stdout is not None
-    # Waiting does not finish while the pipe holds unread output.
-    while await process.stdout.read(_CHUNK_BYTES):
-        pass
-    await process.wait()
 
 
 def _require_success(status: int, refusals: _Refusals) -> None:
@@ -231,13 +132,22 @@ class Checker:
         Raises:
             errors.RefusedError: It cannot run, or did not end well.
         """
-        process = await _start(command, refusals.unstarted)
         try:
-            output, status = await _converse(
-                process, data, self._seconds, limit, refusals.failed
+            output, status = await limited_process.run(
+                command,
+                data,
+                directory=_APP_PARENT,
+                seconds=self._seconds,
+                max_output_bytes=limit,
             )
-        finally:
-            await _end(process)
+        except limited_process.StartError as error:
+            _LOGGER.warning("A document process cannot start: %s", error)
+            raise errors.RefusedError(*refusals.unstarted) from error
+        except limited_process.TimeLimitError as error:
+            _LOGGER.warning("A document process was stopped at its time limit.")
+            raise errors.RefusedError(*refusals.failed) from error
+        except limited_process.OutputLimitError as error:
+            raise errors.RefusedError(*refusals.failed) from error
         _require_success(status, refusals)
         return output
 
