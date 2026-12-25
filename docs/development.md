@@ -18,7 +18,7 @@ frontend/src/
       upload/     button, drag and drop, file checks, progress
       delete/     the dialog and its request
       results/    success and error messages
-    form/         one template's form page and the answers put in it
+    form/         one template's form and the answers put in it
       fields/     the control for each kind of field
       download/   drawer footer, its messages and dialogs, saving the file
   components/     what more than one part of the app uses

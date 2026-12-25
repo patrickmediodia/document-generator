@@ -12,7 +12,7 @@ import {
   PlugDisconnectedRegular,
 } from '@fluentui/react-icons';
 import {useEffect, useRef} from 'react';
-import type {ReactElement, ReactNode, RefObject} from 'react';
+import type {ReactElement, ReactNode} from 'react';
 
 import {CenteredState} from '@/components/centered-state';
 import {LoadingMessage} from '@/components/loading-message';
@@ -32,26 +32,23 @@ const useStyles = makeStyles({
 });
 
 interface StateFrameProps {
+  title: string;
   children: ReactNode;
-  headingRef?: RefObject<HTMLHeadingElement | null>;
 }
 
-export function StateFrame({
-  children,
-  headingRef,
-}: StateFrameProps): ReactElement {
+/** The title, which takes focus and names the drawer, over one state. */
+function StateFrame({title, children}: StateFrameProps): ReactElement {
   const styles = useStyles();
-  const ownRef = useRef<HTMLHeadingElement>(null);
-  const titleRef = headingRef ?? ownRef;
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   // A state replaces the one before, with whatever had focus in it.
   useEffect(() => {
     titleRef.current?.focus();
-  }, [titleRef]);
+  }, []);
 
   return (
     <>
-      <DrawerTop title="Template" headingRef={titleRef} />
+      <DrawerTop title={title} headingRef={titleRef} />
       <DrawerBody className={styles.body}>{children}</DrawerBody>
     </>
   );
@@ -62,7 +59,7 @@ export function FormLoading(): ReactElement {
   const showPlaceholders = useLongWait();
 
   return (
-    <>
+    <StateFrame title="Template">
       <LoadingMessage message="Loading template…" />
       {showPlaceholders && (
         <Skeleton
@@ -74,7 +71,7 @@ export function FormLoading(): ReactElement {
           <SkeletonItem size={32} />
         </Skeleton>
       )}
-    </>
+    </StateFrame>
   );
 }
 
@@ -85,34 +82,36 @@ interface LoadFailedProps {
 
 export function LoadFailed({reason, onRetry}: LoadFailedProps): ReactElement {
   return (
-    <CenteredState
-      role="alert"
-      icon={<PlugDisconnectedRegular />}
-      title="Couldn't load this template"
-      action={
-        <Button appearance="primary" onClick={onRetry}>
-          Try again
-        </Button>
-      }
-    >
-      {reason ?? 'Check that the app is running, then try again.'}
-    </CenteredState>
+    <StateFrame title="Couldn't load this template">
+      <CenteredState
+        role="alert"
+        icon={<PlugDisconnectedRegular />}
+        action={
+          <Button appearance="primary" onClick={onRetry}>
+            Try again
+          </Button>
+        }
+      >
+        {reason ?? 'Check that the app is running, then try again.'}
+      </CenteredState>
+    </StateFrame>
   );
 }
 
 export function TemplateNotFound(): ReactElement {
   return (
-    <CenteredState
-      role="alert"
-      icon={<DocumentDismissRegular />}
-      title="Template not found"
-      action={
-        <Button as="a" appearance="primary" href={galleryAddress}>
-          Back to templates
-        </Button>
-      }
-    >
-      It may have been deleted.
-    </CenteredState>
+    <StateFrame title="Template not found">
+      <CenteredState
+        role="alert"
+        icon={<DocumentDismissRegular />}
+        action={
+          <Button as="a" appearance="primary" href={galleryAddress}>
+            Back to templates
+          </Button>
+        }
+      >
+        It may have been deleted.
+      </CenteredState>
+    </StateFrame>
   );
 }

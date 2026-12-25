@@ -5,7 +5,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {chooseFile, wordUpload} from './files';
+import {recordAnnouncements} from './announced';
+import {chooseFile, draggedFile, wordUpload} from './files';
 import {addTemplates, test} from './library';
 
 /** Keeps every upload from reaching the API until it is let go. */
@@ -54,6 +55,50 @@ test('shows the result of an upload that ran while a form was open', async ({
   await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Dismiss'})).toBeVisible();
   await expect(page.getByRole('progressbar')).toBeHidden();
+});
+
+test('announces the end of an upload while a form is open', async ({
+  page,
+  request,
+}) => {
+  const said = await recordAnnouncements(page);
+  await addTemplates(request, 'Invoice');
+  await page.goto('/');
+  await expect(page.getByRole('heading', {name: 'Invoice'})).toBeVisible();
+  const letGo = await holdUploads(page);
+  await chooseFile(page, wordUpload('Offer.docx'));
+  await openForm(page, 'Invoice');
+
+  letGo();
+
+  await expect.poll(() => said.join('\n')).toContain('Offer uploaded.');
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('ignores a file dropped on the page while a form is open', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Invoice');
+  await page.goto('/');
+  await openForm(page, 'Invoice');
+  const uploads: string[] = [];
+  page.on('request', (sent) => {
+    if (sent.method() === 'POST') {
+      uploads.push(sent.url());
+    }
+  });
+  const dataTransfer = await draggedFile(page, 'Notes.docx');
+  const overlay = page.getByText('Drop a Word file to upload it');
+
+  const drawer = page.getByRole('dialog');
+  await drawer.dispatchEvent('dragover', {dataTransfer});
+  await expect(overlay).toBeHidden();
+  await drawer.dispatchEvent('drop', {dataTransfer});
+  await backToGallery(page);
+
+  await expect(page.getByRole('status')).toHaveText('1 template');
+  expect(uploads).toStrictEqual([]);
 });
 
 test('drops a card whose template went while a form was open', async ({

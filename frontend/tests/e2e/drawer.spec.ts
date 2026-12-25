@@ -106,6 +106,30 @@ test('goes back after a reload of a form opened from its card', async ({
   await expectForm(page, 'Invoice');
 });
 
+test('focuses the name when Forward overtakes the closing', async ({page}) => {
+  await openFromCard(page);
+  await page.getByRole('button', {name: 'Close'}).click();
+  await page.waitForURL((url) => url.hash === '');
+
+  await page.goForward();
+
+  await expectForm(page, 'Invoice');
+});
+
+test('focuses the title while a later form loads', async ({page}) => {
+  await openFromCard(page);
+  await page.getByRole('button', {name: 'Close'}).click();
+  await expectGallery(page);
+  // The template never arrives. The form's code has been loaded by now.
+  await page.route('/api/templates/*', () => undefined);
+
+  await card(page, 'Invoice').click();
+
+  await expect(
+    page.getByRole('heading', {name: 'Template', exact: true}),
+  ).toBeFocused();
+});
+
 test('returns focus to the card when the list is back at once', async ({
   page,
 }) => {
@@ -153,9 +177,6 @@ test.describe(() => {
     await page.goto('/#/templates/00000000-0000-4000-8000-000000000000');
     await expect(
       page.getByRole('heading', {name: 'Template not found'}),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', {name: 'Template', exact: true}),
     ).toBeFocused();
 
     await page.keyboard.press('Escape');

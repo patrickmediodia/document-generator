@@ -41,9 +41,9 @@ system's light or dark setting, and everything works by keyboard.
 
 Select a card to open its form beside the templates. Close it with **Close**,
 Escape, a click beside it or your browser's Back button. The form has its own
-address, so you can bookmark it or open it in a new tab. Each field appears once, in the order of the
-document, and one used in several places says how often. A box that is ticked in
-the template starts ticked.
+address, so you can bookmark it or open it in a new tab. Each field appears
+once, in the order of the document, and one used in several places says how
+often. A box that is ticked in the template starts ticked.
 
 - **Download** with **Download Word file**. If fields are blank, the app lists
   them first, and you can download anyway or keep editing.

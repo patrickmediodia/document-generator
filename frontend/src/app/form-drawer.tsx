@@ -1,16 +1,25 @@
 /* The drawer over the gallery, which a template's form is shown in. */
-import {makeStyles, OverlayDrawer} from '@fluentui/react-components';
+import {
+  makeStyles,
+  OverlayDrawer,
+  tokens,
+  useMergedRefs,
+} from '@fluentui/react-components';
+import {useEffect, useRef} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 
-// A narrower window, such as a phone's, gives it the whole screen.
-const width = 'min(640px, 100vw)';
+// A narrower window, such as a phone's, gives it the whole screen. A share of
+// the window leaves its scroll bar out, which vw would not.
+const width = 'min(640px, 100%)';
 
 const useStyles = makeStyles({
   drawer: {
     width,
-    // In a low window the whole drawer scrolls, so that its top and bottom do
-    // not squeeze out the fields.
-    '@media (max-height: 479px)': {overflowY: 'auto'},
+    // The whole drawer scrolls when its top and bottom leave the fields too
+    // little room.
+    overflowY: 'auto',
+    // A field that takes focus is shown whole when the drawer is what scrolls.
+    scrollPaddingBlock: tokens.spacingVerticalXL,
   },
 });
 
@@ -31,9 +40,24 @@ export function FormDrawer({
   children,
 }: FormDrawerProps): ReactElement {
   const styles = useStyles();
+  const drawerRef = useRef<HTMLDivElement>(null);
+  // Fluent types this ref as never with React 19.3 types, which still allow the
+  // callback ref that this returns.
+  const ref = useMergedRefs(drawerRef);
+
+  // Focus belongs on the title. Fluent gives it to Close when the drawer opens
+  // with its content already there: a form that loads after an earlier one, or
+  // one that Forward brings back before the drawer has slid away.
+  useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- this must run after the drawer's own effect, which gives Close the focus
+    if (isOpen) {
+      drawerRef.current?.querySelector('h1')?.focus();
+    }
+  }, [isOpen]);
 
   return (
     <OverlayDrawer
+      ref={ref}
       className={styles.drawer}
       position="end"
       open={isOpen}

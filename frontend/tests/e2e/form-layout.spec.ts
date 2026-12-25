@@ -2,9 +2,10 @@
 import {expect} from '@playwright/test';
 import type {Locator, Page} from '@playwright/test';
 
-import {everyKind, expectForm, openForm} from './form-template';
-import {addTemplates, test} from './library';
+import {download, everyKind, expectForm, openForm} from './form-template';
+import {addDocument, addTemplates, test} from './library';
 import {causesErrors, errorStatus} from './page-errors';
+import {formDocument} from './word-file';
 
 // The longest labels that a template can give are near 100 characters.
 const long =
@@ -119,6 +120,48 @@ test('scrolls the whole drawer in a low window', async ({page, request}) => {
   await expect(downloadButton(page)).not.toBeInViewport();
   await downloadButton(page).scrollIntoViewIfNeeded();
   await expect(page.getByRole('heading', {level: 1})).not.toBeInViewport();
+});
+
+test('shows the whole of a field reached by Tab in a very low window', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({width: 320, height: 200});
+  const names = Array.from({length: 6}, (_value, index) => `Part ${index}`);
+  await openForm(page, request, {text: names});
+
+  // Past the Close button.
+  await page.keyboard.press('Tab');
+  for (const name of names) {
+    await page.keyboard.press('Tab');
+    const field = page.getByRole('textbox', {name, exact: true});
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport({ratio: 1});
+  }
+});
+
+test('keeps the fields in reach under a long name and a message', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({width: 320, height: 520});
+  const name = 'Agreement '.repeat(12).trim();
+  const id = await addDocument(request, name, formDocument({text: ['Client']}));
+  await page.goto(`/#/templates/${id}`);
+  await expectForm(page, name);
+  const client = page.getByRole('textbox', {name: 'Client'});
+  await client.fill('Ada');
+  await download(page);
+  await expect(
+    page.getByRole('dialog').getByText('Downloaded', {exact: false}),
+  ).toBeVisible();
+
+  await client.focus();
+  await expect(client).toBeInViewport({ratio: 1});
+  // The wheel over the name scrolls the drawer, down to its end.
+  await page.getByRole('heading', {level: 1}).hover();
+  await page.mouse.wheel(0, 1000);
+  await expect(downloadButton(page)).toBeInViewport({ratio: 1});
 });
 
 test('grows a text box with its text, up to a limit', async ({

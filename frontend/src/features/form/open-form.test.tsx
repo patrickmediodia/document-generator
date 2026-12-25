@@ -210,19 +210,24 @@ test('closing replaces the address of a form that was opened directly', async ()
 test.each([
   {
     state: 'loading',
+    title: 'Template',
     of: async () =>
       new Promise<Response>(() => {
         // Never answers.
       }),
   },
-  {state: 'failed', of: () => Response.error()},
-])('can be closed while the template is $state', async ({of}) => {
+  {
+    state: 'failed',
+    title: "Couldn't load this template",
+    of: () => Response.error(),
+  },
+])('can be closed while the template is $state', async ({title, of}) => {
   renderApp(
     (request) =>
       request === 'GET /api/templates' ? listResponse([text('Name')]) : of(),
     address,
   );
-  await screen.findByRole('dialog', {name: 'Template'});
+  await screen.findByRole('dialog', {name: title});
 
   fireEvent.click(close());
 

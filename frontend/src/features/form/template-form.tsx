@@ -16,12 +16,16 @@ const useStyles = makeStyles({
   // Lets the header, the body and the footer be the drawer's own.
   form: {display: 'contents'},
   body: {
+    // Room for a field and its label, however long the name or the message.
+    minHeight: '10rem',
     // A field that takes focus is shown whole, not only as far as its caret.
     scrollPaddingBlock: tokens.spacingVerticalXL,
-    // In a low window the drawer scrolls, not its body.
+    // In a low window the drawer alone scrolls, not its body too.
     '@media (max-height: 479px)': {
       flexGrow: 0,
       flexShrink: 0,
+      // As tall as its fields.
+      minHeight: 'auto',
       overflow: 'visible',
     },
   },
