@@ -3,10 +3,13 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 import contextlib
+import errno
 import logging
 import os
 import pathlib
+import socket
 import stat
+import sys
 import uuid
 
 import converter_stand_in
@@ -14,7 +17,10 @@ import pytest
 
 from app import api_models
 from app import errors
+from app.pdf import conversation
 from app.pdf import converters
+from app.pdf import dispatcher
+from app.pdf import sockets
 from app.pdf import wire
 
 _TEMPLATE = uuid.UUID(int=1)
@@ -362,3 +368,124 @@ def test_the_log_holds_nothing_of_a_document(
         _with_one(scenario)
 
     assert "Marmalade" not in caplog.text
+
+
+# What a taken-over converter can do: connect again and again, and hang up.
+_FLOOD = """
+import socket, sys, time
+end = time.monotonic() + 5
+while time.monotonic() < end:
+    with socket.socket(socket.AF_UNIX) as connection:
+        try:
+            connection.connect(sys.argv[1])
+        except OSError:
+            pass
+"""
+
+
+def test_a_flood_of_connections_leaves_room_for_other_work() -> None:
+    """Checks that the app's other work goes on, and the held converter."""
+
+    async def run() -> None:
+        with converter_stand_in.Folders(1) as folders:
+            async with converters.Converters(folders.paths) as running:
+                stand_in = converter_stand_in.StandIn(folders.paths[0])
+                await stand_in.connect()
+                await _until(lambda: running.available)
+                path = str(folders.paths[0] / "converter.sock")
+                floods = [
+                    await asyncio.create_subprocess_exec(
+                        sys.executable, "-c", _FLOOD, path
+                    )
+                    for _ in range(4)
+                ]
+                try:
+                    gaps = await _gaps(seconds=2)
+                    task = _convert(running)
+                    await stand_in.read_document()
+                    await stand_in.answer()
+                    assert await task == converter_stand_in.PDF
+                finally:
+                    for flood in floods:
+                        # It ends by itself after a while.
+                        with contextlib.suppress(ProcessLookupError):
+                            flood.kill()
+                        await flood.wait()
+                    stand_in.close()
+        assert max(gaps) < 0.25
+
+    asyncio.run(run())
+
+
+async def _gaps(seconds: float) -> list[float]:
+    """Does a little work again and again.
+
+    Returns:
+        The time that passed before each turn.
+    """
+    loop = asyncio.get_running_loop()
+    gaps: list[float] = []
+    started = before = loop.time()
+    while before < started + seconds:
+        await asyncio.sleep(0.01)
+        gaps.append(loop.time() - before)
+        before = loop.time()
+    return gaps
+
+
+def test_goes_on_listening_after_an_error_of_accept(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Checks that a folder does not end in silence."""
+    monkeypatch.setattr(sockets, "_ACCEPT_RETRY_SECONDS", 0.01)
+
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        accept = loop.sock_accept
+        failures = [OSError(errno.EMFILE, "Too many open files")]
+
+        async def failing_once(
+            listener: socket.socket,
+        ) -> tuple[socket.socket, object]:
+            if failures:
+                raise failures.pop()
+            return await accept(listener)
+
+        monkeypatch.setattr(loop, "sock_accept", failing_once)
+        async with _started() as (running, (stand_in,)):
+            await stand_in.connect()
+            await _until(lambda: running.available)
+
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(run())
+
+    assert "Too many open files" in caplog.text
+
+
+def test_answers_a_document_that_is_lost_as_the_connection_ends() -> None:
+    """Checks a shutdown at the moment of the handover."""
+
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        app_side, converter_side = socket.socketpair()
+        with app_side, converter_side:
+            app_side.setblocking(False)
+            turns = dispatcher.Dispatcher[conversation.Conversation]()
+            held = asyncio.create_task(
+                conversation.Conversation(app_side, turns).hold()
+            )
+            converter_side.sendall(b"ready\n")
+            taken = await turns.take(_TEMPLATE, loop.time() + 5)
+            request = asyncio.create_task(taken.convert(_TEMPLATE, _DOCUMENT))
+            await asyncio.sleep(0)
+            held.cancel()
+
+            with pytest.raises(conversation.NotSentError):
+                async with asyncio.timeout(5):
+                    await request
+            # The template's count is back, so it gets the next converter.
+            turns.join()
+            turns.offer(taken)
+            assert await turns.take(_TEMPLATE, loop.time()) is taken
+
+    asyncio.run(run())

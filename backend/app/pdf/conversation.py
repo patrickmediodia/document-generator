@@ -37,7 +37,7 @@ def _fail(outcome: asyncio.Future[bytes], error: Exception) -> None:
 
 
 class Conversation:
-    """The app's side of one connection, which it reads at all times.
+    """The app's side of one connection, read whenever it waits for the other.
 
     A converter is free only while this waits for its next document, so only
     after it has said "ready".
@@ -77,10 +77,10 @@ class Conversation:
         """Makes a PDF, after the dispatcher has given out this converter.
 
         Cancelling it stops the conversion. The converter stays taken until it
-        is ready again.
+        is ready again, and then gives the template's count back itself.
 
         Args:
-            template: The template, whose use of the converter this ends.
+            template: The template that the converter was taken for.
             document: The filled document.
 
         Returns:
@@ -120,21 +120,25 @@ class Conversation:
             await asyncio.wait([speaks])
         if not spoke:
             return job.result()
-        if job.done():
-            _fail(job.result().outcome, NotSentError())
-            self._turns.finished(job.result().template)
         # An error of the connection is as good a reason as what was said.
         speaks.exception()
         raise wire.BrokenError
 
+    def _end_job(self, handed_over: asyncio.Future[_Job]) -> None:
+        """Ends a job that was taken on, however far it got."""
+        if handed_over.done():
+            job = handed_over.result()
+            # Settled already, unless it was never sent.
+            _fail(job.outcome, NotSentError())
+            self._turns.finished(job.template)
+
     async def _serve_one(self) -> None:
         self._job = asyncio.get_running_loop().create_future()
         self._turns.offer(self)
-        job = await self._next_job(self._job)
         try:
-            await self._carry_out(job)
+            await self._carry_out(await self._next_job(self._job))
         finally:
-            self._turns.finished(job.template)
+            self._end_job(self._job)
 
     async def _send(self, job: _Job) -> None:
         try:
@@ -160,7 +164,10 @@ class Conversation:
                 await wire.send_stop(self._connection)
             return await answer
         finally:
+            # The reader must be gone before the connection is closed, as
+            # another connection can get its number.
             answer.cancel()
+            await asyncio.wait([answer])
 
     async def _carry_out(self, job: _Job) -> None:
         """Sends a document, passes on its answer and waits for "ready"."""

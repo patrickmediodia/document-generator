@@ -32,11 +32,26 @@ processors are busy.
 
 ### On a smaller computer
 
+Choose the number of converters by your free memory. At most, the app takes
+2.5 GB and each converter 1 GB, so two converters need up to 4.5 GB and four up
+to 6.5 GB.
+
 Two converters are enough for a few people. Name what to start, each time:
 
 ```sh
 docker compose up --build --detach --wait app converter-1 converter-2
 ```
+
+Converters that an earlier command started keep running. Stop them once:
+
+```sh
+docker compose stop converter-3 converter-4
+```
+
+For more than four, add an entry and its volume in
+[`compose.yaml`](../compose.yaml), add its folder to
+`DOCGEN_CONVERTER_FOLDERS` there, and make that folder in the
+[`Dockerfile`](../Dockerfile).
 
 With three or more, one template uses at most two converters at once. With two,
 it uses one, so another template never waits behind it.

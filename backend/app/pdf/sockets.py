@@ -14,6 +14,10 @@ SOCKET_NAME = "converter.sock"
 # that the app hangs up on first ends what its document may have left behind,
 # and tries again after half a second.
 _SETTLE_SECONDS = 0.4
+# Rests after refusing a connection, and after an error of accepting. Without
+# them, whoever connects again and again would leave no time for other work.
+_REFUSAL_SECONDS = 0.05
+_ACCEPT_RETRY_SECONDS = 1.0
 _LOGGER = logging.getLogger("uvicorn.error")
 
 
@@ -39,7 +43,9 @@ def listen(folder: pathlib.Path) -> socket.socket:
         listener.bind(str(path))
         # Nobody can connect before it listens.
         path.chmod(0o600)
-        listener.listen()
+        # Few can wait: what is left of a document must not queue up ahead of
+        # the converter.
+        listener.listen(1)
         listener.setblocking(False)
     except OSError:
         listener.close()
@@ -62,6 +68,23 @@ async def _keep(
     await asyncio.sleep(_SETTLE_SECONDS)
 
 
+async def _accept(listener: socket.socket) -> socket.socket:
+    """Waits for the next connection, through any error of accepting.
+
+    Returns:
+        The connection.
+    """
+    loop = asyncio.get_running_loop()
+    while True:
+        try:
+            connection, _ = await loop.sock_accept(listener)
+        except OSError as error:
+            _LOGGER.warning("A converter cannot connect: %s.", error.strerror)
+            await asyncio.sleep(_ACCEPT_RETRY_SECONDS)
+        else:
+            return connection
+
+
 async def serve(
     listener: socket.socket,
     hold: Callable[[socket.socket], Awaitable[None]],
@@ -72,15 +95,15 @@ async def serve(
         listener: The folder's socket.
         hold: Talks over a connection until it ends.
     """
-    loop = asyncio.get_running_loop()
     held: asyncio.Task[None] | None = None
     try:
         while True:
-            connection, _ = await loop.sock_accept(listener)
+            connection = await _accept(listener)
             if held is None or held.done():
                 held = asyncio.create_task(_keep(connection, hold))
             else:
                 connection.close()
+                await asyncio.sleep(_REFUSAL_SECONDS)
     finally:
         if held is not None:
             held.cancel()

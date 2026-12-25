@@ -101,7 +101,8 @@ class Dispatcher[Converter]:
                 first and is not refused for lack of a place.
 
         Returns:
-            The converter. The caller ends its use with `finished`.
+            The converter. The template's count is given back by the
+            converter's `convert`, not by the caller.
 
         Raises:
             FullError: There is no place to wait.

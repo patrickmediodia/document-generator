@@ -306,6 +306,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The file of the template is missing or damaged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: The template store is unavailable, too many documents are
             being made, documents cannot be filled just now, or no converter is connected.

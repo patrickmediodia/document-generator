@@ -704,6 +704,15 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
+      /** @description The file of the template is missing or damaged. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
       /** @description The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. */
       503: {
         headers: {

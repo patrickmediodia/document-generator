@@ -40,6 +40,7 @@ router = fastapi.APIRouter(
             "The request or an answer was rejected, or the document cannot be "
             "made into a PDF."
         ),
+        500: _error("The file of the template is missing or damaged."),
         503: _error(
             "The template store is unavailable, too many documents are being "
             "made, documents cannot be filled just now, or no converter is "

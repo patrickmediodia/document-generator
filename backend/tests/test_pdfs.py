@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 import contextlib
 import dataclasses
+import hashlib
 import json
 import logging
 import pathlib
@@ -16,6 +17,7 @@ import fastapi
 import filled
 import pytest
 from starlette import types
+import stores
 
 from app import config
 from app import work_queue
@@ -226,6 +228,24 @@ def test_refuses_an_unknown_template(data_directory: pathlib.Path) -> None:
         )
 
         assert (answer.status, answer.code()) == (404, "template_not_found")
+
+    _run(data_directory, scenario)
+
+
+def test_says_that_the_template_file_is_damaged(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the answer that a Word download gets too."""
+
+    async def scenario(app: _App) -> None:
+        identifier = await app.upload()
+        await app.connect()
+        sha256 = hashlib.sha256(_LETTER).hexdigest()
+        stores.file_path(data_directory, sha256).write_bytes(b"other bytes")
+
+        answer = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+
+        assert (answer.status, answer.code()) == (500, "template_file_damaged")
 
     _run(data_directory, scenario)
 

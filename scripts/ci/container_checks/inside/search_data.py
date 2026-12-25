@@ -3,11 +3,11 @@
 import pathlib
 import stat
 import sys
-import tempfile
 
+# The app's container has no folder for temporary files to ask Python for.
 marker = sys.argv[1].encode()
 count = 0
-for place in ("/data", tempfile.gettempdir()):
+for place in ("/data", "/tmp"):
     for folder, _, files in pathlib.Path(place).walk():
         for name in files:
             path = folder / name
