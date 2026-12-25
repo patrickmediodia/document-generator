@@ -17,6 +17,9 @@ import converter_stand_in
 # The app closes a second connection at once, and keeps a folder taken for a
 # moment after the last one. One that stays open this long is held.
 _HELD_SECONDS = 0.6
+# No app that is starting or running takes longer, so a run that is cut short
+# leaves no process behind that keeps trying.
+_CONNECT_SECONDS = 30.0
 
 
 def _say(line: str) -> None:
@@ -29,8 +32,12 @@ def _connect(path: pathlib.Path) -> socket.socket:
 
     Returns:
         The connection, on which "ready" has been said.
+
+    Raises:
+        TimeoutError: The app held none in time.
     """
-    while True:
+    deadline = time.monotonic() + _CONNECT_SECONDS
+    while time.monotonic() < deadline:
         connection = socket.socket(socket.AF_UNIX)
         try:
             connection.connect(str(path))
@@ -42,6 +49,7 @@ def _connect(path: pathlib.Path) -> socket.socket:
                 return connection
             connection.close()
         time.sleep(_HELD_SECONDS)
+    raise TimeoutError("The app held no connection.")
 
 
 def _answers(mode: str) -> dict[bytes, bytes]:

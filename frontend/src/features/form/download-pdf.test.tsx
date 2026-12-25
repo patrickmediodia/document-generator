@@ -186,6 +186,19 @@ test.each([
   expect(asked(fetch)).toHaveLength(1);
 });
 
+test.each(['Download PDF', 'Download Word file'])(
+  'lets a held Enter press %s only once',
+  async (name) => {
+    await openForm();
+
+    // The browser presses a button for each keydown that is not prevented.
+    const first = fireEvent.keyDown(button(name), {key: 'Enter'});
+    const held = fireEvent.keyDown(button(name), {key: 'Enter', repeat: true});
+
+    expect([first, held]).toStrictEqual([true, false]);
+  },
+);
+
 test.each([
   [
     422,

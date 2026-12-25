@@ -10,7 +10,13 @@ import {
   tokens,
   useRestoreFocusTarget,
 } from '@fluentui/react-components';
-import type {MouseEvent, ReactElement, ReactNode, RefObject} from 'react';
+import type {
+  KeyboardEvent,
+  MouseEvent,
+  ReactElement,
+  ReactNode,
+  RefObject,
+} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
 
@@ -62,6 +68,13 @@ function stopRepeatedClick(event: MouseEvent) {
   }
 }
 
+/** Stops a held Enter from pressing a button again and again. */
+function stopHeldKey(event: KeyboardEvent) {
+  if (event.repeat && event.key === 'Enter') {
+    event.preventDefault();
+  }
+}
+
 interface BottomBarProps {
   blankCount: number;
   /** A message about the last download. */
@@ -87,7 +100,11 @@ export function BottomBar({
   const restoreFocusTarget = useRestoreFocusTarget();
 
   return (
-    <DrawerFooter className={styles.bar} onClickCapture={stopRepeatedClick}>
+    <DrawerFooter
+      className={styles.bar}
+      onClickCapture={stopRepeatedClick}
+      onKeyDownCapture={stopHeldKey}
+    >
       {message}
       <div className={styles.row}>
         <Caption1 className={styles.count}>{countText(blankCount)}</Caption1>

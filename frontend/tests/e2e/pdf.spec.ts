@@ -6,9 +6,8 @@ import type {Page} from '@playwright/test';
 
 import {recordAnnouncements} from './announced';
 import {expectNoViolations} from './axe';
-import {startConverter} from './converter';
+import {test} from './converter';
 import {download, openForm} from './form-template';
-import {test} from './library';
 import {causesErrors, errorStatus, noAnswer} from './page-errors';
 
 const unavailable =
@@ -77,15 +76,15 @@ test.describe(() => {
   test('says that a document cannot be made into a PDF', async ({
     page,
     request,
+    startConverter,
   }) => {
-    const converter = await startConverter('fail');
+    await startConverter('fail');
     await openFilledForm(page, request);
 
     await button(page, 'Download PDF').click();
 
     await expect(page.getByText(failed)).toBeVisible();
     await expectNoViolations(page);
-    await converter.stop();
   });
 });
 
@@ -111,9 +110,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(colorScheme, () => {
     test.use({colorScheme, contextOptions: {reducedMotion: 'reduce'}});
 
-    test('downloads a PDF by keyboard', async ({page, request}) => {
+    test('downloads a PDF by keyboard', async ({
+      page,
+      request,
+      startConverter,
+    }) => {
       const said = await recordAnnouncements(page);
-      const converter = await startConverter('convert');
+      await startConverter('convert');
       await openFilledForm(page, request);
       await button(page, 'Clear answers').focus();
       await page.keyboard.press('Tab');
@@ -135,13 +138,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .toContain('Offer.pdf downloaded.');
       await expect(button(page, 'Download PDF')).toBeFocused();
       await expectNoViolations(page);
-      await converter.stop();
     });
   });
 }
 
-test('makes one PDF for a double click', async ({page, request}) => {
-  const converter = await startConverter('convert');
+test('makes one PDF for a double click', async ({
+  page,
+  request,
+  startConverter,
+}) => {
+  await startConverter('convert');
   await openFilledForm(page, request);
   const seen = watch(page);
 
@@ -152,12 +158,41 @@ test('makes one PDF for a double click', async ({page, request}) => {
   await expect(page.getByText('Offer.pdf downloaded.')).toBeVisible();
 
   await expect.poll(() => seen).toStrictEqual({requests: 2, saved: 2});
-  await converter.stop();
 });
+
+for (const {name, file} of [
+  {name: 'Download PDF', file: 'Offer.pdf'},
+  {name: 'Download Word file', file: 'Offer.docx'},
+]) {
+  test(`makes one document for a held Enter on ${name}`, async ({
+    page,
+    request,
+    startConverter,
+  }) => {
+    await startConverter('convert');
+    await openFilledForm(page, request);
+    const seen = {saved: 0};
+    page.on('download', () => {
+      seen.saved += 1;
+    });
+    await button(page, name).focus();
+
+    await page.keyboard.down('Enter');
+    await expect(page.getByText(`${file} downloaded.`)).toBeVisible();
+    // A key that is down already repeats.
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(button(page, name)).toBeEnabled();
+
+    await expect.poll(() => seen.saved).toBe(1);
+  });
+}
 
 test('waits for a PDF, and gives it up when the drawer closes', async ({
   page,
   request,
+  startConverter,
 }) => {
   const converter = await startConverter('hold');
   await openFilledForm(page, request);
@@ -180,7 +215,6 @@ test('waits for a PDF, and gives it up when the drawer closes', async ({
 
   await converter.says('stopped');
   expect(seen).toStrictEqual({requests: 1, saved: 0});
-  await converter.stop();
 });
 
 // As long as a German label can be, with a word that does not break.
