@@ -67,7 +67,7 @@ def write(place: places.Place, value: str, written: str) -> None:
             control, content.run(run_properties, run_text.elements(written))
         )
     else:
-        content.retype(text, run_text.clean(written))
+        run_text.retype(text, run_text.clean(written))
     content.release(properties)
     if place.kind is places.Kind.DATE:
         _date(properties, value)

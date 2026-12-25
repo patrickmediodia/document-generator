@@ -6,10 +6,8 @@ from lxml import etree
 
 from app.word import markup
 
-_W15 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
 _P = f"{markup.WORD}p"
 _T = f"{markup.WORD}t"
-_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 _R = f"{markup.WORD}r"
 _RUN_PROPERTIES = f"{markup.WORD}rPr"
 _SHOWING = f"{markup.WORD}showingPlcHdr"
@@ -87,13 +85,6 @@ def only_text(held: etree._Element) -> etree._Element | None:
     return texts[0] if len(texts) == 1 and texts[0].tag == _T else None
 
 
-def retype(element: etree._Element, text: str) -> None:
-    """Changes what a text element says, to text without breaks or tabs."""
-    element.text = text
-    if text != text.strip():
-        element.set(_SPACE, "preserve")
-
-
 def run(
     properties: etree._Element | None, held: list[etree._Element]
 ) -> etree._Element:
@@ -118,7 +109,7 @@ def release(properties: etree._Element) -> None:
     for tag in (
         _SHOWING,
         f"{markup.WORD}dataBinding",
-        f"{_W15}dataBinding",
+        f"{markup.WORD_2012}dataBinding",
     ):
         for node in properties.findall(tag):
             properties.remove(node)
