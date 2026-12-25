@@ -240,7 +240,3 @@ class DocumentPrograms:
             raise RuntimeError(
                 f"The built-in sample cannot be checked and filled: {error}"
             ) from error
-
-
-# The name by which the template library asks for them.
-Checker = DocumentPrograms
