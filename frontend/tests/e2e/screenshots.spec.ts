@@ -129,6 +129,8 @@ for (const {name, width, media} of looks.slice(0, 3)) {
     await page.setViewportSize({width, height: 720});
     await page.emulateMedia(media);
     await openFixedForm(page);
+    // The ring around a focused title is not drawn the same every time.
+    await page.getByRole('button', {name: 'Close'}).focus();
     await expect(page).toHaveScreenshot(`form-${name}.png`);
   });
 }
