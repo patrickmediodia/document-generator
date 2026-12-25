@@ -10,6 +10,7 @@ import {Column} from './column';
 import {FormActions} from './download/form-actions';
 import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
+import {useUnfinishedDates} from './fields/use-unfinished-dates';
 import {FormHeader} from './form-header';
 import type {FormTemplate} from './form-template';
 import type {DraftActions} from './use-drafts';
@@ -49,10 +50,7 @@ export function TemplateForm({
   actions,
 }: TemplateFormProps): ReactElement {
   const styles = useStyles();
-  const [unfinishedDates, setUnfinishedDates] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-
+  const unfinishedDates = useUnfinishedDates();
   // A new number draws the fields anew, which empties half-typed dates too.
   const [clearCount, setClearCount] = useState(0);
   const download = useDownload({
@@ -78,20 +76,6 @@ export function TemplateForm({
     },
     [actions, dismiss, templateId],
   );
-  const noteDate = useCallback((fieldId: string, isUnfinished: boolean) => {
-    setUnfinishedDates((current) => {
-      if (current.has(fieldId) === isUnfinished) {
-        return current;
-      }
-      const next = new Set(current);
-      if (isUnfinished) {
-        next.add(fieldId);
-      } else {
-        next.delete(fieldId);
-      }
-      return next;
-    });
-  }, []);
 
   return (
     <form
@@ -111,9 +95,9 @@ export function TemplateForm({
               key={field.id}
               field={field}
               answer={draft.answers[field.id]}
-              isUnfinishedDate={unfinishedDates.has(field.id)}
+              isUnfinishedDate={unfinishedDates.ids.has(field.id)}
               onAnswer={answer}
-              onUnfinishedDate={noteDate}
+              onUnfinishedDate={unfinishedDates.note}
             />
           ))}
         </div>
@@ -121,11 +105,11 @@ export function TemplateForm({
       <FormActions
         fields={fields}
         answers={draft.answers}
-        unfinishedDates={unfinishedDates}
+        unfinishedDates={unfinishedDates.ids}
         download={download}
         onClear={() => {
           actions.clear(templateId);
-          setUnfinishedDates(new Set());
+          unfinishedDates.forgetAll();
           setClearCount((count) => count + 1);
         }}
       />
