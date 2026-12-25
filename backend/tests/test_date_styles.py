@@ -83,11 +83,11 @@ def test_counts_the_places_of_each_style() -> None:
     """Checks that equal styles of one field are counted together."""
     result = _examine(_date() + _date("yyyy") + _date())
 
-    assert [(s.field, s.picture, s.places) for s in result.dates] == [
+    assert [(s.field, s.picture, s.place_count) for s in result.dates] == [
         ("name:a", "d MMMM yyyy", 2),
         ("name:a", "yyyy", 1),
     ]
-    assert result.places == {"name:a": 3}
+    assert result.place_counts == {"name:a": 3}
 
 
 def test_limits_the_number_of_styles(monkeypatch: pytest.MonkeyPatch) -> None:
