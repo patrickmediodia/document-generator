@@ -511,7 +511,7 @@ def test_answers_a_document_that_is_lost_as_the_connection_ends() -> None:
                 async with asyncio.timeout(5):
                     await request
             # The template's count is back, so it gets the next converter.
-            turns.join()
+            turns.join(taken)
             turns.offer(taken)
             assert await turns.take(_TEMPLATE, loop.time()) is taken
 

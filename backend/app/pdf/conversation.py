@@ -65,7 +65,7 @@ class Conversation:
         """
         async with asyncio.timeout(READY_SECONDS):
             await wire.read_ready(self._connection)
-        self._turns.join()
+        self._turns.join(self)
         try:
             while True:
                 await self._serve_one()

@@ -247,7 +247,7 @@ def _with_a_waiting_request(
 
     async def scenario() -> None:
         turns = dispatcher.Dispatcher[str]()
-        turns.join()
+        turns.join("converter")
         deadline = asyncio.get_running_loop().time() + 10
         waiting = asyncio.create_task(turns.take(_ONE, deadline))
         await _settle()
@@ -300,6 +300,24 @@ def test_the_wait_ending_as_a_converter_frees_loses_none() -> None:
             assert waiting.result() == "converter"
         else:
             assert await _next_gets(turns) == "converter"
+
+    _with_a_waiting_request(scenario)
+
+
+def test_a_converter_that_ended_is_not_given_back() -> None:
+    """Checks a request that leaves as its converter ends."""
+
+    async def scenario(
+        turns: dispatcher.Dispatcher[str], waiting: asyncio.Task[str]
+    ) -> None:
+        turns.offer("converter")
+        turns.leave("converter")
+        waiting.cancel()
+        await _settle()
+        turns.join("next")
+        turns.offer("next")
+
+        assert await _next_gets(turns) == "next"
 
     _with_a_waiting_request(scenario)
 
