@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import os
 import pathlib
+import shutil
 import stat
 
 from app import errors
@@ -31,6 +32,68 @@ def _storage_errors() -> Iterator[None]:
         yield
     except OSError as error:
         raise errors.StorageError(str(error)) from error
+
+
+@contextlib.contextmanager
+def staged_copy(
+    source: pathlib.Path, target: pathlib.Path
+) -> Iterator[pathlib.Path]:
+    """Writes and flushes a private copy of a file beside its target.
+
+    The block may look at the copy, then put it in place with `put_in_place`.
+    Otherwise it is removed when the block ends. What is left of an interrupted
+    attempt has the target's name and `.part`.
+
+    Yields:
+        The copy.
+
+    Raises:
+        StorageError: The copy cannot be written.
+    """
+    part = target.with_name(f"{target.name}.part")
+    try:
+        with _storage_errors():
+            part.unlink(missing_ok=True)
+            with (
+                source.open("rb") as original,
+                os.fdopen(os.open(part, _CREATE, 0o600), "wb") as copy,
+            ):
+                shutil.copyfileobj(original, copy)
+                copy.flush()
+                os.fsync(copy.fileno())
+        yield part
+    finally:
+        # Looking at a database with a write-ahead log makes two more files.
+        for suffix in ("", "-wal", "-shm"):
+            with contextlib.suppress(OSError):
+                part.with_name(f"{part.name}{suffix}").unlink(missing_ok=True)
+
+
+def put_in_place(copy: pathlib.Path, target: pathlib.Path) -> None:
+    """Renames a staged copy to its target, and flushes the folder.
+
+    The target is the old file or the whole new one, also through a power cut.
+
+    Raises:
+        StorageError: The copy cannot be renamed. The target is as it was.
+        UnflushedError: The copy is in place, but the folder cannot be flushed.
+    """
+    with _storage_errors():
+        copy.replace(target)
+    try:
+        _flush(target.parent)
+    except OSError as error:
+        raise errors.UnflushedError(str(error)) from error
+
+
+def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:
+    """Puts a private copy of a file in place, whole or not at all.
+
+    Raises:
+        StorageError: The copy cannot be written.
+    """
+    with staged_copy(source, target) as part:
+        put_in_place(part, target)
 
 
 class FileFolder:
@@ -70,6 +133,21 @@ class FileFolder:
                 continue
         return False
 
+    def free_bytes(self) -> int:
+        """Reads how much room the library has on its disks.
+
+        The `files` folder may be a link to another disk than the database's.
+
+        Returns:
+            What the app can still write on the fuller of the two.
+
+        Raises:
+            StorageError: The system does not say.
+        """
+        folders = (self.directory, self._root)
+        with _storage_errors():
+            return min(shutil.disk_usage(folder).free for folder in folders)
+
     def create(self) -> None:
         """Creates the data directory and whichever folders are missing.
 
@@ -83,6 +161,36 @@ class FileFolder:
             (self._root / name).mkdir(mode=0o700, exist_ok=True)
         _flush(self._root)
         _flush(self.directory)
+
+    def has(self, sha256: str, size: int) -> bool:
+        """Looks for a file of the right size, without reading it.
+
+        Returns:
+            True if it is there.
+        """
+        try:
+            status = self._path(sha256).lstat()
+        except OSError:
+            return False
+        return stat.S_ISREG(status.st_mode) and status.st_size == size
+
+    def remove_others(self, kept: set[str]) -> None:
+        """Searches the 256 folders, and removes every file not to be kept.
+
+        Args:
+            kept: The fingerprints of the files that stay.
+
+        Raises:
+            StorageError: Something cannot be read or removed.
+        """
+        with _storage_errors():
+            for name in _FOLDERS:
+                folder = self._root / name
+                others = [p for p in folder.iterdir() if p.name not in kept]
+                for path in others:
+                    path.unlink()
+                if others:
+                    _flush(folder)
 
     def read(self, sha256: str, size: int) -> bytes | None:
         """Reads a file and compares it with its size and fingerprint.

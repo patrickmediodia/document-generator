@@ -100,7 +100,8 @@ def settle(scan: results.Accepted) -> results.Accepted:
         if start is None or not isinstance(field.root, api_models.DateField):
             described.append(field)
             continue
-        if start.problem:
+        # The notice about its titles says enough.
+        if start.problem and field.root.id not in scan.differing_titles:
             added.append(notices.starts_empty(field.root.label, start.problem))
         described.append(
             api_models.TemplateField(

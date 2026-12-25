@@ -35,11 +35,36 @@ server's log names the file. Upload the same file again to repair it: the
 template keeps its name and date.
 
 If the database holds a template that cannot be read, the list leaves it out and
-shows the others. The server's log names its row. Restore a saved copy to get it
-back.
+shows the others. The server's log names its row. A newer version of the app may
+have made it, so delete nothing yet: see
+[when save makes no copy](containers.md#when-save-makes-no-copy).
 
-To copy the library, stop the server and copy the whole directory. A copy made
-while the app runs can mix old and new.
+To save, check or restore the library, see
+[the container's commands](containers.md#save). Run from source, the same
+commands work in `backend/`, with `DOCGEN_BACKUP_DIR` naming the folder:
+
+```sh
+DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
+```
+
+Copying the data directory by hand is safe only while the app is stopped. A copy
+made while it runs can mix old and new.
+
+## Room for templates
+
+The stored files may take 50 GB together. `DOCGEN_LIBRARY_LIMIT_GB` sets another
+whole number of gigabytes above 0, and any other value stops the start. It is a
+safety limit: the names and fields in the database do not count. An upload is
+refused with status 503 and nothing of it is stored in two cases:
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `library_full` | The file does not fit under the limit | Delete templates that nobody needs, or raise the limit |
+| `disk_full` | Less than 1 GB is free on the disk of the database or of `files` | Make room on that disk |
+
+Listing, filling and deleting go on. A file that the library has already needs
+no room under the limit, so it can be uploaded again, also to repair it. A
+repair writes the file, so it still needs the free disk.
 
 ## Deleting
 
@@ -62,11 +87,13 @@ the server's local access log.
 
 ## When the app does not start
 
-The message says what to do. A refused start changes no template or file.
+The message says what to do. A refused start changes no template or file. A
+library that can be read is opened also on a full disk.
 
 | Reason | What to do |
 | --- | --- |
-| The directory cannot be used | Check that the app can read and write it and that its disk has room, or restore a saved copy. Run from source, `DOCGEN_DATA_DIR` can name another directory |
+| `DOCGEN_LIBRARY_LIMIT_GB` is not a whole number above 0 | Correct it, or leave it unset |
+| The library cannot be opened | Check that the app can read and write it and that its disk has room, or [restore](containers.md#restore) a saved copy |
 | The database belongs to something else | Choose an empty directory, or a new volume for the container |
 | Another copy of the app holds the library | Stop it, or wait |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
@@ -82,9 +109,11 @@ real templates is in either. Before updating from one, stop the app and keep a
 copy of its directory. Then start with an empty directory and upload the
 templates again. To go back, start the older version with the old directory. It
 does not open a library in format 3.
-A version without the notice about equations, or about a field that starts
-empty, answers 503 `storage_unavailable` when a template that has the notice is
-opened or uploaded again. Delete the template and upload the file again.
+A version that does not know a notice of a template, such as one about
+equations, a field that starts empty, different titles or names that were left,
+answers 503 `storage_unavailable` when that template is opened or uploaded
+again. Delete the template and upload the file again. A template that was
+already stored gets new notices only that way too.
 
 A template stored by a version without starting values has none: its fields start
 empty. To read them, delete the template and upload the file again.
@@ -136,6 +165,31 @@ and from `{{name}}` text. A document needs at least one. The response's
 `notices` list what was left out, such as locked or unsupported controls.
 Equations are not filled. The `notices` also name `{{name}}` text inside one,
 though not in every case, such as in locked content or past 50 notices.
+
+Some places are never filled. For each kind there is one notice, which quotes up
+to five names and counts the others, up to 1,000.
+
+| Kind of place | Read from | Code |
+| --- | --- | --- |
+| Link address | Link targets, also with `%7B%7B`, and `HYPERLINK` instructions, without their tooltips | `name_left` |
+| Comment | The comments | `name_left` |
+| Picture description | The description and title of drawings and older pictures | `name_left` |
+| Document properties | Title, subject, company and custom properties | `name_left` |
+| Word field instruction | Every other instruction | `name_left` |
+| Older form field or mail merge field | Its name, whether or not it holds `{{name}}`. `ADDRESSBLOCK` and `GREETINGLINE` count too | `unsupported_control` |
+| Control without settings | Its words, if it has no names or controls in it | `unsupported_control` |
+
+`{{name}}` text elsewhere, such as in charts, SmartArt, WordArt or a link's
+tooltip, is left without a notice.
+
+What a filled control holds is replaced, so nothing in it is reported. The
+exception is a link in a control that starts with its text: it stays if the
+answer is that text, and a notice says so. A blank answer replaces it.
+
+Controls with one tag make one field. If their titles differ, by more than
+capitals, spaces and underscores, its label has the first three, such as
+"Street / City", and a `differing_titles` notice names them. Such a field gets
+no `starts_empty` notice.
 
 A list's options leave out the entry that asks for a choice, such as Word's
 "Choose an item.", in any language. It is known by its form: the first entry has

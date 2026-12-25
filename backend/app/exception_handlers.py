@@ -20,6 +20,8 @@ _STATUSES = {
     api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
     api_models.ErrorCode.TEMPLATE_FILE_DAMAGED: 500,
     api_models.ErrorCode.STORAGE_UNAVAILABLE: 503,
+    api_models.ErrorCode.LIBRARY_FULL: 503,
+    api_models.ErrorCode.DISK_FULL: 503,
     api_models.ErrorCode.SERVER_BUSY: 503,
     api_models.ErrorCode.CONVERTER_UNAVAILABLE: 503,
 }
@@ -58,6 +60,18 @@ async def _unavailable(
         api_models.ErrorCode.STORAGE_UNAVAILABLE,
         "Templates cannot be read or saved just now. Check the data directory "
         "and free disk space, then try again.",
+    )
+
+
+async def _disk_full(
+    unused_request: fastapi.Request, error: errors.DiskFullError
+) -> responses.JSONResponse:
+    # The message describes the disk, never what it holds.
+    _LOGGER.warning("The disk is full or almost full: %s", error)
+    return _respond(
+        api_models.ErrorCode.DISK_FULL,
+        "The disk of the app is almost full. Ask the person who runs the app "
+        "to make room.",
     )
 
 
@@ -105,5 +119,6 @@ def register(application: fastapi.FastAPI) -> None:
     application.exception_handler(errors.RefusedError)(_refused)
     application.exception_handler(requests.ClientDisconnect)(_interrupted)
     application.exception_handler(errors.StorageError)(_unavailable)
+    application.exception_handler(errors.DiskFullError)(_disk_full)
     application.exception_handler(errors.DamagedFileError)(_damaged)
     application.exception_handler(exceptions.RequestValidationError)(_invalid)

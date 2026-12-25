@@ -17,6 +17,7 @@ import pytest
 from starlette import types
 
 from app import api_models
+from app import config
 from app import dependencies
 from app import uploads
 from app import work_queue
@@ -209,7 +210,8 @@ class _App:
             The count.
         """
         store = dependencies.get_store(
-            self.application.dependency_overrides[dependencies.get_settings]()
+            self.application.dependency_overrides[dependencies.get_settings](),
+            config.read_library_limit(),
         )
         return len(await asyncio.to_thread(store.summaries))
 
@@ -516,7 +518,8 @@ def test_a_slow_check_holds_up_nobody_else(
         for number in range(5):
             assert await (await app.send(bytes([number]))).answer() == (201, "")
         store = dependencies.get_store(
-            app.application.dependency_overrides[dependencies.get_settings]()
+            app.application.dependency_overrides[dependencies.get_settings](),
+            config.read_library_limit(),
         )
         listed = await asyncio.to_thread(store.summaries)
         assert len(listed) == 5

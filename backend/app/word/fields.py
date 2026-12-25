@@ -9,6 +9,9 @@ from lxml import etree
 from app import api_models
 from app import errors
 from app.word import date_styles
+from app.word import left_names
+from app.word import left_reading
+from app.word import names
 from app.word import notices
 from app.word import place_finder
 from app.word import places
@@ -16,6 +19,8 @@ from app.word import starts
 
 MAX_FIELDS = 500
 MAX_NOTICES = 50
+# Titles that the label of one field shows.
+MAX_TITLES = 3
 # What all fields of one template start with, so that answers stay small.
 MAX_STARTS_LENGTH = 200_000
 _TOO_MANY_FIELDS = (
@@ -36,6 +41,49 @@ class Scan:
     # How many places each field fills, counting both forms of a text box.
     place_counts: dict[str, int]
     dates: list[date_styles.DateUse]
+    # The fields whose controls have different titles.
+    differing_titles: list[str]
+
+
+@dataclasses.dataclass
+class _LeftOut:
+    """What cannot be filled, without repeats, up to what notices show."""
+
+    items: dict[places.Skipped, None] = dataclasses.field(default_factory=dict)
+    codes: set[api_models.NoticeCode] = dataclasses.field(default_factory=set)
+
+    def add(self, skipped: places.Skipped) -> None:
+        """Takes in one item."""
+        self.codes.add(skipped.code)
+        if len(self.items) < MAX_NOTICES:
+            self.items[skipped] = None
+
+
+class _Titles:
+    """The first few different titles of one field's controls."""
+
+    def __init__(self) -> None:
+        """Starts with none."""
+        # Where each title first stands, and how it is written there.
+        self._first: dict[str, tuple[int, str]] = {}
+
+    def add(self, place: places.Place) -> None:
+        """Takes in the title of a place, if it has one."""
+        if not place.titled:
+            return
+        key = names.key(place.label)
+        found = (place.position, place.label)
+        self._first[key] = min(found, self._first.get(key, found))
+        if len(self._first) > MAX_TITLES:
+            del self._first[max(self._first, key=self._first.__getitem__)]
+
+    def listed(self) -> list[str]:
+        """Lists the titles.
+
+        Returns:
+            Each one, in the order of the document.
+        """
+        return [title for _, title in sorted(self._first.values())]
 
 
 class _Field:
@@ -44,7 +92,8 @@ class _Field:
     def __init__(self, place: places.Place, start: starts.Start | None) -> None:
         self.start = start or starts.Start()
         self.first = place
-        self.titled = place if place.titled else None
+        self.titles = _Titles()
+        self.titles.add(place)
         self.count = 1
         # Markers are written over, so only a control stays in a filled copy.
         self.in_control = not place.slices
@@ -70,10 +119,7 @@ class _Field:
         self.add_start(start)
         # A value can be typed freely only where every place allows it.
         self.allows_other = self.allows_other and place.allows_other
-        if place.titled and (
-            self.titled is None or place.position < self.titled.position
-        ):
-            self.titled = place
+        self.titles.add(place)
         if place.position < self.first.position:
             self.first = place
 
@@ -84,7 +130,7 @@ class _Field:
     @property
     def label(self) -> str:
         """What people see it called."""
-        return (self.titled or self.first).label
+        return " / ".join(self.titles.listed()) or self.first.label
 
     @property
     def has_differing_checkboxes(self) -> bool:
@@ -181,12 +227,16 @@ def _within_room(ordered: Sequence[_Field]) -> list[starts.Start]:
     return kept
 
 
-def _to_check(field: _Field, start: starts.Start) -> api_models.Notice | None:
+def _to_check(field: _Field, start: starts.Start) -> list[api_models.Notice]:
+    found: list[api_models.Notice] = []
+    titles = field.titles.listed()
+    if len(titles) > 1:
+        found.append(notices.differing_titles(titles))
     if field.has_differing_checkboxes:
-        return notices.differing_checkboxes(field.label)
-    if start.problem:
-        return notices.starts_empty(field.label, start.problem)
-    return None
+        found.append(notices.differing_checkboxes(field.label))
+    elif start.problem and len(titles) <= 1:
+        found.append(notices.starts_empty(field.label, start.problem))
+    return found
 
 
 def arrange(
@@ -283,6 +333,28 @@ def _compare_forms(
             dates.spoil(key)
 
 
+def _filled(
+    found_fields: dict[str, _Field], in_controls: Sequence[places.Place]
+) -> dict[etree._Element, bool]:
+    """Finds the controls that filling writes into, among those given.
+
+    Args:
+        found_fields: The fields of the document.
+        in_controls: The places of controls that hold something to report,
+            also in second forms.
+
+    Returns:
+        Each control, and whether it is left as it is when the answer is the
+        text that its field starts with.
+    """
+    filled: dict[etree._Element, bool] = {}
+    for place in in_controls:
+        field = found_fields.get(place.key)
+        if field is not None and field.first.kind is place.kind:
+            filled[place.element] = bool(field.start.value)
+    return filled
+
+
 def _described(
     ordered: Sequence[_Field],
 ) -> tuple[list[api_models.TemplateField], list[api_models.Notice]]:
@@ -295,18 +367,22 @@ def _described(
     to_check: list[api_models.Notice] = []
     for field, start in zip(ordered, _within_room(ordered), strict=True):
         described.append(field.build(start.value))
-        notice = _to_check(field, start)
-        if notice:
-            to_check.append(notice)
+        to_check += _to_check(field, start)
     return described, to_check
 
 
-def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
+def scan(
+    parts: Sequence[etree._Element],
+    language: str | None = None,
+    left: left_reading.Reading | None = None,
+) -> Scan:
     """Lists the fields of a document.
 
     Args:
         parts: The roots of the parts that can hold fields.
         language: The default language of the document.
+        left: The names that stay as they are, found while opening the
+            document.
 
     Returns:
         The fields, in the order they first appear, and the notices.
@@ -316,32 +392,39 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             here or in a filled copy.
     """
     found_fields: dict[str, _Field] = {}
-    left_out: dict[places.Skipped, None] = {}
-    skipped_codes: set[api_models.NoticeCode] = set()
+    left = left or left_reading.Reading()
+    left_out = _LeftOut()
     copies = _Copies()
     dates = date_styles.Tally(language)
     boxes: set[str] = set()
+    in_controls: list[places.Place] = []
+    holds_reportable = left.reportable()
     for found in place_finder.find(parts):
         if isinstance(found, places.BoxWithMarkers):
             # A box with nothing to match by is a field of its own.
             boxes.add(found.key or f"box:{len(boxes)}")
             continue
+        if isinstance(found, places.WithoutSettings):
+            left.names.add(left_names.Where.CONTROL, found.words)
+            continue
         if isinstance(found, places.Skipped):
-            skipped_codes.add(found.code)
-            if len(left_out) < MAX_NOTICES:
-                left_out[found] = None
+            left_out.add(found)
             continue
         _take(found_fields, found, dates, copies)
+        if not found.slices and holds_reportable(found.element):
+            in_controls.append(found)
+    _compare_forms(found_fields, copies, dates)
+    groups = left.groups(_filled(found_fields, in_controls))
     if not found_fields:
         raise errors.RefusedError(
             api_models.ErrorCode.NO_FIELDS,
-            notices.no_fields(skipped_codes),
+            notices.no_fields(left_out.codes, [g.where for g in groups]),
         )
     _check_filled_copy(found_fields, boxes)
-    _compare_forms(found_fields, copies, dates)
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
     described, to_check = _described(ordered)
-    others = [notices.notice(skipped) for skipped in left_out]
+    others = [notices.left(group) for group in groups]
+    others += [notices.notice(skipped) for skipped in left_out.items]
     return Scan(
         described,
         arrange(to_check, others),
@@ -350,4 +433,9 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             for key, field in found_fields.items()
         },
         dates.uses(),
+        [
+            key
+            for key, field in found_fields.items()
+            if len(field.titles.listed()) > 1
+        ],
     )

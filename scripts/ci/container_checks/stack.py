@@ -57,7 +57,11 @@ class Stack:
             capture_output=True,
             text=True,
             check=False,
-            env={**os.environ, "DOCGEN_PORT": str(self.port)},
+            env={
+                **os.environ,
+                "DOCGEN_PORT": str(self.port),
+                "DOCGEN_BACKUP_DIR": str(self.backup_folder),
+            },
             timeout=600,
         )
         if check and result.returncode != 0:
@@ -150,6 +154,82 @@ class Stack:
         command += ["app", "python", "-", *arguments]
         return self.compose(*command, stdin=code).stdout.strip()
 
+    @property
+    def backup_folder(self) -> pathlib.Path:
+        """The folder that copies are saved in."""
+        return self.scratch / "backup"
+
+    def backup(
+        self, *arguments: str, check: bool = True
+    ) -> subprocess.CompletedProcess[str]:
+        """Runs one command of the `backup` entry.
+
+        Args:
+            *arguments: The command, such as "save".
+            check: Whether the command has to work.
+
+        Returns:
+            How it ended and what it wrote.
+        """
+        command = ("run", "--rm", "-T", "backup", *arguments)
+        return self.compose(*command, check=check)
+
+    def _as_root_on_backups(self, *command: str) -> None:
+        self.docker(
+            "run",
+            "--rm",
+            "--user",
+            "0",
+            "--network",
+            "none",
+            "--security-opt",
+            "label=disable",
+            "--volume",
+            f"{self.backup_folder}:/backup",
+            f"{self.project}-app",
+            *command,
+        )
+
+    def make_backup_folder(self) -> None:
+        """Creates the folder for copies, owned by the app's user."""
+        self.backup_folder.mkdir()
+        self._as_root_on_backups("chown", "10001:10001", "/backup")
+
+    def sibling(self, suffix: str) -> Stack:
+        """Names a second test project, beside this one.
+
+        Returns:
+            The project, which has nothing yet.
+        """
+        return Stack(
+            f"{self.project}-{suffix}",
+            self.port,
+            self.source,
+            self.scratch / suffix,
+        )
+
+    def python_on_a_small_disk(self, program: str) -> str:
+        """Runs a program from `inside/` with a small disk at /full.
+
+        Returns:
+            What it printed.
+        """
+        return self.docker(
+            "run",
+            "--rm",
+            "--interactive",
+            "--network",
+            "none",
+            "--tmpfs",
+            "/full:size=2m,mode=1777",
+            "--env",
+            "DOCGEN_DATA_DIR=/full/data",
+            f"{self.project}-app",
+            "python",
+            "-",
+            stdin=(_INSIDE / program).read_text(),
+        ).stdout.strip()
+
     def inspect(self, service: str = "app") -> dict[str, object]:
         """Reads how the runtime set up a service's container.
 
@@ -186,7 +266,8 @@ class Stack:
         """Makes sure that the test cannot touch anyone's data.
 
         Raises:
-            failures.CheckError: The project is the app's own, or has data.
+            failures.CheckError: The project is the app's own, or has data or
+                containers.
         """
         failures.require(
             self.project != OWN_PROJECT,
@@ -199,14 +280,33 @@ class Stack:
             not volumes.stdout.strip(),
             f"the project {self.project} already has data, so it is not used",
         )
+        containers = self.docker(
+            "ps",
+            "--all",
+            "--quiet",
+            "--filter",
+            f"label=com.docker.compose.project={self.project}",
+        )
+        failures.require(
+            not containers.stdout.strip(),
+            f"the project {self.project} already has containers, so it is not"
+            " used",
+        )
 
     def remove(self) -> None:
-        """Removes the test project's containers, image and data."""
+        """Removes the test project's containers, image and data.
+
+        Also the copies, which only root may remove.
+        """
+        if self.backup_folder.is_dir():
+            self._as_root_on_backups(
+                "find", "/backup", "-mindepth", "1", "-delete"
+            )
         self.compose(
             "down",
             "--volumes",
             "--rmi",
-            "local",
+            "all",
             "--remove-orphans",
             check=False,
         )

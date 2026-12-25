@@ -254,7 +254,12 @@ first run also downloads LibreOffice. It does not start if that project already 
 
 For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
 CI uses the pull request's base. Without it, or if that revision has no
-container, the current commit is started from a second folder.
+container, the current commit is started from a second folder. An unknown
+revision fails the check.
+
+The script runs the browser journey with `DOCGEN_TEST_URL`. **A browser test
+run with it deletes every template of the app that it names**, so never set it to
+an app whose templates you want to keep.
 
 On Podman, point the `docker` command at its socket:
 

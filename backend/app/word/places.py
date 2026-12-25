@@ -62,6 +62,13 @@ class BoxWithMarkers:
 
 
 @dataclasses.dataclass(frozen=True)
+class WithoutSettings:
+    """A control without settings, which has words that stay as they are."""
+
+    words: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Skipped:
     """Something that cannot be filled."""
 

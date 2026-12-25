@@ -11,6 +11,7 @@ disk keeps what it confirms:
   lets nobody else change what uses it meanwhile.
 """
 
+import errno
 import logging
 import uuid
 
@@ -20,25 +21,50 @@ from app import file_folder
 from app.database import sqlite
 
 _LOGGER = logging.getLogger("uvicorn.error")
+_NO_ROOM = (errno.ENOSPC, errno.EDQUOT)
+# SQLite needs a little room even to delete, so uploads leave this much free.
+_RESERVE_BYTES = 1024**3
+_LIBRARY_FULL = (
+    "The library is full. Delete templates that nobody needs, then try again."
+)
+
+
+def _lacks_room(error: Exception) -> bool:
+    """Tells a full disk from other failures.
+
+    Returns:
+        True if only room is missing.
+    """
+    if isinstance(error, errors.DiskFullError):
+        return True
+    cause = error if isinstance(error, OSError) else error.__cause__
+    return isinstance(cause, OSError) and cause.errno in _NO_ROOM
 
 
 class TemplateStore:
     """Adds, reads and deletes templates with their files."""
 
     def __init__(
-        self, database: sqlite.Database, files: file_folder.FileFolder
+        self,
+        database: sqlite.Database,
+        files: file_folder.FileFolder,
+        limit_bytes: int,
     ) -> None:
         """Sets where templates are kept.
 
         Args:
             database: Keeps the details, and the list of files.
             files: Keeps the files.
+            limit_bytes: The most that the files may take together.
         """
         self._database = database
         self._files = files
+        self._limit_bytes = limit_bytes
 
     def prepare(self) -> None:
         """Opens the library, creating what a new one needs, and cleans up.
+
+        A library that can be read is opened also when its disk is full.
 
         Raises:
             StartError: The library cannot be opened. A refused start changes no
@@ -49,13 +75,21 @@ class TemplateStore:
         except errors.StartError:
             raise
         except (OSError, errors.StorageError) as error:
-            raise errors.StartError(
-                f"Cannot use the data directory {self._files.directory}:"
-                f" {error}. Check that the app can read and write it and that"
-                " its disk has room, or restore a saved copy. Run from source,"
-                " DOCGEN_DATA_DIR can name another directory."
-            ) from error
+            if not (_lacks_room(error) and self._can_list()):
+                message = errors.unopened_message(self._files.directory, error)
+                raise errors.StartError(message) from error
+            _LOGGER.error(
+                "The disk is full. Templates can be listed and filled. Make"
+                " room to add or delete them."
+            )
         self._clean_up_everything()
+
+    def _can_list(self) -> bool:
+        try:
+            self._database.summaries()
+        except errors.StorageError:
+            return False
+        return True
 
     def _open(self) -> None:
         # The files first: another copy that is starting a new library saves
@@ -114,7 +148,8 @@ class TemplateStore:
     ) -> api_models.Template | None:
         """Stores a template and its file, unless the file has a template.
 
-        A missing or damaged file is written again.
+        A missing or damaged file is written again. A file that the library has
+        already counts once, so it needs no room under the limit.
 
         Args:
             template: The template as the API describes it.
@@ -124,12 +159,16 @@ class TemplateStore:
             None if the template was added, else the one that has the file.
 
         Raises:
+            RefusedError: The library has no room for the file.
+            DiskFullError: The disk is full or almost full.
             StorageError: The template or its file cannot be saved.
         """
         try:
             return self._add(template, content)
-        except errors.StorageError:
+        except errors.StorageError as error:
             self._clean_up(template.sha256)
+            if _lacks_room(error):
+                raise errors.DiskFullError(str(error)) from error
             raise
 
     def _add(
@@ -138,14 +177,14 @@ class TemplateStore:
         sha256 = template.sha256
         while True:
             # First save that the file may exist.
-            with self._database.change(sha256) as change:
-                change.announce(len(content))
+            self._announce(sha256, len(content))
             with self._database.change(sha256) as change:
                 # Somebody deleted the file in between, so start again.
                 if not change.is_announced():
                     continue
                 # Then put the file on the disk.
                 if self._files.read(sha256, len(content)) is None:
+                    self._require_reserve()
                     self._files.write(sha256, content)
                 # Also for a good file: flushing it may have failed before.
                 self._files.flush_folder(sha256)
@@ -154,6 +193,37 @@ class TemplateStore:
                 if holder is None:
                     change.add(template)
                 return holder
+
+    def _announce(self, sha256: str, size: int) -> None:
+        """Saves that a file may exist, if the library has room for it.
+
+        Raises:
+            RefusedError: The library is full.
+        """
+        if self._announce_within_limit(sha256, size):
+            return
+        # What an interrupted upload or deletion left behind counts too.
+        self._clean_up_everything()
+        if not self._announce_within_limit(sha256, size):
+            raise errors.RefusedError(
+                api_models.ErrorCode.LIBRARY_FULL, _LIBRARY_FULL
+            )
+
+    def _announce_within_limit(self, sha256: str, size: int) -> bool:
+        # One change, so that two uploads cannot both take the last room.
+        with self._database.change(sha256) as change:
+            # A file with a record is counted already.
+            fits = change.is_announced() or (
+                change.total_size() + size <= self._limit_bytes
+            )
+            if fits:
+                change.announce(size)
+            return fits
+
+    def _require_reserve(self) -> None:
+        free = self._files.free_bytes()
+        if free < _RESERVE_BYTES:
+            raise errors.DiskFullError(f"only {free} bytes are free")
 
     def delete(self, identifier: uuid.UUID) -> bool:
         """Deletes one template, and its file if nothing else uses it.
