@@ -36,6 +36,7 @@ class _Field:
         self.titled = place if place.titled else None
         self.count = 1
         self.allows_other = place.allows_other
+        self.states = {place.checked}
 
     def add(self, place: places.Place) -> None:
         """Counts another place.
@@ -51,6 +52,7 @@ class _Field:
                 notices.conflict(self.first.label),
             )
         self.count += 1
+        self.states.add(place.checked)
         # A value can be typed freely only where every place allows it.
         self.allows_other = self.allows_other and place.allows_other
         if place.titled and (
@@ -59,6 +61,16 @@ class _Field:
             self.titled = place
         if place.position < self.first.position:
             self.first = place
+
+    @property
+    def label(self) -> str:
+        """What people see it called."""
+        return (self.titled or self.first).label
+
+    @property
+    def has_differing_checkboxes(self) -> bool:
+        """Whether some of its boxes are ticked and others are not."""
+        return len(self.states) > 1
 
     def build(self) -> api_models.TemplateField:
         """Describes the field as the API does.
@@ -69,12 +81,15 @@ class _Field:
         first = self.first
         common = {
             "id": first.key,
-            "label": (self.titled or first).label,
+            "label": self.label,
             "occurrences": self.count,
             "type": first.kind.value,
         }
         extra: dict[str, object] = {}
-        if first.kind is places.Kind.DATE:
+        if first.kind is places.Kind.CHECKBOX:
+            # One answer fills every box, so it starts ticked only if all are.
+            extra = {"checked": self.states == {True}}
+        elif first.kind is places.Kind.DATE:
             extra = {"date_format": first.date_format}
         elif first.kind is places.Kind.CHOICE:
             extra = {
@@ -141,9 +156,18 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             notices.no_fields(skipped_codes),
         )
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
+    differing = [
+        notices.differing_checkboxes(field.label)
+        for field in ordered
+        if field.has_differing_checkboxes
+    ]
+    others = [notices.notice(skipped) for skipped in left_out]
+    # Boxes to check come first. They take over half of the room only when the
+    # other notices leave it free.
+    room = max(MAX_NOTICES // 2, MAX_NOTICES - len(others))
     return Scan(
         [field.build() for field in ordered],
-        [notices.notice(skipped) for skipped in left_out],
+        (differing[:room] + others)[:MAX_NOTICES],
         {key: field.count + copies[key] for key, field in found_fields.items()},
         dates.uses(),
     )

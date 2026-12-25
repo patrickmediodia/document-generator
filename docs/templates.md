@@ -90,6 +90,13 @@ Fields come from text, date, dropdown, combo box and checkbox content controls,
 and from `{{name}}` text. A document needs at least one. The response's
 `notices` list what was left out, such as locked or unsupported controls.
 
+A checkbox field's `checked` tells whether the template has the box ticked, read
+from the control's state and not from the symbol that it shows. It is `false` if
+boxes of one name differ, and the `notices` then name the field. Filling does not
+use it: a box without an answer is unticked, so send `true` to keep a tick. A
+template that was stored without `checked` reads as unticked. To read its ticks,
+delete it and upload the file again.
+
 | Limit | Value |
 | --- | --- |
 | Uploaded file | 10 MB |

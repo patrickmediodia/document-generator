@@ -22,6 +22,24 @@ _TEMPLATE = (
 )
 
 
+def _read_template(stored: str) -> api_models.Template:
+    """Reads a template as the database holds it.
+
+    A stored checkbox can lack `checked`, which the API always sends. It reads
+    as unticked, so that the template still opens.
+
+    Returns:
+        The template.
+    """
+    template: object = json.loads(stored)
+    # Anything of another shape is left for the model to reject.
+    fields = template.get("fields") if isinstance(template, dict) else None
+    for field in fields if isinstance(fields, list) else []:
+        if isinstance(field, dict) and field.get("type") == "checkbox":
+            field.setdefault("checked", False)
+    return api_models.Template.model_validate(template)
+
+
 def _why_not_started(
     directory: pathlib.Path, version: int, error: OSError | errors.StorageError
 ) -> str:
@@ -161,7 +179,7 @@ class Database:
                 ).fetchone()
                 if row is None:
                     raise errors.StorageError("a hash has no template")
-                return api_models.Template.model_validate_json(row[0])
+                return _read_template(row[0])
             connection.execute(
                 "INSERT INTO templates VALUES (?, ?, ?, ?, ?, ?)",
                 (
@@ -206,7 +224,7 @@ class Database:
             ).fetchone()
             if row is None:
                 return None
-            return api_models.Template.model_validate_json(row[0])
+            return _read_template(row[0])
 
     def content(self, identifier: uuid.UUID) -> bytes | None:
         """Reads the file of one template.

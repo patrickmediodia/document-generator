@@ -1,0 +1,208 @@
+"""Runs Compose and the container runtime for the test project.
+
+Both are reached through the `docker` command. To test on Podman, set
+DOCKER_HOST to its socket.
+"""
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+
+from container_checks import failures
+
+# The project that people run, whose data a test must never touch.
+OWN_PROJECT = "documents-generator"
+_INSIDE = pathlib.Path(__file__).resolve().parent / "inside"
+
+
+class Stack:
+    """One Compose project, on a port of its own."""
+
+    def __init__(
+        self,
+        project: str,
+        port: int,
+        source: pathlib.Path,
+        scratch: pathlib.Path,
+    ) -> None:
+        """Sets what is tested.
+
+        Args:
+            project: The Compose project's name.
+            port: The port on this computer that the app answers on.
+            source: The folder that holds `compose.yaml`.
+            scratch: A folder for files that last as long as the test.
+        """
+        self.project = project
+        self.port = port
+        self.source = source
+        self.scratch = scratch
+
+    def docker(
+        self, *arguments: str, stdin: str = "", check: bool = True
+    ) -> subprocess.CompletedProcess[str]:
+        """Runs the container runtime's command.
+
+        Returns:
+            How it ended and what it wrote.
+
+        Raises:
+            failures.CheckError: It failed, and was expected to work.
+        """
+        result = subprocess.run(
+            ["docker", *arguments],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "DOCGEN_PORT": str(self.port)},
+            timeout=600,
+        )
+        if check and result.returncode != 0:
+            command = " ".join(arguments)
+            raise failures.CheckError(
+                f"docker {command}\n{result.stderr[-4000:]}"
+            )
+        return result
+
+    def compose(
+        self,
+        *arguments: str,
+        source: pathlib.Path | None = None,
+        override: pathlib.Path | None = None,
+        stdin: str = "",
+        check: bool = True,
+    ) -> subprocess.CompletedProcess[str]:
+        """Runs a Compose command on the test project.
+
+        Args:
+            *arguments: The command and its options.
+            source: Another folder to run it from.
+            override: A Compose file that changes `compose.yaml`.
+            stdin: What the command reads.
+            check: Whether the command has to work.
+
+        Returns:
+            How it ended and what it wrote.
+        """
+        folder = source or self.source
+        files = ["-f", str(folder / "compose.yaml")]
+        if override is not None:
+            files += ["-f", str(override)]
+        return self.docker(
+            "compose",
+            "--project-name",
+            self.project,
+            "--project-directory",
+            str(folder),
+            *files,
+            *arguments,
+            stdin=stdin,
+            check=check,
+        )
+
+    def start(
+        self,
+        source: pathlib.Path | None = None,
+        override: pathlib.Path | None = None,
+    ) -> None:
+        """Builds and starts the app as the README says."""
+        self.compose(
+            "up",
+            "--build",
+            "--detach",
+            "--wait",
+            source=source,
+            override=override,
+        )
+
+    def python(self, program: str, *arguments: str) -> str:
+        """Runs a program from `inside/` in the running container.
+
+        Returns:
+            What it printed.
+        """
+        code = (_INSIDE / program).read_text()
+        command = ("exec", "-T", "app", "python", "-", *arguments)
+        return self.compose(*command, stdin=code).stdout.strip()
+
+    def python_beside(
+        self, program: str, *arguments: str, user: str = ""
+    ) -> str:
+        """Runs a program from `inside/` in a container of its own.
+
+        It has the app's image and data, also while the app is stopped.
+
+        Returns:
+            What it printed.
+        """
+        code = (_INSIDE / program).read_text()
+        # The image is there, and a build would write into the answer.
+        command = ["run", "--rm", "--no-deps", "-T", "--pull", "never"]
+        if user:
+            command += ["--user", user]
+        command += ["app", "python", "-", *arguments]
+        return self.compose(*command, stdin=code).stdout.strip()
+
+    def inspect(self) -> dict[str, object]:
+        """Reads how the runtime set up the app's container.
+
+        Returns:
+            What `docker inspect` says about it.
+
+        Raises:
+            failures.CheckError: It has no container, or another shape came.
+        """
+        identifier = self.compose("ps", "--all", "--quiet", "app").stdout
+        failures.require(identifier.strip(), "the app has no container")
+        answer: object = json.loads(
+            self.docker("inspect", identifier.strip()).stdout
+        )
+        if not (isinstance(answer, list) and isinstance(answer[0], dict)):
+            raise failures.CheckError("docker inspect gave another shape")
+        described: dict[str, object] = answer[0]
+        return described
+
+    def logs(self) -> str:
+        """Reads what the app's container has logged.
+
+        Returns:
+            The lines.
+        """
+        return self.compose("logs", "--no-color", "app").stdout
+
+    def show_logs(self) -> None:
+        """Prints the end of the log, to explain a failure."""
+        result = self.compose("logs", "--no-color", "--tail", "30", check=False)
+        print(result.stdout, file=sys.stderr)
+
+    def require_unused(self) -> None:
+        """Makes sure that the test cannot touch anyone's data.
+
+        Raises:
+            failures.CheckError: The project is the app's own, or has data.
+        """
+        failures.require(
+            self.project != OWN_PROJECT,
+            f"{OWN_PROJECT} holds real templates. Use another test project.",
+        )
+        volumes = self.docker(
+            "volume", "ls", "--quiet", "--filter", f"name={self.project}_"
+        )
+        failures.require(
+            not volumes.stdout.strip(),
+            f"the project {self.project} already has data, so it is not used",
+        )
+
+    def remove(self) -> None:
+        """Removes the test project's containers, image and data."""
+        self.compose(
+            "down",
+            "--volumes",
+            "--rmi",
+            "local",
+            "--remove-orphans",
+            check=False,
+        )
