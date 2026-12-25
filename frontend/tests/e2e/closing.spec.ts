@@ -82,6 +82,43 @@ async function expectKept(
   expect(await entries(page)).toBe(count);
 }
 
+/** Loads the present address once more, for which Firefox renews the entry. */
+async function loadAgain(page: Page) {
+  await page.evaluate(() => {
+    window.location.assign(window.location.href);
+  });
+}
+
+/** Changes the address, more than once without waiting in between. */
+async function visit(page: Page, ...addresses: string[]) {
+  await page.evaluate((hashes) => {
+    for (const hash of hashes) {
+      window.location.hash = hash;
+    }
+  }, addresses);
+}
+
+/** Opens the gallery with another page before it, and gives a form's address. */
+async function openGallery(page: Page, ...names: string[]) {
+  for (const name of names) {
+    const fields = formDocument({text: ['Client', name]});
+    await addDocument(page.request, name, fields);
+  }
+  await page.goto('about:blank');
+  await page.goto('/#/');
+  return Promise.all(
+    names.map(
+      async (name) => (await card(page, name).getAttribute('href')) ?? '',
+    ),
+  );
+}
+
+/** Close still asks, so the app has not lost its place in the history. */
+async function expectCloseAsks(page: Page) {
+  await button(page, 'Close').click();
+  await expect(question(page)).toBeVisible();
+}
+
 const ways = [
   {way: 'Close', close: (page: Page) => button(page, 'Close').click()},
   {way: 'Escape', close: (page: Page) => page.keyboard.press('Escape')},
@@ -157,6 +194,56 @@ for (const {way, close} of ways.filter(({isDeeper}) => isDeeper !== true)) {
     await expectGallery(page);
   });
 }
+
+test('keeps to the app after the same address was loaded again', async ({
+  page,
+}) => {
+  await openGallery(page, 'Offer');
+  await loadAgain(page);
+  await card(page, 'Offer').click();
+  await expectForm(page, 'Offer');
+  const before = await type(page);
+
+  await page.goBack();
+  await button(page, 'Keep editing').click();
+
+  await expectKept(page, before);
+  await expectCloseAsks(page);
+});
+
+test('finds the form again after a form was loaded again', async ({page}) => {
+  const [, invoice = ''] = await openGallery(page, 'Offer', 'Invoice');
+  await card(page, 'Offer').click();
+  await expectForm(page, 'Offer');
+  await loadAgain(page);
+  await visit(page, invoice);
+  await expectForm(page, 'Invoice');
+  await page.goBack();
+  await expectForm(page, 'Offer');
+  const before = await type(page);
+
+  await page.goForward();
+  await button(page, 'Keep editing').click();
+
+  await expectKept(page, before);
+  await expectCloseAsks(page);
+});
+
+test('finds the form again after two quick address changes', async ({page}) => {
+  const [offer = ''] = await openGallery(page, 'Offer');
+  await visit(page, '#/templates', offer);
+  await expectForm(page, 'Offer');
+  const before = await type(page);
+
+  await page.goBack();
+  await button(page, 'Keep editing').click();
+
+  await expectKept(page, before);
+  // The entry before the form is still the one it was.
+  await page.goBack();
+  await expect(question(page)).toBeVisible();
+  await expect(page).toHaveURL(/#\/templates$/u);
+});
 
 test('stays when the browser is told to, on a step out of the app', async ({
   page,
@@ -386,6 +473,11 @@ test('is left only when the browser asks, and reloads empty', async ({
 
 test.describe(() => {
   test.use(causesErrors(errorStatus(404)));
+  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
+  test.skip(
+    ({browserName}) => browserName === 'firefox',
+    'Firefox does not log an answer with an error status.',
+  );
 
   test('leaves out the download for a deleted template', async ({page}) => {
     await openForm(page, page.request, {text: ['Client']});

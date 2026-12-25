@@ -31,9 +31,9 @@ interface PageAddress extends Page {
   leave: () => void;
 }
 
-/** The page at the present address, after the one that was on screen. */
-function nextPage(before?: Page): Page {
-  const openId = templateIdIn(window.location.hash);
+/** The page at an address, after the one that was on screen. */
+function nextPage(address: string, before?: Page): Page {
+  const openId = templateIdIn(address);
   const {openId: formBefore, leftId, galleryVisit = 1} = before ?? {};
   const closes = openId === undefined && formBefore !== undefined;
   return {
@@ -43,51 +43,59 @@ function nextPage(before?: Page): Page {
   };
 }
 
+/** Whether the present address takes a form away. */
+function leaves(shown: string | undefined) {
+  return shown !== undefined && templateIdIn(window.location.hash) !== shown;
+}
+
 export function usePageAddress(hasSomethingToLose: boolean): PageAddress {
-  const [page, setPage] = useState(() => nextPage());
+  const [page, setPage] = useState(() => nextPage(window.location.hash));
   const [isAsking, setIsAsking] = useState(false);
   const [entries] = useState(createHistoryEntries);
   // Read by listeners, which can run again before the page is drawn anew.
   const shownRef = useRef(page.openId);
   const formEntryRef = useRef(0);
-  const previousRef = useRef(window.location.hash);
   /** A move that the app itself has started, which nothing is asked about. */
   const moveRef = useRef<'closing' | 'returning'>(undefined);
 
   /** Shows what the present address asks for. */
   function show() {
+    const address = window.location.hash;
     moveRef.current = undefined;
-    shownRef.current = templateIdIn(window.location.hash);
+    shownRef.current = templateIdIn(address);
     formEntryRef.current = entries.present();
-    setPage(nextPage);
+    setPage((before) => nextPage(address, before));
   }
 
   /** Gives the present entry another address. */
   function write(address: string) {
     entries.write(address);
-    previousRef.current = window.location.hash;
     formEntryRef.current = entries.present();
   }
 
+  /** Ends the way back to a form, wherever it has led. */
+  function arrive(shown: string) {
+    moveRef.current = undefined;
+    if (templateIdIn(window.location.hash) === shown) {
+      formEntryRef.current = entries.present();
+    } else {
+      write(templateAddress(shown));
+    }
+  }
+
   const follow = useEffectEvent(() => {
-    entries.note(templateIdIn(previousRef.current) === undefined);
-    previousRef.current = window.location.hash;
-    const asked = templateIdIn(window.location.hash);
+    const isNewAddress = entries.note();
+    // The same address loaded again asks for nothing.
+    if (!isNewAddress && moveRef.current === undefined) {
+      return;
+    }
     const shown = shownRef.current;
     if (moveRef.current === 'returning' && shown !== undefined) {
-      moveRef.current = undefined;
-      if (asked === shown) {
-        formEntryRef.current = entries.present();
-      } else {
-        write(templateAddress(shown));
-      }
+      arrive(shown);
       return;
     }
     const isHeld =
-      moveRef.current !== 'closing' &&
-      shown !== undefined &&
-      asked !== shown &&
-      hasSomethingToLose;
+      moveRef.current !== 'closing' && leaves(shown) && hasSomethingToLose;
     setIsAsking(isHeld);
     if (!isHeld) {
       show();
@@ -95,15 +103,15 @@ export function usePageAddress(hasSomethingToLose: boolean): PageAddress {
   });
 
   useEffect(() => {
-    entries.note(false);
+    entries.note();
     formEntryRef.current = entries.present();
 
     function listen() {
       follow();
     }
 
-    window.addEventListener('hashchange', listen);
-    return () => window.removeEventListener('hashchange', listen);
+    window.addEventListener('popstate', listen);
+    return () => window.removeEventListener('popstate', listen);
   }, [entries]);
 
   function takeAway() {
