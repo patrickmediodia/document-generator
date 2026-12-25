@@ -15,14 +15,26 @@ _RUN_PROPERTIES = f"{markup.WORD}rPr"
 _SHOWING = f"{markup.WORD}showingPlcHdr"
 _STYLE = f"{markup.WORD}rStyle"
 _PROMPT_STYLE = "PlaceholderText"
-# What holds paragraphs, so that a control in it must hold them too.
-_BLOCK_PARENTS = frozenset(
-    f"{markup.WORD}{name}"
-    for name in (
-        *("body", "tc", "hdr", "ftr", "txbxContent", "footnote"),
-        "endnote",
-    )
+_TABLE = f"{markup.WORD}tbl"
+_ROW = f"{markup.WORD}tr"
+_CELL = f"{markup.WORD}tc"
+# They can be at any level, so what is in them is at the level around them.
+_WRAPPERS = frozenset(
+    f"{markup.WORD}{name}" for name in ("sdt", "sdtContent", "customXml")
 )
+# What a control needs around its run, by what it is in. Without an entry it is
+# in a line of text, where a run can be as it is.
+_AROUND_A_RUN = {
+    **{
+        f"{markup.WORD}{name}": (_P,)
+        for name in (
+            *("body", "tc", "hdr", "ftr", "txbxContent", "footnote"),
+            "endnote",
+        )
+    },
+    _ROW: (_CELL, _P),
+    _TABLE: (_ROW, _CELL, _P),
+}
 # They mark where a bookmark or comment starts and ends, and stay.
 _RANGES = frozenset(
     f"{markup.WORD}{name}"
@@ -116,8 +128,37 @@ def _clear(node: etree._Element) -> None:
             node.remove(child)
 
 
+def _make_room(
+    control: etree._Element, content: etree._Element
+) -> etree._Element:
+    """Builds what an empty control needs around a run at its level.
+
+    Args:
+        control: The control.
+        content: What it holds, which has no paragraph.
+
+    Returns:
+        Where the run goes.
+    """
+    around = markup.parent_of(control)
+    while around.tag in _WRAPPERS:
+        around = markup.parent_of(around)
+    node = content
+    for tag in _AROUND_A_RUN.get(around.tag, ()):
+        node = etree.SubElement(node, tag)
+    return node
+
+
+def _follows_table(paragraph: etree._Element) -> bool:
+    before = paragraph.itersiblings(preceding=True)
+    nearest = next((node for node in before if node.tag not in _RANGES), None)
+    return nearest is not None and nearest.tag == _TABLE
+
+
 def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
     """Empties a control, keeping its first paragraph.
+
+    A paragraph after a table stays too, as a cell cannot end with a table.
 
     Args:
         control: The control.
@@ -129,14 +170,11 @@ def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
     paragraphs = list(content.iter(_P))
     if not paragraphs:
         _clear(content)
-        parent = control.getparent()
-        if parent is not None and parent.tag in _BLOCK_PARENTS:
-            return etree.SubElement(content, _P)
-        return content
+        return _make_room(control, content)
     first, *others = paragraphs
     for other in others:
         parent = markup.parent_of(other)
-        if parent is first.getparent():
+        if parent is first.getparent() and not _follows_table(other):
             parent.remove(other)
         else:
             _clear(other)

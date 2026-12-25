@@ -249,3 +249,102 @@ def test_empties_every_cell_of_a_control_around_a_row() -> None:
     root = _fill(f"<w:tbl>{control}</w:tbl>", "new")
 
     assert filled.paragraphs(root) == ["new", ""]
+
+
+# What a control holds when it has no text of its own.
+EMPTY = ["", '<w:bookmarkStart w:id="0" w:name="b"/><w:bookmarkEnd w:id="0"/>']
+# Controls that fill nothing and hold other controls.
+PARENTS = ["<w:group/>", "", "<w:docPartObj/>"]
+# Where text can be, apart from paragraphs.
+BLOCK_HOLDERS = frozenset(
+    ("body", "tc", "hdr", "ftr", "txbxContent", "footnote", "endnote", "tr")
+    + ("tbl",)
+)
+
+
+def _misplaced(root: etree._Element) -> list[str]:
+    """Lists the runs, cells and rows that are not where Word allows them."""
+    expected = {"r": ("p",), "p": ("body", "tc", "hdr"), "tc": ("tr",)}
+    wrong = []
+    for name, parents in expected.items():
+        for node in filled.find(root, f".//w:{name}"):
+            parent = node.getparent()
+            while etree.QName(parent).localname in (
+                "sdt",
+                "sdtContent",
+                "customXml",
+            ):
+                parent = parent.getparent()
+            if etree.QName(parent).localname not in parents:
+                wrong.append(f"{name} in {etree.QName(parent).localname}")
+    return wrong
+
+
+@pytest.mark.parametrize("content", EMPTY, ids=["nothing", "bookmarks"])
+@pytest.mark.parametrize("parent", PARENTS, ids=["group", "rich", "gallery"])
+@pytest.mark.parametrize("level", ["body", "cell", "header"])
+def test_gives_a_nested_empty_block_control_a_paragraph(
+    level: str, parent: str, content: str
+) -> None:
+    """Checks a control whose level its own parent does not say."""
+    inner = _control("<w:text/>", content)
+    outer = documents.control(parent, inner)
+    name = "word/document.xml"
+    parts = None
+    links: tuple[tuple[str, str], ...] = ()
+    body = outer
+    if level == "cell":
+        body = "<w:tbl><w:tr><w:tc>" + outer + "</w:tc></w:tr></w:tbl>"
+    elif level == "header":
+        name = "word/header1.xml"
+        parts = {name: documents.part("hdr", outer)}
+        links = (("header", "header1.xml"),)
+        body = "<w:p/>"
+    template = documents.docx(body, parts=parts, links=links)
+
+    root = filled.part(filled.fill(template, {"name:a": "new"}), name)
+
+    assert not _misplaced(root)
+    assert filled.paragraphs(root)[0] == "new"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<w:tbl><w:tr>" + _control("<w:text/>", "") + "</w:tr></w:tbl>",
+        "<w:tbl>" + _control("<w:text/>", "") + "</w:tbl>",
+        "<w:tbl><w:tr>"
+        + _control("<w:text/>", "<w:tc><w:tcPr/></w:tc>")
+        + "</w:tr></w:tbl>",
+        "<w:tbl>"
+        + _control("<w:text/>", "<w:tr><w:tc><w:tcPr/></w:tc></w:tr>")
+        + "</w:tbl>",
+    ],
+    ids=["no-cell", "no-row", "cell-without-text", "row-without-text"],
+)
+def test_gives_an_empty_row_or_cell_control_somewhere_to_write(
+    body: str,
+) -> None:
+    """Checks a control around cells or rows that hold no paragraph."""
+    root = _fill(body, "new")
+
+    assert not _misplaced(root)
+    assert filled.paragraphs(root) == ["new"]
+
+
+def test_ends_a_cell_with_a_paragraph_after_a_table() -> None:
+    """Checks a control around a table in a cell, which Word needs."""
+    table = (
+        "<w:tbl><w:tr><w:tc>"
+        + documents.paragraph("inner")
+        + "</w:tc></w:tr></w:tbl>"
+    )
+    held = documents.paragraph("old") + table + documents.paragraph("end")
+    body = "<w:tbl><w:tr><w:tc>" + _control("<w:text/>", held) + (
+        "</w:tc></w:tr></w:tbl>"
+    )
+
+    root = _fill(body, "new")
+
+    (content,) = filled.find(root, ".//w:sdtContent")
+    assert etree.QName(content[-1]).localname == "p"
