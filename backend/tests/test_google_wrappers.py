@@ -91,12 +91,9 @@ def test_fills_names_inside_a_wrapper(lock: str) -> None:
 def test_fills_a_name_that_starts_before_a_wrapper() -> None:
     """Checks that a wrapper does not split a name."""
     middle = _wrapper(documents.paragraph_run("_na"))
-    runs = [
-        documents.paragraph_run("{{tenant"),
-        middle,
-        documents.paragraph_run("me}} pays."),
-    ]
-    body = f"<w:p>{''.join(runs)}</w:p>"
+    start = documents.paragraph_run("{{tenant")
+    end = documents.paragraph_run("me}} pays.")
+    body = f"<w:p>{start}{middle}{end}</w:p>"
 
     content = filled.fill(documents.docx(body), {"name:tenant name": "Ann"})
 
@@ -139,7 +136,8 @@ def test_other_controls_with_such_tags_are_fields(
 def test_a_control_around_wrapped_words_is_a_field() -> None:
     """Checks that a wrapper is not a control inside another."""
     inner = _wrapper(_SENTENCE)
-    body = f"<w:p>{documents.control(content=inner, tag='clause')}</w:p>"
+    clause = documents.control(content=inner, tag="clause")
+    body = f"<w:p>{clause}</w:p>"
 
     assert _identifiers(body) == ["name:clause"]
     content = filled.fill(documents.docx(body), {"name:clause": "None."})
@@ -165,6 +163,7 @@ def test_a_control_around_deleted_wrapped_words_is_left_out() -> None:
     """Checks that tracked changes can remove all that a control holds."""
     deleted = '<w:del w:id="1"><w:r><w:delText>Old.</w:delText></w:r></w:del>'
     inner = _wrapper(deleted)
-    body = f"<w:p>{documents.control(content=inner, tag='clause')}</w:p>"
+    clause = documents.control(content=inner, tag="clause")
+    body = f"<w:p>{clause}</w:p>"
 
     assert _identifiers(body + _NAMED) == ["name:tenant"]
