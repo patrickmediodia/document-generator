@@ -25,20 +25,28 @@ def _date(properties: etree._Element, day: str) -> None:
         node.set(full, f"{day}T00:00:00Z")
 
 
-def _list(properties: etree._Element, label: str) -> None:
-    """Stores the value of the chosen item, or none."""
+def _list(properties: etree._Element, label: str, prompt: str | None) -> None:
+    """Stores the value of the chosen item, or none.
+
+    An item that repeats the prompt is no choice. It goes with the prompt, so
+    that a filled copy lists what the upload did.
+    """
     last = f"{markup.WORD}lastValue"
     for kind in ("dropDownList", "comboBox"):
         node = properties.find(f"{markup.WORD}{kind}")
         if node is None:
             continue
         node.attrib.pop(last, None)
-        for item in node.iter(f"{markup.WORD}listItem"):
+        for item in list(node.iter(f"{markup.WORD}listItem")):
             value = item.get(f"{markup.WORD}value", "")
             shown = item.get(f"{markup.WORD}displayText", "") or value
-            if value and run_text.clean(shown) == label:
+            if shown == prompt:
+                markup.parent_of(item).remove(item)
+            elif (
+                value and run_text.clean(shown) == label and not node.get(last)
+            ):
+                # Of items with one label, the first is stored.
                 node.set(last, value)
-                return
 
 
 def _lines(properties: etree._Element, text: str) -> None:
@@ -61,6 +69,11 @@ def write(place: places.Place, value: str, written: str) -> None:
     held = markup.child_of(control, f"{markup.WORD}sdtContent")
     text = content.only_text(held)
     prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
+    prompt = (
+        "".join(node.text or "" for node in held.iter(f"{markup.WORD}t"))
+        if prompted
+        else None
+    )
     if text is None or prompted or "\n" in written or "\t" in written:
         run_properties = content.formatting(properties, held)
         emptying.replace_content(
@@ -72,6 +85,6 @@ def write(place: places.Place, value: str, written: str) -> None:
     if place.kind is places.Kind.DATE:
         _date(properties, value)
     elif place.kind is places.Kind.CHOICE:
-        _list(properties, written)
+        _list(properties, written, prompt)
     else:
         _lines(properties, written)

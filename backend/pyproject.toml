@@ -101,6 +101,11 @@ extend-select = [
 # Tests assert, and backend tests pass plain yes-or-no values.
 "tests/**" = ["FBT", "S101"]
 "../scripts/*/tests/**" = ["S101"]
+# The converter's tests also start programs and work in a container's /tmp. The
+# stand-in is made executable in its image.
+"../converter/tests/**" = ["EXE001", "S101", "S108", "S311", "S603"]
+# The places in a container's memory are what the converter works with.
+"../converter/converter_service/*.py" = ["S108"]
 # Its package builder takes one argument for each thing a test can change.
 "**/tests/documents.py" = ["PLR0913"]
 # These start fixed programs.
@@ -120,6 +125,9 @@ extend-select = [
 "**/tests/test_field_model.py" = ["T20"]
 # It draws repeatable random data.
 "../scripts/ci/tests/test_page_size.py" = ["S311"]
+# These draw repeatable random damage and answers.
+"**/tests/damage.py" = ["S311"]
+"**/tests/test_damaged_uploads.py" = ["S311"]
 # Stand-ins take the arguments of the functions they replace.
 "**/tests/probes.py" = ["ARG001"]
 "**/tests/test_field_properties.py" = ["ARG001"]

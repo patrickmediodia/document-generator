@@ -2,6 +2,7 @@
 
 import dataclasses
 import functools
+import re
 
 from lxml import etree
 
@@ -17,6 +18,13 @@ def _value(node: etree._Element, name: str = "val") -> str:
     return node.get(f"{markup.WORD}{name}", "")
 
 
+def _holds_controls(content: etree._Element) -> bool:
+    return any(
+        not _is_google_wrapper(_values(node))
+        for node in content.iter(f"{markup.WORD}sdt")
+    )
+
+
 def _is_removed(content: etree._Element) -> bool:
     """Checks whether tracked changes removed every run of some content.
 
@@ -25,7 +33,7 @@ def _is_removed(content: etree._Element) -> bool:
     Returns:
         True if nothing is left.
     """
-    if next(content.iter(f"{markup.WORD}sdt"), None) is not None:
+    if _holds_controls(content):
         return False
     removed = False
     walker = etree.iterwalk(
@@ -40,6 +48,56 @@ def _is_removed(content: etree._Element) -> bool:
             removed or next(node.iter(f"{markup.WORD}r"), None) is not None
         )
     return removed
+
+
+def _values(node: etree._Element) -> dict[str, str]:
+    """Reads the value of each property of a control, by its tag.
+
+    Returns:
+        The values, or none if it has no properties element.
+    """
+    properties = node.find(f"{markup.WORD}sdtPr")
+    if properties is None:
+        return {}
+    return {str(child.tag): _value(child) for child in properties}
+
+
+def _is_google_wrapper(values: dict[str, str]) -> bool:
+    """Checks for a control that Google Docs puts around exported content.
+
+    Args:
+        values: The control's properties.
+
+    Returns:
+        True if it has Google's tag, and no title or kind that a person or
+        Google gave it.
+    """
+    tag = values.get(f"{markup.WORD}tag", "")
+    kinds = (*_KINDS, *_UNSUPPORTED, *_WRAPPERS, f"{markup.WORD}group")
+    return (
+        _GOOGLE_TAG.fullmatch(tag) is not None
+        and not values.get(f"{markup.WORD}alias")
+        and not any(kind in values for kind in kinds)
+    )
+
+
+def _holds_part_of_a_field(content: etree._Element) -> bool:
+    """Checks whether a field reaches from inside some content to outside.
+
+    Returns:
+        True if it does, so that replacing the content would break the field.
+    """
+    opened = 0
+    for node in content.iter(f"{markup.WORD}fldChar"):
+        kind = node.get(f"{markup.WORD}fldCharType")
+        if kind == "begin":
+            opened += 1
+        elif not opened:
+            # An end or a separator of a field that began outside.
+            return True
+        elif kind == "end":
+            opened -= 1
+    return opened > 0
 
 
 def _is_ticked(checkbox: etree._Element) -> bool:
@@ -96,6 +154,7 @@ _WRAPPERS = (
     f"{markup.WORD}equation",
     f"{markup.WORD_2012}repeatingSectionItem",
 )
+_GOOGLE_TAG = re.compile(r"goog_rdk_[0-9]+")
 # Content that a plain text value cannot replace.
 _OBJECTS = (
     f"{markup.WORD}tbl",
@@ -135,11 +194,21 @@ class Control:
     @property
     def is_wrapper(self) -> bool:
         """Whether it only wraps other content."""
-        return any(tag in self.values for tag in _WRAPPERS)
+        return self.is_google_wrapper or any(
+            tag in self.values for tag in _WRAPPERS
+        )
+
+    @functools.cached_property
+    def is_google_wrapper(self) -> bool:
+        """Whether Google Docs wrapped what it holds when exporting it."""
+        return _is_google_wrapper(self.values)
 
     @property
     def is_locked(self) -> bool:
         """Whether the author locked what it holds."""
+        # Google Docs writes this lock itself, around content nobody locked.
+        if self.is_google_wrapper:
+            return False
         lock = self.values.get(f"{markup.WORD}lock", "")
         return lock in ("contentLocked", "sdtContentLocked")
 
@@ -158,16 +227,34 @@ class Control:
     def holds_fields(self) -> bool:
         """Checks whether it has controls or markers in it.
 
+        Google's wrappers do not count, but what is in them does.
+
         Returns:
             True if it does.
         """
         text: list[str] = []
         for node in self.content.iter(f"{markup.WORD}sdt", f"{markup.WORD}t"):
-            if node.tag == f"{markup.WORD}sdt":
+            if node.tag != f"{markup.WORD}sdt":
+                text.append(node.text or "")
+            elif not _is_google_wrapper(_values(node)):
                 return True
-            text.append(node.text or "")
         joined = "".join(text)
         return "{{" in joined or "}}" in joined
+
+    def box_with_markers(self) -> places.BoxWithMarkers | None:
+        """Describes the field it can become once its markers are gone.
+
+        Returns:
+            The box, or None if it stays no field: it has a kind of its own,
+            only wraps, holds other controls or more than a value can replace.
+        """
+        holds_controls = _holds_controls(self.content)
+        if not self.is_rich or self.is_wrapper or holds_controls:
+            return None
+        found = self.place()
+        if not isinstance(found, places.Place):
+            return None
+        return places.BoxWithMarkers(found.key)
 
     def place(self) -> places.Place | places.Skipped | None:
         """Describes what a value fills.
@@ -189,6 +276,8 @@ class Control:
 
     def _is_fillable(self) -> bool:
         if any(tag in self.values for tag in _UNSUPPORTED):
+            return False
+        if _holds_part_of_a_field(self.content):
             return False
         return not self.is_rich or self._is_plain()
 
@@ -258,10 +347,12 @@ def read(node: etree._Element) -> Control | None:
         removed all of its content.
     """
     content = node.find(f"{markup.WORD}sdtContent")
-    if content is None or _is_removed(content):
+    if content is None:
         return None
     properties = node.find(f"{markup.WORD}sdtPr")
-    values: dict[str, str] = {}
-    if properties is not None:
-        values = {str(child.tag): _value(child) for child in properties}
-    return Control(node, content, properties, values)
+    control = Control(node, content, properties, _values(node))
+    # A Google wrapper is never a field, so it needs no check for removed
+    # content, which would scan nested wrappers again at each level.
+    if not control.is_google_wrapper and _is_removed(content):
+        return None
+    return control
