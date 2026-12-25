@@ -196,6 +196,23 @@ def _inside(
         _children(node, around, reading)
 
 
+def _holds_nothing(node: etree._Element) -> bool:
+    """Checks for an empty element in a line of text.
+
+    Returns:
+        True if it is one, with at most settings in it, or marks outside a
+        run. Such an element keeps the changes on its two sides apart.
+    """
+    if node.tag not in elements.IN_LINE:
+        return False
+    # A mark in a run parts changes by itself, but not the change it is in.
+    marks = frozenset() if node.tag in elements.RUNS else elements.MARKERS
+    return all(
+        child.tag in marks or _is_skipped(str(child.tag))
+        for child in node.iterchildren(etree.Element)
+    )
+
+
 def _walk(
     node: etree._Element, around: _Around, reading: readings.Reading
 ) -> None:
@@ -210,7 +227,7 @@ def _walk(
         _require_no_letters(text)
     if node.tag not in elements.READ_WHOLE:
         # Parted before and after, whichever changes are around it.
-        parts_changes = equations.parts_changes(node)
+        parts_changes = _holds_nothing(node) or equations.parts_changes(node)
         if parts_changes:
             reading.enter(())
         _inside(node, around, reading)

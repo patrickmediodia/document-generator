@@ -3,6 +3,8 @@
 Every address uses a reserved name that leads nowhere.
 """
 
+from collections.abc import Callable
+
 import documents
 import pytest
 
@@ -1029,3 +1031,122 @@ def test_says_that_accepting_the_changes_can_help() -> None:
     data = documents.docx(_simple(" PRINT "))
 
     _refuses(data, "or accept or reject the tracked changes")
+
+
+# Elements in a line of text that hold nothing.
+_HOLDING_NOTHING = {
+    "a run": "<w:r/>",
+    "a run of only settings": "<w:r><w:rPr><w:b/></w:rPr></w:r>",
+    "a math run": f"<m:r {_M}><m:rPr/></m:r>",
+    "a link": "<w:hyperlink/>",
+    "a link of only a bookmark": (
+        '<w:hyperlink><w:bookmarkStart w:id="1" w:name="a"/></w:hyperlink>'
+    ),
+    "a smart tag": "<w:smartTag><w:smartTagPr/></w:smartTag>",
+    "custom XML": "<w:customXml><w:customXmlPr/></w:customXml>",
+    "a text direction": '<w:dir w:val="rtl"/>',
+    "a text direction override": '<w:bdo w:val="rtl"/>',
+    "an insertion": _tracked("ins", ""),
+    "a deletion": _tracked("del", ""),
+    "a move from here": _tracked("moveFrom", ""),
+    "a move to here": _tracked("moveTo", ""),
+    "a drawing of only a comment": _math_run(
+        "<w:drawing><!-- x --></w:drawing>"
+    ),
+    "a symbol without a character": _math_run("<w:sym/>"),
+}
+_BEGUN = _tracked("ins", _mark("begin") + _PAGE + _mark("separate"))
+_ENDED = _tracked("ins", _mark("end"))
+# Where such an element can stand between two changes.
+_AROUND_NOTHING = {
+    "between the changes": lambda empty: _paragraph(_BEGUN, empty, _ENDED),
+    "in a change between them": lambda empty: _paragraph(
+        _BEGUN, _tracked("ins", empty), _ENDED
+    ),
+    "in an equation with them": lambda empty: _paragraph(
+        _equation(f"<m:r><m:t>x</m:t></m:r>{_BEGUN}{empty}{_ENDED}")
+    ),
+}
+
+
+@pytest.mark.parametrize("place", _AROUND_NOTHING.values(), ids=_AROUND_NOTHING)
+@pytest.mark.parametrize(
+    "empty", _HOLDING_NOTHING.values(), ids=_HOLDING_NOTHING
+)
+def test_keeps_changes_apart_around_an_element_that_holds_nothing(
+    place: Callable[[str], str], empty: str
+) -> None:
+    """Checks that rejecting one of two insertions alone is judged."""
+    _refuses(documents.docx(place(empty)), "field")
+
+
+def test_refuses_a_link_that_an_empty_run_hides() -> None:
+    """Checks a file link between changes that an empty run parts."""
+    nested = _mark("begin") + _code(" PAGE ") + _mark("separate")
+    body = _paragraph(
+        _mark("begin"),
+        _code(" HYPERLINK \\l "),
+        nested,
+        _tracked("ins", _mark("end") + _code(' \\o "') + nested),
+        "<w:r/>",
+        _tracked("ins", _mark("end") + _code(" file:x ") + nested),
+        _mark("end"),
+        _code('"'),
+        _mark("end"),
+    )
+
+    _refuses(documents.docx(body), "link")
+
+
+def _inserted_paragraph(content: str) -> str:
+    mark = '<w:pPr><w:rPr><w:ins w:id="1" w:author="a"/></w:rPr></w:pPr>'
+    inserted = _tracked("ins", content)
+    return f"<w:p>{mark}{inserted}</w:p>"
+
+
+# Ordinary files whose tracked changes and empty runs must stay accepted.
+_STAYING = {
+    "an inserted table of contents over three paragraphs": "".join(
+        (
+            _inserted_paragraph(
+                _mark("begin") + _code(' TOC \\o "1-3" ') + _mark("separate")
+            ),
+            _inserted_paragraph(_run("One")),
+            _inserted_paragraph(_mark("end")),
+        )
+    ),
+    "an inserted link": _paragraph(
+        _tracked(
+            "ins",
+            _mark("begin")
+            + _code(' HYPERLINK "https://a.invalid" ')
+            + _mark("separate")
+            + _run("a")
+            + _mark("end"),
+        )
+    ),
+    "empty runs around a field": _paragraph(
+        "<w:r><w:rPr/></w:r>",
+        _mark("begin"),
+        "<w:r><w:rPr/></w:r>",
+        _PAGE,
+        "<w:r><w:rPr/></w:r>",
+        _mark("end"),
+        "<w:r><w:rPr/></w:r>",
+    ),
+    "a comment on an inserted field": _paragraph(
+        _tracked(
+            "ins",
+            _mark("begin")
+            + _PAGE
+            + '<w:r><w:commentReference w:id="1"/></w:r>'
+            + _mark("end"),
+        )
+    ),
+}
+
+
+@pytest.mark.parametrize("body", _STAYING.values(), ids=_STAYING)
+def test_accepts_ordinary_fields_with_changes_and_empty_runs(body: str) -> None:
+    """Checks that only what parts two changes is judged apart."""
+    _accepts(documents.docx(body))
