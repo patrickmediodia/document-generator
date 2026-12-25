@@ -13,6 +13,7 @@ from app import api_models
 from app import checking
 from app import errors
 from app import template_store
+from app.word import date_starts
 from app.word import results
 
 
@@ -72,6 +73,7 @@ class TemplateLibrary:
     def _keep(
         self, filename: str, content: bytes, scan: results.Accepted
     ) -> Uploaded:
+        scan = date_starts.settle(scan)
         template = api_models.Template(
             id=uuid.uuid4(),
             name=_template_name(filename),

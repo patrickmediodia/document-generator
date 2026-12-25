@@ -23,7 +23,7 @@ class CheckboxField(BaseModel):
     occurrences: int = Field(..., title="Occurrences")
     type: Literal["checkbox"] = Field(..., title="Type")
     checked: bool = Field(
-        ...,
+        False,
         description="Whether the template has every box of this name ticked.",
         title="Checked",
     )
@@ -40,6 +40,11 @@ class DateField(BaseModel):
     occurrences: int = Field(..., title="Occurrences")
     type: Literal["date"] = Field(..., title="Type")
     date_format: str | None = Field(..., title="Date Format")
+    start: str = Field(
+        "",
+        description="The template's date as YYYY-MM-DD, or empty.",
+        title="Start",
+    )
 
 
 class DocumentRequest(BaseModel):
@@ -75,6 +80,7 @@ class NoticeCode(StrEnum):
     LOCKED_CONTENT = "locked_content"
     DIFFERING_CHECKBOXES = "differing_checkboxes"
     MARKER_IN_EQUATION = "marker_in_equation"
+    STARTS_EMPTY = "starts_empty"
 
 
 class TemplateSummary(BaseModel):
@@ -90,6 +96,11 @@ class TextField(BaseModel):
     label: str = Field(..., title="Label")
     occurrences: int = Field(..., title="Occurrences")
     type: Literal["text"] = Field(..., title="Type")
+    start: str = Field(
+        "",
+        description="The text that the template's control holds, or empty.",
+        title="Start",
+    )
 
 
 class ChoiceField(BaseModel):
@@ -99,6 +110,11 @@ class ChoiceField(BaseModel):
     type: Literal["choice"] = Field(..., title="Type")
     allows_other: bool = Field(..., title="Allows Other")
     options: list[ChoiceOption] = Field(..., title="Options")
+    start: str = Field(
+        "",
+        description="What the template's list control shows, or empty.",
+        title="Start",
+    )
 
 
 class ErrorResponse(BaseModel):

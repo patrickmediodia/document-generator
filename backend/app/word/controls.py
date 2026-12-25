@@ -10,6 +10,7 @@ from app import api_models
 from app.word import markup
 from app.word import names
 from app.word import places
+from app.word import prompts
 
 REMOVED = (f"{markup.WORD}del", f"{markup.WORD}moveFrom")
 
@@ -349,7 +350,7 @@ class Control:
         Returns:
             The text, or None.
         """
-        if f"{markup.WORD}showingPlcHdr" not in self.values:
+        if not prompts.is_shown(self.properties):
             return None
         texts = self.content.iter(f"{markup.WORD}t")
         return "".join(text.text or "" for text in texts)

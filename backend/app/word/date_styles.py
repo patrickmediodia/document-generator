@@ -13,6 +13,7 @@ from app.word import archive
 from app.word import markup
 from app.word import parts
 from app.word import places
+from app.word import starts
 from app.word import xml_reading
 
 MAX_PICTURE_LENGTH = 100
@@ -31,9 +32,11 @@ class DateStyle(pydantic.BaseModel, extra="forbid", frozen=True):
 
 
 class DateUse(DateStyle):
-    """A style, and how many places are written in it."""
+    """A style, how many places are written in it and what they hold."""
 
     place_count: int = pydantic.Field(ge=1)
+    # What its places hold.
+    start: starts.Start
 
 
 def _value(node: etree._Element | None) -> str:
@@ -86,20 +89,37 @@ class Tally:
         self._place_counts: collections.Counter[DateStyle] = (
             collections.Counter()
         )
+        self._starts: dict[DateStyle, starts.Start] = {}
 
-    def add(self, place: places.Place) -> None:
+    def add(self, place: places.Place, start: starts.Start) -> None:
         """Counts a date place.
+
+        Args:
+            place: The place.
+            start: What it holds.
 
         Raises:
             errors.RefusedError: The document has too many styles.
         """
-        self._place_counts[style(place, self._default)] += 1
+        written = style(place, self._default)
+        self._place_counts[written] += 1
+        self._starts[written] = starts.merged(
+            self._starts.get(written, start), start
+        )
         if len(self._place_counts) > MAX_STYLES:
             raise errors.RefusedError(
                 api_models.ErrorCode.CONTENTS_TOO_LARGE,
                 "The document writes its dates in too many ways. Give its "
                 "date controls fewer formats, then upload it again.",
             )
+
+    def spoil(self, field: str) -> None:
+        """Records that the places of a field differ."""
+        for written in self._starts:
+            if written.field == field:
+                self._starts[written] = starts.Start(
+                    problem=starts.Problem.DIFFERS
+                )
 
     def uses(self) -> list[DateUse]:
         """Lists what was counted.
@@ -108,7 +128,11 @@ class Tally:
             Each style and its number of places, in the order first seen.
         """
         return [
-            DateUse(**found.model_dump(), place_count=count)
+            DateUse(
+                **found.model_dump(),
+                place_count=count,
+                start=self._starts[found],
+            )
             for found, count in self._place_counts.items()
         ]
 

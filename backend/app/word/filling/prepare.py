@@ -2,11 +2,14 @@
 
 import datetime
 
+from app import api_models
 from app.word import answers
+from app.word import date_starts
 from app.word import date_styles
 from app.word import dates
 from app.word import places
 from app.word import results
+from app.word import run_text
 from app.word.filling import order
 
 
@@ -32,6 +35,24 @@ def _sent(value: answers.Value) -> str | bool:
     return value
 
 
+def _kept(
+    described: list[api_models.TemplateField],
+    values: dict[str, answers.Value],
+) -> set[str]:
+    """Finds the fields whose answer is what the document already says.
+
+    Returns:
+        Their IDs.
+    """
+    return {
+        field.root.id
+        for field in described
+        if not isinstance(field.root, api_models.CheckboxField)
+        and field.root.start
+        and _sent(values[field.root.id]) == run_text.clean(field.root.start)
+    }
+
+
 def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
     """Checks the answers and writes the dates.
 
@@ -46,16 +67,19 @@ def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
         errors.RefusedError: An answer does not suit its field, or the answers
             would add too much.
     """
+    scan = date_starts.settle(scan)
     values = answers.read(scan.fields, sent)
+    kept = _kept(scan.fields, values)
     written = [_written(use, values.get(use.field)) for use in scan.dates]
     added = sum(
         answers.cost(value) * scan.place_counts.get(key, 0)
         for key, value in values.items()
-        if isinstance(value, str)
+        if isinstance(value, str) and key not in kept
     )
     added += sum(
         answers.cost(date.text) * use.place_count
         for date, use in zip(written, scan.dates, strict=True)
+        if use.field not in kept
     )
     answers.require_room(added)
     return order.Order(
@@ -64,4 +88,5 @@ def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
             field.root.id: places.Kind(field.root.type) for field in scan.fields
         },
         dates=written,
+        kept=kept,
     )
