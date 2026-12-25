@@ -515,9 +515,10 @@ def test_refuses_one_name_used_two_ways(body: str) -> None:
 
     assert refusal.code == Code.FIELD_CONFLICT
     assert "ick one\u201d" in refusal.message
-    assert "in Word" in refusal.message
+    assert "In Word" in refusal.message
     assert "Developer, then Properties" in refusal.message
-    assert "Tag, or its Title" in refusal.message
+    assert "change both its Title and Tag" in refusal.message
+    assert "tick it under Customize Ribbon" in refusal.message
 
 
 def test_merges_places_that_only_differ_in_detail() -> None:
