@@ -1,5 +1,6 @@
 /* The small print under a field. */
 import type {FormField} from '../form-template';
+import {listSpelling} from './list-spelling';
 
 /** Text of one's own in a list that takes it, which no option matches. */
 function isOtherText(field: FormField, answer: string): boolean {
@@ -7,7 +8,7 @@ function isOtherText(field: FormField, answer: string): boolean {
     field.type === 'choice' &&
     field.allowsOther &&
     answer.trim() !== '' &&
-    !field.options.includes(answer)
+    listSpelling(field.options, answer) === undefined
   );
 }
 

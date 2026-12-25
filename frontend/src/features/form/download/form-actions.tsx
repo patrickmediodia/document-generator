@@ -78,6 +78,7 @@ export function FormActions({
             <DownloadMessage
               key={result.id}
               outcome={result.outcome}
+              keepsAnswers={hasAnswers(answers)}
               onRetry={start}
               onDismiss={() => {
                 // This message goes away, so focus cannot stay in it.

@@ -82,13 +82,11 @@ function Control({
 function LabelledControl(props: FormFieldProps): ReactElement {
   const styles = useStyles();
   const {field, answer, isUnfinishedDate} = props;
-  // A year passes through smaller ones while typed, so it waits until then.
+  // A date passes through wrong ones while typed, so it waits to be left.
   const [isTypingDate, setIsTypingDate] = useState(false);
-  const problem = problemOf(
-    field.type,
-    isTypingDate ? undefined : answer,
-    isUnfinishedDate,
-  );
+  const problem = isTypingDate
+    ? undefined
+    : problemOf(field.type, answer, isUnfinishedDate);
   const hint = hintOf(field, answer);
 
   return (
