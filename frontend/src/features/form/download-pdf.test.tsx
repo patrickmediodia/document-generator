@@ -1,0 +1,288 @@
+// @vitest-environment jsdom
+/* The form's "Download PDF", and what both downloads share with it. */
+
+import {fireEvent, screen, waitFor, within} from '@testing-library/react';
+import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+
+import {hasFocus} from '../templates/gallery.test-helper';
+import {
+  date,
+  documentResponse,
+  goTo,
+  library,
+  renderApp,
+  resetApp,
+  templateId,
+  text,
+} from './form.test-helper';
+
+const fields = [text('Client'), text('Total')];
+const documentsPath = `/api/templates/${templateId}/documents`;
+const pdfsPath = `/api/templates/${templateId}/pdfs`;
+/** What the browser was asked to save. */
+const saved: {name: string; file: Blob}[] = [];
+
+beforeEach(() => {
+  saved.length = 0;
+  let file = new Blob();
+  Object.assign(URL, {
+    createObjectURL: (blob: Blob) => {
+      file = blob;
+      return 'blob:document';
+    },
+    revokeObjectURL: vi.fn<(url: string) => void>(),
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+    function click(this: HTMLAnchorElement) {
+      saved.push({name: this.download, file});
+    },
+  );
+});
+
+afterEach(() => {
+  resetApp();
+  vi.restoreAllMocks();
+});
+
+function pdfResponse(body = '%PDF-1.7 invented'): Response {
+  return new Response(body, {headers: {'content-type': 'application/pdf'}});
+}
+
+function refusal(status: number, code: string, message: string): Response {
+  return Response.json({code, message}, {status});
+}
+
+type MakePdf = (init: RequestInit) => Response | Promise<Response>;
+
+async function openForm(
+  makePdf: MakePdf = () => pdfResponse(),
+  formFields = fields,
+) {
+  const word = library(formFields);
+  const page = renderApp(
+    (request, init) =>
+      request === `POST ${pdfsPath}` ? makePdf(init) : word(request, init),
+    `#/templates/${templateId}`,
+  );
+  await screen.findByText('Offer', {selector: 'h1'});
+  return page;
+}
+
+/** The paths that documents were asked for at, in order. */
+function asked(fetch: {mock: {calls: [string, RequestInit][]}}): string[] {
+  return fetch.mock.calls.flatMap(([url, init]) =>
+    init.method === 'POST' ? [url] : [],
+  );
+}
+
+function textbox(name: string) {
+  return screen.getByRole<HTMLTextAreaElement>('textbox', {name});
+}
+
+function write(name: string, value: string) {
+  fireEvent.change(textbox(name), {target: {value}});
+}
+
+function fillIn() {
+  write('Client', 'Ada');
+  write('Total', '12');
+}
+
+function button(name: string) {
+  return screen.getByRole<HTMLButtonElement>('button', {name});
+}
+
+/** Clicks a button, as the first or a later click in quick succession. */
+function press(name: string, clicks = 1) {
+  const pressed = button(name);
+  pressed.focus();
+  fireEvent.click(pressed, {detail: clicks});
+}
+
+test('saves the PDF under the template’s name, and says so', async () => {
+  const {fetch} = await openForm(() => pdfResponse('%PDF-1.7 offer'));
+  fillIn();
+
+  press('Download PDF');
+
+  await screen.findByText('Offer.pdf downloaded.');
+  expect(
+    screen.getByText('Lines and pages can differ slightly from Word.'),
+  ).toBeDefined();
+  expect(screen.queryByText(/Your answers are still here/u)).toBeNull();
+  expect(saved.map(({name}) => name)).toStrictEqual(['Offer.pdf']);
+  await expect(saved[0]?.file.text()).resolves.toBe('%PDF-1.7 offer');
+  expect(asked(fetch)).toStrictEqual([pdfsPath]);
+  expect(fetch.mock.lastCall?.[1].body).toBe(
+    '{"answers":{"name:Client":"Ada","name:Total":"12"}}',
+  );
+});
+
+test('asks about blank fields, then makes what was asked for', async () => {
+  const {fetch} = await openForm();
+
+  press('Download PDF');
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Download with 2 blank fields?',
+  });
+  expect(asked(fetch)).toStrictEqual([]);
+  fireEvent.click(
+    await within(dialog).findByRole('button', {name: 'Download'}),
+  );
+
+  await screen.findByText('Offer.pdf downloaded.');
+  expect(asked(fetch)).toStrictEqual([pdfsPath]);
+});
+
+test('sends nothing while a field is wrong', async () => {
+  const {fetch} = await openForm(undefined, [date('Start')]);
+  const start = screen.getByLabelText<HTMLInputElement>('Start');
+  fireEvent.change(start, {target: {value: '0026-01-05'}});
+  fireEvent.blur(start);
+
+  press('Download PDF');
+
+  await screen.findByText('Check 1 field.');
+  expect(asked(fetch)).toStrictEqual([]);
+});
+
+test('makes one document at a time, and says that it is preparing', async () => {
+  let finish: ((response: Response) => void) | undefined;
+  const {announce, fetch} = await openForm(
+    async () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fillIn();
+
+  press('Download PDF');
+
+  const preparing = button('Preparing…');
+  expect(preparing.getAttribute('aria-disabled')).toBe('true');
+  const other = button('Download Word file');
+  expect(other.getAttribute('aria-disabled')).toBe('true');
+  expect(announce).toHaveBeenCalledWith('Preparing…', expect.anything());
+  press('Preparing…');
+  press('Download Word file');
+  expect(asked(fetch)).toStrictEqual([pdfsPath]);
+
+  finish?.(pdfResponse());
+  await screen.findByText('Offer.pdf downloaded.');
+  expect(button('Download PDF').getAttribute('aria-disabled')).toBeNull();
+});
+
+test.each([
+  ['Download PDF', 'Offer.pdf downloaded.'],
+  ['Download Word file', 'Offer.docx downloaded.'],
+])('makes nothing more on the second click of %s', async (name, success) => {
+  const {fetch} = await openForm();
+  fillIn();
+  press(name);
+  await screen.findByText(success);
+
+  press(name, 2);
+
+  expect(asked(fetch)).toHaveLength(1);
+});
+
+test.each([
+  [
+    422,
+    'conversion_failed',
+    "This document can't be made into a PDF here. Download the Word file and save it as a PDF in Word.",
+  ],
+  [
+    503,
+    'server_busy',
+    'Many documents are being made just now. Try again in a minute.',
+  ],
+  [
+    503,
+    'converter_unavailable',
+    "PDFs can't be made just now. The Word download still works.",
+  ],
+])(
+  'says why there is no PDF after %i %s, and tries the PDF again',
+  async (status, code, message) => {
+    const {fetch} = await openForm(() => refusal(status, code, message));
+    fillIn();
+
+    press('Download PDF');
+    await screen.findByText("Couldn't make the document.");
+    expect(screen.getByText(message)).toBeDefined();
+    expect(saved).toStrictEqual([]);
+
+    // The message comes back under the pointer, so a double click stops here.
+    press('Try again', 2);
+    expect(asked(fetch)).toStrictEqual([pdfsPath]);
+    press('Try again');
+    expect(asked(fetch)).toStrictEqual([pdfsPath, pdfsPath]);
+    await screen.findByText(message);
+
+    press('Download Word file');
+    await screen.findByText('Offer.docx downloaded.');
+    expect(asked(fetch).at(-1)).toBe(documentsPath);
+  },
+);
+
+test.each([
+  ['the connection is lost', async () => Promise.reject(new TypeError('lost'))],
+  ['a Word file comes instead', () => documentResponse()],
+])('says that the app did not respond when %s', async (_name, makePdf) => {
+  await openForm(makePdf);
+  fillIn();
+
+  press('Download PDF');
+
+  await screen.findByText(
+    "The app didn't respond. Your answers are still here.",
+  );
+  expect(saved).toStrictEqual([]);
+});
+
+test('gives up on a PDF when the drawer closes', async () => {
+  let signal: AbortSignal | null | undefined;
+  let finish: ((response: Response) => void) | undefined;
+  await openForm(async (init) => {
+    signal = init.signal;
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  fillIn();
+  press('Download PDF');
+
+  await goTo('#/');
+  await waitFor(() => expect(signal?.aborted).toBe(true));
+  finish?.(pdfResponse());
+
+  await waitFor(() =>
+    expect(screen.queryByText('Offer', {selector: 'h1'})).toBeNull(),
+  );
+  expect(saved).toStrictEqual([]);
+});
+
+test('counts a PDF as a download of the answers', async () => {
+  await openForm();
+  fillIn();
+  press('Download PDF');
+  await screen.findByText('Offer.pdf downloaded.');
+
+  const leaving = new Event('beforeunload', {cancelable: true});
+  window.dispatchEvent(leaving);
+
+  expect(leaving.defaultPrevented).toBe(false);
+});
+
+test('closes the message of a PDF, and returns to its button', async () => {
+  await openForm();
+  fillIn();
+  press('Download PDF');
+  await screen.findByText('Offer.pdf downloaded.');
+
+  press('Dismiss');
+
+  expect(screen.queryByText('Offer.pdf downloaded.')).toBeNull();
+  expect(hasFocus(button('Download PDF'))).toBe(true);
+});

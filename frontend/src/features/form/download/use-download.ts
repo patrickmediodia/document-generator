@@ -8,6 +8,7 @@ import type {ApiResult} from '@/lib/request-api';
 import {answersToSend} from '../answers';
 import type {Answers} from '../answers';
 import {createDocument} from '../form-api';
+import type {DocumentFormat} from '../form-api';
 import type {FormField} from '../form-template';
 import {saveFile} from './save-file';
 
@@ -41,12 +42,16 @@ function toOutcome(
     : {kind: 'refused', reason: result.message};
 }
 
+const extensions: Record<DocumentFormat, string> = {word: 'docx', pdf: 'pdf'};
+
 interface Download {
   result: Result | undefined;
   isPreparing: boolean;
+  /** The kind asked for last, which a preparation and its result are about. */
+  format: DocumentFormat;
   /** The template turned out to be deleted. */
   isGone: boolean;
-  send: (answers: Answers) => void;
+  send: (answers: Answers, format: DocumentFormat) => void;
   report: (outcome: Outcome) => void;
   /** Takes the result off the screen. */
   dismiss: () => void;
@@ -70,6 +75,7 @@ export function useDownload({
   });
   const {id, outcome} = latest;
   const [isPreparing, setIsPreparing] = useState(false);
+  const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
   const newSignal = useRequestSignal();
   const {announce} = useAnnounce();
@@ -80,20 +86,21 @@ export function useDownload({
 
   const dismiss = useCallback(() => setLatest((last) => ({id: last.id})), []);
 
-  async function send(answers: Answers) {
+  async function send(answers: Answers, asked: DocumentFormat) {
     dismiss();
+    setFormat(asked);
     setIsPreparing(true);
     announce('Preparing…', {polite: true});
 
     const answer = await createDocument(
-      templateId,
+      {id: templateId, format: asked},
       answersToSend(fields, answers),
       newSignal(),
     );
     if (answer.kind === 'cancelled') {
       return;
     }
-    const fileName = `${templateName}.docx`;
+    const fileName = `${templateName}.${extensions[asked]}`;
     if (answer.kind === 'ok') {
       saveFile(answer.data, fileName);
       onSaved(answers);
@@ -110,9 +117,10 @@ export function useDownload({
   return {
     result: outcome && {id, outcome},
     isPreparing,
+    format,
     isGone,
-    send(answers) {
-      void send(answers);
+    send(answers, asked) {
+      void send(answers, asked);
     },
     report,
     dismiss,

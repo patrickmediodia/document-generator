@@ -8,6 +8,7 @@ import type {ReactElement} from 'react';
 import {blankFields, problemOf} from '../answer-checks';
 import {hasAnswers} from '../answers';
 import type {Answers} from '../answers';
+import type {DocumentFormat} from '../form-api';
 import {focusField} from '../fields/focus-field';
 import type {FormField} from '../form-template';
 import {BlankFieldsDialog} from './blank-fields-dialog';
@@ -28,14 +29,19 @@ export function FormActions({
   fields,
   answers,
   unfinishedDates,
-  download: {result, isPreparing, send, report, dismiss},
+  download: {result, isPreparing, format, send, report, dismiss},
   onClear,
 }: FormActionsProps): ReactElement {
-  const [asked, setAsked] = useState<'blank' | 'clear'>();
+  // A question about blank fields keeps the kind of file that it is asked for.
+  const [asked, setAsked] = useState<
+    {blanksBefore: DocumentFormat} | 'clear'
+  >();
   const blanks = blankFields(fields, answers);
-  const downloadRef = useRef<HTMLButtonElement>(null);
+  const wordRef = useRef<HTMLButtonElement>(null);
+  const pdfRef = useRef<HTMLButtonElement>(null);
+  const downloadRefs = {word: wordRef, pdf: pdfRef};
 
-  function start() {
+  function start(chosen: DocumentFormat) {
     if (isPreparing) {
       return;
     }
@@ -48,9 +54,9 @@ export function FormActions({
       report({kind: 'invalid', count: wrong.length});
       focusField(first.id);
     } else if (blanks.length > 0) {
-      setAsked('blank');
+      setAsked({blanksBefore: chosen});
     } else {
-      send(answers);
+      send(answers, chosen);
     }
   }
 
@@ -78,28 +84,29 @@ export function FormActions({
             <DownloadMessage
               key={result.id}
               outcome={result.outcome}
+              format={format}
               keepsAnswers={hasAnswers(answers)}
-              onRetry={start}
+              onRetry={() => start(format)}
               onDismiss={() => {
                 // This message goes away, so focus cannot stay in it.
-                downloadRef.current?.focus();
+                downloadRefs[format].current?.focus();
                 dismiss();
               }}
             />
           )
         }
-        isPreparing={isPreparing}
+        preparing={isPreparing ? format : undefined}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}
-        downloadRef={downloadRef}
+        downloadRefs={downloadRefs}
       />
-      {asked === 'blank' && (
+      {typeof asked === 'object' && (
         <BlankFieldsDialog
           fields={blanks}
           onKeepEditing={() => focusAfterClosing(blanks[0])}
           onDownload={() => {
             close();
-            send(answers);
+            send(answers, asked.blanksBefore);
           }}
           onDismiss={close}
         />

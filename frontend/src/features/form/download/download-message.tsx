@@ -11,6 +11,7 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {galleryAddress} from '@/lib/addresses';
 
+import type {DocumentFormat} from '../form-api';
 import type {Outcome} from './use-download';
 
 interface Message {
@@ -34,11 +35,22 @@ function about(text: string, answers: string, keepsAnswers: boolean): string {
   return keepsAnswers ? `${text} ${answers}` : text;
 }
 
-function toMessage(
-  outcome: Outcome,
-  onRetry: () => void,
-  keepsAnswers: boolean,
-): Message {
+const savedTexts: Record<DocumentFormat, (keepsAnswers: boolean) => string> = {
+  word: (keepsAnswers) =>
+    about(
+      "Find it in your browser's downloads.",
+      'Your answers are still here if you want to change something.',
+      keepsAnswers,
+    ),
+  pdf: () => 'Lines and pages can differ slightly from Word.',
+};
+
+function toMessage({
+  outcome,
+  format,
+  keepsAnswers,
+  onRetry,
+}: Omit<DownloadMessageProps, 'onDismiss'>): Message {
   switch (outcome.kind) {
     case 'invalid':
       return {
@@ -50,11 +62,7 @@ function toMessage(
       return {
         intent: 'success',
         title: `${outcome.fileName} downloaded.`,
-        text: about(
-          "Find it in your browser's downloads.",
-          'Your answers are still here if you want to change something.',
-          keepsAnswers,
-        ),
+        text: savedTexts[format](keepsAnswers),
       };
     case 'refused':
       return failed(outcome.reason, onRetry);
@@ -84,6 +92,8 @@ function toMessage(
 
 interface DownloadMessageProps {
   outcome: Outcome;
+  /** The kind of file that was asked for. */
+  format: DocumentFormat;
   /** Whether the form holds answers, which the message can speak of. */
   keepsAnswers: boolean;
   onRetry: () => void;
@@ -92,16 +102,10 @@ interface DownloadMessageProps {
 }
 
 export function DownloadMessage({
-  outcome,
-  keepsAnswers,
-  onRetry,
   onDismiss,
+  ...download
 }: DownloadMessageProps): ReactElement {
-  const {intent, title, text, action} = toMessage(
-    outcome,
-    onRetry,
-    keepsAnswers,
-  );
+  const {intent, title, text, action} = toMessage(download);
 
   return (
     <MessageBar

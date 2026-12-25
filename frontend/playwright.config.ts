@@ -1,13 +1,19 @@
+import {mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 import {defineConfig} from '@playwright/test';
+
+import {converterFolder} from './tests/e2e/converter';
 
 /**
  * An app that already runs, such as a container's, to test instead of starting
  * one. The tests delete every template in it.
  */
 const runningApp = process.env.DOCGEN_TEST_URL;
+
+// The app makes its socket there as it starts.
+mkdirSync(converterFolder, {recursive: true});
 
 const servers = [
   {
@@ -18,6 +24,7 @@ const servers = [
     env: {
       DOCGEN_DATA_DIR: join(tmpdir(), 'docgen-browser-tests'),
       DOCGEN_FRONTEND_DIR: join(import.meta.dirname, 'dist'),
+      DOCGEN_CONVERTER_FOLDERS: converterFolder,
     },
     port: 18000,
     timeout: 30_000,

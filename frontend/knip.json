@@ -16,6 +16,7 @@
     "cycles": "error"
   },
   "ignoreDependencies": ["openapi-typescript"],
+  "ignoreBinaries": ["uv"],
   "ignoreIssues": {
     "src/api-types.ts": ["types"]
   }
