@@ -67,7 +67,7 @@ class _Field:
         self.count += 1
         self.in_control = self.in_control or not place.slices
         self.states.add(place.checked)
-        self.start = starts.merged(self.start, start or starts.Start())
+        self.add_start(start)
         # A value can be typed freely only where every place allows it.
         self.allows_other = self.allows_other and place.allows_other
         if place.titled and (
@@ -76,6 +76,10 @@ class _Field:
             self.titled = place
         if place.position < self.first.position:
             self.first = place
+
+    def add_start(self, start: starts.Start | None) -> None:
+        """Takes in what another place holds, unless it is a checkbox."""
+        self.start = starts.merged(self.start, start or starts.Start())
 
     @property
     def label(self) -> str:
@@ -151,10 +155,9 @@ def _start(place: places.Place) -> starts.Start | None:
     """Reads what a place holds, if it decides how its field starts.
 
     Returns:
-        None for a checkbox, which has a state of its own, and for a copy in
-        the second form of a text box.
+        None for a checkbox, which has a state of its own.
     """
-    if place.second_form or place.kind is places.Kind.CHECKBOX:
+    if place.kind is places.Kind.CHECKBOX:
         return None
     return starts.read(place)
 
@@ -219,11 +222,28 @@ def _merge(
         found_fields[place.key] = _Field(place, start)
 
 
+@dataclasses.dataclass
+class _Copies:
+    """The places in the second saved form of text boxes, by their keys."""
+
+    counts: collections.Counter[str] = dataclasses.field(
+        default_factory=collections.Counter
+    )
+    held: dict[str, starts.Start] = dataclasses.field(default_factory=dict)
+
+    def add(self, key: str, start: starts.Start | None) -> None:
+        """Counts a copy, and keeps what it holds."""
+        self.counts[key] += 1
+        if start is not None:
+            held = self.held.get(key, start)
+            self.held[key] = starts.merged(held, start)
+
+
 def _take(
     found_fields: dict[str, _Field],
     place: places.Place,
     dates: date_styles.Tally,
-    copies: collections.Counter[str],
+    copies: _Copies,
 ) -> None:
     """Counts one place towards its field, and a date towards its style.
 
@@ -232,10 +252,10 @@ def _take(
             too many fields or date styles.
     """
     start = _start(place)
-    if place.kind is places.Kind.DATE:
+    if place.kind is places.Kind.DATE and start is not None:
         dates.add(place, start)
     if place.second_form:
-        copies[place.key] += 1
+        copies.add(place.key, start)
     else:
         _merge(found_fields, place, start)
 
@@ -275,7 +295,7 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
     found_fields: dict[str, _Field] = {}
     left_out: dict[places.Skipped, None] = {}
     skipped_codes: set[api_models.NoticeCode] = set()
-    copies: collections.Counter[str] = collections.Counter()
+    copies = _Copies()
     dates = date_styles.Tally(language)
     boxes: set[str] = set()
     for found in place_finder.find(parts):
@@ -295,12 +315,19 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             notices.no_fields(skipped_codes),
         )
     _check_filled_copy(found_fields, boxes)
+    # A form that says something else must not keep its text, so they differ.
+    for key, held in copies.held.items():
+        if key in found_fields:
+            found_fields[key].add_start(held)
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
     described, to_check = _described(ordered)
     others = [notices.notice(skipped) for skipped in left_out]
     return Scan(
         described,
         arrange(to_check, others),
-        {key: field.count + copies[key] for key, field in found_fields.items()},
+        {
+            key: field.count + copies.counts[key]
+            for key, field in found_fields.items()
+        },
         dates.uses(),
     )

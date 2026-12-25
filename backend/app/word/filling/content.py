@@ -83,7 +83,10 @@ def only_text(held: etree._Element) -> etree._Element | None:
     if len(runs) != 1 or runs[0].tag != _R:
         return None
     texts = [child for child in runs[0] if child.tag != _RUN_PROPERTIES]
-    return texts[0] if len(texts) == 1 and texts[0].tag == _T else None
+    if len(texts) != 1 or texts[0].tag != _T:
+        return None
+    # A comment inside would leave what follows it in place.
+    return None if len(texts[0]) else texts[0]
 
 
 def run(

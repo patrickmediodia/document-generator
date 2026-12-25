@@ -35,8 +35,8 @@ class DateUse(DateStyle):
     """A style, how many places are written in it and what they hold."""
 
     place_count: int = pydantic.Field(ge=1)
-    # None if only copies in the second form of a text box have the style.
-    start: starts.Start | None = None
+    # What its places hold.
+    start: starts.Start
 
 
 def _value(node: etree._Element | None) -> str:
@@ -91,22 +91,21 @@ class Tally:
         )
         self._starts: dict[DateStyle, starts.Start] = {}
 
-    def add(self, place: places.Place, start: starts.Start | None) -> None:
+    def add(self, place: places.Place, start: starts.Start) -> None:
         """Counts a date place.
 
         Args:
             place: The place.
-            start: What it holds, or None for a second form.
+            start: What it holds.
 
         Raises:
             errors.RefusedError: The document has too many styles.
         """
         written = style(place, self._default)
         self._place_counts[written] += 1
-        if start is not None:
-            self._starts[written] = starts.merged(
-                self._starts.get(written, start), start
-            )
+        self._starts[written] = starts.merged(
+            self._starts.get(written, start), start
+        )
         if len(self._place_counts) > MAX_STYLES:
             raise errors.RefusedError(
                 api_models.ErrorCode.CONTENTS_TOO_LARGE,
@@ -124,7 +123,7 @@ class Tally:
             DateUse(
                 **found.model_dump(),
                 place_count=count,
-                start=self._starts.get(found),
+                start=self._starts[found],
             )
             for found, count in self._place_counts.items()
         ]

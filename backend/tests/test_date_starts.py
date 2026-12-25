@@ -98,3 +98,11 @@ def test_places_that_differ_start_empty(other: str) -> None:
 
     assert not start
     assert [_DIFFERING in notice for notice in notices] == [True]
+
+
+def test_places_that_differ_only_in_kinds_of_space_agree() -> None:
+    """Checks one date typed with an ordinary and a non-breaking space."""
+    plain = built.date("15 September 2026", _DAY)
+    unbreaking = built.date("15\u00a0September\u00a02026", _DAY)
+
+    assert _start(plain, unbreaking) == (_DAY, [])

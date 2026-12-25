@@ -77,8 +77,6 @@ def _decided(uses: list[date_styles.DateUse]) -> dict[str, starts.Start]:
     """
     found: dict[str, starts.Start] = {}
     for use in uses:
-        if use.start is None:
-            continue
         day = _day(use, use.start)
         found[use.field] = starts.merged(found.get(use.field, day), day)
     return found

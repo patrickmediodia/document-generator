@@ -27,19 +27,24 @@ _CHARACTERS = {
     f"{markup.WORD}cr": "\n",
     f"{markup.WORD}noBreakHyphen": "\u2011",
 }
-# What is in them shows as if they were not there.
+# What can stand around the paragraphs of a control.
+_AROUND_PARAGRAPHS = frozenset(
+    f"{markup.WORD}{name}"
+    for name in ("sdt", "sdtContent", "customXml", "tr", "tc")
+)
+# Within a line, what is in them shows as if they were not there.
 _CONTAINERS = frozenset(
     f"{markup.WORD}{name}"
     for name in (
         *("r", "hyperlink", "sdt", "sdtContent", "smartTag", "customXml"),
-        *("ins", "moveTo", "dir", "bdo", "tc"),
+        *("ins", "moveTo", "dir", "bdo"),
     )
 )
 # They add nothing to what a reader sees of the text.
 _SILENT = frozenset(controls.REMOVED) | frozenset(
     f"{markup.WORD}{name}"
     for name in (
-        *("pPr", "rPr", "sdtPr", "sdtEndPr", "tcPr", "smartTagPr"),
+        *("pPr", "rPr", "sdtPr", "sdtEndPr", "trPr", "tcPr", "smartTagPr"),
         *("customXmlPr", "proofErr", "lastRenderedPageBreak", "softHyphen"),
         *("bookmarkStart", "bookmarkEnd", "permStart", "permEnd"),
         *("commentRangeStart", "commentRangeEnd", "commentReference"),
@@ -89,31 +94,69 @@ class _UnshowableError(Exception):
     """The content holds something that is no text."""
 
 
-def _add_text(node: etree._Element, pieces: list[str]) -> None:
-    """Adds what a reader sees below a node, in order.
+def _line_break(node: etree._Element) -> str:
+    """Reads a break, which is a line break unless it says otherwise.
 
-    Args:
-        node: The element.
-        pieces: The text so far, with None before the first paragraph.
+    Returns:
+        The line break.
 
     Raises:
-        _UnshowableError: Something below the node is not text.
+        _UnshowableError: It breaks a page or column.
+    """
+    if node.get(f"{markup.WORD}type", "textWrapping") != "textWrapping":
+        raise _UnshowableError
+    return "\n"
+
+
+def _add_line(node: etree._Element, pieces: list[str]) -> None:
+    """Adds what a reader sees of a line, in order.
+
+    Args:
+        node: An element of the line.
+        pieces: The text so far.
+
+    Raises:
+        _UnshowableError: Something below the node is not known to be text.
     """
     for child in node.iterchildren(etree.Element):
         tag = str(child.tag)
         if tag == _TEXT:
+            # A comment or an element inside would part the text in pieces.
+            if len(child):
+                raise _UnshowableError
             pieces.append(child.text or "")
         elif tag in _CHARACTERS:
             pieces.append(_CHARACTERS[tag])
         elif tag == _BREAK:
-            # A page or column break is no line break.
-            if child.get(f"{markup.WORD}type", "textWrapping") != (
-                "textWrapping"
-            ):
-                raise _UnshowableError
-            pieces.append("\n")
+            pieces.append(_line_break(child))
         elif tag in _CONTAINERS:
-            _add_text(child, pieces)
+            _add_line(child, pieces)
+        elif tag not in _SILENT:
+            raise _UnshowableError
+
+
+def _line(node: etree._Element) -> str:
+    pieces: list[str] = []
+    _add_line(node, pieces)
+    return "".join(pieces)
+
+
+def _add_paragraphs(node: etree._Element, lines: list[str]) -> None:
+    """Adds the line of each paragraph below a node, in order.
+
+    Args:
+        node: The content of a control with paragraphs, or a step into it.
+        lines: The lines so far.
+
+    Raises:
+        _UnshowableError: Something beside a paragraph is not known.
+    """
+    for child in node.iterchildren(etree.Element):
+        tag = str(child.tag)
+        if tag == _PARAGRAPH:
+            lines.append(_line(child))
+        elif tag in _AROUND_PARAGRAPHS:
+            _add_paragraphs(child, lines)
         elif tag not in _SILENT:
             raise _UnshowableError
 
@@ -125,21 +168,15 @@ def _text(content: etree._Element) -> str:
         The text, as an answer would be sent.
 
     Raises:
-        _UnshowableError: It holds something that is no text, or `{{name}}`.
+        _UnshowableError: It holds something that is not known to be text, or
+            `{{name}}`.
     """
-    paragraphs = list(content.iter(_PARAGRAPH))
-    if paragraphs:
-        # Cells and wrappers can stand around the paragraphs.
-        lines: list[str] = []
-        for paragraph in paragraphs:
-            pieces: list[str] = []
-            _add_text(paragraph, pieces)
-            lines.append("".join(pieces))
-        text = "\n".join(lines)
+    if next(content.iter(_PARAGRAPH), None) is None:
+        text = _line(content)
     else:
-        pieces = []
-        _add_text(content, pieces)
-        text = "".join(pieces)
+        lines: list[str] = []
+        _add_paragraphs(content, lines)
+        text = "\n".join(lines)
     if next(markers.read(text), None) is not None:
         raise _UnshowableError
     return run_text.clean(text)
@@ -178,9 +215,11 @@ def _date(properties: etree._Element | None, text: str) -> Start:
     node = None if properties is None else properties.find(f"{markup.WORD}date")
     full = "" if node is None else node.get(f"{markup.WORD}fullDate", "")
     found = _STORED_DATE.fullmatch(full)
-    if found and len(text) <= MAX_SHOWN_DATE_LENGTH:
+    # One date typed with other kinds of space is the same text.
+    shown = " ".join(text.split())
+    if found and len(shown) <= MAX_SHOWN_DATE_LENGTH:
         try:
-            return Start(text, stored=datetime.date.fromisoformat(found[1]))
+            return Start(shown, stored=datetime.date.fromisoformat(found[1]))
         except ValueError:
             pass
     return Start(problem=Problem.UNKNOWN_DATE)

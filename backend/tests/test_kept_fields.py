@@ -155,3 +155,32 @@ def test_sending_starts_back_changes_no_valued_control(
     again = built.scan(once)
     twice = filled.fill(once, built.answers(again))
     assert filled.entries(twice) == filled.entries(once)
+
+
+def test_a_label_with_another_line_ending_is_kept() -> None:
+    """Checks a start that reads differently once it is cleaned."""
+    kind = documents.choices("dropDownList", ("a&#x2028;b", "v"))
+    source = documents.docx(
+        documents.control(
+            kind, "<w:r><w:t>a</w:t><w:br/><w:t>b</w:t></w:r>", tag="a"
+        )
+    )
+    found = built.scan(source)
+
+    data = filled.fill(source, built.answers(found))
+
+    assert built.starts(found) == {"name:a": "a\u2028b"}
+    assert filled.entries(data) == filled.entries(source)
+
+
+def test_a_changed_text_in_pieces_leaves_no_old_piece() -> None:
+    """Checks a text element that holds a comment."""
+    source = documents.docx(
+        built.text("<w:r><w:t>Ac<!--x-->me</w:t></w:r>", tag="a")
+    )
+
+    data = filled.fill(source, {"name:a": "New"})
+
+    assert filled.paragraphs(filled.part(data)) == ["New"]
+    assert b">me<" not in filled.entries(data)["word/document.xml"]
+    assert b"-->me" not in filled.entries(data)["word/document.xml"]

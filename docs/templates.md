@@ -158,10 +158,13 @@ control that shows its prompt or only spaces, and for a `{{name}}`.
 
 | Control | `start` | Empty, with a `starts_empty` notice |
 | --- | --- | --- |
-| Text | Its text, with line breaks and tabs, without deleted tracked text | It holds something that is not text, such as a symbol, footnote, equation, field or `{{name}}` |
+| Text | Its text, with line breaks and tabs, without deleted tracked text | It holds something that is not known to be text, such as a table, symbol, footnote, equation, field, comment inside a word of the XML, or `{{name}}` |
 | Dropdown | The label that it shows | It shows no label of its options |
 | Combo box | The text that it shows | As for text, or the text has a line break |
 | Date | The stored date, as `YYYY-MM-DD` | The control stores no date, or shows something else |
+
+Hidden text is read as text, so the form shows it although Word does not. The
+two saved forms of a text box count as two places.
 
 A date's text is compared with the stored date, written in the control's format
 and language. Capitals, dots and kinds of space do not count, and a month that the
