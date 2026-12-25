@@ -151,7 +151,14 @@ def _save(
     backup_directory: pathlib.Path | None,
     time: datetime.datetime,
 ) -> Saved:
-    """Does what `save` says."""
+    """Does what `save` says.
+
+    Returns:
+        What was done.
+
+    Raises:
+        BackupError: There is nothing or nowhere to save, or a file is damaged.
+    """
     backup = folder.open_apart(backup_directory, data_directory)
     library = file_folder.FileFolder(data_directory)
     database = sqlite.Database(data_directory)
