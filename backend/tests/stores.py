@@ -14,6 +14,7 @@ import apps
 import documents
 from fastapi import testclient
 import httpx2
+import pytest
 
 from app import api_models
 from app import file_folder
@@ -112,6 +113,44 @@ def leftovers(directory: pathlib.Path) -> set[str]:
     recorded = {row[0] for row in query(directory, "SELECT sha256 FROM files")}
     on_disk = {path.name for path in (directory / "files").glob("??/*")}
     return {str(name) for name in (recorded | on_disk) - used}
+
+
+def record_connections(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[sqlite3.Connection]:
+    """Keeps every connection that is opened from now on.
+
+    Returns:
+        The list that grows, the newest connection last.
+    """
+    opened: list[sqlite3.Connection] = []
+    real = sqlite3.connect
+
+    def connect(
+        database: str,
+        *,
+        timeout: float = 5.0,
+        uri: bool = False,
+        autocommit: bool = True,
+    ) -> sqlite3.Connection:
+        opened.append(
+            real(database, timeout=timeout, uri=uri, autocommit=autocommit)
+        )
+        return opened[-1]
+
+    monkeypatch.setattr(sqlite3, "connect", connect)
+    return opened
+
+
+def leave_a_journal(connection: sqlite3.Connection) -> None:
+    """Makes SQLite write into the database file before the change is saved.
+
+    A process that is killed now leaves what one that is killed while saving
+    leaves: a half changed database, and the journal that undoes it.
+    """
+    connection.execute("PRAGMA cache_size = 1")
+    connection.execute("CREATE TABLE spilled (bytes BLOB)")
+    connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
 
 
 def template(

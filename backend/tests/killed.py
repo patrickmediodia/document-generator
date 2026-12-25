@@ -1,0 +1,145 @@
+"""Does one thing to a library, and is killed at a named step of it.
+
+Run as `killed.py DIRECTORY ACTION STEP`. The kill is that of `kill -9`.
+"""
+
+from collections.abc import Callable
+import os
+import pathlib
+import signal
+import sys
+import typing
+import uuid
+
+import pytest
+import stores
+
+from app import file_folder
+from app import template_store
+from app.database import sqlite
+from app.database import sqlite_format
+
+# What the process adds or deletes.
+CONTENT = b"new" * 1000
+
+
+class Kill(typing.NamedTuple):
+    """Where a process is killed: at one call of one function.
+
+    Attributes:
+        owner: What has the function.
+        name: The function's name.
+        after: Whether it is killed when the call returns, not before it.
+        call: Which call, counted from 1.
+        leaving: What the kill leaves half done: "file" or "database".
+    """
+
+    owner: object
+    name: str
+    after: bool = False
+    call: int = 1
+    leaving: str = ""
+
+
+_Change = sqlite.Change
+_Files = file_folder.FileFolder
+_Store = template_store.TemplateStore
+
+ADDING = {
+    "before saving the file's row": Kill(_Change, "announce", after=True),
+    "after saving the file's row": Kill(_Change, "is_announced"),
+    "half written": Kill(os, "fsync", leaving="file"),
+    "written": Kill(os, "fsync"),
+    "flushed": Kill(pathlib.Path, "replace"),
+    "renamed": Kill(_Files, "flush_folder"),
+    "folder flushed": Kill(_Files, "flush_folder", after=True),
+    "template added": Kill(_Change, "add", after=True),
+    "saved": Kill(_Store, "add", after=True),
+    "while SQLite saves the file's row": Kill(
+        _Change, "announce", after=True, leaving="database"
+    ),
+    "while SQLite saves the template": Kill(
+        _Change, "add", after=True, leaving="database"
+    ),
+}
+DELETING = {
+    "before saving the removal": Kill(_Change, "remove", after=True),
+    "after saving the removal": Kill(_Change, "forget_file"),
+    "file removed": Kill(_Files, "flush_folder"),
+    "folder flushed": Kill(_Files, "flush_folder", after=True),
+    "saved": Kill(_Store, "delete", after=True),
+    "while SQLite saves the removal": Kill(
+        _Change, "remove", after=True, leaving="database"
+    ),
+    "while SQLite saves the clean-up": Kill(
+        _Files, "flush_folder", after=True, leaving="database"
+    ),
+}
+STARTING = {
+    "files folder made": Kill(pathlib.Path, "mkdir", after=True, call=2),
+    "some folders made": Kill(pathlib.Path, "mkdir", after=True, call=12),
+    "folders made": Kill(sqlite.Database, "prepare"),
+    "empty database": Kill(sqlite_format, "create"),
+    "tables created": Kill(sqlite_format, "create", after=True),
+    "saved": Kill(sqlite.Database, "prepare", after=True),
+    "while SQLite saves the tables": Kill(
+        sqlite_format, "create", after=True, leaving="database"
+    ),
+}
+
+
+def _die(kill: Kill, args: tuple[object, ...]) -> None:
+    if kill.leaving == "file":
+        # The function is fsync, so the file is written and open.
+        descriptor = args[0]
+        assert isinstance(descriptor, int)
+        os.ftruncate(descriptor, len(CONTENT) // 2)
+    os.kill(os.getpid(), signal.SIGKILL)
+
+
+def _arm(patch: pytest.MonkeyPatch, kill: Kill) -> None:
+    connections = stores.record_connections(patch)
+    real: Callable[..., object] = getattr(kill.owner, kill.name)
+    calls: list[None] = []
+
+    def killing(*args: object, **kwargs: object) -> object:
+        calls.append(None)
+        if len(calls) != kill.call:
+            return real(*args, **kwargs)
+        result = real(*args, **kwargs) if kill.after else None
+        if kill.leaving == "database":
+            stores.leave_a_journal(connections[-1])
+        _die(kill, args)
+        return result
+
+    patch.setattr(kill.owner, kill.name, killing)
+
+
+def main() -> None:
+    """Runs the action that the command line names."""
+    directory, action, step = sys.argv[1:]
+    store = stores.store(pathlib.Path(directory))
+    patch = pytest.MonkeyPatch()
+    if action == "start":
+        _arm(patch, STARTING[step])
+        store.prepare()
+        return
+    store.prepare()
+    if action == "add":
+        _arm(patch, ADDING[step])
+        store.add(stores.template(CONTENT), CONTENT)
+    else:
+        identifier = uuid.UUID(
+            str(
+                stores.query(
+                    pathlib.Path(directory),
+                    "SELECT id FROM templates WHERE name = 'Doomed'",
+                )[0][0]
+            )
+        )
+        _arm(patch, DELETING[step])
+        store.delete(identifier)
+
+
+if __name__ == "__main__":
+    main()

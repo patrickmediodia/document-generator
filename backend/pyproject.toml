@@ -101,6 +101,7 @@ extend-select = [
 # Its package builder takes one argument for each thing a test can change.
 "**/tests/documents.py" = ["PLR0913"]
 # These start fixed programs.
+"**/tests/test_processes.py" = ["S603"]
 "**/tests/field_model.py" = ["S603"]
 "**/tests/stores.py" = ["S603", "TID251"]
 "**/tests/test_same_file.py" = ["S603", "S607"]
