@@ -193,11 +193,21 @@ A change that was interrupted leaves a journal beside the database, which
 `restore` never deletes while SQLite cannot apply it. If a disk is full, make
 room and restore again. If it stays, for a failing disk or a missing permission,
 keep the library as it is with the [copy command above](#restore), which reports
-what it cannot read and copies the rest. Then rename the journal that `restore`
-named, shown here for one that ends in `-journal`, and restore again:
+what it cannot read and copies the rest. Then rename the journal and its
+database, so that the two stay together and may still be repaired, and restore
+again. This is for the journal that ends in `-journal`. If `restore` named one
+that ends in `-wal`, write that in both places.
 
 ```sh
-docker compose run --rm --entrypoint mv backup /data/templates.sqlite3-journal /data/kept-journal
+docker compose run --rm --entrypoint mv backup /data/templates.sqlite3-journal /data/kept.sqlite3-journal
+docker compose run --rm --entrypoint mv backup /data/templates.sqlite3 /data/kept.sqlite3
+```
+
+Both files can hold names and fields of templates. Delete them when you no longer
+need them:
+
+```sh
+docker compose run --rm --entrypoint rm backup /data/kept.sqlite3-journal /data/kept.sqlite3
 ```
 
 ## When save makes no copy
