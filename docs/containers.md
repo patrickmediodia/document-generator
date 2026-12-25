@@ -16,15 +16,7 @@ docker compose up --build --detach --wait
 The first build downloads LibreOffice and fonts. On a smaller computer,
 [start fewer converters](pdf.md#on-a-smaller-computer).
 
-To use another port, set `DOCGEN_PORT`. The library holds up to 50 GB. To change
-that, set `DOCGEN_LIBRARY_LIMIT_GB` to a whole number, then run the install
-command again. See [room for templates](templates.md#room-for-templates).
-
-The volume has no size limit of its own: it fills the disk that holds the data
-of Docker or Podman, usually the system disk. To use another disk, move that
-data with Docker's
-[`data-root`](https://docs.docker.com/engine/daemon/#daemon-data-directory) or
-Podman's `graphroot`.
+To use another port, set `DOCGEN_PORT`.
 
 On Podman, start its socket with `systemctl --user enable --now podman.socket`,
 then use `podman compose`. Without root, the app comes back after a reboot only
@@ -38,6 +30,16 @@ loginctl enable-linger
 
 This was not tried with a reboot. If the app is not back after one, start it
 with `podman compose start`.
+
+The library holds up to 50 GB. To change that, set `DOCGEN_LIBRARY_LIMIT_GB` to
+a whole number, then run the install command again. See
+[room for templates](templates.md#room-for-templates).
+
+The volume has no size limit of its own: it fills the disk that holds the data
+of Docker or Podman, usually the system disk. To use another disk, move that
+data with Docker's
+[`data-root`](https://docs.docker.com/engine/daemon/#daemon-data-directory) or
+Podman's `graphroot`.
 
 ## Stop, update and go back
 
@@ -178,7 +180,9 @@ backup folder, belongs to the app's user: open or delete it with `sudo`, or with
 `podman unshare` on Podman without root. Delete it when you no longer need it.
 
 A damaged copy, or one of a newer version, is refused and the library stays as it
-was. `DOCGEN_LIBRARY_LIMIT_GB` does not limit a restore. A restored library that is
+was.
+
+`DOCGEN_LIBRARY_LIMIT_GB` does not limit a restore. A restored library that is
 over it starts, lists, fills and deletes as usual, and refuses new files until
 enough is deleted or the limit is raised.
 
