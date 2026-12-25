@@ -74,6 +74,7 @@ extend-select = [
     "S",       # Security
     "SIM",     # Simpler forms
     "T20",     # print
+    "TID251",  # Banned imports
     "TID252",  # Absolute imports
     "UP",      # Newer syntax
 ]
@@ -85,6 +86,10 @@ extend-select = [
 "**/app/checking.py" = ["S101"]
 # Starlette passes handlers arguments that not all of them need.
 "**/app/exception_handlers.py" = ["ARG001"]
+# Only the database package and what tests its SQLite may import sqlite3.
+"**/app/database/*.py" = ["TID251"]
+"**/tests/test_sqlite.py" = ["TID251"]
+"**/tests/test_upgrade.py" = ["S603", "TID251"]
 # Its one check takes a condition and nothing else.
 "**/app/word/refusals.py" = ["FBT001"]
 # Command-line checkers start fixed programs and print what they find.
@@ -98,9 +103,8 @@ extend-select = [
 "**/tests/documents.py" = ["PLR0913"]
 # These start fixed programs.
 "**/tests/field_model.py" = ["S603"]
-"**/tests/stores.py" = ["S603"]
+"**/tests/stores.py" = ["S603", "TID251"]
 "**/tests/test_same_file.py" = ["S603", "S607"]
-"**/tests/test_upgrade.py" = ["S603"]
 "../scripts/pylint_plugins/tests/test_module_imports.py" = ["S603"]
 # It starts fixed programs and waits for them in loops.
 "**/tests/test_checking.py" = ["ASYNC110", "S603"]
@@ -111,6 +115,9 @@ extend-select = [
 # Stand-ins take the arguments of the functions they replace.
 "**/tests/probes.py" = ["ARG001"]
 "**/tests/test_field_properties.py" = ["ARG001"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+sqlite3.msg = "Only app/database/ knows SQLite. Call its operations."
 
 [tool.ruff.lint.isort]
 force-single-line = true
