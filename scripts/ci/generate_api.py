@@ -43,8 +43,8 @@ def _validate_references(node: nodes.Node, seen: set[int]) -> None:
             _validate_references(value, seen)
 
 
-def _generate(temporary: pathlib.Path) -> None:
-    """Validate the specification and generate both definitions in isolation.
+def _validate_specification() -> None:
+    """Require a specification that refers to nothing outside itself.
 
     Raises:
         ValueError: The specification is empty.
@@ -53,10 +53,12 @@ def _generate(temporary: pathlib.Path) -> None:
     if document is None:
         raise ValueError("openapi.yaml is empty")
     _validate_references(document, set())
+
+
+def _generate_types(types: pathlib.Path) -> None:
+    """Generate the frontend's types, which also validates the specification."""
     frontend = ROOT / "frontend"
     frontend_tools = frontend / "node_modules/.bin"
-    types = temporary / TYPES.name
-    models = temporary / MODELS.name
     # The TypeScript generator validates using the configured Redocly rules.
     subprocess.run(
         [
@@ -81,6 +83,10 @@ def _generate(temporary: pathlib.Path) -> None:
         cwd=ROOT,
         check=True,
     )
+
+
+def _generate_models(models: pathlib.Path) -> None:
+    """Generate the backend's models, sorted and formatted."""
     subprocess.run(
         [
             sys.executable,
@@ -137,7 +143,14 @@ def _generate(temporary: pathlib.Path) -> None:
     )
 
 
-def _publish(temporary: pathlib.Path, check: bool) -> int:
+def _generate(temporary: pathlib.Path) -> None:
+    """Validate the specification and generate both definitions in isolation."""
+    _validate_specification()
+    _generate_types(temporary / TYPES.name)
+    _generate_models(temporary / MODELS.name)
+
+
+def _publish(temporary: pathlib.Path, *, check: bool) -> int:
     """Publish generated definitions or compare with their saved counterparts.
 
     Returns:
@@ -179,7 +192,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory() as temporary:
             directory = pathlib.Path(temporary)
             _generate(directory)
-            return _publish(directory, args.check)
+            return _publish(directory, check=args.check)
     except (
         OSError,
         subprocess.CalledProcessError,

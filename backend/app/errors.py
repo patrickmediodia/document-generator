@@ -10,6 +10,7 @@ class RefusedError(Exception):
         self,
         code: api_models.ErrorCode,
         message: str,
+        *,
         close: bool = False,
     ) -> None:
         """Stores the refusal.

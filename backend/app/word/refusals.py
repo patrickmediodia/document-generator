@@ -2,7 +2,8 @@
 
 Each is the code and message of a `RefusedError`, and says what was found and
 what to do. No message repeats an address or text from the document. Refusals
-about the list of fields are worded where the fields are listed.
+about the list of fields are worded in notices.py, except the limit on their
+number, which fields.py words.
 """
 
 from app import api_models

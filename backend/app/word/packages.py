@@ -20,13 +20,8 @@ from app.word.rules import relationships
 from app.word.rules import workbooks
 from app.word.rules import xml_parts
 
-_CHART_TYPES = (
-    "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
-    "application/vnd.ms-office.chartex+xml",
-)
 
-
-def _workbook_targets(
+def _checked_workbook_targets(
     root: etree._Element, source_type: str | None
 ) -> Iterator[str]:
     """Checks each relationship of a part.
@@ -41,13 +36,10 @@ def _workbook_targets(
     Raises:
         errors.RefusedError: A relationship is not allowed.
     """
-    for node in parts.relationships(root):
+    for node in parts.relationship_elements(root):
         relationships.check(node)
-        if not node.get("Type", "").lower().endswith("/package"):
-            continue
-        if source_type not in _CHART_TYPES:
-            raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK)
-        yield node.get("Target", "")
+        if workbooks.is_embedded_by(node, source_type):
+            yield node.get("Target", "")
 
 
 def _check_workbooks(
@@ -113,7 +105,7 @@ def _check_parts(
             root = xml_reading.parse(package.read(name))
             if name.endswith(".rels"):
                 source = parts.source_of(name)
-                targets = _workbook_targets(root, types.get(source))
+                targets = _checked_workbook_targets(root, types.get(source))
                 linked = parts.linked_names(source, targets)
                 _check_workbooks(package, linked, checked)
             else:

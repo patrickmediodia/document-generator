@@ -1,10 +1,10 @@
 /*
  * Recognizes a fixed color written in a string.
  *
- * eslint/colors.js forbids these colors. A hex color counts when it is the whole
- * string or has CSS around it, so that text such as 'Invoice #100' stays allowed.
- * fixedColor, at the end, lists the ways to write a color. The other names are
- * parts of them.
+ * eslint/colors.js forbids these colors, and handles named colors such as 'red'
+ * itself. A hex color counts when it is the whole string or has CSS around it,
+ * so that text such as 'Invoice #100' stays allowed. fixedColor, at the end,
+ * lists the ways to write a color. The other names are parts of them.
  */
 
 export const hex = String.raw`#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])`;
