@@ -52,15 +52,14 @@ for (const [typed, name] of cases) {
   });
 }
 
-test('closes on Escape after "Xyz", and still has it', async ({
+test('asks before closing on Escape after "Xyz", and keeps it', async ({
   page,
   request,
 }) => {
   await typeCity(page, request, 'Xyz');
 
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('link', {name: 'Offer'}).click();
+  await page.getByRole('button', {name: 'Keep editing'}).click();
 
   await expect(cityBox(page)).toHaveValue('Xyz');
 });
