@@ -189,6 +189,27 @@ def test_the_list_leaves_out_a_row_that_cannot_be_read(
     assert "private words" not in caplog.text
 
 
+def test_a_name_that_is_not_utf_8_stays_out_of_the_log(
+    client: testclient.TestClient,
+    data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Checks opening and uploading again, which SQLite's error would quote."""
+    assert _upload(client) == 201
+    identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
+    # "private words", then a byte that no UTF-8 text holds.
+    stores.query(
+        data_directory,
+        "UPDATE templates SET name = CAST(x'7072697661746520776f726473ff'"
+        " AS TEXT)",
+    )
+
+    assert client.get(f"/api/templates/{identifier}").status_code == 503
+    assert _upload(client) == 503
+    assert "OperationalError" in caplog.text
+    assert "private words" not in caplog.text
+
+
 def test_refuses_to_start_with_data_from_a_newer_version(
     data_directory: pathlib.Path,
 ) -> None:

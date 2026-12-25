@@ -18,7 +18,7 @@ paths:
   /api/templates:
     get:
       summary: List Templates
-      description: Returns every template, newest first.
+      description: Returns every template that can be read, newest first.
       operationId: list_templates_api_templates_get
       responses:
         '200':

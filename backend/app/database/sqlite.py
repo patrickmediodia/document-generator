@@ -78,7 +78,7 @@ def _summary(
     except (TypeError, ValueError) as error:
         # The error itself may quote what the row holds, which is private.
         _LOGGER.warning(
-            "The list leaves out the template in row %d (id %.36s), which"
+            "The list leaves out the template in row %d (id %.38r), which"
             " cannot be read: %s",
             number,
             identifier.decode(errors="replace"),

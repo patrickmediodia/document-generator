@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * List Templates
-     * @description Returns every template, newest first.
+     * @description Returns every template that can be read, newest first.
      */
     get: operations['list_templates_api_templates_get'];
     put?: never;

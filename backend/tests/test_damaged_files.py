@@ -37,9 +37,9 @@ def test_one_damaged_file_leaves_the_rest_working(
     sha256 = str(damaged["sha256"])
     stores.file_path(data_directory, sha256).write_bytes(b"other bytes")
 
-    damaged_id = damaged["id"]
+    identifier = damaged["id"]
     refused = client.post(
-        f"/api/templates/{damaged_id}/documents", json={"answers": {}}
+        f"/api/templates/{identifier}/documents", json={"answers": {}}
     )
     assert refused.status_code == 500
     assert refused.json() == {
@@ -50,7 +50,6 @@ def test_one_damaged_file_leaves_the_rest_working(
     }
     assert _fill(client, whole["id"]) == 200
     assert client.get("/api/templates").status_code == 200
-    identifier = damaged["id"]
     assert client.get(f"/api/templates/{identifier}").status_code == 200
     assert sha256 in caplog.text
 

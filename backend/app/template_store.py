@@ -200,10 +200,10 @@ class TemplateStore:
         )
 
     def summaries(self) -> list[api_models.TemplateSummary]:
-        """Lists the templates. No file is read.
+        """Lists the templates that can be read. No file is read.
 
         Returns:
-            Every template's summary, newest first.
+            Every readable template's summary, newest first.
         """
         return self._database.summaries()
 
