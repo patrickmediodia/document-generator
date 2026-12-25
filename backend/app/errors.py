@@ -7,6 +7,10 @@ class StorageError(Exception):
     """Templates cannot be read or saved."""
 
 
+class DamagedFileError(StorageError):
+    """The file of a template is missing or damaged."""
+
+
 class StartError(StorageError):
     """The library cannot be opened. The message says why and what to do."""
 

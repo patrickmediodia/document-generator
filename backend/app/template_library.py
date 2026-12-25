@@ -102,10 +102,10 @@ class TemplateLibrary:
         )
 
     def summaries(self) -> list[api_models.TemplateSummary]:
-        """Lists the templates.
+        """Lists the templates that can be read.
 
         Returns:
-            Every template's summary, newest first.
+            Every readable template's summary, newest first.
         """
         return self._store.summaries()
 
