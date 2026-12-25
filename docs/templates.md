@@ -44,6 +44,7 @@ and from `{{name}}` text. A document needs at least one. The response's
 | One run of XML text, and XML nesting | 10 million bytes, 256 levels |
 | Fields | 500 |
 | A chart's workbook, expanded | 10 MB |
+| Ways one document writes its dates | 2,000 |
 
 These files are refused. Nothing is removed from a file: the message says what to
 remove in Word.
@@ -110,7 +111,6 @@ Neither the answers nor the document are stored or logged.
 | One answer | 10,000 characters | 413 `answers_too_large` |
 | Text added, counting every place, and 20 for each line break or tab | 5 million characters | 413 `answers_too_large` |
 | Length of a date format | 100 characters | The language's short format is used |
-| Ways one document writes its dates | 2,000 | 422 `contents_too_large` |
 
 Filling does the following.
 
@@ -122,6 +122,9 @@ Filling does the following.
 - A date without a format gets the short format of its language. Its language is
   the control's, else that of its text, else the document's, else US English.
   Dates use the Gregorian calendar, and time parts show midnight.
+- A date format with a part that the app cannot write, such as an era or a year
+  of another calendar, gives the language's short format instead, so that no
+  part of the date is lost.
 - Characters that XML cannot hold are left out.
 - The result is an ordinary `.docx`, also from a `.dotx`, without a link to an
   attached template. Parts that hold no filled place are copied unchanged.
@@ -133,6 +136,9 @@ Filling does not do the following.
 - A digital signature does not stay valid.
 - Non-Gregorian calendars are not used.
 - Filled controls are not removed.
+- A result is not always accepted as a template again. One whose template had
+  only `{{name}}` markers has no fields left, and one from a template near the
+  upload limits can exceed them.
 - Results are tested with LibreOffice, not yet with Microsoft Word.
 
 Filling a place takes more memory than finding it. A document with very many

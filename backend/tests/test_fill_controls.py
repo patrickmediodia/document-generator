@@ -257,11 +257,6 @@ def test_empties_every_cell_of_a_control_around_a_row() -> None:
 EMPTY = ["", '<w:bookmarkStart w:id="0" w:name="b"/><w:bookmarkEnd w:id="0"/>']
 # Controls that fill nothing and hold other controls.
 PARENTS = ["<w:group/>", "", "<w:docPartObj/>"]
-# Where text can be, apart from paragraphs.
-BLOCK_HOLDERS = frozenset(
-    ("body", "tc", "hdr", "ftr", "txbxContent", "footnote", "endnote", "tr")
-    + ("tbl",)
-)
 
 
 def _misplaced(root: etree._Element) -> list[str]:

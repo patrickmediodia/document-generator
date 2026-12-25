@@ -14,6 +14,9 @@ _PIECE = re.compile(
     "|(?P<letters>([dDMyYhHms])\\4*)|.",
     re.DOTALL,
 )
+# They stand for eras, years of other calendars and weekdays of East Asian
+# pictures, none of which is written here.
+_UNWRITABLE = frozenset("abegABEG")
 # A date has no time, so a picture's time parts show midnight.
 _MIDNIGHT = {"h": "12", "H": "0", "m": "0", "s": "0"}
 
@@ -84,16 +87,17 @@ def write(day: datetime.date, picture: str | None, language: str | None) -> str:
     Args:
         day: The date.
         picture: Word's date picture, such as `d MMMM yyyy`, or None for the
-            short format of the language.
+            short format of the language, which a picture that cannot be
+            written in full gets too.
         language: A tag such as `en-GB`, or None for US English.
 
     Returns:
         The date as text.
     """
     locale = _locale(language or "")
-    if not picture:
+    pieces = list(_PIECE.finditer(picture or ""))
+    if not pieces or any(piece[0] in _UNWRITABLE for piece in pieces):
         return babel_dates.format_date(day, "short", locale=locale)
-    pieces = list(_PIECE.finditer(picture))
     # One or two d's are the day of the month, and more name the weekday.
     names_day = any(
         (piece["letters"] or "").lower() in ("d", "dd") for piece in pieces

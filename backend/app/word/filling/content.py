@@ -144,7 +144,7 @@ def _make_room(
     while around.tag in _WRAPPERS:
         around = markup.parent_of(around)
     node = content
-    for tag in _AROUND_A_RUN.get(around.tag, ()):
+    for tag in _AROUND_A_RUN.get(str(around.tag), ()):
         node = etree.SubElement(node, tag)
     return node
 

@@ -79,3 +79,28 @@ def test_writes_any_date_with_any_picture(
 ) -> None:
     """Checks that no picture or language tag raises."""
     assert isinstance(dates.write(day, picture, language), str)
+
+
+@pytest.mark.parametrize(
+    ("picture", "language"),
+    [
+        ("ggge\u5e74M\u6708d\u65e5", "ja-JP"),
+        ("gg yy", "ja-JP"),
+        ("d MMMM bbbb", "th-TH"),
+        ("e/M/d", "zh-TW"),
+        ("M\u6708d\u65e5(aaa)", "ja-JP"),
+        ("D MMMM BBBB", "th-TH"),
+    ],
+)
+def test_keeps_the_whole_date_when_it_cannot_write_a_part(
+    picture: str, language: str
+) -> None:
+    """Checks eras, Buddhist years and other calendar letters."""
+    short = dates.write(DAY, None, language)
+
+    assert dates.write(DAY, picture, language) == short
+
+
+def test_writes_quoted_calendar_letters_as_text() -> None:
+    """Checks that only unquoted letters stand for a part of the date."""
+    assert dates.write(DAY, "d 'gab' am/pm", "en-US") == "4 gab AM"
