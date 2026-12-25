@@ -352,7 +352,8 @@ test('clears the answers only once it is confirmed', async () => {
   const cancel = within(dialog).getByRole('button', {name: 'Cancel'});
   await waitFor(() => expect(hasFocus(cancel)).toBe(true));
   fireEvent.click(cancel);
-  expect(textbox('Total').value).toBe('12');
+  // The page is hidden from queries while a dialog is open.
+  await waitFor(() => expect(textbox('Total').value).toBe('12'));
 
   press('Clear answers');
   fireEvent.click(
@@ -361,7 +362,7 @@ test('clears the answers only once it is confirmed', async () => {
     }),
   );
 
-  expect(textbox('Total').value).toBe('');
+  await waitFor(() => expect(textbox('Total').value).toBe(''));
   await waitFor(() => expect(hasFocus(textbox('Client'))).toBe(true));
   expect(asksBeforeLeaving()).toBe(false);
 });

@@ -1,5 +1,5 @@
 /* A text box that starts at one line and grows with its text. */
-import {makeStyles, Textarea} from '@fluentui/react-components';
+import {makeStyles, Textarea, tokens} from '@fluentui/react-components';
 import type {TextareaProps} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
@@ -9,7 +9,9 @@ const useStyles = makeStyles({
   textarea: {
     fieldSizing: 'content',
     height: 'auto',
-    minHeight: '32px',
+    // One line makes a box as high as the other controls.
+    minHeight: '28px',
+    paddingBlock: tokens.spacingVerticalXS,
     maxHeight: '240px',
   },
 });

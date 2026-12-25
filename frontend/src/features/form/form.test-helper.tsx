@@ -116,7 +116,13 @@ export function renderApp(api: Api, address = ''): Page {
   stubColorScheme(false);
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
-  vi.stubGlobal('scrollTo', vi.fn());
+  // As in browsers that answer a scroll with a promise.
+  vi.stubGlobal(
+    'scrollTo',
+    vi.fn<() => Promise<void>>(async () => {
+      /* Nothing scrolls. */
+    }),
+  );
   vi.stubGlobal(
     'ResizeObserver',
     class {

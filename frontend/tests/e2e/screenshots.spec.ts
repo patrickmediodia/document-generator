@@ -1,4 +1,4 @@
-/* Compares how the gallery looks with reference images made in CI. */
+/* Compares how the pages look with reference images made in CI. */
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
@@ -53,4 +53,60 @@ test('delete dialog looks the same', async ({page}) => {
   await page.getByRole('button', {name: 'Delete Invoice'}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page).toHaveScreenshot('delete-dialog.png');
+});
+
+const formFields = [
+  {id: 'name:client', label: 'Client', occurrences: 3, type: 'text'},
+  {
+    id: 'name:start',
+    label: 'Start date',
+    occurrences: 1,
+    type: 'date',
+    date_format: null,
+  },
+  {
+    id: 'name:office',
+    label: 'Office',
+    occurrences: 1,
+    type: 'choice',
+    allows_other: false,
+    options: [{label: 'Manila', value: 'Manila'}],
+  },
+  {
+    id: 'name:city',
+    label: 'City',
+    occurrences: 1,
+    type: 'choice',
+    allows_other: true,
+    options: [{label: 'Leeds', value: 'Leeds'}],
+  },
+  {id: 'name:remote', label: 'Remote', occurrences: 1, type: 'checkbox'},
+];
+
+/** Opens a form whose content never changes. */
+async function openFixedForm(page: Page) {
+  const {id, name} = template(1, 'Employment contract', formFields.length);
+  await page.route(`/api/templates/${id}`, (route) =>
+    route.fulfill({
+      json: {...template(1, name, 5), fields: formFields, notices: []},
+    }),
+  );
+  await page.goto(`/#/templates/${id}`);
+  await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
+}
+
+for (const {name, width, media} of looks.slice(0, 3)) {
+  test(`form looks the same: ${name}`, async ({page}) => {
+    await page.setViewportSize({width, height: 720});
+    await page.emulateMedia(media);
+    await openFixedForm(page);
+    await expect(page).toHaveScreenshot(`form-${name}.png`);
+  });
+}
+
+test('blank fields dialog looks the same', async ({page}) => {
+  await openFixedForm(page);
+  await page.getByRole('button', {name: 'Download Word file'}).click();
+  await expect(page.getByRole('button', {name: 'Keep editing'})).toBeFocused();
+  await expect(page).toHaveScreenshot('blank-fields-dialog.png');
 });

@@ -19,7 +19,10 @@ export function FormPage({templateId, ...drafts}: FormPageProps): ReactElement {
   const {loading, retry} = useFormTemplate(templateId);
   const backRef = useRef<HTMLAnchorElement>(null);
 
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => {
+    // Some browsers answer with a promise, which an effect must not return.
+    window.scrollTo(0, 0);
+  }, []);
 
   return (
     <FormFrame backRef={backRef}>
