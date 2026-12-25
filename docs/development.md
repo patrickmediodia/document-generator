@@ -47,6 +47,10 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | For changes to `Dockerfile`, `compose.yaml`, the checks themselves or how the app starts and stops |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules |
 
+In CI, [`download.sh`](../scripts/ci/download.sh) stops a Playwright download
+that takes over 3 minutes and tries it again. After three attempts the job fails
+and names the download.
+
 The CI workflow runs the same five scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.

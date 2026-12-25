@@ -77,8 +77,19 @@ jobs:
       - *setup-uv
       - *install-frontend
       - *install-backend
-      - working-directory: frontend
-        run: npx playwright install --with-deps --only-shell chromium firefox webkit
+      # Each download is stopped when it hangs, and tried again. The system
+      # packages are installed as root, so that stopping ends the package
+      # manager too.
+      - name: Install system packages for the browsers
+        working-directory: frontend
+        run: >-
+          sudo env "PATH=${PATH}" ../scripts/ci/download.sh 'the system packages'
+          ./node_modules/.bin/playwright install-deps chromium firefox webkit
+      - name: Download the browsers
+        working-directory: frontend
+        run: >-
+          ../scripts/ci/download.sh 'the browsers'
+          npx playwright install --only-shell chromium firefox webkit
       - id: browser-tests
         run: ./scripts/test-browser.sh
       - name: Report browser seed
@@ -117,7 +128,8 @@ jobs:
   container:
     # Builds the image that people run, and checks it.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Leaves room for three attempts at a download that hangs.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,8 +140,12 @@ jobs:
       - *setup-uv
       - *install-frontend
       - *install-backend
-      - working-directory: frontend
-        run: npx playwright install --with-deps --only-shell chromium
+      # The runner already has the system packages that Chromium needs.
+      - name: Download the browser
+        working-directory: frontend
+        run: >-
+          ../scripts/ci/download.sh 'the browser'
+          npx playwright install --only-shell chromium
       - run: ./scripts/test-container.sh
         env:
           DOCGEN_BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
