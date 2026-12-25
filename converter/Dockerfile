@@ -9,6 +9,7 @@ CMD ["python3", "-u", "-m", "converter_service"]
 # The real service, with a stand-in at LibreOffice's place.
 FROM base AS test
 COPY --chmod=755 tests/stand_in.py /usr/lib/libreoffice/program/soffice.bin
+COPY tests/app_side.py /app_side.py
 USER 10001:10001
 
 FROM base
