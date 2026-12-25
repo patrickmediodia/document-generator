@@ -43,7 +43,7 @@ def test_answers_a_stored_file_with_the_template_that_is_there(
 def test_stores_other_content_under_the_same_name(
     client: testclient.TestClient,
 ) -> None:
-    """Checks that one changed byte gives another template."""
+    """Checks that one changed byte gives another template, with a number."""
     # The last byte is part of the ZIP trailer, so the file is still accepted.
     changed = stores.LETTER[:-1] + bytes([stores.LETTER[-1] ^ 1])
     contents = [stores.LETTER, _OTHER, changed]
@@ -52,7 +52,7 @@ def test_stores_other_content_under_the_same_name(
 
     assert statuses == [201, 201, 201]
     summaries = _summaries(client)
-    assert [item["name"] for item in summaries] == ["a", "a", "a"]
+    assert [item["name"] for item in summaries] == ["a (3)", "a (2)", "a"]
     assert len({item["sha256"] for item in summaries}) == 3
 
 

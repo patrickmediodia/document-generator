@@ -234,3 +234,12 @@ def test_a_failure_is_the_apps_own_error(
     """Checks a library that is not there."""
     with pytest.raises(errors.StorageError):
         operation(_Database(data_directory))
+
+
+def test_knows_which_names_are_taken(database: _Database) -> None:
+    """Checks that a name is compared as names are."""
+    _add(database, b"file", day=1)
+
+    with database.change(stores.template(b"other").sha256) as change:
+        assert change.has_name("  DAY  1 ")
+        assert not change.has_name("Day 2")

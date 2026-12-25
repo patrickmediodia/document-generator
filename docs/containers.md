@@ -31,9 +31,11 @@ loginctl enable-linger
 This was not tried with a reboot. If the app is not back after one, start it
 with `podman compose start`.
 
-The library holds up to 50 GB. To change that, set `DOCGEN_LIBRARY_LIMIT_GB` to
-a whole number, then run the install command again. See
-[room for templates](templates.md#room-for-templates).
+The library holds up to 50 GB. To change that, put a line such as
+`DOCGEN_LIBRARY_LIMIT_GB=200`, with a whole number, into a file named `.env`
+beside `compose.yaml`, then run the install command again. A value that is set
+only in a shell is lost with it: the next `up` from another shell goes back to
+50. See [room for templates](templates.md#room-for-templates).
 
 The volume has no size limit of its own: it fills the disk that holds the data
 of Docker or Podman, usually the system disk. To use another disk, move that
@@ -49,7 +51,11 @@ Podman's `graphroot`.
   `documents-generator_templates`. A version from before `save` cannot save: the
   first time, run `docker compose build app` in the new version's folder and
   [save](#save) from there, before the install command. A `.env` file
-  moves to the new folder with you: copy it.
+  moves to the new folder with you: copy it. A new version may change how the
+  library is stored. Its first start then upgrades the library, and the older
+  version cannot open it any more: to go back, you need the copy that you saved
+  before the update. Since versions can be stored, templates that had one name
+  get a number, as in "Invoice (2)". The oldest keeps its name.
 - **Go back** as [described below](#go-back).
 - **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
   every template.
@@ -243,6 +249,24 @@ until you make room. Read the log with `docker compose logs app`.
 
 `save` needs free room on the library's disk for a second copy of the database,
 which holds the names and fields of the templates but not their files.
+
+## When an update cannot upgrade the library
+
+The new version does not start, and changes nothing, if it cannot read a
+template, or if the disk has no room. For room, free three times the size of
+`templates.sqlite3` and start again.
+
+For a template, the log names its row and ID. Start the older version again,
+which still opens the library. If a newer version made the template, start that
+one instead. Otherwise, save the database and files with the
+[copy command above](#restore), which stops the app. Then delete the template by
+its ID, or [restore](#restore) an earlier copy that has it whole, and update
+again. To delete it, start the older version's app first:
+
+```sh
+docker compose start app
+curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
+```
 
 ## When the app does not start
 

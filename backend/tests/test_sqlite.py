@@ -34,7 +34,7 @@ def test_keeps_the_library_across_a_restart(
     with stores.client(data_directory) as client:
         assert client.get("/api/templates").json() == before
 
-    assert stores.query(data_directory, "PRAGMA user_version") == [(3,)]
+    assert stores.query(data_directory, "PRAGMA user_version") == [(4,)]
     assert data_directory.stat().st_mode & 0o777 == 0o700
 
 
@@ -55,6 +55,7 @@ def test_overwrites_deleted_details(data_directory: pathlib.Path) -> None:
     assert deleted.status_code == 204
     assert not stores.file_path(data_directory, digest).exists()
     assert b"Marker4711" not in database.read_bytes()
+    assert b"marker4711" not in database.read_bytes()
     assert digest.encode() not in database.read_bytes()
 
 
@@ -151,7 +152,7 @@ def test_a_damaged_row_is_unavailable(
 ) -> None:
     """Checks stored data that cannot be read back."""
     assert _upload(client) == 201
-    stores.query(data_directory, "UPDATE templates SET fields = '[{}]'")
+    stores.query(data_directory, "UPDATE versions SET fields = '[{}]'")
     identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
 
     assert client.get(f"/api/templates/{identifier}").status_code == 503
@@ -160,13 +161,13 @@ def test_a_damaged_row_is_unavailable(
 @pytest.mark.parametrize(
     "spoil",
     [
-        "UPDATE templates SET fields = 'private words' WHERE rowid = 1",
-        "UPDATE templates SET fields = '5' WHERE rowid = 1",
+        "UPDATE versions SET fields = 'private words' WHERE rowid = 1",
+        "UPDATE versions SET fields = '5' WHERE rowid = 1",
         "UPDATE templates SET name = CAST(x'ff' AS TEXT) WHERE rowid = 1",
-        "UPDATE templates SET uploaded_at = 'private words' WHERE rowid = 1",
+        "UPDATE versions SET uploaded_at = 'private words' WHERE rowid = 1",
         "UPDATE templates SET id = 'no id' WHERE rowid = 1",
         (
-            "UPDATE templates SET fields = replace(hex(zeroblob(50000)),"
+            "UPDATE versions SET fields = replace(hex(zeroblob(50000)),"
             " '0', '[') WHERE rowid = 1"
         ),
     ],
@@ -368,3 +369,49 @@ def test_no_room_is_told_apart(data_directory: pathlib.Path) -> None:
     ):
         connection.execute("PRAGMA max_page_count = 1")
         connection.execute("CREATE TABLE spilled AS SELECT zeroblob(100000)")
+
+
+def test_the_database_lets_no_two_templates_in_the_gallery_have_one_name(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the database itself, and that the recycle bin holds no name."""
+    with stores.client(data_directory) as client:
+        assert stores.upload(client, filename="Invoice.docx").status_code == 201
+        other = documents.docx(documents.paragraph("{{b}}"))
+        assert stores.upload(client, other, "Letter.docx").status_code == 201
+    rename = "UPDATE templates SET name_key = 'invoice' WHERE name = 'Letter'"
+
+    with pytest.raises(sqlite3.IntegrityError):
+        stores.query(data_directory, rename)
+
+    stores.query(
+        data_directory,
+        "UPDATE templates SET deleted_at = 'then', bin_days = 0,"
+        " bin_day_counted = 'then' WHERE name = 'Invoice'",
+    )
+    stores.query(data_directory, rename)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "DELETE FROM versions",
+        "UPDATE templates SET current_version = 2",
+        "DELETE FROM files",
+        "UPDATE templates SET deleted_at = 'then'",
+    ],
+)
+def test_the_database_keeps_a_template_whole(
+    data_directory: pathlib.Path, change: str
+) -> None:
+    """Checks that a template keeps its current version and its file."""
+    stores.store(data_directory).prepare()
+    content = b"file"
+    stores.store(data_directory).add(stores.template(content), content)
+    path = data_directory / "templates.sqlite3"
+
+    with (
+        pytest.raises(errors.StorageError),
+        sqlite_connection.transaction(path) as connection,
+    ):
+        connection.execute(change)
