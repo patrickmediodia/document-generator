@@ -52,7 +52,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | Command | Coverage | On your own computer |
 | --- | --- | --- |
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
-| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
+| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `Dockerfile`, `compose.yaml` or how the app starts and stops |
 | `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `converter/` |
@@ -99,6 +99,60 @@ Bash run steps in tracked GitHub Actions workflows. Follow the
 [project coding conventions](../AGENTS.md#development-tooling) for manual review.
 ShellCheck, shfmt, PyYAML and its typing stubs are development dependencies
 pinned in `backend/uv.lock`.
+
+### Kinds of tests
+
+CI runs each of these on every pull request.
+
+| Kind | Where | When else it runs | To repeat a failure |
+| --- | --- | --- | --- |
+| Example tests of the page | `frontend/src/`, beside the code | `test-unit.sh` | Run the named file |
+| Example tests of the backend, the Pylint plugin and the checkers | `backend/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `arm` job repeats the checking and filling tests on ARM | Run the named test |
+| [Property tests](verification.md) | `backend/tests/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
+| [Damaged files](verification.md#damaged-files) | `test_damaged_uploads.py` | `test-unit.sh`, and weekly with new numbers | Name the number that failed |
+| [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | [Run its test function](#random-requests) |
+| [Lean comparison](verification.md) | `test_field_model.py`, `proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
+| [Browser tests](#browser-tests), with screenshots | `frontend/tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
+| [Container checks](#container-checks) | `scripts/ci/container_checks/` | `test-container.sh` | Run the script |
+| [Converter tests](#converter) | `converter/tests/` | `test-converter.sh` | Run the script |
+
+### Coverage
+
+`test-unit.sh` also measures which lines and branches of the backend and the
+page the tests run, including files that no test loads. It writes the reports
+to `coverage/`: open `coverage/backend/html/index.html` or
+`coverage/page/index.html`. Nothing fails on a percentage.
+
+In CI, the `unit` job puts both totals on the run's summary page and uploads
+the reports as `coverage`.
+
+**Code that only a child process runs is not counted.** The app checks and
+fills each document in a process of its own, so a line that only that path
+reaches shows as not run. Browser, container and converter tests are not
+counted either.
+
+### Random requests
+
+[`test_random_requests.py`](../backend/tests/test_random_requests.py) uses
+[Schemathesis](https://schemathesis.readthedocs.io/) to make valid and invalid
+requests from [`openapi.yaml`](../openapi.yaml). It fails on a server error, or
+on a status, content type or body that the contract does not have. A
+[stand-in](../backend/tests/converter_stand_in.py) takes the converter's place.
+One template is stored, and each operation on it must succeed at least once.
+No random upload is a valid Word file, so accepted uploads are covered by
+[`test_api.py`](../backend/tests/test_api.py).
+
+The requests are the same on every run of one commit. To repeat a failure, run
+the test function that it names, in `backend/`. A function runs all of its
+operations. The part in brackets cannot be given to pytest.
+
+```sh
+uv run --locked python -m pytest tests/test_random_requests.py::test_random_request
+uv run --locked python -m pytest tests/test_random_requests.py::test_random_request_about_a_stored_template
+```
+
+A change to the contract, to the app's code or to a locked package may draw
+other requests.
 
 ### Browser tests
 
@@ -196,7 +250,12 @@ first run also downloads LibreOffice. It does not start if that project already 
 
 For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
 CI uses the pull request's base. Without it, or if that revision has no
-container, the current commit is started from a second folder.
+container, the current commit is started from a second folder. An unknown
+revision fails the check.
+
+The script runs the browser journey with `DOCGEN_TEST_URL`. **A browser test
+run with it deletes every template of the app that it names**, so never set it to
+an app whose templates you want to keep.
 
 On Podman, point the `docker` command at its socket:
 

@@ -3,6 +3,7 @@
 import pathlib
 
 import apps
+import contract
 from fastapi import routing
 from fastapi import testclient
 import pydantic
@@ -11,8 +12,6 @@ import yaml
 
 from app import api_models
 from app import main
-
-CONTRACT = pathlib.Path(__file__).resolve().parents[2] / "openapi.yaml"
 
 
 def test_health_returns_ok(tmp_path: pathlib.Path) -> None:
@@ -33,15 +32,15 @@ def test_published_openapi_matches_contract(tmp_path: pathlib.Path) -> None:
 
     assert response.status_code == 200
     published: object = response.json()
-    expected: object = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
+    expected: object = yaml.safe_load(contract.PATH.read_text(encoding="utf-8"))
     assert published == expected
 
 
 def test_registered_routes_match_contract() -> None:
     """Checks registered routes, including those excluded from OpenAPI."""
-    contract: object = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
-    assert isinstance(contract, dict)
-    paths: object = contract.get("paths")
+    loaded: object = yaml.safe_load(contract.PATH.read_text(encoding="utf-8"))
+    assert isinstance(loaded, dict)
+    paths: object = loaded.get("paths")
     assert isinstance(paths, dict)
     http_methods = {
         "get",

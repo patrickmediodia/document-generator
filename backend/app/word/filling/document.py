@@ -5,9 +5,11 @@ from collections.abc import Iterator, Mapping
 from lxml import etree
 
 from app.word import date_styles
+from app.word import markup
 from app.word import place_finder
 from app.word import places
 from app.word.filling import checkboxes
+from app.word.filling import content
 from app.word.filling import controls
 from app.word.filling import order as orders
 from app.word.filling import text_markers
@@ -19,6 +21,7 @@ class _Filler:
     def __init__(self, order: orders.Order, language: str | None) -> None:
         self._values = order.values
         self._kinds = order.kinds
+        self._kept = order.kept
         self._dates = {
             (date.field, date.picture, date.language): date.text
             for date in order.dates
@@ -33,6 +36,20 @@ class _Filler:
         key = (style.field, style.picture, style.language)
         return self._dates.get(key, value)
 
+    def _keep(self, place: places.Place) -> bool:
+        """Leaves a place as it is, but for its tie to stored data.
+
+        The answer is what the control shows, so stored data must not replace
+        that text.
+
+        Returns:
+            True if the place was written.
+        """
+        if place.slices:
+            return False
+        properties = markup.child_of(place.element, f"{markup.WORD}sdtPr")
+        return content.unbind(properties)
+
     def fill(self, place: places.Place) -> bool:
         """Writes the answer of one place.
 
@@ -44,6 +61,8 @@ class _Filler:
         """
         if self._kinds.get(place.key) is not place.kind:
             return False
+        if place.key in self._kept:
+            return self._keep(place)
         value = self._values[place.key]
         if isinstance(value, bool):
             checkboxes.write(place.element, ticked=value)

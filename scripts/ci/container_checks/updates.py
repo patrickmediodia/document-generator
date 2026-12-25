@@ -25,7 +25,17 @@ def _previous_folder(app: stack.Stack, revision: str) -> pathlib.Path:
 
     Returns:
         The folder.
+
+    Raises:
+        failures.CheckError: There is no such revision.
     """
+    known = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}"],
+        cwd=app.source,
+        capture_output=True,
+        check=False,
+    )
+    failures.require(known.returncode == 0, f"unknown revision: {revision}")
     has_container = subprocess.run(
         ["git", "cat-file", "-e", f"{revision}:compose.yaml"],
         cwd=app.source,

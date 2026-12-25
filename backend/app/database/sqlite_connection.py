@@ -18,6 +18,8 @@ def _configure(connection: sqlite3.Connection) -> None:
     # The details of a deleted template are private, so overwrite them.
     connection.execute("PRAGMA secure_delete = ON")
     connection.execute("PRAGMA foreign_keys = ON")
+    # A database that was copied back must not run code of its own.
+    connection.execute("PRAGMA trusted_schema = OFF")
     # Also flush the folder, or a power cut can undo the last saved change.
     connection.execute("PRAGMA synchronous = EXTRA")
 
@@ -40,6 +42,14 @@ def require_folder_flushing() -> None:
         )
 
 
+# The errors of SQLite that callers treat apart.
+_KINDS: dict[int, type[errors.StorageError]] = {
+    sqlite3.SQLITE_FULL: errors.DiskFullError,
+    sqlite3.SQLITE_CORRUPT: errors.UnreadableDatabaseError,
+    sqlite3.SQLITE_NOTADB: errors.UnreadableDatabaseError,
+}
+
+
 def _describe(error: Exception) -> str:
     """Says what went wrong, without anything that a row holds.
 
@@ -54,24 +64,28 @@ def _describe(error: Exception) -> str:
 
 @contextlib.contextmanager
 def transaction(
-    path: pathlib.Path, lock: str = "DEFERRED"
+    path: pathlib.Path, lock: str = "DEFERRED", *, writable: bool = True
 ) -> Iterator[sqlite3.Connection]:
     """Opens an existing database and runs one transaction on it.
 
     Args:
         path: The database, which is never created here.
         lock: "IMMEDIATE" takes the write lock before anything is read.
+        writable: False to leave the file exactly as it is.
 
     Yields:
         The connection.
 
     Raises:
+        DiskFullError: There is no room to write.
+        UnreadableDatabaseError: The file is damaged, or not a database.
         StorageError: The database cannot be read or written, or holds values
             that cannot be read back.
     """
+    mode = "rw" if writable else "ro"
     try:
         connection = sqlite3.connect(
-            f"{path.as_uri()}?mode=rw",
+            f"{path.as_uri()}?mode={mode}",
             timeout=LOCK_TIMEOUT_SECONDS,
             uri=True,
             autocommit=True,
@@ -84,4 +98,28 @@ def transaction(
             yield connection
             connection.execute("COMMIT")
     except (sqlite3.Error, ValueError) as error:
+        # The low byte is the kind of an extended result code.
+        code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+        kind = _KINDS.get(code, errors.StorageError)
+        raise kind(_describe(error)) from error
+
+
+def copy_database(source: pathlib.Path, target: pathlib.Path) -> None:
+    """Copies a database into an existing empty file, also while it is in use.
+
+    It uses a connection of its own, because the one that holds the write lock
+    cannot copy what it holds.
+
+    Raises:
+        StorageError: The copy cannot be written.
+    """
+    try:
+        with (
+            contextlib.closing(
+                sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)
+            ) as original,
+            contextlib.closing(sqlite3.connect(target)) as copy,
+        ):
+            original.backup(copy)
+    except sqlite3.Error as error:
         raise errors.StorageError(_describe(error)) from error

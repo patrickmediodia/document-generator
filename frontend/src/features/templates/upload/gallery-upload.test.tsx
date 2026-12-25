@@ -118,13 +118,13 @@ test.each([
   expect(showAll !== null).toBe(notices.length > 3);
 });
 
-test('asks to check differing boxes, apart from what was left out', async () => {
-  const differ = 'Some boxes named "agreed" are ticked and others are not.';
+test.each([
+  ['differing_checkboxes', 'Boxes named "agreed" are not all ticked alike.'],
+  ['starts_empty', '"Company" starts empty.'],
+  ['differing_titles', '"Street" and "City" have the same tag.'],
+])('asks to check %s, apart from what was left out', async (code, differ) => {
   await openLibrary(() =>
-    createdTemplate('Lease', 2, [
-      'Terms is locked.',
-      {code: 'differing_checkboxes', message: differ},
-    ]),
+    createdTemplate('Lease', 2, ['Terms is locked.', {code, message: differ}]),
   );
 
   chooseFiles(wordFile('Lease.docx'));

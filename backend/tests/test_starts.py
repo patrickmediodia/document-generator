@@ -1,6 +1,7 @@
 """Tests what a start accepts, refuses and mends."""
 
 from collections.abc import Callable
+import errno
 import pathlib
 import shutil
 import threading
@@ -10,6 +11,7 @@ import stores
 
 from app import errors
 from app import file_folder
+from app.database import sqlite_format
 
 _CONTENT = b"content"
 
@@ -205,3 +207,52 @@ def test_a_start_reads_no_stored_file(data_directory: pathlib.Path) -> None:
     stores.add_large_templates(data_directory)
 
     assert stores.bytes_read_by(data_directory, "prepare") < 1_000_000
+
+
+def _disk_full_while_saving(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_room(connection: object) -> None:
+        del connection
+        raise errors.DiskFullError("database or disk is full")
+
+    monkeypatch.setattr(sqlite_format, "create", no_room)
+
+
+def _disk_full_while_making_folders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def no_room(folder: file_folder.FileFolder) -> None:
+        del folder
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(file_folder.FileFolder, "create", no_room)
+
+
+@pytest.mark.parametrize(
+    "fill", [_disk_full_while_saving, _disk_full_while_making_folders]
+)
+def test_starts_on_a_full_disk(
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    fill: Callable[[pytest.MonkeyPatch], None],
+) -> None:
+    """Checks that templates can be listed and read, and the log says why."""
+    _library(data_directory)
+    fill(monkeypatch)
+    store = stores.store(data_directory)
+
+    store.prepare()
+
+    (summary,) = store.summaries()
+    assert store.content(summary.id) == _CONTENT
+    assert "The disk is full" in caplog.text
+
+
+def test_a_new_library_does_not_start_on_a_full_disk(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks a disk without room for a database, which nothing could read."""
+    _disk_full_while_making_folders(monkeypatch)
+
+    with pytest.raises(errors.StartError, match="No space left"):
+        stores.store(data_directory).prepare()

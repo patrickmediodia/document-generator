@@ -102,14 +102,27 @@ See
 There is no login: anyone who can reach the app can see, use and delete every
 template. Do not expose it to a network or the internet.
 
-## Try it
+## Run in a container
+
+With Docker 28 or later, or Podman 5 with `docker-compose`, one command builds
+and starts the app. Then open <http://127.0.0.1:8000>.
+
+```sh
+docker compose up --build --detach --wait
+```
+
+The same command starts the converters that make [PDFs](docs/pdf.md).
+
+Templates stay when you update. [Running in a container](docs/containers.md)
+covers updating, going back, saving and restoring your templates, a full disk and
+where the log is. It is tested with Docker on Linux and, by hand, with Podman on
+Linux, not yet on Windows or macOS.
+
+## Run from source
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
-[Node.js](https://nodejs.org/) 22.12 or later (20.19+ also works).
-
-### Run locally
-
-Start the API in one terminal.
+[Node.js](https://nodejs.org/) 22.12 or later (20.19+ also works). Start the API
+in one terminal.
 
 ```sh
 cd backend
@@ -125,32 +138,6 @@ cd frontend
 npm ci
 npm run dev
 ```
-
-### Run in a container
-
-With Docker 28 or later, or Podman 5 with `docker-compose`, one command builds
-and starts the app. Then open <http://127.0.0.1:8000>.
-
-```sh
-docker compose up --build --detach --wait
-```
-
-On Podman, start its socket once with `systemctl --user enable --now
-podman.socket`, then use `podman compose`.
-
-- **Stop** with `docker compose stop`. An upload in progress can finish.
-- **Update** by downloading the new version and running the same command, from
-  any folder. Templates stay in a volume named `documents-generator_templates`.
-  A volume that a test version made is
-  [not upgraded](docs/templates.md#updating-and-going-back).
-- **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
-  every template.
-
-The app answers only on the computer it runs on. To use another port, set
-`DOCGEN_PORT`. It is tested with Docker on Linux and, by hand, with Podman on
-Linux, not yet on Windows or macOS.
-
-The same command starts the converters that make [PDFs](docs/pdf.md).
 
 ## For developers
 

@@ -35,11 +35,20 @@ server's log names the file. Upload the same file again to repair it: the
 template keeps its name and date.
 
 If the database holds a template that cannot be read, the list leaves it out and
-shows the others. The server's log names its row. Restore a saved copy to get it
-back.
+shows the others. The server's log names its row. A newer version of the app may
+have made it, so delete nothing yet: see
+[when save makes no copy](containers.md#when-save-makes-no-copy).
 
-To copy the library, stop the server and copy the whole directory. A copy made
-while the app runs can mix old and new.
+To save, check or restore the library, see
+[the container's commands](containers.md#save). Run from source, the same
+commands work in `backend/`, with `DOCGEN_BACKUP_DIR` naming the folder:
+
+```sh
+DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
+```
+
+Copying the data directory by hand is safe only while the app is stopped. A copy
+made while it runs can mix old and new.
 
 ## Deleting
 
@@ -62,11 +71,12 @@ the server's local access log.
 
 ## When the app does not start
 
-The message says what to do. A refused start changes no template or file.
+The message says what to do. A refused start changes no template or file. A
+library that can be read is opened also on a full disk.
 
 | Reason | What to do |
 | --- | --- |
-| The directory cannot be used | Check that the app can read and write it and that its disk has room, or restore a saved copy. Run from source, `DOCGEN_DATA_DIR` can name another directory |
+| The library cannot be opened | Check that the app can read and write it and that its disk has room, or [restore](containers.md#restore) a saved copy |
 | The database belongs to something else | Choose an empty directory, or a new volume for the container |
 | Another copy of the app holds the library | Stop it, or wait |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
@@ -82,9 +92,14 @@ real templates is in either. Before updating from one, stop the app and keep a
 copy of its directory. Then start with an empty directory and upload the
 templates again. To go back, start the older version with the old directory. It
 does not open a library in format 3.
-A version without the notice about equations answers 503 `storage_unavailable`
-when a template that has this notice is opened or uploaded again, until you
-delete the template and upload the file again.
+A version that does not know a notice of a template, such as one about
+equations, a field that starts empty, different titles or names that were left,
+answers 503 `storage_unavailable` when that template is opened or uploaded
+again. Delete the template and upload the file again. A template that was
+already stored gets new notices only that way too.
+
+A template stored by a version without starting values has none: its fields start
+empty. To read them, delete the template and upload the file again.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose down --volumes` removes it, with every
@@ -134,6 +149,31 @@ and from `{{name}}` text. A document needs at least one. The response's
 Equations are not filled. The `notices` also name `{{name}}` text inside one,
 though not in every case, such as in locked content or past 50 notices.
 
+Some places are never filled. For each kind there is one notice, which quotes up
+to five names and counts the others, up to 1,000.
+
+| Kind of place | Read from | Code |
+| --- | --- | --- |
+| Link address | Link targets, also with `%7B%7B`, and `HYPERLINK` instructions, without their tooltips | `name_left` |
+| Comment | The comments | `name_left` |
+| Picture description | The description and title of drawings and older pictures | `name_left` |
+| Document properties | Title, subject, company and custom properties | `name_left` |
+| Word field instruction | Every other instruction | `name_left` |
+| Older form field or mail merge field | Its name, whether or not it holds `{{name}}`. `ADDRESSBLOCK` and `GREETINGLINE` count too | `unsupported_control` |
+| Control without settings | Its words, if it has no names or controls in it | `unsupported_control` |
+
+`{{name}}` text elsewhere, such as in charts, SmartArt, WordArt or a link's
+tooltip, is left without a notice.
+
+What a filled control holds is replaced, so nothing in it is reported. The
+exception is a link in a control that starts with its text: it stays if the
+answer is that text, and a notice says so. A blank answer replaces it.
+
+Controls with one tag make one field. If their titles differ, by more than
+capitals, spaces and underscores, its label has the first three, such as
+"Street / City", and a `differing_titles` notice names them. Such a field gets
+no `starts_empty` notice.
+
 A list's options leave out the entry that asks for a choice, such as Word's
 "Choose an item.", in any language. It is known by its form: the first entry has
 no display text, where every other entry has one. A list with only Word's entry
@@ -148,6 +188,29 @@ A checkbox field's `checked` tells whether the template has the box ticked, read
 from the control's state and not from the symbol that it shows. It is `false` if
 boxes of one name differ, and the `notices` then name the field. Filling does not
 use it: a box without an answer is unticked, so send `true` to keep a tick.
+
+A text, date, dropdown or combo box field's `start` is what the template's
+control already holds. Send it back as the answer to keep it. It is empty for a
+control that shows its prompt or only spaces, and for a `{{name}}`.
+
+| Control | `start` | Empty, with a `starts_empty` notice |
+| --- | --- | --- |
+| Text | Its text, with line breaks and tabs, without deleted tracked text or table rows | It holds something that is not known to be text, such as a table, symbol, footnote, equation, field, comment inside a word of the XML, or `{{name}}` |
+| Dropdown | The label that it shows | It shows no label of its options |
+| Combo box | The text that it shows | As for text, or the text has a line break |
+| Date | The stored date, as `YYYY-MM-DD` | The control stores no date, or shows something else |
+
+Hidden text is read as text, so the form shows it although Word does not. The
+two saved forms of a text box count as two places.
+
+A date's text is compared with the stored date, written in the control's format
+and language. Capitals, dots and kinds of space do not count, and a month that the
+format names can be shortened to three letters or more.
+
+A field also starts empty, with the notice, if its places do not all say the
+same, if its start would be over 10,000 characters or if the starts of one
+template would be over 200,000. A control that stores its value elsewhere in the
+file can show older text than Word, which shows the stored value.
 
 | Limit | Value |
 | --- | --- |
@@ -231,6 +294,17 @@ Filling does the following.
 
 - It fills every place of a field, in the body, tables, headers, footers, notes
   and both saved forms of a text box.
+- A field whose answer is its `start`, when that is not empty, is left as it
+  is: text, formatting, chosen list item and stored date. Only its data binding
+  is removed, so that stored data cannot replace the text. It does not count
+  towards the limit on added text.
+- A changed answer replaces everything that the control holds. Bookmarks and
+  the marks of comments stay, and so does a table row that a tracked change
+  removed.
+- A text, date, list or checkbox answer in a control is not hidden, even where
+  the text that it replaces was. A style that hides its text still hides the
+  answer, as the answer keeps the style. A `{{name}}` marker that is hidden
+  stays hidden.
 - A `{{name}}` marker takes the formatting of its first character.
 - A filled control stays a control. It loses its prompt and its data binding.
   Text or a tick that the author left in it is replaced, even by a blank answer.
@@ -301,6 +375,9 @@ more uploads and need more memory. Allow about 2.5 GB of free memory, which the
 container's limit of 2,560 MB gives. Three such processes can use about 1.6 GB
 together, the app with 400 connections sending answers about 600 MB, and waiting
 uploads up to 320 MB for a moment.
+The app's process also keeps the date data of each language that it has written,
+about 278 MB in all after templates with many date formats. The 2.5 GB covers
+this.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call

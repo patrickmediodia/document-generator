@@ -36,6 +36,8 @@ def _field(
         "type": kind,
         "label": label,
         "occurrences": occurrences,
+        # Every field but a checkbox says what it starts with.
+        **({} if kind == "checkbox" else {"start": ""}),
         **extra,
     }
 
@@ -60,7 +62,7 @@ def test_finds_each_kind_of_control() -> None:
     options = [{"label": "Red", "value": "r"}, {"label": "Blue", "value": "b"}]
 
     assert _fields(body) == [
-        _field("name:client name", "text", "Client name"),
+        _field("name:client name", "text", "Client name", start="shown"),
         _field("name:due", "date", "Due date", date_format="d MMMM yyyy"),
         _field(
             "name:colour",
@@ -74,6 +76,7 @@ def test_finds_each_kind_of_control() -> None:
             "choice",
             "Shade",
             allows_other=True,
+            start="shown",
             options=options,
         ),
         _field("name:agreed", "checkbox", "Agreed", checked=False),

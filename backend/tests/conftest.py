@@ -5,6 +5,7 @@ import pathlib
 import tempfile
 
 import apps
+import backups
 import builds
 from fastapi import testclient
 import pytest
@@ -53,3 +54,12 @@ def _client(data_directory: pathlib.Path) -> Iterator[testclient.TestClient]:
 @pytest.fixture(name="build_directory")
 def _build_directory(tmp_path: pathlib.Path) -> pathlib.Path:
     return builds.write(tmp_path / "dist")
+
+
+@pytest.fixture(name="folders")
+def _folders(
+    data_directory: pathlib.Path, tmp_path: pathlib.Path
+) -> backups.Folders:
+    backup = tmp_path / "backup"
+    backup.mkdir()
+    return backups.Folders(data_directory, backup)

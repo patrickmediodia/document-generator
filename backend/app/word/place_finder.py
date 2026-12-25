@@ -14,7 +14,12 @@ from app.word import markers
 from app.word import markup
 from app.word import places
 
-type Found = places.Place | places.Skipped | places.BoxWithMarkers
+type Found = (
+    places.Place
+    | places.Skipped
+    | places.BoxWithMarkers
+    | places.WithoutSettings
+)
 
 _EQUATION = f"{markup.MATH}oMath"
 _PARAGRAPH = f"{markup.WORD}p"
@@ -141,9 +146,7 @@ class _Walker:
         else:
             yield from self._place_of(control)
 
-    def _place_of(
-        self, control: controls.Control
-    ) -> Iterator[places.Place | places.Skipped]:
+    def _place_of(self, control: controls.Control) -> Iterator[Found]:
         """Places what fills a control, numbering one that has no name.
 
         Yields:
@@ -173,9 +176,9 @@ def find(
             for only after every place of the one before has been yielded.
 
     Yields:
-        Each place, each item that cannot be filled and each box with
-        markers. A paragraph's markers follow anything nested in it, so order
-        places by their positions.
+        Each place, each item that cannot be filled, each control without
+        settings and each box with markers. A paragraph's markers follow
+        anything nested in it, so order places by their positions.
     """
     walker = _Walker()
     for part in parts:
