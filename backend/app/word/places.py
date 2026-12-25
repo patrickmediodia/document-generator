@@ -1,4 +1,4 @@
-"""Describes a place that a value fills, or content that none can fill."""
+"""Describes places to fill, what cannot be filled and what becomes a field."""
 
 from collections.abc import Sequence
 import dataclasses
@@ -48,6 +48,17 @@ class Place:
     checked: bool = False
     # A copy in the second saved form of a text box, which is not listed.
     second_form: bool = False
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class BoxWithMarkers:
+    """A rich text box, which is a text field once nothing is left in it.
+
+    A filled copy has no markers, so there the box itself is the field.
+    """
+
+    # Empty if the box has nothing to match by.
+    key: str
 
 
 @dataclasses.dataclass(frozen=True)

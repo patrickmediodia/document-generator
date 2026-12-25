@@ -140,7 +140,9 @@ async function expectStoredStatesToFit(page: Page, name: string) {
   };
   const upload = await startUpload(page, name);
   await upload.fulfill({status: 200, json: stored});
-  await expect(page.getByText('This template is already here.')).toBeVisible();
+  await expect(
+    page.getByText('This template is already here.', {exact: true}),
+  ).toBeVisible();
   await expectNothingClipped(page);
 
   await page
@@ -167,7 +169,7 @@ async function expectDeleteStatesToFit(
     .getByRole('alertdialog')
     .getByRole('button', {name: 'Delete'})
     .click();
-  await expect(page.getByText(`${name} deleted.`)).toBeVisible();
+  await expect(page.getByText(`${name} deleted.`, {exact: true})).toBeVisible();
   await expectNothingClipped(page);
   await page.getByRole('searchbox').fill(name);
   await expect(page.getByText('No templates match')).toBeVisible();

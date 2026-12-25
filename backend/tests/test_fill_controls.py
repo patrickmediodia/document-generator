@@ -400,3 +400,24 @@ def test_gives_an_empty_control_in_alternative_content_a_paragraph(
 
     assert not _misplaced(root)
     assert filled.paragraphs(root) == ["new"]
+
+
+def test_a_paragraph_inside_a_paragraph_is_emptied() -> None:
+    """Checks content that Word does not write, but that is accepted."""
+    # A paragraph after a table is cleared rather than removed.
+    held = "<w:p/><w:tbl/><w:p><w:p/></w:p>"
+    box = documents.control(documents.TEXT, held, tag="a")
+
+    data = filled.fill(documents.docx(box), {"name:a": "answer"})
+
+    assert filled.paragraphs(filled.part(data))[0] == "answer"
+
+
+def test_stores_the_first_of_two_items_with_one_label() -> None:
+    """Checks a list whose labels repeat."""
+    kind = documents.choices("dropDownList", ("One", "1"), ("One", "2"))
+
+    root = _fill("<w:p>" + _control(kind) + "</w:p>", "One")
+
+    (dropdown,) = filled.find(root, ".//w:dropDownList")
+    assert dropdown.get(filled.qualified("w:lastValue")) == "1"
