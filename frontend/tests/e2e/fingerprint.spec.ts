@@ -147,7 +147,7 @@ test('says that the file is in the recycle bin', async ({page, request}) => {
   await expect(page.getByRole('group')).toContainText(
     'This template is in the recycle bin. It is called "Invoice" and was deleted on',
   );
-  await expect(page.getByRole('heading', {level: 2})).toBeHidden();
+  await expect(page.getByRole('heading', {name: 'Invoice'})).toHaveCount(0);
 });
 
 test.describe(() => {

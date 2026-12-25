@@ -309,8 +309,9 @@ def test_the_application_counts_every_hour(
         identifier = stores.upload(client, _CONTENT).json()["id"]
         client.delete(f"/api/templates/{identifier}")
         for _ in range(31):
-            clock.pass_days(1)
+            # Read first: a count may run as soon as the date has changed.
             left = client.get("/api/recycle-bin").json()["templates"]
+            clock.pass_days(1)
             deadline = time.monotonic() + 5
             while left and client.get("/api/recycle-bin").json() == {
                 "templates": left
