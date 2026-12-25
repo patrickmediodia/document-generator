@@ -223,7 +223,7 @@ The API serves a build only when `DOCGEN_FRONTEND_DIR` names its folder. To try
 one, run this in `backend/`, then open <http://127.0.0.1:8000>.
 
 ```sh
-DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --limit-concurrency 400
 ```
 
 The API's own pages, `/docs` and `/redoc`, are there only when the app serves no

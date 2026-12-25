@@ -34,4 +34,4 @@ ENV PATH=/srv/.venv/bin:$PATH \
 USER 10001:10001
 EXPOSE 8000
 # The access log would record file names.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--limit-concurrency", "400"]
