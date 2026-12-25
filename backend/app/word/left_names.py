@@ -206,8 +206,9 @@ class LeftNames:
         self._found: dict[Where, dict[str, str]] = {}
         # The parts with fields, by name, to read once the controls are known.
         self._stories: dict[str, etree._Element] = {}
-        # The names in link targets: whose link, and which relationship.
-        self._links: list[tuple[str, str, markers.Marker]] = []
+        # The names in link targets: whose link, which relationship, the name
+        # and its key. A marker itself would keep the whole address.
+        self._links: list[tuple[str, str, str, str]] = []
         # Whether any part with fields holds something to report.
         self._has_reportable: bool | None = None
 
@@ -351,7 +352,7 @@ class LeftNames:
                 address = urllib.parse.unquote(node.get("Target", ""))
                 source = parts.source_of(name)
                 self._links.extend(
-                    (source, node.get("Id", ""), marker)
+                    (source, node.get("Id", ""), marker.name, marker.key)
                     for marker in markers.read(address)
                 )
 
@@ -408,10 +409,10 @@ class LeftNames:
             for name, root in self._stories.items()
         }
         unused = _References()
-        for source, key, marker in self._links:
-            where = references.get(source, unused).kind_of(key)
+        for source, relationship, name, key in self._links:
+            where = references.get(source, unused).kind_of(relationship)
             if where is not None:
-                self.add(where, marker.name, marker.key)
+                self.add(where, name, key)
 
     def groups(self) -> Iterator[Group]:
         """Puts together what was found.
