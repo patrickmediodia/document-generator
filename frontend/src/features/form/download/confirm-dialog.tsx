@@ -15,10 +15,17 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {useDialogStyles} from '@/components/dialog-styles';
 
-/** After the dialog has given focus to its first focusable element. */
+/**
+ * Focuses the button after the dialog has focused its first focusable element.
+ * Focus already on one of the buttons stays, as the person may have moved it.
+ */
 function takeFocus(button: HTMLButtonElement | null) {
   if (button) {
-    requestAnimationFrame(() => button.focus());
+    requestAnimationFrame(() => {
+      if (button.parentElement?.contains(document.activeElement) !== true) {
+        button.focus();
+      }
+    });
   }
 }
 

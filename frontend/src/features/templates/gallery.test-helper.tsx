@@ -53,6 +53,8 @@ export function renderGallery(api: Api): Gallery {
         <GalleryPage
           unfinished={new Set()}
           returnedFrom={undefined}
+          isShown
+          visit={1}
           onRemoved={vi.fn<(templateId: string) => void>()}
         />
       </AriaLiveAnnouncer>

@@ -1,4 +1,4 @@
-import {useEffect, useEffectEvent, useState} from 'react';
+import {useEffect, useEffectEvent, useRef, useState} from 'react';
 
 import type {ApiResult} from '@/lib/request-api';
 
@@ -43,7 +43,9 @@ interface TemplateListControl {
   remove: (removedId: string) => void;
 }
 
-interface TemplateListEvents {
+interface TemplateListOptions {
+  /** A new number asks for the list again, and shows the old one meanwhile. */
+  visit: number;
   /** The list arrived, or why it did not. */
   onLoaded: () => void;
   /** A template is no longer in the library. */
@@ -52,11 +54,13 @@ interface TemplateListEvents {
 
 /** Loads the templates, and keeps the list in step with what the page does. */
 export function useTemplateList({
+  visit,
   onLoaded,
   onRemoved,
-}: TemplateListEvents): TemplateListControl {
+}: TemplateListOptions): TemplateListControl {
   const [list, setList] = useState<TemplateList>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
+  const isAskingRef = useRef(false);
 
   const loaded = useEffectEvent(onLoaded);
 
@@ -64,8 +68,10 @@ export function useTemplateList({
     const controller = new AbortController();
 
     async function load() {
+      isAskingRef.current = true;
       const result = await listTemplates(controller.signal);
       if (result.kind !== 'cancelled') {
+        isAskingRef.current = false;
         setList(toList(result));
         loaded();
       }
@@ -73,7 +79,7 @@ export function useTemplateList({
 
     void load();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, visit]);
 
   function changeTemplates(
     change: (templates: TemplateSummary[]) => TemplateSummary[],
@@ -85,15 +91,23 @@ export function useTemplateList({
     );
   }
 
+  function refresh() {
+    setAttempt((count) => count + 1);
+  }
+
   return {
     list,
     templates: list.status === 'ready' ? list.templates : [],
     reload() {
       setList({status: 'loading'});
-      setAttempt((count) => count + 1);
+      refresh();
     },
     add(added: TemplateSummary) {
       changeTemplates((templates) => withTemplate(templates, added));
+      // A list asked for before the file was stored would drop it again.
+      if (isAskingRef.current) {
+        refresh();
+      }
     },
     remove(removedId: string) {
       changeTemplates((templates) =>
