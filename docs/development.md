@@ -56,6 +56,16 @@ rules and their exemptions are in
 [`pyproject.toml`](../backend/pyproject.toml), and the page's rules are in
 [`frontend/eslint/`](../frontend/eslint/).
 
+Two more checks run only on GitHub, for every pull request:
+
+- **`dependencies`** fails when a pull request adds a package with a known
+  vulnerability rated high or critical, development tools included. The run's
+  summary page lists them all, and its log only the first. Choose a fixed
+  version. If there is none, ask the maintainer before allowing it.
+- **`codeql`** scans the code for security mistakes. It also runs after each merge,
+  and weekly on `main`. Fix a finding, or dismiss a false alarm on GitHub with a
+  written reason.
+
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 `frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
 Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`
