@@ -6,6 +6,7 @@ import dataclasses
 import functools
 import itertools
 import re
+from typing import NamedTuple
 
 from lxml import etree
 
@@ -66,6 +67,27 @@ def _named(text: str) -> tuple[str, str, str]:
     """
     name = names.read(text)
     return name, names.key(name), names.label(name)
+
+
+class Marker(NamedTuple):
+    """One `{{name}}` in a piece of text."""
+
+    match: re.Match[str]
+    name: str
+    key: str
+    label: str
+
+
+def read(text: str) -> Iterator[Marker]:
+    """Finds the markers in text, which have something to match by.
+
+    Yields:
+        Each marker, in order.
+    """
+    for match in _MARKER.finditer(text):
+        name, key, label = _named(match[1])
+        if key:
+            yield Marker(match, name, key, label)
 
 
 class ParagraphText:
@@ -130,10 +152,7 @@ class ParagraphText:
         starts = list(itertools.accumulate(lengths, initial=0))
         rest: list[str] = []
         end = 0
-        for match in _MARKER.finditer(joined):
-            name, key, label = _named(match[1])
-            if not key:
-                continue
+        for match, name, key, label in read(joined):
             rest.append(joined[end : match.start()])
             end = match.end()
             first = bisect.bisect_right(starts, match.start()) - 1

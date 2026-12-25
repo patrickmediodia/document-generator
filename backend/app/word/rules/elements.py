@@ -12,10 +12,9 @@ def tags(namespace: str, names: str) -> frozenset[str]:
     return frozenset(namespace + name for name in names.split())
 
 
-MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 PARAGRAPH = f"{markup.WORD}p"
 TEXT_BOX = f"{markup.WORD}txbxContent"
-RUNS = frozenset([f"{markup.WORD}r", f"{MATH}r"])
+RUNS = frozenset([f"{markup.WORD}r", f"{markup.MATH}r"])
 
 # What a line of text is built from, which tracked changes can also be.
 IN_LINE = RUNS | tags(
@@ -37,7 +36,7 @@ FIELD = frozenset([SIMPLE_FIELD, FIELD_MARK, CODE, DELETED_CODE])
 STORED_TEXT = f"{markup.WORD}fldData"
 FIELD_DATA = frozenset([STORED_TEXT, f"{markup.WORD}ffData"])
 
-TEXT = tags(markup.WORD, "t delText") | {f"{MATH}t"}
+TEXT = tags(markup.WORD, "t delText") | {f"{markup.MATH}t"}
 SPACES = tags(markup.WORD, "tab ptab br cr")
 # Their letters are read, so they need no other judging.
 LETTERED = TEXT | {CODE, DELETED_CODE}
@@ -78,7 +77,7 @@ CODE_CONTAINERS = (
         bdo
         """,
     )
-    | tags(MATH, "oMathPara oMath r")
+    | tags(markup.MATH, "oMathPara oMath r")
 )
 MARKERS = tags(
     markup.WORD,
@@ -98,5 +97,5 @@ SETTINGS_IN_CODE = (
     | tags(
         markup.WORD, "pPr rPr tblPr tblPrEx trPr tcPr smartTagPr customXmlPr"
     )
-    | tags(MATH, "oMathParaPr rPr")
+    | tags(markup.MATH, "oMathParaPr rPr")
 )

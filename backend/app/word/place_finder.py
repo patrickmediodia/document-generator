@@ -9,10 +9,12 @@ from lxml import etree
 
 from app import api_models
 from app.word import controls
+from app.word import equation_text
 from app.word import markers
 from app.word import markup
 from app.word import places
 
+_EQUATION = f"{markup.MATH}oMath"
 _PARAGRAPH = f"{markup.WORD}p"
 _CONTROL = f"{markup.WORD}sdt"
 _CHOICE = f"{markup.COMPATIBILITY}Choice"
@@ -104,6 +106,8 @@ class _Walker:
                     self._position, child, fixed=fixed is not _Fixed.NOTHING
                 )
             else:
+                if tag == _EQUATION:
+                    yield from equation_text.find(child)
                 yield from self.walk(child, text, fixed)
 
     def _control(

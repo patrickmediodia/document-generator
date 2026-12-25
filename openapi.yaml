@@ -426,6 +426,7 @@ components:
       - unsupported_control
       - locked_content
       - differing_checkboxes
+      - marker_in_equation
     Template:
       title: Template
       type: object

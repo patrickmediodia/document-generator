@@ -120,6 +120,8 @@ curl --data-binary @letter.docx \
   'http://127.0.0.1:8000/api/templates?filename=letter.docx'
 ```
 
+Equations are not filled. The `notices` name each `{{name}}` inside one.
+
 Fields come from text, date, dropdown, combo box and checkbox content controls,
 and from `{{name}}` text. A document needs at least one. The response's
 `notices` list what was left out, such as locked or unsupported controls.

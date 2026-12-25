@@ -176,7 +176,7 @@ def _is_written_inside(node: etree._Element, around: _Around) -> bool:
     """
     tag = str(node.tag)
     written = tag in elements.AROUND_FIELDS or (
-        tag.startswith(elements.MATH) and not tag.endswith("Pr")
+        tag.startswith(markup.MATH) and not tag.endswith("Pr")
     )
     # A text box starts afresh, whatever drawing elements hold it.
     return written and (around.written or tag == elements.TEXT_BOX)
@@ -205,12 +205,12 @@ def _holds_nothing(node: etree._Element) -> bool:
     """
     if node.tag not in elements.IN_LINE:
         return False
-    # A mark in a run parts changes by itself, but not the change it is in.
-    marks = frozenset() if node.tag in elements.RUNS else elements.MARKERS
-    return all(
-        child.tag in marks or _is_skipped(str(child.tag))
-        for child in node.iterchildren(etree.Element)
-    )
+    for child in node.iterchildren(etree.Element):
+        # A mark in a run parts changes by itself, but not the change it is in.
+        is_mark = child.tag in elements.MARKERS and node.tag not in elements.RUNS
+        if not is_mark and not _is_skipped(str(child.tag)):
+            return False
+    return True
 
 
 def _walk(
@@ -246,7 +246,7 @@ def _is_skipped(tag: str) -> bool:
     """
     if tag in elements.FIELD_DATA:
         return True
-    return tag.startswith((markup.WORD, elements.MATH)) and tag.endswith("Pr")
+    return tag.startswith((markup.WORD, markup.MATH)) and tag.endswith("Pr")
 
 
 def _skipped(

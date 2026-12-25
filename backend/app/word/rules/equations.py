@@ -11,9 +11,9 @@ from app.word import markup
 from app.word.rules import elements
 from app.word.rules import tracked_changes
 
-_PARAGRAPH = f"{elements.MATH}oMathPara"
-_EQUATION = f"{elements.MATH}oMath"
-_RUN = f"{elements.MATH}r"
+_PARAGRAPH = f"{markup.MATH}oMathPara"
+_EQUATION = f"{markup.MATH}oMath"
+_RUN = f"{markup.MATH}r"
 _SYMBOL = f"{markup.WORD}sym"
 
 
@@ -35,7 +35,7 @@ def _is_holder(tag: str) -> bool:
     if tag in _HOLDERS:
         return True
     # A phantom hides what it holds.
-    return tag.startswith(elements.MATH) and not tag.endswith(("Pr", "}phant"))
+    return tag.startswith(markup.MATH) and not tag.endswith(("Pr", "}phant"))
 
 
 def _is_drawn(node: etree._Element) -> bool:
