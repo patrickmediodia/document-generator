@@ -38,7 +38,10 @@ router = fastapi.APIRouter(
         404: _error("No template has this ID."),
         413: _error("The answers are too large."),
         422: _error("The request or an answer was rejected."),
-        503: _error("The template store is unavailable."),
+        503: _error(
+            "The template store is unavailable, too many documents are being "
+            "made, or documents cannot be filled just now."
+        ),
     },
 )
 async def create_document(

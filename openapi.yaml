@@ -236,7 +236,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: The template store is unavailable.
+          description: The template store is unavailable, too many documents are
+            being made, or documents cannot be filled just now.
           content:
             application/json:
               schema:

@@ -579,7 +579,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description The template store is unavailable. */
+      /** @description The template store is unavailable, too many documents are being made, or documents cannot be filled just now. */
       503: {
         headers: {
           [name: string]: unknown;
