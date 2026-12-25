@@ -560,7 +560,7 @@ def test_keeps_the_turn_until_the_template_is_stored(
     """Checks that at most three started write at once."""
     release = threading.Event()
     writing: list[object] = []
-    real = dependencies.get_clock()
+    real = asyncio.run(dependencies.get_clock())
 
     async def test(app: _App) -> None:
         def clock() -> object:

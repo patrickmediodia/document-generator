@@ -117,8 +117,11 @@ def _utc_now() -> datetime.datetime:
     return datetime.datetime.now(datetime.UTC)
 
 
-def get_clock() -> Callable[[], datetime.datetime]:
+async def get_clock() -> Callable[[], datetime.datetime]:
     """Gives the source of the current time.
+
+    A plain function would be run in a thread, and each filling would wait for
+    it before taking its place in the work queue.
 
     Returns:
         A function that returns the time in UTC.

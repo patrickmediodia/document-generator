@@ -1,7 +1,8 @@
 """Tests how many connections the server takes, as people start it."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 import contextlib
+import functools
 import http.client
 import json
 import os
@@ -13,7 +14,12 @@ import sys
 import time
 import uuid
 
+from anyio import to_thread
+import fastapi
+from fastapi import testclient
 import pytest
+
+from app import work_queue
 
 _ROOT = pathlib.Path(__file__).resolve().parents[2]
 _LIMIT_OPTION = "--limit-concurrency"
@@ -124,3 +130,35 @@ def test_documented_commands_have_the_same_limit(name: str) -> None:
     assert commands
     for command in commands:
         assert f"{_LIMIT_OPTION} {_limit()}" in command
+
+
+def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
+    client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A request that waits for a thread without a place holds its parsed
+    # answers, and nothing but the connection limit bounds how many do.
+    events: list[str] = []
+    run_sync = to_thread.run_sync
+    hold = work_queue.WorkQueue.hold
+
+    async def recorded_thread(
+        function: Callable[..., object], *arguments: object, **options: object
+    ) -> object:
+        del options
+        events.append("thread")
+        return await run_sync(functools.partial(function, *arguments))
+
+    def recorded_place(
+        queue: work_queue.WorkQueue, request: fastapi.Request
+    ) -> contextlib.AbstractAsyncContextManager[None]:
+        events.append("place")
+        return hold(queue, request)
+
+    monkeypatch.setattr(to_thread, "run_sync", recorded_thread)
+    monkeypatch.setattr(work_queue.WorkQueue, "hold", recorded_place)
+
+    client.post(
+        f"/api/templates/{uuid.uuid4()}/documents", json={"answers": {}}
+    )
+
+    assert events[0] == "place"
