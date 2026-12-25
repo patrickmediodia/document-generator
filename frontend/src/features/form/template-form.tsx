@@ -15,8 +15,10 @@ import type {DraftActions} from './use-drafts';
 const useStyles = makeStyles({
   // Lets the header, the body and the footer be the drawer's own.
   form: {display: 'contents'},
-  // In a low window the drawer scrolls, not its body.
   body: {
+    // A field that takes focus is shown whole, not only as far as its caret.
+    scrollPaddingBlock: tokens.spacingVerticalXL,
+    // In a low window the drawer scrolls, not its body.
     '@media (max-height: 479px)': {
       flexGrow: 0,
       flexShrink: 0,
