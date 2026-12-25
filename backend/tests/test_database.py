@@ -15,25 +15,32 @@ from app import errors
 from app.database import sqlite
 
 # The database that these tests are about.
-_DATABASE = sqlite.Database
+_Database = sqlite.Database
 
 _UNKNOWN = uuid.UUID("00000000-0000-4000-8000-000000000000")
 
 
-def _open(directory: pathlib.Path) -> sqlite.Database:
-    database = _DATABASE(directory)
+def _open(directory: pathlib.Path) -> _Database:
+    database = _Database(directory)
     database.prepare()
     return database
 
 
 @pytest.fixture(name="database")
-def _database(data_directory: pathlib.Path) -> sqlite.Database:
+def _database(data_directory: pathlib.Path) -> _Database:
     data_directory.mkdir()
     return _open(data_directory)
 
 
+def _add_in(
+    change: sqlite.Change, template: api_models.Template, size: int = 4
+) -> None:
+    change.announce(size)
+    change.add(template)
+
+
 def _add(
-    database: sqlite.Database, content: bytes, day: int = 1
+    database: _Database, content: bytes, day: int = 1
 ) -> api_models.Template:
     template = stores.template(
         content,
@@ -41,12 +48,11 @@ def _add(
         uploaded_at=datetime.datetime(2026, 1, day, tzinfo=datetime.UTC),
     )
     with database.change(template.sha256) as change:
-        change.announce(len(content))
-        change.add(template)
+        _add_in(change, template, len(content))
     return template
 
 
-def test_adds_and_lists_newest_first(database: sqlite.Database) -> None:
+def test_adds_and_lists_newest_first(database: _Database) -> None:
     """Checks that the order is by upload time, not by the order of adding."""
     newest = _add(database, b"newest", day=3)
     oldest = _add(database, b"oldest", day=1)
@@ -65,7 +71,7 @@ def test_adds_and_lists_newest_first(database: sqlite.Database) -> None:
 
 
 def test_reads_a_template_and_which_file_it_has(
-    database: sqlite.Database,
+    database: _Database,
 ) -> None:
     """Checks what was added."""
     template = _add(database, b"file")
@@ -77,7 +83,7 @@ def test_reads_a_template_and_which_file_it_has(
         assert change.template_with_file() == template
 
 
-def test_knows_nothing_of_an_unknown_id(database: sqlite.Database) -> None:
+def test_knows_nothing_of_an_unknown_id(database: _Database) -> None:
     """Checks the operations that take an ID or a fingerprint."""
     assert database.get(_UNKNOWN) is None
     assert database.file_of(_UNKNOWN) is None
@@ -89,7 +95,7 @@ def test_knows_nothing_of_an_unknown_id(database: sqlite.Database) -> None:
 
 
 def test_forgets_the_file_of_a_removed_template(
-    database: sqlite.Database,
+    database: _Database,
 ) -> None:
     """Checks that the same file can then be added again."""
     template = _add(database, b"file")
@@ -106,15 +112,14 @@ def test_forgets_the_file_of_a_removed_template(
 
 
 def test_a_change_is_saved_whole_or_not_at_all(
-    database: sqlite.Database,
+    database: _Database,
 ) -> None:
     """Checks a block that fails after it has written."""
     template = stores.template(b"file")
 
     def fail() -> None:
         with database.change(template.sha256) as change:
-            change.announce(4)
-            change.add(template)
+            _add_in(change, template)
             raise errors.StorageError("trouble")
 
     with pytest.raises(errors.StorageError, match="trouble"):
@@ -124,7 +129,7 @@ def test_a_change_is_saved_whole_or_not_at_all(
     assert not database.unused_files()
 
 
-def test_a_used_file_cannot_be_forgotten(database: sqlite.Database) -> None:
+def test_a_used_file_cannot_be_forgotten(database: _Database) -> None:
     """Checks that the database refuses, and the template stays."""
     template = _add(database, b"file")
 
@@ -135,7 +140,7 @@ def test_a_used_file_cannot_be_forgotten(database: sqlite.Database) -> None:
 
 
 def test_two_changes_of_one_file_wait_for_each_other(
-    database: sqlite.Database,
+    database: _Database,
 ) -> None:
     """Checks that nobody else changes the file meanwhile."""
     sha256 = stores.template(b"file").sha256
@@ -155,7 +160,7 @@ def test_two_changes_of_one_file_wait_for_each_other(
         assert waiting.result()
 
 
-def test_lists_files_that_nothing_uses(database: sqlite.Database) -> None:
+def test_lists_files_that_nothing_uses(database: _Database) -> None:
     """Checks a row that no template uses, beside one that a template does."""
     _add(database, b"used")
     unused = stores.template(b"unused").sha256
@@ -170,7 +175,7 @@ def test_looks_without_creating_anything(
 ) -> None:
     """Checks a missing database, a new one and one with a template."""
     data_directory.mkdir()
-    assert _DATABASE(data_directory).look() == (True, False)
+    assert _Database(data_directory).look() == (True, False)
     assert not list(data_directory.iterdir())
 
     database = _open(data_directory)
@@ -181,7 +186,7 @@ def test_looks_without_creating_anything(
 
 
 def test_keeps_templates_when_prepared_again(
-    database: sqlite.Database, data_directory: pathlib.Path
+    database: _Database, data_directory: pathlib.Path
 ) -> None:
     """Checks a second start."""
     template = _add(database, b"file")
@@ -191,7 +196,7 @@ def test_keeps_templates_when_prepared_again(
     assert again.get(template.id) == template
 
 
-def _change(database: sqlite.Database) -> None:
+def _change(database: _Database) -> None:
     with database.change(stores.template(b"file").sha256):
         pass
 
@@ -209,8 +214,8 @@ def _change(database: sqlite.Database) -> None:
 )
 def test_a_failure_is_the_apps_own_error(
     data_directory: pathlib.Path,
-    operation: Callable[[sqlite.Database], object],
+    operation: Callable[[_Database], object],
 ) -> None:
     """Checks a library that is not there."""
     with pytest.raises(errors.StorageError):
-        operation(_DATABASE(data_directory))
+        operation(_Database(data_directory))
