@@ -88,8 +88,9 @@ refused. Web, email and phone links are fine. See
 The app runs on your own computer, and several people can use it with one shared
 library of templates. It keeps uploaded templates until someone deletes them. It does not keep your answers or finished documents.
 
-Templates are stored in `backend/data`, or in the directory named by
-`DOCGEN_DATA_DIR`. To remove them all, stop the app and delete that directory.
+Run from source, the app stores templates in `backend/data`, or in the directory
+named by `DOCGEN_DATA_DIR`. To remove them all, stop the app and delete that
+directory. A [container](#run-in-a-container) keeps them in its volume.
 
 There is no login: anyone who can reach the app can see, use and delete every
 template. Do not expose it to a network or the internet.
@@ -117,6 +118,28 @@ cd frontend
 npm ci
 npm run dev
 ```
+
+### Run in a container
+
+With Docker 28 or later, or Podman 5 with `docker-compose`, one command builds
+and starts the app. Then open <http://127.0.0.1:8000>.
+
+```sh
+docker compose up --build --detach --wait
+```
+
+On Podman, start its socket once with `systemctl --user enable --now
+podman.socket`, then use `podman compose`.
+
+- **Stop** with `docker compose stop`. An upload in progress can finish.
+- **Update** by downloading the new version and running the same command, from
+  any folder. Templates stay in a volume named `documents-generator_templates`.
+- **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
+  every template.
+
+The app answers only on the computer it runs on. To use another port, set
+`DOCGEN_PORT`. It is tested with Docker on Linux and, by hand, with Podman on
+Linux, not yet on Windows or macOS.
 
 ## For developers
 

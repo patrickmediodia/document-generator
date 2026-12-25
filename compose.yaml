@@ -1,0 +1,40 @@
+# Runs the whole app, locked down, and only for this computer.
+# The fixed name keeps the same data, whichever folder this is run from.
+name: documents-generator
+
+services:
+  app:
+    build: .
+    # A missing image is built here, and its name is never looked up elsewhere.
+    pull_policy: build
+    ports:
+      - "127.0.0.1:${DOCGEN_PORT:-8000}:8000"
+    volumes:
+      - templates:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Room for three heavy document checks at once.
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    pids_limit: 64
+    restart: unless-stopped
+    # Longer than an upload and its check can take.
+    stop_grace_period: 70s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+    logging:
+      # Both Docker and Podman know this driver and can limit its size.
+      driver: json-file
+      options:
+        max-size: 10m
+
+volumes:
+  templates:
