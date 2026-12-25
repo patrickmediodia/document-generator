@@ -42,7 +42,7 @@ guide, with absolute imports.
 | `errors.py` | The refusal that carries an error code |
 | `storage.py` | The SQLite template store |
 | `api_models.py` | Models generated from the specification |
-| `word/` | Reading Word files, with no knowledge of HTTP or storage |
+| `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |
 | `word/rules/` | What a document can hold |
 

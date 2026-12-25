@@ -1,4 +1,4 @@
-"""Reads an upload within its limits of size and time."""
+"""Reads a request body within limits of size and time."""
 
 import asyncio
 from collections.abc import AsyncIterator
