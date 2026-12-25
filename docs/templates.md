@@ -126,7 +126,9 @@ and from `{{name}}` text. A document needs at least one. The response's
 
 A list's options leave out the entry that asks for a choice, such as Word's
 "Choose an item.", in any language. It is known by its form: the first entry has
-no display text, where every other entry has one.
+no display text, where every other entry has one. A list with only Word's entry
+still offers it. In a list that also has other entries without display text, the
+filled copy, uploaded again, may offer fewer options.
 
 In Google Docs files, a control tagged `goog_rdk_` and a number, with no title or
 kind, is only a wrapper: it is never a field, and its own lock does not count.

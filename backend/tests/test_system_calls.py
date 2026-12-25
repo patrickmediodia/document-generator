@@ -201,7 +201,10 @@ def test_reading_the_clock_is_not_refused() -> None:
 def test_ends_a_process_that_calls_as_another_processor_type() -> None:
     """Checks a 32-bit call, whose numbers the filter does not know."""
     # Without the filter the call answers, so refusing it means something.
-    assert int(_run_probe("32-bit-call-unfiltered").stdout) > 0
+    unfiltered = _run_probe("32-bit-call-unfiltered")
+    if unfiltered.returncode == -signal.SIGSEGV:
+        pytest.skip("This kernel runs without 32-bit calls")
+    assert int(unfiltered.stdout) > 0
 
     finished = _run_probe("32-bit-call")
 
