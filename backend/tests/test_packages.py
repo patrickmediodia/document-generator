@@ -8,6 +8,7 @@ import tracemalloc
 import typing
 import warnings
 import zipfile
+import zlib
 
 import documents
 from lxml import etree
@@ -596,6 +597,56 @@ def test_reading_opens_no_connection_or_file(tmp_path: pathlib.Path) -> None:
 
         with pytest.raises(BlockingIOError):
             server.accept()
+
+
+def _patched_workbook(offset: int, number: int) -> bytes:
+    """Builds a workbook with one field of an unread entry overwritten.
+
+    Returns:
+        The workbook.
+    """
+    workbook = _workbook({"xl/worksheets/sheet1.xml": "x" * 100})
+    return documents.patch_entry(
+        workbook,
+        "xl/worksheets/sheet1.xml",
+        offset,
+        number.to_bytes(4, "little"),
+    )
+
+
+def _understated_with_checksum_of_the_start() -> bytes:
+    """Builds a workbook whose entry holds more than all it declares matches.
+
+    Returns:
+        The workbook.
+    """
+    workbook = _patched_workbook(24, 10)
+    return documents.patch_entry(
+        workbook,
+        "xl/worksheets/sheet1.xml",
+        16,
+        zlib.crc32(b"x" * 10).to_bytes(4, "little"),
+    )
+
+
+@pytest.mark.parametrize(
+    "workbook",
+    [
+        _patched_workbook(24, 10),
+        _understated_with_checksum_of_the_start(),
+        _patched_workbook(24, 5_000),
+        _patched_workbook(16, 0),
+    ],
+    ids=[
+        "size-too-small",
+        "size-and-checksum-of-the-start",
+        "size-too-large",
+        "false-checksum",
+    ],
+)
+def test_refuses_a_workbook_with_a_damaged_entry(workbook: bytes) -> None:
+    """Checks entries that nothing else in the check reads."""
+    assert _refusal(_chart(workbook)) == Code.DAMAGED_FILE
 
 
 def test_checks_a_workbook_once_however_often_it_is_linked(

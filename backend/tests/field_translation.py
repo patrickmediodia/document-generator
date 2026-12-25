@@ -56,6 +56,8 @@ def _mark_word(node: docs.Mark) -> str:
             return "space"
         case docs.Mark(kind="object"):
             return "text"
+        case docs.Mark(kind="equation"):
+            return "nothing"
         case docs.Mark(kind="space", value=value) if value:
             return f"~{_numbers(value)}"
         case docs.Mark():
@@ -137,6 +139,32 @@ _OBJECTS = (
     "<w:r><w:drawing/></w:r>",
     "<w:r><w:t>a</w:t></w:r>",
 )
+
+
+# Equations that show nothing. Where `{ins}` stands, the piece is part of the
+# same change as the two sides.
+_EMPTY = (
+    "",
+    "<m:r><m:t/></m:r>",
+    "<m:r><w:rPr/></m:r>",
+    "<w:proofErr/>",
+    "<{ins}><m:r><m:t/></m:r></{end}>",
+    "<m:r><{ins}><m:t/></{end}></m:r>",
+    "<{ins}><m:r><m:t> </m:t></m:r></{end}>",
+    "<{ins}><m:e/></{end}>",
+)
+
+
+def _empty_equation(form: int, key: _Key) -> str:
+    """Writes an equation that shows nothing, perhaps itself part of a change.
+
+    Returns:
+        The XML.
+    """
+    ins, end = f"w:{key.tag} {key.attributes()}", f"w:{key.tag}"
+    written = _equation(_EMPTY[form].format(ins=ins, end=end))
+    # An odd form stands in the change as a whole.
+    return f"<{ins}>{written}</{end}>" if form % 2 else written
 
 
 def _run(node: docs.Mark, removed: bool) -> str:
@@ -230,7 +258,12 @@ class _Writer:
     ) -> None:
         key = self._key(node.first)
         self._change(node.first, key, around, written)
-        written[-1].content += _run(node.between, removed=False)
+        between = node.between
+        written[-1].content += (
+            _empty_equation(between.form, key)
+            if between.kind == "equation"
+            else _run(between, removed=False)
+        )
         self._change(node.second, key, around, written)
 
     def _change(

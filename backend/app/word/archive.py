@@ -1,6 +1,7 @@
 """Reads the entries of a zip file within limits."""
 
 from collections.abc import Iterator, KeysView
+import copy
 import zipfile
 
 from app import errors
@@ -49,18 +50,27 @@ class Archive:
         """
         return self._entries[name].file_size
 
-    def _chunks(self, name: str) -> Iterator[bytes]:
+    def _chunks(self, name: str, *, past_size: bool = False) -> Iterator[bytes]:
         """Yields an entry's content, verifying its size and checksum.
 
         Reading in chunks bounds what one call expands, whatever size the
         entry declares.
+
+        Args:
+            name: The entry's name in lower case.
+            past_size: Looks for content after the declared size, which zipfile
+                otherwise leaves unread.
 
         Raises:
             errors.RefusedError: The entry is not the size it declares.
         """
         entry = self._entries[name]
         size = 0
-        with self._zipped.open(entry) as source:
+        opened = entry
+        if past_size:
+            opened = copy.copy(entry)
+            opened.file_size += 1
+        with self._zipped.open(opened) as source:
             while chunk := source.read(_CHUNK_BYTES):
                 size += len(chunk)
                 yield chunk
@@ -80,8 +90,12 @@ class Archive:
             raise errors.RefusedError(*refusals.DAMAGED)
         return b"".join(self._chunks(name))
 
-    def verify(self) -> None:
-        """Reads every entry once, to find damage."""
+    def verify(self, *, past_size: bool = False) -> None:
+        """Reads every entry once, to find damage.
+
+        Args:
+            past_size: Also finds an entry that holds more than it declares.
+        """
         for name in self._entries:
-            for _ in self._chunks(name):
+            for _ in self._chunks(name, past_size=past_size):
                 pass
