@@ -1,5 +1,7 @@
 """Tests what is said about names and fields that stay as they are."""
 
+import time
+
 import documents
 import filled
 import pytest
@@ -64,6 +66,19 @@ def _scan(content: bytes) -> results.Accepted:
 
 def _notices(content: bytes) -> list[tuple[api_models.NoticeCode, str]]:
     return [(n.code, n.message) for n in _scan(content).notices]
+
+
+def _left_alone(content: bytes) -> list[tuple[api_models.NoticeCode, str]]:
+    """Reads the notices about what stays, not about how a field starts.
+
+    Returns:
+        The code and message of each.
+    """
+    return [
+        (code, message)
+        for code, message in _notices(content)
+        if code is not _Code.STARTS_EMPTY
+    ]
 
 
 def _left(template: str, *names: str) -> list[tuple[_Code, str]]:
@@ -357,3 +372,190 @@ def test_says_where_the_names_are_when_nothing_can_be_filled() -> None:
         " These were left out: names in link addresses, older form fields and "
         "mail merge fields."
     )
+
+
+def _link(address: str) -> tuple[str, str, str]:
+    return (_HYPERLINK, address, "External")
+
+
+def _linked(text: str) -> str:
+    relationships = f'xmlns:r="{documents.OFFICE.rstrip("/")}"'
+    run = documents.paragraph_run(text)
+    return f'<w:hyperlink {relationships} r:id="r0">{run}</w:hyperlink>'
+
+
+_REPLACED = {
+    "merge field": _simple(" MERGEFIELD Surname "),
+    "older form field": _complex(
+        " FORMTEXT ", data='<w:ffData><w:name w:val="Surname"/></w:ffData>'
+    ),
+    "link field": _complex(' HYPERLINK "https://example.com/{{case_id}}" '),
+    "picture": (
+        f"<w:r {_DRAWING}><w:drawing><wp:inline>"
+        '<wp:docPr id="1" name="p" descr="{{who}}"/></wp:inline></w:drawing>'
+        "</w:r>"
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "inside"),
+    [
+        (kind, inside)
+        for kind in (documents.TEXT, "")
+        for name, inside in _REPLACED.items()
+        # A rich text control with a picture cannot be filled.
+        if kind or name != "picture"
+    ],
+)
+def test_nothing_in_a_filled_control_is_reported(
+    kind: str, inside: str
+) -> None:
+    """Checks that what filling replaces is not said to stay."""
+    control = documents.control(kind, inside, tag="notes")
+    content = documents.docx(_in_paragraph(control))
+
+    assert _left_alone(content) == []
+    made = filled.entries(filled.fill(content, {"name:notes": "Ada"}))
+    document = made["word/document.xml"]
+    assert not any(
+        mark in document for mark in (b"Surname", b"{{case_id", b"{{who")
+    )
+
+
+def test_a_link_that_a_filled_control_replaces_is_not_reported() -> None:
+    """Checks a control that starts empty around a link."""
+    inside = _linked("here") + "<w:r><w:sym/></w:r>"
+    control = documents.control(documents.TEXT, inside, tag="notes")
+    content = documents.docx(
+        _in_paragraph(control),
+        links=(_link("https://example.com/{{case_id}}"),),
+    )
+
+    assert _left_alone(content) == []
+
+
+def test_says_when_a_link_stays_with_the_text_of_its_field() -> None:
+    """Checks a control that starts with text around a link."""
+    control = documents.control(documents.TEXT, _linked("here"), tag="notes")
+    content = documents.docx(
+        _in_paragraph(control),
+        links=(_link("https://example.com/{{case_id}}"),),
+    )
+
+    message = (
+        "Names in link addresses inside a field were left as they are: "
+        "\u201ccase_id\u201d. Such a link stays only if the field keeps the "
+        "text it started with, and then opens the old address. Change that "
+        "text to replace the link."
+    )
+    assert _notices(content) == [(_Code.NAME_LEFT, message)]
+    kept = filled.part(filled.fill(content, {"name:notes": "here"}))
+    changed = filled.part(filled.fill(content, {"name:notes": "there"}))
+    assert filled.find(kept, ".//w:hyperlink")
+    assert not filled.find(changed, ".//w:hyperlink")
+
+
+def test_a_link_outside_every_control_is_reported() -> None:
+    """Checks a link that is used both in a filled control and outside."""
+    control = documents.control(documents.TEXT, _linked(""), tag="notes")
+    content = documents.docx(
+        _in_paragraph(control + _linked("here")),
+        links=(_link("https://example.com/{{case_id}}"),),
+    )
+
+    assert _notices(content) == _left(_LINKS, "case_id")
+
+
+@pytest.mark.parametrize(
+    ("instruction", "name"),
+    [
+        (" ADDRESSBLOCK \\f &quot;x&quot; ", "AddressBlock"),
+        (" GREETINGLINE \\e &quot;Dear Sir&quot; ", "GreetingLine"),
+        (" MERGEFIELD&#9;Surname ", "Surname"),
+        (" MERGEFIELD&#10;Surname ", "Surname"),
+        (" MERGEFIELD&quot;Surname&quot; ", "Surname"),
+    ],
+    ids=["address", "greeting", "tab", "line break", "quote"],
+)
+def test_reads_every_merge_field(instruction: str, name: str) -> None:
+    """Checks the codes of mail merge and what can end them."""
+    content = documents.docx(_FIELD + _in_paragraph(_simple(instruction)))
+
+    assert _notices(content) == [
+        (_Code.UNSUPPORTED_CONTROL, _FIELDS.format(_quoted(name)))
+    ]
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    [
+        " HYPERLINK&#9;&quot;https://example.com/{{a}}&quot; ",
+        " HYPERLINK&quot;https://example.com/%7B%7Ba%7D%7D&quot; ",
+    ],
+    ids=["tab", "quote"],
+)
+def test_reads_a_link_whose_code_ends_without_a_space(
+    instruction: str,
+) -> None:
+    """Checks what can end the code of a link."""
+    content = documents.docx(_FIELD + _in_paragraph(_simple(instruction)))
+
+    assert _notices(content) == _left(_LINKS, "a")
+
+
+@pytest.mark.parametrize(
+    "tooltip",
+    ["\\o &quot;{{tip}}&quot;", "\\O&quot;say \\&quot;{{tip}}\\&quot;&quot;"],
+    ids=["spaced", "attached"],
+)
+def test_a_tooltip_is_no_link_address(tooltip: str) -> None:
+    """Checks what a link shows when the pointer rests on it."""
+    instruction = f" HYPERLINK &quot;https://example.com/&quot; {tooltip} "
+    content = documents.docx(_FIELD + _in_paragraph(_simple(instruction)))
+
+    assert _notices(content) == []
+
+
+def test_a_name_in_a_comment_can_hold_a_non_breaking_hyphen() -> None:
+    """Checks that a comment's text is read as the body's is."""
+    content = _comments(
+        "<w:p><w:r><w:t>{{case</w:t><w:noBreakHyphen/><w:t>id}}</w:t>"
+        "</w:r></w:p>"
+    )
+
+    assert _notices(content) == _left(_COMMENTS, "case-id")
+
+
+def _nested(depth: int, element: str, text: str) -> str:
+    return f"<{element}>" * depth + text + f"</{element}>" * depth
+
+
+@pytest.mark.parametrize("depth", [1, 240])
+def test_reads_nested_properties_once(depth: int) -> None:
+    """Checks that the time does not grow with the nesting."""
+    names = "{{a}} " * 45_000
+    vt = f'xmlns:vt="{_OFFICE_NS}/docPropsVTypes"'
+    vector = _nested(depth, "vt:vector", names)
+    custom = (
+        f'<Properties xmlns="{_OFFICE_NS}/custom-properties" {vt}>'
+        f"<property>{vector}</property>"
+        "</Properties>"
+    )
+    dc = 'xmlns:dc="http://purl.org/dc/elements/1.1/"'
+    title = _nested(depth, "dc:title", names)
+    core = (
+        f"<cp:coreProperties {dc} xmlns:cp="
+        f'"{_PACKAGE}/metadata/core-properties">'
+        f"{title}</cp:coreProperties>"
+    )
+    content = documents.docx(
+        _FIELD,
+        parts={"docProps/custom.xml": custom, "docProps/core.xml": core},
+    )
+    start = time.perf_counter()
+
+    notices = _notices(content)
+
+    assert time.perf_counter() - start < 5
+    assert notices == _left(_PROPERTIES, "a")

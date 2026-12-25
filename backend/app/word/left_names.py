@@ -1,6 +1,6 @@
 """Collects the names and fields that stay as they are, by where they stand."""
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 import enum
 import re
 from typing import NamedTuple
@@ -24,6 +24,8 @@ class Where(enum.Enum):
     """The kinds of place, in the order that their notices come."""
 
     LINK = enum.auto()
+    # A link that filling keeps only with the text that a control started with.
+    KEPT_LINK = enum.auto()
     COMMENT = enum.auto()
     PICTURE = enum.auto()
     PROPERTY = enum.auto()
@@ -44,6 +46,11 @@ class Group(NamedTuple):
 
 
 _HYPERLINK = f"{markup.OFFICE_RELATIONSHIPS}/hyperlink"
+_RELATIONSHIP_ID = f"{{{markup.OFFICE_RELATIONSHIPS}}}id"
+# The elements that use a link's relationship.
+_LINK_NAMES = ("hyperlink", "hlinkClick", "hlinkHover")
+_LINKING = tuple("{*}" + name for name in _LINK_NAMES)
+_CONTROL = f"{markup.WORD}sdt"
 _COMMENTS = f"{markup.WORD}comments"
 _PACKAGE = "http://schemas.openxmlformats.org/package/2006"
 _OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006"
@@ -71,6 +78,8 @@ _DRAWING_WORDS = ("descr", "title")
 _PICTURE_WORDS = ("alt", "title", f"{markup.OFFICE_VML}title")
 _STORY = (
     *controls.REMOVED,
+    _CONTROL,
+    *_LINKING,
     _FIELD_MARK,
     _SIMPLE_FIELD,
     _CODE,
@@ -78,7 +87,16 @@ _STORY = (
     "{*}cNvPr",
     f"{_VML}*",
 )
+# A field's code ends at a space, a quote or a switch.
+_CODE_NAME = re.compile(r'\s*([^\s"\\]*)')
 _MERGE_NAME = re.compile(r'\s*(?:"([^"]*)"|([^\s"\\]+))?')
+# Fields of a mail merge letter that stand for several of its columns.
+_MERGE_BLOCKS = {
+    "ADDRESSBLOCK": "AddressBlock",
+    "GREETINGLINE": "GreetingLine",
+}
+# The words of an instruction: quoted, a switch, bare, or what parts them.
+_WORDS = re.compile(r'"(?:\\.|[^"\\])*"?|\\.?|[^\s"\\]+|\s+', re.DOTALL)
 
 
 def _paragraph_texts(root: etree._Element) -> Iterator[str]:
@@ -102,9 +120,7 @@ def _paragraph_texts(root: etree._Element) -> Iterator[str]:
         elif event == "start" and node.tag in controls.REMOVED:
             walker.skip_subtree()
         elif event == "start" and open_paragraphs:
-            # Only text elements have text that counts; a break parts names.
-            text = node.text if str(node.tag).endswith("}t") else "\n"
-            open_paragraphs[-1].append(text or "")
+            open_paragraphs[-1].append(markers.text_of(node))
 
 
 def _form_field_name(mark: etree._Element) -> str | None:
@@ -120,6 +136,54 @@ def _form_field_name(mark: etree._Element) -> str | None:
     return "" if name is None else name.get(f"{markup.WORD}val", "")
 
 
+def _without_tooltip(switches: str) -> str:
+    """Leaves out what a link shows when the pointer rests on it.
+
+    Returns:
+        The rest of the instruction of a HYPERLINK field.
+    """
+    kept: list[str] = []
+    is_tooltip = False
+    for word in _WORDS.findall(switches):
+        if word.lower() == "\\o":
+            is_tooltip = True
+        elif not is_tooltip:
+            kept.append(word)
+        elif not word.isspace():
+            is_tooltip = False
+    return "".join(kept)
+
+
+class _References:
+    """The links that one part uses, by their relationship IDs."""
+
+    def __init__(self) -> None:
+        """Starts with none."""
+        self.staying: set[str] = set()
+        # Those in filled controls, and whether such a control can keep them.
+        self.replaced: dict[str, bool] = {}
+
+    def add(self, node: etree._Element) -> None:
+        """Takes in a link outside every filled control."""
+        self.staying.add(node.get(_RELATIONSHIP_ID, ""))
+
+    def add_replaced(self, control: etree._Element, *, can_stay: bool) -> None:
+        """Takes in the links of a control that gets filled."""
+        for node in control.iter(*_LINKING):
+            key = node.get(_RELATIONSHIP_ID, "")
+            self.replaced[key] = can_stay or self.replaced.get(key, False)
+
+    def kind_of(self, key: str) -> Where | None:
+        """Tells what a notice says of one link.
+
+        Returns:
+            The kind of place, or None if filling takes the link out.
+        """
+        if key in self.staying or key not in self.replaced:
+            return Where.LINK
+        return Where.KEPT_LINK if self.replaced[key] else None
+
+
 class LeftNames:
     """The names and fields found so far, without copies."""
 
@@ -127,6 +191,10 @@ class LeftNames:
         """Starts with nothing found."""
         # What is quoted of each name, by what tells the names apart.
         self._found: dict[Where, dict[str, str]] = {}
+        # The parts with fields, by name, to read once the controls are known.
+        self._stories: dict[str, etree._Element] = {}
+        # The names in link targets: whose link, and which relationship.
+        self._links: list[tuple[str, str, markers.Marker]] = []
 
     def add(self, where: Where, text: str, key: str | None = None) -> None:
         """Takes in one name, field or control.
@@ -155,17 +223,24 @@ class LeftNames:
             instruction: The whole instruction.
             where: The kind of place, if the part decides it.
         """
-        code, _, rest = instruction.strip().partition(" ")
-        if where is None and code.upper() == "MERGEFIELD":
+        # It matches at the start, as every part of it is optional.
+        _, written, rest = _CODE_NAME.split(instruction, maxsplit=1)
+        code = written.upper()
+        if where is not None:
+            self._add_markers(where, urllib.parse.unquote(instruction))
+        elif code == "HYPERLINK":
+            address = urllib.parse.unquote(_without_tooltip(rest))
+            self._add_markers(Where.LINK, address)
+        elif code == "MERGEFIELD":
             # It matches at the start, as every part of it is optional.
             _, quoted, bare, switches = _MERGE_NAME.split(rest, maxsplit=1)
             self.add(Where.FIELD, quoted or bare or "")
             self._add_markers(Where.INSTRUCTION, switches)
-        elif code.upper() == "HYPERLINK":
-            address = urllib.parse.unquote(instruction)
-            self._add_markers(where or Where.LINK, address)
+        elif code in _MERGE_BLOCKS:
+            self.add(Where.FIELD, _MERGE_BLOCKS[code])
+            self._add_markers(Where.INSTRUCTION, rest)
         else:
-            self._add_markers(where or Where.INSTRUCTION, instruction)
+            self._add_markers(Where.INSTRUCTION, instruction)
 
     def _add_description(self, node: etree._Element, where: Where) -> None:
         tag = str(node.tag)
@@ -173,33 +248,59 @@ class LeftNames:
         for attribute in words:
             self._add_markers(where, node.get(attribute, ""))
 
-    def read_story(
-        self, root: etree._Element, where: Where | None = None
-    ) -> None:
+    def _read_story(
+        self,
+        root: etree._Element,
+        where: Where | None,
+        filled: Mapping[etree._Element, bool],
+    ) -> _References:
         """Reads the instructions and picture descriptions of one part.
 
         Args:
             root: The part's root element.
             where: The kind of place, if the part decides it.
+            filled: The controls that get filled, which nothing is left of,
+                and whether each can keep what it holds.
+
+        Returns:
+            The links that the part uses.
         """
         # The pieces of each instruction that is open, the innermost last.
         codes: list[list[str]] = []
+        references = _References()
         walker = etree.iterwalk(root, events=("start",), tag=_STORY)
         for _, node in walker:
             if node.tag in controls.REMOVED:
                 walker.skip_subtree()
-            elif node.tag == _CODE:
-                if codes:
-                    codes[-1].append(node.text or "")
-            elif node.tag == _FIELD_MARK:
-                self._add_field_mark(node, codes, where)
-            elif node.tag == _SIMPLE_FIELD:
-                instruction = node.get(f"{markup.WORD}instr", "")
-                self._add_instruction(instruction, where)
-            else:
-                self._add_description(node, where or Where.PICTURE)
+            elif node.tag != _CONTROL:
+                self._read_node(node, codes, where, references)
+            elif node in filled:
+                references.add_replaced(node, can_stay=filled[node])
+                walker.skip_subtree()
         for pieces in codes:
             self._add_instruction("".join(pieces), where)
+        return references
+
+    def _read_node(
+        self,
+        node: etree._Element,
+        codes: list[list[str]],
+        where: Where | None,
+        references: _References,
+    ) -> None:
+        """Reads one element of a part that stays in a filled copy."""
+        if node.tag == _CODE:
+            if codes:
+                codes[-1].append(node.text or "")
+        elif node.tag == _FIELD_MARK:
+            self._add_field_mark(node, codes, where)
+        elif node.tag == _SIMPLE_FIELD:
+            instruction = node.get(f"{markup.WORD}instr", "")
+            self._add_instruction(instruction, where)
+        elif str(node.tag).rpartition("}")[2] in _LINK_NAMES:
+            references.add(node)
+        else:
+            self._add_description(node, where or Where.PICTURE)
 
     def _add_field_mark(
         self,
@@ -227,26 +328,60 @@ class LeftNames:
     def _add_comments(self, root: etree._Element) -> None:
         for text in _paragraph_texts(root):
             self._add_markers(Where.COMMENT, text)
-        self.read_story(root, Where.COMMENT)
+        self._read_story(root, Where.COMMENT, {})
 
-    def _add_links(self, root: etree._Element) -> None:
+    def _add_links(self, name: str, root: etree._Element) -> None:
         for node in parts.relationship_elements(root):
             if node.get("Type") == _HYPERLINK:
                 address = urllib.parse.unquote(node.get("Target", ""))
-                self._add_markers(Where.LINK, address)
+                source = parts.source_of(name)
+                self._links.extend(
+                    (source, node.get("Id", ""), marker)
+                    for marker in markers.read(address)
+                )
 
-    def read(self, root: etree._Element) -> None:
-        """Reads a part that holds no fields to fill.
+    def _add_properties(self, root: etree._Element) -> None:
+        wanted = _PROPERTIES[str(root.tag)]
+        # Each property is read once, however deep its elements are.
+        for node in root.iterchildren(*wanted):
+            self._add_markers(Where.PROPERTY, "".join(node.itertext()))
 
-        Those are links, comments and properties. Any other is passed over.
+    def read(self, name: str, root: etree._Element) -> None:
+        """Reads a part for its links, comments or properties.
+
+        Any other part is passed over.
+
+        Args:
+            name: The part's lower-case name.
+            root: The part's root element.
         """
         if root.tag == _COMMENTS:
             self._add_comments(root)
         elif root.tag in _PROPERTIES:
-            for node in root.iter(*_PROPERTIES[str(root.tag)]):
-                self._add_markers(Where.PROPERTY, "".join(node.itertext()))
+            self._add_properties(root)
         else:
-            self._add_links(root)
+            self._add_links(name, root)
+
+    def add_story(self, name: str, root: etree._Element) -> None:
+        """Keeps a part with fields, which `read_stories` reads."""
+        self._stories[name] = root
+
+    def read_stories(self, filled: Mapping[etree._Element, bool]) -> None:
+        """Reads the parts with fields, and then decides about the links.
+
+        Args:
+            filled: The controls that get filled, and whether each can keep
+                what it holds.
+        """
+        references = {
+            name: self._read_story(root, None, filled)
+            for name, root in self._stories.items()
+        }
+        unused = _References()
+        for source, key, marker in self._links:
+            where = references.get(source, unused).kind_of(key)
+            if where is not None:
+                self.add(where, marker.name, marker.key)
 
     def groups(self) -> Iterator[Group]:
         """Puts together what was found.

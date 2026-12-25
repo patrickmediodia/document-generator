@@ -149,8 +149,8 @@ def _not_filled(
         api_models.NoticeCode.UNSUPPORTED_CONTROL,
         (
             f"{subject} cannot be filled and were left as they are: {{0}}. In "
-            f"Word, type {{{{{{{{name}}}}}}}} in their place, or {instead}, "
-            "then upload the document again."
+            f"Word, type {{1}} in their place, or {instead}, then upload the "
+            "document again."
         ),
     )
 
@@ -164,6 +164,17 @@ _LEFT_PLACES = {
             (
                 "The link shows the answer but opens the old address. "
                 "Correct the link in the finished document."
+            ),
+        ),
+        "names in link addresses",
+    ),
+    _Where.KEPT_LINK: (
+        *_name_left(
+            "link addresses inside a field",
+            (
+                "Such a link stays only if the field keeps the text it started "
+                "with, and then opens the old address. Change that text to "
+                "replace the link."
             ),
         ),
         "names in link addresses",
@@ -220,7 +231,10 @@ def left(group: left_names.Group) -> api_models.Notice:
     if group.more:
         over = "over " if group.is_over else ""
         quoted += f" and {over}{group.more} more"
-    return api_models.Notice(code=code, message=message.format(quoted))
+    # Only some messages show how to write a name.
+    return api_models.Notice(
+        code=code, message=message.format(quoted, "{{name}}")
+    )
 
 
 def conflict(label: str) -> str:

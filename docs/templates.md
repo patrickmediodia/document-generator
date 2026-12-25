@@ -144,16 +144,20 @@ to five names and counts the others, up to 1,000.
 
 | Kind of place | Read from | Code |
 | --- | --- | --- |
-| Link address | Link targets, also with `%7B%7B`, and `HYPERLINK` instructions | `name_left` |
+| Link address | Link targets, also with `%7B%7B`, and `HYPERLINK` instructions, without their tooltips | `name_left` |
 | Comment | The comments | `name_left` |
 | Picture description | The description and title of drawings and older pictures | `name_left` |
 | Document properties | Title, subject, company and custom properties | `name_left` |
 | Word field instruction | Every other instruction | `name_left` |
-| Older form field or mail merge field | Its name, whether or not it holds `{{name}}` | `unsupported_control` |
+| Older form field or mail merge field | Its name, whether or not it holds `{{name}}`. `ADDRESSBLOCK` and `GREETINGLINE` count too | `unsupported_control` |
 | Control without settings | Its words, if it has no names or controls in it | `unsupported_control` |
 
-`{{name}}` text elsewhere, such as in charts, SmartArt or WordArt, is left
-without a notice.
+`{{name}}` text elsewhere, such as in charts, SmartArt, WordArt or a link's
+tooltip, is left without a notice.
+
+What a filled control holds is replaced, so nothing in it is reported. The
+exception is a link in a control that starts with its text: it stays if the
+answer is that text, and a notice says so. A blank answer replaces it.
 
 Controls with one tag make one field. If their titles differ, by more than
 capitals, spaces and underscores, its label has the first three, such as

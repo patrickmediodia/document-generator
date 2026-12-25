@@ -44,6 +44,20 @@ class Scan:
     differing_titles: list[str]
 
 
+@dataclasses.dataclass
+class _LeftOut:
+    """What cannot be filled, without repeats, up to what notices show."""
+
+    items: dict[places.Skipped, None] = dataclasses.field(default_factory=dict)
+    codes: set[api_models.NoticeCode] = dataclasses.field(default_factory=set)
+
+    def add(self, skipped: places.Skipped) -> None:
+        """Takes in one item."""
+        self.codes.add(skipped.code)
+        if len(self.items) < MAX_NOTICES:
+            self.items[skipped] = None
+
+
 class _Titles:
     """The first few different titles of one field's controls."""
 
@@ -318,6 +332,27 @@ def _compare_forms(
             dates.spoil(key)
 
 
+def _filled(
+    found_fields: dict[str, _Field], in_controls: Sequence[places.Place]
+) -> dict[etree._Element, bool]:
+    """Finds the controls that filling writes into.
+
+    Args:
+        found_fields: The fields of the document.
+        in_controls: Every place that a control has, also in second forms.
+
+    Returns:
+        Each control, and whether it is left as it is when the answer is the
+        text that its field starts with.
+    """
+    filled: dict[etree._Element, bool] = {}
+    for place in in_controls:
+        field = found_fields.get(place.key)
+        if field is not None and field.first.kind is place.kind:
+            filled[place.element] = bool(field.start.value)
+    return filled
+
+
 def _described(
     ordered: Sequence[_Field],
 ) -> tuple[list[api_models.TemplateField], list[api_models.Notice]]:
@@ -356,11 +391,11 @@ def scan(
     """
     found_fields: dict[str, _Field] = {}
     left = left or left_names.LeftNames()
-    left_out: dict[places.Skipped, None] = {}
-    skipped_codes: set[api_models.NoticeCode] = set()
+    left_out = _LeftOut()
     copies = _Copies()
     dates = date_styles.Tally(language)
     boxes: set[str] = set()
+    in_controls: list[places.Place] = []
     for found in place_finder.find(parts):
         if isinstance(found, places.BoxWithMarkers):
             # A box with nothing to match by is a field of its own.
@@ -370,23 +405,24 @@ def scan(
             left.add(left_names.Where.CONTROL, found.words)
             continue
         if isinstance(found, places.Skipped):
-            skipped_codes.add(found.code)
-            if len(left_out) < MAX_NOTICES:
-                left_out[found] = None
+            left_out.add(found)
             continue
         _take(found_fields, found, dates, copies)
+        if not found.slices:
+            in_controls.append(found)
+    _compare_forms(found_fields, copies, dates)
+    left.read_stories(_filled(found_fields, in_controls))
     groups = list(left.groups())
     if not found_fields:
         raise errors.RefusedError(
             api_models.ErrorCode.NO_FIELDS,
-            notices.no_fields(skipped_codes, [g.where for g in groups]),
+            notices.no_fields(left_out.codes, [g.where for g in groups]),
         )
     _check_filled_copy(found_fields, boxes)
-    _compare_forms(found_fields, copies, dates)
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
     described, to_check = _described(ordered)
     others = [notices.left(group) for group in groups]
-    others += [notices.notice(skipped) for skipped in left_out]
+    others += [notices.notice(skipped) for skipped in left_out.items]
     return Scan(
         described,
         arrange(to_check, others),

@@ -113,9 +113,9 @@ def _check_parts(
                 _check_workbooks(package, linked, checked)
             else:
                 xml_parts.check(name, root)
-            left.read(root)
+            left.read(name, root)
             if name in wanted:
-                left.read_story(root)
+                left.add_story(name, root)
                 kept[name] = root
     return [kept[name] for name in field_parts]
 
