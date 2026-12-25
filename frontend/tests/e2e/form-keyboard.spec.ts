@@ -114,7 +114,7 @@ test('takes focus to an unfinished date, and sends nothing', async ({
 
   await button(page, 'Download Word file').click();
 
-  await expect(page.getByText('Check 1 field.')).toBeVisible();
+  await expect(page.getByText('Check 1 field.', {exact: true})).toBeVisible();
   await expect(date).toBeFocused();
   await expect(page.getByText('Enter a real date, or clear it')).toBeVisible();
 

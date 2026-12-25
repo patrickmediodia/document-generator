@@ -57,7 +57,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto('/');
       await chooseFile(page, storedUpload('Invoice', 'Invoice copy.docx'));
       await expect(
-        page.getByText('This template is already here.'),
+        page.getByText('This template is already here.', {exact: true}),
       ).toBeVisible();
       await expectNoViolations(page);
 

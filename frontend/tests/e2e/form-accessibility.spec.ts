@@ -20,7 +20,7 @@ async function expectFillingClean(page: Page) {
 
   await page.getByRole('textbox', {name: 'Client'}).fill('a'.repeat(10_001));
   await button(page, 'Download Word file').click();
-  await expect(page.getByText('Check 1 field.')).toBeVisible();
+  await expect(page.getByText('Check 1 field.', {exact: true})).toBeVisible();
   await expectNoViolations(page);
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
 
@@ -44,7 +44,9 @@ async function expectDialogsClean(page: Page) {
   await download(page, async () => {
     await button(page, 'Download').click();
   });
-  await expect(page.getByText('Offer.docx downloaded.')).toBeVisible();
+  await expect(
+    page.getByText('Offer.docx downloaded.', {exact: true}),
+  ).toBeVisible();
   await expectNoViolations(page);
 
   await button(page, 'Clear answers').click();

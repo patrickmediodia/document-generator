@@ -3,6 +3,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {test} from './library';
+import {causesErrors, errorStatus} from './page-errors';
 
 function template(id: number, name: string, fields: number) {
   return {
@@ -53,6 +54,28 @@ test('delete dialog looks the same', async ({page}) => {
   await page.getByRole('button', {name: 'Delete Invoice'}).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expect(page).toHaveScreenshot('delete-dialog.png');
+});
+
+test('empty gallery looks the same', async ({page}) => {
+  await page.route('/api/templates', (route) =>
+    route.fulfill({json: {templates: []}}),
+  );
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', {name: 'Add your first template'}),
+  ).toBeVisible();
+  await expect(page).toHaveScreenshot('gallery-empty.png');
+});
+
+test.describe(() => {
+  test.use(causesErrors(errorStatus(500)));
+
+  test('list that failed to load looks the same', async ({page}) => {
+    await page.route('/api/templates', (route) => route.fulfill({status: 500}));
+    await page.goto('/');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page).toHaveScreenshot('gallery-load-failed.png');
+  });
 });
 
 const formFields = [
