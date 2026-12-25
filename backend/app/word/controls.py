@@ -94,7 +94,7 @@ _OBJECTS = (
 
 @dataclasses.dataclass(frozen=True)
 class Control:
-    """One content control that holds something."""
+    """One content control with a content element, which can be empty."""
 
     element: etree._Element
     content: etree._Element
