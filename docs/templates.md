@@ -119,14 +119,14 @@ For a version from before `save`, run that command in the new version's
 `save` does not upgrade it.
 
 To go back, stop the app, restore that copy with the newer version, and only then
-start the older one:
+start the older one. The restore deletes the templates that were added since the
+copy was saved, so first save those in a copy of their own:
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 20261225-090000
 ```
 
-`save` prints the copy's name. The restore deletes the templates that were added
-since then, so save those in a copy of their own first. A container has
+`save` prints the copy's name. A container has
 [its own steps](containers.md#go-back).
 
 Formats 1 and 2, of test versions of the app, are not upgraded: the files were
