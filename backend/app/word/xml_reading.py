@@ -7,6 +7,7 @@ from lxml import etree
 from app import errors
 from app.word import refusals
 
+# `parse` does not check this: its callers do, before they call it.
 MAX_XML_BYTES = 20 * 1024 * 1024
 
 
