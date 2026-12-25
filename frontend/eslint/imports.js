@@ -4,8 +4,9 @@
  * Forbids imports that tie folders together: a feature importing another one,
  * shared code importing a feature, or application code importing test code.
  * Forbids new packages, stylesheets, a second FluentProvider, and loading code
- * on demand outside app/. Keeps React and packages out of lib/. Forbids
- * re-exports and default exports, so a name is found where it is defined.
+ * on demand in features/, components/ and lib/. Keeps React and packages out of
+ * lib/. Forbids re-exports and default exports, so a name is found where it is
+ * defined.
  */
 
 export const fluentOnly = {
