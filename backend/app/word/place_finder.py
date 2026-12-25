@@ -106,9 +106,14 @@ class _Walker:
                     self._position, child, fixed=fixed is not _Fixed.NOTHING
                 )
             else:
-                if tag == _EQUATION:
-                    yield from equation_text.find(child)
-                yield from self.walk(child, text, fixed)
+                yield from self._other(child, text, fixed)
+
+    def _other(
+        self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed
+    ) -> Iterator[places.Place | places.Skipped]:
+        if node.tag == _EQUATION:
+            yield from equation_text.find(node)
+        yield from self.walk(node, text, fixed)
 
     def _control(
         self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed

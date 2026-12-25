@@ -19,10 +19,14 @@ _MESSAGE = (
     "document again."
 )
 _FIELD = documents.paragraph("{{client}}")
+_RATE = "<m:r><m:t>{{rate}}</m:t></m:r>"
+_OPENING = "<m:r><m:t>{{a</m:t></m:r>"
+_CLOSING = "<m:r><m:t>}}</m:t></m:r>"
 
 
 def _equation(*content: str) -> str:
-    return f"<w:p><m:oMath {_MATH}>{''.join(content)}</m:oMath></w:p>"
+    inside = "".join(content)
+    return f"<w:p><m:oMath {_MATH}>{inside}</m:oMath></w:p>"
 
 
 def _text(*pieces: str) -> str:
@@ -55,12 +59,8 @@ def _left(*names: str) -> list[tuple[api_models.NoticeCode, str]]:
 _ONE_NAME = {
     "in one piece": _equation(_text("x={{rate}}")),
     "split over pieces": _equation(_text("{", "{ra", "te}", "}")),
-    "in a fraction": _equation(
-        f"<m:f><m:num>{_text('{{rate}}')}</m:num><m:den/></m:f>"
-    ),
-    "in a root": _equation(
-        f"<m:rad><m:deg/><m:e>{_text('{{rate}}')}</m:e></m:rad>"
-    ),
+    "in a fraction": _equation(f"<m:f><m:num>{_RATE}</m:num><m:den/></m:f>"),
+    "in a root": _equation(f"<m:rad><m:deg/><m:e>{_RATE}</m:e></m:rad>"),
     "in an inserted run": _equation(
         f'<w:ins w:id="1" w:author="a">{_text("{{rate}}")}</w:ins>'
     ),
@@ -75,11 +75,11 @@ _ONE_NAME = {
     ),
     "twice": _equation(_text("{{rate}}+{{ rate }}")) * 2,
     "in an equation paragraph": (
-        f"<w:p><m:oMathPara {_MATH}><m:oMath>{_text('{{rate}}')}</m:oMath>"
+        f"<w:p><m:oMathPara {_MATH}><m:oMath>{_RATE}</m:oMath>"
         "</m:oMathPara></w:p>"
     ),
     "in an equation inside an equation": _equation(
-        f"<m:oMath>{_text('{{rate}}')}</m:oMath>"
+        f"<m:oMath>{_RATE}</m:oMath>"
     ),
 }
 
@@ -99,7 +99,7 @@ def test_reports_each_name_in_an_equation() -> None:
 
 def test_reports_a_name_in_a_text_box_once() -> None:
     """Checks a text box, which Word saves in two forms."""
-    inside = f"<w:txbxContent>{_equation(_text('{{rate}}'))}</w:txbxContent>"
+    inside = f"<w:txbxContent>{_equation(_RATE)}</w:txbxContent>"
     compatibility = (
         'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
     )
@@ -123,10 +123,10 @@ _NO_NAME = {
         _braces(_braces(_text("a"), _text("b")) + _text("c}"))
     ),
     "braces parted by a fraction": _equation(
-        _text("{{a"), f"<m:f><m:num/><m:den/></m:f>", _text("}}")
+        _text("{{a"), "<m:f><m:num/><m:den/></m:f>", _text("}}")
     ),
     "braces in two parts of a fraction": _equation(
-        f"<m:f><m:num>{_text('{{a')}</m:num><m:den>{_text('}}')}</m:den></m:f>"
+        f"<m:f><m:num>{_OPENING}</m:num><m:den>{_CLOSING}</m:den></m:f>"
     ),
     "braces in two equations": _equation(_text("{{a")) + _equation(_text("}}")),
     "no name between the braces": _equation(_text("{{ }}")),
@@ -138,7 +138,7 @@ _NO_NAME = {
     ),
     "a deleted equation": (
         '<w:p><w:del w:id="1" w:author="a">'
-        f"<m:oMath {_MATH}>{_text('{{rate}}')}</m:oMath></w:del></w:p>"
+        f"<m:oMath {_MATH}>{_RATE}</m:oMath></w:del></w:p>"
     ),
 }
 

@@ -205,10 +205,10 @@ def _holds_nothing(node: etree._Element) -> bool:
     """
     if node.tag not in elements.IN_LINE:
         return False
+    # A mark in a run parts changes by itself, but not the change it is in.
+    marks = frozenset() if node.tag in elements.RUNS else elements.MARKERS
     for child in node.iterchildren(etree.Element):
-        # A mark in a run parts changes by itself, but not the change it is in.
-        is_mark = child.tag in elements.MARKERS and node.tag not in elements.RUNS
-        if not is_mark and not _is_skipped(str(child.tag)):
+        if child.tag not in marks and not _is_skipped(str(child.tag)):
             return False
     return True
 
