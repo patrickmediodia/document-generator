@@ -87,6 +87,9 @@ class ParagraphText:
             Each marker, then the first braces that are not part of one.
         """
         joined = "".join(run.text for run in self._runs)
+        # Most paragraphs have neither, and need no more work.
+        if "{{" not in joined and "}}" not in joined:
+            return
         lengths = (len(run.text) for run in self._runs)
         starts = list(itertools.accumulate(lengths, initial=0))
         texts = [run.element for run in self._runs]
@@ -94,7 +97,8 @@ class ParagraphText:
         end = 0
         for match in _MARKER.finditer(joined):
             name = names.read(match[1])
-            if not names.key(name):
+            key = names.key(name)
+            if not key:
                 continue
             rest.append(joined[end : match.start()])
             end = match.end()
@@ -104,7 +108,7 @@ class ParagraphText:
                 yield places.Skipped(api_models.NoticeCode.LOCKED_CONTENT, name)
                 continue
             yield places.Place(
-                key=f"name:{names.key(name)}",
+                key=f"name:{key}",
                 kind=places.Kind.TEXT,
                 label=names.label(name),
                 element=texts[first],
