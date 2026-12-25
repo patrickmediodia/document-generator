@@ -56,15 +56,18 @@ def test_a_box_that_would_become_a_conflicting_field_is_refused(
     assert _refusal(template) == api_models.ErrorCode.FIELD_CONFLICT
 
 
+_NOTE = documents.control(documents.TEXT, tag="note")
+_TICK = documents.control(documents.CHECKBOX, tag="tick")
+
+
 @pytest.mark.parametrize(
     "body",
     [
         _box("note", "{{who}}"),
         _box("who", "{{who}}"),
-        f"<w:p>{documents.control(documents.TEXT, tag='note')}</w:p>"
-        + _box("note", "{{who}}"),
+        f"<w:p>{_NOTE}</w:p>" + _box("note", "{{who}}"),
         # A group fixes its text, so the box keeps its marker.
-        f"<w:p>{documents.control(documents.CHECKBOX, tag='tick')}</w:p>"
+        f"<w:p>{_TICK}</w:p>"
         + documents.control("<w:group/>", _box("tick", "{{who}}"), tag="group")
         + documents.paragraph("{{who}}"),
     ],

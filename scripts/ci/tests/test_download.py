@@ -16,8 +16,9 @@ def _download(
         The finished run and how often the download was started.
     """
     attempts = tmp_path / "attempts"
+    command = f"echo >>{attempts}\n{script}"
     result = subprocess.run(
-        [str(_SCRIPT), "the browsers", "sh", "-c", f"echo >>{attempts}\n{script}"],
+        [str(_SCRIPT), "the browsers", "sh", "-c", command],
         env={**os.environ, "DOWNLOAD_SECONDS": "1"},
         capture_output=True,
         text=True,

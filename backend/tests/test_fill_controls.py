@@ -411,3 +411,13 @@ def test_a_paragraph_inside_a_paragraph_is_emptied() -> None:
     data = filled.fill(documents.docx(box), {"name:a": "answer"})
 
     assert filled.paragraphs(filled.part(data))[0] == "answer"
+
+
+def test_stores_the_first_of_two_items_with_one_label() -> None:
+    """Checks a list whose labels repeat."""
+    kind = documents.choices("dropDownList", ("One", "1"), ("One", "2"))
+
+    root = _fill("<w:p>" + _control(kind) + "</w:p>", "One")
+
+    (dropdown,) = filled.find(root, ".//w:dropDownList")
+    assert dropdown.get(filled.qualified("w:lastValue")) == "1"

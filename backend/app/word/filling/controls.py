@@ -42,7 +42,10 @@ def _list(properties: etree._Element, label: str, prompt: str | None) -> None:
             shown = item.get(f"{markup.WORD}displayText", "") or value
             if shown == prompt:
                 markup.parent_of(item).remove(item)
-            elif value and run_text.clean(shown) == label:
+            elif (
+                value and run_text.clean(shown) == label and not node.get(last)
+            ):
+                # Of items with one label, the first is stored.
                 node.set(last, value)
 
 

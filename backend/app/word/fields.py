@@ -15,6 +15,13 @@ from app.word import places
 
 MAX_FIELDS = 500
 MAX_NOTICES = 50
+_TOO_MANY_FIELDS = (
+    api_models.ErrorCode.CONTENTS_TOO_LARGE,
+    (
+        f"The document has more than {MAX_FIELDS} fields. Split it into "
+        "smaller documents, then upload them."
+    ),
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -105,14 +112,6 @@ class _Field:
         return api_models.TemplateField.model_validate(common | extra)
 
 
-def _too_many_fields() -> errors.RefusedError:
-    return errors.RefusedError(
-        api_models.ErrorCode.CONTENTS_TOO_LARGE,
-        f"The document has more than {MAX_FIELDS} fields. Split it "
-        "into smaller documents, then upload them.",
-    )
-
-
 def _check_filled_copy(
     found_fields: dict[str, _Field], boxes: set[str]
 ) -> None:
@@ -134,7 +133,7 @@ def _check_filled_copy(
             )
     kept = {key for key, field in found_fields.items() if field.in_control}
     if len(kept | boxes) > MAX_FIELDS:
-        raise _too_many_fields()
+        raise errors.RefusedError(*_TOO_MANY_FIELDS)
 
 
 def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
@@ -147,7 +146,7 @@ def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
     if place.key in found_fields:
         found_fields[place.key].add(place)
     elif len(found_fields) == MAX_FIELDS:
-        raise _too_many_fields()
+        raise errors.RefusedError(*_TOO_MANY_FIELDS)
     else:
         found_fields[place.key] = _Field(place)
 
