@@ -1,0 +1,236 @@
+import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+
+import {createDocument, loadFormTemplate} from './form-api';
+
+const id = '6f2b7c1e-0000-4000-8000-000000000001';
+const wordType =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+const fields = [
+  {id: 'name:a', label: 'A', occurrences: 2, type: 'text'},
+  {id: 'name:b', label: 'B', occurrences: 1, type: 'date', date_format: null},
+  {
+    id: 'name:c',
+    label: 'C',
+    occurrences: 1,
+    type: 'choice',
+    allows_other: true,
+    options: [{label: 'Leeds', value: 'LDS'}],
+  },
+  {id: 'name:d', label: 'D', occurrences: 1, type: 'checkbox'},
+];
+const template = {
+  id,
+  name: 'Invoice',
+  uploaded_at: '2026-12-20T10:00:00Z',
+  sha256: 'b832002d'.repeat(8),
+  fields,
+  notices: [],
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function answerWith(respond: () => Response) {
+  const fetch = vi.fn<typeof globalThis.fetch>(() =>
+    Promise.resolve().then(respond),
+  );
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+/** Answers only when told to, whether or not the request was aborted. */
+function answerLate() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  vi.stubGlobal('fetch', () => promise);
+  return resolve;
+}
+
+function documentResponse(body = 'bytes', type = wordType) {
+  return new Response(body, {headers: {'content-type': type}});
+}
+
+function neverAborted() {
+  return new AbortController().signal;
+}
+
+const requests = [
+  {
+    name: 'load',
+    send: (signal: AbortSignal) => loadFormTemplate(id, signal),
+    limit: 10_000,
+    success: () => Response.json(template),
+  },
+  {
+    name: 'document',
+    send: (signal: AbortSignal) => createDocument(id, {}, signal),
+    limit: 60_000,
+    success: () => documentResponse(),
+  },
+];
+
+test('reads a template with every kind of field, in its order', async () => {
+  const fetch = answerWith(() => Response.json(template));
+
+  await expect(loadFormTemplate(id, neverAborted())).resolves.toStrictEqual({
+    kind: 'ok',
+    data: {
+      name: 'Invoice',
+      fields: [
+        {id: 'name:a', label: 'A', occurrences: 2, type: 'text'},
+        {id: 'name:b', label: 'B', occurrences: 1, type: 'date'},
+        {
+          id: 'name:c',
+          label: 'C',
+          occurrences: 1,
+          type: 'choice',
+          allowsOther: true,
+          options: ['Leeds'],
+        },
+        {id: 'name:d', label: 'D', occurrences: 1, type: 'checkbox'},
+      ],
+    },
+  });
+  expect(fetch).toHaveBeenCalledWith(
+    `/api/templates/${id}`,
+    expect.objectContaining({method: 'GET'}),
+  );
+});
+
+test.each([
+  ['no name', {...template, name: 1}],
+  ['no list of fields', {...template, fields: {}}],
+  ['a field that is not one', {...template, fields: [null]}],
+  ['an unknown kind', {...template, fields: [{...fields[0], type: 'image'}]}],
+  ['no label', {...template, fields: [{...fields[0], label: 2}]}],
+  ['no id', {...template, fields: [{...fields[0], id: undefined}]}],
+  ['no count', {...template, fields: [{...fields[0], occurrences: -1}]}],
+  ['no options', {...template, fields: [{...fields[2], options: undefined}]}],
+  [
+    'an option without a label',
+    {...template, fields: [{...fields[2], options: [{value: 'x'}]}]},
+  ],
+  [
+    'no word on other text',
+    {...template, fields: [{...fields[2], allows_other: 'yes'}]},
+  ],
+])('does not use a template with %s', async (_name, body) => {
+  answerWith(() => Response.json(body));
+
+  await expect(loadFormTemplate(id, neverAborted())).resolves.toStrictEqual({
+    kind: 'unanswered',
+  });
+});
+
+test('sends the answers and gives the bytes that came', async () => {
+  const fetch = answerWith(() => documentResponse('PK bytes'));
+  const answers = {'name:a': 'Ada', 'name:d': true};
+
+  const result = await createDocument(id, answers, neverAborted());
+
+  expect(result.kind).toBe('ok');
+  await expect(result.kind === 'ok' ? result.data.text() : '').resolves.toBe(
+    'PK bytes',
+  );
+  const [url, init] = fetch.mock.lastCall ?? [];
+  expect(url).toBe(`/api/templates/${id}/documents`);
+  expect(init?.method).toBe('POST');
+  expect(init?.headers).toStrictEqual({'content-type': 'application/json'});
+  await expect(new Response(init?.body).json()).resolves.toStrictEqual({
+    answers,
+  });
+});
+
+test.each([
+  ['another content type', () => documentResponse('<html>', 'text/html')],
+  ['an empty body', () => documentResponse('')],
+])('does not take %s for a document', async (_name, respond) => {
+  answerWith(respond);
+
+  await expect(createDocument(id, {}, neverAborted())).resolves.toStrictEqual({
+    kind: 'unanswered',
+  });
+});
+
+const refusals = [
+  [404, 'template_not_found'],
+  [413, 'answers_too_large'],
+  [422, 'invalid_answers'],
+  [503, 'server_busy'],
+  [418, 'a_code_from_the_future'],
+] as const;
+
+test.each(
+  requests.flatMap((request) =>
+    refusals.map(([status, code]) => ({...request, status, code})),
+  ),
+)(
+  '$name: reports the refusal $status $code with its message',
+  async ({send, status, code}) => {
+    answerWith(() => Response.json({code, message: 'Why.'}, {status}));
+
+    await expect(send(neverAborted())).resolves.toStrictEqual({
+      kind: 'refused',
+      status,
+      code,
+      message: 'Why.',
+    });
+  },
+);
+
+test.each(requests)('$name: a lost connection is no answer', async ({send}) => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('lost')));
+
+  await expect(send(neverAborted())).resolves.toStrictEqual({
+    kind: 'unanswered',
+  });
+});
+
+test.each(requests)(
+  '$name: an answer just before the limit counts',
+  async ({send, limit, success}) => {
+    const answer = answerLate();
+    const result = send(neverAborted());
+
+    await vi.advanceTimersByTimeAsync(limit - 1);
+    answer(success());
+
+    await expect(result).resolves.toMatchObject({kind: 'ok'});
+  },
+);
+
+test.each(requests)(
+  '$name: an answer at the limit does not count',
+  async ({send, limit, success}) => {
+    const answer = answerLate();
+    const result = send(neverAborted());
+
+    await vi.advanceTimersByTimeAsync(limit);
+    answer(success());
+
+    await expect(result).resolves.toStrictEqual({kind: 'unanswered'});
+  },
+);
+
+test.each(requests)(
+  '$name: a late answer after leaving is only cancelled',
+  async ({send, success}) => {
+    const answer = answerLate();
+    const leaving = new AbortController();
+    const result = send(leaving.signal);
+
+    leaving.abort();
+    answer(success());
+
+    await expect(result).resolves.toStrictEqual({kind: 'cancelled'});
+  },
+);
