@@ -103,6 +103,7 @@ def _unfinished_requests(port: int, count: int) -> Iterator[None]:
 
 
 def test_every_browser_of_50_people_is_served(port: int) -> None:
+    """Checks that the limit leaves room for them and the health check."""
     with _unfinished_requests(port, _BROWSER_CONNECTIONS):
         # One more, as the container's health check is.
         assert _health(port)[0] == 200
@@ -111,6 +112,7 @@ def test_every_browser_of_50_people_is_served(port: int) -> None:
 def test_a_request_over_the_limit_is_refused_until_others_end(
     port: int,
 ) -> None:
+    """Checks the refusal and that serving resumes."""
     with _unfinished_requests(port, _limit()):
         started = time.monotonic()
         answer = _health(port)
@@ -123,6 +125,7 @@ def test_a_request_over_the_limit_is_refused_until_others_end(
 
 @pytest.mark.parametrize("name", ["README.md", "docs/development.md"])
 def test_documented_commands_have_the_same_limit(name: str) -> None:
+    """Checks the commands that people copy."""
     commands = re.findall(
         r"^.*uvicorn app\.main:app.*$", (_ROOT / name).read_text(), re.MULTILINE
     )
@@ -135,6 +138,7 @@ def test_documented_commands_have_the_same_limit(name: str) -> None:
 def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
     client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Checks that answers are not parsed and then left to pile up."""
     # A request that waits for a thread without a place holds its parsed
     # answers, and nothing but the connection limit bounds how many do.
     events: list[str] = []
