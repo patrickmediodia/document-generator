@@ -67,6 +67,42 @@ def _put_files(
         library.flush_folder(sha256)
 
 
+def _settle(database: pathlib.Path) -> int | None:
+    """Settles the old database, and says the way on if that is not possible.
+
+    Returns:
+        How many templates it has, or None if that cannot be read.
+
+    Raises:
+        BackupError: A journal cannot be applied. The library is as it was.
+    """
+    try:
+        return sqlite_copy.settle(database)
+    except errors.JournalError as error:
+        raise errors.BackupError(
+            f"The library was not changed. {error.journal} beside its database"
+            f" holds a change that cannot be applied: {error}. If a disk is"
+            " full, make room and restore again. Otherwise see"
+            ' "When restore cannot apply a journal" in docs/containers.md.'
+        ) from error
+
+
+def _swap(new: pathlib.Path, database: pathlib.Path) -> None:
+    """Puts the new database in the old one's place.
+
+    Raises:
+        BackupError: It is in place, but may not stay through a power cut.
+        StorageError: It cannot be renamed. The library is as it was.
+    """
+    try:
+        file_folder.put_in_place(new, database)
+    except errors.UnflushedError as error:
+        raise errors.BackupError(
+            "The restored library is in place, but it may not stay through a"
+            f" power cut: {error}. Run the same restore again."
+        ) from error
+
+
 def restore(
     data_directory: pathlib.Path,
     backup_directory: pathlib.Path | None,
@@ -83,7 +119,8 @@ def restore(
         What was done.
 
     Raises:
-        BackupError: The copy cannot be restored. The library is as it was.
+        BackupError: The copy cannot be restored, and the library is as it was.
+            Or it is in place, as the message says, but not flushed.
         LockedError: The library is in use.
         StorageError: Something cannot be read or written.
         OSError: A folder cannot be used.
@@ -104,8 +141,8 @@ def restore(
                     " changed."
                 )
             _put_files(checked.files, backup.files, library)
-            replaced = sqlite_copy.settle(database)
-            file_folder.put_in_place(new, database)
+            replaced = _settle(database)
+            _swap(new, database)
         uncleared = ""
         try:
             # Only now, and only here, is the folder searched.

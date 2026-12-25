@@ -93,37 +93,50 @@ def _count(path: pathlib.Path) -> int | None:
         return None
 
 
+def _beside(path: pathlib.Path, suffix: str) -> pathlib.Path | None:
+    """Looks for a journal or log beside a database that holds something.
+
+    Returns:
+        Its path, or None if there is none.
+    """
+    found = path.with_name(f"{path.name}{suffix}")
+    return found if found.exists() and found.stat().st_size else None
+
+
 def settle(path: pathlib.Path) -> int | None:
     """Leaves a database that is to be replaced without a journal.
 
     A journal that stayed would be applied to the database that takes its
     place. Until SQLite has applied it, it is the only way back to a whole
     library, so it is removed only then, or if the file is no database at all.
+    Without a journal the old database holds nothing to protect, whatever is
+    wrong with it.
 
     Returns:
         How many templates it has, or None if that cannot be read.
 
     Raises:
-        StorageError: The journal cannot be applied now, for lack of room, a
-            lock, a permission or a failing disk. The journal stays.
+        JournalError: A journal holds a change that cannot be applied now. It
+            stays.
         OSError: A journal cannot be removed.
     """
     templates: int | None = 0
-    log = path.with_name(f"{path.name}-wal")
     if path.exists():
         try:
             with sqlite_connection.transaction(path) as connection:
                 # Reading makes SQLite undo an interrupted change.
                 connection.execute("SELECT count(*) FROM sqlite_master")
-        except errors.UnreadableDatabaseError:
+        except errors.StorageError as error:
+            journal = _beside(path, "-journal") or _beside(path, "-wal")
+            damaged = isinstance(error, errors.UnreadableDatabaseError)
+            if journal and not damaged:
+                raise errors.JournalError(journal.name, str(error)) from error
             templates = None
         else:
             templates = _count(path)
             # SQLite keeps a write-ahead log that it could not apply.
-            if log.exists() and log.stat().st_size:
-                raise errors.StorageError(
-                    "The library's last changes cannot be applied."
-                )
+            if log := _beside(path, "-wal"):
+                raise errors.JournalError(log.name, "it stayed")
     for suffix in ("-journal", "-wal", "-shm"):
         path.with_name(f"{path.name}{suffix}").unlink(missing_ok=True)
     return templates

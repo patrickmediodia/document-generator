@@ -116,7 +116,7 @@ extend-select = [
 "**/tests/test_processes.py" = ["S603"]
 "**/tests/test_interrupted_backups.py" = ["S603"]
 "**/tests/test_save.py" = ["S603"]
-"**/tests/test_failing_restores.py" = ["S603"]
+"**/tests/test_failing_restores.py" = ["S603", "TID251"]
 # Fails the calls of SQLite, as a full disk would.
 "**/tests/failing_disk.py" = ["TID251"]
 "**/tests/field_model.py" = ["S603"]
