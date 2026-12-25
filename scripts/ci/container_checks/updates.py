@@ -132,7 +132,7 @@ _NEWER = "a newer version of the app wrote it"
 
 def refuses_newer_data(app: stack.Stack) -> None:
     """Marks the data as written by a newer version, then starts the app."""
-    app.python("data_version.py", "99")
+    version = app.python("data_version.py", "99")
     app.compose("stop", "app")
     before = app.python_beside("data_digest.py")
     started = app.compose(
@@ -144,5 +144,5 @@ def refuses_newer_data(app: stack.Stack) -> None:
     failures.require(_NEWER in logs, "the log does not say why")
     after = app.python_beside("data_digest.py")
     failures.require(after == before, "the newer data was changed")
-    app.python_beside("data_version.py", "1")
+    app.python_beside("data_version.py", version)
     failures.report("AC-008", "newer data: no start, a reason, nothing changed")

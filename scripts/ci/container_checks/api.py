@@ -21,6 +21,27 @@ def connect(port: int) -> http.client.HTTPConnection:
     return http.client.HTTPConnection(HOST, port, timeout=90)
 
 
+def exchange(
+    port: int,
+    method: str,
+    path: str,
+    body: bytes = b"",
+    content_type: str = WORD_TYPE,
+) -> tuple[int, bytes]:
+    """Sends one request.
+
+    Returns:
+        The status and the body's bytes.
+    """
+    connection = connect(port)
+    try:
+        connection.request(method, path, body, {"Content-Type": content_type})
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
+
+
 def request(
     port: int,
     method: str,
@@ -28,18 +49,13 @@ def request(
     body: bytes = b"",
     content_type: str = WORD_TYPE,
 ) -> tuple[int, str]:
-    """Sends one request.
+    """Sends one request that is answered with text.
 
     Returns:
         The status and the body.
     """
-    connection = connect(port)
-    try:
-        connection.request(method, path, body, {"Content-Type": content_type})
-        response = connection.getresponse()
-        return response.status, response.read().decode()
-    finally:
-        connection.close()
+    status, answer = exchange(port, method, path, body, content_type)
+    return status, answer.decode()
 
 
 def upload_path(name: str) -> str:

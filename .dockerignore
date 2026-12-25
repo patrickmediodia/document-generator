@@ -6,6 +6,7 @@
 !backend/app/routers/*.py
 !backend/app/word/*.py
 !backend/app/word/rules/*.py
+!backend/app/word/filling/*.py
 !backend/pyproject.toml
 !backend/uv.lock
 !frontend/index.html

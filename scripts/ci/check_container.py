@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from container_checks import failures
+from container_checks import filling
 from container_checks import isolation
 from container_checks import journey
 from container_checks import memory
@@ -47,6 +48,7 @@ def _check(app: stack.Stack, base: str) -> None:
         isolation.check(app)
         privacy.image_has_no_local_files(app, marker)
     journey.run(app)
+    filling.fills_a_template(app)
     updates.stop_waits_for_an_upload(app)
     updates.refuses_newer_data(app)
     memory.checks_end_and_the_app_stays(app)
