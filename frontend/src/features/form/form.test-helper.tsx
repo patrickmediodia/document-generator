@@ -1,4 +1,7 @@
 /* Renders the whole application against a fake API with one template. */
+// Loaded up front, so that no test spends its waiting time on the lazy import.
+import '@/features/form/form-page';
+
 import {act, cleanup, render} from '@testing-library/react';
 import {vi} from 'vitest';
 import type {Mock} from 'vitest';
