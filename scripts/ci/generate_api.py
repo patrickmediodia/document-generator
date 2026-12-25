@@ -47,7 +47,7 @@ def _validate_specification() -> None:
     """Require a specification that refers to nothing outside itself.
 
     Raises:
-        ValueError: The specification is empty.
+        ValueError: The specification is empty or refers outside itself.
     """
     document = yaml.compose((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
     if document is None:

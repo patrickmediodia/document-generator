@@ -8,6 +8,7 @@ import tracemalloc
 import typing
 import warnings
 import zipfile
+import zlib
 
 import documents
 from lxml import etree
@@ -101,6 +102,19 @@ def _false_size(size: int) -> bytes:
     )
 
 
+def _understated(data: bytes, name: str) -> bytes:
+    """Makes an entry of 100 bytes declare 10, with the checksum of those.
+
+    Returns:
+        The changed archive, which zipfile alone reads without complaint.
+    """
+    for offset, number in ((24, 10), (16, zlib.crc32(b"x" * 10))):
+        data = documents.patch_entry(
+            data, name, offset, number.to_bytes(4, "little")
+        )
+    return data
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -109,6 +123,10 @@ def _false_size(size: int) -> bytes:
         _changed_content(),
         _false_size(10),
         _false_size(5_000),
+        _understated(
+            documents.docx(parts={"word/media/a.png": b"x" * 100}),
+            "word/media/a.png",
+        ),
         documents.docx(compression=zipfile.ZIP_BZIP2),
         documents.docx("<w:p>"),
         documents.docx(links=(("header", "header1.xml"),)),
@@ -120,6 +138,7 @@ def _false_size(size: int) -> bytes:
         "false-crc",
         "size-too-small",
         "size-too-large",
+        "size-and-checksum-of-the-start",
         "unusual-compression",
         "bad-xml",
         "missing-header",
@@ -596,6 +615,41 @@ def test_reading_opens_no_connection_or_file(tmp_path: pathlib.Path) -> None:
 
         with pytest.raises(BlockingIOError):
             server.accept()
+
+
+def _patched_workbook(offset: int, number: int) -> bytes:
+    """Builds a workbook with one field of an unread entry overwritten.
+
+    Returns:
+        The workbook.
+    """
+    workbook = _workbook({"xl/worksheets/sheet1.xml": "x" * 100})
+    return documents.patch_entry(
+        workbook,
+        "xl/worksheets/sheet1.xml",
+        offset,
+        number.to_bytes(4, "little"),
+    )
+
+
+@pytest.mark.parametrize(
+    "workbook",
+    [
+        _patched_workbook(24, 10),
+        _understated(_workbook({"a": "x" * 100}), "a"),
+        _patched_workbook(24, 5_000),
+        _patched_workbook(16, 0),
+    ],
+    ids=[
+        "size-too-small",
+        "size-and-checksum-of-the-start",
+        "size-too-large",
+        "false-checksum",
+    ],
+)
+def test_refuses_a_workbook_with_a_damaged_entry(workbook: bytes) -> None:
+    """Checks entries that nothing else in the check reads."""
+    assert _refusal(_chart(workbook)) == Code.DAMAGED_FILE
 
 
 def test_checks_a_workbook_once_however_often_it_is_linked(

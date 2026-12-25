@@ -1,6 +1,7 @@
 """Reads the entries of a zip file within limits."""
 
 from collections.abc import Iterator, KeysView
+import copy
 import zipfile
 
 from app import errors
@@ -53,14 +54,17 @@ class Archive:
         """Yields an entry's content, verifying its size and checksum.
 
         Reading in chunks bounds what one call expands, whatever size the
-        entry declares.
+        entry declares. zipfile stops at that size, so it is told one byte
+        more, which shows an entry that holds more.
 
         Raises:
             errors.RefusedError: The entry is not the size it declares.
         """
         entry = self._entries[name]
         size = 0
-        with self._zipped.open(entry) as source:
+        longer = copy.copy(entry)
+        longer.file_size += 1
+        with self._zipped.open(longer) as source:
             while chunk := source.read(_CHUNK_BYTES):
                 size += len(chunk)
                 yield chunk

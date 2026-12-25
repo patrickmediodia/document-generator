@@ -14,6 +14,7 @@ from lxml import etree
 from app.word import markup
 from app.word import refusals
 from app.word.rules import elements
+from app.word.rules import equations
 from app.word.rules import readings
 from app.word.rules import tracked_changes
 
@@ -208,7 +209,13 @@ def _walk(
     if text and node.tag not in elements.LETTERED and around.in_code(reading):
         _require_no_letters(text)
     if node.tag not in elements.READ_WHOLE:
+        # Parted before and after, whichever changes are around it.
+        parts_changes = equations.parts_changes(node)
+        if parts_changes:
+            reading.enter(())
         _inside(node, around, reading)
+        if parts_changes:
+            reading.enter(())
     if node.tag == elements.PARAGRAPH:
         around.inside(tracked_changes.recorded(node)).enter(reading)
         reading.space(" ")
