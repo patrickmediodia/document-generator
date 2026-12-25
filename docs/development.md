@@ -181,10 +181,17 @@ the production build.
 #### Page size
 
 The browser test script fails when the build's JavaScript and CSS, compressed,
-are over the limit in
-[`check_page_size.py`](../scripts/ci/check_page_size.py). Raise the limit only
-with a reason in the pull request. After `npm run build`, run it alone from the
-repository root:
+are over a limit in
+[`check_page_size.py`](../scripts/ci/check_page_size.py):
+
+- 185 kB for what the browser loads when the app first opens.
+- 30 kB for each part that loads later, such as the form.
+
+The limits are separate so that opening the app stays quick, while code that
+only some visits need loads when it is needed. A part's size is everything it
+adds to the first load. Raise a limit only with a reason in the pull request.
+
+After `npm run build`, run it alone from the repository root:
 
 ```sh
 uv run --project backend --locked python scripts/ci/check_page_size.py frontend/dist
