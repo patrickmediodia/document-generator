@@ -304,6 +304,31 @@ test('says that the template is gone, and forgets its answers', async () => {
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
+test('keeps the answers when a download fails again after a deletion', async () => {
+  let requests = 0;
+  await openForm(
+    library(fields, () => {
+      requests += 1;
+      if (requests > 1) {
+        throw new TypeError('No answer');
+      }
+      return Response.json(
+        {code: 'template_not_found', message: 'Gone.'},
+        {status: 404},
+      );
+    }),
+  );
+  fillIn();
+  press('Download Word file');
+  await screen.findByText('This template was deleted.');
+
+  press('Download Word file');
+
+  await screen.findByText(/Your answers are still here/u);
+  expect(textbox('Client').value).toBe('Ada');
+  expect(textbox('Total').value).toBe('12');
+});
+
 test('keeps answers, and marks the card until they are downloaded', async () => {
   await openForm();
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));

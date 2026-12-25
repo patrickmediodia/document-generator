@@ -99,7 +99,10 @@ export function useDownload({
       onSaved(answers);
     }
     const next = toOutcome(answer, fileName);
-    setIsGone(next.kind === 'gone');
+    if (next.kind === 'gone') {
+      // This stays, whatever a later request says: nothing is undeleted.
+      setIsGone(true);
+    }
     setIsPreparing(false);
     report(next);
   }
