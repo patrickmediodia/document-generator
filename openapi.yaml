@@ -64,6 +64,12 @@ paths:
               type: string
               format: binary
       responses:
+        '200':
+          description: The file is already stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
         '201':
           description: Successful Response
           content:
@@ -356,6 +362,10 @@ components:
           title: Uploaded At
           type: string
           format: date-time
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
         fields:
           title: Fields
           type: array
@@ -370,6 +380,7 @@ components:
       - id
       - name
       - uploaded_at
+      - sha256
       - fields
       - notices
     TemplateField:
@@ -412,6 +423,10 @@ components:
           title: Uploaded At
           type: string
           format: date-time
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
         field_count:
           title: Field Count
           type: integer
@@ -419,6 +434,7 @@ components:
       - id
       - name
       - uploaded_at
+      - sha256
       - field_count
     TextField:
       title: TextField

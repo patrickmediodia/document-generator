@@ -19,13 +19,27 @@ function toList(result: ApiResult<TemplateSummary[]>): TemplateList {
   return {status: 'failed', reason};
 }
 
+/** The list, newest first, with this template in it once. */
+function withTemplate(
+  templates: TemplateSummary[],
+  added: TemplateSummary,
+): TemplateSummary[] {
+  const others = templates.filter(({id}) => id !== added.id);
+  const date = Date.parse(added.uploaded_at);
+  const older = others.findIndex(
+    ({uploaded_at: uploadedAt}) => Date.parse(uploadedAt) <= date,
+  );
+  others.splice(older === -1 ? others.length : older, 0, added);
+  return others;
+}
+
 interface TemplateListControl {
   list: TemplateList;
   /** Empty until the list is loaded. */
   templates: TemplateSummary[];
   reload: () => void;
-  /** Puts a new template at the top of the list. */
-  addFirst: (added: TemplateSummary) => void;
+  /** Puts a template in its place by date, unless it is there already. */
+  add: (added: TemplateSummary) => void;
   remove: (removedId: string) => void;
 }
 
@@ -65,11 +79,8 @@ export function useTemplateList(): TemplateListControl {
       setList({status: 'loading'});
       setAttempt((count) => count + 1);
     },
-    addFirst(added: TemplateSummary) {
-      changeTemplates((templates) => [
-        added,
-        ...templates.filter(({id}) => id !== added.id),
-      ]);
+    add(added: TemplateSummary) {
+      changeTemplates((templates) => withTemplate(templates, added));
     },
     remove(removedId: string) {
       changeTemplates((templates) =>

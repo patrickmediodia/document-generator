@@ -190,6 +190,8 @@ export interface components {
        * Format: date-time
        */
       uploaded_at: string;
+      /** Sha256 */
+      sha256: string;
       /** Fields */
       fields: components['schemas']['TemplateField'][];
       /** Notices */
@@ -220,6 +222,8 @@ export interface components {
        * Format: date-time
        */
       uploaded_at: string;
+      /** Sha256 */
+      sha256: string;
       /** Field Count */
       field_count: number;
     };
@@ -320,6 +324,15 @@ export interface operations {
       };
     };
     responses: {
+      /** @description The file is already stored */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Template'];
+        };
+      };
       /** @description Successful Response */
       201: {
         headers: {

@@ -33,7 +33,8 @@ interface UploadControl {
   fileName: string | undefined;
   /** Checks the chosen files and uploads them. Ignored during an upload. */
   start: (files: readonly File[]) => void;
-  retry: (upload: Upload) => void;
+  /** Sends a file again. */
+  retry: (upload: Upload, afterNoAnswer: boolean) => void;
 }
 
 export function useUpload({
@@ -63,7 +64,7 @@ export function useUpload({
     rescueFocus(searchRef);
   }
 
-  async function send(upload: Upload) {
+  async function send(upload: Upload, afterNoAnswer: boolean) {
     sendingRef.current = true;
     setFileName(upload.file.name);
     announce(`Uploading ${upload.file.name}. ${progressText}`, {polite: true});
@@ -75,7 +76,7 @@ export function useUpload({
     sendingRef.current = false;
     setFileName(undefined);
     finish(
-      describeUpload(upload, result),
+      describeUpload(upload, result, afterNoAnswer),
       result.kind === 'ok' ? result.data.summary : undefined,
     );
   }
@@ -91,13 +92,13 @@ export function useUpload({
       if ('refused' in checked) {
         finish(checked.refused);
       } else {
-        void send(checked.upload);
+        void send(checked.upload, false);
       }
     },
-    retry(upload) {
+    retry(upload, afterNoAnswer) {
       if (!sendingRef.current) {
         begin();
-        void send(upload);
+        void send(upload, afterNoAnswer);
       }
     },
   };

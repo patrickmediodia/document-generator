@@ -279,8 +279,8 @@ def test_takes_sixteen_uploads_from_before_their_bodies_arrive(
         assert not app.checker.started
         assert not await app.stored()
 
-        for upload in waiting:
-            upload.send(b"x")
+        for number, upload in enumerate(waiting):
+            upload.send(bytes([number]))
         for upload in waiting:
             assert await upload.answer() == (201, "")
         later = await app.send(b"y")

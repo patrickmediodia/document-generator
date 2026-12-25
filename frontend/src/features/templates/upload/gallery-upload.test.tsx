@@ -9,6 +9,7 @@ import {
   noAnswer,
   refusal,
   summary,
+  templateAnswer,
 } from '../api-answers.test-helper';
 import {
   chooseFiles,
@@ -180,32 +181,46 @@ test('shows the reason of a check that failed, unknown to the page', async () =>
   expect(button('Choose another file')).toBeDefined();
 });
 
-test('offers to refresh when an upload gets no usable answer', async () => {
-  const {fetch} = await openLibrary(() => new Response(null, {status: 500}));
-  chooseFiles(wordFile('Lease.docx'));
+test('offers to try again when an upload gets no usable answer', async () => {
+  let failing = true;
+  const {fetch} = await openLibrary(() =>
+    failing ? new Response(null, {status: 500}) : createdTemplate('Lease', 2),
+  );
+  const file = wordFile('Lease.docx');
+  chooseFiles(file);
   await screen.findByText("Couldn't confirm the upload of Lease.docx.");
   expect(
     screen.getByText(
-      'The template may have been saved. Refresh the list before you upload it again.',
+      'The template may have been saved. You can try again: the same file is never stored twice.',
     ),
   ).toBeDefined();
-  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+  expect(screen.queryByText('Lease uploaded.')).toBeNull();
 
-  fireEvent.click(button('Refresh list'));
+  failing = false;
+  fireEvent.click(button('Try again'));
 
-  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  await screen.findByText('Lease uploaded.');
   expect(screen.queryByText(/Couldn't confirm/u)).toBeNull();
-  expect(uploads(fetch)).toHaveLength(1);
+  expect(uploads(fetch).map(([, init]) => init.body)).toStrictEqual([
+    file,
+    file,
+  ]);
   expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
 });
 
-test('clears the search on refresh, so that a saved template shows', async () => {
-  await openLibrary(() => new Response(null, {status: 500}));
+test('clears the search after trying again, so that the template shows', async () => {
+  let failing = true;
+  await openLibrary(() =>
+    failing
+      ? new Response(null, {status: 500})
+      : templateAnswer(200, summary('Invoice')),
+  );
   fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
   chooseFiles(wordFile('Lease.docx'));
-  await screen.findByRole('button', {name: 'Refresh list'});
+  await screen.findByRole('button', {name: 'Try again'});
 
-  fireEvent.click(button('Refresh list'));
+  failing = false;
+  fireEvent.click(button('Try again'));
 
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
   expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
