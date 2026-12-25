@@ -44,6 +44,12 @@ def _word(node: docs.Node) -> str:
         case docs.Simple():
             code = _numbers(node.instruction)
             return f"begin {code} both separate both finish both"
+        case docs.Mark():
+            return _mark_word(node)
+
+
+def _mark_word(node: docs.Mark) -> str:
+    match node:
         case docs.Mark(kind="char"):
             return _numbers(node.value)
         case docs.Mark(kind="break"):
@@ -176,34 +182,56 @@ class _Writer:
         """
         written = [_Paragraph()]
         for node in nodes:
-            match node:
-                case docs.Mark(kind="break"):
-                    written[-1].mark = around
-                    written.append(_Paragraph())
-                case docs.Change():
-                    self._change(node, self._key(node), around, written)
-                case docs.Replacement():
-                    # Only their kinds tell the two apart.
-                    key = self._key(node.first)
-                    other = dataclasses.replace(key, tag=node.second.tag)
-                    self._change(node.first, key, around, written)
-                    self._change(node.second, other, around, written)
-                case docs.Parted():
-                    key = self._key(node.first)
-                    self._change(node.first, key, around, written)
-                    written[-1].content += _run(node.between, removed=False)
-                    self._change(node.second, key, around, written)
-                case docs.Mark():
-                    removed = any(
-                        key.tag in ("del", "moveFrom") for key in around
-                    )
-                    written[-1].content += _run(node, removed)
-                case docs.Simple():
-                    code = saxutils.quoteattr(node.instruction, {"\t": "&#9;"})
-                    written[-1].content += f"<w:fldSimple w:instr={code}/>"
-                case docs.Branches():
-                    written[-1].content += self._branches(node, around)
+            self._node(node, around, written)
         return written
+
+    def _node(
+        self,
+        node: docs.Node,
+        around: tuple[_Key, ...],
+        written: list[_Paragraph],
+    ) -> None:
+        match node:
+            case docs.Mark(kind="break"):
+                written[-1].mark = around
+                written.append(_Paragraph())
+            case docs.Change():
+                self._change(node, self._key(node), around, written)
+            case docs.Replacement():
+                self._replacement(node, around, written)
+            case docs.Parted():
+                self._parted(node, around, written)
+            case docs.Mark():
+                removed = any(key.tag in ("del", "moveFrom") for key in around)
+                written[-1].content += _run(node, removed)
+            case docs.Simple():
+                code = saxutils.quoteattr(node.instruction, {"\t": "&#9;"})
+                written[-1].content += f"<w:fldSimple w:instr={code}/>"
+            case docs.Branches():
+                written[-1].content += self._branches(node, around)
+
+    def _replacement(
+        self,
+        node: docs.Replacement,
+        around: tuple[_Key, ...],
+        written: list[_Paragraph],
+    ) -> None:
+        # Only their kinds tell the two apart.
+        key = self._key(node.first)
+        other = dataclasses.replace(key, tag=node.second.tag)
+        self._change(node.first, key, around, written)
+        self._change(node.second, other, around, written)
+
+    def _parted(
+        self,
+        node: docs.Parted,
+        around: tuple[_Key, ...],
+        written: list[_Paragraph],
+    ) -> None:
+        key = self._key(node.first)
+        self._change(node.first, key, around, written)
+        written[-1].content += _run(node.between, removed=False)
+        self._change(node.second, key, around, written)
 
     def _change(
         self,

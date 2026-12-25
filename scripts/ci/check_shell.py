@@ -200,7 +200,9 @@ def check_source(
         checker_options = ("--shell=bash",)
         formatter_options += ("-ln=bash",)
     failed = False
-    for tool, options in zip(TOOLS, (checker_options, formatter_options)):
+    for tool, options in zip(
+        TOOLS, (checker_options, formatter_options), strict=True
+    ):
         print(f"{tool}: {label}", flush=True)
         result = subprocess.run(
             [tool, *options, *arguments],
