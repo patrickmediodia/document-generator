@@ -22,7 +22,9 @@ def test_writes_each_date_as_its_style_says() -> None:
     """Checks the written dates and the values."""
     body = DATES + documents.paragraph_run("{{name}}")
 
-    made = prepare.make(_scan(body), {"name:day": "2026-04-04", "name:name": "a"})
+    made = prepare.make(
+        _scan(body), {"name:day": "2026-04-04", "name:name": "a"}
+    )
 
     assert made.values == {"name:day": "2026-04-04", "name:name": "a"}
     assert [(date.field, date.text) for date in made.dates] == [

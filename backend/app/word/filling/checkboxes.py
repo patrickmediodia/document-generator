@@ -56,30 +56,57 @@ def _shows(held: etree._Element, symbol: checkbox_symbols.Symbol) -> bool:
     )
 
 
-def _in_font(properties: etree._Element | None, font: str) -> etree._Element:
-    """Names a font for every kind of character.
-
-    Returns:
-        The run properties, with the font in its place in their order.
-    """
-    if properties is None:
-        properties = etree.Element(f"{markup.WORD}rPr")
-    for old in properties.findall(_FONTS):
-        properties.remove(old)
-    names = ("ascii", "eastAsia", "hAnsi", "cs")
-    fonts = etree.Element(
-        _FONTS, {f"{markup.WORD}{name}": font for name in names}
-    )
+def _name_font(properties: etree._Element, font: str) -> None:
+    """Names a font for every kind of character, in its place in the order."""
+    fonts = properties.find(_FONTS)
+    if fonts is None:
+        # Made within the document, it takes far less memory than made apart.
+        fonts = etree.SubElement(properties, _FONTS)
+        styled = len(properties) and properties[0].tag == f"{markup.WORD}rStyle"
+        properties.insert(1 if styled else 0, fonts)
+    fonts.attrib.clear()
+    for name in ("ascii", "eastAsia", "hAnsi", "cs"):
+        fonts.set(f"{markup.WORD}{name}", font)
     fonts.set(f"{markup.WORD}hint", "eastAsia")
-    styled = len(properties) and properties[0].tag == f"{markup.WORD}rStyle"
-    properties.insert(1 if styled else 0, fonts)
-    return properties
+
+
+def _retype(text: etree._Element, symbol: checkbox_symbols.Symbol) -> None:
+    """Changes the character and font of the only run where they are."""
+    run = text.getparent()
+    assert run is not None
+    properties = run.find(f"{markup.WORD}rPr")
+    if properties is None:
+        properties = etree.SubElement(run, f"{markup.WORD}rPr")
+        run.insert(0, properties)
+    _name_font(properties, symbol.font)
+    content.retype(text, chr(symbol.code))
+
+
+def _show(
+    control: etree._Element,
+    properties: etree._Element,
+    held: etree._Element,
+    symbol: checkbox_symbols.Symbol,
+) -> None:
+    """Makes a control's content the symbol, unless it already is."""
+    prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
+    if not prompted and _shows(held, symbol):
+        return
+    text = content.only_text(held)
+    if text is not None and not prompted and not symbol.in_symbol_font:
+        _retype(text, symbol)
+        return
+    look = content.formatting(properties, held)
+    if look is None:
+        look = etree.Element(f"{markup.WORD}rPr")
+    _name_font(look, symbol.font)
+    content.replace(control, content.run(look, [symbol.element()]))
 
 
 def _state(box: etree._Element, ticked: bool) -> None:
     checked = box.find(f"{_W14}checked")
     if checked is None:
-        checked = etree.Element(f"{_W14}checked")
+        checked = etree.SubElement(box, f"{_W14}checked")
         box.insert(0, checked)
     checked.set(_VALUE, "1" if ticked else "0")
 
@@ -96,10 +123,6 @@ def write(control: etree._Element, ticked: bool) -> None:
     assert properties is not None and held is not None
     box = properties.find(f"{_W14}checkbox")
     assert box is not None
-    symbol = _symbol(box, ticked)
-    prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
-    if prompted or not _shows(held, symbol):
-        look = _in_font(content.formatting(properties, held), symbol.font)
-        content.replace(control, content.run(look, [symbol.element()]))
+    _show(control, properties, held, _symbol(box, ticked))
     content.release(properties)
     _state(box, ticked)

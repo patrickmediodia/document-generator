@@ -8,6 +8,8 @@ from app.word import markup
 
 _W15 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
 _P = f"{markup.WORD}p"
+_T = f"{markup.WORD}t"
+_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 _R = f"{markup.WORD}r"
 _RUN_PROPERTIES = f"{markup.WORD}rPr"
 _SHOWING = f"{markup.WORD}showingPlcHdr"
@@ -73,15 +75,42 @@ def formatting(
     return None if replaced is None else _without(replaced, prompt_look=True)
 
 
+def only_text(held: etree._Element) -> etree._Element | None:
+    """Finds the text of a control that holds one run of text and no more.
+
+    Such text can change where it is, which takes far less time and memory
+    than a new run. Word writes most controls this way.
+
+    Args:
+        held: What the control holds.
+
+    Returns:
+        The text element, or None if the control holds anything else.
+    """
+    node = held
+    if len(node) == 1 and node[0].tag == _P:
+        node = node[0]
+    runs = [child for child in node if child.tag != f"{markup.WORD}pPr"]
+    if len(runs) != 1 or runs[0].tag != _R:
+        return None
+    texts = [child for child in runs[0] if child.tag != _RUN_PROPERTIES]
+    return texts[0] if len(texts) == 1 and texts[0].tag == _T else None
+
+
+def retype(element: etree._Element, text: str) -> None:
+    """Changes what a text element says, to text without breaks or tabs."""
+    element.text = text
+    if text != text.strip():
+        element.set(_SPACE, "preserve")
+
+
 def _clear(node: etree._Element) -> None:
     for child in list(node):
         if child.tag not in _RANGES:
             node.remove(child)
 
 
-def _empty(
-    control: etree._Element, content: etree._Element
-) -> etree._Element:
+def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
     """Empties a control, keeping its first paragraph.
 
     Args:

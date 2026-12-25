@@ -87,9 +87,26 @@ class _Field:
         return api_models.TemplateField.model_validate(common | extra)
 
 
-def scan(
-    parts: Sequence[etree._Element], language: str | None = None
-) -> Scan:
+def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
+    """Adds a place to the field of its key.
+
+    Raises:
+        errors.RefusedError: The place conflicts with its field, or there are
+            too many fields.
+    """
+    if place.key in found_fields:
+        found_fields[place.key].add(place)
+    elif len(found_fields) == MAX_FIELDS:
+        raise errors.RefusedError(
+            api_models.ErrorCode.CONTENTS_TOO_LARGE,
+            f"The document has more than {MAX_FIELDS} fields. Split it "
+            "into smaller documents, then upload them.",
+        )
+    else:
+        found_fields[place.key] = _Field(place)
+
+
+def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
     """Lists the fields of a document.
 
     Args:
@@ -116,16 +133,8 @@ def scan(
             skipped_codes.add(found.code)
             if len(left_out) < MAX_NOTICES:
                 left_out[found] = None
-        elif found.key in found_fields:
-            found_fields[found.key].add(found)
-        elif len(found_fields) == MAX_FIELDS:
-            raise errors.RefusedError(
-                api_models.ErrorCode.CONTENTS_TOO_LARGE,
-                f"The document has more than {MAX_FIELDS} fields. Split it "
-                "into smaller documents, then upload them.",
-            )
         else:
-            found_fields[found.key] = _Field(found)
+            _merge(found_fields, found)
     if not found_fields:
         raise errors.RefusedError(
             api_models.ErrorCode.NO_FIELDS,
@@ -135,9 +144,6 @@ def scan(
     return Scan(
         [field.build() for field in ordered],
         [notices.notice(skipped) for skipped in left_out],
-        {
-            key: field.count + copies[key]
-            for key, field in found_fields.items()
-        },
+        {key: field.count + copies[key] for key, field in found_fields.items()},
         dates.uses(),
     )

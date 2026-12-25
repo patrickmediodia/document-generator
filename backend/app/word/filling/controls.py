@@ -59,10 +59,15 @@ def write(place: places.Place, value: str, written: str) -> None:
     properties = control.find(f"{markup.WORD}sdtPr")
     held = control.find(f"{markup.WORD}sdtContent")
     assert properties is not None and held is not None
-    run_properties = content.formatting(properties, held)
-    content.replace(
-        control, content.run(run_properties, run_text.elements(written))
-    )
+    text = content.only_text(held)
+    prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
+    if text is None or prompted or "\n" in written or "\t" in written:
+        run_properties = content.formatting(properties, held)
+        content.replace(
+            control, content.run(run_properties, run_text.elements(written))
+        )
+    else:
+        content.retype(text, run_text.clean(written))
     content.release(properties)
     if place.kind is places.Kind.DATE:
         _date(properties, value)

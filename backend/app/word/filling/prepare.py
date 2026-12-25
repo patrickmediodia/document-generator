@@ -31,9 +31,7 @@ def _sent(value: answers.Value) -> str | bool:
     return value
 
 
-def make(
-    scan: results.Accepted, sent: dict[str, str | bool]
-) -> order.Order:
+def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
     """Checks the answers and writes the dates.
 
     Args:

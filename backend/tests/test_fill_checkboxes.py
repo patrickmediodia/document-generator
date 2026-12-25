@@ -36,7 +36,8 @@ def _checked(root: etree._Element) -> str | None:
 
 
 @pytest.mark.parametrize(
-    ("ticked", "symbol", "value"), [(True, "\u2612", "1"), (False, "\u2610", "0")]
+    ("ticked", "symbol", "value"),
+    [(True, "\u2612", "1"), (False, "\u2610", "0")],
 )
 def test_shows_the_answer(ticked: bool, symbol: str, value: str) -> None:
     """Checks the default symbols and the stored state."""
@@ -90,3 +91,12 @@ def test_fills_a_box_that_names_no_state() -> None:
 
     assert filled.paragraphs(root) == ["\u2612"]
     assert _checked(root) == "1"
+
+
+def test_names_the_font_of_a_run_that_has_no_settings() -> None:
+    """Checks a box whose only run is plain text."""
+    root = _fill(_box(content=documents.paragraph_run("x")), ticked=True)
+
+    assert filled.paragraphs(root) == ["\u2612"]
+    (fonts,) = filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:rFonts")
+    assert fonts.get(W("w:eastAsia")) == "MS Gothic"

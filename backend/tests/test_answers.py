@@ -117,7 +117,9 @@ def test_refuses_an_unknown_field_without_repeating_its_id() -> None:
 @pytest.mark.parametrize("kind", ["text", "choice"])
 def test_limits_one_answer_to_ten_thousand_characters(kind: str) -> None:
     """Checks that a longer answer is too large, not invalid."""
-    field = _field("text") if kind == "text" else _field(kind, allows_other=True)
+    field = (
+        _field("text") if kind == "text" else _field(kind, allows_other=True)
+    )
 
     with pytest.raises(errors.RefusedError) as refusal:
         answers.read([field], {"a": "secret" + "x" * 9_995})

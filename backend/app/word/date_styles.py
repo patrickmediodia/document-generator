@@ -47,9 +47,7 @@ def _language(control: etree._Element, default: str | None) -> str | None:
         The control's own, else that of its text, else the document's.
     """
     lang = f"{markup.WORD}lang"
-    own = control.find(
-        f"{markup.WORD}sdtPr/{markup.WORD}date/{markup.WORD}lid"
-    )
+    own = control.find(f"{markup.WORD}sdtPr/{markup.WORD}date/{markup.WORD}lid")
     content = control.find(f"{markup.WORD}sdtContent")
     text = None if content is None else next(content.iter(lang), None)
     settings = control.find(f"{markup.WORD}sdtPr/{markup.WORD}rPr/{lang}")

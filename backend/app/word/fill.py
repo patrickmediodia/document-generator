@@ -4,6 +4,8 @@ Run as `python -m app.word.fill`. Standard input holds the order as one line of
 JSON, then the file. The filled package comes out, or a Refused as JSON.
 """
 
+import gc
+
 from app import errors
 from app.word import isolated
 from app.word import refusals
@@ -61,6 +63,9 @@ def sample_request() -> bytes:
 
 def main() -> None:
     """Fills the file on standard input in a limited process."""
+    # The process ends with its one document, and looking for unused cycles
+    # among hundreds of thousands of places costs seconds of its time limit.
+    gc.disable()
     isolated.run(
         make,
         lambda: make(sample_request()).startswith(b"PK"),

@@ -40,8 +40,8 @@ def _post(
 ) -> httpx2.Response:
     application = apps.create(application_directory)
     if checker is not None:
-        application.dependency_overrides[dependencies.get_checker] = (
-            lambda: checker
+        application.dependency_overrides[dependencies.get_checker] = lambda: (
+            checker
         )
     with testclient.TestClient(
         application, base_url="http://localhost", raise_server_exceptions=False

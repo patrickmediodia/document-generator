@@ -72,9 +72,7 @@ def test_finds_the_language_of_a_date(
     [("y" * 100, "y" * 100), ("y" * 101, None), ("", None)],
     ids=["at-the-limit", "over", "none"],
 )
-def test_limits_the_length_of_a_picture(
-    picture: str, kept: str | None
-) -> None:
+def test_limits_the_length_of_a_picture(picture: str, kept: str | None) -> None:
     """Checks that a longer picture gives the short format."""
     result = _examine(_date(picture))
 

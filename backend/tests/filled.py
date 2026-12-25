@@ -7,8 +7,8 @@ from lxml import etree
 
 from app.word import check
 from app.word import results
-from app.word.filling import prepare
 from app.word.filling import package
+from app.word.filling import prepare
 
 NAMESPACES = {
     "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",

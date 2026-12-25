@@ -243,8 +243,7 @@ def test_leaves_what_cannot_be_filled(body: str) -> None:
 def test_empties_every_cell_of_a_control_around_a_row() -> None:
     """Checks that no old value stays in a further cell."""
     cells = "".join(
-        f"<w:tc>{documents.paragraph(text)}</w:tc>"
-        for text in ("old", "older")
+        f"<w:tc>{documents.paragraph(text)}</w:tc>" for text in ("old", "older")
     )
     control = _control("<w:text/>", f"<w:tr>{cells}</w:tr>")
 

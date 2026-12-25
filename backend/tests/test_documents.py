@@ -3,8 +3,8 @@
 import uuid
 
 import documents
-import filled
 from fastapi import testclient
+import filled
 import httpx2
 import pytest
 
@@ -98,9 +98,7 @@ def test_refuses_answers_that_add_too_much(
     """Checks a repeated field."""
     content = documents.docx(documents.paragraph("{{a}}") * 501)
 
-    response = _fill(
-        client, _upload(client, content), {"name:a": "x" * 10_000}
-    )
+    response = _fill(client, _upload(client, content), {"name:a": "x" * 10_000})
 
     assert response.status_code == 413
 

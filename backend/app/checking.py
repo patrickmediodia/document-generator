@@ -10,7 +10,6 @@ import pydantic
 
 from app import api_models
 from app import errors
-from app.word import check
 from app.word import fill
 from app.word import isolated
 from app.word import results
