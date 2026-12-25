@@ -72,3 +72,15 @@ def around_content(node: etree._Element) -> tuple[Change, ...]:
     if node.tag == f"{markup.WORD}p":
         return ()
     return recorded(node)
+
+
+def is_deleted_row(node: etree._Element) -> bool:
+    """Checks for a table row that a tracked change removed.
+
+    Returns:
+        True if it is one.
+    """
+    return (
+        node.tag == f"{markup.WORD}tr"
+        and node.find(f"{markup.WORD}trPr/{markup.WORD}del") is not None
+    )

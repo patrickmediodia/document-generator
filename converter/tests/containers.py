@@ -193,9 +193,26 @@ class Converter:
         """
         return output("exec", self.name, *command)
 
-    def slow_down(self) -> None:
-        """Leaves the converter a twentieth of one processor."""
-        output("update", "--cpus=0.05", self.name)
+    def runs(self) -> bool:
+        """Looks whether the converter runs, and is not about to start again.
+
+        Returns:
+            Whether it does.
+        """
+        status = output("inspect", "--format={{.State.Status}}", self.name)
+        return status == "running"
+
+    def holds(self, path: str) -> bool:
+        """Looks for a file beside the service.
+
+        Returns:
+            Whether it is there.
+        """
+        return run("exec", self.name, "test", "-e", path).returncode == 0
+
+    def set_processors(self, number: float) -> None:
+        """Changes how much the converter may compute, also after a restart."""
+        output("update", f"--cpus={number}", self.name)
 
     def stop(self) -> float:
         """Asks the converter to stop.

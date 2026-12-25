@@ -4,6 +4,7 @@ from lxml import etree
 
 from app.word import checkbox_symbols
 from app.word import markup
+from app.word import prompts
 from app.word import run_text
 from app.word.filling import content
 from app.word.filling import emptying
@@ -80,6 +81,7 @@ def _retype(text: etree._Element, symbol: checkbox_symbols.Symbol) -> None:
     if properties is None:
         properties = etree.SubElement(run, f"{markup.WORD}rPr")
         run.insert(0, properties)
+    content.reveal(properties)
     _name_font(properties, symbol.font)
     run_text.retype(text, chr(symbol.code))
 
@@ -91,7 +93,7 @@ def _show(
     symbol: checkbox_symbols.Symbol,
 ) -> None:
     """Makes a control's content the symbol, unless it already is."""
-    prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
+    prompted = prompts.is_shown(properties)
     if not prompted and _shows(held, symbol):
         return
     text = content.only_text(held)

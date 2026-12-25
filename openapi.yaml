@@ -356,6 +356,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ChoiceOption'
+        start:
+          title: Start
+          type: string
+          default: ''
+          description: What the template's list control shows, or empty.
       required:
       - id
       - label
@@ -383,13 +388,13 @@ components:
         checked:
           title: Checked
           type: boolean
+          default: false
           description: Whether the template has every box of this name ticked.
       required:
       - id
       - label
       - occurrences
       - type
-      - checked
     ChoiceOption:
       title: ChoiceOption
       type: object
@@ -425,6 +430,11 @@ components:
           anyOf:
           - type: string
           - type: 'null'
+        start:
+          title: Start
+          type: string
+          default: ''
+          description: The template's date as YYYY-MM-DD, or empty.
       required:
       - id
       - label
@@ -501,6 +511,7 @@ components:
       - locked_content
       - differing_checkboxes
       - marker_in_equation
+      - starts_empty
     Template:
       title: Template
       type: object
@@ -607,6 +618,11 @@ components:
           title: Type
           type: string
           const: text
+        start:
+          title: Start
+          type: string
+          default: ''
+          description: The text that the template's control holds, or empty.
       required:
       - id
       - label

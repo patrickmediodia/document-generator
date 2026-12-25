@@ -18,6 +18,7 @@ TEXT_FIELD = {
     "type": "text",
     "label": "Client name",
     "occurrences": 1,
+    "start": "",
 }
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 DOTX = "application/vnd.openxmlformats-officedocument.wordprocessingml.template"
