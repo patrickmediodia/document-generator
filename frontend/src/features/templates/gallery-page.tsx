@@ -69,6 +69,7 @@ export function GalleryPage({
   const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
   const {list, templates, reload, add, remove} = useTemplateList({
     visit,
+    headingRef,
     onLoaded: () => focusReturnedCard(returnedFrom, headingRef),
     onRemoved,
   });
@@ -106,10 +107,6 @@ export function GalleryPage({
   const invitesDrop = useFileDrop(takesDrops, upload.start);
   const matches = searchTemplates(templates, search);
 
-  function chooseFile() {
-    fileInputRef.current?.click();
-  }
-
   return (
     <main className={styles.page}>
       <GalleryToolbar headingRef={headingRef}>
@@ -118,7 +115,7 @@ export function GalleryPage({
           inputRef={fileInputRef}
           disabled={list.status !== 'ready'}
           busy={upload.fileName !== undefined}
-          onOpen={chooseFile}
+          onOpen={refs.chooseFile}
           onChoose={upload.start}
         />
         {templates.length > 0 && (
@@ -130,7 +127,7 @@ export function GalleryPage({
         refs={refs}
         result={result}
         onClear={clear}
-        onChooseFile={chooseFile}
+        onChooseFile={refs.chooseFile}
         onUpload={upload.retry}
         onShowTemplate={showStored}
       />

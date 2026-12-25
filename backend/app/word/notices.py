@@ -67,8 +67,9 @@ def conflict(label: str) -> str:
     """
     return (
         f"The name {_quote(label)} is used for different kinds of field or "
-        "different lists. Give each its own name, then upload the document "
-        "again."
+        "different lists. Give each its own name: in Word, select the field, "
+        "choose Developer, then Properties, and change its Tag, or its Title "
+        "if it has no Tag. Then upload the document again."
     )
 
 

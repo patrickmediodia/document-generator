@@ -126,11 +126,15 @@ test('asks for a four-digit year once the date field is left', async () => {
   fireEvent.blur(start);
   expect(screen.getByRole('alert').textContent).toContain(error);
 
-  write(start, '1900-01-01');
+  write(start, '1898-05-14');
   fireEvent.blur(start);
   expect(screen.queryByText(error)).toBeNull();
 
-  write(start, '1899-12-31');
+  write(start, '1000-01-01');
+  fireEvent.blur(start);
+  expect(screen.queryByText(error)).toBeNull();
+
+  write(start, '0999-12-31');
   fireEvent.blur(start);
   expect(screen.getByRole('alert').textContent).toContain(error);
 

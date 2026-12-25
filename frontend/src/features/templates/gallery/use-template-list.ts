@@ -1,9 +1,11 @@
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
+import type {RefObject} from 'react';
 
 import type {ApiResult} from '@/lib/request-api';
 
 import type {TemplateSummary} from '../template-answers';
 import {listTemplates} from '../templates-api';
+import {useRefreshOnReturn} from './use-refresh-on-return';
 
 export type TemplateList =
   | {status: 'loading'}
@@ -18,6 +20,8 @@ function toList(result: ApiResult<TemplateSummary[]>): TemplateList {
   const reason = result.kind === 'refused' ? result.message : undefined;
   return {status: 'failed', reason};
 }
+
+const none: TemplateSummary[] = [];
 
 /** The list, newest first, with this template in it once. */
 function withTemplate(
@@ -44,9 +48,11 @@ interface TemplateListControl {
 }
 
 interface TemplateListOptions {
+  /** Takes focus if a card that had it has gone when the tab is shown. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
   /** A new number asks for the list again, and shows the old one meanwhile. */
   visit: number;
-  /** The list arrived, or why it did not. */
+  /** A visit's first list arrived, or a retry's, or why it did not. */
   onLoaded: () => void;
   /** A template is no longer in the library. */
   onRemoved: (templateId: string) => void;
@@ -55,12 +61,15 @@ interface TemplateListOptions {
 /** Loads the templates, and keeps the list in step with what the page does. */
 export function useTemplateList({
   visit,
+  headingRef,
   onLoaded,
   onRemoved,
 }: TemplateListOptions): TemplateListControl {
   const [list, setList] = useState<TemplateList>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
   const isAskingRef = useRef(false);
+  /** The visit whose list has arrived. A later list moves nothing. */
+  const answeredRef = useRef<number>(null);
 
   const loaded = useEffectEvent(onLoaded);
 
@@ -72,8 +81,17 @@ export function useTemplateList({
       const result = await listTemplates(controller.signal);
       if (result.kind !== 'cancelled') {
         isAskingRef.current = false;
-        setList(toList(result));
-        loaded();
+        const next = toList(result);
+        // Cards on screen are worth more than the news that asking failed.
+        setList((current) =>
+          current.status === 'ready' && next.status === 'failed'
+            ? current
+            : next,
+        );
+        if (answeredRef.current !== visit) {
+          answeredRef.current = visit;
+          loaded();
+        }
       }
     }
 
@@ -95,11 +113,15 @@ export function useTemplateList({
     setAttempt((count) => count + 1);
   }
 
+  const shown = list.status === 'ready' ? list.templates : none;
+  useRefreshOnReturn(refresh, shown, headingRef);
+
   return {
     list,
-    templates: list.status === 'ready' ? list.templates : [],
+    templates: shown,
     reload() {
       setList({status: 'loading'});
+      answeredRef.current = null;
       refresh();
     },
     add(added: TemplateSummary) {

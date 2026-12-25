@@ -4,7 +4,7 @@ import type {FormField} from './form-template';
 
 const longestAnswer = 10_000;
 // An earlier date is a year typed with too few digits: "26" is taken as 0026.
-const earliestDate = '1900-01-01';
+const earliestDate = '1000-01-01';
 
 /** What is wrong with a field's answer, if anything is. */
 export function problemOf(
