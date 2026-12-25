@@ -560,6 +560,15 @@ def test_leaves_out_what_a_locked_gallery_control_holds() -> None:
     assert _codes(body) == ([], [Notice.LOCKED_CONTENT] * 2)
 
 
+def test_offers_no_field_for_an_unlocked_gallery_control() -> None:
+    """Checks that a control that only wraps content is not a field."""
+    body = documents.control(
+        "<w:docPartObj/>", documents.paragraph("Contents"), tag="contents"
+    ) + documents.paragraph("{{a}}")
+
+    assert _codes(body) == (["name:a"], [])
+
+
 def test_a_part_linked_more_than_once_counts_once() -> None:
     """Checks repeated relationships to one part."""
     data = documents.docx(
