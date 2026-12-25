@@ -6,6 +6,7 @@ import errno
 import itertools
 import os
 import pathlib
+from unittest import mock
 import uuid
 
 import pytest
@@ -48,17 +49,11 @@ def _allow(directory: pathlib.Path) -> None:
     stores.query(directory, "DROP TRIGGER refuse")
 
 
-def _fails(*args: object, **kwargs: object) -> None:
-    raise OSError(errno.EIO, "disk trouble")
+_FAILS = mock.Mock(side_effect=OSError(errno.EIO, "disk trouble"))
+_CANNOT_FLUSH = mock.Mock(side_effect=errors.StorageError("disk trouble"))
 
 
-def _cannot_flush(folder: file_folder.FileFolder, sha256: str) -> None:
-    raise errors.StorageError("disk trouble")
-
-
-def _report_failure_after(
-    monkeypatch: pytest.MonkeyPatch, number: int
-) -> None:
+def _report_failure_after(monkeypatch: pytest.MonkeyPatch, number: int) -> None:
     """Makes one change report a failure although it was saved."""
     real = sqlite.Database.change
     count = itertools.count(1)
@@ -143,7 +138,7 @@ def test_a_file_used_by_an_unknown_table_stays(
     assert path.read_bytes() == _CONTENT
 
 
-_ADDING = {
+_ADDING: dict[str, str | tuple[object, str]] = {
     "saving the file's row": "INSERT ON files",
     "writing the file": (os, "fsync"),
     "renaming the file": (pathlib.Path, "replace"),
@@ -173,8 +168,8 @@ def test_a_failed_upload_leaves_nothing(
             def fail_once(*args: object) -> object:
                 if not next(calls):
                     if name == "flush_folder":
-                        raise errors.StorageError("disk trouble")
-                    _fails()
+                        _CANNOT_FLUSH()
+                    _FAILS()
                 return real(*args)
 
             patch.setattr(owner, name, fail_once)
@@ -196,24 +191,20 @@ def test_a_retry_flushes_the_folder_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Checks a good file whose folder was never flushed."""
-    flushed: list[str] = []
-
     with monkeypatch.context() as patch:
         # The clean-up fails too, so the good file stays.
-        patch.setattr(file_folder.FileFolder, "flush_folder", _cannot_flush)
+        patch.setattr(file_folder.FileFolder, "flush_folder", _CANNOT_FLUSH)
         with pytest.raises(errors.StorageError):
             _add(store)
 
-    def record(folder: file_folder.FileFolder, sha256: str) -> None:
-        flushed.append(sha256)
-
-    monkeypatch.setattr(file_folder.FileFolder, "flush_folder", record)
+    flush = mock.Mock()
+    monkeypatch.setattr(file_folder.FileFolder, "flush_folder", flush)
     template = stores.template(_CONTENT)
     stores.file_path(data_directory, template.sha256).write_bytes(_CONTENT)
 
     store.add(template, _CONTENT)
 
-    assert flushed == [template.sha256]
+    flush.assert_called_once_with(template.sha256)
 
 
 def test_a_failed_save_that_worked_keeps_the_file(
@@ -289,7 +280,7 @@ def test_deleted_although_the_file_stays(
         else:
             owner, name = fault
             patch.setattr(
-                owner, name, _cannot_flush if name == "flush_folder" else _fails
+                owner, name, _CANNOT_FLUSH if name == "flush_folder" else _FAILS
             )
 
         assert store.delete(template.id)

@@ -71,7 +71,8 @@ def main() -> None:
     end = time.monotonic() + float(seconds)
     with futures.ThreadPoolExecutor(_THREADS) as pool:
         running = [pool.submit(_use, store, end) for _ in range(_THREADS)]
-        print(sum(each.result() for each in running))
+        added = sum(each.result() for each in running)
+    sys.stdout.write(f"{added}\n")
 
 
 if __name__ == "__main__":

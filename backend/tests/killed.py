@@ -3,7 +3,6 @@
 Run as `killed.py DIRECTORY ACTION STEP`. The kill is that of `kill -9`.
 """
 
-from collections.abc import Callable
 import os
 import pathlib
 import signal
@@ -99,7 +98,7 @@ def _die(kill: Kill, args: tuple[object, ...]) -> None:
 
 def _arm(patch: pytest.MonkeyPatch, kill: Kill) -> None:
     connections = stores.record_connections(patch)
-    real: Callable[..., object] = getattr(kill.owner, kill.name)
+    real = getattr(kill.owner, kill.name)
     calls: list[None] = []
 
     def killing(*args: object, **kwargs: object) -> object:

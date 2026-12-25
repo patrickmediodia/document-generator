@@ -1,7 +1,6 @@
 """Keeps the files of the library in a folder, each named by its SHA-256."""
 
 from collections.abc import Iterator
-
 import contextlib
 import hashlib
 import os
@@ -120,7 +119,7 @@ class FileFolder:
         with _storage_errors():
             part.unlink(missing_ok=True)
             try:
-                with open(os.open(part, _CREATE, 0o600), "wb") as file:
+                with os.fdopen(os.open(part, _CREATE, 0o600), "wb") as file:
                     file.write(content)
                     file.flush()
                     os.fsync(file.fileno())

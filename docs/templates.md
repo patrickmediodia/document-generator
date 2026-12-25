@@ -9,44 +9,67 @@ pages from other origins read its responses. Keep the server bound to
 
 ## Data directory
 
-Templates, including the uploaded files, are stored in `templates.sqlite3` in
-`backend/data`, which Git ignores. Set `DOCGEN_DATA_DIR` to use another
-directory. A relative path starts from the directory the server is started in.
-The server creates the directory. It does not start if it cannot write to it, if
-a newer version of the app wrote the data, or if another copy of the app is
-upgrading or writing to the library for more than a few seconds.
+The library is kept in `backend/data`, which Git ignores. Set
+`DOCGEN_DATA_DIR` to use another directory. A relative path starts from the
+directory the server is started in. The server creates the directory.
 
-To remove every template, stop the server and delete the data directory. A
-single template can be deleted through the API, which also overwrites it in the
-database file. The uploaded file name appears in the server's local access log.
+```text
+data/
+  templates.sqlite3     names, dates, fields and which files there are
+  files/b8/b832002d…    each uploaded file, named by its fingerprint
+```
+
+Only the user who runs the app can read the database and the files. The `files`
+folder may be a link, for example to a larger disk. Use a disk of the computer
+itself, not a network drive: there, locks and flushing cannot be relied on, and
+two computers could run the app on one folder.
+
+A crash or power cut cannot leave a template without its file, as long as the
+disk keeps what it confirms and nobody changes the folder by hand. A start
+removes what an interrupted upload or deletion left behind.
+
+If a file is damaged or missing all the same, filling its template fails, while
+the list and the other templates work. The server's log names the file. Upload
+the same file again to repair it: the template keeps its name and date.
+
+To copy the library, stop the server and copy the whole directory. A copy made
+while the app runs can mix old and new.
+
+## Deleting
+
+A single template can be deleted through the API. The app removes its file and
+overwrites its details in the database. **It does not overwrite the file.** The
+system only marks its space as free, so someone with the disk and special tools
+may recover it until the space is used again. Overwriting first would not
+reliably help on modern disks. To protect deleted and stored documents, encrypt
+the computer's disk, for example with LUKS on Linux. Copies that you made of the
+library keep deleted templates.
+
+To remove every template, stop the server and delete the data directory, and the
+folder that `files` links to if it is a link. The uploaded file name appears in
+the server's local access log.
+
+## When the app does not start
+
+The message says what to do. A refused start changes nothing.
+
+| Reason | What to do |
+| --- | --- |
+| The directory cannot be used | Set `DOCGEN_DATA_DIR` to a directory the app can write to |
+| Another copy of the app holds the library | Stop it, or wait |
+| Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
+| A newer version of the app wrote the library | Start that version |
+| A test version of the app made the library | Choose an empty directory and upload the templates again |
+| SQLite cannot flush folders, as in some systems' own Python | Use the Python that uv installs, or the app's container |
 
 ## Updating and going back
 
-The library has a format number. An update that changes the format upgrades the
-library at its first start, in one step that either finishes or changes nothing.
-Format 2 adds the hash of every stored file. It reads each file once, changes
-none, and needs a few KB of free space. On a full disk an older library does not
-start, stays as it was, and the message asks for room.
-
-Before updating, stop every copy of the app, then copy all files in the data
-directory. Run only one copy while the library is upgraded. Every start also adds
-any hash that is missing and removes any left without its template, so restarting
-the app repairs a library that an older copy changed while it was running.
-
-An older version of the app does not start with a newer library. To go back from
-format 2, either restore your copy, which loses the templates added since, or
-remove the hashes. For that, stop the app and run this in `backend/`:
-
-```sh
-uv run --locked python -c "import pathlib, sqlite3, sys; db = sqlite3.connect(pathlib.Path(sys.argv[1], 'templates.sqlite3').resolve().as_uri() + '?mode=rw', uri=True, autocommit=True); db.executescript('BEGIN; DROP TABLE template_hashes; PRAGMA user_version = 1; COMMIT;')" "data"
-```
-
-With `DOCGEN_DATA_DIR` set, put that directory in place of `data`, at the end of
-the command and inside its quotes. In a POSIX shell, use single quotes around a
-directory with `$` or a backtick in its name. The command
-removes the hashes and nothing else, and does not touch the stored files. A later
-update adds the hashes again. A restored copy from before an update is upgraded
-at the next start.
+The library has a format number, now 3. Formats 1 and 2, of test versions of the
+app, are not upgraded: the files were inside the database, and no library with
+real templates is in either. Before updating from one, stop the app and keep a
+copy of its directory. Then start with an empty directory and upload the
+templates again. To go back, start the older version with the old directory. It
+does not open a library in format 3.
 
 ## Fingerprints
 

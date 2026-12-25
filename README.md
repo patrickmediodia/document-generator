@@ -73,6 +73,9 @@ library of templates. It keeps uploaded templates until someone deletes them. It
 
 Templates are stored in `backend/data`, or in the directory named by
 `DOCGEN_DATA_DIR`. To remove them all, stop the app and delete that directory.
+Deleting a template does not overwrite its file, so encrypt the computer's disk
+if the documents are private. See
+[templates](docs/templates.md#deleting).
 
 There is no login: anyone who can reach the app can see, use and delete every
 template. Do not expose it to a network or the internet.

@@ -5,6 +5,7 @@ import errno
 import hashlib
 import os
 import pathlib
+from unittest import mock
 
 import pytest
 
@@ -67,7 +68,7 @@ def test_closes_a_files_folder_that_was_opened_up(
 
 
 def test_the_files_folder_may_be_a_link(
-    data_directory: pathlib.Path, tmp_path: pathlib.Path, path: pathlib.Path
+    data_directory: pathlib.Path, tmp_path: pathlib.Path
 ) -> None:
     """Checks a library whose files are on a larger disk."""
     larger = tmp_path / "larger"
@@ -143,9 +144,7 @@ def test_a_file_of_another_size_is_damaged(
     """Checks that a file of another size is not even read."""
     folder.write(_SHA256, _CONTENT)
 
-    def never(*args: object, **kwargs: object) -> None:
-        raise AssertionError("read")
-
+    never = mock.Mock(side_effect=AssertionError("read"))
     monkeypatch.setattr(hashlib, "sha256", never)
 
     assert folder.read(_SHA256, len(_CONTENT) - 1) is None
@@ -160,7 +159,7 @@ def test_flushes_the_file_then_renames_then_flushes_the_folder(
     rename = pathlib.Path.replace
 
     def recorded_flush(descriptor: int) -> None:
-        done.append(os.readlink(f"/proc/self/fd/{descriptor}"))
+        done.append(str(pathlib.Path(f"/proc/self/fd/{descriptor}").readlink()))
         flush(descriptor)
 
     def recorded_rename(
@@ -188,10 +187,7 @@ def test_a_full_disk_leaves_no_part(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Checks a write that fails."""
-
-    def full(descriptor: int) -> None:
-        raise OSError(errno.ENOSPC, "No space left on device")
-
+    full = mock.Mock(side_effect=OSError(errno.ENOSPC, "No space left"))
     monkeypatch.setattr(os, "fsync", full)
 
     with pytest.raises(errors.StorageError):

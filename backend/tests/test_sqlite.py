@@ -4,6 +4,7 @@ from collections.abc import Callable
 import contextlib
 import pathlib
 import sqlite3
+from unittest import mock
 
 from fastapi import testclient
 import pytest
@@ -72,25 +73,16 @@ def test_uses_the_settings_that_keep_data_safe(
             assert answer == (value,), pragma
 
 
-class _WithoutFolderFlushing(sqlite3.Connection):
-    """Answers like a SQLite that was built with DISABLE_DIRSYNC."""
-
-    def execute(self, sql: str, parameters: object = ()) -> sqlite3.Cursor:
-        if sql == "PRAGMA compile_options":
-            sql = "SELECT 'DISABLE_DIRSYNC'"
-        return super().execute(sql)
-
-
 def test_refuses_a_sqlite_that_does_not_flush_folders(
     data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Checks that the refusal creates nothing."""
-    real = sqlite3.connect
-
-    def connect(database: str) -> sqlite3.Connection:
-        return real(database, factory=_WithoutFolderFlushing)
-
-    monkeypatch.setattr(sqlite3, "connect", connect)
+    # Answers like a SQLite that was built with DISABLE_DIRSYNC.
+    connection = mock.MagicMock()
+    answer = connection.execute.return_value
+    answer.fetchall.return_value = [("DISABLE_DIRSYNC",)]
+    answer.fetchone.return_value = (3,)
+    monkeypatch.setattr(sqlite3, "connect", mock.Mock(return_value=connection))
 
     with pytest.raises(errors.StartError) as failure:
         stores.store(data_directory).prepare()
