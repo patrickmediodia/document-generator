@@ -16,6 +16,7 @@ defaults:
 jobs:
   static:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,6 +43,7 @@ jobs:
 
   unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - *checkout
       - *setup-node
@@ -55,6 +57,7 @@ jobs:
       BROWSER_SEED: ${{ vars.BROWSER_SEED || '42' }}
     # The reference screenshots match how this image renders.
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - *checkout
       - *setup-node
@@ -97,6 +100,21 @@ jobs:
           overwrite: true
           retention-days: 7
           if-no-files-found: ignore
+
+  dependencies:
+    # Compares the packages of a pull request with those of its base.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Development tools run in CI and on the maintainers' computers.
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
+          show-patched-versions: true
 
   proofs:
     runs-on: ubuntu-latest

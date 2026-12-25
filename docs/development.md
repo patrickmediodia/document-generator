@@ -50,6 +50,15 @@ The CI workflow runs the same four scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 
+Two more checks run only on GitHub, for every pull request:
+
+- **`dependencies`** fails when a pull request adds a package with a known
+  vulnerability rated high or critical, development tools included. Choose a
+  fixed version. If there is none, ask the maintainer before allowing it.
+- **CodeQL** scans the code for security mistakes, and the whole repository once
+  a week. It is a repository setting, so no workflow file names it. Fix a
+  finding, or dismiss a false alarm on GitHub with a written reason.
+
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 `frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
 Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`
