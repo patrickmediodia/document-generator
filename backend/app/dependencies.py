@@ -14,6 +14,7 @@ import fastapi
 
 from app import checking
 from app import config
+from app import document_maker
 from app import storage
 from app import template_library
 from app import upload_queue
@@ -136,4 +137,20 @@ async def get_library(
 
 LibraryDep = Annotated[
     template_library.TemplateLibrary, fastapi.Depends(get_library)
+]
+
+
+async def get_document_maker(
+    library: LibraryDep, checker: CheckerDep, queue: UploadQueueDep
+) -> document_maker.DocumentMaker:
+    """Puts together what makes documents for one request.
+
+    Returns:
+        The maker.
+    """
+    return document_maker.DocumentMaker(library, checker, queue)
+
+
+DocumentMakerDep = Annotated[
+    document_maker.DocumentMaker, fastapi.Depends(get_document_maker)
 ]

@@ -7,6 +7,7 @@ import fastapi
 from app import config
 from app import exception_handlers
 from app import response_headers
+from app.routers import documents
 from app.routers import health
 from app.routers import templates
 
@@ -50,6 +51,7 @@ def create_app(
     exception_handlers.register(application)
     application.include_router(health.router)
     application.include_router(templates.router)
+    application.include_router(documents.router)
     if frontend_directory is not None:
         # The page has one address, so any other unknown path stays a 404.
         application.frontend(

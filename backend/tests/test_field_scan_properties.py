@@ -46,9 +46,26 @@ def _scan(root: etree._Element) -> fields.Scan | tuple[str, str]:
         return error.code, error.message
 
 
-def _places(root: etree._Element) -> list[tuple[str, tuple[int, int]]]:
+def _places(root: etree._Element) -> list[tuple[str, int, str]]:
+    """Says where each marker starts in the text, and what it covers.
+
+    Returns:
+        The key, start and covered text of each marker.
+    """
+    starts: dict[etree._Element, int] = {}
+    total = 0
+    for element in root.iter(f"{_W}t"):
+        starts[element] = total
+        total += len(element.text or "")
     return [
-        (found.key, found.span)
+        (
+            found.key,
+            starts[found.slices[0].element] + found.slices[0].start,
+            "".join(
+                (piece.element.text or "")[piece.start : piece.end]
+                for piece in found.slices
+            ),
+        )
         for found in place_finder.find([root])
         if isinstance(found, places.Place)
     ]
@@ -97,13 +114,10 @@ def test_splitting_text_into_runs_changes_nothing(
 @hypothesis.given(st.lists(_TEXTS, max_size=6))
 def test_each_marker_position_holds_its_marker(runs: list[str]) -> None:
     """Checks that filling would replace exactly the marker."""
-    for found in place_finder.find([_paragraph(runs)]):
-        if isinstance(found, places.Place):
-            text = "".join(element.text or "" for element in found.texts)
-            marker = text[slice(*found.span)]
-            assert marker.startswith("{{") and marker.endswith("}}")
-            name = " ".join(marker[2:-2].replace("_", " ").split())
-            assert found.key == f"name:{name.casefold()}"
+    for key, _, marker in _places(_paragraph(runs)):
+        assert marker.startswith("{{") and marker.endswith("}}")
+        name = " ".join(marker[2:-2].replace("_", " ").split())
+        assert key == f"name:{name.casefold()}"
 
 
 _TAGS = [
