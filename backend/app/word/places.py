@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 import dataclasses
 import enum
+from typing import NamedTuple
 
 from lxml import etree
 
@@ -18,7 +19,15 @@ class Kind(enum.StrEnum):
     CHECKBOX = "checkbox"
 
 
-@dataclasses.dataclass(frozen=True)
+class Slice(NamedTuple):
+    """The part of one element's text that a marker covers."""
+
+    element: etree._Element
+    start: int
+    end: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class Place:
     """One place in the document that a field's value fills."""
 
@@ -28,14 +37,15 @@ class Place:
     element: etree._Element
     # A place filled from a control whose title is the label.
     titled: bool = False
-    # The characters of a marker within the text of `texts`.
-    texts: Sequence[etree._Element] = ()
-    span: tuple[int, int] = (0, 0)
+    # What a marker covers, in order. A control has none.
+    slices: Sequence[Slice] = ()
     # Where the place starts, counting every element of the parts.
     position: int = 0
     date_format: str | None = None
     options: tuple[tuple[str, str], ...] = ()
     allows_other: bool = False
+    # A copy in the second saved form of a text box, which is not listed.
+    second_form: bool = False
 
 
 @dataclasses.dataclass(frozen=True)

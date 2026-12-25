@@ -1,5 +1,6 @@
 """Lists a document's fields, one for each name."""
 
+import collections
 from collections.abc import Sequence
 import dataclasses
 
@@ -21,6 +22,8 @@ class Scan:
 
     fields: list[api_models.TemplateField]
     notices: list[api_models.Notice]
+    # How many places each field fills, counting both forms of a text box.
+    places: dict[str, int]
 
 
 class _Field:
@@ -97,8 +100,11 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
     found_fields: dict[str, _Field] = {}
     left_out: dict[places.Skipped, None] = {}
     skipped_codes: set[api_models.NoticeCode] = set()
+    copies: collections.Counter[str] = collections.Counter()
     for found in place_finder.find(parts):
-        if isinstance(found, places.Skipped):
+        if isinstance(found, places.Place) and found.second_form:
+            copies[found.key] += 1
+        elif isinstance(found, places.Skipped):
             skipped_codes.add(found.code)
             if len(left_out) < MAX_NOTICES:
                 left_out[found] = None
@@ -121,4 +127,8 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
     return Scan(
         [field.build() for field in ordered],
         [notices.notice(skipped) for skipped in left_out],
+        {
+            key: field.count + copies[key]
+            for key, field in found_fields.items()
+        },
     )
