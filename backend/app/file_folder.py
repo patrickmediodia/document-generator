@@ -127,6 +127,21 @@ class FileFolder:
                 continue
         return False
 
+    def free_bytes(self) -> int:
+        """Reads how much room the library has on its disks.
+
+        The `files` folder may be a link to another disk than the database's.
+
+        Returns:
+            What the app can still write on the fuller of the two.
+
+        Raises:
+            StorageError: The system does not say.
+        """
+        folders = (self.directory, self._root)
+        with _storage_errors():
+            return min(shutil.disk_usage(folder).free for folder in folders)
+
     def create(self) -> None:
         """Creates the data directory and whichever folders are missing.
 

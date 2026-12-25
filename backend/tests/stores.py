@@ -80,14 +80,18 @@ def query(
         return database.execute(sql, values).fetchall()
 
 
-def store(directory: pathlib.Path) -> template_store.TemplateStore:
+def store(
+    directory: pathlib.Path, limit_bytes: int = 1024**3
+) -> template_store.TemplateStore:
     """Opens the store of a data directory, as the application does.
 
     Returns:
         The store, which has not started.
     """
     return template_store.TemplateStore(
-        sqlite.Database(directory), file_folder.FileFolder(directory)
+        sqlite.Database(directory),
+        file_folder.FileFolder(directory),
+        limit_bytes,
     )
 
 

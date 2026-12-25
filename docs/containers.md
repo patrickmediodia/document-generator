@@ -16,7 +16,15 @@ docker compose up --build --detach --wait
 The first build downloads LibreOffice and fonts. On a smaller computer,
 [start fewer converters](pdf.md#on-a-smaller-computer).
 
-To use another port, set `DOCGEN_PORT`.
+To use another port, set `DOCGEN_PORT`. The library holds up to 50 GB. To change
+that, set `DOCGEN_LIBRARY_LIMIT_GB` to a whole number, then run the install
+command again. See [room for templates](templates.md#room-for-templates).
+
+The volume has no size limit of its own: it fills the disk that holds the data
+of Docker or Podman, usually the system disk. To use another disk, move that
+data with Docker's
+[`data-root`](https://docs.docker.com/engine/daemon/#daemon-data-directory) or
+Podman's `graphroot`.
 
 On Podman, start its socket with `systemctl --user enable --now podman.socket`,
 then use `podman compose`. Without root, the app comes back after a reboot only
@@ -165,7 +173,11 @@ backup folder, belongs to the app's user: open or delete it with `sudo`, or with
 `podman unshare` on Podman without root. Delete it when you no longer need it.
 
 A damaged copy, or one of a newer version, is refused and the library stays as it
-was. A restore works also over a damaged library or one of a newer version, and
+was. `DOCGEN_LIBRARY_LIMIT_GB` does not limit a restore. A restored library that is
+over it starts, lists, fills and deletes as usual, and refuses new files until
+enough is deleted or the limit is raised.
+
+A restore works also over a damaged library or one of a newer version, and
 on a new computer. If it fails or is interrupted, the library is the old one or
 the restored one, never a mix: run it again. It needs room for both databases,
 and for the files that the library lacks, until it ends.
@@ -193,9 +205,9 @@ and for the files that the library lacks, until it ends.
 
 ## A full disk
 
-The app starts on a full disk, lists and fills templates, and logs "The disk is
-full". Uploading and deleting may fail until you make room. Read the log with
-`docker compose logs app`.
+The app refuses uploads while less than 1 GB is free. It starts on a full disk,
+lists and fills templates, and logs "The disk is full". Deleting may fail there
+until you make room. Read the log with `docker compose logs app`.
 
 `save` needs free room on the library's disk for a second copy of the database,
 which holds the names and fields of the templates but not their files.

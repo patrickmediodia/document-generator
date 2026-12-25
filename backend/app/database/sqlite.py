@@ -180,6 +180,16 @@ class Change:
         ).fetchone()
         return row is not None
 
+    def total_size(self) -> int:
+        """Adds up the files that may be on the disk, used or not.
+
+        Returns:
+            Their bytes.
+        """
+        query = "SELECT coalesce(sum(size), 0) FROM files"
+        total: int = self._connection.execute(query).fetchone()[0]
+        return total
+
     def template_with_file(self) -> api_models.Template | None:
         """Reads the template that has this file.
 

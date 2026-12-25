@@ -54,12 +54,20 @@ def _describe(error: Exception) -> str:
     """Says what went wrong, without anything that a row holds.
 
     Returns:
-        SQLite's own text, which names no stored value, or else only the kind of
-        error, as any other text may quote one.
+        SQLite's own text, which names no stored value. Any other text may quote
+        one, so then only the kind of error, and where to look.
     """
-    if getattr(error, "sqlite_errorcode", None) is None:
-        return type(error).__name__
-    return str(error).partition("\n")[0]
+    if getattr(error, "sqlite_errorcode", None) is not None:
+        return str(error).partition("\n")[0]
+    kind = type(error).__name__
+    # Python raises these for a value that it cannot read back.
+    if isinstance(error, (ValueError, sqlite3.OperationalError)):
+        return (
+            f"a stored value cannot be read ({kind}). A row of the database is"
+            " damaged, or a newer version of the app wrote it. The backup"
+            " command's `check library` names the row"
+        )
+    return kind
 
 
 @contextlib.contextmanager

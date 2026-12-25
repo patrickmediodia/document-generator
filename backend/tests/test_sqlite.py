@@ -210,7 +210,8 @@ def test_a_name_that_is_not_utf_8_stays_out_of_the_log(
 
     assert client.get(f"/api/templates/{identifier}").status_code == 503
     assert _upload(client) == 503
-    assert "OperationalError" in caplog.text
+    assert "a stored value cannot be read (OperationalError)" in caplog.text
+    assert "`check library`" in caplog.text
     assert "private words" not in caplog.text
 
 

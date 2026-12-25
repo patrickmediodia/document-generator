@@ -40,7 +40,23 @@ SettingsDep = Annotated[
 ]
 
 
-def get_store(settings: SettingsDep) -> template_store.TemplateStore:
+def get_library_limit() -> int:
+    """Reads at startup how much the library may hold.
+
+    Returns:
+        The limit in bytes.
+    """
+    return config.read_library_limit()
+
+
+LibraryLimitDep = Annotated[
+    int, fastapi.Depends(get_library_limit, scope="lifespan")
+]
+
+
+def get_store(
+    settings: SettingsDep, limit_bytes: LibraryLimitDep
+) -> template_store.TemplateStore:
     """Opens the template store.
 
     Returns:
@@ -48,13 +64,17 @@ def get_store(settings: SettingsDep) -> template_store.TemplateStore:
     """
     directory = settings.data_directory
     store = template_store.TemplateStore(
-        sqlite.Database(directory), file_folder.FileFolder(directory)
+        sqlite.Database(directory),
+        file_folder.FileFolder(directory),
+        limit_bytes,
     )
     store.prepare()
     return store
 
 
-def use_store(settings: SettingsDep) -> Iterator[template_store.TemplateStore]:
+def use_store(
+    settings: SettingsDep, limit_bytes: LibraryLimitDep
+) -> Iterator[template_store.TemplateStore]:
     """Opens the template store at startup, for as long as the app runs.
 
     Yields:
@@ -62,7 +82,7 @@ def use_store(settings: SettingsDep) -> Iterator[template_store.TemplateStore]:
     """
     with library_use.shared(settings.data_directory):
         leftovers.remove(settings.data_directory)
-        yield get_store(settings)
+        yield get_store(settings, limit_bytes)
 
 
 StoreDep = Annotated[
