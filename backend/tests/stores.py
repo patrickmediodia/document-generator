@@ -78,7 +78,7 @@ def unmatched(directory: pathlib.Path) -> list[tuple[object, ...]]:
 
 def template(
     content: bytes,
-    name: str = "Large",
+    name: str = "Template",
     uploaded_at: datetime.datetime | None = None,
 ) -> api_models.Template:
     """Describes a file as a template without fields or notices.
@@ -102,7 +102,7 @@ def add_large_templates(directory: pathlib.Path) -> None:
     store.prepare()
     for number in range(5):
         content = bytes([number]) * 5 * 1024 * 1024
-        store.add(template(content), content)
+        store.add(template(content, "Large"), content)
 
 
 # Its own process, because the app's tests make theirs unreadable.

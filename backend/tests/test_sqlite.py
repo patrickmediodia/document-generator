@@ -15,36 +15,28 @@ from app import errors
 from app.database import sqlite
 from app.database import sqlite_format
 
-LETTER = stores.LETTER
 
-
-def _client(directory: pathlib.Path) -> testclient.TestClient:
-    return stores.client(directory)
-
-
-def _upload(client: testclient.TestClient, content: bytes = LETTER) -> int:
+def _upload(
+    client: testclient.TestClient, content: bytes = stores.LETTER
+) -> int:
     return stores.upload(client, content).status_code
-
-
-def _database(directory: pathlib.Path, sql: str) -> list[tuple[object, ...]]:
-    return stores.query(directory, sql)
 
 
 def test_keeps_the_exact_file_across_a_restart(
     data_directory: pathlib.Path,
 ) -> None:
     """Checks the stored bytes and the schema version."""
-    with _client(data_directory) as client:
+    with stores.client(data_directory) as client:
         assert _upload(client) == 201
         before: object = client.get("/api/templates").json()
 
-    with _client(data_directory) as client:
+    with stores.client(data_directory) as client:
         assert client.get("/api/templates").json() == before
 
-    assert _database(data_directory, "SELECT content FROM templates") == [
-        (LETTER,)
+    assert stores.query(data_directory, "SELECT content FROM templates") == [
+        (stores.LETTER,)
     ]
-    assert _database(data_directory, "PRAGMA user_version") == [(2,)]
+    assert stores.query(data_directory, "PRAGMA user_version") == [(2,)]
     assert data_directory.stat().st_mode & 0o777 == 0o700
 
 
@@ -57,7 +49,7 @@ def test_overwrites_a_deleted_template(data_directory: pathlib.Path) -> None:
         compression=zipfile.ZIP_STORED,
     )
     database = data_directory / "templates.sqlite3"
-    with _client(data_directory) as client:
+    with stores.client(data_directory) as client:
         assert _upload(client, content) == 201
         assert b"Marker4711" in database.read_bytes()
         payload: object = client.get("/api/templates").json()
@@ -77,19 +69,21 @@ def test_a_failed_insert_stores_nothing(
     client: testclient.TestClient, data_directory: pathlib.Path
 ) -> None:
     """Checks a write that fails inside its transaction."""
-    _database(
+    stores.query(
         data_directory,
         "CREATE TRIGGER refuse AFTER INSERT ON templates"
         " BEGIN SELECT RAISE(ABORT, 'disk trouble'); END",
     )
 
     assert _upload(client) == 503
-    assert _database(data_directory, "SELECT count(*) FROM templates") == [(0,)]
-    assert _database(
+    assert stores.query(data_directory, "SELECT count(*) FROM templates") == [
+        (0,)
+    ]
+    assert stores.query(
         data_directory, "SELECT count(*) FROM template_hashes"
     ) == [(0,)]
 
-    _database(data_directory, "DROP TRIGGER refuse")
+    stores.query(data_directory, "DROP TRIGGER refuse")
     assert _upload(client) == 201
 
 
@@ -116,8 +110,8 @@ def test_a_damaged_row_is_unavailable(
 ) -> None:
     """Checks stored data that cannot be read back."""
     assert _upload(client) == 201
-    _database(data_directory, "UPDATE templates SET fields = '[{}]'")
-    identifier = _database(data_directory, "SELECT id FROM templates")[0][0]
+    stores.query(data_directory, "UPDATE templates SET fields = '[{}]'")
+    identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
 
     assert client.get(f"/api/templates/{identifier}").status_code == 503
 
@@ -128,16 +122,16 @@ def test_refuses_to_start_with_data_from_a_newer_version(
     """Checks that newer data is left alone."""
     data_directory.mkdir()
     newer = sqlite_format.SCHEMA_VERSION + 1
-    _database(data_directory, f"PRAGMA user_version = {newer}")
+    stores.query(data_directory, f"PRAGMA user_version = {newer}")
 
     with (
         pytest.raises(errors.StorageError, match="newer version"),
-        _client(data_directory),
+        stores.client(data_directory),
     ):
         pass
 
-    assert _database(data_directory, "PRAGMA user_version") == [(newer,)]
-    assert not _database(data_directory, "SELECT name FROM sqlite_master")
+    assert stores.query(data_directory, "PRAGMA user_version") == [(newer,)]
+    assert not stores.query(data_directory, "SELECT name FROM sqlite_master")
 
 
 def _a_file(directory: pathlib.Path) -> None:
@@ -150,7 +144,7 @@ def _not_a_database(directory: pathlib.Path) -> None:
 
 
 def _read_only(directory: pathlib.Path) -> None:
-    with _client(directory):
+    with stores.client(directory):
         pass
     (directory / "templates.sqlite3").chmod(0o400)
     directory.chmod(0o500)
@@ -165,7 +159,7 @@ def test_refuses_to_start_with_an_unusable_directory(
     try:
         with (
             pytest.raises(errors.StorageError, match="DOCGEN_DATA_DIR"),
-            _client(data_directory),
+            stores.client(data_directory),
         ):
             pass
     finally:
@@ -179,8 +173,8 @@ def test_reports_a_template_without_a_hash_instead_of_hiding_it(
 ) -> None:
     """Checks tables that are out of step."""
     assert _upload(client) == 201
-    identifier = _database(data_directory, "SELECT id FROM templates")[0][0]
-    _database(data_directory, "DELETE FROM template_hashes")
+    identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
+    stores.query(data_directory, "DELETE FROM template_hashes")
 
     assert client.get(path.format(identifier)).status_code == 503
 
