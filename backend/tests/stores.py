@@ -54,7 +54,7 @@ def upload(
     )
 
 
-def connect(
+def open_database(
     directory: pathlib.Path, name: str = "templates.sqlite3"
 ) -> sqlite3.Connection:
     """Opens a database beside the application, saving each statement at once.
@@ -76,7 +76,7 @@ def query(
     Returns:
         The rows.
     """
-    with contextlib.closing(connect(directory, name)) as database:
+    with contextlib.closing(open_database(directory, name)) as database:
         return database.execute(sql, values).fetchall()
 
 

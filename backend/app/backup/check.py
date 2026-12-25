@@ -47,10 +47,10 @@ def copy(backup: folder.BackupFolder, name: str | None) -> Checked:
         BackupError: There is no such copy, or its database cannot be used.
     """
     name = name or next(reversed(backup.names()), "")
-    return database(backup.database(name), backup.files, name)
+    return of_database(backup.database(name), backup.files, name)
 
 
-def database(
+def of_database(
     path: pathlib.Path, files: file_folder.FileFolder, name: str
 ) -> Checked:
     """Says whether one database of a copy, and its files, can be restored.

@@ -286,7 +286,7 @@ def test_checks_the_very_database_that_it_puts_in_place(
     prepared = folders.data.parent / "prepared.sqlite3"
     shutil.copy(copy, prepared)
     with contextlib.closing(
-        stores.connect(prepared.parent, prepared.name)
+        stores.open_database(prepared.parent, prepared.name)
     ) as database:
         database.execute("PRAGMA journal_mode = WAL")
         database.execute(

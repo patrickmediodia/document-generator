@@ -95,7 +95,7 @@ def restore(
         source = backup.database(name)
         library.create()
         with file_folder.staged_copy(source, database) as new:
-            checked = check.database(new, backup.files, name)
+            checked = check.of_database(new, backup.files, name)
             if checked.damaged:
                 names = ", ".join(checked.damaged)
                 raise errors.BackupError(

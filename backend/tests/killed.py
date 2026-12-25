@@ -111,7 +111,7 @@ RESTORING = {
 
 def _tear(directory: pathlib.Path) -> None:
     """Is killed while SQLite saves a change to the templates themselves."""
-    connection = stores.connect(directory)
+    connection = stores.open_database(directory)
     stores.change_without_saving(connection)
     os.kill(os.getpid(), signal.SIGKILL)
 
