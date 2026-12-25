@@ -170,6 +170,18 @@ def test_lists_files_that_nothing_uses(database: _Database) -> None:
     assert database.unused_files() == [unused]
 
 
+def test_adds_up_the_sizes(database: _Database) -> None:
+    """Counts every file that may be on the disk, used or not."""
+    unused = stores.template(b"unused").sha256
+    with database.change(unused) as change:
+        assert change.total_size() == 0
+        change.announce(6)
+    _add(database, b"used")
+
+    with database.change(unused) as change:
+        assert change.total_size() == 10
+
+
 def test_looks_without_creating_anything(
     data_directory: pathlib.Path,
 ) -> None:

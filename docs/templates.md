@@ -50,6 +50,22 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 Copying the data directory by hand is safe only while the app is stopped. A copy
 made while it runs can mix old and new.
 
+## Room for templates
+
+The stored files may take 50 GB together. `DOCGEN_LIBRARY_LIMIT_GB` sets another
+whole number of gigabytes above 0, and any other value stops the start. It is a
+safety limit: the names and fields in the database do not count. An upload is
+refused with status 503 and nothing of it is stored in two cases:
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `library_full` | The file does not fit under the limit | Delete templates that nobody needs, or raise the limit |
+| `disk_full` | Less than 1 GB is free on the disk of the database or of `files` | Make room on that disk |
+
+Listing, filling and deleting go on. A file that the library has already needs
+no room under the limit, so it can be uploaded again, also to repair it. A
+repair writes the file, so it still needs the free disk.
+
 ## Deleting
 
 A single template can be deleted through the API. The app removes its file and
@@ -76,6 +92,7 @@ library that can be read is opened also on a full disk.
 
 | Reason | What to do |
 | --- | --- |
+| `DOCGEN_LIBRARY_LIMIT_GB` is not a whole number above 0 | Correct it, or leave it unset |
 | The library cannot be opened | Check that the app can read and write it and that its disk has room, or [restore](containers.md#restore) a saved copy |
 | The database belongs to something else | Choose an empty directory, or a new volume for the container |
 | Another copy of the app holds the library | Stop it, or wait |

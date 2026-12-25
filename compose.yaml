@@ -39,6 +39,8 @@ services:
       # One folder for each converter. The app makes a socket in each.
       DOCGEN_CONVERTER_FOLDERS: >-
         /run/converter-1:/run/converter-2:/run/converter-3:/run/converter-4
+      # The most that the library's files may take together, in gigabytes.
+      DOCGEN_LIBRARY_LIMIT_GB: ${DOCGEN_LIBRARY_LIMIT_GB:-50}
     volumes:
       - templates:/data
       - converter-1:/run/converter-1
