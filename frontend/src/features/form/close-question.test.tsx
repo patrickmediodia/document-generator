@@ -164,7 +164,8 @@ test('takes Escape as keep editing', async () => {
   fireEvent.keyDown(await question(), {key: 'Escape'});
 
   await waitFor(expectNoQuestion);
-  expect(textbox('Client').value).toBe('Ada');
+  // The page is hidden from queries until the dialog has let go.
+  await waitFor(() => expect(textbox('Client').value).toBe('Ada'));
 });
 
 test('forgets the answers on discard, and opens empty again', async () => {
