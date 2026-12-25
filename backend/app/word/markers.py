@@ -3,6 +3,7 @@
 import bisect
 from collections.abc import Iterator
 import dataclasses
+import functools
 import itertools
 import re
 
@@ -55,6 +56,18 @@ def _malformed(rest: list[str]) -> Iterator[places.Skipped]:
         )
 
 
+# A document can repeat one marker hundreds of thousands of times.
+@functools.lru_cache(maxsize=1024)
+def _named(text: str) -> tuple[str, str, str]:
+    """Reads a marker's name once for each way it is written.
+
+    Returns:
+        The name, its key and its label.
+    """
+    name = names.read(text)
+    return name, names.key(name), names.label(name)
+
+
 class ParagraphText:
     """Collects the text of one paragraph, then finds the markers in it."""
 
@@ -80,6 +93,29 @@ class ParagraphText:
         """Keeps the text on each side of a control apart."""
         self._runs.append(_Run(position, control, "\n", fixed=False))
 
+    def _slices(
+        self, span: tuple[int, int], starts: list[int], covered: range
+    ) -> tuple[places.Slice, ...]:
+        """Turns a span of the joined text into parts of elements.
+
+        Args:
+            span: Where the span starts and ends in the joined text.
+            starts: Where each run starts in the joined text.
+            covered: The runs that the span touches.
+
+        Returns:
+            The part of each run's element, counted within its own text.
+        """
+        start, end = span
+        return tuple(
+            places.Slice(
+                self._runs[index].element,
+                max(start - starts[index], 0),
+                min(end, starts[index + 1]) - starts[index],
+            )
+            for index in covered
+        )
+
     def markers(self) -> Iterator[places.Place | places.Skipped]:
         """Finds the markers.
 
@@ -92,12 +128,10 @@ class ParagraphText:
             return
         lengths = (len(run.text) for run in self._runs)
         starts = list(itertools.accumulate(lengths, initial=0))
-        texts = [run.element for run in self._runs]
         rest: list[str] = []
         end = 0
         for match in _MARKER.finditer(joined):
-            name = names.read(match[1])
-            key = names.key(name)
+            name, key, label = _named(match[1])
             if not key:
                 continue
             rest.append(joined[end : match.start()])
@@ -110,10 +144,9 @@ class ParagraphText:
             yield places.Place(
                 key=f"name:{key}",
                 kind=places.Kind.TEXT,
-                label=names.label(name),
-                element=texts[first],
-                texts=texts,
-                span=match.span(),
+                label=label,
+                element=self._runs[first].element,
+                slices=self._slices(match.span(), starts, range(first, last)),
                 position=self._runs[first].position,
             )
         rest.append(joined[end:])

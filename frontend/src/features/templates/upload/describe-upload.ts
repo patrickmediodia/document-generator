@@ -19,14 +19,12 @@ function failed(
   return {kind: 'uploadFailed', title, reason, recovery};
 }
 
-/** Turns how an upload ended into what to tell the person. */
-export function describeUpload(
+function stored(
   upload: Upload,
-  result: Exclude<ApiResult<UploadedTemplate>, {kind: 'cancelled'}>,
+  {summary, notices, wasStored}: UploadedTemplate,
+  afterNoAnswer: boolean,
 ): ResultMessage {
-  const {name} = upload.file;
-  if (result.kind === 'ok') {
-    const {summary, notices} = result.data;
+  if (!wasStored) {
     return {
       kind: 'uploaded',
       name: summary.name,
@@ -34,19 +32,39 @@ export function describeUpload(
       notices,
     };
   }
+  return afterNoAnswer
+    ? {kind: 'inLibrary', template: summary, notices}
+    : {kind: 'alreadyStored', template: summary, notices, upload};
+}
+
+/**
+ * Turns how an upload ended into what to tell the person.
+ *
+ * @param afterNoAnswer - An earlier attempt to send this file got no answer, so
+ *   the library may hold it from then.
+ */
+export function describeUpload(
+  upload: Upload,
+  result: Exclude<ApiResult<UploadedTemplate>, {kind: 'cancelled'}>,
+  afterNoAnswer: boolean,
+): ResultMessage {
+  const {name} = upload.file;
+  if (result.kind === 'ok') {
+    return stored(upload, result.data, afterNoAnswer);
+  }
   if (result.kind === 'refused') {
     return failed(
       `Couldn't upload ${name}.`,
       result.message,
       fileStatuses.has(result.status)
         ? {action: 'choose', label: 'Choose another file'}
-        : {action: 'retry', upload},
+        : // A refusal does not say what became of the unanswered attempt.
+          {action: 'retry', upload, unanswered: afterNoAnswer},
     );
   }
-  // Sending it again could store it twice.
   return failed(
     `Couldn't confirm the upload of ${name}.`,
-    'The template may have been saved. Refresh the list before you upload it again.',
-    {action: 'refresh'},
+    'The template may have been saved. You can try again: the same file is never stored twice.',
+    {action: 'retry', upload, unanswered: true},
   );
 }

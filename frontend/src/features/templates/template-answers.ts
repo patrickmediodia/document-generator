@@ -3,10 +3,16 @@ import type {components} from '@/api-types';
 
 export type TemplateSummary = components['schemas']['TemplateSummary'];
 
-export interface UploadedTemplate {
+/** What the page reads of one template. */
+export interface TemplateDetails {
   summary: TemplateSummary;
   /** What the API left as it was, in its own words. */
   notices: string[];
+}
+
+export interface UploadedTemplate extends TemplateDetails {
+  /** The file was in the library before this upload. */
+  wasStored: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -17,20 +23,25 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
+function isSha256(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
+}
+
 function readIdentity(value: unknown) {
   if (!isRecord(value)) {
     return undefined;
   }
-  const {id, name, uploaded_at: uploadedAt} = value;
+  const {id, name, uploaded_at: uploadedAt, sha256} = value;
   if (
     typeof id !== 'string' ||
     typeof name !== 'string' ||
     typeof uploadedAt !== 'string' ||
-    Number.isNaN(Date.parse(uploadedAt))
+    Number.isNaN(Date.parse(uploadedAt)) ||
+    !isSha256(sha256)
   ) {
     return undefined;
   }
-  return {id, name, uploaded_at: uploadedAt};
+  return {id, name, uploaded_at: uploadedAt, sha256};
 }
 
 function readSummary(value: unknown): TemplateSummary | undefined {
@@ -66,9 +77,9 @@ export async function readTemplateList(
   return isRecord(body) ? readEach(body.templates, readSummary) : undefined;
 }
 
-export async function readUploadedTemplate(
+export async function readTemplate(
   response: Response,
-): Promise<UploadedTemplate | undefined> {
+): Promise<TemplateDetails | undefined> {
   const body: unknown = await response.json();
   const identity = readIdentity(body);
   if (!identity || !isRecord(body) || !Array.isArray(body.fields)) {
@@ -82,4 +93,11 @@ export async function readUploadedTemplate(
     summary: {...identity, field_count: body.fields.length},
     notices,
   };
+}
+
+export async function readUploadedTemplate(
+  response: Response,
+): Promise<UploadedTemplate | undefined> {
+  const details = await readTemplate(response);
+  return details && {...details, wasStored: response.status === 200};
 }

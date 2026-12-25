@@ -3,6 +3,7 @@ name = "documents-generator-backend"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "babel>=2.19,<3",
     "fastapi>=0.166,<1",
     "lxml>=6.2,<7",
     "pydantic>=2,<3",
@@ -90,12 +91,23 @@ extend-select = [
 "../scripts/ci/*.py" = ["S603", "S607", "T20"]
 # Its YAML loader extends the safe one.
 "../scripts/ci/check_shell.py" = ["S506"]
-# Tests assert, start programs, pass plain yes-or-no values, wait in loops,
-# print diagnoses and draw repeatable random data.
-"**/tests/**" = ["ASYNC110", "FBT", "S101", "S311", "S603", "S607", "T20"]
-"../scripts/*/tests/**" = ["FBT", "S101", "S311", "S603", "S607", "T20"]
-# It mirrors the parts of a Word package, one argument for each.
+# Tests assert, and backend tests pass plain yes-or-no values.
+"tests/**" = ["FBT", "S101"]
+"../scripts/*/tests/**" = ["S101"]
+# Its package builder takes one argument for each thing a test can change.
 "**/tests/documents.py" = ["PLR0913"]
+# These start fixed programs.
+"**/tests/field_model.py" = ["S603"]
+"**/tests/stores.py" = ["S603"]
+"**/tests/test_same_file.py" = ["S603", "S607"]
+"**/tests/test_upgrade.py" = ["S603"]
+"../scripts/pylint_plugins/tests/test_module_imports.py" = ["S603"]
+# It starts fixed programs and waits for them in loops.
+"**/tests/test_checking.py" = ["ASYNC110", "S603"]
+# It prints how many documents it compared.
+"**/tests/test_field_model.py" = ["T20"]
+# It draws repeatable random data.
+"../scripts/ci/tests/test_page_size.py" = ["S311"]
 # Stand-ins take the arguments of the functions they replace.
 "**/tests/probes.py" = ["ARG001"]
 "**/tests/test_field_properties.py" = ["ARG001"]

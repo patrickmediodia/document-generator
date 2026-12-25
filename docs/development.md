@@ -51,12 +51,6 @@ The CI workflow runs the same five scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 
-Lint fails on a function with a complexity over 8. In Python it also fails on
-more than 30 statements, 12 branches, 6 returns or 5 arguments. The Python
-rules and their exemptions are in
-[`pyproject.toml`](../backend/pyproject.toml), and the page's rules are in
-[`frontend/eslint/`](../frontend/eslint/).
-
 Two more checks run only on GitHub, for every pull request:
 
 - **`dependencies`** fails when a pull request adds a package with a known
@@ -66,6 +60,12 @@ Two more checks run only on GitHub, for every pull request:
 - **`codeql`** scans the code for security mistakes. It also runs after each merge,
   and weekly on `main`. Fix a finding, or dismiss a false alarm on GitHub with a
   written reason.
+
+Lint fails on a function with a complexity over 8. In Python it also fails on
+more than 30 statements, 12 branches, 6 returns or 5 arguments. The Python
+rules and their exemptions are in
+[`pyproject.toml`](../backend/pyproject.toml), and the page's rules are in
+[`frontend/eslint/`](../frontend/eslint/).
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 `frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
@@ -122,7 +122,8 @@ on first use and after Playwright upgrades.
 
 #### Page errors
 
-A test fails on any console error or uncaught error that it does not expect.
+A test fails on any console error or uncaught error that it does not expect,
+and on anything that the page's content security policy blocks.
 Import `test` from `./library`, which lint enforces. When a test causes an error
 on purpose, name it for that test or block. Each named error must also appear.
 
@@ -213,8 +214,11 @@ one, run this in `backend/`, then open <http://127.0.0.1:8000>.
 DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-The app does not start if the folder is missing. A relative path starts from the
-folder where you run the command. Developing needs no build: use
+The API's own pages, `/docs` and `/redoc`, are there only when the app serves no
+build, as while developing.
+
+The app does not start if the folder is missing or has no `index.html`. A
+relative path starts from the folder where you run the command. Developing needs no build: use
 [the two servers](../README.md#run-locally).
 
 ### Repository checks

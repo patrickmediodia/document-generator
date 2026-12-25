@@ -1,10 +1,18 @@
-/* The three requests the gallery makes. */
+/* The requests the gallery makes. */
 import type {paths} from '@/api-types';
 import {requestApi} from '@/lib/request-api';
 import type {ApiResult} from '@/lib/request-api';
 
-import {readTemplateList, readUploadedTemplate} from './template-answers';
-import type {TemplateSummary, UploadedTemplate} from './template-answers';
+import {
+  readTemplate,
+  readTemplateList,
+  readUploadedTemplate,
+} from './template-answers';
+import type {
+  TemplateDetails,
+  TemplateSummary,
+  UploadedTemplate,
+} from './template-answers';
 
 const templatesPath = '/api/templates' satisfies keyof paths;
 
@@ -17,16 +25,34 @@ export interface Upload {
   contentType: WordContentType;
 }
 
+function templateUrl(id: string) {
+  return `${templatesPath}/${encodeURIComponent(id)}`;
+}
+
 export async function listTemplates(
   signal: AbortSignal,
 ): Promise<ApiResult<TemplateSummary[]>> {
   return requestApi({
     url: templatesPath,
     method: 'GET',
-    expectedStatus: 200,
+    expectedStatuses: [200],
     timeLimitMs: 10_000,
     signal,
     readData: readTemplateList,
+  });
+}
+
+export async function getTemplate(
+  id: string,
+  signal: AbortSignal,
+): Promise<ApiResult<TemplateDetails>> {
+  return requestApi({
+    url: templateUrl(id),
+    method: 'GET',
+    expectedStatuses: [200],
+    timeLimitMs: 10_000,
+    signal,
+    readData: readTemplate,
   });
 }
 
@@ -40,7 +66,8 @@ export async function uploadTemplate(
     method: 'POST',
     body: file,
     contentType,
-    expectedStatus: 201,
+    // 200: the file was stored already.
+    expectedStatuses: [201, 200],
     timeLimitMs: 60_000,
     signal,
     readData: readUploadedTemplate,
@@ -52,9 +79,9 @@ export async function deleteTemplate(
   signal: AbortSignal,
 ): Promise<ApiResult<null>> {
   return requestApi({
-    url: `${templatesPath}/${encodeURIComponent(id)}`,
+    url: templateUrl(id),
     method: 'DELETE',
-    expectedStatus: 204,
+    expectedStatuses: [204],
     timeLimitMs: 10_000,
     signal,
     // The status is the whole answer.

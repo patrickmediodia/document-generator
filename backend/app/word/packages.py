@@ -38,7 +38,7 @@ def _checked_workbook_targets(
     """
     for node in parts.relationship_elements(root):
         relationships.check(node)
-        if workbooks.is_embedded_by(node, source_type):
+        if workbooks.checked_embedding(node, source_type):
             yield node.get("Target", "")
 
 

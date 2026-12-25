@@ -8,36 +8,28 @@ import shutil
 import sqlite3
 import zipfile
 
-import apps
 import documents
 from fastapi import testclient
 import pytest
+import stores
 
 from app import config
 from app import storage
+from app import storage_format
 
-LETTER = documents.docx(documents.paragraph("{{a}}"))
-DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+LETTER = stores.LETTER
 
 
 def _client(directory: pathlib.Path) -> testclient.TestClient:
-    return testclient.TestClient(
-        apps.create(directory), base_url="http://localhost"
-    )
+    return stores.client(directory)
 
 
 def _upload(client: testclient.TestClient, content: bytes = LETTER) -> int:
-    return client.post(
-        "/api/templates?filename=a.docx",
-        content=content,
-        headers={"content-type": DOCX},
-    ).status_code
+    return stores.upload(client, content).status_code
 
 
 def _database(directory: pathlib.Path, sql: str) -> list[tuple[object, ...]]:
-    path = directory / "templates.sqlite3"
-    with contextlib.closing(sqlite3.connect(path, autocommit=True)) as database:
-        return database.execute(sql).fetchall()
+    return stores.query(directory, sql)
 
 
 def test_keeps_the_exact_file_across_a_restart(
@@ -54,7 +46,7 @@ def test_keeps_the_exact_file_across_a_restart(
     assert _database(data_directory, "SELECT content FROM templates") == [
         (LETTER,)
     ]
-    assert _database(data_directory, "PRAGMA user_version") == [(1,)]
+    assert _database(data_directory, "PRAGMA user_version") == [(2,)]
     assert data_directory.stat().st_mode & 0o777 == 0o700
 
 
@@ -73,19 +65,26 @@ def test_overwrites_a_deleted_template(data_directory: pathlib.Path) -> None:
         payload: object = client.get("/api/templates").json()
         assert isinstance(payload, dict)
         identifier = payload["templates"][0]["id"]
+        digest = payload["templates"][0]["sha256"].encode()
+        assert digest in database.read_bytes()
 
         deleted = client.delete(f"/api/templates/{identifier}")
 
     assert deleted.status_code == 204
     assert b"Marker4711" not in database.read_bytes()
+    assert digest not in database.read_bytes()
 
 
 def test_parallel_uploads_are_all_stored(
     client: testclient.TestClient,
 ) -> None:
     """Checks concurrent requests."""
+    contents = [
+        documents.docx(documents.paragraph("{{a}}", str(number)))
+        for number in range(40)
+    ]
     with futures.ThreadPoolExecutor(12) as pool:
-        statuses = list(pool.map(lambda _: _upload(client), range(40)))
+        statuses = list(pool.map(lambda each: _upload(client, each), contents))
 
     assert statuses == [201] * 40
     payload: object = client.get("/api/templates").json()
@@ -105,6 +104,9 @@ def test_a_failed_insert_stores_nothing(
 
     assert _upload(client) == 503
     assert _database(data_directory, "SELECT count(*) FROM templates") == [(0,)]
+    assert _database(
+        data_directory, "SELECT count(*) FROM template_hashes"
+    ) == [(0,)]
 
     _database(data_directory, "DROP TRIGGER refuse")
     assert _upload(client) == 201
@@ -175,7 +177,8 @@ def test_refuses_to_start_with_data_from_a_newer_version(
 ) -> None:
     """Checks that newer data is left alone."""
     data_directory.mkdir()
-    _database(data_directory, "PRAGMA user_version = 2")
+    newer = storage_format.SCHEMA_VERSION + 1
+    _database(data_directory, f"PRAGMA user_version = {newer}")
 
     with (
         pytest.raises(storage.StorageError, match="newer version"),
@@ -183,7 +186,7 @@ def test_refuses_to_start_with_data_from_a_newer_version(
     ):
         pass
 
-    assert _database(data_directory, "PRAGMA user_version") == [(2,)]
+    assert _database(data_directory, "PRAGMA user_version") == [(newer,)]
     assert not _database(data_directory, "SELECT name FROM sqlite_master")
 
 

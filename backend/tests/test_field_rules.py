@@ -462,6 +462,136 @@ def test_refuses_a_link_that_rejecting_one_of_two_insertions_leaves() -> None:
     _refuses(documents.docx(body), "link")
 
 
+_EMPTY_INSERTED_TEXT = _tracked("ins", "<m:r><m:t/></m:r>")
+# Equations that show nothing, which Word may still see between two changes.
+_SHOW_NOTHING = {
+    "empty": _equation(""),
+    "an empty equation paragraph": f"<m:oMathPara {_M}/>",
+    "an equation paragraph of an empty equation": (
+        f"<m:oMathPara {_M}><m:oMath/></m:oMathPara>"
+    ),
+    "an empty one beside one with text": (
+        f"<m:oMathPara {_M}><m:oMath/>"
+        "<m:oMath><m:r><m:t>x</m:t></m:r></m:oMath></m:oMathPara>"
+    ),
+    "a math run outside an equation": f"<m:r {_M}/>",
+    "empty text": _math_run("<m:t/>"),
+    "empty text that alone is inserted": _math_run(_tracked("ins", "<m:t/>")),
+    "an inserted run of empty text": _equation(_EMPTY_INSERTED_TEXT),
+    "empty text beside a comment": _math_run("<m:t><!-- x --></m:t>"),
+    "properties": _equation(
+        "<m:r><m:rPr/><w:rPr/></m:r><m:ctrlPr><w:rPr/></m:ctrlPr>"
+    ),
+    "marks": _equation(
+        '<w:bookmarkStart w:id="1" w:name="a"/><w:proofErr w:type="a"/>'
+        "<m:r><w:lastRenderedPageBreak/></m:r>"
+    ),
+    "a comment": _equation("<!-- x -->"),
+    "an inserted empty equation": _tracked("ins", _equation("")),
+    "an empty equation in an insertion's own equation": _equation(
+        _tracked("ins", "<m:oMath/>")
+    ),
+    "text that stands in no run": _equation(_tracked("ins", "<m:t>x</m:t>")),
+    "inserted text in only one of two branches": _tracked(
+        "ins",
+        _equation(
+            '<mc:AlternateContent><mc:Choice Requires="w14"><m:r/></mc:Choice>'
+            "<mc:Fallback><m:r><m:t>x</m:t></m:r></mc:Fallback>"
+            "</mc:AlternateContent>"
+        ),
+    ),
+    "inserted text in an element Word does not know": _tracked(
+        "ins",
+        _equation('<x:a xmlns:x="urn:x"><m:r><m:t>x</m:t></m:r></x:a>'),
+    ),
+    "an inserted phantom": _tracked(
+        "ins",
+        _equation("<m:phant><m:e><m:r><m:t>x</m:t></m:r></m:e></m:phant>"),
+    ),
+    "inserted empty text": _tracked("ins", _math_run("<m:t/>")),
+    "inserted blanks": _tracked("ins", _math_run("<m:t> \xa0</m:t>")),
+    "inserted unseen characters": _tracked(
+        "ins", _math_run("<m:t>\u200b\u2061</m:t>")
+    ),
+    "an inserted tab": _tracked("ins", _math_run("<w:tab/>")),
+    "an inserted empty drawing": _tracked("ins", _math_run("<w:drawing/>")),
+    "inserted marks": _tracked(
+        "ins", _equation('<w:bookmarkStart w:id="1" w:name="a"/>')
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "equation", _SHOW_NOTHING.values(), ids=_SHOW_NOTHING.keys()
+)
+def test_keeps_changes_apart_around_an_equation_that_shows_nothing(
+    equation: str,
+) -> None:
+    """Checks that rejecting one of two insertions alone is judged."""
+    body = _paragraph(
+        _tracked("ins", _mark("begin") + _PAGE + _mark("separate")),
+        equation,
+        _tracked("ins", _mark("end")),
+    )
+
+    _refuses(documents.docx(body), "field")
+
+
+def test_refuses_a_link_that_an_empty_equation_hides() -> None:
+    """Checks a file link between changes that an empty equation parts."""
+    nested = _mark("begin") + _code(" PAGE ") + _mark("separate")
+    body = _paragraph(
+        _mark("begin"),
+        _code(" HYPERLINK \\l "),
+        nested,
+        _tracked("ins", _mark("end") + _code(' \\o "') + nested),
+        _equation(""),
+        _tracked("ins", _mark("end") + _code(" file:x ") + nested),
+        _mark("end"),
+        _code('"'),
+        _mark("end"),
+    )
+
+    _refuses(documents.docx(body), "link")
+
+
+# Equations that show something, which can be part of one change.
+_SHOWING = {
+    "text": _equation("<m:r><m:t>1</m:t></m:r>"),
+    "a drawing": _math_run("<w:drawing><w:inline/></w:drawing>"),
+    "inserted text": _equation(_tracked("ins", "<m:r><m:t>1</m:t></m:r>")),
+    "text inserted in its run": _math_run(_tracked("ins", "<m:t>1</m:t>")),
+    "ordinary text": _math_run("<w:t>1</w:t>"),
+    "a symbol": _math_run('<w:sym w:char="F061"/>'),
+    "a fraction": _equation(
+        "<m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den/></m:f>"
+    ),
+    "a paragraph of equations": (
+        f"<m:oMathPara {_M}>"
+        "<m:oMath><m:r><m:t>x</m:t></m:r></m:oMath></m:oMathPara>"
+    ),
+}
+
+
+@pytest.mark.parametrize("equation", _SHOWING.values(), ids=_SHOWING.keys())
+def test_accepts_an_inserted_field_with_an_equation_in_its_result(
+    equation: str,
+) -> None:
+    """Checks that an equation that shows something parts no change."""
+    body = _paragraph(
+        _tracked(
+            "ins",
+            _mark("begin")
+            + _PAGE
+            + _mark("separate")
+            + equation
+            + _mark("end"),
+        )
+    )
+
+    _accepts(documents.docx(body))
+
+
 def _blank(text: str, tag: str = "t") -> str:
     return f"<w:r><w:{tag}>{text}</w:{tag}></w:r>"
 
