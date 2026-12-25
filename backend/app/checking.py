@@ -15,6 +15,7 @@ from app.word import fill
 from app.word import isolated
 from app.word import results
 from app.word import sample
+from app.word import system_calls
 from app.word.filling import order
 
 CHECK_COMMAND = (sys.executable, "-B", "-m", "app.word.check")
@@ -226,8 +227,12 @@ class DocumentPrograms:
         """Checks and fills the built-in sample, to find a broken program.
 
         Raises:
-            RuntimeError: The sample cannot be checked or filled.
+            RuntimeError: The sample cannot be checked or filled, or this
+                processor cannot run the programs' filter.
         """
+        reason = system_calls.unsupported_reason()
+        if reason is not None:
+            raise RuntimeError(reason)
         try:
             await self.check(sample.build())
             await self._run(

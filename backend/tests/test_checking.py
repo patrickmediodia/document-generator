@@ -117,12 +117,20 @@ def test_the_process_cannot_reach_anything(
         observed = _observed("attempts", str(ctypes.addressof(secret)).encode())
 
     assert observed == {
-        "open": "EMFILE",
-        "socket": "EMFILE",
-        "fork": "EAGAIN",
+        "open": "EPERM",
+        "socket": "EPERM",
+        "fork": "EPERM",
         "thread": "RuntimeError",
+        # Writing is allowed, so the limit on file size stops it.
         "write": "EFBIG",
         "memory": "EPERM",
+    }
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux limits")
+def test_the_process_limits_itself() -> None:
+    """Checks the limits that hold beside the filter."""
+    assert _observed("limits") == {
         "core": [1, 1],
         "cpu": [12, 12],
         "address_space": [768 * 1024 * 1024] * 2,

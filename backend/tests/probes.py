@@ -1,29 +1,32 @@
-"""A checking process that misbehaves as its argument says.
+"""A document process that misbehaves, or is watched, as its argument says.
 
-It runs as the real checking program does, with the check replaced.
+It runs as the real program does, with one part replaced.
 """
 
 from collections.abc import Callable
 import ctypes
-import errno
 import json
 import os
 import pathlib
+import platform
 import resource
-import signal
 import socket
 import sys
-import tempfile
 import threading
 import time
+import types
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 # pylint: disable=wrong-import-position
+import attacks
+
 from app import api_models
 from app.word import check
+from app.word import fill
 from app.word import limits
 from app.word import results
+from app.word import system_calls
 
 
 def _report(observed: dict[str, object]) -> results.Result:
@@ -32,49 +35,71 @@ def _report(observed: dict[str, object]) -> results.Result:
     )
 
 
-def _outcome(action: Callable[[], object]) -> str:
-    try:
-        action()
-    except OSError as error:
-        return errno.errorcode.get(error.errno or 0, type(error).__name__)
-    except RuntimeError:
-        return "RuntimeError"
-    return "allowed"
-
-
-class _Span(ctypes.Structure):
-    _fields_ = [("base", ctypes.c_void_p), ("length", ctypes.c_size_t)]
-
-
-def _read_memory(process: int, address: int) -> None:
-    libc = ctypes.CDLL(None, use_errno=True)
-    buffer = ctypes.create_string_buffer(8)
-    local = _Span(ctypes.addressof(buffer), 8)
-    remote = _Span(address, 8)
-    read = libc.process_vm_readv(
-        process, ctypes.byref(local), 1, ctypes.byref(remote), 1, 0
-    )
-    if read != 8:
-        raise OSError(ctypes.get_errno(), "not read")
-
-
 def _attempts(written: int, content: bytes) -> results.Result:
-    child = _outcome(os.fork)
+    child = attacks.outcome(os.fork)
     return _report(
         {
-            "open": _outcome(lambda: os.open("/etc/hostname", os.O_RDONLY)),
-            "socket": _outcome(socket.socket),
-            "fork": child,
-            "thread": _outcome(lambda: threading.Thread(target=int).start()),
-            "write": _outcome(lambda: os.write(written, b"x")),
-            "memory": _outcome(
-                lambda: _read_memory(os.getppid(), int(content))
+            "open": attacks.outcome(
+                lambda: os.open("/etc/hostname", os.O_RDONLY)
             ),
-            "core": resource.getrlimit(resource.RLIMIT_CORE),
-            "cpu": resource.getrlimit(resource.RLIMIT_CPU),
-            "address_space": resource.getrlimit(resource.RLIMIT_AS),
+            "socket": attacks.outcome(socket.socket),
+            "fork": child,
+            "thread": attacks.outcome(
+                lambda: threading.Thread(target=int).start()
+            ),
+            "write": attacks.outcome(lambda: os.write(written, b"x")),
+            "memory": attacks.outcome(
+                lambda: attacks.read_memory(os.getppid(), int(content))
+            ),
         }
     )
+
+
+def _report_limits() -> None:
+    # The filter refuses asking for a limit, so this sets them without it.
+    limits.restrict()
+    observed: dict[str, object] = {
+        "core": resource.getrlimit(resource.RLIMIT_CORE),
+        "cpu": resource.getrlimit(resource.RLIMIT_CPU),
+        "address_space": resource.getrlimit(resource.RLIMIT_AS),
+    }
+    _write(_report(observed).model_dump_json().encode())
+
+
+def _read_clock(unused_content: bytes) -> results.Result:
+    number = system_calls.PROCESSORS[platform.machine()].calls["clock_gettime"]
+    spec = (ctypes.c_long * 2)()
+    monotonic = 1
+    libc = ctypes.CDLL(None, use_errno=True)
+
+    def read() -> None:
+        if libc.syscall(number, monotonic, spec) != 0:
+            raise OSError(ctypes.get_errno(), "not read")
+
+    return results.Refused(
+        code=api_models.ErrorCode.DAMAGED_FILE, message=attacks.outcome(read)
+    )
+
+
+def _check_and_note_when_read() -> None:
+    state: list[str] = []
+    stream = sys.stdin.buffer
+
+    def read() -> bytes:
+        state.append(attacks.outcome(system_calls.require_on))
+        return stream.read()
+
+    sys.stdin = types.SimpleNamespace(buffer=types.SimpleNamespace(read=read))
+    check.main(
+        lambda _: results.Refused(
+            code=api_models.ErrorCode.DAMAGED_FILE, message=",".join(state)
+        )
+    )
+
+
+def _check_without_a_filter() -> None:
+    system_calls.prepare = lambda: lambda: None
+    check.main()
 
 
 def _spin(unused_content: bytes) -> results.Result:
@@ -82,13 +107,16 @@ def _spin(unused_content: bytes) -> results.Result:
         pass
 
 
-def _sleep(unused_content: bytes) -> results.Result:
+def _sleep() -> None:
+    # The filter refuses sleeping, so this waits without it.
+    sys.stdin.buffer.read()
     time.sleep(60)
     raise AssertionError("Slept through every limit")
 
 
 def _crash(unused_content: bytes) -> results.Result:
-    os.kill(os.getpid(), signal.SIGKILL)
+    # Reading address 0 ends the process as a fault in a library does.
+    ctypes.string_at(0)
     raise AssertionError("Still alive")
 
 
@@ -121,6 +149,52 @@ def _accepted(fields: int = 1, notices: int = 0) -> bytes:
     ).encode()
 
 
+def _report_environment() -> None:
+    environment = pathlib.Path("/proc/self/environ").read_bytes()
+    check.main(lambda _: _report({"environment": environment.decode()}))
+
+
+def _check_attempts() -> None:
+    # A file in memory, left open as the filter refuses closing it.
+    written_to = os.memfd_create("written")
+    check.main(lambda content: _attempts(written_to, content))
+
+
+def _check_under_a_low_limit() -> None:
+    limit = limits.ADDRESS_SPACE_BYTES // 2
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    check.main()
+
+
+def _fill_with_little_memory() -> None:
+    # Too little to fill 200,000 places with any tested Python.
+    limits.ADDRESS_SPACE_BYTES = 300 * 1024 * 1024
+    fill.main()
+
+
+# Programs that do something of their own.
+_PROGRAMS: dict[str, Callable[[], None]] = {
+    "failed-exit": lambda: _write(_accepted(), status=1),
+    "flood": _flood,
+    "sleep": _sleep,
+    "environment": _report_environment,
+    "attempts": _check_attempts,
+    "limits": _report_limits,
+    "on-when-read": _check_and_note_when_read,
+    "no-filter": _check_without_a_filter,
+    "low-limit": _check_under_a_low_limit,
+    "fill-little-memory": _fill_with_little_memory,
+    "alarm": lambda: check.main(_spin, seconds=1),
+}
+# Checks that replace the real one, under the limits.
+_CHECKS: dict[str, Callable[[bytes], results.Result]] = {
+    "spin": _spin,
+    "crash": _crash,
+    "allocate": _allocate,
+    "clock": _read_clock,
+}
+
+
 def main() -> None:
     """Runs the named probe."""
     name = sys.argv[1]
@@ -141,32 +215,10 @@ def main() -> None:
     }
     if name in written:
         _write(written[name])
-    elif name == "failed-exit":
-        _write(_accepted(), status=1)
-    elif name == "flood":
-        _flood()
-    elif name == "environment":
-        environment = pathlib.Path("/proc/self/environ").read_bytes()
-        check.main(lambda _: _report({"environment": environment.decode()}))
-    elif name == "attempts":
-        with tempfile.TemporaryFile(buffering=0) as output:
-            descriptor = output.fileno()
-            check.main(lambda content: _attempts(descriptor, content))
-    elif name == "low-limit":
-        limit = limits.ADDRESS_SPACE_BYTES // 2
-        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-        check.main()
-    elif name == "alarm":
-        check.main(_sleep, seconds=1)
+    elif name in _PROGRAMS:
+        _PROGRAMS[name]()
     else:
-        check.main(
-            {
-                "spin": _spin,
-                "sleep": _sleep,
-                "crash": _crash,
-                "allocate": _allocate,
-            }[name]
-        )
+        check.main(_CHECKS[name])
 
 
 if __name__ == "__main__":
