@@ -135,6 +135,10 @@ Filling does not do the following.
 - Filled controls are not removed.
 - Results are tested with LibreOffice, not yet with Microsoft Word.
 
+Filling a place takes more memory than finding it. A document with very many
+places, such as 100,000 checkboxes, can be accepted as a template and then be
+refused with 422 `contents_too_large` when it is filled.
+
 ## Checking uploads and filling
 
 Each uploaded file is checked in a new process, and is kept in memory only until
