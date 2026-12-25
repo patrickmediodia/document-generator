@@ -1,29 +1,27 @@
 """Tests how many connections the server takes, as people start it."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 import contextlib
 import http.client
 import json
 import os
 import pathlib
 import re
+import resource
 import socket
 import subprocess
 import sys
 import time
 import uuid
 
-from anyio import to_thread
-import fastapi
-from fastapi import testclient
 import pytest
-
-from app import work_queue
 
 _ROOT = pathlib.Path(__file__).resolve().parents[2]
 _LIMIT_OPTION = "--limit-concurrency"
 # 50 people, with the connections that a browser opens to one address.
 _BROWSER_CONNECTIONS = 50 * 6
+# Files that the test and the server each open besides the held connections.
+_OTHER_FILES = 100
 
 
 def _container_command() -> list[str]:
@@ -68,6 +66,13 @@ def _wait_for_health(port: int, status: int) -> None:
 
 @pytest.fixture(name="port")
 def _server(tmp_path: pathlib.Path) -> Iterator[int]:
+    needed = _limit() + _OTHER_FILES
+    allowed = resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    if allowed < needed:
+        pytest.skip(
+            f"Needs {needed} open files, and {allowed} are allowed. Run "
+            "`ulimit -n 1024` first."
+        )
     port = _free_port()
     options = _container_command()[1:]
     options[options.index("--host") + 1] = "127.0.0.1"
@@ -132,38 +137,3 @@ def test_documented_commands_have_the_same_limit(name: str) -> None:
     assert commands
     for command in commands:
         assert f"{_LIMIT_OPTION} {_limit()}" in command
-
-
-def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
-    client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Checks that answers are not parsed and then left to pile up."""
-    # A request that waits for a thread without a place holds its parsed
-    # answers, and nothing but the connection limit bounds how many do.
-    events: list[str] = []
-    run_sync = to_thread.run_sync
-    hold = work_queue.WorkQueue.hold
-
-    async def recorded_thread[*Arguments](
-        function: Callable[[*Arguments], object],
-        *arguments: *Arguments,
-        **options: object,
-    ) -> object:
-        del options
-        events.append("thread")
-        return await run_sync(function, *arguments)
-
-    def recorded_place(
-        queue: work_queue.WorkQueue, request: fastapi.Request
-    ) -> contextlib.AbstractAsyncContextManager[None]:
-        events.append("place")
-        return hold(queue, request)
-
-    monkeypatch.setattr(to_thread, "run_sync", recorded_thread)
-    monkeypatch.setattr(work_queue.WorkQueue, "hold", recorded_place)
-
-    client.post(
-        f"/api/templates/{uuid.uuid4()}/documents", json={"answers": {}}
-    )
-
-    assert events[0] == "place"

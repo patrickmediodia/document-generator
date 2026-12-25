@@ -1,7 +1,8 @@
-"""Tests how uploads take turns, with controlled time and checks."""
+"""Tests how uploads and fillings take turns."""
 
 import asyncio
 from collections.abc import Awaitable, Callable, Collection
+import contextlib
 import json
 import pathlib
 import threading
@@ -11,6 +12,8 @@ from anyio import to_thread
 import apps
 import controlled_time
 import fastapi
+from fastapi import testclient
+import pytest
 from starlette import types
 
 from app import api_models
@@ -583,3 +586,38 @@ def test_keeps_the_turn_until_the_template_is_stored(
             assert await upload.answer() == (201, "")
 
     _run(data_directory, test)
+
+
+def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
+    client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that answers are not parsed and then left to pile up."""
+    # A request that waits for a thread without a place holds its parsed
+    # answers, and nothing but the connection limit bounds how many do.
+    events: list[str] = []
+    run_sync = to_thread.run_sync
+    hold = work_queue.WorkQueue.hold
+
+    async def recorded_thread[*Arguments](
+        function: Callable[[*Arguments], object],
+        *arguments: *Arguments,
+        **options: object,
+    ) -> object:
+        del options
+        events.append("thread")
+        return await run_sync(function, *arguments)
+
+    def recorded_place(
+        queue: work_queue.WorkQueue, request: fastapi.Request
+    ) -> contextlib.AbstractAsyncContextManager[None]:
+        events.append("place")
+        return hold(queue, request)
+
+    monkeypatch.setattr(to_thread, "run_sync", recorded_thread)
+    monkeypatch.setattr(work_queue.WorkQueue, "hold", recorded_place)
+
+    client.post(
+        f"/api/templates/{uuid.uuid4()}/documents", json={"answers": {}}
+    )
+
+    assert events[0] == "place"

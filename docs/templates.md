@@ -276,18 +276,20 @@ can take up to about a minute.
 
 The server program keeps the first limit, set by `--limit-concurrency` where it
 is started. Once 400 connections are open, counting the caller's own, it answers
-every request at once with 503 and `Service Unavailable`, the health check
-included, so a container shows as unhealthy until connections close. It serves
-again as soon as they do. A browser opens about 6 connections, so 50 people stay
-below the limit. Each unfinished filling can hold 1 MB of answers, so together
-with the app they use under 700 MB. A connection that never finishes its first
-lines counts too, and the server does not end it: whoever holds 400 of those
-keeps everyone out for as long as they are held.
+every request at once with 503 and the plain text `Service Unavailable`, not the
+API's JSON error. A caller that is still sending a large file sees the
+connection reset instead. The health check is refused too, so a container shows
+as unhealthy until connections close. The server serves again as soon as they
+do. A browser opens about 6 connections, so 50 people stay below the limit. A
+connection that never finishes its first lines counts too, and the server does
+not end it: whoever holds 400 of those keeps everyone out for as long as they
+are held.
 
 Run one server process. The limits apply to each process, so more processes allow
-more uploads and need more memory. Allow about 2 GB of free memory: three such
-processes can use about 1.6 GB together, and waiting uploads about 160 MB, or
-twice that for a moment.
+more uploads and need more memory. Allow about 2.5 GB of free memory, which the
+container's limit of 2,560 MB gives. Three such processes can use about 1.6 GB
+together, the app with 400 connections sending answers about 600 MB, and waiting
+uploads up to 320 MB for a moment.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call
