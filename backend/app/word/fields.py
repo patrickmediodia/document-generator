@@ -1,5 +1,6 @@
 """Lists a document's fields, one for each name."""
 
+import collections
 from collections.abc import Sequence
 import dataclasses
 
@@ -7,6 +8,7 @@ from lxml import etree
 
 from app import api_models
 from app import errors
+from app.word import date_styles
 from app.word import notices
 from app.word import place_finder
 from app.word import places
@@ -21,6 +23,9 @@ class Scan:
 
     fields: list[api_models.TemplateField]
     notices: list[api_models.Notice]
+    # How many places each field fills, counting both forms of a text box.
+    places: dict[str, int]
+    dates: list[date_styles.DateUse]
 
 
 class _Field:
@@ -82,11 +87,31 @@ class _Field:
         return api_models.TemplateField.model_validate(common | extra)
 
 
-def scan(parts: Sequence[etree._Element]) -> Scan:
+def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
+    """Adds a place to the field of its key.
+
+    Raises:
+        errors.RefusedError: The place conflicts with its field, or there are
+            too many fields.
+    """
+    if place.key in found_fields:
+        found_fields[place.key].add(place)
+    elif len(found_fields) == MAX_FIELDS:
+        raise errors.RefusedError(
+            api_models.ErrorCode.CONTENTS_TOO_LARGE,
+            f"The document has more than {MAX_FIELDS} fields. Split it "
+            "into smaller documents, then upload them.",
+        )
+    else:
+        found_fields[place.key] = _Field(place)
+
+
+def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
     """Lists the fields of a document.
 
     Args:
         parts: The roots of the parts that can hold fields.
+        language: The default language of the document.
 
     Returns:
         The fields, in the order they first appear, and the notices.
@@ -97,21 +122,19 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
     found_fields: dict[str, _Field] = {}
     left_out: dict[places.Skipped, None] = {}
     skipped_codes: set[api_models.NoticeCode] = set()
+    copies: collections.Counter[str] = collections.Counter()
+    dates = date_styles.Tally(language)
     for found in place_finder.find(parts):
-        if isinstance(found, places.Skipped):
+        if isinstance(found, places.Place) and found.kind is places.Kind.DATE:
+            dates.add(found)
+        if isinstance(found, places.Place) and found.second_form:
+            copies[found.key] += 1
+        elif isinstance(found, places.Skipped):
             skipped_codes.add(found.code)
             if len(left_out) < MAX_NOTICES:
                 left_out[found] = None
-        elif found.key in found_fields:
-            found_fields[found.key].add(found)
-        elif len(found_fields) == MAX_FIELDS:
-            raise errors.RefusedError(
-                api_models.ErrorCode.CONTENTS_TOO_LARGE,
-                f"The document has more than {MAX_FIELDS} fields. Split it "
-                "into smaller documents, then upload them.",
-            )
         else:
-            found_fields[found.key] = _Field(found)
+            _merge(found_fields, found)
     if not found_fields:
         raise errors.RefusedError(
             api_models.ErrorCode.NO_FIELDS,
@@ -121,4 +144,6 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
     return Scan(
         [field.build() for field in ordered],
         [notices.notice(skipped) for skipped in left_out],
+        {key: field.count + copies[key] for key, field in found_fields.items()},
+        dates.uses(),
     )

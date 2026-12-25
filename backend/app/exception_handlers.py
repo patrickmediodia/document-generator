@@ -17,6 +17,7 @@ _STATUSES = {
     api_models.ErrorCode.REQUEST_NOT_ALLOWED: 403,
     api_models.ErrorCode.TEMPLATE_NOT_FOUND: 404,
     api_models.ErrorCode.FILE_TOO_LARGE: 413,
+    api_models.ErrorCode.ANSWERS_TOO_LARGE: 413,
     api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
     api_models.ErrorCode.STORAGE_UNAVAILABLE: 503,
     api_models.ErrorCode.SERVER_BUSY: 503,
@@ -62,8 +63,15 @@ async def _unavailable(
 async def _invalid(
     unused_request: fastapi.Request, error: exceptions.RequestValidationError
 ) -> responses.JSONResponse:
+    locations = [detail["loc"] for detail in error.errors()]
     advice = "Use a template ID from the list of templates."
-    if any("filename" in detail["loc"] for detail in error.errors()):
+    # An answer may be named like a parameter, so the body comes first.
+    if any(location[0] == "body" for location in locations):
+        advice = (
+            'Send {"answers": {field ID: value}} as JSON, with each value '
+            "text, true or false."
+        )
+    elif any("filename" in location for location in locations):
         advice = (
             "Send the file's name, up to 255 characters, in the filename "
             "parameter."

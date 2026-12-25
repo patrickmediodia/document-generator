@@ -209,6 +209,22 @@ class TemplateStore:
                 return None
             return api_models.Template.model_validate_json(row[0])
 
+    def content(self, identifier: uuid.UUID) -> bytes | None:
+        """Reads the file of one template.
+
+        Returns:
+            The file, or None if there is no template with this ID.
+        """
+        with self._transaction() as connection:
+            row = connection.execute(
+                "SELECT content FROM templates WHERE id = ?",
+                (str(identifier),),
+            ).fetchone()
+            if row is None:
+                return None
+            content: bytes = row[0]
+            return content
+
     def delete(self, identifier: uuid.UUID) -> bool:
         """Deletes one template.
 

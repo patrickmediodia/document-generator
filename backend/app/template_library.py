@@ -123,6 +123,20 @@ class TemplateLibrary:
             raise errors.RefusedError(*_NOT_FOUND)
         return template
 
+    def content(self, identifier: uuid.UUID) -> bytes:
+        """Reads the file of one template.
+
+        Returns:
+            The file as it was uploaded.
+
+        Raises:
+            errors.RefusedError: There is no such template.
+        """
+        content = self._store.content(identifier)
+        if content is None:
+            raise errors.RefusedError(*_NOT_FOUND)
+        return content
+
     def delete(self, identifier: uuid.UUID) -> None:
         """Deletes one template.
 
