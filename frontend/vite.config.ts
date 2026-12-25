@@ -21,7 +21,8 @@ export default defineConfig({
   },
   test: {
     coverage: {
-      provider: 'v8',
+      // Instruments the page's files only, so no other code runs slower.
+      provider: 'istanbul',
       // Every file of the page, also one that no test loads.
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.test-helper.ts'],
