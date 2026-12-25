@@ -18,6 +18,7 @@ _STATUSES = {
     api_models.ErrorCode.FILE_TOO_LARGE: 413,
     api_models.ErrorCode.ANSWERS_TOO_LARGE: 413,
     api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
+    api_models.ErrorCode.TEMPLATE_FILE_DAMAGED: 500,
     api_models.ErrorCode.STORAGE_UNAVAILABLE: 503,
     api_models.ErrorCode.SERVER_BUSY: 503,
     api_models.ErrorCode.CONVERTER_UNAVAILABLE: 503,
@@ -60,6 +61,19 @@ async def _unavailable(
     )
 
 
+async def _damaged(
+    unused_request: fastapi.Request, error: errors.DamagedFileError
+) -> responses.JSONResponse:
+    # The message names the file by its fingerprint.
+    _LOGGER.warning("A template cannot be filled: %s", error)
+    return _respond(
+        api_models.ErrorCode.TEMPLATE_FILE_DAMAGED,
+        "The file of this template is missing or damaged. Upload the same "
+        "file again to repair it, or ask the person who runs the app to "
+        "restore it.",
+    )
+
+
 async def _invalid(
     unused_request: fastapi.Request, error: exceptions.RequestValidationError
 ) -> responses.JSONResponse:
@@ -91,4 +105,5 @@ def register(application: fastapi.FastAPI) -> None:
     application.exception_handler(errors.RefusedError)(_refused)
     application.exception_handler(requests.ClientDisconnect)(_interrupted)
     application.exception_handler(errors.StorageError)(_unavailable)
+    application.exception_handler(errors.DamagedFileError)(_damaged)
     application.exception_handler(exceptions.RequestValidationError)(_invalid)

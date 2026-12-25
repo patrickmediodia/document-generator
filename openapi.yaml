@@ -18,7 +18,7 @@ paths:
   /api/templates:
     get:
       summary: List Templates
-      description: Returns every template, newest first.
+      description: Returns every template that can be read, newest first.
       operationId: list_templates_api_templates_get
       responses:
         '200':
@@ -237,6 +237,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: The request or an answer was rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The file of the template is missing or damaged.
           content:
             application/json:
               schema:
@@ -461,6 +467,7 @@ components:
       - no_fields
       - field_conflict
       - storage_unavailable
+      - template_file_damaged
       - check_failed
       - server_busy
       - answers_too_large

@@ -41,23 +41,28 @@ ESLint enforces the import rules.
 
 ## Check the code
 
-Run these scripts from the repository root. Repeat `npm ci` in `frontend/`
+CI runs every script below for each pull request, so don't repeat a full suite on
+your own computer. Before handoff, run the static checks and the tests of what
+you changed, as the [project instructions](../AGENTS.md#project-implementation-and-checks)
+say. The scripts are there for reproducing a failure from CI.
+
+Run them from the repository root. Repeat `npm ci` in `frontend/`
 or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 
-| Command | Coverage | When to run |
+| Command | Coverage | On your own computer |
 | --- | --- | --- |
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
-| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
-| `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | For browser, API integration or browser test changes |
-| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | For changes to `Dockerfile`, `compose.yaml`, the checks themselves or how the app starts and stops |
-| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | For changes to `converter/`. Needs Docker or Podman |
-| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules |
+| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
+| `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
+| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `Dockerfile`, `compose.yaml` or how the app starts and stops |
+| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `converter/` |
+| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules, if Lean is installed |
 
 In CI, [`download.sh`](../scripts/ci/download.sh) stops a Playwright download
 that takes over 3 minutes and tries it again. After three attempts the job fails
 and names the download.
 
-The CI workflow runs the same six scripts with locked dependencies. Stage
+CI runs these scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 
@@ -204,6 +209,14 @@ DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock" DOCKER_BUILDKIT=0 \
 
 In `frontend/`, run `npm run check` and `npm test`. Use `npm run build` for
 the production build.
+
+Run only some tests by naming their files:
+
+```sh
+(cd frontend && npm test -- src/app)
+(cd backend && uv run --locked python -m pytest tests/test_field_rules.py)
+./scripts/test-browser.sh journey --project=chromium
+```
 
 #### Page size
 
