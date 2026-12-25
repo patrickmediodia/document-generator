@@ -1,7 +1,12 @@
-/* Follows the address, which says what to show, and takes a form's away. */
-import {useEffect, useRef, useState} from 'react';
+/*
+ * Follows the address, which says what to show, and holds a move away from a
+ * form while there is something to lose.
+ */
+import {useEffect, useEffectEvent, useRef, useState} from 'react';
 
-import {galleryAddress, templateIdIn} from '@/lib/addresses';
+import {galleryAddress, templateAddress, templateIdIn} from '@/lib/addresses';
+
+import {createHistoryEntries} from './history-entries';
 
 interface Page {
   /** The template whose form is asked for. Without one, only the gallery is. */
@@ -15,28 +20,15 @@ interface Page {
   galleryVisit: number;
 }
 
-/** What the app notes about one of its own history entries. */
-interface EntryNote {
-  /** Whether the entry before this one is the gallery's. */
-  followsGallery: boolean;
-}
-
-/** Notes a new entry. One that already has a note is being visited again. */
-function noteEntry(note: EntryNote) {
-  const noted: unknown = window.history.state;
-  if (noted === null || noted === undefined) {
-    window.history.replaceState(note, '');
-  }
-}
-
-function followsGallery(): boolean {
-  const note: unknown = window.history.state;
-  return (
-    typeof note === 'object' &&
-    note !== null &&
-    'followsGallery' in note &&
-    note.followsGallery === true
-  );
+interface PageAddress extends Page {
+  /** Whether a move away from the form waits for an answer. */
+  isAsking: boolean;
+  /** Takes the form's address away. Asking again meanwhile does nothing. */
+  close: () => void;
+  /** Goes back to the form's address. */
+  stay: () => void;
+  /** Lets the move that waits happen. */
+  leave: () => void;
 }
 
 /** The page at the present address, after the one that was on screen. */
@@ -51,43 +43,115 @@ function nextPage(before?: Page): Page {
   };
 }
 
-export function usePageAddress(): Page & {
-  /** Takes the form's address away. Asking again meanwhile does nothing. */
-  close: () => void;
-} {
+export function usePageAddress(hasSomethingToLose: boolean): PageAddress {
   const [page, setPage] = useState(() => nextPage());
-  const isClosingRef = useRef(false);
+  const [isAsking, setIsAsking] = useState(false);
+  const [entries] = useState(createHistoryEntries);
+  // Read by listeners, which can run again before the page is drawn anew.
+  const shownRef = useRef(page.openId);
+  const formEntryRef = useRef(0);
+  const previousRef = useRef(window.location.hash);
+  /** A move that the app itself has started, which nothing is asked about. */
+  const moveRef = useRef<'closing' | 'returning'>(undefined);
 
-  useEffect(() => {
-    let previous = window.location.hash;
-    noteEntry({followsGallery: false});
+  /** Shows what the present address asks for. */
+  function show() {
+    moveRef.current = undefined;
+    shownRef.current = templateIdIn(window.location.hash);
+    formEntryRef.current = entries.present();
+    setPage(nextPage);
+  }
 
-    function follow() {
-      noteEntry({followsGallery: templateIdIn(previous) === undefined});
-      previous = window.location.hash;
-      isClosingRef.current = false;
-      setPage(nextPage);
-    }
+  /** Gives the present entry another address. */
+  function write(address: string) {
+    entries.write(address);
+    previousRef.current = window.location.hash;
+    formEntryRef.current = entries.present();
+  }
 
-    window.addEventListener('hashchange', follow);
-    return () => window.removeEventListener('hashchange', follow);
-  }, []);
-
-  function close() {
-    // Going back takes a while, and a second step back would leave the gallery.
-    if (
-      isClosingRef.current ||
-      templateIdIn(window.location.hash) === undefined
-    ) {
+  const follow = useEffectEvent(() => {
+    entries.note(templateIdIn(previousRef.current) === undefined);
+    previousRef.current = window.location.hash;
+    const asked = templateIdIn(window.location.hash);
+    const shown = shownRef.current;
+    if (moveRef.current === 'returning' && shown !== undefined) {
+      moveRef.current = undefined;
+      if (asked === shown) {
+        formEntryRef.current = entries.present();
+      } else {
+        write(templateAddress(shown));
+      }
       return;
     }
-    isClosingRef.current = true;
-    if (followsGallery()) {
+    const isHeld =
+      moveRef.current !== 'closing' &&
+      shown !== undefined &&
+      asked !== shown &&
+      hasSomethingToLose;
+    setIsAsking(isHeld);
+    if (!isHeld) {
+      show();
+    }
+  });
+
+  useEffect(() => {
+    entries.note(false);
+    formEntryRef.current = entries.present();
+
+    function listen() {
+      follow();
+    }
+
+    window.addEventListener('hashchange', listen);
+    return () => window.removeEventListener('hashchange', listen);
+  }, [entries]);
+
+  function takeAway() {
+    if (entries.followsGallery()) {
+      moveRef.current = 'closing';
       window.history.back();
     } else {
-      window.location.replace(galleryAddress);
+      write(galleryAddress);
+      show();
     }
   }
 
-  return {...page, close};
+  return {
+    ...page,
+    isAsking,
+    close() {
+      // Going back takes a while, and a second step would leave the gallery.
+      if (
+        moveRef.current !== undefined ||
+        templateIdIn(window.location.hash) === undefined
+      ) {
+        return;
+      }
+      if (hasSomethingToLose) {
+        setIsAsking(true);
+      } else {
+        takeAway();
+      }
+    },
+    stay() {
+      setIsAsking(false);
+      const shown = shownRef.current;
+      if (shown === undefined || templateIdIn(window.location.hash) === shown) {
+        return;
+      }
+      if (entries.goTo(formEntryRef.current)) {
+        moveRef.current = 'returning';
+      } else {
+        write(templateAddress(shown));
+      }
+    },
+    leave() {
+      setIsAsking(false);
+      if (templateIdIn(window.location.hash) === shownRef.current) {
+        takeAway();
+      } else {
+        show();
+      }
+    },
+  };
 }

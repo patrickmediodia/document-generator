@@ -29,11 +29,20 @@ function takeFocus(button: HTMLButtonElement | null) {
   }
 }
 
+/** Takes focus from the button before it, which the dialog focused first. */
+function takeFocusFirst(button: HTMLButtonElement | null) {
+  if (button) {
+    requestAnimationFrame(() => button.focus());
+  }
+}
+
 interface ConfirmDialogProps {
   title: string;
   children: ReactNode;
   stayLabel: string;
   goOnLabel: string;
+  /** Makes the button that stays the main one, and puts it last. */
+  isStayMain?: boolean;
   onStay: () => void;
   onGoOn: () => void;
   /** Escape. */
@@ -45,11 +54,26 @@ export function ConfirmDialog({
   children,
   stayLabel,
   goOnLabel,
+  isStayMain = false,
   onStay,
   onGoOn,
   onDismiss,
 }: ConfirmDialogProps): ReactElement {
   const layout = useDialogStyles();
+  const stay = (
+    <Button
+      ref={isStayMain ? takeFocusFirst : takeFocus}
+      appearance={isStayMain ? 'primary' : 'secondary'}
+      onClick={onStay}
+    >
+      {stayLabel}
+    </Button>
+  );
+  const goOn = (
+    <Button appearance={isStayMain ? 'secondary' : 'primary'} onClick={onGoOn}>
+      {goOnLabel}
+    </Button>
+  );
 
   return (
     <Dialog
@@ -71,12 +95,8 @@ export function ConfirmDialog({
           <DialogTitle className={layout.title}>{title}</DialogTitle>
           <DialogContent>{children}</DialogContent>
           <DialogActions>
-            <Button ref={takeFocus} onClick={onStay}>
-              {stayLabel}
-            </Button>
-            <Button appearance="primary" onClick={onGoOn}>
-              {goOnLabel}
-            </Button>
+            {isStayMain ? goOn : stay}
+            {isStayMain ? stay : goOn}
           </DialogActions>
         </DialogBody>
       </DialogSurface>

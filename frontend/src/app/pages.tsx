@@ -1,52 +1,65 @@
 /*
- * Shows the gallery, with the form that the address asks for over it, and joins
- * the two to the forms' answers, which outlive both.
+ * Shows the gallery, with the form that the address asks for over it, and keeps
+ * a form that holds something from closing unasked.
  */
 import {memo, useState} from 'react';
 import type {ReactElement} from 'react';
 
-import {useDrafts} from '@/features/form/use-drafts';
 import {useLeaveWarning} from '@/features/form/use-leave-warning';
 import {GalleryPage} from '@/features/templates/gallery-page';
 
 import {FormDrawer} from './form-drawer';
 import {LazyFormPage} from './lazy-form-page';
 import {usePageAddress} from './use-page-address';
+import {usePageRestore} from './use-page-restore';
 
 // Typing in a form must not draw the gallery again.
 const Gallery = memo(GalleryPage);
 
 export function Pages(): ReactElement {
-  const {openId, leftId, galleryVisit, close} = usePageAddress();
-  const {draftOf, unfinished, actions} = useDrafts();
-  useLeaveWarning(unfinished.size > 0);
+  // Whether closing the form would lose something, which the form tells.
+  const [hasSomethingToLose, setHasSomethingToLose] = useState(false);
+  const {openId, leftId, galleryVisit, isAsking, close, stay, leave} =
+    usePageAddress(hasSomethingToLose);
+  useLeaveWarning(hasSomethingToLose && openId !== undefined);
+  const [restoreCount, setRestoreCount] = useState(0);
+  // A page that comes back must not bring its answers with it.
+  usePageRestore(() => {
+    stay();
+    setRestoreCount((count) => count + 1);
+  });
   // The form in the drawer, which stays while the drawer slides away.
-  const [drawnId, setDrawnId] = useState(openId);
-  if (openId !== undefined && openId !== drawnId) {
-    setDrawnId(openId);
+  const [drawn, setDrawn] = useState({id: openId, visit: galleryVisit});
+  if (
+    openId !== undefined &&
+    (openId !== drawn.id || galleryVisit !== drawn.visit)
+  ) {
+    setDrawn({id: openId, visit: galleryVisit});
   }
 
   return (
     <>
       <Gallery
-        isShown={drawnId === undefined}
+        isShown={drawn.id === undefined}
         visit={galleryVisit}
-        unfinished={unfinished}
         returnedFrom={leftId}
-        onRemoved={actions.discard}
       />
       <FormDrawer
         isOpen={openId !== undefined}
         onClose={close}
-        onGone={() => setDrawnId(undefined)}
+        onGone={() => setDrawn((last) => ({...last, id: undefined}))}
       >
-        {/* A new form for every template, so nothing of another one stays. */}
-        {drawnId !== undefined && (
+        {/* A new form for every opening, so nothing of another one stays. */}
+        {drawn.id !== undefined && (
           <LazyFormPage
-            key={drawnId}
-            templateId={drawnId}
-            draft={draftOf(drawnId)}
-            actions={actions}
+            key={`${drawn.id} ${drawn.visit} ${restoreCount}`}
+            templateId={drawn.id}
+            closing={{
+              isAsked: isAsking,
+              onStay: stay,
+              onDiscard: leave,
+              onHasSomethingToLose: setHasSomethingToLose,
+            }}
           />
         )}
       </FormDrawer>

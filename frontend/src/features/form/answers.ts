@@ -27,8 +27,11 @@ function areSame(answers: Answers, others: Answers): boolean {
   );
 }
 
-/** Whether there are answers that no downloaded document holds. */
-export function isUnfinished({answers, downloaded}: Draft): boolean {
+/**
+ * Whether answers have changed since the form opened and no downloaded document
+ * holds them.
+ */
+export function isUnsaved({answers, downloaded}: Draft): boolean {
   return (
     hasAnswers(answers) &&
     !(downloaded !== undefined && areSame(answers, downloaded))

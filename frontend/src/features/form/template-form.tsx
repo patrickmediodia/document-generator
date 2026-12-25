@@ -3,14 +3,16 @@ import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
 import {useCallback, useEffect, useState} from 'react';
 import type {ReactElement} from 'react';
 
-import type {Draft} from './answers';
+import {emptyDraft, isUnsaved, withAnswer} from './answers';
+import {CloseQuestion} from './close-question';
+import type {Closing} from './close-question';
 import {FormActions} from './download/form-actions';
 import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
+import {useLastField} from './fields/use-last-field';
 import {useUnfinishedDates} from './fields/use-unfinished-dates';
 import {FormHeader} from './form-header';
 import type {FormField as Description, FormTemplate} from './form-template';
-import type {DraftActions} from './use-drafts';
 
 const useStyles = makeStyles({
   // Lets the header, the body and the footer be the drawer's own.
@@ -40,43 +42,47 @@ const useStyles = makeStyles({
 interface TemplateFormProps {
   templateId: string;
   template: FormTemplate;
-  draft: Draft;
-  actions: DraftActions;
+  closing: Closing;
 }
 
 export function TemplateForm({
   templateId,
   template: {name, fields},
-  draft,
-  actions,
+  closing: {isAsked, onStay, onDiscard, onHasSomethingToLose},
 }: TemplateFormProps): ReactElement {
   const styles = useStyles();
+  const [draft, setDraft] = useState(emptyDraft);
   const unfinishedDates = useUnfinishedDates();
+  const lastField = useLastField();
   // A new number draws the fields anew, which empties half-typed dates too.
   const [clearCount, setClearCount] = useState(0);
   const download = useDownload({
     templateId,
     templateName: name,
     fields,
-    onSaved: (answers) => actions.markDownloaded(templateId, answers),
+    onSaved: (downloaded) => setDraft((last) => ({...last, downloaded})),
   });
-  const {dismiss, isGone} = download;
+  const {dismiss} = download;
+  const hasSomethingToLose =
+    // Closing cancels a document that is being made.
+    download.isPreparing || unfinishedDates.ids.size > 0 || isUnsaved(draft);
 
-  // A deleted template cannot be opened again, so its answers go on leaving.
   useEffect(() => {
-    if (!isGone) {
-      return undefined;
-    }
-    return () => actions.discard(templateId);
-  }, [isGone, actions, templateId]);
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- the form keeps its answers, and the app learns only whether there is something to lose
+    onHasSomethingToLose(hasSomethingToLose);
+    return () => onHasSomethingToLose(false);
+  }, [hasSomethingToLose, onHasSomethingToLose]);
 
   const answer = useCallback(
     (field: Description, value: string | boolean) => {
       // The message is about answers that have now changed.
       dismiss();
-      actions.answer(templateId, field, value);
+      setDraft((last) => ({
+        ...last,
+        answers: withAnswer(last.answers, field, value),
+      }));
     },
-    [actions, dismiss, templateId],
+    [dismiss],
   );
 
   return (
@@ -88,7 +94,10 @@ export function TemplateForm({
       onSubmit={(event) => event.preventDefault()}
     >
       <FormHeader name={name} />
-      <DrawerBody className={styles.body}>
+      <DrawerBody
+        className={styles.body}
+        onFocus={(event) => lastField.note(event.target)}
+      >
         <div key={clearCount} className={styles.fields}>
           {fields.map((field) => (
             <FormField
@@ -107,12 +116,28 @@ export function TemplateForm({
         answers={draft.answers}
         unfinishedDates={unfinishedDates.ids}
         download={download}
+        isInterrupted={isAsked}
         onClear={() => {
-          actions.clear(templateId);
+          setDraft(emptyDraft);
           unfinishedDates.forgetAll();
           setClearCount((count) => count + 1);
         }}
       />
+      {isAsked && (
+        <CloseQuestion
+          templateName={name}
+          canDownload={!download.isGone}
+          onStay={() => {
+            onStay();
+            // After the question has let go of focus.
+            requestAnimationFrame(() => lastField.focus(fields[0]?.id));
+          }}
+          onDiscard={() => {
+            download.cancel();
+            onDiscard();
+          }}
+        />
+      )}
     </form>
   );
 }

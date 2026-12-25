@@ -47,10 +47,15 @@ export function DateControl({
         onTyping(false);
         check(event.target);
       }}
-      // Emptying a part of a date that has no value yet changes nothing else.
+      // Typing or emptying a part of a date that has no value yet changes
+      // nothing else.
       onKeyUp={(event) => {
-        if (isUnfinished) {
-          check(event.currentTarget);
+        const input = event.currentTarget;
+        if (!isUnfinished && input.validity.badInput) {
+          onTyping(true);
+          check(input);
+        } else if (isUnfinished) {
+          check(input);
         }
       }}
     />

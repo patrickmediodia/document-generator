@@ -27,7 +27,7 @@ export function useShowStored({
   remove,
   replace,
 }: ShowStoredOptions): (stored: AlreadyStored) => void {
-  const newSignal = useRequestSignal();
+  const {newSignal} = useRequestSignal();
   // What had focus when a card was removed, until it leaves the page.
   const focusedRef = useRef<Element>(null);
 
