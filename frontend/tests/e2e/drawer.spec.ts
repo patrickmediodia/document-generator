@@ -165,6 +165,10 @@ test('closes one layer at a time on Escape', async ({page}) => {
   await page.keyboard.press('Escape');
   await expect(question).toBeHidden();
   await expect(page.getByRole('combobox', {name: 'City'})).toBeVisible();
+  // Until focus is back in the drawer, nothing there hears a key.
+  await expect(
+    page.getByRole('button', {name: 'Download Word file'}),
+  ).toBeFocused();
 
   await page.keyboard.press('Escape');
   await expectGallery(page);

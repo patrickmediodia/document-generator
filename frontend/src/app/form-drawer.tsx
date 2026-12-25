@@ -1,5 +1,6 @@
 /* The drawer over the gallery, which a template's form is shown in. */
 import {
+  makeStaticStyles,
   makeStyles,
   OverlayDrawer,
   tokens,
@@ -11,6 +12,14 @@ import type {ReactElement, ReactNode} from 'react';
 // A narrower window, such as a phone's, gives it the whole screen. A share of
 // the window leaves its scroll bar out, which vw would not.
 const width = 'min(640px, 100%)';
+
+// Fluent locks the page's scrolling only if it scrolls as the drawer opens,
+// which a gallery that is still loading does not.
+const useScrollLock = makeStaticStyles({
+  // The scroll bar's place is kept, so that nothing moves sideways without it.
+  html: {scrollbarGutter: 'stable'},
+  'html:has([data-form-drawer])': {overflowY: 'hidden'},
+});
 
 const useStyles = makeStyles({
   drawer: {
@@ -39,6 +48,7 @@ export function FormDrawer({
   onGone,
   children,
 }: FormDrawerProps): ReactElement {
+  useScrollLock();
   const styles = useStyles();
   const drawerRef = useRef<HTMLDivElement>(null);
   // Fluent types this ref as never with React 19.3 types, which still allow the
@@ -58,6 +68,7 @@ export function FormDrawer({
   return (
     <OverlayDrawer
       ref={ref}
+      data-form-drawer
       className={styles.drawer}
       position="end"
       open={isOpen}
