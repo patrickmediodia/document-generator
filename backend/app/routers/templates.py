@@ -33,7 +33,7 @@ router = fastapi.APIRouter(
 def list_templates(
     library: dependencies.LibraryDep,
 ) -> api_models.TemplateList:
-    """Returns every template, newest first."""
+    """Returns every template that can be read, newest first."""
     return api_models.TemplateList(templates=library.summaries())
 
 

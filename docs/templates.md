@@ -29,9 +29,14 @@ A crash or power cut cannot leave a template without its file, as long as the
 disk keeps what it confirms and nobody changes the folder by hand. A start
 removes what an interrupted upload or deletion left behind.
 
-If a file is damaged or missing all the same, filling its template fails, while
-the list and the other templates work. The server's log names the file. Upload
-the same file again to repair it: the template keeps its name and date.
+If a file is damaged or missing all the same, filling its template fails with
+`template_file_damaged`, while the list and the other templates work. The
+server's log names the file. Upload the same file again to repair it: the
+template keeps its name and date.
+
+If the database holds a template that cannot be read, the list leaves it out and
+shows the others. The server's log names its row. Restore a saved copy to get it
+back.
 
 To copy the library, stop the server and copy the whole directory. A copy made
 while the app runs can mix old and new.
