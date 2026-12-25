@@ -13,6 +13,8 @@ const apiProxy = {
 // Vite loads its configuration from the default export.
 export default defineConfig({
   plugins: [react()],
+  // The page size check reads from this which files load together.
+  build: {manifest: true},
   resolve: {
     alias: {'@': fileURLToPath(new URL('./src', import.meta.url))},
   },

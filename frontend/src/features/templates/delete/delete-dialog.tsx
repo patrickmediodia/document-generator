@@ -14,15 +14,12 @@ import {
 } from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
+import {useDialogStyles} from '@/components/dialog-styles';
+
 import type {TemplateSummary} from '../template-answers';
 import {useDelete} from './use-delete';
 
 const useStyles = makeStyles({
-  // On a short screen the whole dialog scrolls, so a long title cannot push the
-  // buttons out of reach.
-  surface: {overflowY: 'auto'},
-  body: {maxHeight: 'none'},
-  title: {overflowWrap: 'anywhere'},
   failure: {marginBlockStart: tokens.spacingVerticalM},
 });
 
@@ -33,6 +30,8 @@ function bringIntoView(element: HTMLElement | null) {
 
 interface DeleteDialogProps {
   template: TemplateSummary;
+  /** Its form has answers that have not been downloaded. */
+  hasUnfinished: boolean;
   onCancel: () => void;
   onDeleted: (template: TemplateSummary) => void;
 }
@@ -40,10 +39,12 @@ interface DeleteDialogProps {
 /** Asks before deleting, and stays open until the template is gone. */
 export function DeleteDialog({
   template,
+  hasUnfinished,
   onCancel,
   onDeleted,
 }: DeleteDialogProps): ReactElement {
   const styles = useStyles();
+  const layout = useDialogStyles();
   const {isDeleting, failure, confirm} = useDelete(template.id, () =>
     onDeleted(template),
   );
@@ -58,15 +59,16 @@ export function DeleteDialog({
         }
       }}
     >
-      <DialogSurface className={styles.surface}>
-        <DialogBody className={styles.body}>
-          <DialogTitle className={styles.title}>
+      <DialogSurface className={layout.surface}>
+        <DialogBody className={layout.body}>
+          <DialogTitle className={layout.title}>
             {`Delete "${template.name}"?`}
           </DialogTitle>
           <DialogContent>
             {
               "You can't undo this. The Word file you uploaded it from isn't affected."
             }
+            {hasUnfinished && ' Your unfinished answers will be lost too.'}
             {failure !== undefined && (
               <div ref={bringIntoView} className={styles.failure}>
                 <MessageBar intent="error" layout="multiline">

@@ -43,6 +43,22 @@ def notice(skipped: places.Skipped) -> api_models.Notice:
     )
 
 
+def differing_checkboxes(label: str) -> api_models.Notice:
+    """Says that boxes with one name are not ticked alike.
+
+    Returns:
+        The published notice.
+    """
+    return api_models.Notice(
+        code=api_models.NoticeCode.DIFFERING_CHECKBOXES,
+        message=(
+            f"Boxes named {_quote(label)} are not all ticked alike, so they "
+            "start unticked. Your answer applies to all of them. To start them "
+            "ticked, tick every one in Word and upload the document again."
+        ),
+    )
+
+
 def conflict(label: str) -> str:
     """Says that places with one name cannot take the same value.
 

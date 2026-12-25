@@ -39,12 +39,15 @@ guide, with absolute imports.
 | `limited_process.py` | Running a program in a new process, within limits |
 | `document_maker.py` | Making a filled document from a stored template |
 | `template_library.py` | Adding, finding and deleting templates |
+| `template_store.py` | Keeping each template and its file together, by the order of its steps |
+| `file_folder.py` | The files on disk, each named by its fingerprint |
 | `config.py` | Settings read from the environment |
 | `exception_handlers.py` | Errors turned into the contract's error body |
 | `errors.py` | The errors that one part raises for another |
 | `database/` | Keeping templates in a database. Only this package may import `sqlite3`, which lint enforces |
-| `database/sqlite.py` | The operations on the templates in SQLite |
-| `database/sqlite_format.py` | The SQLite tables, and upgrading an older library |
+| `database/sqlite.py` | The operations on templates and the list of files in SQLite |
+| `database/sqlite_connection.py` | Opening SQLite with the settings that keep data safe |
+| `database/sqlite_format.py` | The SQLite tables, and refusing another format |
 | `api_models.py` | Models generated from the specification |
 | `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |

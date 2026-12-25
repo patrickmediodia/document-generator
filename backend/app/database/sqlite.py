@@ -1,179 +1,251 @@
-"""Keeps templates and their files in one SQLite database."""
+"""Keeps the details of templates and the list of their files in SQLite."""
 
 from collections.abc import Iterator
 import contextlib
 import json
+import os
 import pathlib
 import sqlite3
+import threading
+import typing
 import uuid
 
 from app import api_models
 from app import errors
+from app.database import sqlite_connection
 from app.database import sqlite_format
 
 FILE_NAME = "templates.sqlite3"
-LOCK_TIMEOUT_SECONDS = 5.0
-# A template as the API describes it, from the two tables.
 _TEMPLATE = (
-    "SELECT json_object('id', id, 'name', name, 'uploaded_at',"
-    " uploaded_at, 'sha256', sha256, 'fields', json(fields), 'notices',"
-    " json(notices)) FROM templates"
-    " LEFT JOIN template_hashes ON template_id = id"
+    "SELECT id, name, uploaded_at, sha256, fields, notices FROM templates"
 )
 
 
-def _why_not_started(
-    directory: pathlib.Path, version: int, error: OSError | errors.StorageError
-) -> str:
-    """Says why the library cannot be opened, and what to do about it.
+class Contents(typing.NamedTuple):
+    """What a database holds, as far as a start needs to know.
 
-    Args:
-        directory: The data directory.
-        version: The library's format, or 0 if none was read.
-        error: What went wrong.
-
-    Returns:
-        The message for the person who starts the app.
+    Attributes:
+        is_blank: True if it is missing, or nothing was ever written to it.
+        has_template: True if it has at least one template.
     """
-    code = getattr(error.__cause__, "sqlite_errorcode", 0)
-    # The low byte is the kind of an extended result code.
-    if code & 0xFF == sqlite3.SQLITE_BUSY:
-        return (
-            f"Another copy of the app is using the library in {directory}."
-            " Nothing was changed. Stop that copy, or wait until it has"
-            " started, then start this one again."
-        )
-    if 0 < version < sqlite_format.SCHEMA_VERSION:
-        return (
-            f"The library in {directory} could not be upgraded: {error}."
-            " Nothing was changed. If the disk is full, make room. Check that"
-            " the app can write to the folder. Then start the app again."
-        )
-    return (
-        f"Cannot use the data directory {directory}: {error}. Set "
-        "DOCGEN_DATA_DIR to a directory this app can write to."
+
+    is_blank: bool
+    has_template: bool
+
+
+class StoredFile(typing.NamedTuple):
+    """The file of a template.
+
+    Attributes:
+        sha256: Its fingerprint.
+        size: Its length in bytes.
+    """
+
+    sha256: str
+    size: int
+
+
+def _template(row: tuple[str, str, str, str, str, str]) -> api_models.Template:
+    identifier, name, uploaded_at, sha256, fields, notices = row
+    return api_models.Template.model_validate(
+        {
+            "id": identifier,
+            "name": name,
+            "uploaded_at": uploaded_at,
+            "sha256": sha256,
+            "fields": json.loads(fields),
+            "notices": json.loads(notices),
+        }
     )
 
 
+class Change:
+    """What one block of `Database.change` can do with its file."""
+
+    def __init__(self, connection: sqlite3.Connection, sha256: str) -> None:
+        """Sets what is changed.
+
+        Args:
+            connection: A connection that holds the write lock.
+            sha256: The fingerprint of the file.
+        """
+        self._connection = connection
+        self._sha256 = sha256
+
+    def announce(self, size: int) -> None:
+        """Records that the file may be on the disk from now on."""
+        self._connection.execute(
+            "INSERT INTO files VALUES (?, ?) ON CONFLICT DO NOTHING",
+            (self._sha256, size),
+        )
+
+    def is_announced(self) -> bool:
+        """Looks for the record of the file.
+
+        Returns:
+            True if the file may be on the disk.
+        """
+        row = self._connection.execute(
+            "SELECT 1 FROM files WHERE sha256 = ?", (self._sha256,)
+        ).fetchone()
+        return row is not None
+
+    def template_with_file(self) -> api_models.Template | None:
+        """Reads the template that has this file.
+
+        Returns:
+            The template, or None if no template has the file.
+        """
+        row = self._connection.execute(
+            f"{_TEMPLATE} WHERE sha256 = ?", (self._sha256,)
+        ).fetchone()
+        return None if row is None else _template(row)
+
+    def add(self, template: api_models.Template) -> None:
+        """Adds a template that has this file, which must be announced."""
+        described = template.model_dump(mode="json")
+        self._connection.execute(
+            "INSERT INTO templates VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                described["id"],
+                template.name,
+                template.uploaded_at.isoformat(timespec="microseconds"),
+                json.dumps(described["fields"]),
+                json.dumps(described["notices"]),
+                self._sha256,
+            ),
+        )
+
+    def remove(self, identifier: uuid.UUID) -> bool:
+        """Removes a template that has this file.
+
+        Returns:
+            True if there was one with this ID.
+        """
+        cursor = self._connection.execute(
+            "DELETE FROM templates WHERE id = ? AND sha256 = ?",
+            (str(identifier), self._sha256),
+        )
+        return cursor.rowcount == 1
+
+    def forget_file(self) -> bool:
+        """Removes the record of the file, unless something uses the file.
+
+        Nothing may follow a refusal in the same block: not every database can
+        carry on after one.
+
+        Returns:
+            True if the record was removed now, so that the file may go.
+
+        Raises:
+            IntegrityError: Something but a reference refused the removal.
+        """
+        try:
+            cursor = self._connection.execute(
+                "DELETE FROM files WHERE sha256 = ?", (self._sha256,)
+            )
+        except sqlite3.IntegrityError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY:
+                raise
+            return False
+        return cursor.rowcount == 1
+
+
 class Database:
-    """Reads and writes templates, one connection and transaction at a time."""
+    """Reads and writes the details of one library.
+
+    A read ends before its method returns, so that nobody else waits while the
+    caller opens a file or sends an answer. Only `look` lasts as long as its
+    block, at a start.
+    """
 
     def __init__(self, directory: pathlib.Path) -> None:
-        """Sets where the data is kept.
+        """Sets where the database is.
 
         Args:
             directory: The data directory.
         """
-        self._path = directory.absolute() / FILE_NAME
+        self._directory = directory.absolute()
+        self._path = self._directory / FILE_NAME
+        # SQLite's own waiting is not first come, first served.
+        self._changing = threading.Lock()
+
+    def _transaction(
+        self, lock: str = "DEFERRED"
+    ) -> contextlib.AbstractContextManager[sqlite3.Connection]:
+        return sqlite_connection.transaction(self._path, lock)
 
     @contextlib.contextmanager
-    def _transaction(
-        self, mode: str = "rw", lock: str = "DEFERRED"
-    ) -> Iterator[sqlite3.Connection]:
-        """Opens a connection and runs one transaction on it.
-
-        Args:
-            mode: "rw" fails on a missing file, "rwc" creates it.
-            lock: "IMMEDIATE" takes the write lock before anything is read.
+    def _starting(self) -> Iterator[None]:
+        """Says so when a start fails because another copy holds the library.
 
         Yields:
-            The connection.
+            Nothing.
 
         Raises:
-            StorageError: The database cannot be read or written, or holds
-                values that cannot be read back.
+            StartError: Another process holds the library.
+            StorageError: The database cannot be read or written.
         """
         try:
-            connection = sqlite3.connect(
-                f"{self._path.as_uri()}?mode={mode}",
-                timeout=LOCK_TIMEOUT_SECONDS,
-                uri=True,
-                autocommit=True,
-            )
-            # Closing rolls back what is not committed. There is no rollback
-            # statement whose own failure could replace the first error.
-            with contextlib.closing(connection):
-                # Keep temporary data, which may hold content, off the disk.
-                connection.execute("PRAGMA temp_store = MEMORY")
-                # Deleted templates are private documents, so overwrite them.
-                connection.execute("PRAGMA secure_delete = ON")
-                connection.execute(f"BEGIN {lock}")
-                yield connection
-                connection.execute("COMMIT")
-        except (sqlite3.Error, ValueError) as error:
-            raise errors.StorageError(str(error).partition("\n")[0]) from error
-
-    def prepare(self) -> None:
-        """Creates the data directory and library, or brings it up to date.
-
-        Raises:
-            StorageError: The directory cannot be used, another process holds
-                the library, it cannot be upgraded, or a newer version of the
-                app wrote it.
-        """
-        directory = self._path.parent
-        version = 0
-        try:
-            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-            with self._transaction("rwc", "IMMEDIATE") as connection:
-                version = sqlite_format.read_version(connection)
-                if version > sqlite_format.SCHEMA_VERSION:
-                    raise errors.StorageError(
-                        "a newer version of the app wrote it"
-                    )
-                sqlite_format.bring_up_to_date(connection)
-        except (OSError, errors.StorageError) as error:
-            raise errors.StorageError(
-                _why_not_started(directory, version, error)
+            yield
+        except errors.StorageError as error:
+            code = getattr(error.__cause__, "sqlite_errorcode", 0)
+            # The low byte is the kind of an extended result code.
+            if code & 0xFF != sqlite3.SQLITE_BUSY:
+                raise
+            raise errors.StartError(
+                f"Another copy of the app is using the library in"
+                f" {self._directory}. Stop that copy, or wait until it has"
+                " started, then start this one again."
             ) from error
 
-    def add(
-        self, template: api_models.Template, content: bytes
-    ) -> api_models.Template | None:
-        """Stores a template and its file, unless the file is already stored.
+    @contextlib.contextmanager
+    def look(self) -> Iterator[Contents]:
+        """Looks at the database before anything is created.
 
-        Args:
-            template: The template as the API describes it.
-            content: The uploaded file.
+        SQLite may have to undo an interrupted change first, so an existing
+        database is opened for writing too.
 
-        Returns:
-            None if the template was added, else the newest one of those that
-            hold the same file.
+        Yields:
+            What it holds. No template can be removed until the block ends, so
+            every template that it shows still has its file.
 
         Raises:
-            StorageError: The database cannot be read or written, or has the
-                hash without its template.
+            StartError: This SQLite or the library's format cannot be used, or
+                another process holds the library.
+            StorageError: The database cannot be read or written.
         """
-        described = template.model_dump(mode="json")
-        with self._transaction() as connection:
-            # Writing first takes the write lock, so that nobody can add or
-            # delete this file until the transaction ends.
-            added = connection.execute(
-                "INSERT INTO template_hashes SELECT ?, ? WHERE NOT EXISTS"
-                " (SELECT 1 FROM template_hashes WHERE sha256 = ?)",
-                (described["id"], template.sha256, template.sha256),
+        sqlite_connection.require_folder_flushing()
+        if not self._path.exists():
+            yield Contents(is_blank=True, has_template=False)
+            return
+        # Nothing is written, so there is nothing that a block that raises
+        # could save.
+        # pylint: disable-next=contextmanager-generator-missing-cleanup
+        with self._starting(), self._transaction() as connection:
+            sqlite_format.require_current(connection, self._directory)
+            blank = sqlite_format.is_blank(connection)
+            row = (
+                None
+                if blank
+                else connection.execute("SELECT 1 FROM templates").fetchone()
             )
-            if added.rowcount == 0:
-                row = connection.execute(
-                    f"{_TEMPLATE} WHERE sha256 = ?"
-                    " ORDER BY uploaded_at DESC, templates.rowid DESC LIMIT 1",
-                    (template.sha256,),
-                ).fetchone()
-                if row is None:
-                    raise errors.StorageError("a hash has no template")
-                return api_models.Template.model_validate_json(row[0])
-            connection.execute(
-                "INSERT INTO templates VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    described["id"],
-                    template.name,
-                    template.uploaded_at.isoformat(timespec="microseconds"),
-                    json.dumps(described["fields"]),
-                    json.dumps(described["notices"]),
-                    content,
-                ),
-            )
-            return None
+            yield Contents(is_blank=blank, has_template=row is not None)
+
+    def prepare(self) -> None:
+        """Creates the database if it is blank, private to this user.
+
+        Raises:
+            OSError: The database file cannot be created or closed to others.
+            StartError: Another process holds the library, or it has another
+                format.
+            StorageError: The database cannot be written.
+        """
+        os.close(os.open(self._path, os.O_RDWR | os.O_CREAT, 0o600))
+        self._path.chmod(0o600)
+        with self._starting(), self._transaction("IMMEDIATE") as connection:
+            sqlite_format.require_current(connection, self._directory)
+            sqlite_format.create(connection)
 
     def summaries(self) -> list[api_models.TemplateSummary]:
         """Lists the templates.
@@ -183,15 +255,18 @@ class Database:
         """
         with self._transaction() as connection:
             rows = connection.execute(
-                "SELECT json_object('id', id, 'name', name, 'uploaded_at',"
-                " uploaded_at, 'sha256', sha256, 'field_count',"
-                " json_array_length(fields)) FROM templates"
-                " LEFT JOIN template_hashes ON template_id = id"
-                " ORDER BY uploaded_at DESC, templates.rowid DESC"
+                "SELECT id, name, uploaded_at, sha256, fields FROM templates"
+                " ORDER BY uploaded_at DESC, rowid DESC"
             ).fetchall()
             return [
-                api_models.TemplateSummary.model_validate_json(row[0])
-                for row in rows
+                api_models.TemplateSummary(
+                    id=identifier,
+                    name=name,
+                    uploaded_at=uploaded_at,
+                    sha256=sha256,
+                    field_count=len(json.loads(fields)),
+                )
+                for identifier, name, uploaded_at, sha256, fields in rows
             ]
 
     def get(self, identifier: uuid.UUID) -> api_models.Template | None:
@@ -204,38 +279,54 @@ class Database:
             row = connection.execute(
                 f"{_TEMPLATE} WHERE id = ?", (str(identifier),)
             ).fetchone()
-            if row is None:
-                return None
-            return api_models.Template.model_validate_json(row[0])
+            return None if row is None else _template(row)
 
-    def content(self, identifier: uuid.UUID) -> bytes | None:
-        """Reads the file of one template.
+    def file_of(self, identifier: uuid.UUID) -> StoredFile | None:
+        """Reads which file a template has.
 
         Returns:
             The file, or None if there is no template with this ID.
         """
         with self._transaction() as connection:
             row = connection.execute(
-                "SELECT content FROM templates WHERE id = ?",
+                "SELECT files.sha256, files.size FROM templates"
+                " JOIN files USING (sha256) WHERE templates.id = ?",
                 (str(identifier),),
             ).fetchone()
-            if row is None:
-                return None
-            content: bytes = row[0]
-            return content
+            return None if row is None else StoredFile(*row)
 
-    def delete(self, identifier: uuid.UUID) -> bool:
-        """Deletes one template.
+    @contextlib.contextmanager
+    def change(self, sha256: str) -> Iterator[Change]:
+        """Changes what uses one file, while nobody else does.
+
+        Args:
+            sha256: The fingerprint of the file.
+
+        Yields:
+            What can be done. All of it is saved when the block ends, or
+            nothing if the block raises.
+
+        Raises:
+            StorageError: The database cannot be read or written.
+        """
+        # A block that raises must not be saved, and is not: the transaction
+        # commits only after its yield returns, and closing rolls back.
+        # pylint: disable-next=contextmanager-generator-missing-cleanup
+        with self._changing, self._transaction("IMMEDIATE") as connection:
+            yield Change(connection, sha256)
+
+    def unused_files(self) -> list[str]:
+        """Finds the records of files that nothing uses.
+
+        Each table with files needs a condition here, as `sqlite_format` says.
 
         Returns:
-            True if there was one with this ID.
+            Their fingerprints.
         """
         with self._transaction() as connection:
-            cursor = connection.execute(
-                "DELETE FROM templates WHERE id = ?", (str(identifier),)
-            )
-            connection.execute(
-                "DELETE FROM template_hashes WHERE template_id = ?",
-                (str(identifier),),
-            )
-            return cursor.rowcount == 1
+            rows = connection.execute(
+                "SELECT sha256 FROM files WHERE NOT EXISTS"
+                " (SELECT 1 FROM templates"
+                " WHERE templates.sha256 = files.sha256)"
+            ).fetchall()
+            return [sha256 for (sha256,) in rows]

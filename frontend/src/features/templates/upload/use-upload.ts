@@ -1,6 +1,7 @@
 import {useAnnounce} from '@fluentui/react-components';
 import {useRef, useState} from 'react';
-import type {RefObject} from 'react';
+
+import {useRequestSignal} from '@/components/use-request-signal';
 
 import {checkFiles} from './check-files';
 import {describeUpload} from './describe-upload';
@@ -9,18 +10,8 @@ import type {TemplateSummary} from '../template-answers';
 import {uploadTemplate} from '../templates-api';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
-import {useRequestSignal} from '../use-request-signal';
 
 export const progressText = 'Checking the document for fields…';
-
-/** Moves focus to the fallback if the focused control left the page. */
-function rescueFocus(fallbackRef: RefObject<HTMLElement | null>) {
-  requestAnimationFrame(() => {
-    if (document.activeElement === document.body) {
-      fallbackRef.current?.focus();
-    }
-  });
-}
 
 interface UploadOptions {
   refs: GalleryRefs;
@@ -38,7 +29,7 @@ interface UploadControl {
 }
 
 export function useUpload({
-  refs: {resultRef, uploadButtonRef, searchRef},
+  refs: {resultRef, uploadButtonRef},
   onStart,
   onFinish,
 }: UploadOptions): UploadControl {
@@ -58,12 +49,6 @@ export function useUpload({
     onStart();
   }
 
-  function finish(message: ResultMessage, added?: TemplateSummary) {
-    onFinish(message, added);
-    // Success clears the search, which can remove the focused control.
-    rescueFocus(searchRef);
-  }
-
   async function send(upload: Upload, afterNoAnswer: boolean) {
     sendingRef.current = true;
     setFileName(upload.file.name);
@@ -75,7 +60,7 @@ export function useUpload({
     }
     sendingRef.current = false;
     setFileName(undefined);
-    finish(
+    onFinish(
       describeUpload(upload, result, afterNoAnswer),
       result.kind === 'ok' ? result.data.summary : undefined,
     );
@@ -90,7 +75,7 @@ export function useUpload({
       begin();
       const checked = checkFiles([first, ...others]);
       if ('refused' in checked) {
-        finish(checked.refused);
+        onFinish(checked.refused);
       } else {
         void send(checked.upload, false);
       }

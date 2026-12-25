@@ -1,26 +1,28 @@
 /* Checks what the API answers before the page uses it. */
 import type {components} from '@/api-types';
+import {isCount, isRecord, readEach} from '@/lib/read-json';
 
 export type TemplateSummary = components['schemas']['TemplateSummary'];
+
+/** The notice about something that was taken in but may need a change. */
+const toCheckCode: components['schemas']['NoticeCode'] = 'differing_checkboxes';
+
+export interface Notice {
+  /** In the API's own words. */
+  message: string;
+  /** To check, where every other notice is about something left out. */
+  isToCheck: boolean;
+}
 
 /** What the page reads of one template. */
 export interface TemplateDetails {
   summary: TemplateSummary;
-  /** What the API left as it was, in its own words. */
-  notices: string[];
+  notices: Notice[];
 }
 
 export interface UploadedTemplate extends TemplateDetails {
   /** The file was in the library before this upload. */
   wasStored: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 function isSha256(value: unknown): value is string {
@@ -52,22 +54,14 @@ function readSummary(value: unknown): TemplateSummary | undefined {
   return {...identity, field_count: value.field_count};
 }
 
-function readNotice(value: unknown): string | undefined {
-  return isRecord(value) && typeof value.message === 'string'
-    ? value.message
-    : undefined;
-}
-
-/** Reads every item, or nothing if the value is not a list of good items. */
-function readEach<Item>(
-  value: unknown,
-  readItem: (item: unknown) => Item | undefined,
-): Item[] | undefined {
-  if (!Array.isArray(value)) {
+function readNotice(value: unknown): Notice | undefined {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const items = value.map(readItem).filter((item) => item !== undefined);
-  return items.length === value.length ? items : undefined;
+  const {code, message} = value;
+  return typeof code === 'string' && typeof message === 'string'
+    ? {message, isToCheck: code === toCheckCode}
+    : undefined;
 }
 
 export async function readTemplateList(

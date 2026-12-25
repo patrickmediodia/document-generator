@@ -18,13 +18,18 @@ frontend/src/
       upload/     button, drag and drop, file checks, progress
       delete/     the dialog and its request
       results/    success and error messages
+    form/         one template's form page and the answers put in it
+      fields/     the control for each kind of field
+      download/   bottom bar, its messages and dialogs, saving the file
   components/     what more than one part of the app uses
-  lib/            shared code without React, such as the request function
+  lib/            shared code without React, such as requests and addresses
   api-types.ts    generated from openapi.yaml
 ```
 
 - Inside a large feature, group files by what the user does, not by kind.
 - Features do not import from each other. `app/` connects them.
+- `app/` also shows the page that the address asks for, and loads the form's
+  code when the first form opens.
 - `components/` and `lib/` never import from a feature or from `app/`.
 - Requests are sent through `lib/`.
 - Import files directly, without `index.ts` files that re-export others.
@@ -135,7 +140,7 @@ test.use(causesErrors(errorStatus(503), noAnswer));
 #### Screenshots
 
 [`screenshots.spec.ts`](../frontend/tests/e2e/screenshots.spec.ts) compares the
-gallery and the delete dialog with the images in
+gallery, the form and their dialogs with the images in
 `frontend/tests/e2e/screenshots/`. Rendering differs between computers, so the
 images come from CI and only CI compares them. No pixel may differ.
 
@@ -197,10 +202,17 @@ the production build.
 #### Page size
 
 The browser test script fails when the build's JavaScript and CSS, compressed,
-are over the limit in
-[`check_page_size.py`](../scripts/ci/check_page_size.py). Raise the limit only
-with a reason in the pull request. After `npm run build`, run it alone from the
-repository root:
+are over a limit in
+[`check_page_size.py`](../scripts/ci/check_page_size.py):
+
+- 185 kB for what the browser loads when the app first opens.
+- 30 kB for each part that loads later, such as the form.
+
+The limits are separate so that opening the app stays quick, while code that
+only some visits need loads when it is needed. A part's size is everything it
+adds to the first load. Raise a limit only with a reason in the pull request.
+
+After `npm run build`, run it alone from the repository root:
 
 ```sh
 uv run --project backend --locked python scripts/ci/check_page_size.py frontend/dist

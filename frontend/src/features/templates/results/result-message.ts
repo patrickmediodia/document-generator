@@ -1,5 +1,5 @@
 /* What the message bar says about the last upload or deletion. */
-import type {TemplateSummary} from '../template-answers';
+import type {Notice, TemplateSummary} from '../template-answers';
 import type {Upload} from '../templates-api';
 
 /** What the person can do about a failed upload. */
@@ -23,22 +23,22 @@ export interface FailedUpload {
 export interface AlreadyStored {
   kind: 'alreadyStored';
   template: TemplateSummary;
-  notices: string[];
+  notices: Notice[];
   upload: Upload;
 }
 
 export type ResultMessage =
-  | {kind: 'uploaded'; name: string; fieldCount: number; notices: string[]}
+  | {kind: 'uploaded'; name: string; fieldCount: number; notices: Notice[]}
   | AlreadyStored
   /** Stored by this attempt or the one that got no answer. */
-  | {kind: 'inLibrary'; template: TemplateSummary; notices: string[]}
+  | {kind: 'inLibrary'; template: TemplateSummary; notices: Notice[]}
   /** The stored template went away before it could be shown. */
   | {kind: 'gone'; name: string; upload: Upload}
   | FailedUpload
   | {kind: 'deleted'; name: string};
 
-/** The items that the API left as they were. */
-export function noticesOf(message: ResultMessage): string[] {
+/** What the API had to say about the items of an upload. */
+export function noticesOf(message: ResultMessage): Notice[] {
   return 'notices' in message ? message.notices : [];
 }
 

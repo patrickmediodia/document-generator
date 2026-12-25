@@ -12,7 +12,7 @@ from fastapi import concurrency
 from app import api_models
 from app import checking
 from app import errors
-from app.database import sqlite
+from app import template_store
 from app.word import results
 
 
@@ -54,7 +54,7 @@ class TemplateLibrary:
 
     def __init__(
         self,
-        store: sqlite.Database,
+        store: template_store.TemplateStore,
         programs: checking.DocumentPrograms,
         clock: Callable[[], datetime.datetime],
     ) -> None:

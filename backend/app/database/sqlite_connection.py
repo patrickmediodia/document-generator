@@ -1,0 +1,75 @@
+"""Opens SQLite with the settings that keep the library's data safe."""
+
+from collections.abc import Iterator
+import contextlib
+import pathlib
+import sqlite3
+
+from app import errors
+
+LOCK_TIMEOUT_SECONDS = 5.0
+# What PRAGMA synchronous answers when it is EXTRA.
+_EXTRA = 3
+
+
+def _configure(connection: sqlite3.Connection) -> None:
+    # Keep temporary data, which may hold private text, off the disk.
+    connection.execute("PRAGMA temp_store = MEMORY")
+    # The details of a deleted template are private, so overwrite them.
+    connection.execute("PRAGMA secure_delete = ON")
+    connection.execute("PRAGMA foreign_keys = ON")
+    # Also flush the folder, or a power cut can undo the last saved change.
+    connection.execute("PRAGMA synchronous = EXTRA")
+
+
+def require_folder_flushing() -> None:
+    """Refuses a SQLite that accepts EXTRA and does not flush folders.
+
+    Raises:
+        StartError: This SQLite is built that way.
+    """
+    with contextlib.closing(sqlite3.connect(":memory:")) as connection:
+        _configure(connection)
+        options = connection.execute("PRAGMA compile_options").fetchall()
+        level = connection.execute("PRAGMA synchronous").fetchone()[0]
+    if ("DISABLE_DIRSYNC",) in options or level != _EXTRA:
+        raise errors.StartError(
+            "This Python has a SQLite that can lose templates in a power cut."
+            " Nothing was changed. Run `uv python install 3.14`, then start the"
+            " app with `uv run --managed-python`, or use its container."
+        )
+
+
+@contextlib.contextmanager
+def transaction(
+    path: pathlib.Path, lock: str = "DEFERRED"
+) -> Iterator[sqlite3.Connection]:
+    """Opens an existing database and runs one transaction on it.
+
+    Args:
+        path: The database, which is never created here.
+        lock: "IMMEDIATE" takes the write lock before anything is read.
+
+    Yields:
+        The connection.
+
+    Raises:
+        StorageError: The database cannot be read or written, or holds values
+            that cannot be read back.
+    """
+    try:
+        connection = sqlite3.connect(
+            f"{path.as_uri()}?mode=rw",
+            timeout=LOCK_TIMEOUT_SECONDS,
+            uri=True,
+            autocommit=True,
+        )
+        # Closing rolls back what is not committed. There is no rollback
+        # statement whose own failure could replace the first error.
+        with contextlib.closing(connection):
+            _configure(connection)
+            connection.execute(f"BEGIN {lock}")
+            yield connection
+            connection.execute("COMMIT")
+    except (sqlite3.Error, ValueError) as error:
+        raise errors.StorageError(str(error).partition("\n")[0]) from error

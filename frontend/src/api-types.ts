@@ -135,6 +135,11 @@ export interface components {
        * @enum {string}
        */
       type: 'checkbox';
+      /**
+       * Checked
+       * @description Whether the template has every box of this name ticked.
+       */
+      checked: boolean;
     };
     /** ChoiceOption */
     ChoiceOption: {
@@ -204,7 +209,11 @@ export interface components {
      * NoticeCode
      * @enum {string}
      */
-    NoticeCode: 'malformed_marker' | 'unsupported_control' | 'locked_content';
+    NoticeCode:
+      | 'malformed_marker'
+      | 'unsupported_control'
+      | 'locked_content'
+      | 'differing_checkboxes';
     /** Template */
     Template: {
       /**

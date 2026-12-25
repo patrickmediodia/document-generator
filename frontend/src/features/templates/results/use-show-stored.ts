@@ -2,10 +2,13 @@
  * Does what "Show template" asks: moves to the card, then finds out whether the
  * template is still there.
  */
+import {useEffect, useRef} from 'react';
+
+import {useRequestSignal} from '@/components/use-request-signal';
+
 import type {AlreadyStored, ResultMessage} from './result-message';
 import {getTemplate} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
-import {useRequestSignal} from '../use-request-signal';
 
 interface ShowStoredOptions {
   refs: GalleryRefs;
@@ -25,6 +28,20 @@ export function useShowStored({
   replace,
 }: ShowStoredOptions): (stored: AlreadyStored) => void {
   const newSignal = useRequestSignal();
+  // What had focus when a card was removed, until it leaves the page.
+  const focusedRef = useRef<Element>(null);
+
+  // A redraw that comes before the removal must not end the wait. The message
+  // may be gone already, so it cannot be relied on to take the focus.
+  useEffect(() => {
+    if (focusedRef.current?.isConnected !== false) {
+      return;
+    }
+    focusedRef.current = null;
+    if (document.activeElement === document.body) {
+      (resultRef.current ?? headingRef.current)?.focus();
+    }
+  });
 
   async function show({template: {id, name}, upload}: AlreadyStored) {
     onReveal();
@@ -42,14 +59,9 @@ export function useShowStored({
     ) {
       return;
     }
+    focusedRef.current = document.activeElement;
     remove(id);
     replace(onScreen.id, {kind: 'gone', name, upload});
-    // The card goes away, and may have had the focus.
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) {
-        (resultRef.current ?? headingRef.current)?.focus();
-      }
-    });
   }
 
   return (stored) => {
