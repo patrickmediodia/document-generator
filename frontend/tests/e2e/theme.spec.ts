@@ -12,10 +12,8 @@ test('follows the system color preference without a reload', async ({page}) => {
   // The provider around the page paints the theme's background.
   async function background() {
     return page
-      .getByRole('main')
-      .evaluate(
-        (main) => getComputedStyle(main.parentElement ?? main).backgroundColor,
-      );
+      .locator('.fui-FluentProvider')
+      .evaluate((provider) => getComputedStyle(provider).backgroundColor);
   }
   await page.emulateMedia({colorScheme: 'light'});
   await page.goto('/');

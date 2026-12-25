@@ -22,14 +22,17 @@ LATER_PART_LIMIT_BYTES = 30_000
 _NAMED_BY_PAGE = re.compile(r'(?:src|href)="/([^"]+\.(?:js|css))"')
 
 
-class _Chunk(typing.TypedDict):
-    """What the manifest says about one file of the build."""
-
-    file: str
-    imports: typing.NotRequired[list[str]]
-    css: typing.NotRequired[list[str]]
-    isEntry: typing.NotRequired[bool]
-    isDynamicEntry: typing.NotRequired[bool]
+# What the manifest says about one file of the build. The keys are Vite's own.
+_Chunk = typing.TypedDict(
+    "_Chunk",
+    {
+        "file": str,
+        "imports": typing.NotRequired[list[str]],
+        "css": typing.NotRequired[list[str]],
+        "isEntry": typing.NotRequired[bool],
+        "isDynamicEntry": typing.NotRequired[bool],
+    },
+)
 
 
 def _loaded_with(manifest: dict[str, _Chunk], start: str) -> set[str]:
