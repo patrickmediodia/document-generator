@@ -1,6 +1,7 @@
 # Only what is listed here reaches the build.
 *
 !converter_service/*.py
+!fonts.conf
 !tests/app_side.py
 !tests/harm.py
 !tests/pdf_reading.py

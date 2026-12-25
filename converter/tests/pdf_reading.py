@@ -25,18 +25,21 @@ def describe(pdf: bytes) -> dict[str, object]:
 
     Returns:
         The words of each page, the names of the fonts without their subset
-        prefix, and the size of each picture.
+        prefix and "Regular", and the size of each picture.
     """
     with tempfile.TemporaryDirectory() as folder:
         path = pathlib.Path(folder, "result.pdf")
         path.write_bytes(pdf)
-        text = _output("pdftotext", "-enc", "UTF-8", str(path), "-")
+        # In the order of the PDF, so that a table reads row by row.
+        text = _output("pdftotext", "-raw", "-enc", "UTF-8", str(path), "-")
         fonts = _rows(_output("pdffonts", str(path)))
         images = _rows(_output("pdfimages", "-list", str(path)))
     return {
         # Poppler ends each page with a form feed.
         "pages": [" ".join(page.split()) for page in text.split("\f")[:-1]],
-        "fonts": sorted({row[0].partition("+")[2] for row in fonts}),
+        "fonts": sorted(
+            {row[0].partition("+")[2].removesuffix("-Regular") for row in fonts}
+        ),
         "pictures": [
             [int(row[3]), int(row[4])] for row in images if row[2] == "image"
         ],
