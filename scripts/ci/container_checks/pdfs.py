@@ -23,7 +23,7 @@ def _template(app: stack.Stack) -> tuple[str, str]:
     Raises:
         failures.CheckError: The template has no such field.
     """
-    content = documents.letter("Dear {{reader}}")
+    content = documents.letter("To convert for {{reader}}")
     identifier = api.upload(app.port, "Converted.docx", content)
     body = api.request(app.port, "GET", f"/api/templates/{identifier}")[1]
     match json.loads(body):
