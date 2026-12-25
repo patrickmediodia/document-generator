@@ -7,7 +7,9 @@ import pytest
 
 def _fill(body: str, **answers: str) -> list[str]:
     content = documents.docx(body)
-    named = {f"name:{key}": value for key, value in answers.items()}
+    named: dict[str, str | bool] = {
+        f"name:{key}": value for key, value in answers.items()
+    }
     return filled.paragraphs(filled.part(filled.fill(content, named)))
 
 
