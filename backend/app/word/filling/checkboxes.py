@@ -5,6 +5,7 @@ from lxml import etree
 from app.word import checkbox_symbols
 from app.word import markup
 from app.word.filling import content
+from app.word.filling import emptying
 
 _W14 = "{http://schemas.microsoft.com/office/word/2010/wordml}"
 _VALUE = f"{_W14}val"
@@ -101,7 +102,7 @@ def _show(
     if look is None:
         look = etree.Element(f"{markup.WORD}rPr")
     _name_font(look, symbol.font)
-    content.replace(control, content.run(look, [symbol.element()]))
+    emptying.replace_content(control, content.run(look, [symbol.element()]))
 
 
 def _state(box: etree._Element, *, ticked: bool) -> None:

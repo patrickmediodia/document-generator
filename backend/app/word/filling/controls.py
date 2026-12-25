@@ -8,6 +8,7 @@ from app.word import markup
 from app.word import places
 from app.word import run_text
 from app.word.filling import content
+from app.word.filling import emptying
 
 _VALUE = f"{markup.WORD}val"
 
@@ -62,7 +63,7 @@ def write(place: places.Place, value: str, written: str) -> None:
     prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
     if text is None or prompted or "\n" in written or "\t" in written:
         run_properties = content.formatting(properties, held)
-        content.replace(
+        emptying.replace_content(
             control, content.run(run_properties, run_text.elements(written))
         )
     else:
