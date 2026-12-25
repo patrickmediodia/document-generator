@@ -18,13 +18,28 @@ dev = [
     "mypy>=2.5,<3",
     "pylint>=4,<5",
     "pytest>=9,<10",
+    "pytest-cov>=7.1.0,<8",
     "pyyaml>=6,<7",
     "ruff>=0.15,<1",
+    "schemathesis>=4.36.5,<5",
     "shellcheck-py>=0.11,<1",
     "shfmt-py>=3,<4",
     "types-lxml>=2026.2.16",
     "types-pyyaml>=6,<7",
 ]
+
+# Paths are from backend/, where the tests run. The reports of both parts are
+# in coverage/ at the root.
+[tool.coverage.run]
+branch = true
+source = ["app"]
+data_file = "../coverage/backend/.coverage"
+
+[tool.coverage.html]
+directory = "../coverage/backend/html"
+
+[tool.coverage.json]
+output = "../coverage/backend/totals.json"
 
 [tool.mypy]
 strict = true
