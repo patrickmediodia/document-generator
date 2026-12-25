@@ -16,6 +16,18 @@ def _box(tag: str, text: str) -> str:
     return documents.control(content=documents.paragraph(text), tag=tag)
 
 
+def _wrapped_box(tag: str, text: str) -> str:
+    """Builds a box around text in a wrapper that Google Docs writes.
+
+    Returns:
+        The box's XML.
+    """
+    wrapper = documents.control(
+        content=documents.paragraph(text), tag="goog_rdk_0"
+    )
+    return documents.control(content=wrapper, tag=tag)
+
+
 def _refusal(content: bytes) -> api_models.ErrorCode | None:
     result = check.examine(content)
     return result.code if isinstance(result, results.Refused) else None
@@ -44,6 +56,7 @@ def _ids(content: bytes) -> list[str]:
             content=documents.paragraph_run("{{who}}"), tag="tick"
         )
         + "</w:p>",
+        _wrapped_box("tick", "{{who}}"),
     ],
 )
 def test_a_box_that_would_become_a_conflicting_field_is_refused(
@@ -65,6 +78,7 @@ _TICK = documents.control(documents.CHECKBOX, tag="tick")
     [
         _box("note", "{{who}}"),
         _box("who", "{{who}}"),
+        _wrapped_box("note", "{{who}}"),
         f"<w:p>{_NOTE}</w:p>" + _box("note", "{{who}}"),
         # A group fixes its text, so the box keeps its marker.
         f"<w:p>{_TICK}</w:p>"
