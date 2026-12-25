@@ -97,6 +97,9 @@ extend-select = [
 "**/tests/documents.py" = ["PLR0913"]
 # These start fixed programs.
 "**/tests/field_model.py" = ["S603"]
+"**/tests/stores.py" = ["S603"]
+"**/tests/test_same_file.py" = ["S603", "S607"]
+"**/tests/test_upgrade.py" = ["S603"]
 "../scripts/pylint_plugins/tests/test_module_imports.py" = ["S603"]
 # It starts fixed programs and waits for them in loops.
 "**/tests/test_checking.py" = ["ASYNC110", "S603"]
