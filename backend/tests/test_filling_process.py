@@ -42,8 +42,8 @@ def _fill(
     written: order.Order = NOTHING,
     command: tuple[str, ...] = checking.FILL_COMMAND,
 ) -> bytes:
-    checker = checking.Checker(seconds=SECONDS, fill_command=command)
-    return asyncio.run(checker.fill(content, written))
+    programs = checking.DocumentPrograms(seconds=SECONDS, fill_command=command)
+    return asyncio.run(programs.fill(content, written))
 
 
 def test_fills_in_another_process() -> None:

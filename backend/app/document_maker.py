@@ -17,18 +17,18 @@ class DocumentMaker:
     def __init__(
         self,
         library: template_library.TemplateLibrary,
-        checker: checking.Checker,
+        programs: checking.DocumentPrograms,
         queue: upload_queue.UploadQueue,
     ) -> None:
         """Sets what documents are made with.
 
         Args:
             library: Holds the templates.
-            checker: Runs the isolated processes.
+            programs: Check and fill documents.
             queue: Limits how much is done at once.
         """
         self._library = library
-        self._checker = checker
+        self._programs = programs
         self._queue = queue
 
     async def make(
@@ -58,8 +58,8 @@ class DocumentMaker:
             content = await concurrency.run_in_threadpool(
                 self._library.content, identifier
             )
-            scan = await self._checker.find_fields(content)
+            scan = await self._programs.find_fields(content)
             written = await concurrency.run_in_threadpool(
                 prepare.make, scan, answers
             )
-            return await self._checker.fill(content, written)
+            return await self._programs.fill(content, written)

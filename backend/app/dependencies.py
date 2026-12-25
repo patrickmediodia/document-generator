@@ -66,27 +66,27 @@ UploadQueueDep = Annotated[
 ]
 
 
-def get_checker_command() -> tuple[str, ...]:
+def get_check_command() -> tuple[str, ...]:
     """Gives the program that checks a document.
 
     Returns:
         The program and its arguments.
     """
-    return checking.COMMAND
+    return checking.CHECK_COMMAND
 
 
-CheckerCommandDep = Annotated[
-    tuple[str, ...], fastapi.Depends(get_checker_command, scope="lifespan")
+CheckCommandDep = Annotated[
+    tuple[str, ...], fastapi.Depends(get_check_command, scope="lifespan")
 ]
 
 
-async def get_checker(
-    command: CheckerCommandDep,
-) -> AsyncIterator[checking.Checker]:
-    """Prepares document checking at startup.
+async def get_document_programs(
+    command: CheckCommandDep,
+) -> AsyncIterator[checking.DocumentPrograms]:
+    """Prepares the programs that check and fill documents, at startup.
 
     Yields:
-        The checker, which has checked a sample document.
+        The programs, which have checked and filled a sample document.
     """
     if sys.platform == "linux":
         # A check runs as the same user, and must not read the app's memory.
@@ -96,13 +96,14 @@ async def get_checker(
             "Outside Linux, a document check has its own process and a time "
             "limit only."
         )
-    checker = checking.Checker(command)
-    await checker.verify()
-    yield checker
+    programs = checking.DocumentPrograms(command)
+    await programs.verify()
+    yield programs
 
 
-CheckerDep = Annotated[
-    checking.Checker, fastapi.Depends(get_checker, scope="lifespan")
+DocumentProgramsDep = Annotated[
+    checking.DocumentPrograms,
+    fastapi.Depends(get_document_programs, scope="lifespan"),
 ]
 
 
@@ -125,14 +126,14 @@ ClockDep = Annotated[
 
 
 async def get_library(
-    store: StoreDep, checker: CheckerDep, clock: ClockDep
+    store: StoreDep, programs: DocumentProgramsDep, clock: ClockDep
 ) -> template_library.TemplateLibrary:
     """Puts together the template library for one request.
 
     Returns:
         The library.
     """
-    return template_library.TemplateLibrary(store, checker, clock)
+    return template_library.TemplateLibrary(store, programs, clock)
 
 
 LibraryDep = Annotated[
@@ -141,14 +142,14 @@ LibraryDep = Annotated[
 
 
 async def get_document_maker(
-    library: LibraryDep, checker: CheckerDep, queue: UploadQueueDep
+    library: LibraryDep, programs: DocumentProgramsDep, queue: UploadQueueDep
 ) -> document_maker.DocumentMaker:
     """Puts together what makes documents for one request.
 
     Returns:
         The maker.
     """
-    return document_maker.DocumentMaker(library, checker, queue)
+    return document_maker.DocumentMaker(library, programs, queue)
 
 
 DocumentMakerDep = Annotated[

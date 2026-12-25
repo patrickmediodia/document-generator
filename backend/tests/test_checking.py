@@ -40,15 +40,17 @@ def _probe(name: str) -> tuple[str, ...]:
 
 def _check(
     content: bytes,
-    command: tuple[str, ...] = checking.COMMAND,
+    command: tuple[str, ...] = checking.CHECK_COMMAND,
     seconds: float = SECONDS,
 ) -> results.Accepted:
-    return asyncio.run(checking.Checker(command, seconds).check(content))
+    return asyncio.run(
+        checking.DocumentPrograms(command, seconds).check(content)
+    )
 
 
 def _refusal(
     content: bytes,
-    command: tuple[str, ...] = checking.COMMAND,
+    command: tuple[str, ...] = checking.CHECK_COMMAND,
     seconds: float = SECONDS,
 ) -> errors.RefusedError:
     with pytest.raises(errors.RefusedError) as caught:
@@ -64,7 +66,7 @@ def _observed(name: str, content: bytes = b"0") -> dict[str, object]:
 
 def test_the_app_has_the_published_limits() -> None:
     """Checks the limits that other tests shorten."""
-    assert checking.CHECK_SECONDS == 10
+    assert checking.RUN_SECONDS == 10
     assert checking.MAX_RESULT_BYTES == 8 * 1024 * 1024
     assert limits.ADDRESS_SPACE_BYTES == 768 * 1024 * 1024
     assert limits.CPU_SECONDS == 12
@@ -216,10 +218,10 @@ def test_the_next_check_works() -> None:
     """Checks that a failed check leaves nothing behind."""
 
     async def run() -> None:
-        checker = checking.Checker(_probe("crash"), SECONDS)
+        programs = checking.DocumentPrograms(_probe("crash"), SECONDS)
         with pytest.raises(errors.RefusedError):
-            await checker.check(GOOD)
-        assert (await checking.Checker().check(GOOD)).fields
+            await programs.check(GOOD)
+        assert (await checking.DocumentPrograms().check(GOOD)).fields
 
     asyncio.run(run())
 
@@ -252,8 +254,8 @@ def test_cancelling_a_check_ends_its_process(
     monkeypatch.setattr(asyncio, "create_subprocess_exec", start)
 
     async def run() -> None:
-        checker = checking.Checker(_probe("sleep"), SECONDS)
-        running = asyncio.create_task(checker.check(GOOD))
+        programs = checking.DocumentPrograms(_probe("sleep"), SECONDS)
+        running = asyncio.create_task(programs.check(GOOD))
         while not started:
             await asyncio.sleep(0.01)
         process = started[0]
@@ -286,8 +288,8 @@ def test_the_app_does_not_start_if_the_sample_cannot_be_checked(
 ) -> None:
     """Checks a broken checking program."""
     application = apps.create(data_directory)
-    application.dependency_overrides[dependencies.get_checker_command] = (
-        lambda: _probe("crash")
+    application.dependency_overrides[dependencies.get_check_command] = lambda: (
+        _probe("crash")
     )
 
     client = testclient.TestClient(application)

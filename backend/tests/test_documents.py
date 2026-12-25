@@ -143,14 +143,14 @@ _MISSING = ("/nonexistent/program",)
 
 
 @pytest.mark.parametrize(
-    ("limit", "checker"),
+    ("limit", "programs"),
     [
         ("PLACES", None),
         ("CHECKS_AT_ONCE", None),
-        ("", checking.Checker(command=_CRASHES, seconds=30)),
-        ("", checking.Checker(command=_MISSING)),
-        ("", checking.Checker(fill_command=_CRASHES, seconds=30)),
-        ("", checking.Checker(fill_command=_MISSING)),
+        ("", checking.DocumentPrograms(check_command=_CRASHES, seconds=30)),
+        ("", checking.DocumentPrograms(check_command=_MISSING)),
+        ("", checking.DocumentPrograms(fill_command=_CRASHES, seconds=30)),
+        ("", checking.DocumentPrograms(fill_command=_MISSING)),
     ],
     ids=[
         "no-place",
@@ -165,7 +165,7 @@ def test_speaks_of_filling_when_it_cannot_fill(
     data_directory: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
     limit: str,
-    checker: checking.Checker | None,
+    programs: checking.DocumentPrograms | None,
 ) -> None:
     """Checks that no refusal tells of a check, which the person never asked."""
     with testclient.TestClient(
@@ -176,9 +176,9 @@ def test_speaks_of_filling_when_it_cannot_fill(
     if limit:
         monkeypatch.setattr(upload_queue, limit, 0)
     application = apps.create(data_directory)
-    if checker is not None:
-        application.dependency_overrides[dependencies.get_checker] = lambda: (
-            checker
+    if programs is not None:
+        application.dependency_overrides[dependencies.get_document_programs] = (
+            lambda: programs
         )
 
     with testclient.TestClient(

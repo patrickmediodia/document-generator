@@ -17,9 +17,9 @@ from app.word import results
 from app.word import sample
 from app.word.filling import order
 
-COMMAND = (sys.executable, "-B", "-m", "app.word.check")
+CHECK_COMMAND = (sys.executable, "-B", "-m", "app.word.check")
 FILL_COMMAND = (sys.executable, "-B", "-m", "app.word.fill")
-CHECK_SECONDS = 10.0
+RUN_SECONDS = 10.0
 MAX_RESULT_BYTES = 8 * 1024 * 1024
 # A file of 10 MB with 5 million characters added to it, and room to spare.
 MAX_DOCUMENT_BYTES = 48 * 1024 * 1024
@@ -97,23 +97,23 @@ def _parse(output: bytes, failure: _Failure) -> results.Result:
         raise errors.RefusedError(*failure) from error
 
 
-class Checker:
+class DocumentPrograms:
     """Checks and fills documents, each in a process of its own."""
 
     def __init__(
         self,
-        command: tuple[str, ...] = COMMAND,
-        seconds: float = CHECK_SECONDS,
+        check_command: tuple[str, ...] = CHECK_COMMAND,
+        seconds: float = RUN_SECONDS,
         fill_command: tuple[str, ...] = FILL_COMMAND,
     ) -> None:
         """Sets the programs and their time limit.
 
         Args:
-            command: The checking program and its arguments.
+            check_command: The checking program and its arguments.
             seconds: How long one process can take.
             fill_command: The filling program and its arguments.
         """
-        self._command = command
+        self._check_command = check_command
         self._seconds = seconds
         self._fill_command = fill_command
 
@@ -163,7 +163,7 @@ class Checker:
             errors.RefusedError: The file cannot be used, or the run failed.
         """
         output = await self._run(
-            self._command, content, MAX_RESULT_BYTES, refusals
+            self._check_command, content, MAX_RESULT_BYTES, refusals
         )
         result = await asyncio.to_thread(_parse, output, refusals.failed)
         if isinstance(result, results.Refused):
@@ -240,3 +240,7 @@ class Checker:
             raise RuntimeError(
                 f"The built-in sample cannot be checked and filled: {error}"
             ) from error
+
+
+# The name by which the template library asks for them.
+Checker = DocumentPrograms
