@@ -33,9 +33,10 @@ guide, with absolute imports.
 | `dependencies.py` | What operations receive, as `Annotated` aliases |
 | `local_source.py` | Refusing requests from other hosts and websites |
 | `request_guard.py` | Refusing a document request before its body is parsed |
-| `uploads.py` | Reading an upload's body within its limits |
-| `upload_queue.py` | Giving each upload and filling its place and turn |
-| `checking.py` | Running each check and filling in its own process |
+| `uploads.py` | Reading a request's body within its limits |
+| `work_queue.py` | Giving each upload and filling its place and turn |
+| `checking.py` | Running the check and filling programs and reading their answers |
+| `limited_process.py` | Running a program in a new process, within limits |
 | `document_maker.py` | Making a filled document from a stored template |
 | `template_library.py` | Adding, finding and deleting templates |
 | `config.py` | Settings read from the environment |
@@ -50,7 +51,7 @@ guide, with absolute imports.
 | `word/filling/` | Writing answers into a checked document |
 | `word/rules/` | What a document can hold |
 
-The store, the upload queue and the checker are
+The store, the work queue and the document programs are
 [lifespan dependencies](https://fastapi.tiangolo.com/advanced/lifespan/): each
 application creates its own at startup. Tests replace settings and the clock
 through `app.dependency_overrides`, and start the application before calling it.

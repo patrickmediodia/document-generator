@@ -51,7 +51,7 @@ describes Word fairly:
 | --- | --- |
 | `test_field_model.py` | The app accepts no random document that the model refuses |
 | `test_field_properties.py` | The app's field rules on random structures, including that ordinary edited fields are accepted |
-| `test_queue_properties.py` | The upload queue keeps its limits and order, and gives everything back |
+| `test_queue_properties.py` | The work queue keeps its limits and order, and gives everything back |
 | `test_field_scan_properties.py` | Finding fields never crashes, repeats exactly and points at each marker |
 
 ## Assumed, and not modeled

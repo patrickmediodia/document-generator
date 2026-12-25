@@ -15,8 +15,8 @@ from starlette import types
 
 from app import api_models
 from app import dependencies
-from app import upload_queue
 from app import uploads
+from app import work_queue
 from app.word import results
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -231,10 +231,10 @@ def _run(
 
 def test_the_app_has_the_published_limits() -> None:
     """Checks the numbers that the other tests count to."""
-    assert upload_queue.PLACES == 16
-    assert upload_queue.CHECKS_AT_ONCE == 3
+    assert work_queue.PLACES == 16
+    assert work_queue.TURNS == 3
     assert uploads.BODY_SECONDS == 30
-    assert upload_queue.WAIT_SECONDS == 10
+    assert work_queue.WAIT_SECONDS == 10
 
 
 def test_checks_three_at_once_in_the_order_the_bodies_arrived(

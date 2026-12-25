@@ -7,7 +7,7 @@ from fastapi import concurrency
 
 from app import checking
 from app import template_library
-from app import upload_queue
+from app import work_queue
 from app.word.filling import prepare
 
 
@@ -18,7 +18,7 @@ class DocumentMaker:
         self,
         library: template_library.TemplateLibrary,
         programs: checking.DocumentPrograms,
-        queue: upload_queue.UploadQueue,
+        queue: work_queue.WorkQueue,
     ) -> None:
         """Sets what documents are made with.
 

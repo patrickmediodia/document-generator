@@ -17,7 +17,7 @@ from app import config
 from app import document_maker
 from app import storage
 from app import template_library
-from app import upload_queue
+from app import work_queue
 from app.word import limits
 
 
@@ -51,18 +51,18 @@ StoreDep = Annotated[
 ]
 
 
-async def get_upload_queue() -> upload_queue.UploadQueue:
-    """Creates the queue of uploads at startup.
+async def get_work_queue() -> work_queue.WorkQueue:
+    """Creates the queue of uploads and fillings at startup.
 
     Returns:
         The queue.
     """
-    return upload_queue.UploadQueue()
+    return work_queue.WorkQueue()
 
 
-UploadQueueDep = Annotated[
-    upload_queue.UploadQueue,
-    fastapi.Depends(get_upload_queue, scope="lifespan"),
+WorkQueueDep = Annotated[
+    work_queue.WorkQueue,
+    fastapi.Depends(get_work_queue, scope="lifespan"),
 ]
 
 
@@ -142,7 +142,7 @@ LibraryDep = Annotated[
 
 
 async def get_document_maker(
-    library: LibraryDep, programs: DocumentProgramsDep, queue: UploadQueueDep
+    library: LibraryDep, programs: DocumentProgramsDep, queue: WorkQueueDep
 ) -> document_maker.DocumentMaker:
     """Puts together what makes documents for one request.
 
