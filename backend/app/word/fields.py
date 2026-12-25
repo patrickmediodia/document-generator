@@ -8,6 +8,7 @@ from lxml import etree
 
 from app import api_models
 from app import errors
+from app.word import date_styles
 from app.word import notices
 from app.word import place_finder
 from app.word import places
@@ -24,6 +25,7 @@ class Scan:
     notices: list[api_models.Notice]
     # How many places each field fills, counting both forms of a text box.
     places: dict[str, int]
+    dates: list[date_styles.DateUse]
 
 
 class _Field:
@@ -85,11 +87,14 @@ class _Field:
         return api_models.TemplateField.model_validate(common | extra)
 
 
-def scan(parts: Sequence[etree._Element]) -> Scan:
+def scan(
+    parts: Sequence[etree._Element], language: str | None = None
+) -> Scan:
     """Lists the fields of a document.
 
     Args:
         parts: The roots of the parts that can hold fields.
+        language: The default language of the document.
 
     Returns:
         The fields, in the order they first appear, and the notices.
@@ -101,7 +106,10 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
     left_out: dict[places.Skipped, None] = {}
     skipped_codes: set[api_models.NoticeCode] = set()
     copies: collections.Counter[str] = collections.Counter()
+    dates = date_styles.Tally(language)
     for found in place_finder.find(parts):
+        if isinstance(found, places.Place) and found.kind is places.Kind.DATE:
+            dates.add(found)
         if isinstance(found, places.Place) and found.second_form:
             copies[found.key] += 1
         elif isinstance(found, places.Skipped):
@@ -131,4 +139,5 @@ def scan(parts: Sequence[etree._Element]) -> Scan:
             key: field.count + copies[key]
             for key, field in found_fields.items()
         },
+        dates.uses(),
     )

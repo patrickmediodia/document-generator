@@ -1,0 +1,140 @@
+"""Reads the picture and language that each date is written with."""
+
+import collections
+import io
+import zipfile
+
+from lxml import etree
+import pydantic
+
+from app import api_models
+from app import errors
+from app.word import archive
+from app.word import markup
+from app.word import parts
+from app.word import places
+from app.word import xml_reading
+
+MAX_PICTURE_LENGTH = 100
+MAX_LANGUAGE_LENGTH = 35
+MAX_STYLES = 2_000
+# A name of 100 characters, which can grow when its case is folded.
+_MAX_ID_LENGTH = 400
+
+
+class DateStyle(pydantic.BaseModel, extra="forbid", frozen=True):
+    """One way that one field's date is written."""
+
+    field: str = pydantic.Field(max_length=_MAX_ID_LENGTH)
+    picture: str | None = pydantic.Field(max_length=MAX_PICTURE_LENGTH)
+    language: str | None = pydantic.Field(max_length=MAX_LANGUAGE_LENGTH)
+
+
+class DateUse(DateStyle):
+    """A style, and how many places are written in it."""
+
+    places: int = pydantic.Field(ge=1)
+
+
+def _value(node: etree._Element | None) -> str:
+    return "" if node is None else node.get(f"{markup.WORD}val", "")
+
+
+def _language(control: etree._Element, default: str | None) -> str | None:
+    """Looks for the language of a date control.
+
+    Returns:
+        The control's own, else that of its text, else the document's.
+    """
+    lang = f"{markup.WORD}lang"
+    own = control.find(
+        f"{markup.WORD}sdtPr/{markup.WORD}date/{markup.WORD}lid"
+    )
+    content = control.find(f"{markup.WORD}sdtContent")
+    text = None if content is None else next(content.iter(lang), None)
+    settings = control.find(f"{markup.WORD}sdtPr/{markup.WORD}rPr/{lang}")
+    for found in (_value(own), _value(text), _value(settings)):
+        if found and len(found) <= MAX_LANGUAGE_LENGTH:
+            return found
+    return default
+
+
+def style(place: places.Place, default: str | None) -> DateStyle:
+    """Describes how one date place is written.
+
+    Args:
+        place: A place filled from a date control.
+        default: The language of the document, if it names one.
+
+    Returns:
+        The style. A picture that is too long is left out.
+    """
+    picture = place.date_format
+    if picture is not None and len(picture) > MAX_PICTURE_LENGTH:
+        picture = None
+    return DateStyle(
+        field=place.key,
+        picture=picture,
+        language=_language(place.element, default),
+    )
+
+
+class Tally:
+    """Counts the date places of each style."""
+
+    def __init__(self, default: str | None) -> None:
+        """Sets the language of the document, if it names one."""
+        self._default = default
+        self._places: collections.Counter[DateStyle] = collections.Counter()
+
+    def add(self, place: places.Place) -> None:
+        """Counts a date place.
+
+        Raises:
+            errors.RefusedError: The document has too many styles.
+        """
+        self._places[style(place, self._default)] += 1
+        if len(self._places) > MAX_STYLES:
+            raise errors.RefusedError(
+                api_models.ErrorCode.CONTENTS_TOO_LARGE,
+                "The document writes its dates in too many ways. Give its "
+                "date controls fewer formats, then upload it again.",
+            )
+
+    def uses(self) -> list[DateUse]:
+        """Lists what was counted.
+
+        Returns:
+            Each style and its number of places, in the order first seen.
+        """
+        return [
+            DateUse(**found.model_dump(), places=count)
+            for found, count in self._places.items()
+        ]
+
+
+def document_language(content: bytes) -> str | None:
+    """Reads the default language of a document that has been checked.
+
+    Args:
+        content: The file.
+
+    Returns:
+        The language of its styles, or None if they name none.
+    """
+    with zipfile.ZipFile(io.BytesIO(content)) as zipped:
+        package = archive.Archive(zipped)
+        main = parts.main_part(package, parts.content_types(package))
+        name = parts.styles_part(package, main)
+        if name is None or package.size(name) > xml_reading.MAX_XML_BYTES:
+            return None
+        try:
+            root = xml_reading.parse(package.read(name))
+        except errors.RefusedError:
+            return None
+    default = root.find(
+        f"{markup.WORD}docDefaults/{markup.WORD}rPrDefault/"
+        f"{markup.WORD}rPr/{markup.WORD}lang"
+    )
+    found = _value(default)
+    return found if 0 < len(found) <= MAX_LANGUAGE_LENGTH else None

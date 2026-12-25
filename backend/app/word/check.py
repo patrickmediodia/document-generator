@@ -12,6 +12,7 @@ import signal
 import sys
 
 from app import errors
+from app.word import date_styles
 from app.word import fields
 from app.word import limits
 from app.word import packages
@@ -34,12 +35,18 @@ def examine(content: bytes) -> results.Result:
         The fields and notices, or why the file cannot be used.
     """
     try:
-        scan = fields.scan(packages.open_package(content))
+        roots = packages.open_package(content)
+        scan = fields.scan(roots, date_styles.document_language(content))
     except errors.RefusedError as refused:
         return results.refused(refused.code, refused.message)
     except MemoryError:
         return results.refused(*refusals.TOO_LARGE)
-    return results.Accepted(fields=scan.fields, notices=scan.notices)
+    return results.Accepted(
+        fields=scan.fields,
+        notices=scan.notices,
+        places=scan.places,
+        dates=scan.dates,
+    )
 
 
 def main(
