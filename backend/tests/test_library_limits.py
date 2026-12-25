@@ -31,8 +31,9 @@ _GIGABYTE = 1024**3
 _LIBRARY_FULL = {
     "code": "library_full",
     "message": (
-        "The library is full. Delete templates that nobody needs, then try"
-        " again."
+        "The library is full. Open the recycle bin and delete templates for"
+        " good, then try again. If it is empty, first delete templates that"
+        " nobody needs."
     ),
 }
 _DISK_FULL = {
@@ -83,6 +84,8 @@ def _require_reading_filling_and_deleting(
     filled = client.post(f"{address}/documents", json={"answers": {}})
     assert filled.status_code == 200
     assert client.delete(address).status_code == 204
+    in_the_bin = f"/api/recycle-bin/{identifier}"
+    assert client.delete(in_the_bin).status_code == 204
 
 
 def _free(

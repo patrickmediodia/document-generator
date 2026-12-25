@@ -6,15 +6,18 @@ which this much use of one library can cause.
 """
 
 from concurrent import futures
+import contextlib
 import itertools
 import pathlib
 import sys
 import time
 
+import bins
 import stores
 
 from app import errors
 from app import template_store
+from app.database import sqlite
 
 _FILES = [bytes([number]) * 20_000 for number in range(3)]
 _THREADS = 4
@@ -34,9 +37,14 @@ def _use_one(store: template_store.TemplateStore, number: int) -> bool:
     content = _FILES[number % len(_FILES)]
     template = stores.template(content)
     identifier = store.add(template, content).id
-    assert store.content(identifier) in (None, content)
+    found = store.content(identifier)
+    assert isinstance(found, sqlite.Binned) or found in (None, content)
     if number % 3:
-        store.delete(identifier)
+        bins.remove(store, identifier)
+    else:
+        with contextlib.suppress(errors.RefusedError):
+            bins.of(store).move(identifier)
+            bins.of(store).restore(identifier)
     return identifier == template.id
 
 

@@ -21,9 +21,18 @@ function failed(
 
 function stored(
   upload: Upload,
-  {summary, notices, wasStored}: UploadedTemplate,
+  {summary, notices, wasStored, deletedAt}: UploadedTemplate,
   afterNoAnswer: boolean,
 ): ResultMessage {
+  if (deletedAt !== undefined) {
+    return {
+      kind: 'inRecycleBin',
+      template: summary,
+      deletedAt,
+      notices,
+      upload,
+    };
+  }
   if (!wasStored) {
     return {
       kind: 'uploaded',

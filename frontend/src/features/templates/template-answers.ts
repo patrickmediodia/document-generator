@@ -25,10 +25,16 @@ export interface TemplateDetails {
 export interface UploadedTemplate extends TemplateDetails {
   /** The file was in the library before this upload. */
   wasStored: boolean;
+  /** When its template was moved to the recycle bin, if it is there. */
+  deletedAt?: string;
 }
 
 function isSha256(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
+}
+
+function isTime(value: unknown): value is string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
 function readIdentity(value: unknown) {
@@ -39,8 +45,7 @@ function readIdentity(value: unknown) {
   if (
     typeof id !== 'string' ||
     typeof name !== 'string' ||
-    typeof uploadedAt !== 'string' ||
-    Number.isNaN(Date.parse(uploadedAt)) ||
+    !isTime(uploadedAt) ||
     !isSha256(sha256)
   ) {
     return undefined;
@@ -73,10 +78,7 @@ export async function readTemplateList(
   return isRecord(body) ? readEach(body.templates, readSummary) : undefined;
 }
 
-export async function readTemplate(
-  response: Response,
-): Promise<TemplateDetails | undefined> {
-  const body: unknown = await response.json();
+function readDetails(body: unknown): TemplateDetails | undefined {
   const identity = readIdentity(body);
   if (!identity || !isRecord(body) || !Array.isArray(body.fields)) {
     return undefined;
@@ -91,9 +93,28 @@ export async function readTemplate(
   };
 }
 
+export async function readTemplate(
+  response: Response,
+): Promise<TemplateDetails | undefined> {
+  return readDetails(await response.json());
+}
+
 export async function readUploadedTemplate(
   response: Response,
 ): Promise<UploadedTemplate | undefined> {
-  const details = await readTemplate(response);
-  return details && {...details, wasStored: response.status === 200};
+  const body: unknown = await response.json();
+  const details = readDetails(body);
+  if (!details || !isRecord(body)) {
+    return undefined;
+  }
+  // Missing or null for a template in the gallery.
+  const deletedAt = body.deleted_at ?? undefined;
+  if (deletedAt !== undefined && !isTime(deletedAt)) {
+    return undefined;
+  }
+  return {
+    ...details,
+    wasStored: response.status === 200,
+    ...(deletedAt !== undefined && {deletedAt}),
+  };
 }

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 
+import bins
 import churn
 import killed
 import pytest
@@ -71,15 +72,40 @@ def test_kill_while_adding(disk_directory: pathlib.Path, step: str) -> None:
     assert _kept_is_there(disk_directory)
 
 
-@pytest.mark.parametrize("step", killed.DELETING)
-def test_kill_while_deleting(disk_directory: pathlib.Path, step: str) -> None:
-    """Checks every step of deleting, and while SQLite saves."""
-    _library(disk_directory)
-    doomed = stores.template(killed.CONTENT, "Doomed")
-    stores.store(disk_directory).add(doomed, killed.CONTENT)
+def _doomed(directory: pathlib.Path) -> None:
+    """Adds a template and deletes it to the recycle bin, 31 days ago."""
+    _library(directory)
+    store = stores.store(directory)
+    template = store.add(
+        stores.template(killed.CONTENT, "Doomed"), killed.CONTENT
+    )
+    clock = bins.Clock()
+    bins.of(store, clock).move(template.id)
+    count = bins.day_count(directory, clock)
+    for _ in range(30):
+        clock.pass_days(1)
+        count.run()
 
-    _kill(disk_directory, "delete", step)
 
+@pytest.mark.parametrize(
+    ("action", "step"),
+    [("delete", step) for step in killed.DELETING]
+    + [("expire", step) for step in killed.EXPIRING],
+)
+def test_kill_while_removing(
+    disk_directory: pathlib.Path, action: str, step: str
+) -> None:
+    """Checks each step of removing: by a person, and after 30 days."""
+    _doomed(disk_directory)
+
+    _kill(disk_directory, action, step)
+
+    entries = bins.of(stores.store(disk_directory)).entries()
+    unsaved = step in (
+        "before saving the removal",
+        "while SQLite saves the removal",
+    )
+    assert [entry.name for entry in entries] == (["Doomed"] if unsaved else [])
     _start_and_check(disk_directory)
     assert _kept_is_there(disk_directory)
 

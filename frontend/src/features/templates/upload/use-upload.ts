@@ -60,10 +60,12 @@ export function useUpload({
     }
     sendingRef.current = false;
     setFileName(undefined);
-    onFinish(
-      describeUpload(upload, result, afterNoAnswer),
-      result.kind === 'ok' ? result.data.summary : undefined,
-    );
+    // A template in the recycle bin gets no card.
+    const added =
+      result.kind === 'ok' && result.data.deletedAt === undefined
+        ? result.data.summary
+        : undefined;
+    onFinish(describeUpload(upload, result, afterNoAnswer), added);
   }
 
   return {

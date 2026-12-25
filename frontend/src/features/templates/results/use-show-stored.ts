@@ -5,6 +5,7 @@
 import {useEffect, useRef} from 'react';
 
 import {useRequestSignal} from '@/components/use-request-signal';
+import {isDeleted} from '@/lib/is-deleted';
 
 import type {AlreadyStored, ResultMessage} from './result-message';
 import {getTemplate} from '../templates-api';
@@ -52,16 +53,16 @@ export function useShowStored({
     });
 
     const answer = await getTemplate(id, newSignal());
-    if (
-      answer.kind !== 'refused' ||
-      answer.code !== 'template_not_found' ||
-      onScreen === undefined
-    ) {
+    if (answer.kind !== 'refused' || onScreen === undefined) {
       return;
     }
+    if (!isDeleted(answer.code)) {
+      return;
+    }
+    const inRecycleBin = answer.code === 'template_in_recycle_bin';
     focusedRef.current = document.activeElement;
     remove(id);
-    replace(onScreen.id, {kind: 'gone', name, upload});
+    replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
   }
 
   return (stored) => {

@@ -15,6 +15,7 @@ _LOGGER = logging.getLogger("uvicorn.error")
 _STATUSES = {
     api_models.ErrorCode.REQUEST_NOT_ALLOWED: 403,
     api_models.ErrorCode.TEMPLATE_NOT_FOUND: 404,
+    api_models.ErrorCode.TEMPLATE_IN_RECYCLE_BIN: 404,
     api_models.ErrorCode.FILE_TOO_LARGE: 413,
     api_models.ErrorCode.ANSWERS_TOO_LARGE: 413,
     api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE: 415,
@@ -28,11 +29,18 @@ _STATUSES = {
 
 
 def _respond(
-    code: api_models.ErrorCode, message: str, *, close: bool = False
+    code: api_models.ErrorCode,
+    message: str,
+    *,
+    close: bool = False,
+    same_name: api_models.TemplateName | None = None,
 ) -> responses.JSONResponse:
-    body = api_models.ErrorResponse(code=code, message=message)
+    body = api_models.ErrorResponse(
+        code=code, message=message, same_name=same_name
+    )
     return responses.JSONResponse(
-        body.model_dump(mode="json"),
+        # A body names a template only where there is one to name.
+        body.model_dump(mode="json", exclude_none=True),
         _STATUSES.get(code, 422),
         {"connection": "close"} if close else None,
     )
@@ -41,7 +49,12 @@ def _respond(
 async def _refused(
     unused_request: fastapi.Request, error: errors.RefusedError
 ) -> responses.JSONResponse:
-    return _respond(error.code, error.message, close=error.close)
+    return _respond(
+        error.code,
+        error.message,
+        close=error.close,
+        same_name=error.same_name,
+    )
 
 
 async def _interrupted(

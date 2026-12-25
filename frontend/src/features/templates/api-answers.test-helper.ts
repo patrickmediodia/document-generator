@@ -44,23 +44,33 @@ function toNotice(notice: SentNotice) {
     : notice;
 }
 
+function templateBody(
+  {name, uploaded_at: uploadedAt, sha256, field_count: fieldCount}: Summary,
+  notices: SentNotice[],
+) {
+  return {
+    id: `id of ${name}`,
+    name,
+    uploaded_at: uploadedAt,
+    sha256,
+    fields: Array.from({length: fieldCount}, () => ({})),
+    notices: notices.map(toNotice),
+  };
+}
+
 /** One template as the API sends it, with the status that it comes with. */
 export function templateAnswer(
   status: 200 | 201,
-  {name, uploaded_at: uploadedAt, sha256, field_count: fieldCount}: Summary,
+  template: Summary,
   notices: SentNotice[] = [],
 ): Response {
-  return Response.json(
-    {
-      id: `id of ${name}`,
-      name,
-      uploaded_at: uploadedAt,
-      sha256,
-      fields: Array.from({length: fieldCount}, () => ({})),
-      notices: notices.map(toNotice),
-    },
-    {status},
-  );
+  return Response.json(templateBody(template, notices), {status});
+}
+
+/** The answer to an upload of a file whose template is in the recycle bin. */
+export function binnedAnswer(template: Summary, deletedAt: string): Response {
+  const deletion = {deleted_at: deletedAt, same_name: null};
+  return Response.json({...templateBody(template, []), ...deletion});
 }
 
 export function createdTemplate(

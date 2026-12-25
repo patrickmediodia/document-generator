@@ -4,6 +4,7 @@ from typing import Annotated
 import uuid
 
 import fastapi
+from fastapi import responses
 
 from app import api_models
 from app import dependencies
@@ -16,6 +17,7 @@ def _error(description: str) -> dict[str, object]:
 
 
 _NOT_FOUND = _error("No template has this ID.")
+_UNUSABLE = "No template has this ID, or it is in the recycle bin."
 _INVALID = _error("The request is invalid.")
 
 
@@ -40,11 +42,16 @@ def list_templates(
 @router.post(
     "",
     status_code=201,
+    # A template in the recycle bin has more to say than a new one.
+    response_model=api_models.Template,
     description="Checks, scans and stores a Word document.",
     responses={
         200: {
-            "model": api_models.Template,
-            "description": "The file is already stored",
+            "model": api_models.StoredTemplate,
+            "description": (
+                "The file is already stored, in the gallery or in the recycle"
+                " bin"
+            ),
         },
         413: _error("The file is over 10 MB."),
         415: _error("The content type is not a Word document type."),
@@ -70,7 +77,7 @@ async def upload_template(
     filename: Annotated[str, fastapi.Query(min_length=1, max_length=255)],
     queue: dependencies.WorkQueueDep,
     library: dependencies.LibraryDep,
-) -> api_models.Template:
+) -> api_models.Template | responses.JSONResponse:
     """Receives the upload, then checks and stores it when its turn comes.
 
     Returns:
@@ -79,12 +86,17 @@ async def upload_template(
     """
     async with queue.admit(request) as content:
         uploaded = await library.add(filename, content)
+    if isinstance(uploaded.template, api_models.StoredTemplate):
+        return responses.JSONResponse(uploaded.template.model_dump(mode="json"))
     if uploaded.was_stored:
         response.status_code = 200
     return uploaded.template
 
 
-@router.get("/{template_id}", responses={404: _NOT_FOUND, 422: _INVALID})
+@router.get(
+    "/{template_id}",
+    responses={404: _error(_UNUSABLE), 422: _INVALID},
+)
 def get_template(
     template_id: uuid.UUID, library: dependencies.LibraryDep
 ) -> api_models.Template:
@@ -95,10 +107,12 @@ def get_template(
 @router.delete(
     "/{template_id}",
     status_code=204,
+    description="Moves one template to the recycle bin, which removes it after "
+    "30 days. A template that is there already stays as it is.",
     responses={404: _NOT_FOUND, 422: _INVALID},
 )
 def delete_template(
-    template_id: uuid.UUID, library: dependencies.LibraryDep
+    template_id: uuid.UUID, recycle_bin: dependencies.RecycleBinDep
 ) -> None:
-    """Deletes one template permanently."""
-    library.delete(template_id)
+    """Moves one template to the recycle bin."""
+    recycle_bin.move(template_id)

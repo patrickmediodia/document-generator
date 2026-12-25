@@ -107,6 +107,21 @@ test('a deleted template is not found', async () => {
   ).resolves.toBeDefined();
 });
 
+test('a template in the recycle bin is not found', async () => {
+  renderApp(
+    () =>
+      Response.json(
+        {code: 'template_in_recycle_bin', message: 'Binned.'},
+        {status: 404},
+      ),
+    address,
+  );
+
+  await expect(
+    screen.findByRole('heading', {name: 'Template not found'}),
+  ).resolves.toBeDefined();
+});
+
 test('shows that it loads, then why it failed, and tries again', async () => {
   let answer = Response.json(
     {code: 'storage_unavailable', message: 'The store is busy.'},

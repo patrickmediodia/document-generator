@@ -59,7 +59,7 @@ refused with status 503 and nothing of it is stored in two cases:
 
 | Code | When | What to do |
 | --- | --- | --- |
-| `library_full` | The file does not fit under the limit | Delete templates that nobody needs, or raise the limit |
+| `library_full` | The file does not fit under the limit, which the recycle bin counts toward | Delete templates for good from the recycle bin, or raise the limit |
 | `disk_full` | Less than 1 GB is free on the disk of the database or of `files` | Make room on that disk |
 
 Listing, filling and deleting go on. A file that the library has already needs
@@ -68,10 +68,20 @@ repair writes the file, so it still needs the free disk.
 
 ## Deleting
 
-A single template can be deleted through the API. The app removes its file and
-overwrites its details in the database. If the file cannot be removed, the
-template is gone all the same, the server's log names the file, and the next
-start tries again.
+Deleting a template moves it to the recycle bin, where it cannot be opened or
+filled. It can be restored, and comes back with a number behind its name if
+another template has that name by then. The app removes it for good after 30
+days, or at once when someone deletes it from the recycle bin. See
+[openapi.yaml](../openapi.yaml) for `/api/recycle-bin`. The page deletes and,
+for now, can neither show the recycle bin nor restore from it.
+
+The app counts the days that it runs on: each hour, the first time one hour
+after a start, it looks at the date in UTC. So time while it is switched off does
+not count, and a wrong clock costs at most one day each time it jumps.
+
+Removing for good removes the file and overwrites the template's details in the
+database. If the file cannot be removed, the template is gone all the same, the
+server's log names the file, and the app tries again within an hour.
 
 **The app does not overwrite the file,** nor the temporary copy of the details
 that SQLite makes while it saves. The system only marks their space as free, so
@@ -79,7 +89,7 @@ someone with the disk and special tools may recover the file or its details
 until the space is used again. Overwriting first would not reliably help on
 modern disks. To protect deleted and stored documents, encrypt
 the computer's disk, for example with LUKS on Linux. Copies that you made of the
-library keep deleted templates.
+library keep deleted templates, also those of the recycle bin.
 
 To remove every template, stop the server and delete the data directory, and the
 folder that `files` links to if it is a link. The uploaded file name appears in
@@ -137,11 +147,11 @@ start it with the old directory.
 A version that does not know a notice of a template, such as one about
 equations, a field that starts empty, different titles or names that were left,
 answers 503 `storage_unavailable` when that template is opened or uploaded
-again. Delete the template and upload the file again. A template that was
-already stored gets new notices only that way too.
+again. Delete the template for good and upload the file again. A template that
+was already stored gets new notices only that way too.
 
 A template stored by a version without starting values has none: its fields start
-empty. To read them, delete the template and upload the file again.
+empty. To read them, delete the template for good and upload the file again.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose down --volumes` removes it, with every
@@ -151,7 +161,8 @@ template in it.
 
 The same file is stored once, under any name. Uploading a file that is already
 in the library answers 200 with the stored template, where a new file answers
-201. The stored template keeps its name and date.
+201. The stored template keeps its name and date. A file whose template is in the
+recycle bin is not restored by this: the answer says when it was deleted.
 
 No two templates have one name. A new file under a name that is taken is stored
 with a number, as in "Invoice (2)". Capitals, extra spaces and the way an accent
@@ -176,7 +187,7 @@ The app then stores it as another template.
 
 Fields are read when a file is stored, and not again when the same file is
 uploaded. To have them read anew, for example after an update that finds more
-fields, delete the template and upload the file again.
+fields, delete the template for good and upload the file again.
 
 ## Accepted files and limits
 

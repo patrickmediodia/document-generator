@@ -3,6 +3,7 @@ import {useAnnounce} from '@fluentui/react-components';
 import {useCallback, useState} from 'react';
 
 import {useRequestSignal} from '@/components/use-request-signal';
+import {isDeleted} from '@/lib/is-deleted';
 import type {ApiResult} from '@/lib/request-api';
 
 import {answersToSend} from '../answers';
@@ -36,7 +37,7 @@ function toOutcome(
   if (result.kind === 'unanswered') {
     return {kind: 'unanswered'};
   }
-  return result.code === 'template_not_found'
+  return isDeleted(result.code)
     ? {kind: 'gone'}
     : {kind: 'refused', reason: result.message};
 }
@@ -99,9 +100,10 @@ export function useDownload({
       onSaved(answers);
     }
     const next = toOutcome(answer, fileName);
-    if (next.kind === 'gone') {
-      // This stays, whatever a later request says: nothing is undeleted.
-      setIsGone(true);
+    // Only a document shows that a deleted template is back. A failed request
+    // says nothing about it.
+    if (next.kind === 'gone' || next.kind === 'saved') {
+      setIsGone(next.kind === 'gone');
     }
     setIsPreparing(false);
     report(next);

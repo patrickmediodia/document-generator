@@ -308,6 +308,48 @@ test('says that the template is gone, and forgets its answers', async () => {
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
+test('says that a template in the recycle bin was deleted', async () => {
+  await openForm(
+    library(fields, () =>
+      Response.json(
+        {code: 'template_in_recycle_bin', message: 'Binned.'},
+        {status: 404},
+      ),
+    ),
+  );
+  fillIn();
+
+  press('Download Word file');
+
+  await screen.findByText('This template was deleted.');
+  expect(textbox('Client').value).toBe('Ada');
+});
+
+test('keeps the answers of a template that was restored meanwhile', async () => {
+  let isBinned = true;
+  await openForm(
+    library(fields, () =>
+      isBinned
+        ? Response.json(
+            {code: 'template_in_recycle_bin', message: 'Binned.'},
+            {status: 404},
+          )
+        : documentResponse(),
+    ),
+  );
+  fillIn();
+  press('Download Word file');
+  await screen.findByText('This template was deleted.');
+  isBinned = false;
+  press('Download Word file');
+  await downloaded();
+  write('Client', 'Grace');
+
+  await goTo('#/');
+
+  await expect(screen.findByText('Unfinished')).resolves.toBeDefined();
+});
+
 test('keeps the answers when a download fails again after a deletion', async () => {
   let requests = 0;
   await openForm(

@@ -12,16 +12,20 @@ from typing import Annotated
 
 import fastapi
 
+from app import bin_days
 from app import checking
 from app import config
 from app import document_maker
 from app import file_folder
+from app import hourly
 from app import library_use
+from app import recycle_bin
 from app import template_library
 from app import template_store
 from app import work_queue
 from app.backup import leftovers
 from app.database import sqlite
+from app.database import sqlite_bin
 from app.pdf import converters
 from app.word import limits
 
@@ -91,6 +95,52 @@ StoreDep = Annotated[
 ]
 
 
+def _utc_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC)
+
+
+async def get_clock() -> Callable[[], datetime.datetime]:
+    """Gives the source of the current time.
+
+    A plain function would be run in a thread, and each filling would wait for
+    it before taking its place in the work queue.
+
+    Returns:
+        A function that returns the time in UTC.
+    """
+    return _utc_now
+
+
+ClockDep = Annotated[
+    Callable[[], datetime.datetime], fastapi.Depends(get_clock)
+]
+# The same clock, for what starts with the app.
+LifespanClockDep = Annotated[
+    Callable[[], datetime.datetime],
+    fastapi.Depends(get_clock, scope="lifespan"),
+]
+
+
+async def use_recycle_bin(
+    store: StoreDep, clock: LifespanClockDep
+) -> AsyncIterator[recycle_bin.RecycleBin]:
+    """Opens the recycle bin at startup, and counts its days every hour.
+
+    Yields:
+        The recycle bin. No day is counted after the block that uses it.
+    """
+    database = sqlite_bin.Bin(store.database)
+    count = bin_days.DayCount(database, store.cleanup, clock)
+    async with hourly.Hourly(count.run):
+        yield recycle_bin.RecycleBin(database, store.cleanup, clock)
+
+
+RecycleBinDep = Annotated[
+    recycle_bin.RecycleBin,
+    fastapi.Depends(use_recycle_bin, scope="lifespan"),
+]
+
+
 async def get_work_queue() -> work_queue.WorkQueue:
     """Creates the queue of uploads and fillings at startup.
 
@@ -144,27 +194,6 @@ async def get_document_programs(
 DocumentProgramsDep = Annotated[
     checking.DocumentPrograms,
     fastapi.Depends(get_document_programs, scope="lifespan"),
-]
-
-
-def _utc_now() -> datetime.datetime:
-    return datetime.datetime.now(datetime.UTC)
-
-
-async def get_clock() -> Callable[[], datetime.datetime]:
-    """Gives the source of the current time.
-
-    A plain function would be run in a thread, and each filling would wait for
-    it before taking its place in the work queue.
-
-    Returns:
-        A function that returns the time in UTC.
-    """
-    return _utc_now
-
-
-ClockDep = Annotated[
-    Callable[[], datetime.datetime], fastapi.Depends(get_clock)
 ]
 
 

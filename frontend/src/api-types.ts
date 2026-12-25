@@ -64,7 +64,7 @@ export interface paths {
     post?: never;
     /**
      * Delete Template
-     * @description Deletes one template permanently.
+     * @description Moves one template to the recycle bin, which removes it after 30 days. A template that is there already stays as it is.
      */
     delete: operations['delete_template_api_templates__template_id__delete'];
     options?: never;
@@ -106,6 +106,66 @@ export interface paths {
      * @description Fills a template and returns it as a PDF. Stores nothing.
      */
     post: operations['create_pdf_api_templates__template_id__pdfs_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recycle-bin': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Recycle Bin
+     * @description Returns every readable deleted template, the last deleted first.
+     */
+    get: operations['list_recycle_bin_api_recycle_bin_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recycle-bin/{template_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete For Good
+     * @description Removes one template in the recycle bin, and its file, for good.
+     */
+    delete: operations['delete_for_good_api_recycle_bin__template_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recycle-bin/{template_id}/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore Template
+     * @description Brings a template in the recycle bin back to the gallery, with a number behind its name if another one has it by now. A template that is in the gallery stays as it is.
+     */
+    post: operations['restore_template_api_recycle_bin__template_id__restore_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -209,6 +269,8 @@ export interface components {
       code: components['schemas']['ErrorCode'];
       /** Message */
       message: string;
+      /** @description The gallery's template of this name, if any. */
+      same_name?: components['schemas']['TemplateName'] | null;
     };
     /**
      * ErrorCode
@@ -218,6 +280,7 @@ export interface components {
       | 'invalid_request'
       | 'request_not_allowed'
       | 'template_not_found'
+      | 'template_in_recycle_bin'
       | 'file_too_large'
       | 'unsupported_media_type'
       | 'not_word_document'
@@ -276,6 +339,76 @@ export interface components {
       fields: components['schemas']['TemplateField'][];
       /** Notices */
       notices: components['schemas']['Notice'][];
+    };
+    /** StoredTemplate */
+    StoredTemplate: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Uploaded At
+       * Format: date-time
+       */
+      uploaded_at: string;
+      /** Sha256 */
+      sha256: string;
+      /** Fields */
+      fields: components['schemas']['TemplateField'][];
+      /** Notices */
+      notices: components['schemas']['Notice'][];
+      /**
+       * Deleted At
+       * @description When it went to the recycle bin, if it is there.
+       */
+      deleted_at?: string | null;
+      /** @description The gallery's template of this name, if any. */
+      same_name?: components['schemas']['TemplateName'] | null;
+    };
+    /** TemplateName */
+    TemplateName: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+    };
+    /** RecycleBin */
+    RecycleBin: {
+      /** Templates */
+      templates: components['schemas']['DeletedTemplate'][];
+    };
+    /** DeletedTemplate */
+    DeletedTemplate: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Deleted At
+       * Format: date-time
+       */
+      deleted_at: string;
+      /**
+       * Days Left
+       * @description Days the app still has to run. 0: within a day.
+       */
+      days_left: number;
+      /**
+       * Size
+       * @description The bytes that its files take.
+       */
+      size: number;
+      /** Sha256 */
+      sha256: string;
     };
     /** TemplateField */
     TemplateField:
@@ -410,13 +543,13 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The file is already stored */
+      /** @description The file is already stored, in the gallery or in the recycle bin */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Template'];
+          'application/json': components['schemas']['StoredTemplate'];
         };
       };
       /** @description Successful Response */
@@ -504,7 +637,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description No template has this ID. */
+      /** @description No template has this ID, or it is in the recycle bin. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -622,7 +755,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description No template has this ID. */
+      /** @description No template has this ID, or it is in the recycle bin. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -702,7 +835,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
-      /** @description No template has this ID. */
+      /** @description No template has this ID, or it is in the recycle bin. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -739,6 +872,158 @@ export interface operations {
         };
       };
       /** @description The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  list_recycle_bin_api_recycle_bin_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecycleBin'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_for_good_api_recycle_bin__template_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The recycle bin has no template with this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, or the disk is full. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  restore_template_api_recycle_bin__template_id__restore_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Template'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, or the disk is full. */
       503: {
         headers: {
           [name: string]: unknown;

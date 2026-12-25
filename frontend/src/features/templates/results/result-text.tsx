@@ -3,7 +3,12 @@ import {makeStyles, MessageBarTitle, tokens} from '@fluentui/react-components';
 import type {ReactElement, ReactNode} from 'react';
 
 import {noticesOf} from './result-message';
-import type {AlreadyStored, ResultMessage} from './result-message';
+import type {
+  AlreadyStored,
+  Gone,
+  InRecycleBin,
+  ResultMessage,
+} from './result-message';
 import {formatDate} from '../format-date';
 import {shortFingerprint} from '../short-fingerprint';
 import type {Notice} from '../template-answers';
@@ -93,6 +98,31 @@ function AlreadyStoredText({
   );
 }
 
+function InRecycleBinText({
+  result: {template, deletedAt, upload},
+}: {
+  result: InRecycleBin;
+}) {
+  return (
+    <Titled title="This template is in the recycle bin.">
+      {`It is called "${template.name}" and was deleted on ${formatDate(deletedAt)}. Your file "${upload.file.name}" is exactly the same, so nothing was added.`}
+    </Titled>
+  );
+}
+
+function GoneText({result: {name, inRecycleBin}}: {result: Gone}) {
+  if (inRecycleBin) {
+    return (
+      <MessageBarTitle>{`"${name}" has just been moved to the recycle bin.`}</MessageBarTitle>
+    );
+  }
+  return (
+    <Titled title={`"${name}" has just been deleted.`}>
+      You can upload your file again.
+    </Titled>
+  );
+}
+
 /** What comes before the notices. */
 function ResultSummary({result}: {result: ResultMessage}): ReactElement {
   switch (result.kind) {
@@ -104,6 +134,8 @@ function ResultSummary({result}: {result: ResultMessage}): ReactElement {
       );
     case 'alreadyStored':
       return <AlreadyStoredText result={result} />;
+    case 'inRecycleBin':
+      return <InRecycleBinText result={result} />;
     case 'inLibrary':
       return (
         <Titled title="Your file is in the library.">
@@ -111,11 +143,7 @@ function ResultSummary({result}: {result: ResultMessage}): ReactElement {
         </Titled>
       );
     case 'gone':
-      return (
-        <Titled title={`"${result.name}" has just been deleted.`}>
-          You can upload your file again.
-        </Titled>
-      );
+      return <GoneText result={result} />;
     case 'deleted':
       return <MessageBarTitle>{`${result.name} deleted.`}</MessageBarTitle>;
     case 'uploadFailed':

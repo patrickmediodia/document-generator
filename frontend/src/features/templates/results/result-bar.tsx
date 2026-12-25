@@ -30,6 +30,7 @@ const intents = {
   alreadyStored: 'info',
   inLibrary: 'success',
   gone: 'warning',
+  inRecycleBin: 'info',
   uploadFailed: 'error',
   deleted: 'success',
 } as const;
@@ -60,6 +61,7 @@ export function ResultBar({
     inLibrary: searchRef,
     uploadFailed: searchRef,
     gone: resultRef,
+    inRecycleBin: searchRef,
     deleted: headingRef,
   }[message.kind];
 

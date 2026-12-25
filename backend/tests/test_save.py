@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 import backups
+import bins
 import pytest
 import stores
 
@@ -113,7 +114,7 @@ def test_a_copy_made_during_uploads_and_deletions_is_whole(
         elif len(uploads) < 6:
             uploads.append(b"upload %d" % len(uploads))
             other.add(stores.template(uploads[-1]), uploads[-1])
-            other.delete(other.summaries()[-1].id)
+            bins.remove(other, other.summaries()[-1].id)
         write(folder, sha256, content)
 
     monkeypatch.setattr(file_folder.FileFolder, "write", slow)

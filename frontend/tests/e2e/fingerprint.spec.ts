@@ -5,7 +5,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {chooseFile} from './files';
-import {addTemplates, storedUpload, test} from './library';
+import {addTemplates, deleteForGood, storedUpload, test} from './library';
 import {causesErrors, errorStatus, noAnswer} from './page-errors';
 
 function hashOf(content: Uint8Array) {
@@ -120,7 +120,7 @@ test.describe(() => {
     await expect(button(page, 'Show template')).toBeVisible();
     const listed: unknown = await (await request.get('/api/templates')).json();
     const id = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed))?.groups?.id;
-    await request.delete(`/api/templates/${id ?? ''}`);
+    await deleteForGood(request, id ?? '');
 
     await button(page, 'Show template').press('Enter');
 
@@ -133,6 +133,21 @@ test.describe(() => {
       page.getByText('Invoice copy uploaded.', {exact: true}),
     ).toBeVisible();
   });
+});
+
+test('says that the file is in the recycle bin', async ({page, request}) => {
+  await addTemplates(request, 'Invoice');
+  const listed: unknown = await (await request.get('/api/templates')).json();
+  const id = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed))?.groups?.id;
+  await request.delete(`/api/templates/${id ?? ''}`);
+  await page.goto('/');
+
+  await chooseFile(page, invoice);
+
+  await expect(page.getByRole('group')).toContainText(
+    'This template is in the recycle bin. It is called "Invoice" and was deleted on',
+  );
+  await expect(page.getByRole('heading', {level: 2})).toBeHidden();
 });
 
 test.describe(() => {
