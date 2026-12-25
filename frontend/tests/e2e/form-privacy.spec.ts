@@ -38,7 +38,7 @@ test('keeps an answer out of storage, addresses and other requests', async ({
   await page.getByRole('textbox', {name: 'Client'}).fill(marked);
 
   await download(page);
-  await page.getByRole('link', {name: 'Templates'}).click();
+  await page.getByRole('button', {name: 'Close'}).click();
   await expect(page.getByRole('link', {name: 'Offer'})).toBeFocused();
 
   expect(sent.join('\n')).not.toContain(marked);

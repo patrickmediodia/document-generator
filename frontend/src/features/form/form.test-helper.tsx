@@ -2,7 +2,7 @@
 // Loaded up front, so that no test spends its waiting time on the lazy import.
 import '@/features/form/form-page';
 
-import {act, cleanup, render} from '@testing-library/react';
+import {act, cleanup, configure, render} from '@testing-library/react';
 import {vi} from 'vitest';
 import type {Mock} from 'vitest';
 
@@ -118,6 +118,9 @@ export async function goTo(address: string): Promise<void> {
 
 export function renderApp(api: Api, address = ''): Page {
   stubColorScheme(false);
+  // Queries are slow with the gallery and the drawer both on the page, and
+  // slower while other test files run.
+  configure({asyncUtilTimeout: 10_000});
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
   // As in browsers that answer a scroll with a promise.

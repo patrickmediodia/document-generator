@@ -32,18 +32,38 @@ async function typeCity(
   await cityBox(page).pressSequentially(typed);
 }
 
-for (const typed of ['Lon', 'Xyz']) {
-  for (const [name, leave] of Object.entries(leavings)) {
-    test(`keeps "${typed}" after ${name}`, async ({page, request}) => {
-      await typeCity(page, request, typed);
+// Escape takes an open list away. With no list to show, it closes the drawer.
+const cases = [
+  ['Lon', 'Tab'],
+  ['Lon', 'Escape'],
+  ['Lon', 'a click elsewhere'],
+  ['Xyz', 'Tab'],
+  ['Xyz', 'a click elsewhere'],
+] as const;
 
-      await leave(page);
-      await page.getByRole('textbox', {name: 'Client'}).click();
+for (const [typed, name] of cases) {
+  test(`keeps "${typed}" after ${name}`, async ({page, request}) => {
+    await typeCity(page, request, typed);
 
-      await expect(cityBox(page)).toHaveValue(typed);
-    });
-  }
+    await leavings[name](page);
+    await page.getByRole('textbox', {name: 'Client'}).click();
+
+    await expect(cityBox(page)).toHaveValue(typed);
+  });
 }
+
+test('closes on Escape after "Xyz", and still has it', async ({
+  page,
+  request,
+}) => {
+  await typeCity(page, request, 'Xyz');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('link', {name: 'Offer'}).click();
+
+  await expect(cityBox(page)).toHaveValue('Xyz');
+});
 
 test('takes the highlighted option on Enter after "Lon"', async ({
   page,

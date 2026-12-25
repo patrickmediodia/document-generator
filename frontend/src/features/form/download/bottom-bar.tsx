@@ -1,42 +1,29 @@
 /*
- * The bar under the form: the latest message, the count of blank fields and the
+ * The drawer's footer: the latest message, the count of blank fields and the
  * buttons.
  */
 import {
   Button,
   Caption1,
+  DrawerFooter,
   makeStyles,
   tokens,
   useMergedRefs,
   useRestoreFocusTarget,
 } from '@fluentui/react-components';
 import {ArrowDownloadRegular} from '@fluentui/react-icons';
-import {useRef} from 'react';
 import type {ReactElement, ReactNode, RefObject} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
 
-import {Column} from '../column';
-import {useScrollPadding} from './use-scroll-padding';
-
 const useStyles = makeStyles({
   bar: {
-    position: 'sticky',
-    bottom: 0,
-    zIndex: 1,
-    // At the window's bottom edge under a short form too.
-    marginTop: 'auto',
-    paddingBlock: tokens.spacingVerticalM,
-    backgroundColor: tokens.colorNeutralBackground1,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    rowGap: tokens.spacingVerticalS,
     borderTopWidth: tokens.strokeWidthThin,
     borderTopStyle: 'solid',
     borderTopColor: tokens.colorNeutralStroke2,
-    '@media (max-height: 479px)': {position: 'static'},
-  },
-  content: {
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: tokens.spacingVerticalS,
   },
   row: {
     display: 'flex',
@@ -76,46 +63,34 @@ export function BottomBar({
   downloadRef,
 }: BottomBarProps): ReactElement {
   const styles = useStyles();
-  const barRef = useRef<HTMLDivElement>(null);
   // Lets each dialog give focus back to the button that opened it.
   const restoreFocusTarget = useRestoreFocusTarget();
-  useScrollPadding(barRef);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
   const buttonRef = useMergedRefs(downloadRef);
 
   return (
-    <div ref={barRef} className={styles.bar}>
-      <Column>
-        <div className={styles.content}>
-          {message}
-          <div className={styles.row}>
-            <Caption1 className={styles.count}>
-              {countText(blankCount)}
-            </Caption1>
-            {onClear && (
-              <Button
-                {...restoreFocusTarget}
-                appearance="subtle"
-                onClick={onClear}
-              >
-                Clear answers
-              </Button>
-            )}
-            <Button
-              {...restoreFocusTarget}
-              ref={buttonRef}
-              className={styles.download}
-              appearance="primary"
-              icon={<ArrowDownloadRegular />}
-              disabledFocusable={isPreparing}
-              onClick={onDownload}
-            >
-              {isPreparing ? 'Preparing…' : 'Download Word file'}
-            </Button>
-          </div>
-        </div>
-      </Column>
-    </div>
+    <DrawerFooter className={styles.bar}>
+      {message}
+      <div className={styles.row}>
+        <Caption1 className={styles.count}>{countText(blankCount)}</Caption1>
+        {onClear && (
+          <Button {...restoreFocusTarget} appearance="subtle" onClick={onClear}>
+            Clear answers
+          </Button>
+        )}
+        <Button
+          {...restoreFocusTarget}
+          ref={buttonRef}
+          className={styles.download}
+          appearance="primary"
+          icon={<ArrowDownloadRegular />}
+          disabledFocusable={isPreparing}
+          onClick={onDownload}
+        >
+          {isPreparing ? 'Preparing…' : 'Download Word file'}
+        </Button>
+      </div>
+    </DrawerFooter>
   );
 }

@@ -24,7 +24,8 @@ const useStyles = makeStyles({
 
 interface CenteredStateProps {
   icon: ReactElement;
-  title: string;
+  /** Missing where a heading above already names the state. */
+  title?: string;
   /** The explanation under the title. */
   children: ReactNode;
   action?: ReactNode;
@@ -45,9 +46,11 @@ export function CenteredState({
   return (
     <div className={styles.state} role={role}>
       <span className={styles.icon}>{icon}</span>
-      <Subtitle2 as="h2" className={styles.title}>
-        {title}
-      </Subtitle2>
+      {title !== undefined && (
+        <Subtitle2 as="h2" className={styles.title}>
+          {title}
+        </Subtitle2>
+      )}
       <Body1 align="center" className={styles.body}>
         {children}
       </Body1>

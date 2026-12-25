@@ -32,9 +32,14 @@ async function expectFillingClean(page: Page) {
   }
 }
 
+/** A dialog over the drawer, whose title is a question. */
+function question(page: Page) {
+  return page.getByRole('dialog', {name: /\?$/u});
+}
+
 async function expectDialogsClean(page: Page) {
   await button(page, 'Download Word file').click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(question(page)).toBeVisible();
   await expectNoViolations(page);
   await download(page, async () => {
     await button(page, 'Download').click();
@@ -45,7 +50,7 @@ async function expectDialogsClean(page: Page) {
   await expectNoViolations(page);
 
   await button(page, 'Clear answers').click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(question(page)).toBeVisible();
   await expectNoViolations(page);
 }
 
