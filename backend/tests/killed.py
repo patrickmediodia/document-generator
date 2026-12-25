@@ -7,7 +7,6 @@ import os
 import pathlib
 import shutil
 import signal
-import sqlite3
 import sys
 import typing
 import uuid
@@ -112,12 +111,8 @@ RESTORING = {
 
 def _tear(directory: pathlib.Path) -> None:
     """Is killed while SQLite saves a change to the templates themselves."""
-    connection = sqlite3.connect(directory / sqlite.FILE_NAME, autocommit=True)
-    connection.execute("PRAGMA cache_size = 1")
-    connection.execute("BEGIN IMMEDIATE")
-    connection.execute("DELETE FROM templates WHERE rowid % 2 = 0")
-    connection.execute("CREATE TABLE spilled (bytes BLOB)")
-    connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
+    connection = stores.connect(directory)
+    stores.change_without_saving(connection)
     os.kill(os.getpid(), signal.SIGKILL)
 
 

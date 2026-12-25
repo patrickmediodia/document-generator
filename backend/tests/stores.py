@@ -168,6 +168,15 @@ def leave_a_journal(connection: sqlite3.Connection) -> None:
     connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
 
 
+def change_without_saving(connection: sqlite3.Connection) -> None:
+    """Removes every second template, written to the file but not saved."""
+    connection.execute("PRAGMA cache_size = 1")
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute("DELETE FROM templates WHERE rowid % 2 = 0")
+    connection.execute("CREATE TABLE spilled (bytes BLOB)")
+    connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
+
+
 def template(
     content: bytes,
     name: str = "Template",
