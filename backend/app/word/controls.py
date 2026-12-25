@@ -273,14 +273,39 @@ class Control:
             return None
         return places.BoxWithMarkers(found.key)
 
-    def place(self) -> places.Place | places.Skipped | None:
+    def _words(self) -> str:
+        """Reads the text in it, with its paragraphs apart.
+
+        Returns:
+            The text, without what was removed.
+        """
+        words: list[str] = []
+        walker = etree.iterwalk(
+            self.content,
+            events=("start",),
+            tag=(*REMOVED, f"{markup.WORD}p", f"{markup.WORD}t"),
+        )
+        for _, node in walker:
+            if node.tag in REMOVED:
+                walker.skip_subtree()
+            elif node.tag == f"{markup.WORD}p":
+                words.append(" ")
+            else:
+                words.append(node.text or "")
+        return " ".join("".join(words).split())
+
+    def place(
+        self,
+    ) -> places.Place | places.Skipped | places.WithoutSettings | None:
         """Describes what a value fills.
 
         Returns:
             The place, with an empty key if the control has nothing to match
-            by. If it cannot be filled, why. None if it has no properties
-            element and its content is plain enough to fill.
+            by. If it cannot be filled, why. Its words if it has no
+            properties element, or None if it has neither.
         """
+        if self.properties is None and (words := self._words()):
+            return places.WithoutSettings(words)
         if not self._is_fillable():
             return self._unsupported()
         if self.properties is None:
