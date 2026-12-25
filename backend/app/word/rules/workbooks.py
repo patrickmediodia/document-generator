@@ -105,7 +105,7 @@ def _verify(workbook: archive.Archive) -> None:
         errors.RefusedError: An entry has not the size or checksum it declares.
     """
     try:
-        workbook.verify(past_size=True)
+        workbook.verify()
     except zipfile.BadZipFile as error:
         raise errors.RefusedError(*refusals.DAMAGED) from error
 
