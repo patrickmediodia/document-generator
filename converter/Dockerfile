@@ -1,0 +1,14 @@
+# Builds the converter. The last stage is the real one, so it is the default.
+FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS base
+RUN install -d -o 10001 -g 10001 /run/converter /opt/docgen/profile
+WORKDIR /opt/docgen
+ENV PYTHONDONTWRITEBYTECODE=1
+CMD ["python3", "-u", "-m", "converter_service"]
+
+# The real service, with a stand-in at LibreOffice's place.
+FROM base AS test
+COPY --chmod=755 tests/stand_in.py /usr/lib/libreoffice/program/soffice.bin
+USER 10001:10001
+
+FROM base
+USER 10001:10001

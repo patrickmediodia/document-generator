@@ -1,0 +1,5 @@
+# Only what is listed here reaches the build.
+*
+!converter_service/*.py
+!tests/app_side.py
+!tests/stand_in.py
