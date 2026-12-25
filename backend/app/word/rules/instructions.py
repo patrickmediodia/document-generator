@@ -240,7 +240,7 @@ def _skipped(
 def _named(
     node: etree._Element, around: _Around, reading: readings.Reading
 ) -> None:
-    """Judges an element with a name, then walks into it."""
+    """Judges an element with a name, then walks into it if it is read."""
     tag = str(node.tag)
     if changes := tracked_changes.around_content(node):
         around = around.inside(changes)
@@ -279,7 +279,7 @@ def check(root: etree._Element) -> None:
             way of reading the part has a field that is not allowed.
     """
     found = False
-    names = (tag.removeprefix(markup.WORD) for tag in elements.FIELD)
+    names = (etree.QName(tag).localname for tag in elements.FIELD)
     for node in root.iter(*(f"{{*}}{name}" for name in names)):
         # Word's own namespace is the only one that is read.
         refusals.require_field(node.tag in elements.FIELD)

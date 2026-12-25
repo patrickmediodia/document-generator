@@ -31,7 +31,8 @@ TEXT = _all(markup.WORD, "t delText") | {f"{MATH}t"}
 SPACES = _all(markup.WORD, "tab ptab br cr")
 # Their letters are read, so they need no other judging.
 LETTERED = TEXT | {CODE, DELETED_CODE}
-# Read as they are met, so nothing inside them is walked.
+# Handled where they are met, so the walk does not go into them again. A simple
+# field's content is its result, which is walked as a story of its own.
 READ_WHOLE = frozenset([SIMPLE_FIELD, CODE, DELETED_CODE])
 
 # A field begins and ends inside one of these.
@@ -55,7 +56,8 @@ AROUND_FIELDS = (
 
 # What a field's code can hold: elements that hold more of it, what is read, and
 # markers that hold nothing a reader sees. Content controls are left out,
-# because Word can replace their text with data kept elsewhere.
+# because Word can replace their text with data kept elsewhere. Anything that is
+# not listed refuses the document.
 CODE_CONTAINERS = (
     BRANCHES
     | {ALTERNATIVES, SIMPLE_FIELD}
@@ -80,7 +82,7 @@ MARKERS = _all(
     """,
 )
 ALLOWED_IN_CODE = CODE_CONTAINERS | FIELD | TEXT | SPACES | MARKERS
-# The settings that those can have, which hold nothing a reader sees.
+# The settings of what is allowed in a code, which hold nothing a reader sees.
 SETTINGS_IN_CODE = (
     FIELD_DATA
     | _all(

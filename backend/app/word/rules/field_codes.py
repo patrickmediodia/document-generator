@@ -179,7 +179,7 @@ def _after_backslash(field: Field, char: str) -> Field:
     if (char.isascii() and char.isalpha()) or char in "*#@!":
         return field._replace(mode=Mode.SWITCH, seen=char)
     # A backslash that starts no switch stands before a real character.
-    return _after_word_escape(field, char)
+    return _continue_word(field, char)
 
 
 def _after_switch(field: Field, char: str) -> Field:
@@ -210,10 +210,15 @@ def _before_switch_value(field: Field, char: str) -> Field:
 def _in_word(field: Field, char: str) -> Field:
     if char == "\\":
         return field._replace(mode=Mode.WORD_ESCAPE)
-    return _after_word_escape(field, char)
+    return _continue_word(field, char)
 
 
-def _after_word_escape(field: Field, char: str) -> Field:
+def _continue_word(field: Field, char: str) -> Field:
+    """Ends an argument without quotes, or adds a character to it.
+
+    Returns:
+        The field after it.
+    """
     if char.isspace() or char == '"':
         _finish(field)
         return _in_gap(Field(Mode.GAP, links=field.links), char)
@@ -241,7 +246,7 @@ _READERS: dict[Mode, Callable[[Field, str], Field]] = {
     Mode.SWITCH: _after_switch,
     Mode.BEFORE_SWITCH_VALUE: _before_switch_value,
     Mode.WORD: _in_word,
-    Mode.WORD_ESCAPE: _after_word_escape,
+    Mode.WORD_ESCAPE: _continue_word,
     Mode.QUOTED: _in_quotes,
     Mode.QUOTED_ESCAPE: _after_quoted_escape,
 }
