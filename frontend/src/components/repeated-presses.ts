@@ -1,0 +1,28 @@
+/*
+ * Lets one press of a button count once: neither the second click of a double
+ * click nor the repeats of a held Enter press a button again.
+ */
+import type {KeyboardEvent, MouseEvent} from 'react';
+
+/**
+ * A second click lands wherever a button has come up meanwhile, or on one whose
+ * answer has already arrived.
+ */
+function stopRepeatedClick(event: MouseEvent): void {
+  if (event.detail > 1) {
+    event.stopPropagation();
+  }
+}
+
+/** A held Enter would otherwise also press what comes up under the focus. */
+function stopHeldKey(event: KeyboardEvent): void {
+  if (event.repeat && event.key === 'Enter') {
+    event.preventDefault();
+  }
+}
+
+/** For the element that holds the buttons. */
+export const countsOncePerPress = {
+  onClickCapture: stopRepeatedClick,
+  onKeyDownCapture: stopHeldKey,
+};

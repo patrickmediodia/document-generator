@@ -218,6 +218,22 @@ test.each(['Download PDF', 'Download Word file'])(
   },
 );
 
+test('lets a held Enter press nothing in a question', async () => {
+  await openForm();
+  write('Client', 'Ada');
+  press('Download PDF');
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Download with 1 blank field?',
+  });
+  const stay = await within(dialog).findByRole('button', {
+    name: 'Keep editing',
+  });
+
+  const held = fireEvent.keyDown(stay, {key: 'Enter', repeat: true});
+
+  expect(held).toBe(false);
+});
+
 test.each([
   [
     422,

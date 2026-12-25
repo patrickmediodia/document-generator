@@ -10,15 +10,10 @@ import {
   tokens,
   useRestoreFocusTarget,
 } from '@fluentui/react-components';
-import type {
-  KeyboardEvent,
-  MouseEvent,
-  ReactElement,
-  ReactNode,
-  RefObject,
-} from 'react';
+import type {ReactElement, ReactNode, RefObject} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
+import {countsOncePerPress} from '@/components/repeated-presses';
 
 import type {DocumentFormat} from '../form-api';
 import {DownloadButton} from './download-button';
@@ -58,23 +53,6 @@ function countText(count: number) {
   return count === 1 ? '1 blank field' : `${count} blank fields`;
 }
 
-/**
- * Stops the second click of a double click. It asks for nothing more, even when
- * the first one's answer has already arrived.
- */
-function stopRepeatedClick(event: MouseEvent) {
-  if (event.detail > 1) {
-    event.stopPropagation();
-  }
-}
-
-/** Stops a held Enter from pressing a button again and again. */
-function stopHeldKey(event: KeyboardEvent) {
-  if (event.repeat && event.key === 'Enter') {
-    event.preventDefault();
-  }
-}
-
 interface BottomBarProps {
   blankCount: number;
   /** A message about the last download. */
@@ -100,11 +78,7 @@ export function BottomBar({
   const restoreFocusTarget = useRestoreFocusTarget();
 
   return (
-    <DrawerFooter
-      className={styles.bar}
-      onClickCapture={stopRepeatedClick}
-      onKeyDownCapture={stopHeldKey}
-    >
+    <DrawerFooter className={styles.bar} {...countsOncePerPress}>
       {message}
       <div className={styles.row}>
         <Caption1 className={styles.count}>{countText(blankCount)}</Caption1>

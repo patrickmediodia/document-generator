@@ -17,6 +17,7 @@ import {useEffect, useRef} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 
 import {useDialogStyles} from '@/components/dialog-styles';
+import {countsOncePerPress} from '@/components/repeated-presses';
 
 /**
  * Focuses the button after the dialog has focused its first focusable element.
@@ -85,16 +86,7 @@ export function ConfirmDialog({
     </Button>
   );
   const goOn = (
-    <Button
-      appearance={isStayMain ? 'secondary' : 'primary'}
-      // The second click of a double click lands wherever a button has come
-      // up, and confirms nothing.
-      onClick={(event) => {
-        if (event.detail <= 1) {
-          onGoOn();
-        }
-      }}
-    >
+    <Button appearance={isStayMain ? 'secondary' : 'primary'} onClick={onGoOn}>
       {goOnLabel}
     </Button>
   );
@@ -113,8 +105,9 @@ export function ConfirmDialog({
       <DialogSurface
         className={layout.surface}
         aria-describedby={descriptionId}
-        // Nor does such a second click, where it lands on the dialog, move
-        // focus off its button.
+        {...countsOncePerPress}
+        // Nor does a second click, where it lands on the dialog, move focus
+        // off its button.
         onMouseDown={(event) => {
           if (event.detail > 1) {
             event.preventDefault();
