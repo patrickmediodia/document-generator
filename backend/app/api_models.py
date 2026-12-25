@@ -64,6 +64,8 @@ class ErrorCode(StrEnum):
     SERVER_BUSY = "server_busy"
     ANSWERS_TOO_LARGE = "answers_too_large"
     INVALID_ANSWERS = "invalid_answers"
+    CONVERSION_FAILED = "conversion_failed"
+    CONVERTER_UNAVAILABLE = "converter_unavailable"
 
 
 class NoticeCode(StrEnum):

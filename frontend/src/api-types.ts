@@ -92,6 +92,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/templates/{template_id}/pdfs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Pdf
+     * @description Fills a template and returns it as a PDF. Stores nothing.
+     */
+    post: operations['create_pdf_api_templates__template_id__pdfs_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -198,7 +218,9 @@ export interface components {
       | 'check_failed'
       | 'server_busy'
       | 'answers_too_large'
-      | 'invalid_answers';
+      | 'invalid_answers'
+      | 'conversion_failed'
+      | 'converter_unavailable';
     /** Notice */
     Notice: {
       code: components['schemas']['NoticeCode'];
@@ -602,6 +624,77 @@ export interface operations {
         };
       };
       /** @description The template store is unavailable, too many documents are being made, or documents cannot be filled just now. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_pdf_api_templates__template_id__pdfs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentRequest'];
+      };
+    };
+    responses: {
+      /** @description The finished document as a PDF. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': string;
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The answers are too large. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request or an answer was rejected, or the document cannot be made into a PDF. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. */
       503: {
         headers: {
           [name: string]: unknown;

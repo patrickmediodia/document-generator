@@ -194,7 +194,8 @@ curl -H 'Content-Type: application/json' \
   'http://127.0.0.1:8000/api/templates/TEMPLATE_ID/documents'
 ```
 
-Neither the answers nor the document are stored or logged.
+Neither the answers nor the document are stored or logged. For a PDF instead,
+see [PDFs](pdf.md).
 
 | Field | Accepted | Written as |
 | --- | --- | --- |

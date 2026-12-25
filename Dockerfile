@@ -19,7 +19,8 @@ FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac3
 # The app installs nothing, so the image holds no installer.
 RUN python -m pip uninstall --yes --root-user-action=ignore pip \
     && rm -rf /usr/local/lib/python3.14/ensurepip \
-    && install -d -o 10001 -g 10001 -m 700 /data
+    && install -d -o 10001 -g 10001 -m 700 /data \
+        /run/converter-1 /run/converter-2 /run/converter-3 /run/converter-4
 WORKDIR /srv
 COPY --from=packages /srv/.venv .venv
 COPY backend/app app

@@ -1,0 +1,86 @@
+# PDFs
+
+The app can give a filled template as a PDF, through
+`POST /api/templates/{template_id}/pdfs`. It takes the same request as
+[filling](templates.md#filling). The page has no button for it yet.
+
+LibreOffice makes each PDF, in containers beside the app. So PDFs need the app
+to [run in a container](../README.md#run-in-a-container). The Word download
+needs none of this.
+
+**Lines and pages can differ from Word.** LibreOffice is another program, and it
+draws some fonts with similar ones, above all Aptos. The Word file stays the
+original. If a contract depends on the layout, make its PDF in Word.
+
+## What runs
+
+The usual command builds and starts the app and four converters. The first build
+downloads LibreOffice and fonts, so it takes a few minutes and needs an internet
+connection.
+
+```sh
+docker compose up --build --detach --wait
+```
+
+A converter has no network, sees none of your templates and handles one
+document at a time. After each, it ends every process that the document could
+have left and empties its temporary files. The app keeps no PDF.
+
+Each converter can use up to 1 GB of memory and two processors, only while it
+converts a heavy document. An idle one uses little. The app comes first when the
+processors are busy.
+
+### On a smaller computer
+
+Two converters are enough for a few people. Name what to start, each time:
+
+```sh
+docker compose up --build --detach --wait app converter-1 converter-2
+```
+
+With three or more, one template uses at most two converters at once. With two,
+it uses one, so another template never waits behind it.
+
+### Without converters
+
+If the converters cannot be built, for example without a connection to Debian,
+start the app alone. Everything except PDF works.
+
+```sh
+docker compose up --build --detach --wait app
+```
+
+The app never waits for a converter. PDFs work as soon as one has connected,
+also after it restarts.
+
+## When there is no PDF
+
+| Answer | Why | What to do |
+| --- | --- | --- |
+| 503 `converter_unavailable` | No converter is connected | See `docker compose ps` and `docker compose logs converter-1` |
+| 503 `server_busy` | Too many people are waiting, or the wait was over 10 seconds | Try again in a minute |
+| 422 `conversion_failed` | The document is too slow, too large or made LibreOffice fail | Download the Word file and save it as a PDF in Word |
+
+| Limit | Value |
+| --- | --- |
+| Filled document that can be converted | 20 MB |
+| PDF | 25 MB |
+| Time to convert | 20 seconds |
+| Requests waiting for a converter | 50, with 100 MB of documents together |
+| Whole request | 55 seconds, after the answers have arrived |
+
+A request first takes its turn to fill the document, so
+[its limits](templates.md#checking-uploads-and-filling) apply too. Waiting for a
+converter holds none of them.
+
+## Updates
+
+LibreOffice has frequent security fixes. The project changes a date each month
+in [`converter/Dockerfile`](../converter/Dockerfile), so that the usual update
+installs the newest one. **Update the app at least monthly**, with the same
+command.
+
+## Going back
+
+To run a version of the app without converters, add `--remove-orphans` to the
+command, which also removes the converters' containers. No data changes.
