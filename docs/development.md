@@ -44,9 +44,10 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | For browser, API integration or browser test changes |
+| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | For changes to `Dockerfile`, `compose.yaml`, the checks themselves or how the app starts and stops |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules |
 
-The CI workflow runs the same four scripts with locked dependencies. Stage
+The CI workflow runs the same five scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 
@@ -167,6 +168,25 @@ Replay failures with the seed from the test title, for example
 Copy screenshots, videos and traces from `frontend/test-results/` before
 rerunning. To view a trace, run `npx playwright show-trace test-results/<case>/trace.zip`
 from `frontend/` with the reported path.
+
+### Container checks
+
+The script needs Docker with Compose, or Podman with `docker-compose`, and the
+dependencies of the browser tests. It works on a Compose project of its own,
+`documents-generator-test` on port 18080, and removes its container, image and
+data when it ends. It does not start if that project already has data. Set
+`DOCGEN_TEST_PROJECT` or `DOCGEN_TEST_PORT` to use others.
+
+For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
+CI uses the pull request's base. Without it, or if that revision has no
+container, the current commit is started from a second folder.
+
+On Podman, point the `docker` command at its socket:
+
+```sh
+DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock" DOCKER_BUILDKIT=0 \
+  ./scripts/test-container.sh
+```
 
 ### Check one stack
 
