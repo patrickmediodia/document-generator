@@ -40,7 +40,16 @@ def test_reads_every_line_ending_as_one_line_break(ending: str) -> None:
 
 @pytest.mark.parametrize(
     "character",
-    ["\x00", "\x08", "\x0c", "\x1f", "\ud83d", "\udc00", "\ufffe", "\uffff"],
+    [
+        "\x00",
+        "\x08",
+        "\x0c",
+        "\x1f",
+        chr(0xD83D),
+        chr(0xDC00),
+        "\ufffe",
+        "\uffff",
+    ],
     ids=ascii,
 )
 def test_leaves_out_characters_that_xml_cannot_hold(character: str) -> None:
