@@ -7,6 +7,10 @@ class StorageError(Exception):
     """Templates cannot be read or saved."""
 
 
+class StartError(StorageError):
+    """The library cannot be opened. The message says why and what to do."""
+
+
 class RefusedError(Exception):
     """Carries a published error code and advice for the client."""
 

@@ -15,7 +15,9 @@ import fastapi
 from app import checking
 from app import config
 from app import document_maker
+from app import file_folder
 from app import template_library
+from app import template_store
 from app import work_queue
 from app.database import sqlite
 from app.word import limits
@@ -35,19 +37,23 @@ SettingsDep = Annotated[
 ]
 
 
-def get_store(settings: SettingsDep) -> sqlite.Database:
+def get_store(settings: SettingsDep) -> template_store.TemplateStore:
     """Opens the template store at startup.
 
     Returns:
-        The store, with its directory and table ready.
+        The store, with its library ready.
     """
-    store = sqlite.Database(settings.data_directory)
+    directory = settings.data_directory
+    store = template_store.TemplateStore(
+        sqlite.Database(directory), file_folder.FileFolder(directory)
+    )
     store.prepare()
     return store
 
 
 StoreDep = Annotated[
-    sqlite.Database, fastapi.Depends(get_store, scope="lifespan")
+    template_store.TemplateStore,
+    fastapi.Depends(get_store, scope="lifespan"),
 ]
 
 

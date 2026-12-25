@@ -4,15 +4,14 @@ from collections.abc import Callable
 import contextlib
 import pathlib
 import sqlite3
-import zipfile
 
-import documents
 from fastapi import testclient
 import pytest
 import stores
 
 from app import errors
 from app.database import sqlite
+from app.database import sqlite_connection
 from app.database import sqlite_format
 
 
@@ -22,10 +21,10 @@ def _upload(
     return stores.upload(client, content).status_code
 
 
-def test_keeps_the_exact_file_across_a_restart(
+def test_keeps_the_library_across_a_restart(
     data_directory: pathlib.Path,
 ) -> None:
-    """Checks the stored bytes and the schema version."""
+    """Checks what a second start finds, and the format number."""
     with stores.client(data_directory) as client:
         assert _upload(client) == 201
         before: object = client.get("/api/templates").json()
@@ -33,39 +32,93 @@ def test_keeps_the_exact_file_across_a_restart(
     with stores.client(data_directory) as client:
         assert client.get("/api/templates").json() == before
 
-    assert stores.query(data_directory, "SELECT content FROM templates") == [
-        (stores.LETTER,)
-    ]
-    assert stores.query(data_directory, "PRAGMA user_version") == [(2,)]
+    assert stores.query(data_directory, "PRAGMA user_version") == [(3,)]
     assert data_directory.stat().st_mode & 0o777 == 0o700
 
 
-def test_overwrites_a_deleted_template(data_directory: pathlib.Path) -> None:
-    """Checks that no copy of a deleted file stays in the database."""
-    marker = b"Marker4711" * 2_000
-    content = documents.docx(
-        documents.paragraph("{{a}}"),
-        parts={"word/media/a.bin": marker},
-        compression=zipfile.ZIP_STORED,
-    )
+def test_overwrites_deleted_details(data_directory: pathlib.Path) -> None:
+    """Checks that no detail of a deleted template stays in the database."""
     database = data_directory / "templates.sqlite3"
     with stores.client(data_directory) as client:
-        assert _upload(client, content) == 201
+        response = stores.upload(client, filename="Marker4711.docx")
+        template: object = response.json()
+        assert isinstance(template, dict)
+        digest = str(template["sha256"])
         assert b"Marker4711" in database.read_bytes()
-        payload: object = client.get("/api/templates").json()
-        assert isinstance(payload, dict)
-        identifier = payload["templates"][0]["id"]
-        digest = payload["templates"][0]["sha256"].encode()
-        assert digest in database.read_bytes()
+        assert digest.encode() in database.read_bytes()
 
-        deleted = client.delete(f"/api/templates/{identifier}")
+        deleted = client.delete(f"/api/templates/{template['id']}")
 
     assert deleted.status_code == 204
+    assert not stores.file_path(data_directory, digest).exists()
     assert b"Marker4711" not in database.read_bytes()
-    assert digest not in database.read_bytes()
+    assert digest.encode() not in database.read_bytes()
 
 
-def test_a_failed_insert_stores_nothing(
+def test_uses_the_settings_that_keep_data_safe(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks every connection: flushed folders, and references that hold."""
+    stores.store(data_directory).prepare()
+
+    path = data_directory / "templates.sqlite3"
+    with sqlite_connection.transaction(path) as connection:
+        for pragma, value in (
+            ("synchronous", 3),
+            ("foreign_keys", 1),
+            ("secure_delete", 1),
+        ):
+            answer = connection.execute(f"PRAGMA {pragma}").fetchone()
+            assert answer == (value,), pragma
+
+
+class _WithoutFolderFlushing(sqlite3.Connection):
+    """Answers like a SQLite that was built with DISABLE_DIRSYNC."""
+
+    def execute(self, sql: str, parameters: object = ()) -> sqlite3.Cursor:
+        if sql == "PRAGMA compile_options":
+            sql = "SELECT 'DISABLE_DIRSYNC'"
+        return super().execute(sql)
+
+
+def test_refuses_a_sqlite_that_does_not_flush_folders(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that the refusal creates nothing."""
+    real = sqlite3.connect
+
+    def connect(database: str) -> sqlite3.Connection:
+        return real(database, factory=_WithoutFolderFlushing)
+
+    monkeypatch.setattr(sqlite3, "connect", connect)
+
+    with pytest.raises(errors.StartError) as failure:
+        stores.store(data_directory).prepare()
+
+    assert str(failure.value) == (
+        "This Python has a SQLite that can lose templates in a power cut."
+        " Nothing was changed. Run `uv python install 3.14`, then start the app"
+        " with `uv run --managed-python`, or use its container."
+    )
+    assert not data_directory.exists()
+
+
+@pytest.mark.parametrize("name", ["", "A" * 64, "../" * 21 + "x"])
+def test_refuses_a_name_that_is_not_a_fingerprint(
+    data_directory: pathlib.Path, name: str
+) -> None:
+    """Checks that no other name can become a file's name."""
+    database = sqlite.Database(data_directory)
+    stores.store(data_directory).prepare()
+
+    with (
+        pytest.raises(errors.StorageError, match="constraint"),
+        database.change(name) as change,
+    ):
+        change.announce(1)
+
+
+def test_a_failed_upload_answers_that_the_store_is_unavailable(
     client: testclient.TestClient, data_directory: pathlib.Path
 ) -> None:
     """Checks a write that fails inside its transaction."""
@@ -76,12 +129,6 @@ def test_a_failed_insert_stores_nothing(
     )
 
     assert _upload(client) == 503
-    assert stores.query(data_directory, "SELECT count(*) FROM templates") == [
-        (0,)
-    ]
-    assert stores.query(
-        data_directory, "SELECT count(*) FROM template_hashes"
-    ) == [(0,)]
 
     stores.query(data_directory, "DROP TRIGGER refuse")
     assert _upload(client) == 201
@@ -93,7 +140,7 @@ def test_a_locked_store_is_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Checks a store that another process holds."""
-    monkeypatch.setattr(sqlite, "LOCK_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(sqlite_connection, "LOCK_TIMEOUT_SECONDS", 0.05)
     path = data_directory / "templates.sqlite3"
     with contextlib.closing(sqlite3.connect(path)) as other:
         other.execute("BEGIN EXCLUSIVE")
@@ -134,6 +181,66 @@ def test_refuses_to_start_with_data_from_a_newer_version(
     assert not stores.query(data_directory, "SELECT name FROM sqlite_master")
 
 
+@pytest.mark.parametrize("version", [1, 2])
+def test_refuses_formats_1_and_2_and_changes_nothing(
+    data_directory: pathlib.Path, version: int
+) -> None:
+    """Checks a library that a test version of the app made."""
+    data_directory.mkdir(mode=0o755)
+    stores.query(data_directory, "CREATE TABLE templates (content BLOB)")
+    stores.query(data_directory, "INSERT INTO templates VALUES (x'00')")
+    stores.query(data_directory, f"PRAGMA user_version = {version}")
+    database = data_directory / "templates.sqlite3"
+    before = database.read_bytes(), database.stat().st_mode
+
+    with pytest.raises(errors.StartError) as failure:
+        stores.store(data_directory).prepare()
+
+    assert str(failure.value) == (
+        f"The library in {data_directory} was made by a test version of the app"
+        " and cannot be opened. Nothing was changed. Set DOCGEN_DATA_DIR to an"
+        " empty folder, or use a new volume for the container. Then upload the"
+        " templates again."
+    )
+    assert (database.read_bytes(), database.stat().st_mode) == before
+    assert list(data_directory.iterdir()) == [database]
+
+
+def test_says_that_the_library_is_in_use(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks a start while another copy holds the library."""
+    stores.store(data_directory).prepare()
+    monkeypatch.setattr(sqlite_connection, "LOCK_TIMEOUT_SECONDS", 0.05)
+    path = data_directory / "templates.sqlite3"
+
+    with contextlib.closing(sqlite3.connect(path, autocommit=True)) as other:
+        other.execute("BEGIN EXCLUSIVE")
+        with pytest.raises(errors.StartError) as failure:
+            stores.store(data_directory).prepare()
+
+    assert str(failure.value) == (
+        f"Another copy of the app is using the library in {data_directory}."
+        " Nothing was changed. Stop that copy, or wait until it has started,"
+        " then start this one again."
+    )
+
+
+def test_refuses_a_database_of_something_else(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks a database that has tables and no format number."""
+    data_directory.mkdir()
+    stores.query(data_directory, "CREATE TABLE other (x)")
+
+    with pytest.raises(errors.StartError, match="something else"):
+        stores.store(data_directory).prepare()
+
+    assert stores.query(data_directory, "SELECT name FROM sqlite_master") == [
+        ("other",)
+    ]
+
+
 def _a_file(directory: pathlib.Path) -> None:
     directory.write_text("not a directory", encoding="utf-8")
 
@@ -165,18 +272,6 @@ def test_refuses_to_start_with_an_unusable_directory(
     finally:
         if data_directory.is_dir():
             data_directory.chmod(0o700)
-
-
-@pytest.mark.parametrize("path", ["/api/templates", "/api/templates/{}"])
-def test_reports_a_template_without_a_hash_instead_of_hiding_it(
-    client: testclient.TestClient, data_directory: pathlib.Path, path: str
-) -> None:
-    """Checks tables that are out of step."""
-    assert _upload(client) == 201
-    identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
-    stores.query(data_directory, "DELETE FROM template_hashes")
-
-    assert client.get(path.format(identifier)).status_code == 503
 
 
 def test_a_missing_database_is_not_replaced_by_an_empty_one(

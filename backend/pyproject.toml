@@ -89,7 +89,6 @@ extend-select = [
 # The database package, and the tests of its SQLite, import sqlite3.
 "**/app/database/*.py" = ["TID251"]
 "**/tests/test_sqlite.py" = ["TID251"]
-"**/tests/test_upgrade.py" = ["S603", "TID251"]
 # Its one check takes a condition and nothing else.
 "**/app/word/refusals.py" = ["FBT001"]
 # Command-line checkers start fixed programs and print what they find.

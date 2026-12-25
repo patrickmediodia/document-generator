@@ -98,7 +98,8 @@ def test_forty_uploads_of_one_file_through_two_copies_store_one(
         [200] * 39 + [201]
     )
     assert len({_object(response)["id"] for response in responses}) == 1
-    assert not stores.unmatched(data_directory)
+    assert not stores.templates_without_their_file(data_directory)
+    assert not stores.leftovers(data_directory)
 
 
 def test_uploads_and_deletions_of_one_file_at_once(
@@ -136,7 +137,8 @@ def test_uploads_and_deletions_of_one_file_at_once(
             "fields",
             "notices",
         }
-    assert not stores.unmatched(data_directory)
+    assert not stores.templates_without_their_file(data_directory)
+    assert not stores.leftovers(data_directory)
 
 
 def test_refuses_a_refused_file_every_time(
