@@ -161,17 +161,6 @@ def _send(client: testclient.TestClient, case: _Case) -> httpx2.Response:
     )
 
 
-def _is_server_error(response: httpx2.Response) -> bool:
-    if response.status_code < 500:
-        return False
-    # No converter is connected here, so a PDF is refused.
-    refusal = api_models.ErrorCode.CONVERTER_UNAVAILABLE
-    return not (
-        response.status_code == 503
-        and response.json().get("code") == refusal.value
-    )
-
-
 def _check(client: testclient.TestClient, case: _Case) -> int:
     """Sends a request and compares the answer with the contract.
 
