@@ -12,7 +12,7 @@ import {
 import {DeleteRegular, DocumentTextRegular} from '@fluentui/react-icons';
 
 import {useCardStyles} from './card-styles';
-import type {TemplateSummary} from './template-answers';
+import type {TemplateSummary} from '../template-answers';
 
 const useStyles = makeStyles({
   name: {margin: 0, overflowWrap: 'anywhere'},

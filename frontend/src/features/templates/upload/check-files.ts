@@ -1,6 +1,6 @@
 /* Refuses, before any request, what the API would refuse for sure. */
-import type {FailedUpload} from './result-message';
-import type {Upload, WordContentType} from './templates-api';
+import type {FailedUpload} from '../results/result-message';
+import type {Upload, WordContentType} from '../templates-api';
 
 /** The API's own limit. */
 const maxBytes = 10 * 1024 * 1024;

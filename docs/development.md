@@ -13,12 +13,17 @@ frontend/src/
   main.tsx        starts the app
   app/            theme, app bar, error page
   features/       one folder for each feature, with its requests
-    templates/    the gallery: cards, search, upload and delete
+    templates/    the gallery page and what its parts share
+      gallery/    toolbar, search, cards, loading and empty states
+      upload/     button, drag and drop, file checks, progress
+      delete/     the dialog and its request
+      results/    success and error messages
   components/     what more than one part of the app uses
   lib/            shared code without React, such as the request function
   api-types.ts    generated from openapi.yaml
 ```
 
+- Inside a large feature, group files by what the user does, not by kind.
 - Features do not import from each other. `app/` connects them.
 - `components/` and `lib/` never import from a feature or from `app/`.
 - Requests are sent through `lib/`.

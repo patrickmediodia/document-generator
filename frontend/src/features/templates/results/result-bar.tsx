@@ -12,8 +12,8 @@ import type {ReactElement} from 'react';
 
 import type {Recovery, ResultMessage} from './result-message';
 import {ResultText} from './result-text';
-import type {Upload} from './templates-api';
-import type {GalleryRefs} from './use-gallery-refs';
+import type {Upload} from '../templates-api';
+import type {GalleryRefs} from '../use-gallery-refs';
 
 const shownNotices = 3;
 

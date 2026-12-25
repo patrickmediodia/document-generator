@@ -1,7 +1,7 @@
 import {useState} from 'react';
 
-import {deleteTemplate} from './templates-api';
-import {useRequestSignal} from './use-request-signal';
+import {deleteTemplate} from '../templates-api';
+import {useRequestSignal} from '../use-request-signal';
 
 interface Deletion {
   isDeleting: boolean;
