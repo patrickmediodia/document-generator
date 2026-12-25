@@ -165,10 +165,15 @@ def test_refuses_to_start_with_data_from_a_newer_version(
     stores.query(data_directory, f"PRAGMA user_version = {newer}")
 
     with (
-        pytest.raises(errors.StorageError, match="newer version"),
+        pytest.raises(errors.StartError) as failure,
         stores.client(data_directory),
     ):
         pass
+
+    assert str(failure.value) == (
+        f"Cannot open the library in {data_directory}: a newer version of the"
+        " app wrote it. Start that version."
+    )
 
     assert stores.query(data_directory, "PRAGMA user_version") == [(newer,)]
     assert not stores.query(data_directory, "SELECT name FROM sqlite_master")
@@ -214,8 +219,8 @@ def test_says_that_the_library_is_in_use(
 
     assert str(failure.value) == (
         f"Another copy of the app is using the library in {data_directory}."
-        " Nothing was changed. Stop that copy, or wait until it has started,"
-        " then start this one again."
+        " Stop that copy, or wait until it has started, then start this one"
+        " again."
     )
 
 
@@ -226,8 +231,14 @@ def test_refuses_a_database_of_something_else(
     data_directory.mkdir()
     stores.query(data_directory, "CREATE TABLE other (x)")
 
-    with pytest.raises(errors.StartError, match="something else"):
+    with pytest.raises(errors.StartError) as failure:
         stores.store(data_directory).prepare()
+
+    assert str(failure.value) == (
+        f"Cannot open the library in {data_directory}: its database belongs to"
+        " something else. Set DOCGEN_DATA_DIR to an empty folder, or use a new"
+        " volume for the container."
+    )
 
     assert stores.query(data_directory, "SELECT name FROM sqlite_master") == [
         ("other",)
@@ -258,10 +269,13 @@ def test_refuses_to_start_with_an_unusable_directory(
     spoil(data_directory)
     try:
         with (
-            pytest.raises(errors.StorageError, match="DOCGEN_DATA_DIR"),
+            pytest.raises(errors.StorageError) as failure,
             stores.client(data_directory),
         ):
             pass
+        # The advice also fits a container, where no setting can help.
+        assert "restore a saved copy" in str(failure.value)
+        assert "Run from source, DOCGEN_DATA_DIR" in str(failure.value)
     finally:
         if data_directory.is_dir():
             data_directory.chmod(0o700)

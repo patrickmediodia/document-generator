@@ -175,14 +175,17 @@ def test_looks_without_creating_anything(
 ) -> None:
     """Checks a missing database, a new one and one with a template."""
     data_directory.mkdir()
-    assert _Database(data_directory).look() == (True, False)
+    with _Database(data_directory).look() as contents:
+        assert contents == (True, False)
     assert not list(data_directory.iterdir())
 
     database = _open(data_directory)
-    assert database.look() == (False, False)
+    with database.look() as contents:
+        assert contents == (False, False)
 
     _add(database, b"file")
-    assert database.look() == (False, True)
+    with database.look() as contents:
+        assert contents == (False, True)
 
 
 def test_keeps_templates_when_prepared_again(

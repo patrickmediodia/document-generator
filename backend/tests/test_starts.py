@@ -3,6 +3,7 @@
 from collections.abc import Callable
 import pathlib
 import shutil
+import threading
 
 import pytest
 import stores
@@ -166,6 +167,34 @@ def test_another_copy_adding_the_first_template_is_no_loss(
     monkeypatch.setattr(file_folder.FileFolder, "has_files", not_yet)
 
     stores.store(data_directory).prepare()
+
+
+def test_another_copy_deleting_the_only_template_is_no_loss(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks a deletion that begins while a start looks for the files."""
+    _library(data_directory)
+    other = stores.store(data_directory)
+    identifier = other.summaries()[0].id
+    deleting = threading.Thread(target=other.delete, args=(identifier,))
+    real = file_folder.FileFolder.has_files
+    looks: list[None] = []
+
+    def meanwhile(folder: file_folder.FileFolder) -> bool:
+        looks.append(None)
+        # The first look is as if it came before the file.
+        if len(looks) == 1:
+            return False
+        deleting.start()
+        deleting.join(timeout=0.5)
+        return real(folder)
+
+    monkeypatch.setattr(file_folder.FileFolder, "has_files", meanwhile)
+
+    stores.store(data_directory).prepare()
+
+    deleting.join()
+    assert not other.summaries()
 
 
 @pytest.mark.skipif(

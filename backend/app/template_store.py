@@ -41,8 +41,8 @@ class TemplateStore:
         """Opens the library, creating what a new one needs, and cleans up.
 
         Raises:
-            StartError: The library cannot be opened. Nothing was changed if it
-                is refused.
+            StartError: The library cannot be opened. A refused start changes no
+                template or file.
         """
         try:
             self._open()
@@ -51,8 +51,9 @@ class TemplateStore:
         except (OSError, errors.StorageError) as error:
             raise errors.StartError(
                 f"Cannot use the data directory {self._files.directory}:"
-                f" {error}. Set DOCGEN_DATA_DIR to a directory this app can"
-                " write to."
+                f" {error}. Check that the app can read and write it and that"
+                " its disk has room, or restore a saved copy. Run from source,"
+                " DOCGEN_DATA_DIR can name another directory."
             ) from error
         self._clean_up_everything()
 
@@ -60,21 +61,25 @@ class TemplateStore:
         # The files first: another copy that is starting a new library saves
         # its database before it writes a file.
         had_files = self._files.has_files()
-        library = self._database.look()
-        if library.is_blank and had_files:
-            raise errors.StartError(
-                f"The files of the library in {self._files.directory} are"
-                " there, but templates.sqlite3 is missing or empty. Nothing was"
-                " changed. Put it back or restore a saved copy."
-            )
-        # Look again: another copy may have added the first template.
-        if library.has_template and not (had_files or self._files.has_files()):
-            raise errors.StartError(
-                f"The database of the library in {self._files.directory} is"
-                ' there, but the "files" folder is missing or empty. Nothing'
-                " was changed. If the files are on another disk, connect it."
-                " Otherwise restore a saved copy."
-            )
+        with self._database.look() as library:
+            if library.is_blank and had_files:
+                raise errors.StartError(
+                    f"The files of the library in {self._files.directory} are"
+                    " there, but templates.sqlite3 is missing or empty. Nothing"
+                    " was changed. Put it back or restore a saved copy."
+                )
+            # Look again: another copy may have added the first template. It
+            # cannot delete it while the database is being looked at.
+            if library.has_template and not (
+                had_files or self._files.has_files()
+            ):
+                raise errors.StartError(
+                    "The database of the library in"
+                    f' {self._files.directory} is there, but the "files" folder'
+                    " is missing or empty. Nothing was changed. If the files"
+                    " are on another disk, connect it. Otherwise restore a"
+                    " saved copy."
+                )
         self._files.create()
         self._database.prepare()
 

@@ -39,10 +39,15 @@ while the app runs can mix old and new.
 ## Deleting
 
 A single template can be deleted through the API. The app removes its file and
-overwrites its details in the database. **It does not overwrite the file.** The
-system only marks its space as free, so someone with the disk and special tools
-may recover it until the space is used again. Overwriting first would not
-reliably help on modern disks. To protect deleted and stored documents, encrypt
+overwrites its details in the database. If the file cannot be removed, the
+template is gone all the same, the server's log names the file, and the next
+start tries again.
+
+**The app does not overwrite the file,** nor the temporary copy of the details
+that SQLite makes while it saves. The system only marks their space as free, so
+someone with the disk and special tools may recover the file or its details
+until the space is used again. Overwriting first would not reliably help on
+modern disks. To protect deleted and stored documents, encrypt
 the computer's disk, for example with LUKS on Linux. Copies that you made of the
 library keep deleted templates.
 
@@ -52,11 +57,12 @@ the server's local access log.
 
 ## When the app does not start
 
-The message says what to do. A refused start changes nothing.
+The message says what to do. A refused start changes no template or file.
 
 | Reason | What to do |
 | --- | --- |
-| The directory cannot be used | Set `DOCGEN_DATA_DIR` to a directory the app can write to |
+| The directory cannot be used | Check that the app can read and write it and that its disk has room, or restore a saved copy. Run from source, `DOCGEN_DATA_DIR` can name another directory |
+| The database belongs to something else | Choose an empty directory, or a new volume for the container |
 | Another copy of the app holds the library | Stop it, or wait |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
 | A newer version of the app wrote the library | Start that version |

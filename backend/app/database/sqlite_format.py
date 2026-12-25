@@ -7,7 +7,10 @@ from app import errors
 
 SCHEMA_VERSION = 3
 _CREATE = (
-    # Every file that may be on the disk, saved before the file is.
+    # Every file that may be on the disk, saved before the file is. A later
+    # table with files of its own needs three things: `REFERENCES files
+    # (sha256)`, which keeps its files from being removed, an index on that
+    # column, and a condition in `Database.unused_files`.
     """
 CREATE TABLE IF NOT EXISTS files (
   sha256 TEXT PRIMARY KEY
@@ -65,8 +68,7 @@ def require_current(
         directory: The data directory, to name it.
 
     Raises:
-        StartError: A test version of the app made the library.
-        StorageError: A newer version of the app, or something else, wrote it.
+        StartError: Another version of the app, or something else, wrote it.
     """
     version = read_version(connection)
     if version == SCHEMA_VERSION or is_blank(connection):
@@ -79,8 +81,15 @@ def require_current(
             " upload the templates again."
         )
     if version > SCHEMA_VERSION:
-        raise errors.StorageError("a newer version of the app wrote it")
-    raise errors.StorageError("its database belongs to something else")
+        raise errors.StartError(
+            f"Cannot open the library in {directory}: a newer version of the"
+            " app wrote it. Start that version."
+        )
+    raise errors.StartError(
+        f"Cannot open the library in {directory}: its database belongs to"
+        " something else. Set DOCGEN_DATA_DIR to an empty folder, or use a new"
+        " volume for the container."
+    )
 
 
 def create(connection: sqlite3.Connection) -> None:

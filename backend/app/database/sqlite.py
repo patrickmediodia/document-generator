@@ -155,7 +155,8 @@ class Database:
     """Reads and writes the details of one library.
 
     A read ends before its method returns, so that nobody else waits while the
-    caller opens a file or sends an answer.
+    caller opens a file or sends an answer. Only `look` lasts as long as its
+    block, at a start.
     """
 
     def __init__(self, directory: pathlib.Path) -> None:
@@ -194,44 +195,51 @@ class Database:
                 raise
             raise errors.StartError(
                 f"Another copy of the app is using the library in"
-                f" {self._directory}. Nothing was changed. Stop that copy, or"
-                " wait until it has started, then start this one again."
+                f" {self._directory}. Stop that copy, or wait until it has"
+                " started, then start this one again."
             ) from error
 
-    def look(self) -> Contents:
+    @contextlib.contextmanager
+    def look(self) -> Iterator[Contents]:
         """Looks at the database before anything is created.
 
         SQLite may have to undo an interrupted change first, so an existing
         database is opened for writing too.
 
-        Returns:
-            What it holds.
+        Yields:
+            What it holds. No template can be removed until the block ends, so
+            every template that it shows still has its file.
 
         Raises:
             StartError: This SQLite or the library's format cannot be used, or
                 another process holds the library.
-            StorageError: The database cannot be read or written, or has
-                another format.
+            StorageError: The database cannot be read or written.
         """
         sqlite_connection.require_folder_flushing()
         if not self._path.exists():
-            return Contents(is_blank=True, has_template=False)
+            yield Contents(is_blank=True, has_template=False)
+            return
+        # Nothing is written, so there is nothing that a block that raises
+        # could save.
+        # pylint: disable-next=contextmanager-generator-missing-cleanup
         with self._starting(), self._transaction() as connection:
             sqlite_format.require_current(connection, self._directory)
-            if sqlite_format.is_blank(connection):
-                return Contents(is_blank=True, has_template=False)
-            row = connection.execute("SELECT 1 FROM templates").fetchone()
-            return Contents(is_blank=False, has_template=row is not None)
+            blank = sqlite_format.is_blank(connection)
+            row = (
+                None
+                if blank
+                else connection.execute("SELECT 1 FROM templates").fetchone()
+            )
+            yield Contents(is_blank=blank, has_template=row is not None)
 
     def prepare(self) -> None:
         """Creates the database if it is blank, private to this user.
 
         Raises:
             OSError: The database file cannot be created or closed to others.
-            StartError: Another process holds the library, or it has the format
-                of a test version.
-            StorageError: The database cannot be written, or has another
+            StartError: Another process holds the library, or it has another
                 format.
+            StorageError: The database cannot be written.
         """
         os.close(os.open(self._path, os.O_RDWR | os.O_CREAT, 0o600))
         self._path.chmod(0o600)
@@ -310,8 +318,7 @@ class Database:
     def unused_files(self) -> list[str]:
         """Finds the records of files that nothing uses.
 
-        A table that a later version adds with files of its own needs a
-        condition here.
+        Each table with files needs a condition here, as `sqlite_format` says.
 
         Returns:
             Their fingerprints.
