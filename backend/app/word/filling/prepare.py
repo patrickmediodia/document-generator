@@ -5,6 +5,7 @@ import datetime
 from app.word import answers
 from app.word import date_styles
 from app.word import dates
+from app.word import places
 from app.word import results
 from app.word.filling import order
 
@@ -59,5 +60,8 @@ def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
     answers.require_room(added)
     return order.Order(
         values={key: _sent(value) for key, value in values.items()},
+        kinds={
+            field.root.id: places.Kind(field.root.type) for field in scan.fields
+        },
         dates=written,
     )

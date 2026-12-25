@@ -8,6 +8,7 @@ import gc
 
 from app import errors
 from app.word import isolated
+from app.word import places
 from app.word import refusals
 from app.word import results
 from app.word import sample
@@ -58,7 +59,14 @@ def sample_request() -> bytes:
         "name:choice": "a",
         "name:checkbox": True,
     }
-    return request(sample.build(), order.Order(values=values, dates=[]))
+    kinds = {
+        "name:text": places.Kind.TEXT,
+        "name:date": places.Kind.DATE,
+        "name:choice": places.Kind.CHOICE,
+        "name:checkbox": places.Kind.CHECKBOX,
+    }
+    written = order.Order(values=values, kinds=kinds, dates=[])
+    return request(sample.build(), written)
 
 
 def main() -> None:

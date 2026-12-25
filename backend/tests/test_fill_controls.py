@@ -5,6 +5,8 @@ import filled
 from lxml import etree
 import pytest
 
+from app.word import markup
+
 PROMPT = (
     '<w:r><w:rPr><w:rStyle w:val="PlaceholderText"/><w:color w:val="808080"/>'
     "<w:i/></w:rPr><w:t>Click here</w:t></w:r>"
@@ -268,13 +270,13 @@ def _misplaced(root: etree._Element) -> list[str]:
     wrong = []
     for name, parents in expected.items():
         for node in filled.find(root, f".//w:{name}"):
-            parent = node.getparent()
+            parent = markup.parent_of(node)
             while etree.QName(parent).localname in (
                 "sdt",
                 "sdtContent",
                 "customXml",
             ):
-                parent = parent.getparent()
+                parent = markup.parent_of(parent)
             if etree.QName(parent).localname not in parents:
                 wrong.append(f"{name} in {etree.QName(parent).localname}")
     return wrong
@@ -340,9 +342,8 @@ def test_ends_a_cell_with_a_paragraph_after_a_table() -> None:
         + "</w:tc></w:tr></w:tbl>"
     )
     held = documents.paragraph("old") + table + documents.paragraph("end")
-    body = "<w:tbl><w:tr><w:tc>" + _control("<w:text/>", held) + (
-        "</w:tc></w:tr></w:tbl>"
-    )
+    control = _control("<w:text/>", held)
+    body = f"<w:tbl><w:tr><w:tc>{control}</w:tc></w:tr></w:tbl>"
 
     root = _fill(body, "new")
 

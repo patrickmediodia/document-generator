@@ -27,7 +27,7 @@ Code = api_models.ErrorCode
 PROBES = pathlib.Path(__file__).with_name("probes.py")
 GOOD = documents.docx(documents.paragraph("{{name}}"))
 PATH = f"/api/templates/{uuid.uuid4()}/documents"
-NOTHING = order.Order(values={}, dates=[])
+NOTHING = order.Order(values={}, kinds={}, dates=[])
 BROKEN: dict[str, str | bytes] = {"word/document.xml": "<broken"}
 # Long enough that a loaded computer still starts a process in time.
 SECONDS = 30.0

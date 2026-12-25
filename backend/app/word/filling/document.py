@@ -18,6 +18,7 @@ class _Filler:
 
     def __init__(self, order: orders.Order, language: str | None) -> None:
         self._values = order.values
+        self._kinds = order.kinds
         self._dates = {
             (date.field, date.picture, date.language): date.text
             for date in order.dates
@@ -35,20 +36,18 @@ class _Filler:
     def fill(self, place: places.Place) -> bool:
         """Writes the answer of one place.
 
-        A place can lack an answer of its kind only in the second form of a
-        text box that says something else than the first, and stays as it is.
+        A place can be of another kind than its field only in the second form of
+        a text box that says something else than the first, and stays as it is.
 
         Returns:
             True if the place was written.
         """
-        value = self._values.get(place.key)
-        if place.kind is places.Kind.CHECKBOX:
-            if not isinstance(value, bool):
-                return False
+        if self._kinds.get(place.key) is not place.kind:
+            return False
+        value = self._values[place.key]
+        if isinstance(value, bool):
             checkboxes.write(place.element, ticked=value)
             return True
-        if not isinstance(value, str):
-            return False
         if place.slices:
             self.markers.write(place.slices, value)
         else:

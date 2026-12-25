@@ -126,3 +126,29 @@ def test_leaves_locked_markers_as_they_are() -> None:
     body = f"<w:p>{locked}</w:p>" + documents.paragraph("{{a}}")
 
     assert _fill(body, a="x") == ["{{a}}", "x"]
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        documents.control(documents.DATE, tag="a"),
+        documents.control(documents.CHECKBOX, tag="a"),
+    ],
+    ids=["date", "checkbox"],
+)
+def test_leaves_a_second_form_of_another_kind(other: str) -> None:
+    """Checks a text box whose forms do not say the same."""
+    first = documents.control(documents.TEXT, tag="a")
+    body = (
+        "<w:p><w:r><mc:AlternateContent>"
+        '<mc:Choice Requires="wps"><w:txbxContent>'
+        f"<w:p>{first}</w:p></w:txbxContent></mc:Choice>"
+        "<mc:Fallback><w:txbxContent>"
+        f"<w:p>{other}</w:p></w:txbxContent></mc:Fallback>"
+        "</mc:AlternateContent></w:r></w:p>"
+    )
+
+    data = filled.fill(documents.docx(body), {"name:a": "Ann"})
+
+    texts = filled.find(filled.part(data), ".//w:t")
+    assert [text.text for text in texts] == ["Ann", "shown"]

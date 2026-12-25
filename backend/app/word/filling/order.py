@@ -3,6 +3,7 @@
 import pydantic
 
 from app.word import date_styles
+from app.word import places
 
 
 class WrittenDate(date_styles.DateStyle):
@@ -16,4 +17,6 @@ class Order(pydantic.BaseModel, extra="forbid"):
 
     # By field ID. A date is written as YYYY-MM-DD, or empty.
     values: dict[str, str | bool]
+    # The kind of each field, by its ID.
+    kinds: dict[str, places.Kind]
     dates: list[WrittenDate]
