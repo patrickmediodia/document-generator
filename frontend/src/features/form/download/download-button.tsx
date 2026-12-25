@@ -2,6 +2,9 @@
 import {
   Button,
   makeStyles,
+  mergeClasses,
+  Spinner,
+  tokens,
   useMergedRefs,
   useRestoreFocusTarget,
 } from '@fluentui/react-components';
@@ -17,12 +20,28 @@ const buttons = {
   pdf: {label: 'Download PDF', appearance: 'secondary'},
 } as const satisfies Record<DocumentFormat, object>;
 
+// Fluent's disabled colors are set for each of these states.
+const usualText = {color: tokens.colorNeutralForeground1};
+const usualForcedText = {color: 'ButtonText'};
+
 const useStyles = makeStyles({
   button: {
     // A long label breaks into lines instead of leaving the drawer.
     maxWidth: '100%',
     overflowWrap: 'anywhere',
     [belowSmall]: {width: '100%'},
+  },
+  // "Preparing…" says what is going on, so it is as readable as other text,
+  // though the button is disabled.
+  making: {
+    ...usualText,
+    ':hover': usualText,
+    ':hover:active,:active:focus-visible': usualText,
+    '@media (forced-colors: active)': {
+      ...usualForcedText,
+      ':hover': usualForcedText,
+      ':hover:active,:active:focus-visible': usualForcedText,
+    },
   },
 });
 
@@ -47,18 +66,26 @@ export function DownloadButton({
   // callback ref that this returns.
   const ref = useMergedRefs(buttonRef);
   const {label, appearance} = buttons[format];
+  const isMaking = preparing === format;
 
   return (
     <Button
       {...restoreFocusTarget}
       ref={ref}
-      className={styles.button}
+      className={mergeClasses(styles.button, isMaking && styles.making)}
       appearance={appearance}
-      icon={<ArrowDownloadRegular />}
+      // Said once by the announcement, so the spinner is not read too.
+      icon={
+        isMaking ? (
+          <Spinner size="tiny" aria-hidden />
+        ) : (
+          <ArrowDownloadRegular />
+        )
+      }
       disabledFocusable={preparing !== undefined}
       onClick={() => onDownload(format)}
     >
-      {preparing === format ? 'Preparing…' : label}
+      {isMaking ? 'Preparing…' : label}
     </Button>
   );
 }

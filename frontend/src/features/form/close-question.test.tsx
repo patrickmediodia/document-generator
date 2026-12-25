@@ -328,6 +328,9 @@ test('says that closing stops the document being made', async () => {
   expect(description(await question())).toBe(
     'Your document is still being made. Closing stops it, and your answers in "Offer" will be lost.',
   );
+  await expect(
+    within(await question()).findByRole('button', {name: 'Discard answers'}),
+  ).resolves.toBeDefined();
 });
 
 test('speaks of no answers for the document of an untouched form', async () => {
@@ -339,6 +342,11 @@ test('speaks of no answers for the document of an untouched form', async () => {
   expect(description(await question())).toBe(
     'Your document is still being made. Closing stops it.',
   );
+  const buttons = await within(await question()).findAllByRole('button');
+  expect(buttons.map((button) => button.textContent)).toStrictEqual([
+    'Stop and close',
+    'Keep editing',
+  ]);
 });
 
 test('lets the question go when the document arrives', async () => {

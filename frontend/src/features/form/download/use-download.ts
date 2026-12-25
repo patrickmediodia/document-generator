@@ -15,7 +15,8 @@ import {saveFile} from './save-file';
 export type Outcome =
   /** The form has fields to correct, so nothing was sent. */
   | {kind: 'invalid'; count: number}
-  | {kind: 'saved'; fileName: string}
+  /** The file holds these answers, which may have changed meanwhile. */
+  | {kind: 'saved'; fileName: string; answers: Answers}
   | {kind: 'refused'; reason: string}
   | {kind: 'unanswered'}
   /** The template was deleted meanwhile. */
@@ -30,9 +31,10 @@ interface Result {
 function toOutcome(
   result: Exclude<ApiResult<Blob>, {kind: 'cancelled'}>,
   fileName: string,
+  answers: Answers,
 ): Outcome {
   if (result.kind === 'ok') {
-    return {kind: 'saved', fileName};
+    return {kind: 'saved', fileName, answers};
   }
   if (result.kind === 'unanswered') {
     return {kind: 'unanswered'};
@@ -107,7 +109,7 @@ export function useDownload({
       saveFile(answer.data, fileName);
       onSaved(answers);
     }
-    const next = toOutcome(answer, fileName);
+    const next = toOutcome(answer, fileName, answers);
     if (next.kind === 'gone') {
       // This stays, whatever a later request says: nothing is undeleted.
       setIsGone(true);

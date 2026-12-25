@@ -2,7 +2,7 @@
 import {readFile} from 'node:fs/promises';
 
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {recordAnnouncements} from './announced';
 import {expectNoViolations} from './axe';
@@ -27,6 +27,10 @@ async function openFilledForm(
 ) {
   await openForm(page, request, {text: ['Client']});
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
+}
+
+async function colorOf(locator: Locator) {
+  return locator.evaluate((element) => getComputedStyle(element).color);
 }
 
 /** Notes each PDF that the page asks for and each file that it saves. */
@@ -210,6 +214,16 @@ test('waits for a PDF, and gives it up when the drawer closes', async ({
     'true',
   );
   await expectNoViolations(page);
+  // The label is the only word on the wait, so it is as dark as other text.
+  const usual = await colorOf(page.getByRole('heading', {name: 'Offer'}));
+  await expect(button(page, 'Preparing…')).toHaveCSS('color', usual);
+  await expect(button(page, 'Download Word file')).not.toHaveCSS(
+    'color',
+    usual,
+  );
+  await expect(
+    button(page, 'Preparing…').getByRole('progressbar', {includeHidden: true}),
+  ).toBeVisible();
 
   await button(page, 'Close').click();
   await expect(

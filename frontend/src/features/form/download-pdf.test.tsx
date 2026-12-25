@@ -68,6 +68,23 @@ async function openForm(
   return page;
 }
 
+/** Opens a form whose documents arrive only when `finish` is called. */
+async function openHeldForm(response: () => Response = () => pdfResponse()) {
+  let arrive: (() => void) | undefined;
+  const word = library(fields);
+  renderApp(
+    async (request, init) =>
+      request.startsWith('POST ')
+        ? new Promise((resolve) => {
+            arrive = () => resolve(response());
+          })
+        : word(request, init),
+    `#/templates/${templateId}`,
+  );
+  await screen.findByText('Offer', {selector: 'h1'});
+  return {finish: () => arrive?.()};
+}
+
 /** The paths that documents were asked for at, in order. */
 function asked(fetch: {mock: {calls: [string, RequestInit][]}}): string[] {
   return fetch.mock.calls.flatMap(([url, init]) =>
@@ -257,7 +274,7 @@ test.each([
     fillIn();
 
     press('Download PDF');
-    await screen.findByText("Couldn't make the document.");
+    await screen.findByText("Couldn't make the PDF.");
     expect(screen.getByText(message)).toBeDefined();
     expect(saved).toStrictEqual([]);
 
@@ -373,6 +390,89 @@ test('gives up the question about a PDF’s blank fields for closing', async () 
   expect(screen.queryByText('Download with 1 blank field?')).toBeNull();
   expect(asked(fetch)).toStrictEqual([]);
 });
+
+test.each(['Download PDF', 'Download Word file'])(
+  'shows a spinner on %s alone while its file is made',
+  async (name) => {
+    await openHeldForm();
+    fillIn();
+
+    press(name);
+
+    const spinning = screen.getAllByRole('progressbar', {hidden: true});
+    expect(spinning).toHaveLength(1);
+    expect(button('Preparing…').contains(spinning[0] ?? null)).toBe(true);
+    expect(button('Preparing…').getAttribute('aria-disabled')).toBe('true');
+  },
+);
+
+test.each([
+  [
+    'Download PDF',
+    'Lines and pages can differ slightly from Word.',
+    () => pdfResponse(),
+  ],
+  [
+    'Download Word file',
+    "Find it in your browser's downloads. Your answers are still here if you want to change something.",
+    () => documentResponse(),
+  ],
+])(
+  'says that %s lacks a change made meanwhile',
+  async (name, usual, response) => {
+    const {finish} = await openHeldForm(response);
+    fillIn();
+    press(name);
+    write('Client', 'Grace');
+
+    finish();
+
+    await expect(
+      screen.findByText(`${usual} It doesn't include your latest changes.`),
+    ).resolves.toBeDefined();
+  },
+);
+
+test('says nothing of changes that were taken back', async () => {
+  const {finish} = await openHeldForm();
+  fillIn();
+  press('Download PDF');
+  write('Client', 'Grace');
+  write('Client', 'Ada');
+
+  finish();
+
+  await expect(
+    screen.findByText('Lines and pages can differ slightly from Word.'),
+  ).resolves.toBeDefined();
+});
+
+test.each(['Download PDF', 'Download Word file'])(
+  'keeps focus on %s when it is tried again with a click',
+  async (name) => {
+    let made = 0;
+    const word = library(fields);
+    renderApp((request, init) => {
+      if (!request.startsWith('POST ')) {
+        return word(request, init);
+      }
+      made += 1;
+      return made === 1
+        ? refusal(503, 'server_busy', 'Too many.')
+        : new Promise<Response>(() => {
+            // Never answers.
+          });
+    }, `#/templates/${templateId}`);
+    await screen.findByText('Offer', {selector: 'h1'});
+    fillIn();
+    press(name);
+    await screen.findByText('Too many.');
+
+    press('Try again');
+
+    expect(hasFocus(button('Preparing…'))).toBe(true);
+  },
+);
 
 test('counts a PDF as a download of the answers', async () => {
   await openForm();

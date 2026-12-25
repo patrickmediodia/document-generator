@@ -34,11 +34,46 @@ function useDownloadRefs() {
   return {word: wordRef, pdf: pdfRef};
 }
 
+interface LatestMessageProps {
+  download: ReturnType<typeof useDownload>;
+  answers: Answers;
+  buttonRefs: ReturnType<typeof useDownloadRefs>;
+  onRetry: () => void;
+}
+
+/** How the last download went, if there is something to say. */
+function LatestMessage({
+  download: {result, format, dismiss},
+  answers,
+  buttonRefs,
+  onRetry,
+}: LatestMessageProps) {
+  /** The message goes away, so focus cannot stay in it. */
+  function leave(next: () => void) {
+    buttonRefs[format].current?.focus();
+    next();
+  }
+
+  return (
+    result && (
+      // A new element for every result, so that each one is announced.
+      <DownloadMessage
+        key={result.id}
+        outcome={result.outcome}
+        format={format}
+        answers={answers}
+        onRetry={() => leave(onRetry)}
+        onDismiss={() => leave(dismiss)}
+      />
+    )
+  );
+}
+
 export function FormActions({
   fields,
   answers,
   unfinishedDates,
-  download: {result, isPreparing, format, send, report, dismiss},
+  download,
   isInterrupted,
   onClear,
 }: FormActionsProps): ReactElement {
@@ -46,6 +81,7 @@ export function FormActions({
   const [asked, setAsked] = useState<
     {blanksBefore: DocumentFormat} | 'clear'
   >();
+  const {isPreparing, format, send, report, dismiss} = download;
   const blanks = blankFields(fields, answers);
   const downloadRefs = useDownloadRefs();
   if (isInterrupted && asked !== undefined) {
@@ -90,21 +126,12 @@ export function FormActions({
       <BottomBar
         blankCount={blanks.length}
         message={
-          result && (
-            // A new element for every result, so that each one is announced.
-            <DownloadMessage
-              key={result.id}
-              outcome={result.outcome}
-              format={format}
-              keepsAnswers={hasAnswers(answers)}
-              onRetry={() => start(format)}
-              onDismiss={() => {
-                // This message goes away, so focus cannot stay in it.
-                downloadRefs[format].current?.focus();
-                dismiss();
-              }}
-            />
-          )
+          <LatestMessage
+            download={download}
+            answers={answers}
+            buttonRefs={downloadRefs}
+            onRetry={() => start(format)}
+          />
         }
         preparing={isPreparing ? format : undefined}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
