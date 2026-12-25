@@ -55,18 +55,18 @@ class TemplateLibrary:
     def __init__(
         self,
         store: sqlite.Database,
-        checker: checking.Checker,
+        programs: checking.DocumentPrograms,
         clock: Callable[[], datetime.datetime],
     ) -> None:
         """Sets what the library is made of.
 
         Args:
             store: Where templates are kept.
-            checker: Checks a document before it is added.
+            programs: Check a document before it is added.
             clock: Gives the upload time.
         """
         self._store = store
-        self._checker = checker
+        self._programs = programs
         self._clock = clock
 
     def _keep(
@@ -96,7 +96,7 @@ class TemplateLibrary:
         Raises:
             errors.RefusedError: The document cannot be used or checked.
         """
-        scan = await self._checker.check(content)
+        scan = await self._programs.check(content)
         return await concurrency.run_in_threadpool(
             self._keep, filename, content, scan
         )

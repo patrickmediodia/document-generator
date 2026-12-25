@@ -33,7 +33,7 @@ class DateStyle(pydantic.BaseModel, extra="forbid", frozen=True):
 class DateUse(DateStyle):
     """A style, and how many places are written in it."""
 
-    places: int = pydantic.Field(ge=1)
+    place_count: int = pydantic.Field(ge=1)
 
 
 def _value(node: etree._Element | None) -> str:
@@ -83,7 +83,9 @@ class Tally:
     def __init__(self, default: str | None) -> None:
         """Sets the language of the document, if it names one."""
         self._default = default
-        self._places: collections.Counter[DateStyle] = collections.Counter()
+        self._place_counts: collections.Counter[DateStyle] = (
+            collections.Counter()
+        )
 
     def add(self, place: places.Place) -> None:
         """Counts a date place.
@@ -91,8 +93,8 @@ class Tally:
         Raises:
             errors.RefusedError: The document has too many styles.
         """
-        self._places[style(place, self._default)] += 1
-        if len(self._places) > MAX_STYLES:
+        self._place_counts[style(place, self._default)] += 1
+        if len(self._place_counts) > MAX_STYLES:
             raise errors.RefusedError(
                 api_models.ErrorCode.CONTENTS_TOO_LARGE,
                 "The document writes its dates in too many ways. Give its "
@@ -106,8 +108,8 @@ class Tally:
             Each style and its number of places, in the order first seen.
         """
         return [
-            DateUse(**found.model_dump(), places=count)
-            for found, count in self._places.items()
+            DateUse(**found.model_dump(), place_count=count)
+            for found, count in self._place_counts.items()
         ]
 
 

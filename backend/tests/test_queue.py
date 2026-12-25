@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Collection
 import json
 import pathlib
 import threading
+import uuid
 
 from anyio import to_thread
 import apps
@@ -14,8 +15,8 @@ from starlette import types
 
 from app import api_models
 from app import dependencies
-from app import upload_queue
 from app import uploads
+from app import work_queue
 from app.word import results
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -52,7 +53,7 @@ async def _pass(seconds: float) -> None:
     await _settle()
 
 
-class _Checker:
+class _Programs:
     """Accepts a document when the test lets it."""
 
     def __init__(self) -> None:
@@ -88,6 +89,7 @@ class _Upload:
         application: fastapi.FastAPI,
         state: dict[str, object],
         content_type: str = DOCX,
+        path: str = "/api/templates",
     ) -> None:
         self.status = 0
         self.headers: dict[str, str] = {}
@@ -101,8 +103,8 @@ class _Upload:
             "http_version": "1.1",
             "method": "POST",
             "scheme": "http",
-            "path": "/api/templates",
-            "raw_path": b"/api/templates",
+            "path": path,
+            "raw_path": path.encode(),
             "root_path": "",
             "query_string": b"filename=a.docx",
             "headers": [
@@ -158,25 +160,27 @@ class _Upload:
 
 
 class _App:
-    """A started application and its checker."""
+    """A started application and its document programs."""
 
     def __init__(
         self,
         application: fastapi.FastAPI,
         state: dict[str, object],
-        checker: _Checker,
+        programs: _Programs,
     ) -> None:
         self.application = application
         self.state = state
-        self.checker = checker
+        self.programs = programs
 
-    def upload(self, content_type: str = DOCX) -> _Upload:
+    def upload(
+        self, content_type: str = DOCX, path: str = "/api/templates"
+    ) -> _Upload:
         """Starts a request.
 
         Returns:
             The upload, with no body sent yet.
         """
-        return _Upload(self.application, self.state, content_type)
+        return _Upload(self.application, self.state, content_type, path)
 
     async def send(
         self, content: bytes, blocked: Collection[object] = ()
@@ -211,13 +215,15 @@ def _run(
     directory: pathlib.Path,
     test: Callable[[_App], Awaitable[None]],
 ) -> None:
-    checker = _Checker()
+    programs = _Programs()
     application = apps.create(directory)
-    application.dependency_overrides[dependencies.get_checker] = lambda: checker
+    application.dependency_overrides[dependencies.get_document_programs] = (
+        lambda: programs
+    )
 
     async def run() -> None:
         async with application.router.lifespan_context(application) as state:
-            await test(_App(application, dict(state or {}), checker))
+            await test(_App(application, dict(state or {}), programs))
 
     with asyncio.Runner(loop_factory=controlled_time.Loop) as runner:
         runner.run(run())
@@ -225,10 +231,10 @@ def _run(
 
 def test_the_app_has_the_published_limits() -> None:
     """Checks the numbers that the other tests count to."""
-    assert upload_queue.PLACES == 16
-    assert upload_queue.CHECKS_AT_ONCE == 3
+    assert work_queue.PLACES == 16
+    assert work_queue.TURNS == 3
     assert uploads.BODY_SECONDS == 30
-    assert upload_queue.WAIT_SECONDS == 10
+    assert work_queue.WAIT_SECONDS == 10
 
 
 def test_checks_three_at_once_in_the_order_the_bodies_arrived(
@@ -238,7 +244,7 @@ def test_checks_three_at_once_in_the_order_the_bodies_arrived(
 
     async def test(app: _App) -> None:
         contents = [bytes([number]) for number in range(6)]
-        app.checker.held.update(contents)
+        app.programs.held.update(contents)
         started = [app.upload() for _ in contents]
         await _settle()
         order = [4, 2, 0, 5, 1, 3]
@@ -246,14 +252,14 @@ def test_checks_three_at_once_in_the_order_the_bodies_arrived(
             started[number].send(contents[number])
             await _settle()
 
-        assert app.checker.started == [contents[n] for n in order[:3]]
+        assert app.programs.started == [contents[n] for n in order[:3]]
 
         for count, number in enumerate(order):
-            app.checker.finish(contents[number])
+            app.programs.finish(contents[number])
             assert await started[number].answer() == (201, "")
             await _settle()
-            assert len(app.checker.running) <= 3
-            assert app.checker.started == [
+            assert len(app.programs.running) <= 3
+            assert app.programs.started == [
                 contents[n] for n in order[: min(6, count + 4)]
             ]
 
@@ -276,7 +282,7 @@ def test_takes_sixteen_uploads_from_before_their_bodies_arrive(
 
         assert await extra.answer() == (503, "server_busy")
         assert extra.read == 2
-        assert not app.checker.started
+        assert not app.programs.started
         assert not await app.stored()
 
         for number, upload in enumerate(waiting):
@@ -315,7 +321,7 @@ def test_waits_up_to_ten_seconds_for_a_turn(
 
     async def test(app: _App) -> None:
         busy = [bytes([number]) for number in range(3)]
-        app.checker.held.update(busy)
+        app.programs.held.update(busy)
         running = [await app.send(content) for content in busy]
         early = await app.send(b"early")
         await _pass(5)
@@ -330,13 +336,13 @@ def test_waits_up_to_ten_seconds_for_a_turn(
             "Many files are being checked just now. Try again in a minute."
         )
         assert not late.status
-        app.checker.finish(busy[0])
+        app.programs.finish(busy[0])
         assert await running[0].answer() == (201, "")
         assert await late.answer() == (201, "")
-        assert b"early" not in app.checker.started
+        assert b"early" not in app.programs.started
         assert await app.stored() == 2
         for content, upload in zip(busy[1:], running[1:], strict=True):
-            app.checker.finish(content)
+            app.programs.finish(content)
             assert await upload.answer() == (201, "")
 
     _run(data_directory, test)
@@ -345,12 +351,12 @@ def test_waits_up_to_ten_seconds_for_a_turn(
 async def _assert_all_free(app: _App) -> None:
     """Takes all sixteen places and all three turns."""
     contents = [bytes([100 + number]) for number in range(16)]
-    app.checker.held.update(contents)
+    app.programs.held.update(contents)
     sent = [await app.send(content) for content in contents]
-    assert app.checker.running == set(contents[:3])
+    assert app.programs.running == set(contents[:3])
     assert not any(upload.status for upload in sent)
     for content, upload in zip(contents, sent, strict=True):
-        app.checker.finish(content)
+        app.programs.finish(content)
         assert await upload.answer() == (201, "")
         await _settle()
 
@@ -362,17 +368,17 @@ def test_drops_an_upload_whose_sender_left_before_its_turn(
 
     async def test(app: _App) -> None:
         busy = [bytes([number]) for number in range(3)]
-        app.checker.held.update(busy)
+        app.programs.held.update(busy)
         running = [await app.send(content) for content in busy]
         gone = await app.send(b"gone")
 
         gone.disconnect()
         for content, upload in zip(busy, running, strict=True):
-            app.checker.finish(content)
+            app.programs.finish(content)
             await upload.answer()
         await gone.answer()
 
-        assert b"gone" not in app.checker.started
+        assert b"gone" not in app.programs.started
         assert await app.stored() == 3
         await _assert_all_free(app)
 
@@ -385,11 +391,11 @@ def test_frees_everything_after_a_sender_leaves_during_its_check(
     """Checks that the check ends and gives back its place and turn."""
 
     async def test(app: _App) -> None:
-        app.checker.held.add(b"gone")
+        app.programs.held.add(b"gone")
         gone = await app.send(b"gone")
 
         gone.disconnect()
-        app.checker.finish(b"gone")
+        app.programs.finish(b"gone")
 
         await gone.answer()
         assert await app.stored() == 1
@@ -405,22 +411,22 @@ def test_keeps_no_turn_for_one_who_stopped_waiting(
 
     async def test(app: _App) -> None:
         busy = [bytes([number]) for number in range(3)]
-        app.checker.held.update(busy)
+        app.programs.held.update(busy)
         running = [await app.send(content) for content in busy]
         gone = await app.send(b"gone")
         await _pass(10)
         assert await gone.answer() == (503, "server_busy")
         for content, upload in zip(busy, running, strict=True):
-            app.checker.finish(content)
+            app.programs.finish(content)
             await upload.answer()
         again = [bytes([number]) for number in range(3, 6)]
-        app.checker.held.update(again)
+        app.programs.held.update(again)
         started = [await app.send(content) for content in again]
 
-        assert app.checker.running == set(again)
+        assert app.programs.running == set(again)
 
         for content, upload in zip(again, started, strict=True):
-            app.checker.finish(content)
+            app.programs.finish(content)
             assert await upload.answer() == (201, "")
 
     _run(data_directory, test)
@@ -443,9 +449,31 @@ def test_gives_a_body_thirty_seconds_to_arrive(
             await _pass(0.001)
 
             assert await slow.answer() == (503, "server_busy")
+            assert (
+                slow.message == "The upload took too long to arrive. Try again."
+            )
             assert slow.headers["connection"] == "close"
-        assert not app.checker.started
+        assert not app.programs.started
         assert not await app.stored()
+
+    _run(data_directory, test)
+
+
+def test_speaks_of_answers_that_arrive_too_slowly(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that a filling is not told of an upload."""
+
+    async def test(app: _App) -> None:
+        path = f"/api/templates/{uuid.uuid4()}/documents"
+        slow = app.upload("application/json", path)
+        slow.send(b"{", more=True)
+
+        await _pass(30)
+
+        assert await slow.answer() == (503, "server_busy")
+        assert slow.message == "The answers took too long to arrive. Try again."
+        assert slow.headers["connection"] == "close"
 
     _run(data_directory, test)
 
@@ -480,7 +508,7 @@ def test_a_slow_check_holds_up_nobody_else(
     """Checks started, lists and deletions beside one long check."""
 
     async def test(app: _App) -> None:
-        app.checker.held.add(b"slow")
+        app.programs.held.add(b"slow")
         slow = await app.send(b"slow")
         for number in range(5):
             assert await (await app.send(bytes([number]))).answer() == (201, "")
@@ -491,7 +519,7 @@ def test_a_slow_check_holds_up_nobody_else(
         assert len(listed) == 5
         assert await asyncio.to_thread(store.delete, listed[0].id)
         assert not slow.status
-        app.checker.finish(b"slow")
+        app.programs.finish(b"slow")
         assert await slow.answer() == (201, "")
 
     _run(data_directory, test)
@@ -511,14 +539,14 @@ def test_nothing_holds_a_document_before_it_is_accepted(
         ]
 
     async def test(app: _App) -> None:
-        app.checker.held.add(content)
+        app.programs.held.add(content)
         upload = await app.send(content)
 
-        assert app.checker.started == [content]
+        assert app.programs.started == [content]
         assert not await app.stored()
         assert not written()
 
-        app.checker.finish(content)
+        app.programs.finish(content)
         assert await upload.answer() == (201, "")
         # The search does find the document once it is stored.
         assert written()
@@ -547,7 +575,7 @@ def test_keeps_the_turn_until_the_template_is_stored(
             await app.send(bytes([number]), writing) for number in range(4)
         ]
 
-        assert len(app.checker.started) == 3
+        assert len(app.programs.started) == 3
         assert len(writing) == 3
 
         release.set()

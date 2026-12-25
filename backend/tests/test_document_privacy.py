@@ -31,20 +31,20 @@ def _probe(name: str) -> tuple[str, ...]:
 
 
 # Long enough that a loaded computer still starts a process in time.
-_CRASHES = checking.Checker(fill_command=_probe("crash"), seconds=30)
-_HANGS = checking.Checker(fill_command=_probe("sleep"), seconds=5)
-_GARBLES = checking.Checker(fill_command=_probe("garbage"), seconds=30)
+_CRASHES = checking.DocumentPrograms(fill_command=_probe("crash"), seconds=30)
+_HANGS = checking.DocumentPrograms(fill_command=_probe("sleep"), seconds=5)
+_GARBLES = checking.DocumentPrograms(fill_command=_probe("garbage"), seconds=30)
 
 
 def _post(
     application_directory: pathlib.Path,
     send: _Send,
-    checker: checking.Checker | None,
+    programs: checking.DocumentPrograms | None,
 ) -> httpx2.Response:
     application = apps.create(application_directory)
-    if checker is not None:
-        application.dependency_overrides[dependencies.get_checker] = lambda: (
-            checker
+    if programs is not None:
+        application.dependency_overrides[dependencies.get_document_programs] = (
+            lambda: programs
         )
     with testclient.TestClient(
         application, base_url="http://localhost", raise_server_exceptions=False
@@ -102,7 +102,7 @@ def _body(
 )
 def test_keeps_no_answer(
     data_directory: pathlib.Path,
-    request_made: tuple[_Send, checking.Checker | None],
+    request_made: tuple[_Send, checking.DocumentPrograms | None],
     status: int,
     caplog: pytest.LogCaptureFixture,
     capfd: pytest.CaptureFixture[str],
@@ -132,7 +132,7 @@ def test_keeps_no_answer_on_an_unexpected_error(
     async def fail(*_: object) -> bytes:
         raise RuntimeError("Broken on purpose")
 
-    monkeypatch.setattr(checking.Checker, "fill", fail)
+    monkeypatch.setattr(checking.DocumentPrograms, "fill", fail)
     caplog.set_level(logging.DEBUG)
 
     response = _post(data_directory, _answers({"name:name": MARK}), None)

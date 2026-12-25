@@ -23,8 +23,9 @@ class Accepted(pydantic.BaseModel, extra="forbid"):
         list[api_models.Notice],
         pydantic.Field(max_length=field_scan.MAX_NOTICES),
     ]
-    # What filling needs: the places of each field, and how dates are written.
-    places: Annotated[
+    # What filling needs: how many places each field fills, and how dates are
+    # written.
+    place_counts: Annotated[
         dict[str, int], pydantic.Field(max_length=field_scan.MAX_FIELDS)
     ] = pydantic.Field(default_factory=dict)
     dates: Annotated[

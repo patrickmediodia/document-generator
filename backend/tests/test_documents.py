@@ -13,7 +13,7 @@ import pytest
 
 from app import checking
 from app import dependencies
-from app import upload_queue
+from app import work_queue
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 LETTER = documents.docx(
@@ -130,7 +130,7 @@ def test_is_busy_when_no_place_is_free(
 ) -> None:
     """Checks the 503 response."""
     identifier = _upload(client)
-    monkeypatch.setattr(upload_queue, "PLACES", 0)
+    monkeypatch.setattr(work_queue, "PLACES", 0)
 
     response = _fill(client, identifier, {})
 
@@ -143,14 +143,14 @@ _MISSING = ("/nonexistent/program",)
 
 
 @pytest.mark.parametrize(
-    ("limit", "checker"),
+    ("limit", "programs"),
     [
         ("PLACES", None),
-        ("CHECKS_AT_ONCE", None),
-        ("", checking.Checker(command=_CRASHES, seconds=30)),
-        ("", checking.Checker(command=_MISSING)),
-        ("", checking.Checker(fill_command=_CRASHES, seconds=30)),
-        ("", checking.Checker(fill_command=_MISSING)),
+        ("TURNS", None),
+        ("", checking.DocumentPrograms(check_command=_CRASHES, seconds=30)),
+        ("", checking.DocumentPrograms(check_command=_MISSING)),
+        ("", checking.DocumentPrograms(fill_command=_CRASHES, seconds=30)),
+        ("", checking.DocumentPrograms(fill_command=_MISSING)),
     ],
     ids=[
         "no-place",
@@ -165,20 +165,20 @@ def test_speaks_of_filling_when_it_cannot_fill(
     data_directory: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
     limit: str,
-    checker: checking.Checker | None,
+    programs: checking.DocumentPrograms | None,
 ) -> None:
     """Checks that no refusal tells of a check, which the person never asked."""
     with testclient.TestClient(
         apps.create(data_directory), base_url="http://localhost"
     ) as client:
         identifier = _upload(client)
-    monkeypatch.setattr(upload_queue, "WAIT_SECONDS", 0.1)
+    monkeypatch.setattr(work_queue, "WAIT_SECONDS", 0.1)
     if limit:
-        monkeypatch.setattr(upload_queue, limit, 0)
+        monkeypatch.setattr(work_queue, limit, 0)
     application = apps.create(data_directory)
-    if checker is not None:
-        application.dependency_overrides[dependencies.get_checker] = lambda: (
-            checker
+    if programs is not None:
+        application.dependency_overrides[dependencies.get_document_programs] = (
+            lambda: programs
         )
 
     with testclient.TestClient(
