@@ -1,5 +1,7 @@
 """Adds the security and caching headers to every answer."""
 
+import re
+
 from starlette import datastructures
 from starlette import responses
 from starlette import types
@@ -25,11 +27,15 @@ _SECURITY_HEADERS = {
 }
 
 
+# A plain file name directly under /assets/. Anything else, such as "..", could
+# lead to the page. The build puts a hash of the content in each of these names.
+_HASHED_FILE = re.compile(r"/assets/[\w-][\w.-]*")
+
+
 def _caching(path: str, status: int) -> str:
     if status >= 400 or path == "/api" or path.startswith("/api/"):
         return "no-store"
-    # The build puts a hash of the content in each of these names.
-    if path.startswith("/assets/") and status in {200, 206, 304}:
+    if _HASHED_FILE.fullmatch(path) and status in {200, 206, 304}:
         return "public, max-age=31536000, immutable"
     return "no-cache"
 
@@ -37,13 +43,18 @@ def _caching(path: str, status: int) -> str:
 class ResponseHeaders:
     """Middleware that sets the headers, also when the application fails."""
 
-    def __init__(self, app: types.ASGIApp) -> None:
+    def __init__(
+        self, app: types.ASGIApp, paths_without_policy: frozenset[str]
+    ) -> None:
         """Wraps an application.
 
         Args:
             app: The application whose answers get the headers.
+            paths_without_policy: The paths whose answers get every header but
+                the content security policy.
         """
         self._app = app
+        self._paths_without_policy = paths_without_policy
 
     async def __call__(
         self, scope: types.Scope, receive: types.Receive, send: types.Send
@@ -72,6 +83,8 @@ class ResponseHeaders:
                 started = True
                 headers = datastructures.MutableHeaders(scope=message)
                 headers.update(_SECURITY_HEADERS)
+                if scope["path"] in self._paths_without_policy:
+                    del headers["content-security-policy"]
                 headers.setdefault(
                     "cache-control",
                     _caching(scope["path"], message["status"]),

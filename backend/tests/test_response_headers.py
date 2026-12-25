@@ -5,6 +5,7 @@ import pathlib
 
 import apps
 import fastapi
+from fastapi import responses
 from fastapi import testclient
 import pytest
 
@@ -24,10 +25,19 @@ SECURITY_HEADERS = {
     "cross-origin-resource-policy": "same-origin",
 }
 YEAR = "public, max-age=31536000, immutable"
+API_PAGES = ("/docs", "/redoc", "/docs/oauth2-redirect")
 
 
 def _fail() -> None:
     raise ValueError("unexpected")
+
+
+def _fail_midway() -> responses.StreamingResponse:
+    def body() -> Iterator[str]:
+        yield "start"
+        _fail()
+
+    return responses.StreamingResponse(body())
 
 
 def _own_caching() -> fastapi.Response:
@@ -62,6 +72,8 @@ def _assert_headers(headers: dict[str, str], caching: str) -> None:
         ("GET", "/assets/app.js", 200, YEAR),
         ("HEAD", "/assets/app.js", 200, YEAR),
         ("GET", "/assets/gone.js", 404, "no-store"),
+        ("GET", "/assets/..%2Findex.html", 200, "no-cache"),
+        ("GET", "/assets%2F..%2Findex.html", 200, "no-cache"),
         ("GET", "/nope", 404, "no-store"),
         ("POST", "/", 405, "no-store"),
         ("GET", "/api/health", 200, "no-store"),
@@ -100,6 +112,58 @@ def test_unchanged_files_keep_their_caching(
     _assert_headers(dict(response.headers), caching)
 
 
+def test_part_of_a_file_keeps_its_caching(
+    page_client: testclient.TestClient,
+) -> None:
+    """Checks the answer to a browser that asks for some of a file."""
+    response = page_client.get("/assets/app.js", headers={"range": "bytes=0-3"})
+
+    assert response.status_code == 206
+    _assert_headers(dict(response.headers), YEAR)
+
+
+@pytest.mark.parametrize("path", [*API_PAGES, "/openapi.json"])
+def test_the_app_with_a_page_has_no_api_pages(
+    page_client: testclient.TestClient, path: str
+) -> None:
+    """Checks that only the description of the API is left, under the policy."""
+    response = page_client.get(path)
+
+    if path in API_PAGES:
+        assert response.status_code == 404
+        _assert_headers(dict(response.headers), "no-store")
+    else:
+        assert response.status_code == 200
+        _assert_headers(dict(response.headers), "no-cache")
+
+
+@pytest.mark.parametrize("path", API_PAGES)
+def test_api_pages_work_without_a_page(
+    client: testclient.TestClient, path: str
+) -> None:
+    """Checks that only the policy, which would blank them, is left off."""
+    response = client.get(path)
+
+    assert response.status_code == 200
+    assert "content-security-policy" not in response.headers
+    expected = SECURITY_HEADERS | {"cache-control": "no-cache"}
+    del expected["content-security-policy"]
+    assert {name: response.headers.get(name) for name in expected} == expected
+
+
+@pytest.mark.parametrize("path", ["/openapi.json", "/docs/"])
+def test_the_policy_is_left_off_no_other_path(
+    client: testclient.TestClient, path: str
+) -> None:
+    """Checks paths beside the API pages."""
+    response = client.get(path, follow_redirects=False)
+
+    assert (
+        response.headers["content-security-policy"]
+        == SECURITY_HEADERS["content-security-policy"]
+    )
+
+
 @pytest.mark.parametrize(
     ("headers", "status"),
     [
@@ -135,3 +199,15 @@ def test_unexpected_errors_still_reach_the_server(
 
     with pytest.raises(ValueError, match="unexpected"):
         client.get("/api/fail")
+
+
+def test_a_failure_midway_is_not_answered_twice(
+    build_directory: pathlib.Path,
+) -> None:
+    """Checks that a started answer is cut off with the error that caused it."""
+    application = main.create_app(build_directory)
+    application.add_api_route("/api/fail-midway", _fail_midway)
+    client = testclient.TestClient(application, base_url="http://localhost")
+
+    with pytest.raises(ValueError, match="unexpected"):
+        client.get("/api/fail-midway")

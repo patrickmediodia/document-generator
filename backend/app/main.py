@@ -18,7 +18,7 @@ def create_app(
 
     Args:
         frontend_directory: The built frontend to serve beside the API, or None
-            to serve only the API.
+            to serve only the API, with the pages that document it.
 
     Returns:
         The application. It reads the settings and opens the store when it
@@ -27,8 +27,26 @@ def create_app(
     Raises:
         RuntimeError: The frontend folder does not exist or has no index.html.
     """
-    application = fastapi.FastAPI(title="Documents Generator API")
-    application.add_middleware(response_headers.ResponseHeaders)
+    # The API's pages run scripts from other sites, so they are never served
+    # where the app's page is.
+    serves_page = frontend_directory is not None
+    application = fastapi.FastAPI(
+        title="Documents Generator API",
+        docs_url=None if serves_page else "/docs",
+        redoc_url=None if serves_page else "/redoc",
+    )
+    api_pages = (
+        application.docs_url,
+        application.redoc_url,
+        application.swagger_ui_oauth2_redirect_url,
+    )
+    # The policy would leave these pages blank.
+    application.add_middleware(
+        response_headers.ResponseHeaders,
+        paths_without_policy=frozenset(
+            path for path in api_pages if path and not serves_page
+        ),
+    )
     exception_handlers.register(application)
     application.include_router(health.router)
     application.include_router(templates.router)
