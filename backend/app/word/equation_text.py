@@ -48,7 +48,7 @@ def _bracketed(brackets: etree._Element) -> Iterator[str]:
     yield _character(brackets, "endChr", ")")
 
 
-def _is_unread(node: etree._Element, parent: etree._Element) -> bool:
+def _is_unread(node: etree._Element, *, has_choice: bool) -> bool:
     """Checks for deleted content, settings and a second saved form.
 
     Returns:
@@ -56,7 +56,7 @@ def _is_unread(node: etree._Element, parent: etree._Element) -> bool:
     """
     tag = str(node.tag)
     if tag == _FALLBACK:
-        return parent.find(_CHOICE) is not None
+        return has_choice
     return tag in controls.REMOVED or tag.endswith("Pr")
 
 
@@ -69,9 +69,11 @@ def _pieces(node: etree._Element) -> Iterator[str]:
     Yields:
         The pieces of text.
     """
+    # Looked for once, as an element can have very many children.
+    has_choice = node.find(_CHOICE) is not None
     for child in node.iterchildren(etree.Element):
         tag = str(child.tag)
-        if _is_unread(child, node):
+        if _is_unread(child, has_choice=has_choice):
             continue
         if tag == _TEXT:
             yield child.text or ""

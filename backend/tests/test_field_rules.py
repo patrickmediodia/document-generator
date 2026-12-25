@@ -1054,6 +1054,7 @@ _HOLDING_NOTHING = {
         "<w:drawing><!-- x --></w:drawing>"
     ),
     "a symbol without a character": _math_run("<w:sym/>"),
+    "a symbol with an empty character": _math_run('<w:sym w:char=""/>'),
 }
 _BEGUN = _tracked("ins", _mark("begin") + _PAGE + _mark("separate"))
 _ENDED = _tracked("ins", _mark("end"))

@@ -1,13 +1,16 @@
 """Tests which `{{name}}` text in Word equations is reported as left there."""
 
 from collections.abc import Sequence
+import time
 
 import documents
 import filled
+from lxml import etree
 import pytest
 
 from app import api_models
 from app import errors
+from app.word import equation_text
 from app.word import fields
 from app.word import markup
 from app.word import packages
@@ -183,6 +186,31 @@ def test_takes_one_character_of_a_bracket_setting(
     )
 
     assert _notices(_equation(bracket, _text("{{rate}}"))) == _left("rate")
+
+
+def _seconds_to_read(fallbacks: int, choice: str) -> float:
+    compatibility = (
+        "http://schemas.openxmlformats.org/markup-compatibility/2006"
+    )
+    many = "<mc:Fallback/>" * fallbacks
+    equation = etree.fromstring(
+        f'<m:oMath {_MATH} xmlns:mc="{compatibility}">{choice}{many}</m:oMath>'
+    )
+    times = []
+    for _ in range(3):
+        start = time.process_time()
+        list(equation_text.find(equation))
+        times.append(time.process_time() - start)
+    return min(times)
+
+
+@pytest.mark.parametrize("choice", ["", "<mc:Choice/>"], ids=["none", "one"])
+def test_reads_many_fallbacks_in_time_with_their_number(choice: str) -> None:
+    """Checks that the siblings are not searched again for each fallback."""
+    few = _seconds_to_read(4_000, choice)
+
+    # Eight times as many take about 8 times as long, and 64 if squared.
+    assert _seconds_to_read(32_000, choice) < 24 * few
 
 
 def test_leaves_the_equation_unchanged_when_filling() -> None:

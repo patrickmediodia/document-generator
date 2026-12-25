@@ -45,7 +45,7 @@ def _is_drawn(node: etree._Element) -> bool:
         True if a run that holds it shows something.
     """
     if node.tag == _SYMBOL:
-        return node.get(f"{markup.WORD}char") is not None
+        return bool(node.get(f"{markup.WORD}char"))
     if node.tag in _OBJECTS:
         return True
     if node.tag in _DRAWINGS:
