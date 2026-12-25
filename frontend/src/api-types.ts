@@ -251,7 +251,9 @@ export interface components {
       | 'locked_content'
       | 'differing_checkboxes'
       | 'marker_in_equation'
-      | 'starts_empty';
+      | 'starts_empty'
+      | 'differing_titles'
+      | 'name_left';
     /** Template */
     Template: {
       /**

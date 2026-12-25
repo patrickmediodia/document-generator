@@ -512,6 +512,8 @@ components:
       - differing_checkboxes
       - marker_in_equation
       - starts_empty
+      - differing_titles
+      - name_left
     Template:
       title: Template
       type: object

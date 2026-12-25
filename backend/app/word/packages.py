@@ -11,6 +11,7 @@ from lxml import etree
 
 from app import errors
 from app.word import archive
+from app.word import left_names
 from app.word import markup
 from app.word import parts
 from app.word import refusals
@@ -81,6 +82,7 @@ def _check_parts(
     package: archive.Archive,
     types: Mapping[str, str],
     field_parts: Collection[str],
+    left: left_names.LeftNames,
 ) -> list[etree._Element]:
     """Parses and checks every XML part.
 
@@ -88,6 +90,7 @@ def _check_parts(
         package: The document.
         types: The content type of each part.
         field_parts: The parts that hold fields, in the order they are read.
+        left: Takes in the names that stay as they are, part by part.
 
     Returns:
         The roots of the parts that hold fields, which are the only ones kept
@@ -110,12 +113,16 @@ def _check_parts(
                 _check_workbooks(package, linked, checked)
             else:
                 xml_parts.check(name, root)
+            left.read(root)
             if name in wanted:
+                left.read_story(root)
                 kept[name] = root
     return [kept[name] for name in field_parts]
 
 
-def _field_parts(package: archive.Archive) -> list[etree._Element]:
+def _field_parts(
+    package: archive.Archive, left: left_names.LeftNames
+) -> list[etree._Element]:
     """Checks a package's parts.
 
     Returns:
@@ -128,17 +135,20 @@ def _field_parts(package: archive.Archive) -> list[etree._Element]:
     part_types.check(types)
     main = parts.main_part(package, types)
     names = parts.field_part_names(package, main)
-    found = _check_parts(package, types, names)
+    found = _check_parts(package, types, names, left)
     if found[0].tag != f"{markup.WORD}document":
         raise errors.RefusedError(*refusals.NOT_WORD)
     return found
 
 
-def open_package(data: bytes) -> list[etree._Element]:
+def open_package(
+    data: bytes, left: left_names.LeftNames | None = None
+) -> list[etree._Element]:
     """Checks a package and returns the parts that can hold fields.
 
     Args:
         data: The uploaded file.
+        left: Takes in the names that stay as they are.
 
     Returns:
         The roots of the body, headers, footers, footnotes and endnotes.
@@ -154,7 +164,8 @@ def open_package(data: bytes) -> list[etree._Element]:
         with zipfile.ZipFile(io.BytesIO(data)) as zipped:
             package = archive.Archive(zipped)
             package.verify()
-            return _field_parts(package)
+            found = left or left_names.LeftNames()
+            return _field_parts(package, found)
     except (
         zipfile.BadZipFile,
         zlib.error,

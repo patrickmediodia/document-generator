@@ -82,9 +82,11 @@ real templates is in either. Before updating from one, stop the app and keep a
 copy of its directory. Then start with an empty directory and upload the
 templates again. To go back, start the older version with the old directory. It
 does not open a library in format 3.
-A version without the notice about equations, or about a field that starts
-empty, answers 503 `storage_unavailable` when a template that has the notice is
-opened or uploaded again. Delete the template and upload the file again.
+A version that does not know a notice of a template, such as one about
+equations, a field that starts empty, different titles or names that were left,
+answers 503 `storage_unavailable` when that template is opened or uploaded
+again. Delete the template and upload the file again. A template that was
+already stored gets new notices only that way too.
 
 A template stored by a version without starting values has none: its fields start
 empty. To read them, delete the template and upload the file again.
@@ -136,6 +138,27 @@ and from `{{name}}` text. A document needs at least one. The response's
 `notices` list what was left out, such as locked or unsupported controls.
 Equations are not filled. The `notices` also name `{{name}}` text inside one,
 though not in every case, such as in locked content or past 50 notices.
+
+Some places are never filled. For each kind there is one notice, which quotes up
+to five names and counts the others, up to 1,000.
+
+| Kind of place | Read from | Code |
+| --- | --- | --- |
+| Link address | Link targets, also with `%7B%7B`, and `HYPERLINK` instructions | `name_left` |
+| Comment | The comments | `name_left` |
+| Picture description | The description and title of drawings and older pictures | `name_left` |
+| Document properties | Title, subject, company and custom properties | `name_left` |
+| Word field instruction | Every other instruction | `name_left` |
+| Older form field or mail merge field | Its name, whether or not it holds `{{name}}` | `unsupported_control` |
+| Control without settings | Its words, if it has no names or controls in it | `unsupported_control` |
+
+`{{name}}` text elsewhere, such as in charts, SmartArt or WordArt, is left
+without a notice.
+
+Controls with one tag make one field. If their titles differ, by more than
+capitals, spaces and underscores, its label has the first three, such as
+"Street / City", and a `differing_titles` notice names them. Such a field gets
+no `starts_empty` notice.
 
 A list's options leave out the entry that asks for a choice, such as Word's
 "Choose an item.", in any language. It is known by its form: the first entry has

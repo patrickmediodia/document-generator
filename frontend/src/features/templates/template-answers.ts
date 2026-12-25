@@ -7,7 +7,7 @@ export type TemplateSummary = components['schemas']['TemplateSummary'];
 /** The notices about something that was taken in but may need a change. */
 const toCheckCodes: ReadonlySet<string> = new Set<
   components['schemas']['NoticeCode']
->(['differing_checkboxes', 'starts_empty']);
+>(['differing_checkboxes', 'differing_titles', 'starts_empty']);
 
 export interface Notice {
   /** In the API's own words. */
