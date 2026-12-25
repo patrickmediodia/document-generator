@@ -54,7 +54,7 @@ export function ResultBar({
   // callback ref that this returns.
   const barRef = useMergedRefs(resultRef);
   const action = resultAction(message);
-  const lostFocusRef = {
+  const fallbackRef = {
     uploaded: searchRef,
     alreadyStored: searchRef,
     inLibrary: searchRef,
@@ -66,9 +66,9 @@ export function ResultBar({
   // The redraw that shows this message can remove the control that had focus.
   useEffect(() => {
     if (document.activeElement === document.body) {
-      lostFocusRef.current?.focus();
+      fallbackRef.current?.focus();
     }
-  }, [lostFocusRef]);
+  }, [fallbackRef]);
 
   function upload(file: Upload, unanswered: boolean) {
     // This message goes away, so focus cannot stay in it.

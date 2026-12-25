@@ -2,6 +2,8 @@
  * Does what "Show template" asks: moves to the card, then finds out whether the
  * template is still there.
  */
+import {useEffect, useRef} from 'react';
+
 import type {AlreadyStored, ResultMessage} from './result-message';
 import {getTemplate} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
@@ -18,13 +20,24 @@ interface ShowStoredOptions {
 }
 
 export function useShowStored({
-  refs: {markedCardRef},
+  refs: {markedCardRef, resultRef, headingRef},
   result: onScreen,
   onReveal,
   remove,
   replace,
 }: ShowStoredOptions): (stored: AlreadyStored) => void {
   const newSignal = useRequestSignal();
+  // True from removing the card until the page is drawn without it.
+  const isRemovingRef = useRef(false);
+
+  // That redraw can remove the control that had focus, also when the message
+  // was dismissed before the answer came.
+  useEffect(() => {
+    if (isRemovingRef.current && document.activeElement === document.body) {
+      (resultRef.current ?? headingRef.current)?.focus();
+    }
+    isRemovingRef.current = false;
+  });
 
   async function show({template: {id, name}, upload}: AlreadyStored) {
     onReveal();
@@ -42,6 +55,7 @@ export function useShowStored({
     ) {
       return;
     }
+    isRemovingRef.current = true;
     remove(id);
     replace(onScreen.id, {kind: 'gone', name, upload});
   }

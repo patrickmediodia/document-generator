@@ -186,10 +186,13 @@ test('leaves a newer message alone when a late answer says deleted', async () =>
   await uploadCopy();
   fireEvent.click(button('Show template'));
   fireEvent.click(button('Dismiss'));
+  button('Delete Invoice').focus();
 
   answer?.(refusal(404, 'Gone.', 'template_not_found'));
 
   await waitFor(() => expect(cardNames()).toStrictEqual(['New', 'Old']));
+  // The card took the focused button with it.
+  expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
   expect(screen.queryByText(/has just been deleted/u)).toBeNull();
 });
 
