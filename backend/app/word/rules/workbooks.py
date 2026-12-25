@@ -1,16 +1,24 @@
-"""Judges the workbook that holds a chart's data."""
+"""Judges the whole workbook that holds a chart's data."""
 
 from collections.abc import Iterable
+import io
 import posixpath
+import zipfile
 
 from lxml import etree
 
 from app import errors
+from app.word import archive
+from app.word import parts
 from app.word import refusals
+from app.word import xml_reading
 from app.word.rules import addresses
+from app.word.rules import part_types
+
+MAX_WORKBOOK_BYTES = 10 * 1024 * 1024
 
 
-def check_names(names: Iterable[str]) -> None:
+def _check_names(names: Iterable[str]) -> None:
     """Refuses a workbook by the names of what it holds.
 
     Args:
@@ -31,7 +39,7 @@ def check_names(names: Iterable[str]) -> None:
             raise errors.RefusedError(*refusals.WORKBOOK)
 
 
-def check_relationship(node: etree._Element) -> None:
+def _check_relationship(node: etree._Element) -> None:
     """Refuses a workbook's relationship that reaches outside.
 
     Args:
@@ -62,3 +70,43 @@ def check_relationship(node: etree._Element) -> None:
             raise errors.RefusedError(*refusals.WORKBOOK)
     elif addresses.is_address(target):
         raise errors.RefusedError(*refusals.WORKBOOK)
+
+
+def _check_contents(workbook: archive.Archive) -> None:
+    """Checks what an opened workbook holds and refers to.
+
+    Raises:
+        errors.RefusedError: It is too large, or holds macros, outside links,
+            data connections or embedded objects.
+    """
+    if sum(map(workbook.size, workbook.names)) > MAX_WORKBOOK_BYTES:
+        raise errors.RefusedError(*refusals.TOO_LARGE)
+    _check_names(workbook.names)
+    if "[content_types].xml" in workbook.names:
+        part_types.check(parts.content_types(workbook))
+    for name in workbook.names:
+        if name.endswith(".rels"):
+            root = xml_reading.parse(workbook.read(name))
+            for node in parts.relationships(root):
+                _check_relationship(node)
+
+
+def check(package: archive.Archive, name: str) -> None:
+    """Accepts only an ordinary workbook as an embedded package.
+
+    Args:
+        package: The document.
+        name: The lower-case name that the embedded package should have.
+
+    Raises:
+        errors.RefusedError: The embedded package is anything else.
+    """
+    if name.endswith((".xlsm", ".xlsb", ".xltm")):
+        raise errors.RefusedError(*refusals.MACROS)
+    if not name.endswith(".xlsx") or name not in package.names:
+        raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK)
+    try:
+        with zipfile.ZipFile(io.BytesIO(package.read(name))) as zipped:
+            _check_contents(archive.Archive(zipped))
+    except (zipfile.BadZipFile, ValueError) as error:
+        raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK) from error
