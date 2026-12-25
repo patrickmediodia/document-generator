@@ -16,6 +16,15 @@ _SQLITE_CODES = {
 }
 
 
+def _creates(args: tuple[object, ...]) -> bool:
+    flags = args[1]
+    return isinstance(flags, int) and bool(flags & os.O_CREAT)
+
+
+def _opens_a_file(args: tuple[object, ...]) -> bool:
+    return args[0] != ":memory:"
+
+
 class FailingDisk:
     """Counts each step that writes or removes, and fails from one of them.
 
@@ -45,17 +54,20 @@ class FailingDisk:
         self._step = step
         self._error = error
         self._stays = stays
-        self._patch = patch
-        for owner, name in (
-            (os, "fsync"),
-            (shutil, "copyfileobj"),
-            (pathlib.Path, "chmod"),
-            (pathlib.Path, "replace"),
-            (pathlib.Path, "unlink"),
-        ):
-            self._arm(owner, name, removes=name == "unlink")
-        self._arm_open()
-        self._arm_connect()
+        arm = patch.setattr
+        arm(os, "fsync", self._failing(os.fsync))
+        arm(shutil, "copyfileobj", self._failing(shutil.copyfileobj))
+        arm(pathlib.Path, "chmod", self._failing(pathlib.Path.chmod))
+        arm(pathlib.Path, "replace", self._failing(pathlib.Path.replace))
+        unlink = self._failing(pathlib.Path.unlink, removes=True)
+        arm(pathlib.Path, "unlink", unlink)
+        arm(os, "open", self._failing(os.open, applies=_creates))
+        connect = self._failing(
+            sqlite3.connect,
+            applies=_opens_a_file,
+            failure=self._sqlite_failure,
+        )
+        arm(sqlite3, "connect", connect)
 
     def _fails(self, *, removes: bool) -> bool:
         self._steps += 1
@@ -67,36 +79,24 @@ class FailingDisk:
     def _failure(self) -> OSError:
         return OSError(self._error, os.strerror(self._error))
 
-    def _arm(self, owner: object, name: str, *, removes: bool = False) -> None:
-        real: Callable[..., object] = getattr(owner, name)
+    def _sqlite_failure(self) -> sqlite3.OperationalError:
+        error = sqlite3.OperationalError(os.strerror(self._error))
+        error.sqlite_errorcode = _SQLITE_CODES[self._error]
+        return error
 
-        def failing(*args: object, **kwargs: object) -> object:
-            if self._fails(removes=removes):
-                raise self._failure()
-            return real(*args, **kwargs)
-
-        self._patch.setattr(owner, name, failing)
-
-    def _arm_open(self) -> None:
-        real = os.open
-
+    def _failing[**Parameters, Result](
+        self,
+        real: Callable[Parameters, Result],
+        *,
+        removes: bool = False,
+        applies: Callable[[tuple[object, ...]], bool] = lambda _: True,
+        failure: Callable[[], Exception] | None = None,
+    ) -> Callable[Parameters, Result]:
         def failing(
-            path: str | pathlib.Path, flags: int, mode: int = 0o777
-        ) -> int:
-            if flags & os.O_CREAT and self._fails(removes=False):
-                raise self._failure()
-            return real(path, flags, mode)
-
-        self._patch.setattr(os, "open", failing)
-
-    def _arm_connect(self) -> None:
-        real: Callable[..., sqlite3.Connection] = sqlite3.connect
-
-        def failing(*args: object, **kwargs: object) -> sqlite3.Connection:
-            if args[0] != ":memory:" and self._fails(removes=False):
-                error = sqlite3.OperationalError(os.strerror(self._error))
-                error.sqlite_errorcode = _SQLITE_CODES[self._error]
-                raise error
+            *args: Parameters.args, **kwargs: Parameters.kwargs
+        ) -> Result:
+            if applies(args) and self._fails(removes=removes):
+                raise (failure or self._failure)()
             return real(*args, **kwargs)
 
-        self._patch.setattr(sqlite3, "connect", failing)
+        return failing
