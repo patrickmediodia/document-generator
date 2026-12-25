@@ -245,6 +245,32 @@ test('finds the form again after two quick address changes', async ({page}) => {
   await expect(page).toHaveURL(/#\/templates$/u);
 });
 
+test('tells two addresses of the gallery apart', async ({page}) => {
+  await addDocument(page.request, 'Offer', formDocument({text: ['Client']}));
+  await page.goto('about:blank');
+  await page.goto('/');
+  await visit(page, '#/templates');
+  await page.goBack();
+  // "/#" takes the place of the later entry, so the history grows no longer.
+  await page.evaluate(() => {
+    window.location.assign('/#');
+  });
+  await card(page, 'Offer').click();
+  await expectForm(page, 'Offer');
+  const before = await type(page);
+
+  await page.evaluate(() => {
+    window.history.go(-2);
+  });
+  await button(page, 'Keep editing').click();
+
+  await expectKept(page, before);
+  // The entry before the form is still the one it was.
+  await page.goBack();
+  await expect(question(page)).toBeVisible();
+  expect(await page.evaluate(() => window.location.href)).toMatch(/\/#$/u);
+});
+
 test('stays when the browser is told to, on a step out of the app', async ({
   page,
 }) => {
