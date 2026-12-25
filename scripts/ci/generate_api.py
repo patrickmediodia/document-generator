@@ -100,6 +100,8 @@ def _generate_models(models: pathlib.Path) -> None:
             "pydantic_v2.BaseModel",
             "--capitalise-enum-members",
             "--field-constraints",
+            # A property with a default can still not be null.
+            "--strict-nullable",
             "--target-python-version",
             "3.14",
             "--disable-timestamp",

@@ -34,7 +34,7 @@ def _copy_path(folders: backups.Folders, name: str) -> pathlib.Path:
 
 
 def _newer(path: pathlib.Path) -> None:
-    stores.query(path.parent, "PRAGMA user_version = 99", path.name)
+    stores.query(path.parent, "PRAGMA user_version = 99", name=path.name)
 
 
 def _cut(path: pathlib.Path) -> None:
@@ -54,7 +54,7 @@ def _with_a_trigger(path: pathlib.Path) -> None:
         path.parent,
         "CREATE TRIGGER t AFTER INSERT ON templates BEGIN"
         " DELETE FROM templates; END",
-        path.name,
+        name=path.name,
     )
 
 
@@ -226,7 +226,9 @@ def test_a_row_that_cannot_be_read_is_named(
     """Checks the library and a copy of it, and that no copy is made."""
     name = _saved(folders)
     stores.query(folders.data, spoil)
-    stores.query(_copy_path(folders, name).parent, spoil, f"{name}.sqlite3")
+    stores.query(
+        _copy_path(folders, name).parent, spoil, name=f"{name}.sqlite3"
+    )
     identifier = stores.query(
         folders.data, "SELECT id FROM templates WHERE rowid = 1"
     )[0][0]

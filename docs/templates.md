@@ -92,9 +92,12 @@ real templates is in either. Before updating from one, stop the app and keep a
 copy of its directory. Then start with an empty directory and upload the
 templates again. To go back, start the older version with the old directory. It
 does not open a library in format 3.
-A version without the notice about equations answers 503 `storage_unavailable`
-when a template that has this notice is opened or uploaded again, until you
-delete the template and upload the file again.
+A version without the notice about equations, or about a field that starts
+empty, answers 503 `storage_unavailable` when a template that has the notice is
+opened or uploaded again. Delete the template and upload the file again.
+
+A template stored by a version without starting values has none: its fields start
+empty. To read them, delete the template and upload the file again.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose down --volumes` removes it, with every
@@ -158,6 +161,29 @@ A checkbox field's `checked` tells whether the template has the box ticked, read
 from the control's state and not from the symbol that it shows. It is `false` if
 boxes of one name differ, and the `notices` then name the field. Filling does not
 use it: a box without an answer is unticked, so send `true` to keep a tick.
+
+A text, date, dropdown or combo box field's `start` is what the template's
+control already holds. Send it back as the answer to keep it. It is empty for a
+control that shows its prompt or only spaces, and for a `{{name}}`.
+
+| Control | `start` | Empty, with a `starts_empty` notice |
+| --- | --- | --- |
+| Text | Its text, with line breaks and tabs, without deleted tracked text or table rows | It holds something that is not known to be text, such as a table, symbol, footnote, equation, field, comment inside a word of the XML, or `{{name}}` |
+| Dropdown | The label that it shows | It shows no label of its options |
+| Combo box | The text that it shows | As for text, or the text has a line break |
+| Date | The stored date, as `YYYY-MM-DD` | The control stores no date, or shows something else |
+
+Hidden text is read as text, so the form shows it although Word does not. The
+two saved forms of a text box count as two places.
+
+A date's text is compared with the stored date, written in the control's format
+and language. Capitals, dots and kinds of space do not count, and a month that the
+format names can be shortened to three letters or more.
+
+A field also starts empty, with the notice, if its places do not all say the
+same, if its start would be over 10,000 characters or if the starts of one
+template would be over 200,000. A control that stores its value elsewhere in the
+file can show older text than Word, which shows the stored value.
 
 | Limit | Value |
 | --- | --- |
@@ -241,6 +267,17 @@ Filling does the following.
 
 - It fills every place of a field, in the body, tables, headers, footers, notes
   and both saved forms of a text box.
+- A field whose answer is its `start`, when that is not empty, is left as it
+  is: text, formatting, chosen list item and stored date. Only its data binding
+  is removed, so that stored data cannot replace the text. It does not count
+  towards the limit on added text.
+- A changed answer replaces everything that the control holds. Bookmarks and
+  the marks of comments stay, and so does a table row that a tracked change
+  removed.
+- A text, date, list or checkbox answer in a control is not hidden, even where
+  the text that it replaces was. A style that hides its text still hides the
+  answer, as the answer keeps the style. A `{{name}}` marker that is hidden
+  stays hidden.
 - A `{{name}}` marker takes the formatting of its first character.
 - A filled control stays a control. It loses its prompt and its data binding.
   Text or a tick that the author left in it is replaced, even by a blank answer.
@@ -311,6 +348,9 @@ more uploads and need more memory. Allow about 2.5 GB of free memory, which the
 container's limit of 2,560 MB gives. Three such processes can use about 1.6 GB
 together, the app with 400 connections sending answers about 600 MB, and waiting
 uploads up to 320 MB for a moment.
+The app's process also keeps the date data of each language that it has written,
+about 278 MB in all after templates with many date formats. The 2.5 GB covers
+this.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call

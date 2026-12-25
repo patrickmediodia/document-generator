@@ -55,7 +55,10 @@ def upload(
 
 
 def query(
-    directory: pathlib.Path, sql: str, name: str = "templates.sqlite3"
+    directory: pathlib.Path,
+    sql: str,
+    *values: str,
+    name: str = "templates.sqlite3",
 ) -> list[tuple[object, ...]]:
     """Runs one statement on the database, beside the application.
 
@@ -64,7 +67,7 @@ def query(
     """
     path = directory / name
     with contextlib.closing(sqlite3.connect(path, autocommit=True)) as database:
-        return database.execute(sql).fetchall()
+        return database.execute(sql, values).fetchall()
 
 
 def store(directory: pathlib.Path) -> template_store.TemplateStore:

@@ -12,9 +12,12 @@ from app.word import date_styles
 from app.word import notices
 from app.word import place_finder
 from app.word import places
+from app.word import starts
 
 MAX_FIELDS = 500
 MAX_NOTICES = 50
+# What all fields of one template start with, so that answers stay small.
+MAX_STARTS_LENGTH = 200_000
 _TOO_MANY_FIELDS = (
     api_models.ErrorCode.CONTENTS_TOO_LARGE,
     (
@@ -38,7 +41,8 @@ class Scan:
 class _Field:
     """Merges the places that share one key, in whatever order they come."""
 
-    def __init__(self, place: places.Place) -> None:
+    def __init__(self, place: places.Place, start: starts.Start | None) -> None:
+        self.start = start or starts.Start()
         self.first = place
         self.titled = place if place.titled else None
         self.count = 1
@@ -47,7 +51,7 @@ class _Field:
         self.allows_other = place.allows_other
         self.states = {place.checked}
 
-    def add(self, place: places.Place) -> None:
+    def add(self, place: places.Place, start: starts.Start | None) -> None:
         """Counts another place.
 
         Raises:
@@ -63,6 +67,7 @@ class _Field:
         self.count += 1
         self.in_control = self.in_control or not place.slices
         self.states.add(place.checked)
+        self.add_start(start)
         # A value can be typed freely only where every place allows it.
         self.allows_other = self.allows_other and place.allows_other
         if place.titled and (
@@ -71,6 +76,10 @@ class _Field:
             self.titled = place
         if place.position < self.first.position:
             self.first = place
+
+    def add_start(self, start: starts.Start | None) -> None:
+        """Takes in what another place holds, unless it is a checkbox."""
+        self.start = starts.merged(self.start, start or starts.Start())
 
     @property
     def label(self) -> str:
@@ -82,8 +91,11 @@ class _Field:
         """Whether some of its boxes are ticked and others are not."""
         return len(self.states) > 1
 
-    def build(self) -> api_models.TemplateField:
+    def build(self, start: str) -> api_models.TemplateField:
         """Describes the field as the API does.
+
+        Args:
+            start: What it starts with, unless it is a checkbox or a date.
 
         Returns:
             The published field.
@@ -103,12 +115,15 @@ class _Field:
             extra = {"date_format": first.date_format}
         elif first.kind is places.Kind.CHOICE:
             extra = {
+                "start": start,
                 "allows_other": self.allows_other,
                 "options": [
                     {"label": label, "value": value}
                     for label, value in first.options
                 ],
             }
+        else:
+            extra = {"start": start}
         return api_models.TemplateField.model_validate(common | extra)
 
 
@@ -136,7 +151,63 @@ def _check_filled_copy(
         raise errors.RefusedError(*_TOO_MANY_FIELDS)
 
 
-def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
+def _start(place: places.Place) -> starts.Start | None:
+    """Reads what a place holds, if it decides how its field starts.
+
+    Returns:
+        None for a checkbox, which has a state of its own.
+    """
+    if place.kind is places.Kind.CHECKBOX:
+        return None
+    return starts.read(place)
+
+
+def _within_room(ordered: Sequence[_Field]) -> list[starts.Start]:
+    """Empties the starts that would be too much text for one template.
+
+    Returns:
+        The start of each field. A date is decided later.
+    """
+    used = 0
+    kept: list[starts.Start] = []
+    for field in ordered:
+        start = field.start
+        if field.first.kind is places.Kind.DATE:
+            start = starts.Start()
+        elif used + len(start.value) > MAX_STARTS_LENGTH:
+            start = starts.Start(problem=starts.Problem.TOO_MUCH)
+        used += len(start.value)
+        kept.append(start)
+    return kept
+
+
+def _to_check(field: _Field, start: starts.Start) -> api_models.Notice | None:
+    if field.has_differing_checkboxes:
+        return notices.differing_checkboxes(field.label)
+    if start.problem:
+        return notices.starts_empty(field.label, start.problem)
+    return None
+
+
+def arrange(
+    to_check: list[api_models.Notice], left_out: list[api_models.Notice]
+) -> list[api_models.Notice]:
+    """Limits the notices, with those to check first.
+
+    They take over half of the room only when the others leave it free.
+
+    Returns:
+        The notices to publish.
+    """
+    room = max(MAX_NOTICES // 2, MAX_NOTICES - len(left_out))
+    return (to_check[:room] + left_out)[:MAX_NOTICES]
+
+
+def _merge(
+    found_fields: dict[str, _Field],
+    place: places.Place,
+    start: starts.Start | None,
+) -> None:
     """Adds a place to the field of its key.
 
     Raises:
@@ -144,11 +215,90 @@ def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
             too many fields.
     """
     if place.key in found_fields:
-        found_fields[place.key].add(place)
+        found_fields[place.key].add(place, start)
     elif len(found_fields) == MAX_FIELDS:
         raise errors.RefusedError(*_TOO_MANY_FIELDS)
     else:
-        found_fields[place.key] = _Field(place)
+        found_fields[place.key] = _Field(place, start)
+
+
+@dataclasses.dataclass
+class _Copies:
+    """The places in the second saved form of text boxes, by their keys."""
+
+    counts: collections.Counter[str] = dataclasses.field(
+        default_factory=collections.Counter
+    )
+    held: dict[str, starts.Start] = dataclasses.field(default_factory=dict)
+    kinds: dict[str, set[places.Kind]] = dataclasses.field(default_factory=dict)
+
+    def add(self, place: places.Place, start: starts.Start | None) -> None:
+        """Counts a copy, and keeps what it holds."""
+        key = place.key
+        self.counts[key] += 1
+        self.kinds.setdefault(key, set()).add(place.kind)
+        if start is not None:
+            held = self.held.get(key, start)
+            self.held[key] = starts.merged(held, start)
+
+
+def _take(
+    found_fields: dict[str, _Field],
+    place: places.Place,
+    dates: date_styles.Tally,
+    copies: _Copies,
+) -> None:
+    """Counts one place towards its field, and a date towards its style.
+
+    Raises:
+        errors.RefusedError: The place conflicts with its field, or there are
+            too many fields or date styles.
+    """
+    start = _start(place)
+    if place.kind is places.Kind.DATE and start is not None:
+        dates.add(place, start)
+    if place.second_form:
+        copies.add(place, start)
+    else:
+        _merge(found_fields, place, start)
+
+
+def _compare_forms(
+    found_fields: dict[str, _Field], copies: _Copies, dates: date_styles.Tally
+) -> None:
+    """Empties the start of a field whose second form says something else.
+
+    That form must not keep its text beside a start that is sent back. A
+    checkbox has no start to empty.
+    """
+    for key, kinds in copies.kinds.items():
+        field = found_fields.get(key)
+        if field is None or field.first.kind is places.Kind.CHECKBOX:
+            continue
+        if kinds == {field.first.kind}:
+            field.add_start(copies.held[key])
+            continue
+        field.add_start(starts.Start(problem=starts.Problem.DIFFERS))
+        if field.first.kind is places.Kind.DATE:
+            dates.spoil(key)
+
+
+def _described(
+    ordered: Sequence[_Field],
+) -> tuple[list[api_models.TemplateField], list[api_models.Notice]]:
+    """Describes each field, and says which may need a change.
+
+    Returns:
+        The fields, and the notices about those to check.
+    """
+    described: list[api_models.TemplateField] = []
+    to_check: list[api_models.Notice] = []
+    for field, start in zip(ordered, _within_room(ordered), strict=True):
+        described.append(field.build(start.value))
+        notice = _to_check(field, start)
+        if notice:
+            to_check.append(notice)
+    return described, to_check
 
 
 def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
@@ -168,7 +318,7 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
     found_fields: dict[str, _Field] = {}
     left_out: dict[places.Skipped, None] = {}
     skipped_codes: set[api_models.NoticeCode] = set()
-    copies: collections.Counter[str] = collections.Counter()
+    copies = _Copies()
     dates = date_styles.Tally(language)
     boxes: set[str] = set()
     for found in place_finder.find(parts):
@@ -176,35 +326,28 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             # A box with nothing to match by is a field of its own.
             boxes.add(found.key or f"box:{len(boxes)}")
             continue
-        if isinstance(found, places.Place) and found.kind is places.Kind.DATE:
-            dates.add(found)
-        if isinstance(found, places.Place) and found.second_form:
-            copies[found.key] += 1
-        elif isinstance(found, places.Skipped):
+        if isinstance(found, places.Skipped):
             skipped_codes.add(found.code)
             if len(left_out) < MAX_NOTICES:
                 left_out[found] = None
-        else:
-            _merge(found_fields, found)
+            continue
+        _take(found_fields, found, dates, copies)
     if not found_fields:
         raise errors.RefusedError(
             api_models.ErrorCode.NO_FIELDS,
             notices.no_fields(skipped_codes),
         )
     _check_filled_copy(found_fields, boxes)
+    _compare_forms(found_fields, copies, dates)
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
-    differing = [
-        notices.differing_checkboxes(field.label)
-        for field in ordered
-        if field.has_differing_checkboxes
-    ]
+    described, to_check = _described(ordered)
     others = [notices.notice(skipped) for skipped in left_out]
-    # Boxes to check come first. They take over half of the room only when the
-    # other notices leave it free.
-    room = max(MAX_NOTICES // 2, MAX_NOTICES - len(others))
     return Scan(
-        [field.build() for field in ordered],
-        (differing[:room] + others)[:MAX_NOTICES],
-        {key: field.count + copies[key] for key, field in found_fields.items()},
+        described,
+        arrange(to_check, others),
+        {
+            key: field.count + copies.counts[key]
+            for key, field in found_fields.items()
+        },
         dates.uses(),
     )

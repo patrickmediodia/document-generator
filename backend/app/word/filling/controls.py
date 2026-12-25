@@ -6,6 +6,7 @@ from lxml import etree
 
 from app.word import markup
 from app.word import places
+from app.word import prompts
 from app.word import run_text
 from app.word.filling import content
 from app.word.filling import emptying
@@ -68,7 +69,7 @@ def write(place: places.Place, value: str, written: str) -> None:
     properties = markup.child_of(control, f"{markup.WORD}sdtPr")
     held = markup.child_of(control, f"{markup.WORD}sdtContent")
     text = content.only_text(held)
-    prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
+    prompted = prompts.is_shown(properties)
     prompt = (
         "".join(node.text or "" for node in held.iter(f"{markup.WORD}t"))
         if prompted
@@ -81,6 +82,8 @@ def write(place: places.Place, value: str, written: str) -> None:
         )
     else:
         run_text.retype(text, run_text.clean(written))
+        for look in markup.parent_of(text).findall(f"{markup.WORD}rPr"):
+            content.reveal(look)
     content.release(properties)
     if place.kind is places.Kind.DATE:
         _date(properties, value)
