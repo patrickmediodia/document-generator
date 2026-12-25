@@ -182,3 +182,25 @@ def field_part_names(package: archive.Archive, main: str) -> list[str]:
     linked.pop(main, None)
     ordered = sorted(linked, key=lambda n: (linked[n], len(n), n))
     return [main, *ordered]
+
+
+def styles_part(package: archive.Archive, main: str) -> str | None:
+    """Finds the part that holds the styles.
+
+    Args:
+        package: The package.
+        main: The main part's name.
+
+    Returns:
+        The part's name, or None if there is none.
+
+    Raises:
+        errors.RefusedError: The relationships cannot be accepted.
+    """
+    targets = (
+        target
+        for kind, target in _targets(package, main)
+        if kind == f"{_OFFICE}styles"
+    )
+    name = next(linked_names(main, targets), None)
+    return name if name in package.names else None

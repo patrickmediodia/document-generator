@@ -13,10 +13,11 @@ class Mark:
     """One thing Word reads.
 
     The kind is "begin", "separate", "finish", "char", "space", "text",
-    "object" or "break", which ends a paragraph. An object is anything a reader
-    can see that is no field mark, such as a symbol in an equation or an empty
-    content control. A space with a value is that blank, written as ordinary
-    text. The form picks one of the ways Word can write it.
+    "object", "equation" or "break", which ends a paragraph. An object is
+    anything a reader can see that is no field mark, such as a symbol in an
+    equation or an empty content control. An equation is one that shows nothing,
+    standing between two changes. A space with a value is that blank, written as
+    ordinary text. The form picks one of the ways Word can write it.
     """
 
     kind: str
@@ -53,7 +54,7 @@ class Replacement:
 
 @dataclasses.dataclass(frozen=True)
 class Parted:
-    """Two changes of one kind, author and date, with an object between them.
+    """Two changes of one kind, author and date, with something between them.
 
     What stands between keeps them apart, so each is accepted or rejected on its
     own.
@@ -119,6 +120,9 @@ _BLANKS = _marks("space") | st.builds(
     _FORMS,
 )
 _OBJECTS = st.builds(Mark, st.just("object"), st.just(""), st.integers(0, 11))
+_EQUATIONS = st.builds(
+    Mark, st.just("equation"), st.just(""), st.integers(0, 7)
+)
 _OTHER = st.one_of(_BLANKS, _marks("text"), _marks("break"))
 # A switch, an address or anything else, mostly parted from what is before it.
 _ARGUMENT = st.builds(
@@ -313,9 +317,10 @@ def links(draw: st.DrawFn) -> tuple[Node, ...]:
 
 @st.composite
 def parted(draw: st.DrawFn) -> tuple[Node, ...]:
-    """Fields with results, inserted or deleted around an object.
+    """Fields with results, inserted or deleted around what parts them.
 
-    The object stands anywhere, so it can part a field's marks from each other.
+    An object or an equation stands anywhere, so it can part a field's marks
+    from each other.
 
     Returns:
         The document.
@@ -329,4 +334,4 @@ def parted(draw: st.DrawFn) -> tuple[Node, ...]:
     tag = draw(_TAGS)
     first = Change(tag, tuple(items[:place]))
     second = Change(tag, tuple(items[place:]))
-    return (Parted(first, draw(_OBJECTS), second),)
+    return (Parted(first, draw(_OBJECTS | _EQUATIONS), second),)

@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 import datetime
+import hashlib
+import typing
 import unicodedata
 import uuid
 
@@ -10,7 +12,7 @@ from fastapi import concurrency
 from app import api_models
 from app import checking
 from app import errors
-from app import storage
+from app.database import sqlite
 from app.word import results
 
 
@@ -35,53 +37,66 @@ _NOT_FOUND = (
 )
 
 
+class Uploaded(typing.NamedTuple):
+    """How an upload of an accepted file ended.
+
+    Attributes:
+        template: The new template, or the one that already holds the file.
+        was_stored: True if the file was already in the library.
+    """
+
+    template: api_models.Template
+    was_stored: bool
+
+
 class TemplateLibrary:
     """Adds, lists, reads and deletes templates."""
 
     def __init__(
         self,
-        store: storage.TemplateStore,
-        checker: checking.Checker,
+        store: sqlite.Database,
+        programs: checking.DocumentPrograms,
         clock: Callable[[], datetime.datetime],
     ) -> None:
         """Sets what the library is made of.
 
         Args:
             store: Where templates are kept.
-            checker: Checks a document before it is added.
+            programs: Check a document before it is added.
             clock: Gives the upload time.
         """
         self._store = store
-        self._checker = checker
+        self._programs = programs
         self._clock = clock
 
     def _keep(
         self, filename: str, content: bytes, scan: results.Accepted
-    ) -> api_models.Template:
+    ) -> Uploaded:
         template = api_models.Template(
             id=uuid.uuid4(),
             name=_template_name(filename),
             uploaded_at=self._clock(),
+            sha256=hashlib.sha256(content).hexdigest(),
             fields=scan.fields,
             notices=scan.notices,
         )
-        self._store.add(template, content)
-        return template
+        stored = self._store.add(template, content)
+        return Uploaded(stored or template, was_stored=stored is not None)
 
-    async def add(self, filename: str, content: bytes) -> api_models.Template:
-        """Checks a document and, if it is accepted, stores it.
+    async def add(self, filename: str, content: bytes) -> Uploaded:
+        """Checks a document and, if it is accepted and new, stores it.
 
         Args:
             filename: The uploaded file's name.
             content: The file.
 
         Returns:
-            The new template.
+            The template that holds the file, and whether it was there before.
 
         Raises:
             errors.RefusedError: The document cannot be used or checked.
         """
-        scan = await self._checker.check(content)
+        scan = await self._programs.check(content)
         return await concurrency.run_in_threadpool(
             self._keep, filename, content, scan
         )
@@ -107,6 +122,20 @@ class TemplateLibrary:
         if template is None:
             raise errors.RefusedError(*_NOT_FOUND)
         return template
+
+    def content(self, identifier: uuid.UUID) -> bytes:
+        """Reads the file of one template.
+
+        Returns:
+            The file as it was uploaded.
+
+        Raises:
+            errors.RefusedError: There is no such template.
+        """
+        content = self._store.content(identifier)
+        if content is None:
+            raise errors.RefusedError(*_NOT_FOUND)
+        return content
 
     def delete(self, identifier: uuid.UUID) -> None:
         """Deletes one template.

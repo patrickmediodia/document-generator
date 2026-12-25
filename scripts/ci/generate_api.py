@@ -47,7 +47,7 @@ def _validate_specification() -> None:
     """Require a specification that refers to nothing outside itself.
 
     Raises:
-        ValueError: The specification is empty.
+        ValueError: The specification is empty or refers outside itself.
     """
     document = yaml.compose((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
     if document is None:
@@ -99,6 +99,7 @@ def _generate_models(models: pathlib.Path) -> None:
             "--output-model-type",
             "pydantic_v2.BaseModel",
             "--capitalise-enum-members",
+            "--field-constraints",
             "--target-python-version",
             "3.14",
             "--disable-timestamp",

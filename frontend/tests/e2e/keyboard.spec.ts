@@ -18,6 +18,12 @@ function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
 
+function fingerprint(page: Page, name: string) {
+  return page.getByRole('button', {
+    name: new RegExp(`^Fingerprint [0-9a-f]{8} of ${name}$`, 'u'),
+  });
+}
+
 async function openTwo(page: Page, request: APIRequestContext) {
   await addTemplates(request, 'Offer', 'Invoice');
   await page.goto('/');
@@ -31,7 +37,9 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
 
   await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, search);
+  await expectNextStop(page, fingerprint(page, 'Invoice'));
   await expectNextStop(page, button(page, 'Delete Invoice'));
+  await expectNextStop(page, fingerprint(page, 'Offer'));
   await expectNextStop(page, button(page, 'Delete Offer'));
 
   await search.focus();
@@ -95,6 +103,19 @@ test('clears a search without matches and dismisses a message', async ({
   await expect(button(page, 'Upload')).toBeFocused();
 });
 
+/** Has a file refused at once, then picks another from the message. */
+async function chooseAfterRefusal(page: Page) {
+  await page.getByLabel('Word file').setInputFiles({
+    ...wordUpload('old.docx'),
+    name: 'old.doc',
+  });
+  await button(page, 'Dismiss').focus();
+  const second = page.waitForEvent('filechooser');
+  await button(page, 'Choose another file').press('Enter');
+  await page.unroute('/api/templates?*');
+  await (await second).setFiles(wordUpload('Notes.docx'));
+}
+
 test.describe(() => {
   test.use(causesErrors(errorStatus(503), noAnswer));
 
@@ -116,18 +137,14 @@ test.describe(() => {
     await page.unroute('/api/templates?*');
     await page.route('/api/templates?*', (route) => route.abort());
     await button(page, 'Try again').press('Enter');
-    await button(page, 'Refresh list').press('Enter');
+    await expect(
+      page.getByText("Couldn't confirm the upload of Notes.docx."),
+    ).toBeVisible();
+    await button(page, 'Try again').press('Enter');
     await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+    await expect(button(page, 'Try again')).toBeVisible();
 
-    await page.getByLabel('Word file').setInputFiles({
-      ...wordUpload('old.docx'),
-      name: 'old.doc',
-    });
-    await button(page, 'Dismiss').focus();
-    const second = page.waitForEvent('filechooser');
-    await button(page, 'Choose another file').press('Enter');
-    await page.unroute('/api/templates?*');
-    await (await second).setFiles(wordUpload('Notes.docx'));
+    await chooseAfterRefusal(page);
     await expect(page.getByText('Notes uploaded.')).toBeVisible();
     await expect(button(page, 'Upload')).toBeFocused();
   });

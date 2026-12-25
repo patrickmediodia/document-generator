@@ -1,8 +1,9 @@
 """Walks a document's parts to find every place a value goes."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator
 import dataclasses
 import enum
+import itertools
 
 from lxml import etree
 
@@ -42,6 +43,28 @@ class _Walker:
         self._position = 0
         self._unnamed = 0
 
+    def _second_form(
+        self, node: etree._Element, fixed: _Fixed, unnamed: int
+    ) -> Iterator[places.Place]:
+        """Walks the second saved form of content that was just walked.
+
+        Args:
+            node: The second form.
+            fixed: How much of it the author fixed.
+            unnamed: How many unnamed controls came before the first form.
+
+        Yields:
+            Its places, with unnamed controls numbered as in the first form.
+            What it cannot fill was reported for the first form.
+        """
+        counted, self._unnamed = self._unnamed, unnamed
+        text = markers.ParagraphText()
+        found = itertools.chain(self.walk(node, text, fixed), text.markers())
+        for item in found:
+            if isinstance(item, places.Place):
+                yield dataclasses.replace(item, second_form=True)
+        self._unnamed = counted
+
     def _paragraph(
         self, node: etree._Element, fixed: _Fixed
     ) -> Iterator[places.Place | places.Skipped]:
@@ -61,16 +84,18 @@ class _Walker:
             The places and skipped items below the node.
         """
         two_forms: bool | None = None
+        unnamed = self._unnamed
         for child in node:
             tag = child.tag
-            # Word saves some content, such as text boxes, in two forms. Only
-            # the first is read, so that it counts once.
+            # Word saves some content, such as text boxes, in two forms.
             if tag == _FALLBACK and two_forms is None:
                 two_forms = node.find(_CHOICE) is not None
-            if tag in _IGNORED or (tag == _FALLBACK and two_forms):
+            if tag in _IGNORED:
                 continue
             self._position += 1
-            if tag == _PARAGRAPH:
+            if tag == _FALLBACK and two_forms:
+                yield from self._second_form(child, fixed, unnamed)
+            elif tag == _PARAGRAPH:
                 yield from self._paragraph(child, fixed)
             elif tag == _CONTROL:
                 yield from self._control(child, text, fixed)
@@ -129,12 +154,13 @@ class _Walker:
 
 
 def find(
-    parts: Sequence[etree._Element],
+    parts: Iterable[etree._Element],
 ) -> Iterator[places.Place | places.Skipped]:
     """Yields every place a value goes.
 
     Args:
-        parts: The roots of the parts that can hold fields.
+        parts: The roots of the parts that can hold fields. The next is asked
+            for only after every place of the one before has been yielded.
 
     Yields:
         Each place. A paragraph's markers follow anything nested in it, so

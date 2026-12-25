@@ -1,4 +1,4 @@
-"""Reads an upload within its limits of size and time."""
+"""Reads a request body within limits of size and time."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -14,8 +14,11 @@ BODY_SECONDS = 30.0
 
 
 @contextlib.asynccontextmanager
-async def body_limit() -> AsyncIterator[None]:
-    """Limits how long an upload's body can take to arrive.
+async def body_limit(too_slow: str) -> AsyncIterator[None]:
+    """Limits how long a request's body can take to arrive.
+
+    Args:
+        too_slow: What to tell a client whose body takes too long.
 
     Raises:
         errors.RefusedError: It took too long. The connection closes, because
@@ -27,7 +30,7 @@ async def body_limit() -> AsyncIterator[None]:
     except TimeoutError as error:
         raise errors.RefusedError(
             api_models.ErrorCode.SERVER_BUSY,
-            "The upload took too long to arrive. Try again.",
+            too_slow,
             close=True,
         ) from error
 
@@ -36,7 +39,7 @@ async def body_limit() -> AsyncIterator[None]:
 MAX_DISCARDED_BYTES = 1024 * 1024 * 1024
 
 
-async def _read_body(request: fastapi.Request, keep: int) -> bytes | None:
+async def read_within(request: fastapi.Request, keep: int) -> bytes | None:
     """Reads a body to its end, keeping it only if it is small enough.
 
     The server drops the connection if it answers while a client is still
@@ -68,7 +71,7 @@ async def _read_body(request: fastapi.Request, keep: int) -> bytes | None:
 
 async def discard(request: fastapi.Request) -> None:
     """Reads and throws away the body of a refused upload."""
-    await _read_body(request, keep=0)
+    await read_within(request, keep=0)
 
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -90,7 +93,7 @@ async def read(request: fastapi.Request) -> bytes:
             api_models.ErrorCode.UNSUPPORTED_MEDIA_TYPE,
             "Send a .docx or .dotx file with its Word content type.",
         )
-    content = await _read_body(request, keep=MAX_UPLOAD_BYTES)
+    content = await read_within(request, keep=MAX_UPLOAD_BYTES)
     if content is None:
         raise errors.RefusedError(
             api_models.ErrorCode.FILE_TOO_LARGE,

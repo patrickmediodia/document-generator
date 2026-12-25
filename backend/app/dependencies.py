@@ -14,9 +14,10 @@ import fastapi
 
 from app import checking
 from app import config
-from app import storage
+from app import document_maker
 from app import template_library
-from app import upload_queue
+from app import work_queue
+from app.database import sqlite
 from app.word import limits
 
 
@@ -34,58 +35,58 @@ SettingsDep = Annotated[
 ]
 
 
-def get_store(settings: SettingsDep) -> storage.TemplateStore:
+def get_store(settings: SettingsDep) -> sqlite.Database:
     """Opens the template store at startup.
 
     Returns:
         The store, with its directory and table ready.
     """
-    store = storage.TemplateStore(settings.data_directory)
+    store = sqlite.Database(settings.data_directory)
     store.prepare()
     return store
 
 
 StoreDep = Annotated[
-    storage.TemplateStore, fastapi.Depends(get_store, scope="lifespan")
+    sqlite.Database, fastapi.Depends(get_store, scope="lifespan")
 ]
 
 
-async def get_upload_queue() -> upload_queue.UploadQueue:
-    """Creates the queue of uploads at startup.
+async def get_work_queue() -> work_queue.WorkQueue:
+    """Creates the queue of uploads and fillings at startup.
 
     Returns:
         The queue.
     """
-    return upload_queue.UploadQueue()
+    return work_queue.WorkQueue()
 
 
-UploadQueueDep = Annotated[
-    upload_queue.UploadQueue,
-    fastapi.Depends(get_upload_queue, scope="lifespan"),
+WorkQueueDep = Annotated[
+    work_queue.WorkQueue,
+    fastapi.Depends(get_work_queue, scope="lifespan"),
 ]
 
 
-def get_checker_command() -> tuple[str, ...]:
+def get_check_command() -> tuple[str, ...]:
     """Gives the program that checks a document.
 
     Returns:
         The program and its arguments.
     """
-    return checking.COMMAND
+    return checking.CHECK_COMMAND
 
 
-CheckerCommandDep = Annotated[
-    tuple[str, ...], fastapi.Depends(get_checker_command, scope="lifespan")
+CheckCommandDep = Annotated[
+    tuple[str, ...], fastapi.Depends(get_check_command, scope="lifespan")
 ]
 
 
-async def get_checker(
-    command: CheckerCommandDep,
-) -> AsyncIterator[checking.Checker]:
-    """Prepares document checking at startup.
+async def get_document_programs(
+    command: CheckCommandDep,
+) -> AsyncIterator[checking.DocumentPrograms]:
+    """Prepares the programs that check and fill documents, at startup.
 
     Yields:
-        The checker, which has checked a sample document.
+        The programs, which have checked and filled a sample document.
     """
     if sys.platform == "linux":
         # A check runs as the same user, and must not read the app's memory.
@@ -95,13 +96,14 @@ async def get_checker(
             "Outside Linux, a document check has its own process and a time "
             "limit only."
         )
-    checker = checking.Checker(command)
-    await checker.verify()
-    yield checker
+    programs = checking.DocumentPrograms(command)
+    await programs.verify()
+    yield programs
 
 
-CheckerDep = Annotated[
-    checking.Checker, fastapi.Depends(get_checker, scope="lifespan")
+DocumentProgramsDep = Annotated[
+    checking.DocumentPrograms,
+    fastapi.Depends(get_document_programs, scope="lifespan"),
 ]
 
 
@@ -124,16 +126,32 @@ ClockDep = Annotated[
 
 
 async def get_library(
-    store: StoreDep, checker: CheckerDep, clock: ClockDep
+    store: StoreDep, programs: DocumentProgramsDep, clock: ClockDep
 ) -> template_library.TemplateLibrary:
     """Puts together the template library for one request.
 
     Returns:
         The library.
     """
-    return template_library.TemplateLibrary(store, checker, clock)
+    return template_library.TemplateLibrary(store, programs, clock)
 
 
 LibraryDep = Annotated[
     template_library.TemplateLibrary, fastapi.Depends(get_library)
+]
+
+
+async def get_document_maker(
+    library: LibraryDep, programs: DocumentProgramsDep, queue: WorkQueueDep
+) -> document_maker.DocumentMaker:
+    """Puts together what makes documents for one request.
+
+    Returns:
+        The maker.
+    """
+    return document_maker.DocumentMaker(library, programs, queue)
+
+
+DocumentMakerDep = Annotated[
+    document_maker.DocumentMaker, fastapi.Depends(get_document_maker)
 ]

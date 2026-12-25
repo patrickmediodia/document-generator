@@ -1,17 +1,24 @@
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
-import {deleteTemplate, listTemplates, uploadTemplate} from './templates-api';
+import {
+  deleteTemplate,
+  getTemplate,
+  listTemplates,
+  uploadTemplate,
+} from './templates-api';
 
 const summary = {
   id: '6f2b7c1e-0000-4000-8000-000000000001',
   name: 'Invoice',
   uploaded_at: '2026-12-20T10:00:00Z',
+  sha256: 'b832002d'.repeat(8),
   field_count: 2,
 };
 const created = {
   id: summary.id,
   name: summary.name,
   uploaded_at: summary.uploaded_at,
+  sha256: summary.sha256,
   fields: [{}, {}],
   notices: [{code: 'locked_content', message: 'Terms is locked.'}],
 };
@@ -86,6 +93,13 @@ const requests = [
     send: (signal: AbortSignal) => uploadTemplate(invoiceUpload(), signal),
     limit: 60_000,
     success: () => Response.json(created, {status: 201}),
+    data: {summary, notices: ['Terms is locked.'], wasStored: false},
+  },
+  {
+    name: 'get',
+    send: (signal: AbortSignal) => getTemplate(summary.id, signal),
+    limit: 10_000,
+    success: () => Response.json(created),
     data: {summary, notices: ['Terms is locked.']},
   },
   {
@@ -117,6 +131,14 @@ test('sends the file unchanged, with its name and content type', async () => {
   expect(init?.method).toBe('POST');
   expect(init?.body).toBe(upload.file);
   expect(init?.headers).toStrictEqual({'content-type': contentType});
+});
+
+test('tells a stored file from a new one by the status', async () => {
+  answerWith(() => Response.json(created, {status: 200}));
+
+  await expect(
+    uploadTemplate(invoiceUpload(), neverAborted()),
+  ).resolves.toMatchObject({kind: 'ok', data: {wasStored: true}});
 });
 
 test.each([
@@ -161,12 +183,19 @@ const unusable = [
     respond: () => Response.json({code: 'x'}, {status: 500}),
   },
   {answer: 'malformed JSON', respond: () => new Response('{', {status: 201})},
-  {answer: 'an unexpected status', respond: () => Response.json(created)},
+  {
+    answer: 'an unexpected status',
+    respond: () => Response.json(created, {status: 202}),
+  },
   ...[
     null,
     {...created, id: 7},
     {...created, name: null},
     {...created, uploaded_at: 'soon'},
+    {...created, sha256: undefined},
+    {...created, sha256: 'b832002d'},
+    {...created, sha256: 'B832002D'.repeat(8)},
+    {...created, sha256: `${summary.sha256}0`},
     {...created, fields: 2},
     {...created, notices: [{}]},
   ].map((body) => ({
@@ -189,6 +218,7 @@ test.each([
   {templates: [null]},
   {templates: [{...summary, field_count: -1}]},
   {templates: [{...summary, field_count: '2'}]},
+  {templates: [{...summary, sha256: 7}]},
 ])('has no usable list in %j', async (body) => {
   answerWith(() => Response.json(body));
 

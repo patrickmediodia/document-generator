@@ -11,7 +11,8 @@ export interface ApiRequest<Data> {
   method: 'DELETE' | 'GET' | 'POST';
   body?: Blob;
   contentType?: string;
-  expectedStatus: number;
+  /** The statuses of success. The reader sees which one came. */
+  expectedStatuses: readonly number[];
   timeLimitMs: number;
   signal: AbortSignal;
   /** Reads a successful response, giving undefined if it is unusable. */
@@ -50,7 +51,7 @@ async function exchange<Data>(
       headers: {'content-type': contentType},
     }),
   });
-  if (response.status !== request.expectedStatus) {
+  if (!request.expectedStatuses.includes(response.status)) {
     return (await readRefusal(response)) ?? {kind: 'unanswered'};
   }
   const data = await request.readData(response);

@@ -2,35 +2,19 @@
 
 import pathlib
 
+import builds
 from fastapi import testclient
 import pytest
 
 from app import config
 from app import main
 
-PAGE = "<!doctype html><title>Documents Generator</title>"
-SCRIPT = "console.log('built');"
-
-
-@pytest.fixture(name="build_directory")
-def _build_directory(tmp_path: pathlib.Path) -> pathlib.Path:
-    """Writes a folder laid out like the output of the frontend build.
-
-    Returns:
-        The folder.
-    """
-    directory = tmp_path / "dist"
-    (directory / "assets").mkdir(parents=True)
-    (directory / "index.html").write_text(PAGE, encoding="utf-8")
-    (directory / "assets" / "app.js").write_text(SCRIPT, encoding="utf-8")
-    return directory
-
 
 @pytest.mark.parametrize(
     ("path", "content_type", "body"),
     [
-        ("/", "text/html", PAGE),
-        ("/assets/app.js", "text/javascript", SCRIPT),
+        ("/", "text/html", builds.PAGE),
+        ("/assets/app.js", "text/javascript", builds.SCRIPT),
     ],
 )
 def test_serves_the_page_and_its_script(
@@ -72,6 +56,14 @@ def test_missing_folder_stops_startup(tmp_path: pathlib.Path) -> None:
     """Checks that creating the application fails and names the folder."""
     with pytest.raises(RuntimeError, match=r"'.*not-built' does not exist"):
         main.create_app(tmp_path / "not-built")
+
+
+def test_folder_without_a_page_stops_startup(tmp_path: pathlib.Path) -> None:
+    """Checks that an empty folder is refused and the message names it."""
+    (tmp_path / "empty").mkdir()
+
+    with pytest.raises(RuntimeError, match=r"'.*empty' has no index\.html"):
+        main.create_app(tmp_path / "empty")
 
 
 def test_without_a_folder_there_is_only_the_api(

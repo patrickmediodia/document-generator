@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import pathlib
 
 import apps
+import builds
 from fastapi import testclient
 import pytest
 
@@ -27,3 +28,8 @@ def _client(data_directory: pathlib.Path) -> Iterator[testclient.TestClient]:
         application, base_url="http://localhost"
     ) as client:
         yield client
+
+
+@pytest.fixture(name="build_directory")
+def _build_directory(tmp_path: pathlib.Path) -> pathlib.Path:
+    return builds.write(tmp_path / "dist")

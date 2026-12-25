@@ -1,4 +1,6 @@
 /* The template library behind the browser tests. */
+import type {Buffer} from 'node:buffer';
+
 import {expect} from '@playwright/test';
 import type {APIRequestContext} from '@playwright/test';
 
@@ -31,6 +33,19 @@ export const test = base.extend<{startsEmpty: undefined}>({
   ],
 });
 
+/** The content of the file that the template of this name is added from. */
+function templateFile(name: string) {
+  return wordDocument(`${name}: for {{client}} on {{date}}.`);
+}
+
+/** The file of a template that is in the library, under another file name. */
+export function storedUpload(
+  name: string,
+  fileName: string,
+): {name: string; mimeType: string; buffer: Buffer} {
+  return {name: fileName, mimeType: '', buffer: templateFile(name)};
+}
+
 /** Adds templates through the API. The last one is shown first. */
 export async function addTemplates(
   request: APIRequestContext,
@@ -40,7 +55,8 @@ export async function addTemplates(
     const response = await request.post('/api/templates', {
       params: {filename: `${name}.docx`},
       headers: {'content-type': wordType},
-      data: wordDocument('For {{client}} on {{date}}.'),
+      // The name is in the file, because one file is stored once.
+      data: templateFile(name),
     });
     expect(response.status()).toBe(201);
   }

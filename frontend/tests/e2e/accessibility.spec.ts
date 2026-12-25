@@ -3,7 +3,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {chooseFile, wordUpload} from './files';
-import {addTemplates, test} from './library';
+import {addTemplates, storedUpload, test} from './library';
 import {causesErrors, errorStatus} from './page-errors';
 
 async function expectNoViolations(page: Page) {
@@ -57,6 +57,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('searchbox').fill('');
       await page.getByRole('button', {name: 'Delete Offer'}).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('has no violations for a stored file and its fingerprint', async ({
+      page,
+      request,
+    }) => {
+      await addTemplates(request, 'Invoice');
+      await page.goto('/');
+      await chooseFile(page, storedUpload('Invoice', 'Invoice copy.docx'));
+      await expect(
+        page.getByText('This template is already here.'),
+      ).toBeVisible();
+      await expectNoViolations(page);
+
+      await page.getByRole('button', {name: /^Fingerprint /u}).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
       await expectNoViolations(page);
     });
 

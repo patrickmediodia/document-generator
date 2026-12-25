@@ -90,6 +90,16 @@ _KNOWN: tuple[tuple[docs.Node, ...], ...] = (
             docs.Change("ins", (_FINISH,)),
         ),
     ),
+    # The same with an empty equation between, which shows nothing.
+    (
+        docs.Parted(
+            docs.Change(
+                "ins", (_BEGIN, _letters("PAGE"), docs.Mark("separate"))
+            ),
+            docs.Mark("equation"),
+            docs.Change("ins", (_FINISH,)),
+        ),
+    ),
 )
 
 

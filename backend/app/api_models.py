@@ -37,6 +37,10 @@ class DateField(BaseModel):
     date_format: str | None = Field(..., title="Date Format")
 
 
+class DocumentRequest(BaseModel):
+    answers: dict[str, str | bool] = Field(..., title="Answers")
+
+
 class ErrorCode(StrEnum):
     INVALID_REQUEST = "invalid_request"
     REQUEST_NOT_ALLOWED = "request_not_allowed"
@@ -53,6 +57,8 @@ class ErrorCode(StrEnum):
     STORAGE_UNAVAILABLE = "storage_unavailable"
     CHECK_FAILED = "check_failed"
     SERVER_BUSY = "server_busy"
+    ANSWERS_TOO_LARGE = "answers_too_large"
+    INVALID_ANSWERS = "invalid_answers"
 
 
 class NoticeCode(StrEnum):
@@ -65,6 +71,7 @@ class TemplateSummary(BaseModel):
     id: UUID = Field(..., title="Id")
     name: str = Field(..., title="Name")
     uploaded_at: AwareDatetime = Field(..., title="Uploaded At")
+    sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     field_count: int = Field(..., title="Field Count")
 
 
@@ -110,5 +117,6 @@ class Template(BaseModel):
     id: UUID = Field(..., title="Id")
     name: str = Field(..., title="Name")
     uploaded_at: AwareDatetime = Field(..., title="Uploaded At")
+    sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     fields: list[TemplateField] = Field(..., title="Fields")
     notices: list[Notice] = Field(..., title="Notices")

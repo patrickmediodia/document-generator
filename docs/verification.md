@@ -51,7 +51,7 @@ describes Word fairly:
 | --- | --- |
 | `test_field_model.py` | The app accepts no random document that the model refuses |
 | `test_field_properties.py` | The app's field rules on random structures, including that ordinary edited fields are accepted |
-| `test_queue_properties.py` | The upload queue keeps its limits and order, and gives everything back |
+| `test_queue_properties.py` | The work queue keeps its limits and order, and gives everything back |
 | `test_field_scan_properties.py` | Finding fields never crashes, repeats exactly and points at each marker |
 
 ## Assumed, and not modeled
@@ -66,10 +66,14 @@ describes Word fairly:
   quotes in a link's arguments, both refuse every space but an ordinary one, a
   tab or a line break, in instruction text or ordinary text.
 - **What parts two changes.** The model has no equations or content controls.
-  The comparison writes them as ordinary text between two changes, so it covers
-  only things that keep changes apart. An empty equation, or one holding only
-  empty inserted text, lets the changes around it join in the app. Which of
-  these Word shows as parting two changes is not known.
+  The comparison writes them between two changes as ordinary text, or leaves
+  out an equation that shows nothing, so it covers only things that keep changes
+  apart. In the app, an equation is part of one change with its neighbors only
+  if it shows a letter or an object. An equation of empty structures, such as
+  parentheses, parts them. Hidden text counts as a letter. Not every
+  other element that shows nothing parts changes: a run with nothing in it and
+  an empty hyperlink do not. Which of these Word shows as parting two changes is
+  not known.
 - **Each change is decided on its own.** The comparison test decides which
   elements are one change: neighbors of one kind, author and date.
 - **Turning XML into the model's form is not proved.** The test does it while it
