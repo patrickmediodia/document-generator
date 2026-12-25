@@ -1,8 +1,9 @@
 """Words what people are told about fields."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 
 from app import api_models
+from app.word import left_names
 from app.word import places
 from app.word import starts
 
@@ -11,6 +12,7 @@ _QUOTE_LENGTH = 60
 TO_CHECK = (
     api_models.NoticeCode.DIFFERING_CHECKBOXES,
     api_models.NoticeCode.STARTS_EMPTY,
+    api_models.NoticeCode.DIFFERING_TITLES,
 )
 _WHY_EMPTY = {
     starts.Problem.DIFFERS: (
@@ -105,6 +107,135 @@ def starts_empty(label: str, problem: starts.Problem) -> api_models.Notice:
     )
 
 
+def _listed(quoted: Sequence[str]) -> str:
+    before = ", ".join(quoted[:-1])
+    return f"{before} and {quoted[-1]}"
+
+
+def differing_titles(titles: Sequence[str]) -> api_models.Notice:
+    """Says that controls with different titles are one field.
+
+    Args:
+        titles: Two titles or more.
+
+    Returns:
+        The published notice.
+    """
+    return api_models.Notice(
+        code=api_models.NoticeCode.DIFFERING_TITLES,
+        message=(
+            f"{_listed([_quote(title) for title in titles])} have the same "
+            "tag, so they are one field with one answer. To keep them apart, "
+            "give each its own tag in Word (Developer, Properties), then "
+            "upload the document again."
+        ),
+    )
+
+
+_Where = left_names.Where
+
+
+def _name_left(subject: str, advice: str) -> tuple[api_models.NoticeCode, str]:
+    return (
+        api_models.NoticeCode.NAME_LEFT,
+        f"Names in {subject} were left as they are: {{0}}. {advice}",
+    )
+
+
+def _not_filled(
+    subject: str, instead: str
+) -> tuple[api_models.NoticeCode, str]:
+    return (
+        api_models.NoticeCode.UNSUPPORTED_CONTROL,
+        (
+            f"{subject} cannot be filled and were left as they are: {{0}}. In "
+            f"Word, type {{1}} in their place, or {instead}, then upload the "
+            "document again."
+        ),
+    )
+
+
+_CHANGE = "Change them in the finished document."
+# For each kind of place: its code, its words and what it is called.
+_LEFT_PLACES = {
+    _Where.LINK: (
+        *_name_left(
+            "link addresses",
+            (
+                "The link shows the answer but opens the old address. "
+                "Correct the link in the finished document."
+            ),
+        ),
+        "names in link addresses",
+    ),
+    _Where.KEPT_LINK: (
+        api_models.NoticeCode.NAME_LEFT,
+        (
+            "Links inside fields have names in their addresses: {0}. If you "
+            "leave a field's text unchanged, its link stays, name and all. If "
+            "you change the text, the link is removed. To correct a link, "
+            "change it in Word, then upload the document again."
+        ),
+        "names in link addresses",
+    ),
+    _Where.COMMENT: (
+        *_name_left("comments", f"Comments are not filled. {_CHANGE}"),
+        "names in comments",
+    ),
+    _Where.PICTURE: (
+        *_name_left(
+            "picture descriptions", f"Descriptions are not filled. {_CHANGE}"
+        ),
+        "names in picture descriptions",
+    ),
+    _Where.PROPERTY: (
+        *_name_left(
+            "document properties", f"Properties are not filled. {_CHANGE}"
+        ),
+        "names in document properties",
+    ),
+    _Where.INSTRUCTION: (
+        *_name_left(
+            "Word field instructions",
+            (
+                "Instructions are not filled. In Word, type the name as "
+                "ordinary text instead, then upload the document again."
+            ),
+        ),
+        "names in Word field instructions",
+    ),
+    _Where.FIELD: (
+        *_not_filled(
+            "Older form fields and mail merge fields", "use content controls"
+        ),
+        "older form fields and mail merge fields",
+    ),
+    _Where.CONTROL: (
+        *_not_filled(
+            "Controls without settings", "insert new content controls"
+        ),
+        "controls without settings",
+    ),
+}
+
+
+def left(group: left_names.Group) -> api_models.Notice:
+    """Says what stays as it is in one kind of place.
+
+    Returns:
+        The published notice.
+    """
+    code, message, _ = _LEFT_PLACES[group.where]
+    quoted = ", ".join(_quote(name) for name in group.names)
+    if group.more:
+        over = "over " if group.is_over else ""
+        quoted += f" and {over}{group.more} more"
+    # Only some messages show how to write a name.
+    return api_models.Notice(
+        code=code, message=message.format(quoted, "{{name}}")
+    )
+
+
 def conflict(label: str) -> str:
     """Says that places with one name cannot take the same value.
 
@@ -128,7 +259,10 @@ _LEFT_OUT = {
 }
 
 
-def no_fields(codes: Collection[api_models.NoticeCode]) -> str:
+def no_fields(
+    codes: Collection[api_models.NoticeCode],
+    wheres: Sequence[left_names.Where],
+) -> str:
     """Says that there is nothing to fill, and what was left out.
 
     Returns:
@@ -139,6 +273,7 @@ def no_fields(codes: Collection[api_models.NoticeCode]) -> str:
         "goes, or insert a content control, then upload the document again."
     )
     left_out = [text for code, text in _LEFT_OUT.items() if code in codes]
+    left_out += [_LEFT_PLACES[where][2] for where in wheres]
     if left_out:
         listed = ", ".join(left_out)
         message += f" These were left out: {listed}."
