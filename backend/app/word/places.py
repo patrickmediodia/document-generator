@@ -48,6 +48,17 @@ class Place:
     second_form: bool = False
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class BoxWithMarkers:
+    """A rich text box, which is a text field once nothing is left in it.
+
+    A filled copy has no markers, so there the box itself is the field.
+    """
+
+    # Empty if the box has nothing to match by.
+    key: str
+
+
 @dataclasses.dataclass(frozen=True)
 class Skipped:
     """Something that cannot be filled."""

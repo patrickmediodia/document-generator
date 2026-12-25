@@ -154,6 +154,21 @@ class Control:
         joined = "".join(text)
         return "{{" in joined or "}}" in joined
 
+    def box_with_markers(self) -> places.BoxWithMarkers | None:
+        """Describes the field it can become once its markers are gone.
+
+        Returns:
+            The box, or None if it stays no field: it has a kind of its own,
+            only wraps, holds other controls or more than a value can replace.
+        """
+        holds_controls = next(self.content.iter(f"{markup.WORD}sdt"), None)
+        if not self.is_rich or self.is_wrapper or holds_controls is not None:
+            return None
+        found = self.place()
+        if not isinstance(found, places.Place):
+            return None
+        return places.BoxWithMarkers(found.key)
+
     def place(self) -> places.Place | places.Skipped | None:
         """Describes what a value fills.
 

@@ -35,6 +35,8 @@ class _Field:
         self.first = place
         self.titled = place if place.titled else None
         self.count = 1
+        # Markers are written over, so only a control stays in a filled copy.
+        self.in_control = not place.slices
         self.allows_other = place.allows_other
 
     def add(self, place: places.Place) -> None:
@@ -51,6 +53,7 @@ class _Field:
                 notices.conflict(self.first.label),
             )
         self.count += 1
+        self.in_control = self.in_control or not place.slices
         # A value can be typed freely only where every place allows it.
         self.allows_other = self.allows_other and place.allows_other
         if place.titled and (
@@ -87,6 +90,38 @@ class _Field:
         return api_models.TemplateField.model_validate(common | extra)
 
 
+def _too_many_fields() -> errors.RefusedError:
+    return errors.RefusedError(
+        api_models.ErrorCode.CONTENTS_TOO_LARGE,
+        f"The document has more than {MAX_FIELDS} fields. Split it "
+        "into smaller documents, then upload them.",
+    )
+
+
+def _check_filled_copy(
+    found_fields: dict[str, _Field], boxes: set[str]
+) -> None:
+    """Checks the fields that a filled copy of the document would have.
+
+    Args:
+        found_fields: The fields of the document.
+        boxes: The key of each box with markers, which is a text field there.
+
+    Raises:
+        errors.RefusedError: The filled copy could not be uploaded.
+    """
+    for key in boxes & found_fields.keys():
+        first = found_fields[key].first
+        if first.kind is not places.Kind.TEXT:
+            raise errors.RefusedError(
+                api_models.ErrorCode.FIELD_CONFLICT,
+                notices.conflict(first.label),
+            )
+    kept = {key for key, field in found_fields.items() if field.in_control}
+    if len(kept | boxes) > MAX_FIELDS:
+        raise _too_many_fields()
+
+
 def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
     """Adds a place to the field of its key.
 
@@ -97,11 +132,7 @@ def _merge(found_fields: dict[str, _Field], place: places.Place) -> None:
     if place.key in found_fields:
         found_fields[place.key].add(place)
     elif len(found_fields) == MAX_FIELDS:
-        raise errors.RefusedError(
-            api_models.ErrorCode.CONTENTS_TOO_LARGE,
-            f"The document has more than {MAX_FIELDS} fields. Split it "
-            "into smaller documents, then upload them.",
-        )
+        raise _too_many_fields()
     else:
         found_fields[place.key] = _Field(place)
 
@@ -117,14 +148,20 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
         The fields, in the order they first appear, and the notices.
 
     Raises:
-        errors.RefusedError: The fields conflict, are too many or are missing.
+        errors.RefusedError: The fields conflict, are too many or are missing,
+            here or in a filled copy.
     """
     found_fields: dict[str, _Field] = {}
     left_out: dict[places.Skipped, None] = {}
     skipped_codes: set[api_models.NoticeCode] = set()
     copies: collections.Counter[str] = collections.Counter()
     dates = date_styles.Tally(language)
+    boxes: set[str] = set()
     for found in place_finder.find(parts):
+        if isinstance(found, places.BoxWithMarkers):
+            # A box with nothing to match by is a field of its own.
+            boxes.add(found.key or f"box:{len(boxes)}")
+            continue
         if isinstance(found, places.Place) and found.kind is places.Kind.DATE:
             dates.add(found)
         if isinstance(found, places.Place) and found.second_form:
@@ -140,6 +177,7 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             api_models.ErrorCode.NO_FIELDS,
             notices.no_fields(skipped_codes),
         )
+    _check_filled_copy(found_fields, boxes)
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
     return Scan(
         [field.build() for field in ordered],
