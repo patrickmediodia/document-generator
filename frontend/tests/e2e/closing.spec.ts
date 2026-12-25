@@ -95,6 +95,10 @@ const ways = [
     close: (page: Page) => page.mouse.dblclick(20, 300, {delay: 20}),
   },
   {
+    way: 'two clicks beside, the second on the question',
+    close: (page: Page) => page.mouse.dblclick(400, 360, {delay: 20}),
+  },
+  {
     way: 'Back',
     close: async (page: Page) => {
       await page.goBack();

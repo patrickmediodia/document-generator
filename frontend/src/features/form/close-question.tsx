@@ -37,7 +37,7 @@ export function CloseQuestion({
       onDismiss={onStay}
     >
       {`Your answers in "${templateName}" will be lost.`}
-      {canDownload && ' Download the Word file first to keep them.'}
+      {canDownload && ' Download the document first to keep them.'}
     </ConfirmDialog>
   );
 }

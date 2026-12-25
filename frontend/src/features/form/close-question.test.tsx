@@ -119,7 +119,7 @@ test('asks in the plan’s words, with Keep editing in focus', async () => {
   const dialog = await question();
   expect(
     within(dialog).getByText(
-      'Your answers in "Offer" will be lost. Download the Word file first to keep them.',
+      'Your answers in "Offer" will be lost. Download the document first to keep them.',
     ),
   ).toBeDefined();
   const buttons = await within(dialog).findAllByRole('button');

@@ -106,6 +106,13 @@ export function ConfirmDialog({
     >
       <DialogSurface
         className={layout.surface}
+        // Nor does such a second click, where it lands on the dialog, move
+        // focus off its button.
+        onMouseDown={(event) => {
+          if (event.detail > 1) {
+            event.preventDefault();
+          }
+        }}
         // Keeps focus in the dialog, where Escape is heard.
         backdrop={{onMouseDown: (event) => event.preventDefault()}}
       >
