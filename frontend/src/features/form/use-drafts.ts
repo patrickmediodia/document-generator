@@ -62,8 +62,15 @@ export function useDrafts(): Drafts {
     };
   }, []);
 
-  const unfinished = new Set(
-    [...drafts].filter(([, draft]) => isUnfinished(draft)).map(([id]) => id),
+  // The same set until its content changes, so that typing does not draw the
+  // gallery again.
+  const unfinishedIds = [...drafts]
+    .filter(([, draft]) => isUnfinished(draft))
+    .map(([id]) => id)
+    .join();
+  const unfinished = useMemo(
+    () => new Set(unfinishedIds.split(',').filter(Boolean)),
+    [unfinishedIds],
   );
 
   return {

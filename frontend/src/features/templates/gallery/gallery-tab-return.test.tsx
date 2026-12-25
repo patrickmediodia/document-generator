@@ -11,15 +11,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Lets an answer arrive, and the effects that follow it run. */
+async function settle() {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
 /** Hides or shows the tab, as the browser does. */
 async function turnTab(state: DocumentVisibilityState) {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
   await act(async () => {
     document.dispatchEvent(new Event('visibilitychange'));
-    // Lets the answer arrive and the cards be drawn.
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 0);
-    });
+    await settle();
   });
 }
 
@@ -34,6 +38,8 @@ async function openGallery() {
   }
   const {fetch} = renderGallery(() => answer());
   await screen.findByRole('link', {name: 'Invoice'});
+  // The effect that follows the first list must not run after a test's focus.
+  await act(settle);
   return {fetch, answerWith};
 }
 
