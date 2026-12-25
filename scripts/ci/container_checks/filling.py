@@ -40,7 +40,9 @@ def fills_a_template(app: stack.Stack) -> None:
         json.dumps(answers).encode(),
         "application/json",
     )
-    failures.require(status == 200, f"filling answered {status}: {body[:200]}")
+    failures.require(
+        status == 200, f"filling answered {status}: {body[:200]!r}"
+    )
     with zipfile.ZipFile(io.BytesIO(body)) as package:
         text = package.read("word/document.xml").decode()
     failures.require(answer in text, "the document lacks the answer")
