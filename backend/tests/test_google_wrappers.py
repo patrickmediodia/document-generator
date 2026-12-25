@@ -79,8 +79,9 @@ def test_keeps_the_words_of_a_wrapper(body: str) -> None:
     "lock", ["", "contentLocked", "sdtContentLocked"], ids=str
 )
 def test_fills_names_inside_a_wrapper(lock: str) -> None:
-    """Checks that Google's own lock does not keep a name from being filled."""
-    body = _wrapper(f"<w:tbl><w:tr><w:tc>{_NAMED}</w:tc></w:tr></w:tbl>", 0, lock)
+    """Checks that Google's lock does not stop a name from being filled."""
+    table = f"<w:tbl><w:tr><w:tc>{_NAMED}</w:tc></w:tr></w:tbl>"
+    body = _wrapper(table, lock=lock)
 
     content = filled.fill(documents.docx(body), {"name:tenant": "Ann"})
 
