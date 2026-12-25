@@ -3,7 +3,6 @@
 from collections.abc import Iterator
 import logging
 import pathlib
-import sqlite3
 import tracemalloc
 
 import asgi
@@ -11,19 +10,14 @@ import documents
 from fastapi import testclient
 import pytest
 from starlette import types
+import stores
 
 from app import uploads
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 HEADERS = {"host": "localhost", "content-type": DOCX}
 MEGABYTE = bytes(1024 * 1024)
-
-
-def _stored(directory: pathlib.Path) -> int:
-    with sqlite3.connect(directory / "templates.sqlite3") as connection:
-        row = connection.execute("SELECT count(*) FROM templates").fetchone()
-    connection.close()
-    return int(row[0])
+_EVERY_TEMPLATE = "SELECT id FROM templates"
 
 
 def _body(megabytes: int) -> Iterator[types.Message]:
@@ -46,7 +40,7 @@ def test_reads_an_oversized_body_to_its_end_before_refusing(
     assert (status, read) == (413, 31)
     assert isinstance(payload, dict)
     assert payload["code"] == "file_too_large"
-    assert not _stored(tmp_path)
+    assert not stores.query(tmp_path, _EVERY_TEMPLATE)
 
 
 def test_refuses_a_declared_size_beyond_reading_without_reading(
@@ -79,7 +73,7 @@ def test_stops_reading_an_endless_body(
     )
 
     assert (status, read) == (413, 21)
-    assert not _stored(tmp_path)
+    assert not stores.query(tmp_path, _EVERY_TEMPLATE)
 
 
 @pytest.mark.parametrize(
@@ -140,7 +134,7 @@ def test_an_interrupted_upload_stores_nothing_and_logs_no_error(
     status, _, read = asgi.upload(tmp_path, HEADERS, iter(messages))
 
     assert (status, read) == (400, 2)
-    assert not _stored(tmp_path)
+    assert not stores.query(tmp_path, _EVERY_TEMPLATE)
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
 
