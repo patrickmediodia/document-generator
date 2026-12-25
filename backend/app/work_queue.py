@@ -11,7 +11,7 @@ from app import api_models
 from app import errors
 from app import uploads
 
-# Uploads being received and, with fillings, those waiting or being worked on.
+# Uploads and fillings held at once: arriving, waiting or being worked on.
 PLACES = 16
 TURNS = 3
 WAIT_SECONDS = 10.0
