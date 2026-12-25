@@ -230,10 +230,13 @@ class _Copies:
         default_factory=collections.Counter
     )
     held: dict[str, starts.Start] = dataclasses.field(default_factory=dict)
+    kinds: dict[str, set[places.Kind]] = dataclasses.field(default_factory=dict)
 
-    def add(self, key: str, start: starts.Start | None) -> None:
+    def add(self, place: places.Place, start: starts.Start | None) -> None:
         """Counts a copy, and keeps what it holds."""
+        key = place.key
         self.counts[key] += 1
+        self.kinds.setdefault(key, set()).add(place.kind)
         if start is not None:
             held = self.held.get(key, start)
             self.held[key] = starts.merged(held, start)
@@ -255,9 +258,29 @@ def _take(
     if place.kind is places.Kind.DATE and start is not None:
         dates.add(place, start)
     if place.second_form:
-        copies.add(place.key, start)
+        copies.add(place, start)
     else:
         _merge(found_fields, place, start)
+
+
+def _compare_forms(
+    found_fields: dict[str, _Field], copies: _Copies, dates: date_styles.Tally
+) -> None:
+    """Empties the start of a field whose second form says something else.
+
+    That form must not keep its text beside a start that is sent back. A
+    checkbox has no start to empty.
+    """
+    for key, kinds in copies.kinds.items():
+        field = found_fields.get(key)
+        if field is None or field.first.kind is places.Kind.CHECKBOX:
+            continue
+        if kinds == {field.first.kind}:
+            field.add_start(copies.held[key])
+            continue
+        field.add_start(starts.Start(problem=starts.Problem.DIFFERS))
+        if field.first.kind is places.Kind.DATE:
+            dates.spoil(key)
 
 
 def _described(
@@ -315,10 +338,7 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             notices.no_fields(skipped_codes),
         )
     _check_filled_copy(found_fields, boxes)
-    # A form that says something else must not keep its text, so they differ.
-    for key, held in copies.held.items():
-        if key in found_fields:
-            found_fields[key].add_start(held)
+    _compare_forms(found_fields, copies, dates)
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
     described, to_check = _described(ordered)
     others = [notices.notice(skipped) for skipped in left_out]

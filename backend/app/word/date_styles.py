@@ -113,6 +113,14 @@ class Tally:
                 "date controls fewer formats, then upload it again.",
             )
 
+    def spoil(self, field: str) -> None:
+        """Records that the places of a field differ."""
+        for written in self._starts:
+            if written.field == field:
+                self._starts[written] = starts.Start(
+                    problem=starts.Problem.DIFFERS
+                )
+
     def uses(self) -> list[DateUse]:
         """Lists what was counted.
 

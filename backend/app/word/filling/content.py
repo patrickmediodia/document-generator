@@ -14,6 +14,24 @@ _RUN_PROPERTIES = f"{markup.WORD}rPr"
 _BINDINGS = (f"{markup.WORD}dataBinding", f"{markup.WORD_2012}dataBinding")
 _STYLE = f"{markup.WORD}rStyle"
 _PROMPT_STYLE = "PlaceholderText"
+# What keeps text from being seen. A style can hide it too, which stays.
+_HIDING = tuple(
+    f"{markup.WORD}{name}" for name in ("vanish", "webHidden", "specVanish")
+)
+_OFF = ("0", "false", "off")
+
+
+def reveal(properties: etree._Element) -> None:
+    """Takes hiding out of run properties, so that an answer is seen.
+
+    A mark that is switched off stays, as it shows what a style hides.
+
+    Args:
+        properties: The run properties.
+    """
+    for child in list(properties):
+        if child.tag in _HIDING and child.get(f"{markup.WORD}val") not in _OFF:
+            properties.remove(child)
 
 
 def _without(
@@ -39,14 +57,10 @@ def _without(
     return kept
 
 
-def formatting(
+def _look(
     properties: etree._Element, content: etree._Element
 ) -> etree._Element | None:
-    """Chooses how the new content of a control looks.
-
-    Args:
-        properties: The control's properties.
-        content: What the control holds.
+    """Chooses which run properties new content takes over.
 
     Returns:
         A copy of the run properties to use, or None for no formatting. A
@@ -62,6 +76,25 @@ def formatting(
     if own is not None:
         return _without(own, prompt_look=False)
     return None if replaced is None else _without(replaced, prompt_look=True)
+
+
+def formatting(
+    properties: etree._Element, content: etree._Element
+) -> etree._Element | None:
+    """Chooses how the new content of a control looks.
+
+    Args:
+        properties: The control's properties.
+        content: What the control holds.
+
+    Returns:
+        The run properties to use, which hide nothing, or None for no
+        formatting.
+    """
+    look = _look(properties, content)
+    if look is not None:
+        reveal(look)
+    return look
 
 
 def only_text(held: etree._Element) -> etree._Element | None:

@@ -81,6 +81,7 @@ def _retype(text: etree._Element, symbol: checkbox_symbols.Symbol) -> None:
     if properties is None:
         properties = etree.SubElement(run, f"{markup.WORD}rPr")
         run.insert(0, properties)
+    content.reveal(properties)
     _name_font(properties, symbol.font)
     run_text.retype(text, chr(symbol.code))
 

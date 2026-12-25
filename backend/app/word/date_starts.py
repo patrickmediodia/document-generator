@@ -96,7 +96,8 @@ def settle(scan: results.Accepted) -> results.Accepted:
     added: list[api_models.Notice] = []
     for field in scan.fields:
         start = decided.get(field.root.id)
-        if start is None:
+        # A date can also stand in the second form of another kind of field.
+        if start is None or not isinstance(field.root, api_models.DateField):
             described.append(field)
             continue
         if start.problem:

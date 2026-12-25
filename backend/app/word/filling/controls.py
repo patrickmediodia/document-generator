@@ -82,6 +82,8 @@ def write(place: places.Place, value: str, written: str) -> None:
         )
     else:
         run_text.retype(text, run_text.clean(written))
+        for look in markup.parent_of(text).findall(f"{markup.WORD}rPr"):
+            content.reveal(look)
     content.release(properties)
     if place.kind is places.Kind.DATE:
         _date(properties, value)

@@ -158,7 +158,7 @@ control that shows its prompt or only spaces, and for a `{{name}}`.
 
 | Control | `start` | Empty, with a `starts_empty` notice |
 | --- | --- | --- |
-| Text | Its text, with line breaks and tabs, without deleted tracked text | It holds something that is not known to be text, such as a table, symbol, footnote, equation, field, comment inside a word of the XML, or `{{name}}` |
+| Text | Its text, with line breaks and tabs, without deleted tracked text or table rows | It holds something that is not known to be text, such as a table, symbol, footnote, equation, field, comment inside a word of the XML, or `{{name}}` |
 | Dropdown | The label that it shows | It shows no label of its options |
 | Combo box | The text that it shows | As for text, or the text has a line break |
 | Date | The stored date, as `YYYY-MM-DD` | The control stores no date, or shows something else |
@@ -261,6 +261,13 @@ Filling does the following.
   is: text, formatting, chosen list item and stored date. Only its data binding
   is removed, so that stored data cannot replace the text. It does not count
   towards the limit on added text.
+- A changed answer replaces everything that the control holds. Bookmarks and
+  the marks of comments stay, and so does a table row that a tracked change
+  removed.
+- A text, date, list or checkbox answer in a control is not hidden, even where
+  the text that it replaces was. A style that hides its text still hides the
+  answer, as the answer keeps the style. A `{{name}}` marker that is hidden
+  stays hidden.
 - A `{{name}}` marker takes the formatting of its first character.
 - A filled control stays a control. It loses its prompt and its data binding.
   Text or a tick that the author left in it is replaced, even by a blank answer.
@@ -331,6 +338,9 @@ more uploads and need more memory. Allow about 2.5 GB of free memory, which the
 container's limit of 2,560 MB gives. Three such processes can use about 1.6 GB
 together, the app with 400 connections sending answers about 600 MB, and waiting
 uploads up to 320 MB for a moment.
+The app's process also keeps the date data of each language that it has written,
+about 278 MB in all after templates with many date formats. The 2.5 GB covers
+this.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call

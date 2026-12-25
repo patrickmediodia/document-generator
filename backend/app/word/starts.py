@@ -16,6 +16,7 @@ from app.word import markup
 from app.word import places
 from app.word import prompts
 from app.word import run_text
+from app.word.rules import tracked_changes
 
 MAX_SHOWN_DATE_LENGTH = 200
 _STORED_DATE = re.compile("([0-9]{4}-[0-9]{2}-[0-9]{2})(T[0-9:.+Z-]{0,30})?")
@@ -44,9 +45,9 @@ _CONTAINERS = frozenset(
 _SILENT = frozenset(controls.REMOVED) | frozenset(
     f"{markup.WORD}{name}"
     for name in (
-        *("pPr", "rPr", "sdtPr", "sdtEndPr", "trPr", "tcPr", "smartTagPr"),
-        *("customXmlPr", "proofErr", "lastRenderedPageBreak", "softHyphen"),
-        *("bookmarkStart", "bookmarkEnd", "permStart", "permEnd"),
+        *("pPr", "rPr", "sdtPr", "sdtEndPr", "tblPrEx", "trPr", "tcPr"),
+        *("smartTagPr", "customXmlPr", "proofErr", "lastRenderedPageBreak"),
+        *("softHyphen", "bookmarkStart", "bookmarkEnd", "permStart", "permEnd"),
         *("commentRangeStart", "commentRangeEnd", "commentReference"),
         *("moveFromRangeStart", "moveFromRangeEnd"),
         *("moveToRangeStart", "moveToRangeEnd"),
@@ -155,6 +156,8 @@ def _add_paragraphs(node: etree._Element, lines: list[str]) -> None:
         tag = str(child.tag)
         if tag == _PARAGRAPH:
             lines.append(_line(child))
+        elif tracked_changes.is_deleted_row(child):
+            continue
         elif tag in _AROUND_PARAGRAPHS:
             _add_paragraphs(child, lines)
         elif tag not in _SILENT:
