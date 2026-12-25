@@ -115,6 +115,38 @@ def test_choices_leave_out_empty_items_and_the_prompt() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("prompt", "items", "offered"),
+    [
+        ("Choose an item.", (("One", "1"),), ["One"]),
+        ("W\u00e4hlen Sie ein Element aus.", (("One", "1"),), ["One"]),
+        # No other item shows its value, so the first is like the rest.
+        ("Small", (("", "Large"),), ["Small", "Large"]),
+        ("Small", (("One", "1"), ("", "Large")), ["Small", "One", "Large"]),
+    ],
+)
+def test_choices_leave_out_the_entry_that_word_adds(
+    prompt: str, items: tuple[tuple[str, str], ...], offered: list[str]
+) -> None:
+    """Checks a first item without display text, in a list filled before."""
+    listed = "".join(
+        f'<w:listItem w:value="{value}"/>'
+        if not label
+        else f'<w:listItem w:displayText="{label}" w:value="{value}"/>'
+        for label, value in (("", prompt), *items)
+    )
+    body = documents.control(
+        f"<w:comboBox>{listed}</w:comboBox>",
+        documents.paragraph_run("Large"),
+        tag="size",
+    )
+
+    [field] = _fields(body)
+
+    assert isinstance(field["options"], list)
+    assert [option["label"] for option in field["options"]] == offered
+
+
 def test_finds_markers_split_across_runs() -> None:
     """Checks {{name}} text, including text Word has split."""
     body = documents.paragraph("Dear {{Client Name}},") + (
@@ -483,6 +515,10 @@ def test_refuses_one_name_used_two_ways(body: str) -> None:
 
     assert refusal.code == Code.FIELD_CONFLICT
     assert "ick one\u201d" in refusal.message
+    assert "In Word" in refusal.message
+    assert "Developer, then Properties" in refusal.message
+    assert "change both its Title and Tag" in refusal.message
+    assert "tick it under Customize Ribbon" in refusal.message
 
 
 def test_merges_places_that_only_differ_in_detail() -> None:

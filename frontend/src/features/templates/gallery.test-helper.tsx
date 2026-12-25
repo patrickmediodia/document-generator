@@ -32,6 +32,8 @@ interface Gallery {
   announce: Mock<(message: string) => void>;
   fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   unmount: () => void;
+  /** Shows the gallery once more, as on the way back from a form. */
+  comeBack: () => void;
 }
 
 export function renderGallery(api: Api): Gallery {
@@ -46,21 +48,30 @@ export function renderGallery(api: Api): Gallery {
     async (url, init) => api(`${init.method ?? 'GET'} ${url}`, init),
   );
   vi.stubGlobal('fetch', fetch);
+  const onRemoved = vi.fn<(templateId: string) => void>();
 
-  const view = render(
-    <FluentProvider theme={webLightTheme}>
-      <AriaLiveAnnouncer>
-        <GalleryPage
-          unfinished={new Set()}
-          returnedFrom={undefined}
-          isShown
-          visit={1}
-          onRemoved={vi.fn<(templateId: string) => void>()}
-        />
-      </AriaLiveAnnouncer>
-    </FluentProvider>,
-  );
-  return {announce, fetch, unmount: view.unmount};
+  function page(visit: number) {
+    return (
+      <FluentProvider theme={webLightTheme}>
+        <AriaLiveAnnouncer>
+          <GalleryPage
+            unfinished={new Set()}
+            returnedFrom={undefined}
+            isShown
+            visit={visit}
+            onRemoved={onRemoved}
+          />
+        </AriaLiveAnnouncer>
+      </FluentProvider>
+    );
+  }
+  const view = render(page(1));
+  return {
+    announce,
+    fetch,
+    unmount: view.unmount,
+    comeBack: () => view.rerender(page(2)),
+  };
 }
 
 export function resetPage(): void {

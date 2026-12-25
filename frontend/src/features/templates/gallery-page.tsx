@@ -16,6 +16,7 @@ import {TemplateSearch} from './gallery/template-search';
 import {UploadButton} from './upload/upload-button';
 import {focusReturnedCard} from './focus-returned-card';
 import {useGalleryRefs} from './use-gallery-refs';
+import {useRefreshOnReturn} from './gallery/use-refresh-on-return';
 import {useFileDrop} from './upload/use-file-drop';
 import {useResult} from './results/use-result';
 import {useTemplateDialogs} from './use-template-dialogs';
@@ -67,11 +68,12 @@ export function GalleryPage({
   const styles = useStyles();
   const refs = useGalleryRefs();
   const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
-  const {list, templates, reload, add, remove} = useTemplateList({
+  const templateList = useTemplateList({
     visit,
     onLoaded: () => focusReturnedCard(returnedFrom, headingRef),
     onRemoved,
   });
+  const {list, templates, reload, add, remove} = templateList;
   const {result, show, replace, clear} = useResult();
   const [search, setSearch] = useState('');
   const dialogs = useTemplateDialogs((template) => {
@@ -80,6 +82,7 @@ export function GalleryPage({
     // After the dialog has let go of focus.
     requestAnimationFrame(() => headingRef.current?.focus());
   });
+  useRefreshOnReturn(templateList, !isShown || dialogs.isOpen, headingRef);
   const upload = useUpload({
     refs,
     onStart: clear,
@@ -106,10 +109,6 @@ export function GalleryPage({
   const invitesDrop = useFileDrop(takesDrops, upload.start);
   const matches = searchTemplates(templates, search);
 
-  function chooseFile() {
-    fileInputRef.current?.click();
-  }
-
   return (
     <main className={styles.page}>
       <GalleryToolbar headingRef={headingRef}>
@@ -118,7 +117,7 @@ export function GalleryPage({
           inputRef={fileInputRef}
           disabled={list.status !== 'ready'}
           busy={upload.fileName !== undefined}
-          onOpen={chooseFile}
+          onOpen={refs.chooseFile}
           onChoose={upload.start}
         />
         {templates.length > 0 && (
@@ -130,7 +129,7 @@ export function GalleryPage({
         refs={refs}
         result={result}
         onClear={clear}
-        onChooseFile={chooseFile}
+        onChooseFile={refs.chooseFile}
         onUpload={upload.retry}
         onShowTemplate={showStored}
       />

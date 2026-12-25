@@ -207,7 +207,8 @@ class TemplateStore:
             The file, or None if there is no template with this ID.
 
         Raises:
-            StorageError: The file is missing or damaged.
+            DamagedFileError: The file is missing or damaged.
+            StorageError: The database cannot be read.
         """
         file = self._database.file_of(identifier)
         if file is None:
@@ -218,15 +219,15 @@ class TemplateStore:
         # It may have been deleted while it was read.
         if self._database.file_of(identifier) is None:
             return None
-        raise errors.StorageError(
+        raise errors.DamagedFileError(
             f"the file {file.sha256} is missing or damaged"
         )
 
     def summaries(self) -> list[api_models.TemplateSummary]:
-        """Lists the templates. No file is read.
+        """Lists the templates that can be read. No file is read.
 
         Returns:
-            Every template's summary, newest first.
+            Every readable template's summary, newest first.
         """
         return self._database.summaries()
 

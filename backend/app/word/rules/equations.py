@@ -11,24 +11,21 @@ from app.word import markup
 from app.word.rules import elements
 from app.word.rules import tracked_changes
 
-_PARAGRAPH = f"{elements.MATH}oMathPara"
-_EQUATION = f"{elements.MATH}oMath"
-_RUN = f"{elements.MATH}r"
-
-
-def _words(namespace: str, names: str) -> frozenset[str]:
-    return frozenset(namespace + name for name in names.split())
+_PARAGRAPH = f"{markup.MATH}oMathPara"
+_EQUATION = f"{markup.MATH}oMath"
+_RUN = f"{markup.MATH}r"
+_SYMBOL = f"{markup.WORD}sym"
 
 
 # Drawn in a run without a letter.
-_OBJECTS = _words(
-    markup.WORD, "sym noBreakHyphen footnoteReference endnoteReference"
+_OBJECTS = elements.tags(
+    markup.WORD, "noBreakHyphen footnoteReference endnoteReference"
 )
 # Drawn only if they hold something.
-_DRAWINGS = _words(markup.WORD, "drawing pict object")
+_DRAWINGS = elements.tags(markup.WORD, "drawing pict object")
 # What, besides math, a reader sees the content of. Alternative content and
 # unknown elements are left out, because a reader can see nothing of them.
-_HOLDERS = tracked_changes.CHANGES | _words(
+_HOLDERS = tracked_changes.CHANGES | elements.tags(
     markup.WORD,
     "r sdt sdtContent hyperlink smartTag customXml dir bdo fldSimple",
 )
@@ -38,7 +35,7 @@ def _is_holder(tag: str) -> bool:
     if tag in _HOLDERS:
         return True
     # A phantom hides what it holds.
-    return tag.startswith(elements.MATH) and not tag.endswith(("Pr", "}phant"))
+    return tag.startswith(markup.MATH) and not tag.endswith(("Pr", "}phant"))
 
 
 def _is_drawn(node: etree._Element) -> bool:
@@ -47,10 +44,12 @@ def _is_drawn(node: etree._Element) -> bool:
     Returns:
         True if a run that holds it shows something.
     """
+    if node.tag == _SYMBOL:
+        return bool(node.get(f"{markup.WORD}char"))
     if node.tag in _OBJECTS:
         return True
     if node.tag in _DRAWINGS:
-        return len(node) > 0
+        return next(node.iterchildren(etree.Element), None) is not None
     if node.tag not in elements.TEXT:
         return False
     # Comments are no letters, and blanks and format characters show nothing.

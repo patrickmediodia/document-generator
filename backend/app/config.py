@@ -13,9 +13,11 @@ class Settings:
 
     Attributes:
         data_directory: Where templates are kept.
+        converter_folders: The folders that converters connect in, one each.
     """
 
     data_directory: pathlib.Path
+    converter_folders: tuple[pathlib.Path, ...] = ()
 
 
 def read_settings() -> Settings:
@@ -23,10 +25,15 @@ def read_settings() -> Settings:
 
     Returns:
         DOCGEN_DATA_DIR as the data directory, or backend/data when it is unset
-        or empty.
+        or empty. The converter folders are those that
+        DOCGEN_CONVERTER_FOLDERS lists, parted as in PATH.
     """
     directory = os.environ.get("DOCGEN_DATA_DIR") or _DEFAULT_DATA_DIRECTORY
-    return Settings(data_directory=pathlib.Path(directory))
+    folders = os.environ.get("DOCGEN_CONVERTER_FOLDERS", "").split(os.pathsep)
+    return Settings(
+        data_directory=pathlib.Path(directory),
+        converter_folders=tuple(map(pathlib.Path, filter(None, folders))),
+    )
 
 
 def read_frontend_directory() -> pathlib.Path | None:

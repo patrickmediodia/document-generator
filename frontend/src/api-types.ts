@@ -33,7 +33,7 @@ export interface paths {
     };
     /**
      * List Templates
-     * @description Returns every template, newest first.
+     * @description Returns every template that can be read, newest first.
      */
     get: operations['list_templates_api_templates_get'];
     put?: never;
@@ -86,6 +86,26 @@ export interface paths {
      * @description Fills a template and returns the Word document. Stores nothing.
      */
     post: operations['create_document_api_templates__template_id__documents_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/templates/{template_id}/pdfs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Pdf
+     * @description Fills a template and returns it as a PDF. Stores nothing.
+     */
+    post: operations['create_pdf_api_templates__template_id__pdfs_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -195,10 +215,13 @@ export interface components {
       | 'no_fields'
       | 'field_conflict'
       | 'storage_unavailable'
+      | 'template_file_damaged'
       | 'check_failed'
       | 'server_busy'
       | 'answers_too_large'
-      | 'invalid_answers';
+      | 'invalid_answers'
+      | 'conversion_failed'
+      | 'converter_unavailable';
     /** Notice */
     Notice: {
       code: components['schemas']['NoticeCode'];
@@ -213,7 +236,8 @@ export interface components {
       | 'malformed_marker'
       | 'unsupported_control'
       | 'locked_content'
-      | 'differing_checkboxes';
+      | 'differing_checkboxes'
+      | 'marker_in_equation';
     /** Template */
     Template: {
       /**
@@ -601,7 +625,96 @@ export interface operations {
           'application/json': components['schemas']['ErrorResponse'];
         };
       };
+      /** @description The file of the template is missing or damaged. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
       /** @description The template store is unavailable, too many documents are being made, or documents cannot be filled just now. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_pdf_api_templates__template_id__pdfs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentRequest'];
+      };
+    };
+    responses: {
+      /** @description The finished document as a PDF. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': string;
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The answers are too large. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request or an answer was rejected, or the document cannot be made into a PDF. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The file of the template is missing or damaged. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. */
       503: {
         headers: {
           [name: string]: unknown;

@@ -15,6 +15,11 @@ _NOTICES = {
         "A control that cannot be filled was left out: {0}. Use a text, date, "
         "dropdown, combo box or checkbox control instead."
     ),
+    api_models.NoticeCode.MARKER_IN_EQUATION: (
+        "A name inside an equation was left as it is: {0}. Equations can't "
+        "be filled. In Word, type it outside the equation, then upload the "
+        "document again."
+    ),
     api_models.NoticeCode.LOCKED_CONTENT: (
         "Locked content was left as it is: {0}. To fill it, unlock it in Word "
         "and upload the document again."
@@ -67,8 +72,10 @@ def conflict(label: str) -> str:
     """
     return (
         f"The name {_quote(label)} is used for different kinds of field or "
-        "different lists. Give each its own name, then upload the document "
-        "again."
+        "different lists. In Word, select one field, choose Developer, then "
+        "Properties, and change both its Title and Tag. (No Developer tab? In "
+        "Word's options, tick it under Customize Ribbon.) Then upload the "
+        "document again."
     )
 
 
@@ -76,6 +83,7 @@ _LEFT_OUT = {
     api_models.NoticeCode.LOCKED_CONTENT: "locked content",
     api_models.NoticeCode.UNSUPPORTED_CONTROL: "controls that cannot be filled",
     api_models.NoticeCode.MALFORMED_MARKER: "badly formed {{name}} text",
+    api_models.NoticeCode.MARKER_IN_EQUATION: "names inside equations",
 }
 
 

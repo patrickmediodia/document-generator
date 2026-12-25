@@ -1,4 +1,7 @@
-/* A combo box never replaces typed text unless an option is chosen. */
+/*
+ * A combo box keeps typed text unless an option is chosen. A text that differs
+ * from an option only in capitals takes the option's spelling on leaving.
+ */
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 

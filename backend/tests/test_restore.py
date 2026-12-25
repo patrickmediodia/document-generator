@@ -210,3 +210,65 @@ def test_says_that_there_is_no_copy_yet(folders: backups.Folders) -> None:
 
     assert ran.code == 1
     assert "no copy yet" in ran.output
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        "UPDATE templates SET fields = 'private words' WHERE rowid = 1",
+        "UPDATE templates SET name = CAST(x'ff' AS TEXT) WHERE rowid = 1",
+        "UPDATE templates SET uploaded_at = 'private words' WHERE rowid = 1",
+    ],
+)
+def test_a_row_that_cannot_be_read_is_named(
+    folders: backups.Folders, spoil: str
+) -> None:
+    """Checks the library and a copy of it, and that no copy is made."""
+    name = _saved(folders)
+    stores.query(folders.data, spoil)
+    stores.query(_copy_path(folders, name).parent, spoil, f"{name}.sqlite3")
+    identifier = stores.query(
+        folders.data, "SELECT id FROM templates WHERE rowid = 1"
+    )[0][0]
+
+    checked = [folders.run("check", "library"), folders.run("check", name)]
+    saved = folders.run("save")
+
+    for ran in (*checked, saved):
+        assert ran.code == 1
+        assert f"row 1 (id '{identifier}')" in ran.output
+        assert "private words" not in ran.output
+    assert folders.copies() == [name]
+    assert folders.run("restore", name).code == 1
+
+
+def test_saves_again_once_the_unreadable_template_is_deleted(
+    folders: backups.Folders,
+) -> None:
+    """Checks the way out that the message gives."""
+    _saved(folders)
+    stores.query(
+        folders.data, "UPDATE templates SET fields = '?' WHERE rowid = 1"
+    )
+    identifier = stores.query(
+        folders.data, "SELECT id FROM templates WHERE rowid = 1"
+    )[0][0]
+
+    with stores.client(folders.data) as client:
+        assert client.delete(f"/api/templates/{identifier}").status_code == 204
+
+    assert folders.run("save").code == 0
+
+
+def test_says_how_many_templates_were_replaced(
+    folders: backups.Folders,
+) -> None:
+    """Checks a library that is larger than the copy, and a new computer."""
+    name = _saved(folders)
+    backups.add(folders.data, _LATER)
+
+    assert "It replaced 3 templates." in folders.run("restore", name).output
+    shutil.rmtree(folders.data)
+    assert "It replaced 0 templates." in folders.run("restore", name).output
+    (folders.data / "templates.sqlite3").write_bytes(b"garbage" * 1000)
+    assert "could not be read" in folders.run("restore", name).output

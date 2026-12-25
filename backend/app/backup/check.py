@@ -87,7 +87,10 @@ def library(data_directory: pathlib.Path) -> Checked:
     with library_use.shared(data_directory):
         if not database.exists():
             raise errors.BackupError("There is no library yet.")
-        listing = sqlite_copy.read(database, writable=True)
+        try:
+            listing = sqlite_copy.read(database, writable=True)
+        except errors.BackupError as error:
+            raise errors.BackupError(f"The library: {error}") from error
         stored = file_folder.FileFolder(data_directory)
         damaged = _damaged(listing.files, stored)
         if damaged:

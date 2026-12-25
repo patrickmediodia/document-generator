@@ -122,6 +122,10 @@ class Stack:
             override=override,
         )
 
+    def start_app_alone(self) -> None:
+        """Starts the app as people do whose converters cannot be built."""
+        self.compose("up", "--detach", "--wait", "app")
+
     def python(self, program: str, *arguments: str) -> str:
         """Runs a program from `inside/` in the running container.
 
@@ -226,8 +230,8 @@ class Stack:
             stdin=(_INSIDE / program).read_text(),
         ).stdout.strip()
 
-    def inspect(self) -> dict[str, object]:
-        """Reads how the runtime set up the app's container.
+    def inspect(self, service: str = "app") -> dict[str, object]:
+        """Reads how the runtime set up a service's container.
 
         Returns:
             What `docker inspect` says about it.
@@ -235,8 +239,8 @@ class Stack:
         Raises:
             failures.CheckError: It has no container, or another shape came.
         """
-        identifier = self.compose("ps", "--all", "--quiet", "app").stdout
-        failures.require(identifier.strip(), "the app has no container")
+        identifier = self.compose("ps", "--all", "--quiet", service).stdout
+        failures.require(identifier.strip(), f"{service} has no container")
         answer: object = json.loads(
             self.docker("inspect", identifier.strip()).stdout
         )

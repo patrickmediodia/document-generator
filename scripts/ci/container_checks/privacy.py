@@ -44,6 +44,13 @@ def image_has_no_local_files(app: stack.Stack, marker: str) -> None:
     failures.report("INV-004", "no marked local file is in the image")
 
 
+def image_names_no_sources(app: stack.Stack) -> None:
+    """Looks in the served folder for the build's list of source files."""
+    found = app.python_beside("find_manifest.py")
+    failures.require(found == "0", "the image holds the build's manifest")
+    failures.report("INV-004", "the served folder names no source file")
+
+
 def logs_name_nothing(app: stack.Stack) -> None:
     """Uploads, refuses and deletes a marked file, then searches the log."""
     marker = f"Secret-{uuid.uuid4().hex}"

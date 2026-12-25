@@ -109,6 +109,8 @@ and starts the app. Then open <http://127.0.0.1:8000>.
 docker compose up --build --detach --wait
 ```
 
+The same command starts the converters that make [PDFs](docs/pdf.md).
+
 Templates stay when you update. [Running in a container](docs/containers.md)
 covers updating, going back, saving and restoring your templates, a full disk and
 where the log is. It is tested with Docker on Linux and, by hand, with Podman on
@@ -124,7 +126,7 @@ in one terminal.
 cd backend
 uv python install 3.14
 uv sync --locked
-uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --limit-concurrency 400
 ```
 
 Start the app in a second terminal, then open <http://localhost:5173>.
@@ -144,9 +146,9 @@ Python API built with [FastAPI](https://fastapi.tiangolo.com/). Start with
 
 ### Check the code
 
-Run `./scripts/check-static.sh`, `./scripts/test-unit.sh` and
-`./scripts/test-browser.sh`. See
-[what they cover and where tests belong](docs/development.md#check-the-code).
+Run `./scripts/check-static.sh` and the tests of what you changed. CI runs every
+suite on each pull request. See
+[what to run and where tests belong](docs/development.md#check-the-code).
 
 ### Browser tests
 

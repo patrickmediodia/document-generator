@@ -42,6 +42,18 @@ def require_folder_flushing() -> None:
         )
 
 
+def _describe(error: Exception) -> str:
+    """Says what went wrong, without anything that a row holds.
+
+    Returns:
+        SQLite's own text, which names no stored value, or else only the kind of
+        error, as any other text may quote one.
+    """
+    if getattr(error, "sqlite_errorcode", None) is None:
+        return type(error).__name__
+    return str(error).partition("\n")[0]
+
+
 @contextlib.contextmanager
 def transaction(
     path: pathlib.Path, lock: str = "DEFERRED", *, writable: bool = True
@@ -84,7 +96,7 @@ def transaction(
             if code == sqlite3.SQLITE_FULL
             else errors.StorageError
         )
-        raise kind(str(error).partition("\n")[0]) from error
+        raise kind(_describe(error)) from error
 
 
 def copy_database(source: pathlib.Path, target: pathlib.Path) -> None:
@@ -105,4 +117,4 @@ def copy_database(source: pathlib.Path, target: pathlib.Path) -> None:
         ):
             original.backup(copy)
     except sqlite3.Error as error:
-        raise errors.StorageError(str(error)) from error
+        raise errors.StorageError(_describe(error)) from error

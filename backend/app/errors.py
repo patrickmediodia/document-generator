@@ -13,6 +13,10 @@ class DiskFullError(StorageError):
     """Nothing can be saved, because there is no room left."""
 
 
+class DamagedFileError(StorageError):
+    """The file of a template is missing or damaged."""
+
+
 class StartError(StorageError):
     """The library cannot be opened. The message says why and what to do."""
 

@@ -6,11 +6,15 @@ the computer it runs on. Run the commands below in the app's folder.
 ## Install
 
 With Docker 28 or later, or Podman 5 with `docker-compose`, one command builds
-and starts the app. Then open <http://127.0.0.1:8000>.
+and starts the app and the four converters that make [PDFs](pdf.md). Then open
+<http://127.0.0.1:8000>.
 
 ```sh
 docker compose up --build --detach --wait
 ```
+
+The first build downloads LibreOffice and fonts. On a smaller computer,
+[start fewer converters](pdf.md#on-a-smaller-computer).
 
 To use another port, set `DOCGEN_PORT`.
 
@@ -37,6 +41,7 @@ with `podman compose start`.
   newer version changed the format of the library, the older app does not start
   and changes nothing. Then [restore](#restore) the copy that you saved before
   the update.
+  To go back to a version without converters, add `--remove-orphans`.
 - **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
   every template.
 
@@ -65,7 +70,14 @@ such as `20261225-090000`, and never changes an earlier one. A file that the
 folder already has is not copied again, so later saves are quick.
 
 `backup` uses the image that the app's start built. On a new computer, start the
-app once before the first command.
+app once before the first command. It starts nothing else: not the app, and no
+converter, which may all keep running. It can use up to 256 MB of memory beside
+them.
+
+```text
+$ docker compose run --rm backup save
+Saved copy 20261225-090000: 12 templates, 12 new files.
+```
 
 **A copy is not encrypted** and holds every template, also those deleted since.
 To drop deleted templates for good, save into a new folder and delete the old
@@ -81,26 +93,64 @@ docker compose run --rm backup check library          # the library itself
 
 `check` compares every file with its fingerprint and names the damaged ones.
 
-- **A damaged file in the library:** upload the same file again, or delete its
-  template. `save` makes no copy while a file that it needs is damaged.
+- **A damaged file or an unreadable template in the library:** see
+  [when save makes no copy](#when-save-makes-no-copy).
 - **A damaged file in the backup folder:** delete the named file from `files/`
   there, and save again while the library still has it. `save` does not read the
   files that are already there.
 
 ## Restore
 
+**A restore deletes every template that was added since the copy was saved.**
+Save the present library first, so that the restore can be undone:
+
 ```sh
 docker compose stop app
+docker compose run --rm backup save
 docker compose run --rm backup restore 20261225-090000
 docker compose start app
 ```
 
-The library becomes what it was when the copy was saved. Templates added since
-are deleted. A damaged copy, or one of a newer version, is refused and the
-library stays as it was. It works also over a damaged library or one of a newer
-version, and on a new computer. If it is interrupted, run it again.
+`restore` says how many templates it replaced. To undo it, restore the copy that
+`save` just made. The converters can keep running throughout.
 
-Restoring a different library needs room for both until it ends.
+```text
+$ docker compose run --rm backup restore 20261225-090000
+Restored copy 20261225-090000: 12 templates. It replaced 14 templates. Start the app again.
+```
+
+**If `save` makes no copy,** because the present library is damaged, keep the
+library as it is before you restore. With the app stopped, this copies the
+database and every file into a new folder:
+
+```sh
+docker compose stop app
+docker compose cp app:/data ./library-before-restore
+```
+
+`backup` cannot restore that folder, but each uploaded file is in it, under
+`files/`, to upload again. It holds private documents, so delete it when you no
+longer need it.
+
+A damaged copy, or one of a newer version, is refused and the library stays as it
+was. A restore works also over a damaged library or one of a newer version, and
+on a new computer. If it is interrupted, run it again. Restoring a different
+library needs room for both until it ends.
+
+## When save makes no copy
+
+`save` makes only copies that can be restored. It says what stands in the way.
+
+- **A damaged file:** upload the same file again, or delete its template.
+- **A template that cannot be read:** the list leaves it out. `save` and
+  `check library` name its row and ID. Delete it with its ID, then save again,
+  or [restore](#restore) an earlier copy, which may still have it.
+
+  ```sh
+  curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
+  ```
+
+- **A full disk:** make room on the disk that it names.
 
 ## A full disk
 

@@ -41,23 +41,28 @@ ESLint enforces the import rules.
 
 ## Check the code
 
-Run these scripts from the repository root. Repeat `npm ci` in `frontend/`
+CI runs every script below for each pull request, so don't repeat a full suite on
+your own computer. Before handoff, run the static checks and the tests of what
+you changed, as the [project instructions](../AGENTS.md#project-implementation-and-checks)
+say. The scripts are there for reproducing a failure from CI.
+
+Run them from the repository root. Repeat `npm ci` in `frontend/`
 or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 
-| Command | Coverage | When to run |
+| Command | Coverage | On your own computer |
 | --- | --- | --- |
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
-| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
-| `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | For browser, API integration or browser test changes |
-| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | For changes to `Dockerfile`, `compose.yaml`, the checks themselves or how the app starts and stops |
-| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | For changes to `converter/`. Needs Docker or Podman |
-| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules |
+| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
+| `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
+| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `Dockerfile`, `compose.yaml` or how the app starts and stops |
+| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `converter/` |
+| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules, if Lean is installed |
 
 In CI, [`download.sh`](../scripts/ci/download.sh) stops a Playwright download
 that takes over 3 minutes and tries it again. After three attempts the job fails
 and names the download.
 
-The CI workflow runs the same six scripts with locked dependencies. Stage
+CI runs these scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 
@@ -184,8 +189,9 @@ from `frontend/` with the reported path.
 
 The script needs Docker with Compose, or Podman with `docker-compose`, and the
 dependencies of the browser tests. It works on a Compose project of its own,
-`documents-generator-test` on port 18080, and removes its container, image and
-data when it ends. It does not start if that project already has data. Set
+`documents-generator-test` on port 18080, and removes its containers, images and
+data when it ends. It makes a PDF through the app and its converters, so the
+first run also downloads LibreOffice. It does not start if that project already has data. Set
 `DOCGEN_TEST_PROJECT` or `DOCGEN_TEST_PORT` to use others.
 
 For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
@@ -208,6 +214,14 @@ DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock" DOCKER_BUILDKIT=0 \
 
 In `frontend/`, run `npm run check` and `npm test`. Use `npm run build` for
 the production build.
+
+Run only some tests by naming their files:
+
+```sh
+(cd frontend && npm test -- src/app)
+(cd backend && uv run --locked python -m pytest tests/test_field_rules.py)
+./scripts/test-browser.sh journey --project=chromium
+```
 
 #### Page size
 
@@ -234,7 +248,7 @@ The API serves a build only when `DOCGEN_FRONTEND_DIR` names its folder. To try
 one, run this in `backend/`, then open <http://127.0.0.1:8000>.
 
 ```sh
-DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --limit-concurrency 400
 ```
 
 The API's own pages, `/docs` and `/redoc`, are there only when the app serves no
@@ -284,8 +298,11 @@ Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend)
 ## Converter
 
 `converter/` turns a Word document into a PDF with LibreOffice, inside a
-container without a network. Nothing in the app uses it yet. Developing the app
-and `./scripts/test-unit.sh` need neither LibreOffice nor a container.
+container without a network. `backend/app/pdf/` is the app's side. Developing
+the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
+their tests play the converter with
+[a stand-in](../backend/tests/converter_stand_in.py). Without converters, the
+PDF operation answers `converter_unavailable`.
 
 **Never run the service outside a container,** also not to see it fail. It ends
 every process it can reach, which on your computer is your whole session. It

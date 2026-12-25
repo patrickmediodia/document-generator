@@ -56,7 +56,8 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
         What it holds.
 
     Raises:
-        BackupError: It is damaged, or not a library of this version.
+        BackupError: It is damaged, not a library of this version, or holds a
+            template that cannot be read.
     """
     try:
         with sqlite_connection.transaction(
@@ -65,24 +66,37 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
             problem = _problem(connection)
             if problem:
                 raise errors.BackupError(problem)
-            # Reading each template finds details that the app could not show.
-            templates = sqlite.all_templates(connection)
-            return Listing(len(templates), sqlite.used_files(connection))
+            # Details that the app could not show.
+            unreadable = sqlite.unreadable_templates(connection)
+            if unreadable:
+                rows = ", ".join(unreadable)
+                raise errors.BackupError(
+                    f"these templates cannot be read: {rows}"
+                )
+            return Listing(
+                sqlite.count_templates(connection),
+                sqlite.used_files(connection),
+            )
     except errors.StorageError as error:
         raise errors.BackupError(f"its database is damaged: {error}") from error
 
 
-def settle(path: pathlib.Path) -> None:
+def settle(path: pathlib.Path) -> int | None:
     """Leaves a database that is to be replaced without a journal.
 
     A journal that stayed would be applied to the database that takes its
     place. SQLite finishes it first, if the database can still be opened, so
     that stopping now leaves the old library whole.
+
+    Returns:
+        How many templates it has, or None if it cannot be read.
     """
+    templates = None if path.exists() else 0
     if path.exists():
         with (
             contextlib.suppress(errors.StorageError),
             sqlite_connection.transaction(path) as connection,
         ):
-            connection.execute("SELECT 1 FROM sqlite_master").fetchone()
+            templates = sqlite.count_templates(connection)
     path.with_name(f"{path.name}-journal").unlink(missing_ok=True)
+    return templates

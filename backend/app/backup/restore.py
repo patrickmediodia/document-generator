@@ -22,10 +22,13 @@ class Restored(typing.NamedTuple):
     Attributes:
         name: The copy that is the library now.
         templates: How many templates it has.
+        replaced: How many the library had before, or None if it could not be
+            read.
     """
 
     name: str
     templates: int
+    replaced: int | None
 
 
 def _put_files(
@@ -88,8 +91,8 @@ def restore(
             )
         library.create()
         _put_files(checked.files, backup.files, library)
-        sqlite_copy.settle(database)
+        replaced = sqlite_copy.settle(database)
         file_folder.put_copy(backup.database(name), database)
         # Only now, and only here, is the folder searched.
         library.remove_others({file.sha256 for file in checked.files})
-    return Restored(name, checked.templates)
+    return Restored(name, checked.templates, replaced)

@@ -115,6 +115,28 @@ test('shows an unfinished date on leaving, until it is fixed', async () => {
   expect(screen.queryByText(error)).toBeNull();
 });
 
+test('keeps a date message away while the date is corrected', async () => {
+  await openForm(date('Start'));
+  const start = screen.getByLabelText<HTMLInputElement>('Start');
+  const error = 'Enter a real date, or clear it';
+  let isBad = true;
+  Object.defineProperty(start, 'validity', {
+    get: () => ({badInput: isBad}),
+  });
+  fireEvent.blur(start);
+
+  // The first digit of a day makes a date, and the next one none.
+  isBad = false;
+  write(start, '2027-02-03');
+  expect(screen.queryByText(error)).toBeNull();
+  isBad = true;
+  write(start, '');
+  expect(screen.queryByText(error)).toBeNull();
+
+  fireEvent.blur(start);
+  expect(screen.getByRole('alert').textContent).toContain(error);
+});
+
 test('asks for a four-digit year once the date field is left', async () => {
   await openForm(date('Start'), text('Note'));
   const start = screen.getByLabelText<HTMLInputElement>('Start');
@@ -126,11 +148,15 @@ test('asks for a four-digit year once the date field is left', async () => {
   fireEvent.blur(start);
   expect(screen.getByRole('alert').textContent).toContain(error);
 
-  write(start, '1900-01-01');
+  write(start, '1898-05-14');
   fireEvent.blur(start);
   expect(screen.queryByText(error)).toBeNull();
 
-  write(start, '1899-12-31');
+  write(start, '1000-01-01');
+  fireEvent.blur(start);
+  expect(screen.queryByText(error)).toBeNull();
+
+  write(start, '0999-12-31');
   fireEvent.blur(start);
   expect(screen.getByRole('alert').textContent).toContain(error);
 
@@ -157,6 +183,27 @@ test('says that other text in a combo box is used as typed', async () => {
 
   write(city, ' ');
   expect(screen.queryByText(note)).toBeNull();
+});
+
+test('takes an option typed without capitals, in its spelling', async () => {
+  await openForm(choice('City', true, ...cities));
+  const city = combobox('City');
+
+  write(city, 'london');
+  expect(screen.queryByText(/Not in the list/u)).toBeNull();
+  fireEvent.blur(city);
+
+  expect(city.value).toBe('London');
+});
+
+test('keeps the spelling typed when the list has that one too', async () => {
+  await openForm(choice('Code', true, 'IT', 'It'));
+  const code = combobox('Code');
+
+  write(code, 'It');
+  fireEvent.blur(code);
+
+  expect(code.value).toBe('It');
 });
 
 test.each(['Lon', 'Xyz'])(

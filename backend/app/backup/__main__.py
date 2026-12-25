@@ -63,7 +63,15 @@ def _restore(
         arguments.copy,
     )
     templates = _counted(restored.templates, "template")
-    write(f"Restored copy {restored.name}: {templates}. Start the app again.")
+    replaced = (
+        "The library that it replaced could not be read."
+        if restored.replaced is None
+        else "It replaced " + _counted(restored.replaced, "template") + "."
+    )
+    write(
+        f"Restored copy {restored.name}: {templates}. {replaced} Start the app"
+        " again."
+    )
     return 0
 
 

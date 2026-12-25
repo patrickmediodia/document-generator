@@ -38,6 +38,7 @@ router = fastapi.APIRouter(
         404: _error("No template has this ID."),
         413: _error("The answers are too large."),
         422: _error("The request or an answer was rejected."),
+        500: _error("The file of the template is missing or damaged."),
         503: _error(
             "The template store is unavailable, too many documents are being "
             "made, or documents cannot be filled just now."

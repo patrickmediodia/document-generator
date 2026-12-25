@@ -39,6 +39,11 @@ def _keeps_no_log(app: stack.Stack) -> None:
         '"Type": "none"' in json.dumps(described),
         "the runtime keeps a log of backup",
     )
+    mounts = described[0]["Mounts"] if isinstance(described, list) else []
+    places = sorted(mount["Destination"] for mount in mounts)
+    failures.require(
+        places == ["/backup", "/data"], f"backup sees other places: {places}"
+    )
     failures.require(
         "is whole" not in logged.stdout + logged.stderr,
         "what check printed is in the runtime's log",
@@ -77,7 +82,11 @@ def saves_and_restores(app: stack.Stack) -> None:
     failures.report("AC-019", "restore refuses while the app runs")
 
     app.compose("stop", "app")
-    app.backup("restore", name)
+    running = app.compose("ps", "--services", "--status", "running").stdout
+    failures.require("converter-1" in running, "no converter is running")
+    restored = app.backup("restore", name).stdout
+    replaced = f"It replaced {len(saved) + 1} templates."
+    failures.require(replaced in restored, f"restore said: {restored}")
     app.start()
     failures.require(
         _names(app) == saved, f"restored {_names(app)}, not {saved}"

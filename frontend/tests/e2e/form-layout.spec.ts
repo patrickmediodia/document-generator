@@ -55,6 +55,29 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
+const link =
+  'https://example.com/suppliers/registration/2027/forms/vendor-details?id=1234567890&language=en';
+
+for (const width of [320, 1280]) {
+  test(`wraps a line without spaces in its box at ${width} px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await openForm(page, request, {text: ['Website', 'Signature']});
+    const website = page.getByRole('textbox', {name: 'Website'});
+
+    await website.fill(link.repeat(3));
+    await page.getByRole('textbox', {name: 'Signature'}).fill('_'.repeat(200));
+
+    await expectNoSidewaysScroll(page);
+    const found = await box(website);
+    expect(found.x + found.width).toBeLessThanOrEqual(width);
+    // The text takes more lines rather than more width.
+    expect(found.height).toBeGreaterThan(32);
+  });
+}
+
 test('gives Download a row of its own on a phone', async ({page, request}) => {
   await page.setViewportSize({width: 320, height: 640});
   await openForm(page, request);

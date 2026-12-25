@@ -15,6 +15,7 @@ from app import library_use
 from app.backup import folder
 from app.backup import leftovers
 from app.database import sqlite
+from app.database import sqlite_copy
 
 _AT_MOST_WHILE_HELD = 4
 
@@ -95,17 +96,32 @@ def _require_library(database: sqlite.Database) -> None:
             raise errors.BackupError("There is no library to save yet.")
 
 
+def _restorable(local: pathlib.Path) -> sqlite_copy.Listing:
+    """Checks a copy of the database as `restore` will.
+
+    Returns:
+        What it holds.
+
+    Raises:
+        BackupError: It could not be restored.
+    """
+    try:
+        return sqlite_copy.read(local)
+    except errors.BackupError as error:
+        raise errors.BackupError(
+            f"No copy was made, because it could not be restored: {error}."
+            ' See "When save makes no copy" in docs/containers.md.'
+        ) from error
+
+
 def _copy_database(
     database: sqlite.Database, copier: _Copier, local: pathlib.Path
-) -> int:
+) -> None:
     """Copies all files, then the database, on the library's own disk.
 
     A file that is added can only be listed by the database after it is written,
     and none is removed while the library is held. So the copy of the database
     lists no file that was not copied.
-
-    Returns:
-        How many templates the copy has.
 
     Raises:
         BackupError: A file of the library is damaged.
@@ -125,7 +141,7 @@ def _copy_database(
                     " repair it, or delete its template, then save again."
                 )
             held.write_copy(local)
-            return held.template_count()
+            return
 
 
 def save(
@@ -169,7 +185,8 @@ def save(
             local.unlink(missing_ok=True)
             try:
                 local.touch(mode=0o600)
-                templates = _copy_database(database, copier, local)
+                _copy_database(database, copier, local)
+                templates = _restorable(local).templates
                 copier.flush()
                 name = backup.add(local, time)
             finally:
