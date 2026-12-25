@@ -35,14 +35,12 @@ def checks_end_and_the_app_stays(app: stack.Stack) -> None:
             for _ in range(3)
         ]
         answers = [upload.result() for upload in uploads]
-    codes = [
-        api.field(body, "code") if status >= 400 else str(status)
-        for status, body in answers
-    ]
+    # A check that keeps its memory refuses the file too, as it has no field.
     failures.require(
-        all(c in ("check_failed", "contents_too_large") for c in codes),
-        f"the heavy uploads answered {codes}",
+        all(status == 422 for status, _ in answers),
+        f"not every heavy upload was refused: {answers}",
     )
+    codes = [api.field(body, "code") for _, body in answers]
     events = app.python("memory_events.py")
     failures.require(int(events) > 0, "the memory was never used up")
     now = app.inspect().get("State")
