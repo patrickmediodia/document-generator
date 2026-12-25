@@ -22,17 +22,15 @@ LATER_PART_LIMIT_BYTES = 30_000
 _NAMED_BY_PAGE = re.compile(r'(?:src|href)="/([^"]+\.(?:js|css))"')
 
 
-# What the manifest says about one file of the build. The keys are Vite's own.
-_Chunk = typing.TypedDict(
-    "_Chunk",
-    {
-        "file": str,
-        "imports": typing.NotRequired[list[str]],
-        "css": typing.NotRequired[list[str]],
-        "isEntry": typing.NotRequired[bool],
-        "isDynamicEntry": typing.NotRequired[bool],
-    },
-)
+class _Chunk(typing.TypedDict):
+    """What the manifest says about one file of the build.
+
+    Vite also sets isEntry and isDynamicEntry, on the chunks that are one.
+    """
+
+    file: str
+    imports: typing.NotRequired[list[str]]
+    css: typing.NotRequired[list[str]]
 
 
 def _loaded_with(manifest: dict[str, _Chunk], start: str) -> set[str]:
@@ -62,7 +60,7 @@ def _first_load(page: str, manifest: dict[str, _Chunk]) -> set[str]:
     """
     files = set(_NAMED_BY_PAGE.findall(page))
     for key, chunk in manifest.items():
-        if chunk.get("isEntry"):
+        if "isEntry" in chunk:
             files |= _loaded_with(manifest, key)
     return files
 
@@ -78,7 +76,7 @@ def _later_parts(
     return {
         key: _loaded_with(manifest, key) - first
         for key, chunk in sorted(manifest.items())
-        if chunk.get("isDynamicEntry")
+        if "isDynamicEntry" in chunk
     }
 
 

@@ -9,11 +9,12 @@ const backgrounds = {
 } as const;
 
 test('follows the system color preference without a reload', async ({page}) => {
-  // The provider around the page paints the theme's background.
+  // What holds the app bar and the page paints the theme's background.
   async function background() {
-    return page
-      .locator('.fui-FluentProvider')
-      .evaluate((provider) => getComputedStyle(provider).backgroundColor);
+    return page.getByRole('banner').evaluate((appBar) => {
+      const painted = appBar.parentElement ?? appBar;
+      return getComputedStyle(painted).backgroundColor;
+    });
   }
   await page.emulateMedia({colorScheme: 'light'});
   await page.goto('/');
