@@ -236,7 +236,9 @@ Filling does the following.
   part of the date is lost.
 - Characters that XML cannot hold are left out.
 - The result is an ordinary `.docx`, also from a `.dotx`, without a link to an
-  attached template. Parts that hold no filled place are copied unchanged.
+  attached template. Parts that hold no filled place are copied unchanged. So is
+  a file inside the template that no part of the document uses: a template can
+  carry an unrelated file into every document made from it.
 
 Filling does not do the following.
 
@@ -267,6 +269,7 @@ can take up to about a minute.
 
 | Limit | Value | Refusal |
 | --- | --- | --- |
+| Open connections, idle ones included | 400 | 503, plain text |
 | Uploads and fillings received, waiting or running | 16 | 503 `server_busy` |
 | Checks and fillings at once | 3 | Others wait, first come, first served |
 | Time for a body to arrive | 30 seconds | 503 `server_busy` |
@@ -276,10 +279,22 @@ can take up to about a minute.
 | Answer of a check | 8 MB | 422 `check_failed` |
 | Filled document | 48 MB | 422 `check_failed` |
 
+The server program keeps the first limit, set by `--limit-concurrency` where it
+is started. Once 400 connections are open, counting the caller's own, it answers
+every request at once with 503 and the plain text `Service Unavailable`, not the
+API's JSON error. A caller that is still sending a large file sees the
+connection reset instead. The health check is refused too, so a container shows
+as unhealthy until connections close. The server serves again as soon as they
+do. A browser opens about 6 connections, so 50 people stay below the limit. A
+connection that never finishes its first lines counts too, and the server does
+not end it: whoever holds 400 of those keeps everyone out for as long as they
+are held.
+
 Run one server process. The limits apply to each process, so more processes allow
-more uploads and need more memory. Allow about 2 GB of free memory: three such
-processes can use about 1.6 GB together, and waiting uploads about 160 MB, or
-twice that for a moment.
+more uploads and need more memory. Allow about 2.5 GB of free memory, which the
+container's limit of 2,560 MB gives. Three such processes can use about 1.6 GB
+together, the app with 400 connections sending answers about 600 MB, and waiting
+uploads up to 320 MB for a moment.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call
@@ -304,4 +319,5 @@ Do not run the server as root: root is exempt from some of the limits.
 The filter does not stop a document that takes over the XML or ZIP parser from
 approving itself or returning a harmful finished document, nor an attack on a
 flaw in Linux through one of the allowed calls. Keep `lxml` up to date. Anyone
-who can reach the app can also fill the disk or keep the queue busy.
+who can reach the app can also fill the disk, keep the queue busy or hold
+enough connections that everyone else is refused.

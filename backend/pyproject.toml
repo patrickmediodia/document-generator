@@ -108,6 +108,8 @@ extend-select = [
 "../converter/converter_service/*.py" = ["S108"]
 # Its package builder takes one argument for each thing a test can change.
 "**/tests/documents.py" = ["PLR0913"]
+# It starts the server as the container does.
+"**/tests/test_request_limit.py" = ["S603"]
 # These start fixed programs.
 "**/tests/test_processes.py" = ["S603"]
 "**/tests/field_model.py" = ["S603"]

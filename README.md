@@ -113,7 +113,7 @@ Start the API in one terminal.
 cd backend
 uv python install 3.14
 uv sync --locked
-uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --limit-concurrency 400
 ```
 
 Start the app in a second terminal, then open <http://localhost:5173>.
