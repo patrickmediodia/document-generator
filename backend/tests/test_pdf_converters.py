@@ -383,8 +383,11 @@ while time.monotonic() < end:
 """
 
 
-def test_a_flood_of_connections_leaves_room_for_other_work() -> None:
+def test_a_flood_of_connections_leaves_room_for_other_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Checks that the app's other work goes on, and the held converter."""
+    seconds = 2.0
 
     async def run() -> None:
         with converter_stand_in.Folders(1) as folders:
@@ -400,7 +403,9 @@ def test_a_flood_of_connections_leaves_room_for_other_work() -> None:
                     for _ in range(4)
                 ]
                 try:
-                    gaps = await _gaps(seconds=2)
+                    accepted = _count_accepted(monkeypatch)
+                    gaps = await _gaps(seconds)
+                    taken = len(accepted)
                     task = _convert(running)
                     await stand_in.read_document()
                     await stand_in.answer()
@@ -413,8 +418,30 @@ def test_a_flood_of_connections_leaves_room_for_other_work() -> None:
                         await flood.wait()
                     stand_in.close()
         assert max(gaps) < 0.25
+        # The rest after each refusal bounds them, on any computer. Without it,
+        # there are thousands.
+        assert taken < 2 * seconds / 0.05
 
     asyncio.run(run())
+
+
+def _count_accepted(monkeypatch: pytest.MonkeyPatch) -> list[socket.socket]:
+    """Notes each connection that the app's loop accepts from now on.
+
+    Returns:
+        The connections, as they come.
+    """
+    loop = asyncio.get_running_loop()
+    accept = loop.sock_accept
+    accepted: list[socket.socket] = []
+
+    async def note(listener: socket.socket) -> tuple[socket.socket, object]:
+        connection, address = await accept(listener)
+        accepted.append(connection)
+        return connection, address
+
+    monkeypatch.setattr(loop, "sock_accept", note)
+    return accepted
 
 
 async def _gaps(seconds: float) -> list[float]:
