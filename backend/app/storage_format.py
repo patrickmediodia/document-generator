@@ -1,4 +1,4 @@
-"""Creates the database's tables, adding what an older library lacks."""
+"""Creates the database's tables, and gives every template its hash."""
 
 import hashlib
 import sqlite3
@@ -40,8 +40,20 @@ def read_version(connection: sqlite3.Connection) -> int:
     return number
 
 
-def _add_hashes(connection: sqlite3.Connection) -> None:
-    identifiers = connection.execute("SELECT id FROM templates").fetchall()
+def _match_hashes(connection: sqlite3.Connection) -> None:
+    """Gives every template its hash, and removes each hash without one.
+
+    An older library has no hashes, and an older copy of the app that is still
+    running adds and deletes templates without them.
+    """
+    connection.execute(
+        "DELETE FROM template_hashes"
+        " WHERE template_id NOT IN (SELECT id FROM templates)"
+    )
+    identifiers = connection.execute(
+        "SELECT id FROM templates"
+        " WHERE id NOT IN (SELECT template_id FROM template_hashes)"
+    ).fetchall()
     # One file at a time, to keep no more than one in memory.
     for (identifier,) in identifiers:
         content = connection.execute(
@@ -53,16 +65,15 @@ def _add_hashes(connection: sqlite3.Connection) -> None:
         )
 
 
-def bring_up_to_date(connection: sqlite3.Connection, version: int) -> None:
+def bring_up_to_date(connection: sqlite3.Connection) -> None:
     """Gives the library the current format, inside the caller's transaction.
 
     Args:
-        connection: A connection that holds the write lock.
-        version: The format that the library has, at most the current one.
+        connection: A connection that holds the write lock, to a library whose
+            format is at most the current one.
     """
     for statement in _CREATE:
         connection.execute(statement)
-    if version == 1:
-        _add_hashes(connection)
+    _match_hashes(connection)
     # Writing on every start finds a read-only store early.
     connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")

@@ -8,7 +8,7 @@ export type Recovery =
   | {
       action: 'retry';
       upload: Upload;
-      /** No answer came, so the file may be in the library already. */
+      /** An attempt got no answer, so the file may be in the library. */
       unanswered: boolean;
     };
 

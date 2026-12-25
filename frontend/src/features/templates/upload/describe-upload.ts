@@ -40,7 +40,8 @@ function stored(
 /**
  * Turns how an upload ended into what to tell the person.
  *
- * @param afterNoAnswer - The attempt before this one got no answer.
+ * @param afterNoAnswer - An earlier attempt to send this file got no answer, so
+ *   the library may hold it from then.
  */
 export function describeUpload(
   upload: Upload,
@@ -57,7 +58,8 @@ export function describeUpload(
       result.message,
       fileStatuses.has(result.status)
         ? {action: 'choose', label: 'Choose another file'}
-        : {action: 'retry', upload, unanswered: false},
+        : // A refusal does not say what became of the unanswered attempt.
+          {action: 'retry', upload, unanswered: afterNoAnswer},
     );
   }
   return failed(

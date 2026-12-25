@@ -190,31 +190,83 @@ test('keeps the card when the API cannot say whether it is there', async () => {
   expect(screen.getByText('This template is already here.')).toBeDefined();
 });
 
-test.each([
-  {
-    first: 'no answer',
-    fail: () => new Response(null, {status: 500}),
-    title: 'Your file is in the library.',
-    text: 'Your file is in the library. It is called "Invoice". 3 fields found.',
-  },
-  {
-    first: 'a refusal',
-    fail: () => refusal(503, 'Busy.', 'server_busy'),
-    title: 'This template is already here.',
-    text: `This template is already here. ${alreadyHere}`,
-  },
-])('after $first, says "$title"', async ({fail, title, text}) => {
-  let failing = true;
+function noUsableAnswer() {
+  return new Response(null, {status: 500});
+}
+
+function busy() {
+  return refusal(503, 'Busy.', 'server_busy');
+}
+
+function found() {
+  return templateAnswer(200, invoice);
+}
+
+/** Answers each upload with the next of these. */
+async function openAnswering(...answers: (() => Response)[]) {
+  const [first = found, ...rest] = answers;
+  let next = first;
   await openLibrary({
-    upload: () => (failing ? fail() : templateAnswer(200, invoice)),
+    upload: () => {
+      const response = next();
+      next = rest.shift() ?? found;
+      return response;
+    },
   });
+}
+
+/** Selects "Try again" on so many messages, one after the other. */
+async function tryAgain(times: number): Promise<void> {
+  if (times > 0) {
+    fireEvent.click(await screen.findByRole('button', {name: 'Try again'}));
+    await tryAgain(times - 1);
+  }
+}
+
+test.each([
+  {chain: 'no answer', answers: [noUsableAnswer]},
+  {chain: 'no answer and a refusal', answers: [noUsableAnswer, busy]},
+  {
+    chain: 'no answer, a refusal and no answer',
+    answers: [noUsableAnswer, busy, noUsableAnswer],
+  },
+])('after $chain, says the file is in the library', async ({answers}) => {
+  await openAnswering(...answers);
   chooseFiles(wordFile('Invoice copy.docx'));
-  await screen.findByRole('button', {name: 'Try again'});
 
-  failing = false;
-  fireEvent.click(button('Try again'));
+  await tryAgain(answers.length);
 
-  await screen.findByText(title);
-  expect(screen.getByRole('group').textContent).toContain(text);
+  await screen.findByText('Your file is in the library.');
+  expect(screen.getByRole('group').textContent).toContain(
+    'Your file is in the library. It is called "Invoice". 3 fields found.',
+  );
   expect(markedCards()).toStrictEqual(['Invoice']);
 });
+
+test('after a refusal alone, says the template is here', async () => {
+  await openAnswering(busy);
+  chooseFiles(wordFile('Invoice copy.docx'));
+
+  await tryAgain(1);
+
+  await screen.findByText('This template is already here.');
+  expect(screen.getByRole('group').textContent).toContain(alreadyHere);
+});
+
+test.each([
+  {then: 'is found at once', answers: [noUsableAnswer], retries: 0},
+  {then: 'is refused first', answers: [noUsableAnswer, busy], retries: 1},
+])(
+  'forgets the missing answer when the next chosen file $then',
+  async ({answers, retries}) => {
+    await openAnswering(...answers);
+    chooseFiles(wordFile('Other.docx'));
+    await screen.findByRole('button', {name: 'Try again'});
+
+    chooseFiles(wordFile('Invoice copy.docx'));
+    await tryAgain(retries);
+
+    await screen.findByText('This template is already here.');
+    expect(screen.queryByText('Your file is in the library.')).toBeNull();
+  },
+);

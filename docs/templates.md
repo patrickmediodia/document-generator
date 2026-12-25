@@ -13,8 +13,8 @@ Templates, including the uploaded files, are stored in `templates.sqlite3` in
 `backend/data`, which Git ignores. Set `DOCGEN_DATA_DIR` to use another
 directory. A relative path starts from the directory the server is started in.
 The server creates the directory. It does not start if it cannot write to it, if
-a newer version of the app wrote the data, or if another copy of the app is using
-the library for more than a few seconds.
+a newer version of the app wrote the data, or if another copy of the app is
+upgrading or writing to the library for more than a few seconds.
 
 To remove every template, stop the server and delete the data directory. A
 single template can be deleted through the API, which also overwrites it in the
@@ -29,17 +29,21 @@ none, and needs a few KB of free space. On a full disk an older library does not
 start, stays as it was, and the message asks for room.
 
 Before updating, stop every copy of the app, then copy all files in the data
-directory. Run only one copy while the library is upgraded.
+directory. Run only one copy while the library is upgraded. Every start also adds
+any hash that is missing and removes any left without its template, so restarting
+the app repairs a library that an older copy changed while it was running.
 
 An older version of the app does not start with a newer library. To go back from
 format 2, either restore your copy, which loses the templates added since, or
 remove the hashes. For that, stop the app and run this in `backend/`:
 
 ```sh
-uv run --locked python -c "import sqlite3; db = sqlite3.connect('file:data/templates.sqlite3?mode=rw', uri=True, autocommit=True); db.executescript('BEGIN; DROP TABLE template_hashes; PRAGMA user_version = 1; COMMIT;')"
+uv run --locked python -c "import pathlib, sqlite3, sys; db = sqlite3.connect(pathlib.Path(sys.argv[1], 'templates.sqlite3').resolve().as_uri() + '?mode=rw', uri=True, autocommit=True); db.executescript('BEGIN; DROP TABLE template_hashes; PRAGMA user_version = 1; COMMIT;')" "data"
 ```
 
-With `DOCGEN_DATA_DIR` set, put that directory in place of `data`. The command
+With `DOCGEN_DATA_DIR` set, put that directory in place of `data`, at the end of
+the command and inside its quotes. In a POSIX shell, use single quotes around a
+directory with `$` or a backtick in its name. The command
 removes the hashes and nothing else, and does not touch the stored files. A later
 update adds the hashes again. A restored copy from before an update is upgraded
 at the next start.

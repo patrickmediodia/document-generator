@@ -1,13 +1,21 @@
 """Uploads to an application and looks into its database."""
 
 import contextlib
+import datetime
+import hashlib
 import pathlib
 import sqlite3
+import subprocess
+import sys
+import uuid
 
 import apps
 import documents
 from fastapi import testclient
 import httpx2
+
+from app import api_models
+from app import storage
 
 LETTER = documents.docx(documents.paragraph("{{a}}"))
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -66,3 +74,51 @@ def unmatched(directory: pathlib.Path) -> list[tuple[object, ...]]:
         " UNION ALL SELECT template_id FROM template_hashes"
         " WHERE template_id NOT IN (SELECT id FROM templates)",
     )
+
+
+def add_large_templates(directory: pathlib.Path) -> None:
+    """Creates a library with five templates whose files are 5 MB each."""
+    store = storage.TemplateStore(directory)
+    store.prepare()
+    for number in range(5):
+        content = bytes([number]) * 5 * 1024 * 1024
+        template = api_models.Template(
+            id=uuid.uuid4(),
+            name="Large",
+            uploaded_at=datetime.datetime.now(datetime.UTC),
+            sha256=hashlib.sha256(content).hexdigest(),
+            fields=[],
+            notices=[],
+        )
+        store.add(template, content)
+
+
+# Its own process, because the app's tests make theirs unreadable.
+_COUNT_READS = """
+import pathlib, sys
+from app import storage
+
+def bytes_read():
+    return int(pathlib.Path("/proc/self/io").read_text().split()[1])
+
+store = storage.TemplateStore(pathlib.Path(sys.argv[1]))
+before = bytes_read()
+getattr(store, sys.argv[2])()
+print(bytes_read() - before)
+"""
+
+
+def bytes_read_by(directory: pathlib.Path, method: str) -> int:
+    """Counts what a method of the store reads. Only Linux can count it.
+
+    Returns:
+        The number of bytes.
+    """
+    counted = subprocess.run(
+        [sys.executable, "-c", _COUNT_READS, str(directory), method],
+        cwd=pathlib.Path(__file__).resolve().parents[1],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return int(counted.stdout)

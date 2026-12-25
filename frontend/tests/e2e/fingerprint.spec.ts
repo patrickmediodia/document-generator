@@ -28,7 +28,11 @@ test.describe(() => {
     request,
   }) => {
     await addTemplates(request, 'Invoice');
-    await page.goto('/');
+    const response = await page.goto('/');
+    // Copying has to work under the content security policy.
+    expect(response?.headers()['content-security-policy']).toContain(
+      "default-src 'none'",
+    );
 
     await button(page, fingerprint).press('Enter');
     const dialog = page.getByRole('dialog', {

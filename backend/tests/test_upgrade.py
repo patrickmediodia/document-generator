@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import json
 import pathlib
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -210,11 +211,67 @@ def test_says_why_an_upgrade_failed_and_changes_nothing(
     assert str(failure.value) == (
         f"The library in {data_directory} could not be upgraded: database or"
         " disk is full. Nothing was changed. If the disk is full, make room."
-        " Then start the app again."
+        " Check that the app can write to the folder. Then start the app again."
     )
     assert _everything(data_directory) == before
     storage.TemplateStore(data_directory).prepare()
     _expect_upgraded(data_directory)
+
+
+def test_says_to_check_the_folder_when_it_cannot_be_written(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks an older library that is read-only."""
+    _old_library(data_directory)
+    (data_directory / "templates.sqlite3").chmod(0o400)
+    data_directory.chmod(0o500)
+
+    try:
+        with pytest.raises(storage.StorageError) as failure:
+            storage.TemplateStore(data_directory).prepare()
+    finally:
+        data_directory.chmod(0o700)
+
+    assert "attempt to write a readonly database" in str(failure.value)
+    assert "Check that the app can write to the folder." in str(failure.value)
+    assert "DOCGEN_DATA_DIR" not in str(failure.value)
+
+
+def _way_back(directory: pathlib.Path) -> list[str]:
+    """The documented command, for this directory.
+
+    Returns:
+        The program and its arguments.
+    """
+    text = (_BACKEND.parent / "docs/templates.md").read_text(encoding="utf-8")
+    (line,) = [
+        line for line in text.splitlines() if line.startswith("uv run --locked")
+    ]
+    words = shlex.split(line)
+    assert words[:5] == ["uv", "run", "--locked", "python", "-c"]
+    assert words[-1] == "data"
+    return [sys.executable, "-c", *words[5:-1], str(directory)]
+
+
+@pytest.mark.parametrize("name", ["data", r"C:\Users\new #1 100%? %41 'x'"])
+def test_the_documented_way_back_works_on_any_path(
+    tmp_path: pathlib.Path, name: str
+) -> None:
+    """Checks that the command leaves format 1, which upgrades again."""
+    directory = tmp_path / name
+    _old_library(directory)
+    rows = stores.query(directory, "SELECT * FROM templates ORDER BY id")
+    storage.TemplateStore(directory).prepare()
+
+    subprocess.run(_way_back(directory), cwd=_BACKEND, check=True)
+
+    assert _everything(directory) == [
+        [(1,)],
+        [("sqlite_autoindex_templates_1",), ("templates",)],
+        rows,
+    ]
+    storage.TemplateStore(directory).prepare()
+    _expect_upgraded(directory)
 
 
 def test_a_new_library_has_the_current_format(

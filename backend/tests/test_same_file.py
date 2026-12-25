@@ -1,23 +1,16 @@
 """Tests that a file is stored once, and that its hash is shown."""
 
 from concurrent import futures
-import datetime
-import hashlib
 import pathlib
 import shutil
 import subprocess
-import sys
 import threading
-import uuid
 
 import documents
 from fastapi import testclient
 import httpx2
 import pytest
 import stores
-
-from app import api_models
-from app import storage
 
 _OTHER = documents.docx(documents.paragraph("{{b}}"))
 
@@ -169,21 +162,6 @@ def test_reports_a_template_without_a_hash_instead_of_hiding_it(
     assert client.get(path.format(identifier)).status_code == 503
 
 
-# Its own process, because the app's tests make theirs unreadable.
-_COUNT_READS = """
-import pathlib, sys
-from app import storage
-
-def bytes_read():
-    return int(pathlib.Path("/proc/self/io").read_text().split()[1])
-
-store = storage.TemplateStore(pathlib.Path(sys.argv[1]))
-before = bytes_read()
-listed = store.summaries()
-print(len(listed), bytes_read() - before)
-"""
-
-
 @pytest.mark.skipif(
     not pathlib.Path("/proc/self/io").exists(), reason="counts reads on Linux"
 )
@@ -191,28 +169,6 @@ def test_listing_does_not_read_the_stored_files(
     data_directory: pathlib.Path,
 ) -> None:
     """Checks that five templates of 5 MB are listed with less than 1 MB."""
-    store = storage.TemplateStore(data_directory)
-    store.prepare()
-    for number in range(5):
-        content = bytes([number]) * 5 * 1024 * 1024
-        template = api_models.Template(
-            id=uuid.uuid4(),
-            name="Large",
-            uploaded_at=datetime.datetime.now(datetime.UTC),
-            sha256=hashlib.sha256(content).hexdigest(),
-            fields=[],
-            notices=[],
-        )
-        store.add(template, content)
+    stores.add_large_templates(data_directory)
 
-    counted = subprocess.run(
-        [sys.executable, "-c", _COUNT_READS, str(data_directory)],
-        cwd=pathlib.Path(__file__).resolve().parents[1],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-
-    listed, read = map(int, counted.stdout.split())
-    assert listed == 5
-    assert read < 1_000_000
+    assert stores.bytes_read_by(data_directory, "summaries") < 1_000_000

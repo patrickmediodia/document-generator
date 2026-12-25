@@ -49,8 +49,8 @@ def _why_not_started(
     if 0 < version < storage_format.SCHEMA_VERSION:
         return (
             f"The library in {directory} could not be upgraded: {error}."
-            " Nothing was changed. If the disk is full, make room. Then start"
-            " the app again."
+            " Nothing was changed. If the disk is full, make room. Check that"
+            " the app can write to the folder. Then start the app again."
         )
     return (
         f"Cannot use the data directory {directory}: {error}. Set "
@@ -122,7 +122,7 @@ class TemplateStore:
                 version = storage_format.read_version(connection)
                 if version > storage_format.SCHEMA_VERSION:
                     raise StorageError("a newer version of the app wrote it")
-                storage_format.bring_up_to_date(connection, version)
+                storage_format.bring_up_to_date(connection)
         except (OSError, StorageError) as error:
             raise StorageError(
                 _why_not_started(directory, version, error)
