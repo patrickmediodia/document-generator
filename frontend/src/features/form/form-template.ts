@@ -11,7 +11,7 @@ interface FieldBase {
   occurrences: number;
 }
 
-export interface ChoiceField extends FieldBase {
+interface ChoiceField extends FieldBase {
   type: 'choice';
   /** Whether other text than an option is accepted. */
   allowsOther: boolean;

@@ -1,12 +1,14 @@
-/* The form of a loaded template: its heading and its sheet of fields. */
+/* The form of a loaded template: its heading, sheet of fields and actions. */
 import {makeStyles, tokens} from '@fluentui/react-components';
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 
 import type {Draft} from './answers';
 import {Column} from './column';
+import {FormActions} from './download/form-actions';
+import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
 import {FormHeader} from './form-header';
 import type {FormTemplate} from './form-template';
@@ -51,10 +53,30 @@ export function TemplateForm({
     () => new Set(),
   );
 
+  // A new number draws the fields anew, which empties half-typed dates too.
+  const [clearCount, setClearCount] = useState(0);
+  const download = useDownload({
+    templateId,
+    templateName: name,
+    onSaved: (answers) => actions.markDownloaded(templateId, answers),
+  });
+  const {dismiss, isGone} = download;
+
+  // A deleted template cannot be opened again, so its answers go on leaving.
+  useEffect(() => {
+    if (!isGone) {
+      return undefined;
+    }
+    return () => actions.discard(templateId);
+  }, [isGone, actions, templateId]);
+
   const answer = useCallback(
-    (fieldId: string, value: string | boolean) =>
-      actions.answer(templateId, fieldId, value),
-    [actions, templateId],
+    (fieldId: string, value: string | boolean) => {
+      // The message is about answers that have now changed.
+      dismiss();
+      actions.answer(templateId, fieldId, value);
+    },
+    [actions, dismiss, templateId],
   );
   const noteDate = useCallback((fieldId: string, isUnfinished: boolean) => {
     setUnfinishedDates((current) => {
@@ -83,7 +105,7 @@ export function TemplateForm({
         <FormHeader name={name} />
       </Column>
       <Column fillsPhone>
-        <div className={styles.sheet}>
+        <div key={clearCount} className={styles.sheet}>
           {fields.map((field) => (
             <FormField
               key={field.id}
@@ -96,6 +118,17 @@ export function TemplateForm({
           ))}
         </div>
       </Column>
+      <FormActions
+        fields={fields}
+        answers={draft.answers}
+        unfinishedDates={unfinishedDates}
+        download={download}
+        onClear={() => {
+          actions.clear(templateId);
+          setUnfinishedDates(new Set());
+          setClearCount((count) => count + 1);
+        }}
+      />
     </form>
   );
 }

@@ -2,10 +2,11 @@
  * Does what "Show template" asks: moves to the card, then finds out whether the
  * template is still there.
  */
+import {useRequestSignal} from '@/components/use-request-signal';
+
 import type {AlreadyStored, ResultMessage} from './result-message';
 import {getTemplate} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
-import {useRequestSignal} from '../use-request-signal';
 
 interface ShowStoredOptions {
   refs: GalleryRefs;

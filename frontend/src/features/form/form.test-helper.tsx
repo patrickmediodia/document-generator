@@ -8,7 +8,7 @@ import {stubColorScheme} from '@/components/color-scheme.test-helper';
 
 export const templateId = '6f2b7c1e-0000-4000-8000-000000000001';
 
-export const wordType =
+const wordType =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 type Field = Record<string, unknown>;

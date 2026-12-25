@@ -13,15 +13,12 @@ import {
 import {CopyRegular} from '@fluentui/react-icons';
 import type {ReactElement} from 'react';
 
+import {useDialogStyles} from '@/components/dialog-styles';
+
 import type {TemplateSummary} from '../template-answers';
 import {useCopy} from './use-copy';
 
 const useStyles = makeStyles({
-  // On a short screen the whole dialog scrolls, so a long title cannot push the
-  // buttons out of reach.
-  surface: {overflowY: 'auto'},
-  body: {maxHeight: 'none'},
-  title: {overflowWrap: 'anywhere'},
   text: {marginBlock: tokens.spacingVerticalS},
   hash: {
     display: 'block',
@@ -57,6 +54,7 @@ export function FingerprintDialog({
   onClose,
 }: FingerprintDialogProps): ReactElement {
   const styles = useStyles();
+  const layout = useDialogStyles();
   const {outcome, copy} = useCopy(sha256);
 
   return (
@@ -68,9 +66,9 @@ export function FingerprintDialog({
         }
       }}
     >
-      <DialogSurface className={styles.surface}>
-        <DialogBody className={styles.body}>
-          <DialogTitle className={styles.title}>
+      <DialogSurface className={layout.surface}>
+        <DialogBody className={layout.body}>
+          <DialogTitle className={layout.title}>
             {`Fingerprint of "${name}"`}
           </DialogTitle>
           <DialogContent>
