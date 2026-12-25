@@ -1,20 +1,9 @@
-import AxeBuilder from '@axe-core/playwright';
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
 
+import {expectNoViolations} from './axe';
 import {chooseFile, wordUpload} from './files';
 import {addTemplates, storedUpload, test} from './library';
 import {causesErrors, errorStatus} from './page-errors';
-
-async function expectNoViolations(page: Page) {
-  const scan = await new AxeBuilder({page})
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    // Fluent adds these hidden, focusable elements to manage focus. They
-    // pass focus straight on, which axe cannot tell from a hidden control.
-    .exclude('[data-tabster-dummy]')
-    .analyze();
-  expect(scan.violations).toStrictEqual([]);
-}
 
 /** A request that is never answered. */
 function hold() {

@@ -2,6 +2,7 @@
 import type {paths} from '@/api-types';
 import {requestApi} from '@/lib/request-api';
 import type {ApiResult} from '@/lib/request-api';
+import {templatesPath, templateUrl} from '@/lib/template-url';
 
 import {
   readTemplate,
@@ -14,8 +15,6 @@ import type {
   UploadedTemplate,
 } from './template-answers';
 
-const templatesPath = '/api/templates' satisfies keyof paths;
-
 export type WordContentType =
   keyof paths['/api/templates']['post']['requestBody']['content'];
 
@@ -23,10 +22,6 @@ export type WordContentType =
 export interface Upload {
   file: File;
   contentType: WordContentType;
-}
-
-function templateUrl(id: string) {
-  return `${templatesPath}/${encodeURIComponent(id)}`;
 }
 
 export async function listTemplates(

@@ -1,81 +1,80 @@
-"""Checks and fills damaged documents, and uploads each filled copy again.
+"""Tests a file that is missing or damaged, through the API."""
 
-`DAMAGE_FILES` sets how many files are tried and `DAMAGE_FIRST` the number of
-the first. A number always builds the same file, so a failure repeats.
-"""
+import pathlib
 
-import collections
-import os
-import random
-
-import damage
-import damage_samples
+import documents
+from fastapi import testclient
 import pytest
+import stores
 
-from app import api_models
-from app.word import check
-from app.word import fill
-from app.word import results
-from app.word.filling import prepare
+from app import file_folder
 
-_FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
-_FILES = int(os.environ.get("DAMAGE_FILES", "5000"))
-_TEXTS = ("", "x", "two\nlines", "\tindented", "<w:br/> & ]]>")
+_OTHER = documents.docx(documents.paragraph("{{b}}"))
 
 
-def _answer(
-    chooser: random.Random, field: api_models.TemplateField
-) -> str | bool:
-    match field.root:
-        case api_models.CheckboxField():
-            return chooser.random() < 0.5
-        case api_models.DateField():
-            return chooser.choice(("", "2000-02-29"))
-        case api_models.ChoiceField(options=options):
-            return chooser.choice(("", *(option.label for option in options)))
-        case api_models.TextField():
-            return chooser.choice(_TEXTS)
+def _uploaded(
+    client: testclient.TestClient, content: bytes = stores.LETTER
+) -> dict[str, object]:
+    payload: object = stores.upload(client, content).json()
+    assert isinstance(payload, dict)
+    return {str(key): value for key, value in payload.items()}
 
 
-def _try(content: bytes, chooser: random.Random) -> str:
-    """Uploads a file, fills it and uploads the filled copy.
-
-    Returns:
-        The code of the refusal, or "filled".
-    """
-    scan = check.examine(content)
-    if isinstance(scan, results.Refused):
-        return scan.code
-    answers = {field.root.id: _answer(chooser, field) for field in scan.fields}
-    order = prepare.make(scan, answers)
-    made = fill.make(fill.request(content, order))
-    if not made.startswith(b"PK"):
-        return results.Refused.model_validate_json(made).code
-    again = check.examine(made)
-    # A template of only markers has no fields once they are written over.
-    if isinstance(again, results.Refused):
-        assert again.code == api_models.ErrorCode.NO_FIELDS, again
-    return "filled"
+def _fill(client: testclient.TestClient, identifier: object) -> int:
+    return client.post(
+        f"/api/templates/{identifier}/documents", json={"answers": {}}
+    ).status_code
 
 
-@pytest.mark.parametrize("sample", damage_samples.SAMPLES)
-def test_an_undamaged_sample_is_filled(sample: bytes) -> None:
-    """Checks that the damage starts from files that can be used."""
-    assert _try(sample, random.Random(0)) == "filled"
+def test_one_damaged_file_leaves_the_rest_working(
+    client: testclient.TestClient,
+    data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Checks that only the request for that file fails, and is logged."""
+    damaged = _uploaded(client)
+    whole = _uploaded(client, _OTHER)
+    sha256 = str(damaged["sha256"])
+    stores.file_path(data_directory, sha256).write_bytes(b"other bytes")
+
+    assert _fill(client, damaged["id"]) == 503
+    assert _fill(client, whole["id"]) == 200
+    assert client.get("/api/templates").status_code == 200
+    identifier = damaged["id"]
+    assert client.get(f"/api/templates/{identifier}").status_code == 200
+    assert sha256 in caplog.text
 
 
-def test_every_damaged_file_is_accepted_or_refused() -> None:
-    """Checks that no file crashes the app or gives a copy it refuses."""
-    outcomes: collections.Counter[str] = collections.Counter()
-    for number in range(_FIRST, _FIRST + _FILES):
-        try:
-            outcome = _try(damage.build(number), random.Random(number))
-        except Exception as error:
-            error.add_note(
-                f"Repeat with DAMAGE_FIRST={number} DAMAGE_FILES=1 "
-                "uv run pytest tests/test_damaged_files.py"
-            )
-            raise
-        outcomes[outcome] += 1
-    # The damage must reach both answers to mean anything.
-    assert _FILES < 100 or (outcomes["filled"] and len(outcomes) > 1), outcomes
+def test_uploading_again_repairs_and_keeps_the_template(
+    client: testclient.TestClient, data_directory: pathlib.Path
+) -> None:
+    """Checks that the ID, name and date stay."""
+    first = _uploaded(client)
+    path = stores.file_path(data_directory, str(first["sha256"]))
+    path.unlink()
+
+    again = stores.upload(client, filename="Another name.docx")
+
+    assert again.status_code == 200
+    assert again.json() == first
+    assert path.read_bytes() == stores.LETTER
+    assert _fill(client, first["id"]) == 200
+
+
+def test_deleted_while_reading_is_not_found(
+    client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks a template that goes away between the look and the read."""
+    identifier = _uploaded(client)["id"]
+    read = file_folder.FileFolder.read
+
+    def deleted_first(
+        folder: file_folder.FileFolder, sha256: str, size: int
+    ) -> bytes | None:
+        monkeypatch.setattr(file_folder.FileFolder, "read", read)
+        assert client.delete(f"/api/templates/{identifier}").status_code == 204
+        return read(folder, sha256, size)
+
+    monkeypatch.setattr(file_folder.FileFolder, "read", deleted_first)
+
+    assert _fill(client, identifier) == 404

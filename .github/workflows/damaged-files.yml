@@ -36,4 +36,4 @@ jobs:
           # No other run had these numbers, and no pull request tries them. A
           # failure says which one repeats it.
           export DAMAGE_FIRST=$((GITHUB_RUN_NUMBER * DAMAGE_FILES))
-          uv run --locked python -m pytest tests/test_damaged_files.py
+          uv run --locked python -m pytest tests/test_damaged_uploads.py

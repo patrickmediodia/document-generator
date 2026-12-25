@@ -1,0 +1,81 @@
+"""Checks and fills damaged documents, and uploads each filled copy again.
+
+`DAMAGE_FILES` sets how many files are tried and `DAMAGE_FIRST` the number of
+the first. A number always builds the same file, so a failure repeats.
+"""
+
+import collections
+import os
+import random
+
+import damage
+import damage_samples
+import pytest
+
+from app import api_models
+from app.word import check
+from app.word import fill
+from app.word import results
+from app.word.filling import prepare
+
+_FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
+_FILES = int(os.environ.get("DAMAGE_FILES", "5000"))
+_TEXTS = ("", "x", "two\nlines", "\tindented", "<w:br/> & ]]>")
+
+
+def _answer(
+    chooser: random.Random, field: api_models.TemplateField
+) -> str | bool:
+    match field.root:
+        case api_models.CheckboxField():
+            return chooser.random() < 0.5
+        case api_models.DateField():
+            return chooser.choice(("", "2000-02-29"))
+        case api_models.ChoiceField(options=options):
+            return chooser.choice(("", *(option.label for option in options)))
+        case api_models.TextField():
+            return chooser.choice(_TEXTS)
+
+
+def _try(content: bytes, chooser: random.Random) -> str:
+    """Uploads a file, fills it and uploads the filled copy.
+
+    Returns:
+        The code of the refusal, or "filled".
+    """
+    scan = check.examine(content)
+    if isinstance(scan, results.Refused):
+        return scan.code
+    answers = {field.root.id: _answer(chooser, field) for field in scan.fields}
+    order = prepare.make(scan, answers)
+    made = fill.make(fill.request(content, order))
+    if not made.startswith(b"PK"):
+        return results.Refused.model_validate_json(made).code
+    again = check.examine(made)
+    # A template of only markers has no fields once they are written over.
+    if isinstance(again, results.Refused):
+        assert again.code == api_models.ErrorCode.NO_FIELDS, again
+    return "filled"
+
+
+@pytest.mark.parametrize("sample", damage_samples.SAMPLES)
+def test_an_undamaged_sample_is_filled(sample: bytes) -> None:
+    """Checks that the damage starts from files that can be used."""
+    assert _try(sample, random.Random(0)) == "filled"
+
+
+def test_every_damaged_file_is_accepted_or_refused() -> None:
+    """Checks that no file crashes the app or gives a copy it refuses."""
+    outcomes: collections.Counter[str] = collections.Counter()
+    for number in range(_FIRST, _FIRST + _FILES):
+        try:
+            outcome = _try(damage.build(number), random.Random(number))
+        except Exception as error:
+            error.add_note(
+                f"Repeat with DAMAGE_FIRST={number} DAMAGE_FILES=1 "
+                "uv run pytest tests/test_damaged_uploads.py"
+            )
+            raise
+        outcomes[outcome] += 1
+    # The damage must reach both answers to mean anything.
+    assert _FILES < 100 or (outcomes["filled"] and len(outcomes) > 1), outcomes

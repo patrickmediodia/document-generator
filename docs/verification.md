@@ -53,7 +53,7 @@ describes Word fairly:
 | `test_field_properties.py` | The app's field rules on random structures, including that ordinary edited fields are accepted |
 | `test_queue_properties.py` | The work queue keeps its limits and order, and gives everything back |
 | `test_field_scan_properties.py` | Finding fields never crashes, repeats exactly and points at each marker |
-| `test_damaged_files.py` | A damaged document is accepted or refused with a code, and the filled copy of an accepted one can be uploaded again |
+| `test_damaged_uploads.py` | A damaged document is accepted or refused with a code, and the filled copy of an accepted one can be uploaded again |
 
 ## Assumed, and not modeled
 
@@ -114,14 +114,14 @@ The same commit draws the same inputs, so running the test again repeats it.
 
 ## Damaged files
 
-`test_damaged_files.py` damages small documents that are built in code. A number
+`test_damaged_uploads.py` damages small documents that are built in code. A number
 decides the document and the damage. Every pull request tries numbers 0 to 4999,
 and the [weekly workflow](../.github/workflows/damaged-files.yml) tries 200,000
 new ones. It does not test the memory and time limits, which have their own
 tests. To repeat a failure, run this in `backend/` with the number it names:
 
 ```sh
-DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest tests/test_damaged_files.py
+DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest tests/test_damaged_uploads.py
 ```
 
 ## Which check to use

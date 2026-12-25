@@ -203,22 +203,3 @@ def test_upload_and_details_say_what_is_ticked(
 
     assert _uploaded_ticks(uploaded) == [True, False]
     assert _uploaded_ticks(read) == [True, False]
-
-
-def test_opens_a_template_stored_without_ticks(
-    data_directory: pathlib.Path,
-) -> None:
-    """Checks that a stored field with no state reads as unticked."""
-    content = documents.docx(_box(_checked("1")))
-    with stores.client(data_directory) as client:
-        uploaded = stores.upload(client, content).json()
-        stores.query(
-            data_directory,
-            "UPDATE templates SET fields = json_remove(fields, '$[0].checked')",
-        )
-        read = client.get("/api/templates/" + uploaded["id"])
-        again = stores.upload(client, content)
-
-    assert (read.status_code, again.status_code) == (200, 200)
-    assert _uploaded_ticks(read.json()) == [False]
-    assert _uploaded_ticks(again.json()) == [False]

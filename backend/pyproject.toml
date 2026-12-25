@@ -92,7 +92,6 @@ extend-select = [
 # These look into a test library in its container.
 "../scripts/ci/container_checks/inside/data_version.py" = ["TID251"]
 "../scripts/ci/container_checks/inside/library_state.py" = ["TID251"]
-"**/tests/test_upgrade.py" = ["S603", "TID251"]
 # Its one check takes a condition and nothing else.
 "**/app/word/refusals.py" = ["FBT001"]
 # Command-line checkers start fixed programs and print what they find.
@@ -105,6 +104,7 @@ extend-select = [
 # Its package builder takes one argument for each thing a test can change.
 "**/tests/documents.py" = ["PLR0913"]
 # These start fixed programs.
+"**/tests/test_processes.py" = ["S603"]
 "**/tests/field_model.py" = ["S603"]
 "**/tests/stores.py" = ["S603", "TID251"]
 "**/tests/test_same_file.py" = ["S603", "S607"]
@@ -120,7 +120,7 @@ extend-select = [
 "../scripts/ci/tests/test_page_size.py" = ["S311"]
 # These draw repeatable random damage and answers.
 "**/tests/damage.py" = ["S311"]
-"**/tests/test_damaged_files.py" = ["S311"]
+"**/tests/test_damaged_uploads.py" = ["S311"]
 # Stand-ins take the arguments of the functions they replace.
 "**/tests/probes.py" = ["ARG001"]
 "**/tests/test_field_properties.py" = ["ARG001"]

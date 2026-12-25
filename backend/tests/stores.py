@@ -3,6 +3,7 @@
 import contextlib
 import datetime
 import hashlib
+import os
 import pathlib
 import sqlite3
 import subprocess
@@ -13,8 +14,11 @@ import apps
 import documents
 from fastapi import testclient
 import httpx2
+import pytest
 
 from app import api_models
+from app import file_folder
+from app import template_store
 from app.database import sqlite
 
 LETTER = documents.docx(documents.paragraph("{{a}}"))
@@ -61,19 +65,92 @@ def query(directory: pathlib.Path, sql: str) -> list[tuple[object, ...]]:
         return database.execute(sql).fetchall()
 
 
-def unmatched(directory: pathlib.Path) -> list[tuple[object, ...]]:
-    """Finds templates without a hash, and hashes without a template.
+def store(directory: pathlib.Path) -> template_store.TemplateStore:
+    """Opens the store of a data directory, as the application does.
 
     Returns:
-        The IDs that are in one table only.
+        The store, which has not started.
     """
-    return query(
-        directory,
-        "SELECT id FROM templates WHERE id NOT IN"
-        " (SELECT template_id FROM template_hashes)"
-        " UNION ALL SELECT template_id FROM template_hashes"
-        " WHERE template_id NOT IN (SELECT id FROM templates)",
+    return template_store.TemplateStore(
+        sqlite.Database(directory), file_folder.FileFolder(directory)
     )
+
+
+def file_path(directory: pathlib.Path, sha256: str) -> pathlib.Path:
+    """Says where a library keeps a file.
+
+    Returns:
+        The path.
+    """
+    return directory / "files" / sha256[:2] / sha256
+
+
+def templates_without_their_file(directory: pathlib.Path) -> list[str]:
+    """Finds templates whose file is missing or holds other bytes.
+
+    Returns:
+        Their fingerprints.
+    """
+    broken = []
+    for (sha256,) in query(directory, "SELECT sha256 FROM templates"):
+        assert isinstance(sha256, str)
+        path = file_path(directory, sha256)
+        if (
+            not path.is_file()
+            or hashlib.sha256(path.read_bytes()).hexdigest() != sha256
+        ):
+            broken.append(sha256)
+    return broken
+
+
+def leftovers(directory: pathlib.Path) -> set[str]:
+    """Finds records and files that no template uses.
+
+    Returns:
+        Their names.
+    """
+    used = {row[0] for row in query(directory, "SELECT sha256 FROM templates")}
+    recorded = {row[0] for row in query(directory, "SELECT sha256 FROM files")}
+    on_disk = {path.name for path in (directory / "files").glob("??/*")}
+    return {str(name) for name in (recorded | on_disk) - used}
+
+
+def record_connections(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[sqlite3.Connection]:
+    """Keeps every connection that is opened from now on.
+
+    Returns:
+        The list that grows, the newest connection last.
+    """
+    opened: list[sqlite3.Connection] = []
+    real = sqlite3.connect
+
+    def connect(
+        database: str,
+        *,
+        timeout: float = 5.0,
+        uri: bool = False,
+        autocommit: bool = True,
+    ) -> sqlite3.Connection:
+        opened.append(
+            real(database, timeout=timeout, uri=uri, autocommit=autocommit)
+        )
+        return opened[-1]
+
+    monkeypatch.setattr(sqlite3, "connect", connect)
+    return opened
+
+
+def leave_a_journal(connection: sqlite3.Connection) -> None:
+    """Makes SQLite write into the database file before the change is saved.
+
+    A process that is killed now leaves what one that is killed while saving
+    leaves: a half changed database, and the journal that undoes it.
+    """
+    connection.execute("PRAGMA cache_size = 1")
+    connection.execute("CREATE TABLE spilled (bytes BLOB)")
+    connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
 
 
 def template(
@@ -98,22 +175,22 @@ def template(
 
 def add_large_templates(directory: pathlib.Path) -> None:
     """Creates a library with five templates whose files are 5 MB each."""
-    store = sqlite.Database(directory)
-    store.prepare()
+    library = store(directory)
+    library.prepare()
     for number in range(5):
         content = bytes([number]) * 5 * 1024 * 1024
-        store.add(template(content, "Large"), content)
+        library.add(template(content, "Large"), content)
 
 
 # Its own process, because the app's tests make theirs unreadable.
 _COUNT_READS = """
 import pathlib, sys
-from app.database import sqlite
+import stores
 
 def bytes_read():
     return int(pathlib.Path("/proc/self/io").read_text().split()[1])
 
-store = sqlite.Database(pathlib.Path(sys.argv[1]))
+store = stores.store(pathlib.Path(sys.argv[1]))
 before = bytes_read()
 getattr(store, sys.argv[2])()
 print(bytes_read() - before)
@@ -128,6 +205,7 @@ def bytes_read_by(directory: pathlib.Path, method: str) -> int:
     """
     counted = subprocess.run(
         [sys.executable, "-c", _COUNT_READS, str(directory), method],
+        env={**os.environ, "PYTHONPATH": "tests:."},
         cwd=pathlib.Path(__file__).resolve().parents[1],
         check=True,
         capture_output=True,

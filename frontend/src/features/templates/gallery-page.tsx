@@ -6,7 +6,7 @@ import {belowLarge, belowSmall} from '@/components/breakpoints';
 
 import {DropOverlay} from './upload/drop-overlay';
 import {GalleryToolbar} from './gallery/gallery-toolbar';
-import {ResultBar} from './results/result-bar';
+import {GalleryMessages} from './results/gallery-messages';
 import {markedId} from './results/result-message';
 import {searchTemplates} from './gallery/search-templates';
 import {TemplateCollection} from './gallery/template-collection';
@@ -14,7 +14,7 @@ import {TemplateCount} from './gallery/template-count';
 import {TemplateDialogs} from './template-dialogs';
 import {TemplateSearch} from './gallery/template-search';
 import {UploadButton} from './upload/upload-button';
-import {UploadProgress} from './upload/upload-progress';
+import {focusReturnedCard} from './focus-returned-card';
 import {useGalleryRefs} from './use-gallery-refs';
 import {useFileDrop} from './upload/use-file-drop';
 import {useResult} from './results/use-result';
@@ -44,11 +44,34 @@ const useStyles = makeStyles({
   },
 });
 
-export function GalleryPage(): ReactElement {
+interface GalleryPageProps {
+  /** False while a form hides the gallery. */
+  isShown: boolean;
+  /** A new number each time the gallery comes back on screen. */
+  visit: number;
+  /** The templates whose forms have answers that are not downloaded. */
+  unfinished: ReadonlySet<string>;
+  /** The template whose form the person has just left. */
+  returnedFrom: string | undefined;
+  /** Told of every template that is no longer in the library. */
+  onRemoved: (templateId: string) => void;
+}
+
+export function GalleryPage({
+  isShown,
+  visit,
+  unfinished,
+  returnedFrom,
+  onRemoved,
+}: GalleryPageProps): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
   const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
-  const {list, templates, reload, add, remove} = useTemplateList();
+  const {list, templates, reload, add, remove} = useTemplateList({
+    visit,
+    onLoaded: () => focusReturnedCard(returnedFrom, headingRef),
+    onRemoved,
+  });
   const {result, show, replace, clear} = useResult();
   const [search, setSearch] = useState('');
   const dialogs = useTemplateDialogs((template) => {
@@ -76,17 +99,15 @@ export function GalleryPage(): ReactElement {
     replace,
   });
   const takesDrops =
-    list.status === 'ready' && !dialogs.isOpen && upload.fileName === undefined;
+    isShown &&
+    list.status === 'ready' &&
+    !dialogs.isOpen &&
+    upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);
   const matches = searchTemplates(templates, search);
 
   function chooseFile() {
     fileInputRef.current?.click();
-  }
-
-  function retryList() {
-    headingRef.current?.focus();
-    reload();
   }
 
   return (
@@ -104,21 +125,15 @@ export function GalleryPage(): ReactElement {
           <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
         )}
       </GalleryToolbar>
-      {upload.fileName !== undefined && (
-        <UploadProgress fileName={upload.fileName} />
-      )}
-      {result && (
-        <ResultBar
-          // A new element for every message, so that each one is announced.
-          key={result.id}
-          refs={refs}
-          message={result.message}
-          onClear={clear}
-          onChooseFile={chooseFile}
-          onUpload={upload.retry}
-          onShowTemplate={showStored}
-        />
-      )}
+      <GalleryMessages
+        uploadingFile={upload.fileName}
+        refs={refs}
+        result={result}
+        onClear={clear}
+        onChooseFile={chooseFile}
+        onUpload={upload.retry}
+        onShowTemplate={showStored}
+      />
       <TemplateCount
         shown={matches.length}
         total={templates.length}
@@ -132,12 +147,16 @@ export function GalleryPage(): ReactElement {
           setSearch('');
           searchRef.current?.focus();
         }}
-        onRetry={retryList}
+        onRetry={() => {
+          headingRef.current?.focus();
+          reload();
+        }}
+        unfinished={unfinished}
         marked={{id: markedId(result), ref: refs.markedCardRef}}
         {...dialogs.cardActions}
       />
       {invitesDrop && <DropOverlay />}
-      <TemplateDialogs {...dialogs} />
+      <TemplateDialogs {...dialogs} isShown={isShown} unfinished={unfinished} />
     </main>
   );
 }

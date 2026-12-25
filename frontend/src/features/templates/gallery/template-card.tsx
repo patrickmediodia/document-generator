@@ -1,5 +1,6 @@
 import type {ReactElement, Ref} from 'react';
 import {
+  Badge,
   Button,
   Caption1,
   Card,
@@ -13,13 +14,52 @@ import {
 } from '@fluentui/react-components';
 import {DeleteRegular, DocumentTextRegular} from '@fluentui/react-icons';
 
+import {templateAddress} from '@/lib/addresses';
+
+import {cardLinkId} from './card-link-id';
 import {useCardStyles} from './card-styles';
 import {formatDate} from '../format-date';
 import {shortFingerprint} from '../short-fingerprint';
 import type {TemplateSummary} from '../template-answers';
 
+// Above the link, whose clickable area covers the rest of the card.
+const aboveLink = {position: 'relative', zIndex: 1} as const;
+
 const useStyles = makeStyles({
+  card: {
+    ':hover': {
+      backgroundColor: tokens.colorNeutralBackground1Hover,
+      boxShadow: tokens.shadow8,
+    },
+  },
   name: {margin: 0, overflowWrap: 'anywhere'},
+  link: {
+    color: tokens.colorNeutralForeground1,
+    fontSize: 'inherit',
+    fontWeight: 'inherit',
+    lineHeight: 'inherit',
+    '::after': {
+      content: '""',
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: tokens.borderRadiusMedium,
+    },
+    ':hover': {
+      color: tokens.colorNeutralForeground1,
+      textDecorationLine: 'none',
+    },
+    ':active': {color: tokens.colorNeutralForeground1},
+    ':focus-visible::after': {
+      outlineWidth: tokens.strokeWidthThick,
+      outlineStyle: 'solid',
+      outlineColor: tokens.colorStrokeFocus2,
+      outlineOffset: `calc(-1 * ${tokens.strokeWidthThick})`,
+    },
+  },
+  badge: {alignSelf: 'start'},
   detail: {color: tokens.colorNeutralForeground3},
   marked: {
     outline: `${tokens.strokeWidthThick} solid ${tokens.colorBrandStroke1}`,
@@ -29,8 +69,10 @@ const useStyles = makeStyles({
   hash: {
     fontFamily: tokens.fontFamilyMonospace,
     textDecorationLine: 'underline',
+    ...aboveLink,
   },
   delete: {
+    ...aboveLink,
     alignSelf: 'start',
     marginBlockStart: tokens.spacingVerticalS,
     marginInline: tokens.spacingHorizontalXS,
@@ -47,11 +89,14 @@ interface TemplateCardProps extends CardActions {
   template: TemplateSummary;
   /** Set on the card that a message points to, for moving focus to it. */
   markedRef: Ref<HTMLHeadingElement> | undefined;
+  /** The template's form has answers that have not been downloaded. */
+  isUnfinished: boolean;
 }
 
 export function TemplateCard({
   template,
   markedRef,
+  isUnfinished,
   onDelete,
   onShowFingerprint,
 }: TemplateCardProps): ReactElement {
@@ -65,7 +110,11 @@ export function TemplateCard({
 
   return (
     <Card
-      className={mergeClasses(layout.card, isMarked && styles.marked)}
+      className={mergeClasses(
+        layout.card,
+        styles.card,
+        isMarked && styles.marked,
+      )}
       role="presentation"
       {...(isMarked && {'data-marked': true})}
     >
@@ -78,8 +127,19 @@ export function TemplateCard({
           className={styles.name}
           {...(isMarked && {ref: markedRef, tabIndex: -1})}
         >
-          {name}
+          <Link
+            id={cardLinkId(template.id)}
+            className={styles.link}
+            href={templateAddress(template.id)}
+          >
+            {name}
+          </Link>
         </Subtitle2>
+        {isUnfinished && (
+          <Badge className={styles.badge} appearance="tint" color="brand">
+            Unfinished
+          </Badge>
+        )}
         <Caption1 className={styles.detail}>
           {fieldCount === 1 ? '1 field' : `${fieldCount} fields`}
         </Caption1>

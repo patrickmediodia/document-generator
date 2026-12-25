@@ -1,6 +1,8 @@
 import {useAnnounce} from '@fluentui/react-components';
 import {useRef, useState} from 'react';
 
+import {useRequestSignal} from '@/components/use-request-signal';
+
 import {checkFiles} from './check-files';
 import {describeUpload} from './describe-upload';
 import type {ResultMessage} from '../results/result-message';
@@ -8,7 +10,6 @@ import type {TemplateSummary} from '../template-answers';
 import {uploadTemplate} from '../templates-api';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
-import {useRequestSignal} from '../use-request-signal';
 
 export const progressText = 'Checking the document for fields…';
 
