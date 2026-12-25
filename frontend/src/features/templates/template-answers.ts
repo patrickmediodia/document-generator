@@ -1,5 +1,6 @@
 /* Checks what the API answers before the page uses it. */
 import type {components} from '@/api-types';
+import {isCount, isRecord, readEach} from '@/lib/read-json';
 
 export type TemplateSummary = components['schemas']['TemplateSummary'];
 
@@ -22,14 +23,6 @@ export interface TemplateDetails {
 export interface UploadedTemplate extends TemplateDetails {
   /** The file was in the library before this upload. */
   wasStored: boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 function isSha256(value: unknown): value is string {
@@ -69,18 +62,6 @@ function readNotice(value: unknown): Notice | undefined {
   return typeof code === 'string' && typeof message === 'string'
     ? {message, isToCheck: code === toCheckCode}
     : undefined;
-}
-
-/** Reads every item, or nothing if the value is not a list of good items. */
-function readEach<Item>(
-  value: unknown,
-  readItem: (item: unknown) => Item | undefined,
-): Item[] | undefined {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-  const items = value.map(readItem).filter((item) => item !== undefined);
-  return items.length === value.length ? items : undefined;
 }
 
 export async function readTemplateList(

@@ -14,6 +14,7 @@ interface TemplateCollectionProps extends CardActions {
   search: string;
   onClearSearch: () => void;
   marked: MarkedCard;
+  unfinished: ReadonlySet<string>;
   onRetry: () => void;
 }
 

@@ -9,7 +9,9 @@ offer letters, certificates and leave requests.
 > [!NOTE]
 > The app is still being built, and this page describes the first full release.
 > So far you can
-> [keep a library of templates](#your-templates). Filling them in comes next.
+> [keep a library of templates](#your-templates),
+> [fill one in](#fill-in-a-template) and download the Word file. The preview and
+> PDF come later.
 
 ## What it does
 
@@ -33,8 +35,24 @@ found and when you uploaded it.
   template cannot be brought back.
 
 When something fails, the page says why and what to do next. It follows your
-system's light or dark setting, and everything works by keyboard. Cards do not
-open yet.
+system's light or dark setting, and everything works by keyboard.
+
+## Fill in a template
+
+Select a card to open its form. The form has its own address, so you can bookmark
+it or open it in a new tab. Each field appears once, in the order of the
+document, and one used in several places says how often. A box that is ticked in
+the template starts ticked.
+
+- **Download** with **Download Word file**. If fields are blank, the app lists
+  them first, and you can download anyway or keep editing.
+- **Come back** later. Your answers stay while the app is open in your browser
+  tab, and the card shows **Unfinished** until you download them.
+- **Start again** with **Clear answers**, which asks first.
+
+Answers are only kept in the open page. Reloading or closing it loses them, so
+the browser asks first while there are answers that you have not downloaded. Some
+phone browsers do not ask.
 
 ## Make a template
 

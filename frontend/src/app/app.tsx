@@ -7,10 +7,9 @@ import {
 } from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
-import {GalleryPage} from '@/features/templates/gallery-page';
-
 import {AppBar} from './app-bar';
 import {ErrorBoundary} from './error-boundary';
+import {Pages} from './pages';
 import {useSystemTheme} from './use-system-theme';
 
 const useDocumentStyles = makeStaticStyles({body: {margin: 0}});
@@ -36,7 +35,7 @@ export function App(): ReactElement {
         <AriaLiveAnnouncer>
           <div className={styles.window}>
             <AppBar />
-            <GalleryPage />
+            <Pages />
           </div>
         </AriaLiveAnnouncer>
       </ErrorBoundary>

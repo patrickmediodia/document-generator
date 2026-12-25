@@ -61,3 +61,19 @@ export async function addTemplates(
     expect(response.status()).toBe(201);
   }
 }
+
+/** Adds one template from the given file, and gives its ID. */
+export async function addDocument(
+  request: APIRequestContext,
+  name: string,
+  data: Buffer,
+): Promise<string> {
+  const response = await request.post('/api/templates', {
+    params: {filename: `${name}.docx`},
+    headers: {'content-type': wordType},
+    data,
+  });
+  expect(response.status()).toBe(201);
+  const body: unknown = await response.json();
+  return /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(body))?.groups?.id ?? '';
+}
