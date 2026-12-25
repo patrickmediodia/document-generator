@@ -29,7 +29,16 @@ function failed(text: string, onRetry: () => void): Message {
   };
 }
 
-function toMessage(outcome: Outcome, onRetry: () => void): Message {
+/** The text, with what is said about the answers if the form holds any. */
+function about(text: string, answers: string, keepsAnswers: boolean): string {
+  return keepsAnswers ? `${text} ${answers}` : text;
+}
+
+function toMessage(
+  outcome: Outcome,
+  onRetry: () => void,
+  keepsAnswers: boolean,
+): Message {
   switch (outcome.kind) {
     case 'invalid':
       return {
@@ -41,13 +50,21 @@ function toMessage(outcome: Outcome, onRetry: () => void): Message {
       return {
         intent: 'success',
         title: `${outcome.fileName} downloaded.`,
-        text: "Find it in your browser's downloads. Your answers are still here if you want to change something.",
+        text: about(
+          "Find it in your browser's downloads.",
+          'Your answers are still here if you want to change something.',
+          keepsAnswers,
+        ),
       };
     case 'refused':
       return failed(outcome.reason, onRetry);
     case 'unanswered':
       return failed(
-        "The app didn't respond. Your answers are still here.",
+        about(
+          "The app didn't respond.",
+          'Your answers are still here.',
+          keepsAnswers,
+        ),
         onRetry,
       );
     case 'gone':
@@ -67,6 +84,8 @@ function toMessage(outcome: Outcome, onRetry: () => void): Message {
 
 interface DownloadMessageProps {
   outcome: Outcome;
+  /** Whether the form holds answers, which the message can speak of. */
+  keepsAnswers: boolean;
   onRetry: () => void;
   /** Closes the message of a success, which nothing else needs. */
   onDismiss: () => void;
@@ -74,10 +93,15 @@ interface DownloadMessageProps {
 
 export function DownloadMessage({
   outcome,
+  keepsAnswers,
   onRetry,
   onDismiss,
 }: DownloadMessageProps): ReactElement {
-  const {intent, title, text, action} = toMessage(outcome, onRetry);
+  const {intent, title, text, action} = toMessage(
+    outcome,
+    onRetry,
+    keepsAnswers,
+  );
 
   return (
     <MessageBar

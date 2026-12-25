@@ -9,12 +9,14 @@ from lxml import etree
 
 from app import api_models
 from app.word import controls
+from app.word import equation_text
 from app.word import markers
 from app.word import markup
 from app.word import places
 
 type Found = places.Place | places.Skipped | places.BoxWithMarkers
 
+_EQUATION = f"{markup.MATH}oMath"
 _PARAGRAPH = f"{markup.WORD}p"
 _CONTROL = f"{markup.WORD}sdt"
 _CHOICE = f"{markup.COMPATIBILITY}Choice"
@@ -87,13 +89,12 @@ class _Walker:
         """
         two_forms: bool | None = None
         unnamed = self._unnamed
-        for child in node:
+        read = (child for child in node if child.tag not in _IGNORED)
+        for child in read:
             tag = child.tag
             # Word saves some content, such as text boxes, in two forms.
             if tag == _FALLBACK and two_forms is None:
                 two_forms = node.find(_CHOICE) is not None
-            if tag in _IGNORED:
-                continue
             self._position += 1
             if tag == _FALLBACK and two_forms:
                 yield from self._second_form(child, fixed, unnamed)
@@ -105,6 +106,9 @@ class _Walker:
                 text.add(
                     self._position, child, fixed=fixed is not _Fixed.NOTHING
                 )
+            elif tag == _EQUATION:
+                yield from equation_text.find(child)
+                yield from self.walk(child, text, fixed)
             else:
                 yield from self.walk(child, text, fixed)
 

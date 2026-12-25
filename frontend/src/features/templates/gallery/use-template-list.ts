@@ -1,3 +1,4 @@
+/* Loads the templates, and keeps the list in step with what the page does. */
 import {useEffect, useRef, useState} from 'react';
 
 import type {ApiResult} from '@/lib/request-api';
@@ -40,6 +41,8 @@ interface TemplateListControl {
   /** The visit whose list last arrived, or failed to. */
   loadedVisit: number | undefined;
   reload: () => void;
+  /** Asks for the list again, and keeps the cards until it arrives. */
+  refresh: () => void;
   /** Puts a template in its place by date, unless it is there already. */
   add: (added: TemplateSummary) => void;
   remove: (removedId: string) => void;
@@ -52,7 +55,6 @@ interface TemplateListOptions {
   onRemoved: (templateId: string) => void;
 }
 
-/** Loads the templates, and keeps the list in step with what the page does. */
 export function useTemplateList({
   visit,
   onRemoved,
@@ -70,7 +72,14 @@ export function useTemplateList({
       const result = await listTemplates(controller.signal);
       if (result.kind !== 'cancelled') {
         isAskingRef.current = false;
-        setList(toList(result));
+        const next = toList(result);
+        // Cards on screen are worth more than the news that asking failed.
+        setList((current) =>
+          current.status === 'ready' && next.status === 'failed'
+            ? // A copy, so that the answer counts as one.
+              {...current}
+            : next,
+        );
         setLoadedVisit(visit);
       }
     }
@@ -99,8 +108,11 @@ export function useTemplateList({
     loadedVisit,
     reload() {
       setList({status: 'loading'});
+      // The answer to a retry counts as the visit's list anew.
+      setLoadedVisit(undefined);
       refresh();
     },
+    refresh,
     add(added: TemplateSummary) {
       changeTemplates((templates) => withTemplate(templates, added));
       // A list asked for before the file was stored would drop it again.
@@ -112,6 +124,10 @@ export function useTemplateList({
       changeTemplates((templates) =>
         templates.filter(({id}) => id !== removedId),
       );
+      // A list asked for before the deletion would bring it back.
+      if (isAskingRef.current) {
+        refresh();
+      }
       onRemoved(removedId);
     },
   };

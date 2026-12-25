@@ -39,6 +39,13 @@ guide, with absolute imports.
 | `checking.py` | Running the check and filling programs and reading their answers |
 | `limited_process.py` | Running a program in a new process, within limits |
 | `document_maker.py` | Making a filled document from a stored template |
+| `pdf/` | Turning a filled document into a PDF through the converters |
+| `pdf/making.py` | Making a PDF for a client that still waits |
+| `pdf/converters.py` | The converters' folders, and one document's way through them |
+| `pdf/dispatcher.py` | Who gets a free converter, and the limits of waiting |
+| `pdf/sockets.py` | Each folder's socket, and one connection at a time |
+| `pdf/conversation.py` | One connection: what is sent, and when an answer is taken |
+| `pdf/wire.py` | The lines and lengths, and their limits |
 | `template_library.py` | Adding, finding and deleting templates |
 | `template_store.py` | Keeping each template and its file together, by the order of its steps |
 | `file_folder.py` | The files on disk, each named by its fingerprint |

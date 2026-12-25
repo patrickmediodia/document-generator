@@ -65,6 +65,8 @@ class ErrorCode(StrEnum):
     SERVER_BUSY = "server_busy"
     ANSWERS_TOO_LARGE = "answers_too_large"
     INVALID_ANSWERS = "invalid_answers"
+    CONVERSION_FAILED = "conversion_failed"
+    CONVERTER_UNAVAILABLE = "converter_unavailable"
 
 
 class NoticeCode(StrEnum):
@@ -72,6 +74,7 @@ class NoticeCode(StrEnum):
     UNSUPPORTED_CONTROL = "unsupported_control"
     LOCKED_CONTENT = "locked_content"
     DIFFERING_CHECKBOXES = "differing_checkboxes"
+    MARKER_IN_EQUATION = "marker_in_equation"
 
 
 class TemplateSummary(BaseModel):

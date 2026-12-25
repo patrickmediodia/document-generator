@@ -101,6 +101,37 @@ test('ignores a file dropped on the page while a form is open', async ({
   expect(uploads).toStrictEqual([]);
 });
 
+test('asks for nothing while a form is open, and returns to the card', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Invoice');
+  await page.goto('/');
+  await openForm(page, 'Invoice');
+  let asked = 0;
+  page.on('request', (sent) => {
+    if (new URL(sent.url()).pathname === '/api/templates') {
+      asked += 1;
+    }
+  });
+
+  // The tab is hidden, then shown again.
+  await page.evaluate(() => {
+    for (const state of ['hidden', 'visible']) {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => state,
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+  expect(asked).toBe(0);
+  await backToGallery(page);
+
+  await expect(page.getByRole('link', {name: 'Invoice'})).toBeFocused();
+});
+
 test('drops a card whose template went while a form was open', async ({
   page,
   request,
@@ -116,4 +147,27 @@ test('drops a card whose template went while a form was open', async ({
 
   await expect(page.getByRole('link', {name: 'Invoice'})).toBeFocused();
   await expect(page.getByRole('link', {name: 'Offer'})).toBeHidden();
+});
+
+test('leaves the list alone while a form hides it, and returns to the card', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Offer', 'Invoice');
+  await page.goto('/');
+  await openForm(page, 'Invoice');
+  await page.getByRole('textbox', {name: 'Client'}).focus();
+  let lists = 0;
+  page.on('request', (sent) => {
+    lists += sent.url().endsWith('/api/templates') ? 1 : 0;
+  });
+
+  // As on the way back from another tab.
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await backToGallery(page);
+
+  await expect(page.getByRole('link', {name: 'Invoice'})).toBeFocused();
+  expect(lists).toBe(1);
 });

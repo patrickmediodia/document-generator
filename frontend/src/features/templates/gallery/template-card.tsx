@@ -30,6 +30,8 @@ const useStyles = makeStyles({
     ':hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
       boxShadow: tokens.shadow8,
+      // The link's own blue is too faint on the lighter dark background.
+      '& button.fui-Link': {color: tokens.colorBrandForeground2Hover},
     },
   },
   name: {margin: 0, overflowWrap: 'anywhere'},

@@ -120,6 +120,19 @@ def _date_format(kind: etree._Element) -> str | None:
     return None if written is None else _value(written) or None
 
 
+def _is_words_prompt(items: list[etree._Element]) -> bool:
+    """Checks whether a list starts with the entry that Word adds to ask.
+
+    Word words it in its own language, so it is known by its form: it has no
+    display text, where every other item has one.
+
+    Returns:
+        True if it does.
+    """
+    shown = [f"{markup.WORD}displayText" in item.attrib for item in items]
+    return len(shown) > 1 and not shown[0] and all(shown[1:])
+
+
 def _options(
     kind: etree._Element, prompt: str | None
 ) -> tuple[tuple[str, str], ...]:
@@ -128,8 +141,11 @@ def _options(
     Returns:
         The label and value of each item.
     """
+    items = list(kind.iter(f"{markup.WORD}listItem"))
+    if _is_words_prompt(items):
+        items = items[1:]
     options: list[tuple[str, str]] = []
-    for item in kind.iter(f"{markup.WORD}listItem"):
+    for item in items:
         value = _value(item, "value")
         label = _value(item, "displayText") or value
         if value and label != prompt:

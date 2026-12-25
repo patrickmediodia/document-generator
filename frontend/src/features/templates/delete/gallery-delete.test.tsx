@@ -124,3 +124,36 @@ test('cancels the deletion when the page is left', async () => {
 
   expect(signals.map((signal) => signal?.aborted)).toStrictEqual([true]);
 });
+
+test('keeps a card deleted when an older list arrives afterwards', async () => {
+  let lists = 0;
+  let sendOldList: (list: Response) => void = () => undefined;
+  const {comeBack} = renderGallery((request) => {
+    if (request.startsWith('DELETE')) {
+      return deleted();
+    }
+    lists += 1;
+    if (lists === 2) {
+      return new Promise<Response>((resolve) => {
+        sendOldList = resolve;
+      });
+    }
+    return lists === 1 ? listOf(summary('Invoice')) : listOf();
+  });
+  const opener = await screen.findByRole('button', {name: 'Delete Invoice'});
+  comeBack();
+  fireEvent.click(opener);
+  await screen.findByRole('alertdialog', {name: 'Delete "Invoice"?'});
+  fireEvent.click(button('Delete'));
+  await screen.findByText('Invoice deleted.');
+
+  await act(async () => {
+    sendOldList(listOf(summary('Invoice')));
+    await Promise.resolve();
+  });
+
+  expect(screen.queryByRole('heading', {name: 'Invoice'})).toBeNull();
+  expect(
+    screen.getByRole('heading', {name: 'Add your first template'}),
+  ).toBeDefined();
+});

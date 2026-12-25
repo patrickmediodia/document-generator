@@ -82,6 +82,9 @@ real templates is in either. Before updating from one, stop the app and keep a
 copy of its directory. Then start with an empty directory and upload the
 templates again. To go back, start the older version with the old directory. It
 does not open a library in format 3.
+A version without the notice about equations answers 503 `storage_unavailable`
+when a template that has this notice is opened or uploaded again, until you
+delete the template and upload the file again.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose down --volumes` removes it, with every
@@ -128,6 +131,15 @@ curl --data-binary @letter.docx \
 Fields come from text, date, dropdown, combo box and checkbox content controls,
 and from `{{name}}` text. A document needs at least one. The response's
 `notices` list what was left out, such as locked or unsupported controls.
+Equations are not filled. The `notices` also name `{{name}}` text inside one,
+though not in every case, such as in locked content or past 50 notices.
+
+A list's options leave out the entry that asks for a choice, such as Word's
+"Choose an item.", in any language. It is known by its form: the first entry has
+no display text, where every other entry has one. A list with only Word's entry
+offers it, unless the control still shows it as its prompt. In a list that also
+has other entries without display text, the filled copy, uploaded again, may offer
+fewer options.
 
 In Google Docs files, a control tagged `goog_rdk_` and a number, with no title or
 kind, is only a wrapper: it is never a field, and its own lock does not count.
@@ -135,9 +147,7 @@ kind, is only a wrapper: it is never a field, and its own lock does not count.
 A checkbox field's `checked` tells whether the template has the box ticked, read
 from the control's state and not from the symbol that it shows. It is `false` if
 boxes of one name differ, and the `notices` then name the field. Filling does not
-use it: a box without an answer is unticked, so send `true` to keep a tick. A
-template that was stored without `checked` reads as unticked. To read its ticks,
-delete it and upload the file again.
+use it: a box without an answer is unticked, so send `true` to keep a tick.
 
 | Limit | Value |
 | --- | --- |
@@ -199,7 +209,8 @@ curl -H 'Content-Type: application/json' \
   'http://127.0.0.1:8000/api/templates/TEMPLATE_ID/documents'
 ```
 
-Neither the answers nor the document are stored or logged.
+Neither the answers nor the document are stored or logged. For a PDF instead,
+see [PDFs](pdf.md).
 
 | Field | Accepted | Written as |
 | --- | --- | --- |
@@ -231,7 +242,9 @@ Filling does the following.
   part of the date is lost.
 - Characters that XML cannot hold are left out.
 - The result is an ordinary `.docx`, also from a `.dotx`, without a link to an
-  attached template. Parts that hold no filled place are copied unchanged.
+  attached template. Parts that hold no filled place are copied unchanged. So is
+  a file inside the template that no part of the document uses: a template can
+  carry an unrelated file into every document made from it.
 
 Filling does not do the following.
 
@@ -262,6 +275,7 @@ can take up to about a minute.
 
 | Limit | Value | Refusal |
 | --- | --- | --- |
+| Open connections, idle ones included | 400 | 503, plain text |
 | Uploads and fillings received, waiting or running | 16 | 503 `server_busy` |
 | Checks and fillings at once | 3 | Others wait, first come, first served |
 | Time for a body to arrive | 30 seconds | 503 `server_busy` |
@@ -271,10 +285,22 @@ can take up to about a minute.
 | Answer of a check | 8 MB | 422 `check_failed` |
 | Filled document | 48 MB | 422 `check_failed` |
 
+The server program keeps the first limit, set by `--limit-concurrency` where it
+is started. Once 400 connections are open, counting the caller's own, it answers
+every request at once with 503 and the plain text `Service Unavailable`, not the
+API's JSON error. A caller that is still sending a large file sees the
+connection reset instead. The health check is refused too, so a container shows
+as unhealthy until connections close. The server serves again as soon as they
+do. A browser opens about 6 connections, so 50 people stay below the limit. A
+connection that never finishes its first lines counts too, and the server does
+not end it: whoever holds 400 of those keeps everyone out for as long as they
+are held.
+
 Run one server process. The limits apply to each process, so more processes allow
-more uploads and need more memory. Allow about 2 GB of free memory: three such
-processes can use about 1.6 GB together, and waiting uploads about 160 MB, or
-twice that for a moment.
+more uploads and need more memory. Allow about 2.5 GB of free memory, which the
+container's limit of 2,560 MB gives. Three such processes can use about 1.6 GB
+together, the app with 400 connections sending answers about 600 MB, and waiting
+uploads up to 320 MB for a moment.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call
@@ -299,4 +325,5 @@ Do not run the server as root: root is exempt from some of the limits.
 The filter does not stop a document that takes over the XML or ZIP parser from
 approving itself or returning a harmful finished document, nor an attack on a
 flaw in Linux through one of the allowed calls. Keep `lxml` up to date. Anyone
-who can reach the app can also fill the disk or keep the queue busy.
+who can reach the app can also fill the disk, keep the queue busy or hold
+enough connections that everyone else is refused.

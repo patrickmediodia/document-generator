@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import json
 import pathlib
 import platform
+import signal
 import socket
 import stat
 import subprocess
@@ -193,6 +194,22 @@ def test_reading_the_clock_is_not_refused() -> None:
 
     assert isinstance(answer, dict)
     assert answer["message"] == "allowed"
+
+
+# An ARM computer cannot make a 32-bit call from a 64-bit program.
+@pytest.mark.skipif(platform.machine() != "x86_64", reason="Intel only")
+def test_ends_a_process_that_calls_as_another_processor_type() -> None:
+    """Checks a 32-bit call, whose numbers the filter does not know."""
+    # Without the filter the call answers, so refusing it means something.
+    unfiltered = _run_probe("32-bit-call-unfiltered")
+    if unfiltered.returncode == -signal.SIGSEGV:
+        pytest.skip("This kernel runs without 32-bit calls")
+    assert int(unfiltered.stdout) > 0
+
+    finished = _run_probe("32-bit-call")
+
+    assert finished.returncode == -signal.SIGSYS
+    assert finished.stdout == b""
 
 
 def test_does_not_report_a_refused_call_as_damage() -> None:

@@ -92,6 +92,8 @@ extend-select = [
 # These look into a test library in its container.
 "../scripts/ci/container_checks/inside/data_version.py" = ["TID251"]
 "../scripts/ci/container_checks/inside/library_state.py" = ["TID251"]
+# It looks through the /tmp of the app's container.
+"../scripts/ci/container_checks/inside/search_data.py" = ["S108"]
 # Its one check takes a condition and nothing else.
 "**/app/word/refusals.py" = ["FBT001"]
 # Command-line checkers start fixed programs and print what they find.
@@ -108,6 +110,8 @@ extend-select = [
 "../converter/converter_service/*.py" = ["S108"]
 # Its package builder takes one argument for each thing a test can change.
 "**/tests/documents.py" = ["PLR0913"]
+# It starts the server as the container does.
+"**/tests/test_request_limit.py" = ["S603"]
 # These start fixed programs.
 "**/tests/test_processes.py" = ["S603"]
 "**/tests/field_model.py" = ["S603"]

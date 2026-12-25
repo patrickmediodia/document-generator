@@ -1,6 +1,7 @@
 /*
- * A list to choose from that also takes other text. It never replaces what a
- * person typed unless they choose an option by Enter or pointer.
+ * A list to choose from that also takes other text. It replaces what a person
+ * typed only with an option that they choose by Enter or pointer, or, on
+ * leaving, with the one that differs from it only in capitals.
  */
 import {Combobox, makeStyles, Option} from '@fluentui/react-components';
 import type {ComboboxProps, SelectionEvents} from '@fluentui/react-components';
@@ -8,6 +9,7 @@ import {useState} from 'react';
 import type {ReactElement} from 'react';
 
 import type {ControlProps} from './field-control';
+import {listSpelling} from './list-spelling';
 import {keyed} from './option-list';
 
 const useStyles = makeStyles({combobox: {minWidth: 0}});
@@ -72,7 +74,13 @@ export function ComboboxControl({
           close();
         }
       }}
-      onBlur={close}
+      onBlur={() => {
+        close();
+        const listed = listSpelling(options, value);
+        if (listed !== undefined && listed !== value) {
+          onAnswer(listed);
+        }
+      }}
     >
       {keyed(matches).map(({key, option}) => (
         <Option key={key}>{option}</Option>

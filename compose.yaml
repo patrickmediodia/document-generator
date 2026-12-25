@@ -2,6 +2,30 @@
 # The fixed name keeps the same data, whichever folder this is run from.
 name: documents-generator
 
+# Turns one document at a time into a PDF. It has no network, and it must be
+# process 1 of its container, so it has no `init`.
+x-converter: &converter
+  build: converter
+  pull_policy: build
+  init: false
+  network_mode: none
+  read_only: true
+  tmpfs:
+    - /tmp:size=1g,mode=1777
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 1g
+  memswap_limit: 1g
+  cpus: 2
+  # Less than the app's, so that the page stays quick while all are busy.
+  cpu_shares: 256
+  pids_limit: 64
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+
 services:
   app:
     build: .
@@ -9,8 +33,16 @@ services:
     pull_policy: build
     ports:
       - "127.0.0.1:${DOCGEN_PORT:-8000}:8000"
+    environment:
+      # One folder for each converter. The app makes a socket in each.
+      DOCGEN_CONVERTER_FOLDERS: >-
+        /run/converter-1:/run/converter-2:/run/converter-3:/run/converter-4
     volumes:
       - templates:/data
+      - converter-1:/run/converter-1
+      - converter-2:/run/converter-2
+      - converter-3:/run/converter-3
+      - converter-4:/run/converter-4
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -36,5 +68,23 @@ services:
       options:
         max-size: 10m
 
+  # A converter can only read its folder, and no converter sees another's.
+  converter-1:
+    <<: *converter
+    volumes: ["converter-1:/run/converter:ro"]
+  converter-2:
+    <<: *converter
+    volumes: ["converter-2:/run/converter:ro"]
+  converter-3:
+    <<: *converter
+    volumes: ["converter-3:/run/converter:ro"]
+  converter-4:
+    <<: *converter
+    volumes: ["converter-4:/run/converter:ro"]
+
 volumes:
   templates:
+  converter-1:
+  converter-2:
+  converter-3:
+  converter-4:

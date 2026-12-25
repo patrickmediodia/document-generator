@@ -66,6 +66,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectNoViolations(page);
     });
 
+    test('has no violations on a card under the mouse', async ({
+      page,
+      request,
+    }) => {
+      await addTemplates(request, 'Invoice');
+      await page.goto('/');
+
+      await page.getByRole('heading', {name: 'Invoice'}).hover();
+      await expectNoViolations(page);
+      await page.getByRole('button', {name: /^Fingerprint /u}).hover();
+      await expectNoViolations(page);
+    });
+
     test.describe(() => {
       // The file without fields is refused.
       test.use(causesErrors(errorStatus(422)));

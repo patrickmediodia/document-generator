@@ -20,6 +20,7 @@ from app import template_library
 from app import template_store
 from app import work_queue
 from app.database import sqlite
+from app.pdf import converters
 from app.word import limits
 
 
@@ -117,8 +118,11 @@ def _utc_now() -> datetime.datetime:
     return datetime.datetime.now(datetime.UTC)
 
 
-def get_clock() -> Callable[[], datetime.datetime]:
+async def get_clock() -> Callable[[], datetime.datetime]:
     """Gives the source of the current time.
+
+    A plain function would be run in a thread, and each filling would wait for
+    it before taking its place in the work queue.
 
     Returns:
         A function that returns the time in UTC.
@@ -160,4 +164,22 @@ async def get_document_maker(
 
 DocumentMakerDep = Annotated[
     document_maker.DocumentMaker, fastapi.Depends(get_document_maker)
+]
+
+
+async def get_converters(
+    settings: SettingsDep,
+) -> AsyncIterator[converters.Converters]:
+    """Listens for converters from startup to shutdown.
+
+    Yields:
+        The converters, which the app does not wait for.
+    """
+    async with converters.Converters(settings.converter_folders) as running:
+        yield running
+
+
+ConvertersDep = Annotated[
+    converters.Converters,
+    fastapi.Depends(get_converters, scope="lifespan"),
 ]

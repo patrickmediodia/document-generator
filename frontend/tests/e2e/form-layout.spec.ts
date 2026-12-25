@@ -72,6 +72,61 @@ test('keeps the count at the start and Download at the end', async ({
   expect(drawer.x + drawer.width - (button.x + button.width)).toBe(24);
 });
 
+const link =
+  'https://example.com/suppliers/registration/2027/forms/vendor-details?id=1234567890&language=en';
+
+for (const width of [320, 1280]) {
+  test(`wraps a line without spaces in its box at ${width} px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await openForm(page, request, {text: ['Website', 'Signature']});
+    const website = page.getByRole('textbox', {name: 'Website'});
+
+    await website.fill(link.repeat(3));
+    await page.getByRole('textbox', {name: 'Signature'}).fill('_'.repeat(200));
+
+    await expectNoSidewaysScroll(page);
+    const found = await box(website);
+    expect(found.x + found.width).toBeLessThanOrEqual(width);
+    // The text takes more lines rather than more width.
+    expect(found.height).toBeGreaterThan(32);
+  });
+}
+
+test('keeps the fields from scrolling sideways under a pasted word', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  await openForm(page, request, {
+    text: ['Client'],
+    combobox: {City: ['Leeds']},
+  });
+  const word = 'w'.repeat(120);
+  const client = page.getByRole('textbox', {name: 'Client'});
+  const city = page.getByRole('combobox', {name: 'City'});
+
+  await client.fill(word);
+  await city.fill(word);
+  await page.keyboard.press('Tab');
+
+  const sideways = await client.evaluate((field) =>
+    [...(field.closest('[role="dialog"]')?.querySelectorAll('*') ?? [])]
+      .filter((part) => !part.matches('input, textarea'))
+      .filter((part) => part.scrollWidth > part.clientWidth)
+      .filter((part) => getComputedStyle(part).overflowX !== 'visible')
+      .map((part) => part.className),
+  );
+  expect(sideways).toStrictEqual([]);
+  const drawer = await box(page.getByRole('dialog'));
+  for (const field of [client, city]) {
+    const found = await box(field);
+    expect(found.x + found.width).toBeLessThanOrEqual(drawer.x + drawer.width);
+  }
+});
+
 test('gives Download a row of its own on a phone', async ({page, request}) => {
   await page.setViewportSize({width: 320, height: 640});
   await openForm(page, request);
