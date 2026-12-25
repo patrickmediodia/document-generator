@@ -16,7 +16,7 @@ from starlette import types
 from app import api_models
 from app import checking
 from app import errors
-from app import upload_queue
+from app import work_queue
 from app.word import check
 from app.word import fill
 from app.word import results
@@ -42,8 +42,8 @@ def _fill(
     written: order.Order = NOTHING,
     command: tuple[str, ...] = checking.FILL_COMMAND,
 ) -> bytes:
-    checker = checking.Checker(seconds=SECONDS, fill_command=command)
-    return asyncio.run(checker.fill(content, written))
+    programs = checking.DocumentPrograms(seconds=SECONDS, fill_command=command)
+    return asyncio.run(programs.fill(content, written))
 
 
 def test_fills_in_another_process() -> None:
@@ -86,21 +86,19 @@ def test_says_that_a_damaged_file_is_damaged() -> None:
     assert answer["code"] == "damaged_file"
 
 
-@pytest.mark.parametrize(
-    ("name", "value"), [("PLACES", 0), ("CHECKS_AT_ONCE", 0)]
-)
+@pytest.mark.parametrize(("name", "value"), [("PLACES", 0), ("TURNS", 0)])
 def test_is_busy_without_a_place_or_turn(
     monkeypatch: pytest.MonkeyPatch,
     name: str,
     value: int,
 ) -> None:
     """Checks the queue's refusal."""
-    monkeypatch.setattr(upload_queue, "WAIT_SECONDS", 0.1)
-    monkeypatch.setattr(upload_queue, name, value)
+    monkeypatch.setattr(work_queue, "WAIT_SECONDS", 0.1)
+    monkeypatch.setattr(work_queue, name, value)
 
     async def hold() -> None:
         request = fastapi.Request({"type": "http", "headers": []})
-        async with upload_queue.UploadQueue().hold(request):
+        async with work_queue.WorkQueue().hold(request):
             pass
 
     with pytest.raises(errors.RefusedError) as refusal:
@@ -137,7 +135,7 @@ def test_a_client_that_left_gets_no_turn() -> None:
 
     async def hold() -> None:
         request = fastapi.Request({"type": "http", "headers": []}, left)
-        async with upload_queue.UploadQueue().hold(request):
+        async with work_queue.WorkQueue().hold(request):
             pass
 
     with pytest.raises(requests.ClientDisconnect):

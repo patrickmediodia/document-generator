@@ -24,7 +24,7 @@ class Scan:
     fields: list[api_models.TemplateField]
     notices: list[api_models.Notice]
     # How many places each field fills, counting both forms of a text box.
-    places: dict[str, int]
+    place_counts: dict[str, int]
     dates: list[date_styles.DateUse]
 
 

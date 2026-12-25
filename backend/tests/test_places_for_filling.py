@@ -102,4 +102,4 @@ def test_keeps_what_an_upload_lists() -> None:
         ("control:1", 1),
     ]
     assert len(scan.notices) == 1
-    assert scan.places == {"name:a": 2, "control:1": 2}
+    assert scan.place_counts == {"name:a": 2, "control:1": 2}

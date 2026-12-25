@@ -82,7 +82,7 @@ extend-select = [
 # Generated model descriptions come from OpenAPI and become JSON Schema fields.
 "**/app/api_models.py" = ["D101"]
 # Its assertions tell the type checker that a process's pipes exist.
-"**/app/checking.py" = ["S101"]
+"**/app/limited_process.py" = ["S101"]
 # Starlette passes handlers arguments that not all of them need.
 "**/app/exception_handlers.py" = ["ARG001"]
 # Its one check takes a condition and nothing else.

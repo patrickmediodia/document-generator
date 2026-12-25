@@ -14,8 +14,11 @@ BODY_SECONDS = 30.0
 
 
 @contextlib.asynccontextmanager
-async def body_limit() -> AsyncIterator[None]:
-    """Limits how long an upload's body can take to arrive.
+async def body_limit(too_slow: str) -> AsyncIterator[None]:
+    """Limits how long a request's body can take to arrive.
+
+    Args:
+        too_slow: What to tell a client whose body takes too long.
 
     Raises:
         errors.RefusedError: It took too long. The connection closes, because
@@ -27,7 +30,7 @@ async def body_limit() -> AsyncIterator[None]:
     except TimeoutError as error:
         raise errors.RefusedError(
             api_models.ErrorCode.SERVER_BUSY,
-            "The upload took too long to arrive. Try again.",
+            too_slow,
             close=True,
         ) from error
 

@@ -11,13 +11,13 @@ from app import api_models
 from app import errors
 from app import uploads
 
-# Uploads being received, waiting or being checked.
+# Uploads and fillings held at once: arriving, waiting or being worked on.
 PLACES = 16
-CHECKS_AT_ONCE = 3
+TURNS = 3
 WAIT_SECONDS = 10.0
 
 
-BUSY = (
+UPLOAD_BUSY = (
     api_models.ErrorCode.SERVER_BUSY,
     "Many files are being checked just now. Try again in a minute.",
 )
@@ -25,23 +25,24 @@ FILLING_BUSY = (
     api_models.ErrorCode.SERVER_BUSY,
     "Many documents are being made just now. Try again in a minute.",
 )
+_TOO_SLOW = "The upload took too long to arrive. Try again."
 
 
-class UploadQueue:
-    """Counts uploads and lets a few of them be checked at a time."""
+class WorkQueue:
+    """Counts uploads and fillings, and lets a few run at a time."""
 
     def __init__(self) -> None:
         """Starts with every place and turn free."""
         self._taken = 0
         # Waiters get the semaphore in the order they asked for it.
-        self._turns = asyncio.Semaphore(CHECKS_AT_ONCE)
+        self._turns = asyncio.Semaphore(TURNS)
 
     @contextlib.contextmanager
     def _place(self) -> Iterator[bool]:
-        """Holds one of the places for an upload, if one is free.
+        """Holds one of the places, if one is free.
 
         Yields:
-            True if the upload has a place.
+            True if there was a place to hold.
         """
         if self._taken == PLACES:
             yield False
@@ -127,10 +128,10 @@ class UploadQueue:
             requests.ClientDisconnect: The client left before its turn.
         """
         with self._place() as placed:
-            async with uploads.body_limit():
+            async with uploads.body_limit(_TOO_SLOW):
                 if not placed:
                     await uploads.discard(request)
-                    raise errors.RefusedError(*BUSY)
+                    raise errors.RefusedError(*UPLOAD_BUSY)
                 content = await uploads.read(request)
-            async with self._awaited_turn(request, BUSY):
+            async with self._awaited_turn(request, UPLOAD_BUSY):
                 yield content

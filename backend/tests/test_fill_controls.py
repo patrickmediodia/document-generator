@@ -274,6 +274,9 @@ def _misplaced(root: etree._Element) -> list[str]:
                 "sdt",
                 "sdtContent",
                 "customXml",
+                "AlternateContent",
+                "Choice",
+                "Fallback",
             ):
                 parent = markup.parent_of(parent)
             if etree.QName(parent).localname not in parents:
@@ -335,8 +338,24 @@ def test_gives_an_empty_row_or_cell_control_somewhere_to_write(
 
 @pytest.mark.parametrize(
     "between",
-    ["", '<w:bookmarkStart w:id="0" w:name="b"/>'],
-    ids=["next", "after-a-bookmark"],
+    [
+        "",
+        '<w:bookmarkStart w:id="0" w:name="b"/>',
+        '<w:proofErr w:type="spellStart"/>',
+        '<w:moveFromRangeStart w:id="0" w:name="m"/>',
+        '<w:moveFromRangeEnd w:id="0"/>',
+        '<w:moveToRangeStart w:id="0" w:name="m"/>',
+        '<w:moveToRangeEnd w:id="0"/>',
+    ],
+    ids=[
+        "next",
+        "after-a-bookmark",
+        "after-a-spelling-mark",
+        "after-a-move-from-start",
+        "after-a-move-from-end",
+        "after-a-move-to-start",
+        "after-a-move-to-end",
+    ],
 )
 def test_ends_a_cell_with_a_paragraph_after_a_table(between: str) -> None:
     """Checks a control around a table in a cell, which Word needs."""
@@ -354,3 +373,30 @@ def test_ends_a_cell_with_a_paragraph_after_a_table(between: str) -> None:
 
     (content,) = filled.find(root, ".//w:sdtContent")
     assert etree.QName(content[-1]).localname == "p"
+
+
+@pytest.mark.parametrize("form", ["Choice", "Fallback"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        "{}",
+        "<w:tbl>{}</w:tbl>",
+        "<w:tbl><w:tr>{}</w:tr></w:tbl>",
+    ],
+    ids=["between-paragraphs", "between-rows", "between-cells"],
+)
+def test_gives_an_empty_control_in_alternative_content_a_paragraph(
+    body: str, form: str
+) -> None:
+    """Checks a control whose level the content around it does not say."""
+    control = _control("<w:text/>", "")
+    requires = ' Requires="w14"' if form == "Choice" else ""
+    alternative = (
+        f"<mc:AlternateContent><mc:{form}{requires}>{control}"
+        f"</mc:{form}></mc:AlternateContent>"
+    )
+
+    root = _fill(body.format(alternative), "new")
+
+    assert not _misplaced(root)
+    assert filled.paragraphs(root) == ["new"]
