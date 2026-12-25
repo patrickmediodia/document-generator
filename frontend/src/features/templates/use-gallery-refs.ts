@@ -8,6 +8,7 @@ export interface GalleryRefs {
   fileInputRef: RefObject<HTMLInputElement | null>;
   searchRef: RefObject<HTMLInputElement | null>;
   resultRef: RefObject<HTMLDivElement | null>;
+  markedCardRef: RefObject<HTMLHeadingElement | null>;
 }
 
 export function useGalleryRefs(): GalleryRefs {
@@ -17,5 +18,6 @@ export function useGalleryRefs(): GalleryRefs {
     fileInputRef: useRef<HTMLInputElement>(null),
     searchRef: useRef<HTMLInputElement>(null),
     resultRef: useRef<HTMLDivElement>(null),
+    markedCardRef: useRef<HTMLHeadingElement>(null),
   };
 }

@@ -3,7 +3,14 @@ interface Summary {
   id: string;
   name: string;
   uploaded_at: string;
+  sha256: string;
   field_count: number;
+}
+
+/** 64 hex characters that differ from one name to the next. */
+export function hashOf(name: string): string {
+  const codes = Array.from(name, (letter) => letter.charCodeAt(0).toString(16));
+  return codes.join('').padEnd(64, '0').slice(0, 64);
 }
 
 export function summary(name: string, fieldCount = 2): Summary {
@@ -11,6 +18,7 @@ export function summary(name: string, fieldCount = 2): Summary {
     id: `id of ${name}`,
     name,
     uploaded_at: '2026-12-20T12:00:00Z',
+    sha256: hashOf(name),
     field_count: fieldCount,
   };
 }
@@ -27,22 +35,31 @@ export function refusal(
   return Response.json({code, message}, {status});
 }
 
+/** One template as the API sends it, with the status that it comes with. */
+export function templateAnswer(
+  status: 200 | 201,
+  {name, uploaded_at: uploadedAt, sha256, field_count: fieldCount}: Summary,
+  notices: string[] = [],
+): Response {
+  return Response.json(
+    {
+      id: `id of ${name}`,
+      name,
+      uploaded_at: uploadedAt,
+      sha256,
+      fields: Array.from({length: fieldCount}, () => ({})),
+      notices: notices.map((message) => ({message})),
+    },
+    {status},
+  );
+}
+
 export function createdTemplate(
   name: string,
   fieldCount: number,
   notices: string[] = [],
 ): Response {
-  const {id, uploaded_at: uploadedAt} = summary(name);
-  return Response.json(
-    {
-      id,
-      name,
-      uploaded_at: uploadedAt,
-      fields: Array.from({length: fieldCount}, () => ({})),
-      notices: notices.map((message) => ({message})),
-    },
-    {status: 201},
-  );
+  return templateAnswer(201, summary(name, fieldCount), notices);
 }
 
 /** A request that no answer arrives for. It ends when it is aborted. */

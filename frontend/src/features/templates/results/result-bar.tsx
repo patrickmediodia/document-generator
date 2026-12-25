@@ -10,7 +10,10 @@ import {DismissRegular} from '@fluentui/react-icons';
 import {useState} from 'react';
 import type {ReactElement} from 'react';
 
-import type {Recovery, ResultMessage} from './result-message';
+import {resultAction} from './result-action';
+import type {ResultHandlers} from './result-action';
+import {noticesOf} from './result-message';
+import type {ResultMessage} from './result-message';
 import {ResultText} from './result-text';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
@@ -24,28 +27,17 @@ const useStyles = makeStyles({
 
 const intents = {
   uploaded: 'success',
+  alreadyStored: 'info',
+  inLibrary: 'success',
+  gone: 'warning',
   uploadFailed: 'error',
   deleted: 'success',
 } as const;
 
-function hasNotices(result: ResultMessage) {
-  return result.kind === 'uploaded' && result.notices.length > 0;
-}
-
-function recoveryLabel(recovery: Recovery) {
-  if (recovery.action === 'choose') {
-    return recovery.label;
-  }
-  return recovery.action === 'retry' ? 'Try again' : 'Refresh list';
-}
-
-interface ResultBarProps {
+interface ResultBarProps extends ResultHandlers {
   refs: GalleryRefs;
   message: ResultMessage;
   onClear: () => void;
-  onChooseFile: () => void;
-  onRetryUpload: (upload: Upload) => void;
-  onRefreshList: () => void;
 }
 
 /** Shows the latest result, and does what the person picks to do about it. */
@@ -53,33 +45,25 @@ export function ResultBar({
   refs: {resultRef, uploadButtonRef, headingRef},
   message,
   onClear,
-  onChooseFile,
-  onRetryUpload,
-  onRefreshList,
+  onUpload,
+  ...handlers
 }: ResultBarProps): ReactElement {
   const styles = useStyles();
   const [showsAll, setShowsAll] = useState(false);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
   const barRef = useMergedRefs(resultRef);
+  const action = resultAction(message);
 
-  function recover(recovery: Recovery) {
-    if (recovery.action === 'choose') {
-      onChooseFile();
-    } else if (recovery.action === 'retry') {
-      headingRef.current?.focus();
-      onRetryUpload(recovery.upload);
-    } else {
-      onClear();
-      onRefreshList();
-    }
+  function upload(file: Upload, unanswered: boolean) {
+    // This message goes away, so focus cannot stay in it.
+    headingRef.current?.focus();
+    onUpload(file, unanswered);
   }
 
-  const intent = hasNotices(message) ? 'warning' : intents[message.kind];
-  const hidesNotices =
-    message.kind === 'uploaded' &&
-    message.notices.length > shownNotices &&
-    !showsAll;
+  const noticeCount = noticesOf(message).length;
+  const intent = noticeCount > 0 ? 'warning' : intents[message.kind];
+  const hidesNotices = noticeCount > shownNotices && !showsAll;
 
   return (
     <MessageBar
@@ -108,9 +92,9 @@ export function ResultBar({
           />
         }
       >
-        {message.kind === 'uploadFailed' && (
-          <Button onClick={() => recover(message.recovery)}>
-            {recoveryLabel(message.recovery)}
+        {action && (
+          <Button onClick={() => action.run({...handlers, onUpload: upload})}>
+            {action.label}
           </Button>
         )}
         {hidesNotices && (
@@ -121,7 +105,7 @@ export function ResultBar({
               resultRef.current?.focus();
             }}
           >
-            {`Show all ${message.notices.length} items`}
+            {`Show all ${noticeCount} items`}
           </Button>
         )}
       </MessageBarActions>

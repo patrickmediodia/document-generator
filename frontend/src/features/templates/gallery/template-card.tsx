@@ -1,9 +1,11 @@
-import type {ReactElement} from 'react';
+import type {ReactElement, Ref} from 'react';
 import {
   Button,
   Caption1,
   Card,
+  Link,
   makeStyles,
+  mergeClasses,
   Subtitle2,
   tokens,
   Tooltip,
@@ -12,11 +14,18 @@ import {
 import {DeleteRegular, DocumentTextRegular} from '@fluentui/react-icons';
 
 import {useCardStyles} from './card-styles';
+import {formatDate} from '../format-date';
+import {shortFingerprint} from '../short-fingerprint';
 import type {TemplateSummary} from '../template-answers';
 
 const useStyles = makeStyles({
   name: {margin: 0, overflowWrap: 'anywhere'},
   detail: {color: tokens.colorNeutralForeground3},
+  marked: {
+    outline: `${tokens.strokeWidthThick} solid ${tokens.colorBrandStroke1}`,
+    outlineOffset: tokens.strokeWidthThick,
+  },
+  hash: {fontFamily: tokens.fontFamilyMonospace},
   delete: {
     alignSelf: 'start',
     marginBlockStart: tokens.spacingVerticalS,
@@ -24,34 +33,47 @@ const useStyles = makeStyles({
   },
 });
 
-function formatDate(date: string) {
-  return new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'}).format(
-    new Date(date),
-  );
+/** What the buttons of a card do. */
+export interface CardActions {
+  onDelete: (template: TemplateSummary) => void;
+  onShowFingerprint: (template: TemplateSummary) => void;
 }
 
-interface TemplateCardProps {
+interface TemplateCardProps extends CardActions {
   template: TemplateSummary;
-  onDelete: (template: TemplateSummary) => void;
+  /** Set on the card that a message points to, for moving focus to it. */
+  markedRef: Ref<HTMLHeadingElement> | undefined;
 }
 
 export function TemplateCard({
   template,
+  markedRef,
   onDelete,
+  onShowFingerprint,
 }: TemplateCardProps): ReactElement {
   const layout = useCardStyles();
   const styles = useStyles();
-  // Lets the delete dialog give focus back to the button that opened it.
+  // Lets each dialog give focus back to the button that opened it.
   const restoreFocusTarget = useRestoreFocusTarget();
   const {name, field_count: fieldCount, uploaded_at: uploadedAt} = template;
+  const fingerprint = shortFingerprint(template.sha256);
+  const isMarked = markedRef !== undefined;
 
   return (
-    <Card className={layout.card} role="presentation">
+    <Card
+      className={mergeClasses(layout.card, isMarked && styles.marked)}
+      role="presentation"
+      {...(isMarked && {'data-marked': true})}
+    >
       <div className={layout.preview}>
         <DocumentTextRegular />
       </div>
       <div className={layout.text}>
-        <Subtitle2 as="h2" className={styles.name}>
+        <Subtitle2
+          as="h2"
+          className={styles.name}
+          {...(isMarked && {ref: markedRef, tabIndex: -1})}
+        >
           {name}
         </Subtitle2>
         <Caption1 className={styles.detail}>
@@ -59,6 +81,19 @@ export function TemplateCard({
         </Caption1>
         <Caption1 className={styles.detail}>
           Uploaded <time dateTime={uploadedAt}>{formatDate(uploadedAt)}</time>
+        </Caption1>
+        <Caption1 className={styles.detail}>
+          Fingerprint{' '}
+          <Link
+            {...restoreFocusTarget}
+            as="button"
+            type="button"
+            className={styles.hash}
+            aria-label={`Fingerprint ${fingerprint} of ${name}`}
+            onClick={() => onShowFingerprint(template)}
+          >
+            {fingerprint}
+          </Link>
         </Caption1>
       </div>
       <Tooltip content="Delete" relationship="inaccessible">
