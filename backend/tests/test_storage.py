@@ -14,8 +14,8 @@ import pytest
 import stores
 
 from app import config
-from app import storage
-from app import storage_format
+from app.database import sqlite
+from app.database import sqlite_format
 
 LETTER = stores.LETTER
 
@@ -149,7 +149,7 @@ def test_a_locked_store_is_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Checks a store that another process holds."""
-    monkeypatch.setattr(storage, "LOCK_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(sqlite, "LOCK_TIMEOUT_SECONDS", 0.05)
     path = data_directory / "templates.sqlite3"
     with contextlib.closing(sqlite3.connect(path)) as other:
         other.execute("BEGIN EXCLUSIVE")
@@ -177,11 +177,11 @@ def test_refuses_to_start_with_data_from_a_newer_version(
 ) -> None:
     """Checks that newer data is left alone."""
     data_directory.mkdir()
-    newer = storage_format.SCHEMA_VERSION + 1
+    newer = sqlite_format.SCHEMA_VERSION + 1
     _database(data_directory, f"PRAGMA user_version = {newer}")
 
     with (
-        pytest.raises(storage.StorageError, match="newer version"),
+        pytest.raises(sqlite.StorageError, match="newer version"),
         _client(data_directory),
     ):
         pass
@@ -214,7 +214,7 @@ def test_refuses_to_start_with_an_unusable_directory(
     spoil(data_directory)
     try:
         with (
-            pytest.raises(storage.StorageError, match="DOCGEN_DATA_DIR"),
+            pytest.raises(sqlite.StorageError, match="DOCGEN_DATA_DIR"),
             _client(data_directory),
         ):
             pass

@@ -9,7 +9,7 @@ from starlette import requests
 
 from app import api_models
 from app import errors
-from app import storage
+from app.database import sqlite
 
 _LOGGER = logging.getLogger("uvicorn.error")
 # Any other refusal is 422.
@@ -49,7 +49,7 @@ async def _interrupted(
 
 
 async def _unavailable(
-    unused_request: fastapi.Request, error: storage.StorageError
+    unused_request: fastapi.Request, error: sqlite.StorageError
 ) -> responses.JSONResponse:
     # The message describes the database, never what it holds.
     _LOGGER.warning("The template store is unavailable: %s", error)
@@ -90,5 +90,5 @@ def register(application: fastapi.FastAPI) -> None:
     """
     application.exception_handler(errors.RefusedError)(_refused)
     application.exception_handler(requests.ClientDisconnect)(_interrupted)
-    application.exception_handler(storage.StorageError)(_unavailable)
+    application.exception_handler(sqlite.StorageError)(_unavailable)
     application.exception_handler(exceptions.RequestValidationError)(_invalid)

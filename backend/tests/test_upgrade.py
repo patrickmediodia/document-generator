@@ -15,8 +15,8 @@ import documents
 import pytest
 import stores
 
-from app import storage
-from app import storage_format
+from app.database import sqlite
+from app.database import sqlite_format
 
 _OTHER = documents.docx(documents.paragraph("{{b}}"))
 _BACKEND = pathlib.Path(__file__).resolve().parents[1]
@@ -110,7 +110,7 @@ def test_an_upgrade_that_ends_halfway_is_done_again(
     before = _everything(data_directory)
     script = """
 import hashlib, os, pathlib, sys
-from app import storage
+from app.database import sqlite
 
 real = hashlib.sha256
 calls = []
@@ -122,7 +122,7 @@ def stop_at_the_second(content):
     return real(content)
 
 hashlib.sha256 = stop_at_the_second
-storage.TemplateStore(pathlib.Path(sys.argv[1])).prepare()
+sqlite.TemplateStore(pathlib.Path(sys.argv[1])).prepare()
 """
 
     ended = subprocess.run(
@@ -133,7 +133,7 @@ storage.TemplateStore(pathlib.Path(sys.argv[1])).prepare()
 
     assert ended.returncode == 9
     assert _everything(data_directory) == before
-    storage.TemplateStore(data_directory).prepare()
+    sqlite.TemplateStore(data_directory).prepare()
     _expect_upgraded(data_directory)
 
 
@@ -151,7 +151,7 @@ def test_one_of_two_starts_at_once_upgrades(
         return real(content)
 
     monkeypatch.setattr(hashlib, "sha256", slow)
-    store = storage.TemplateStore(data_directory)
+    store = sqlite.TemplateStore(data_directory)
 
     with futures.ThreadPoolExecutor(2) as pool:
         list(pool.map(lambda _: store.prepare(), range(2)))
@@ -167,15 +167,15 @@ def test_says_that_the_library_is_in_use(
     """Checks a start while another copy holds the library."""
     _old_library(data_directory)
     before = _everything(data_directory)
-    monkeypatch.setattr(storage, "LOCK_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(sqlite, "LOCK_TIMEOUT_SECONDS", 0.05)
     database = data_directory / "templates.sqlite3"
 
     with contextlib.closing(
         sqlite3.connect(database, autocommit=True)
     ) as other:
         other.execute("BEGIN IMMEDIATE")
-        with pytest.raises(storage.StorageError) as failure:
-            storage.TemplateStore(data_directory).prepare()
+        with pytest.raises(sqlite.StorageError) as failure:
+            sqlite.TemplateStore(data_directory).prepare()
 
     assert str(failure.value) == (
         f"Another copy of the app is using the library in {data_directory}."
@@ -205,8 +205,8 @@ def test_says_why_an_upgrade_failed_and_changes_nothing(
 
     with monkeypatch.context() as patch:
         patch.setattr(sqlite3, "connect", full)
-        with pytest.raises(storage.StorageError) as failure:
-            storage.TemplateStore(data_directory).prepare()
+        with pytest.raises(sqlite.StorageError) as failure:
+            sqlite.TemplateStore(data_directory).prepare()
 
     assert str(failure.value) == (
         f"The library in {data_directory} could not be upgraded: database or"
@@ -214,7 +214,7 @@ def test_says_why_an_upgrade_failed_and_changes_nothing(
         " Check that the app can write to the folder. Then start the app again."
     )
     assert _everything(data_directory) == before
-    storage.TemplateStore(data_directory).prepare()
+    sqlite.TemplateStore(data_directory).prepare()
     _expect_upgraded(data_directory)
 
 
@@ -227,8 +227,8 @@ def test_says_to_check_the_folder_when_it_cannot_be_written(
     data_directory.chmod(0o500)
 
     try:
-        with pytest.raises(storage.StorageError) as failure:
-            storage.TemplateStore(data_directory).prepare()
+        with pytest.raises(sqlite.StorageError) as failure:
+            sqlite.TemplateStore(data_directory).prepare()
     finally:
         data_directory.chmod(0o700)
 
@@ -261,7 +261,7 @@ def test_the_documented_way_back_works_on_any_path(
     directory = tmp_path / name
     _old_library(directory)
     rows = stores.query(directory, "SELECT * FROM templates ORDER BY id")
-    storage.TemplateStore(directory).prepare()
+    sqlite.TemplateStore(directory).prepare()
 
     subprocess.run(_way_back(directory), cwd=_BACKEND, check=True)
 
@@ -270,7 +270,7 @@ def test_the_documented_way_back_works_on_any_path(
         [("sqlite_autoindex_templates_1",), ("templates",)],
         rows,
     ]
-    storage.TemplateStore(directory).prepare()
+    sqlite.TemplateStore(directory).prepare()
     _expect_upgraded(directory)
 
 
@@ -278,9 +278,9 @@ def test_a_new_library_has_the_current_format(
     data_directory: pathlib.Path,
 ) -> None:
     """Checks a first start."""
-    storage.TemplateStore(data_directory).prepare()
+    sqlite.TemplateStore(data_directory).prepare()
 
     assert stores.query(data_directory, "PRAGMA user_version") == [
-        (storage_format.SCHEMA_VERSION,)
+        (sqlite_format.SCHEMA_VERSION,)
     ]
     assert not stores.unmatched(data_directory)

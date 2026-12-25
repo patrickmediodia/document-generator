@@ -8,7 +8,7 @@ import sqlite3
 import uuid
 
 from app import api_models
-from app import storage_format
+from app.database import sqlite_format
 
 FILE_NAME = "templates.sqlite3"
 LOCK_TIMEOUT_SECONDS = 5.0
@@ -46,7 +46,7 @@ def _why_not_started(
             " Nothing was changed. Stop that copy, or wait until it has"
             " started, then start this one again."
         )
-    if 0 < version < storage_format.SCHEMA_VERSION:
+    if 0 < version < sqlite_format.SCHEMA_VERSION:
         return (
             f"The library in {directory} could not be upgraded: {error}."
             " Nothing was changed. If the disk is full, make room. Check that"
@@ -119,10 +119,10 @@ class TemplateStore:
         try:
             directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             with self._transaction("rwc", "IMMEDIATE") as connection:
-                version = storage_format.read_version(connection)
-                if version > storage_format.SCHEMA_VERSION:
+                version = sqlite_format.read_version(connection)
+                if version > sqlite_format.SCHEMA_VERSION:
                     raise StorageError("a newer version of the app wrote it")
-                storage_format.bring_up_to_date(connection)
+                sqlite_format.bring_up_to_date(connection)
         except (OSError, StorageError) as error:
             raise StorageError(
                 _why_not_started(directory, version, error)

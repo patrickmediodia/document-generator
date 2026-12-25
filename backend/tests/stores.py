@@ -15,7 +15,7 @@ from fastapi import testclient
 import httpx2
 
 from app import api_models
-from app import storage
+from app.database import sqlite
 
 LETTER = documents.docx(documents.paragraph("{{a}}"))
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -78,7 +78,7 @@ def unmatched(directory: pathlib.Path) -> list[tuple[object, ...]]:
 
 def add_large_templates(directory: pathlib.Path) -> None:
     """Creates a library with five templates whose files are 5 MB each."""
-    store = storage.TemplateStore(directory)
+    store = sqlite.TemplateStore(directory)
     store.prepare()
     for number in range(5):
         content = bytes([number]) * 5 * 1024 * 1024
@@ -96,12 +96,12 @@ def add_large_templates(directory: pathlib.Path) -> None:
 # Its own process, because the app's tests make theirs unreadable.
 _COUNT_READS = """
 import pathlib, sys
-from app import storage
+from app.database import sqlite
 
 def bytes_read():
     return int(pathlib.Path("/proc/self/io").read_text().split()[1])
 
-store = storage.TemplateStore(pathlib.Path(sys.argv[1]))
+store = sqlite.TemplateStore(pathlib.Path(sys.argv[1]))
 before = bytes_read()
 getattr(store, sys.argv[2])()
 print(bytes_read() - before)
