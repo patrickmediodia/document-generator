@@ -9,9 +9,10 @@ pages from other origins read its responses. Keep the server bound to
 
 ## Data directory
 
-The library is kept in `backend/data`, which Git ignores. Set
-`DOCGEN_DATA_DIR` to use another directory. A relative path starts from the
-directory the server is started in. The server creates the directory.
+Run from source, the app keeps the library in `backend/data`, which Git ignores.
+Set `DOCGEN_DATA_DIR` to use another directory. A relative path starts from the
+directory the server is started in. The server creates the directory. A
+[container](../README.md#run-in-a-container) keeps the library in its volume.
 
 ```text
 data/
@@ -70,6 +71,10 @@ real templates is in either. Before updating from one, stop the app and keep a
 copy of its directory. Then start with an empty directory and upload the
 templates again. To go back, start the older version with the old directory. It
 does not open a library in format 3.
+
+A container keeps its library in a volume. The app does not start on a volume
+that a test version made. `docker compose down --volumes` removes it, with every
+template in it.
 
 ## Fingerprints
 
