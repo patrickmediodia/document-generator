@@ -2,12 +2,15 @@
 // Loaded up front, so that no test spends its waiting time on the lazy import.
 import '@/features/form/form-page';
 
-import {act, cleanup, render} from '@testing-library/react';
+import {act, cleanup, configure, render} from '@testing-library/react';
 import {vi} from 'vitest';
 import type {Mock} from 'vitest';
 
 import {App} from '@/app/app';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
+
+// Role queries are slow with the gallery and the drawer both on the page.
+configure({asyncUtilTimeout: 3000});
 
 export const templateId = '6f2b7c1e-0000-4000-8000-000000000001';
 

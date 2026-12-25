@@ -1,4 +1,4 @@
-import {useEffect, useEffectEvent, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import type {ApiResult} from '@/lib/request-api';
 
@@ -37,6 +37,8 @@ interface TemplateListControl {
   list: TemplateList;
   /** Empty until the list is loaded. */
   templates: TemplateSummary[];
+  /** The visit whose list last arrived, or failed to. */
+  loadedVisit: number | undefined;
   reload: () => void;
   /** Puts a template in its place by date, unless it is there already. */
   add: (added: TemplateSummary) => void;
@@ -46,8 +48,6 @@ interface TemplateListControl {
 interface TemplateListOptions {
   /** A new number asks for the list again, and shows the old one meanwhile. */
   visit: number;
-  /** The list arrived, or why it did not. */
-  onLoaded: () => void;
   /** A template is no longer in the library. */
   onRemoved: (templateId: string) => void;
 }
@@ -55,14 +55,12 @@ interface TemplateListOptions {
 /** Loads the templates, and keeps the list in step with what the page does. */
 export function useTemplateList({
   visit,
-  onLoaded,
   onRemoved,
 }: TemplateListOptions): TemplateListControl {
   const [list, setList] = useState<TemplateList>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
   const isAskingRef = useRef(false);
-
-  const loaded = useEffectEvent(onLoaded);
+  const [loadedVisit, setLoadedVisit] = useState<number>();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,7 +71,7 @@ export function useTemplateList({
       if (result.kind !== 'cancelled') {
         isAskingRef.current = false;
         setList(toList(result));
-        loaded();
+        setLoadedVisit(visit);
       }
     }
 
@@ -98,6 +96,7 @@ export function useTemplateList({
   return {
     list,
     templates: list.status === 'ready' ? list.templates : [],
+    loadedVisit,
     reload() {
       setList({status: 'loading'});
       refresh();

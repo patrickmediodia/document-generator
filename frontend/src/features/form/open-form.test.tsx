@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {hasFocus} from '../templates/gallery.test-helper';
@@ -64,7 +64,7 @@ test('going back to a card that is gone focuses the heading', async () => {
 
   await goTo('#/');
 
-  const top = await screen.findByRole('heading', {level: 1});
+  const top = await screen.findByRole('heading', {name: 'Templates'});
   await waitFor(() => expect(hasFocus(top)).toBe(true));
 });
 
@@ -87,7 +87,9 @@ test('an address with an invalid ID is not found, without a request', async () =
   ).resolves.toBeDefined();
   expect(screen.getByText('It may have been deleted.')).toBeDefined();
   expect(screen.getByRole('link', {name: 'Back to templates'})).toBeDefined();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch.mock.calls.map(([url]) => url)).toStrictEqual([
+    '/api/templates',
+  ]);
 });
 
 test('a deleted template is not found', async () => {
@@ -110,7 +112,13 @@ test('shows that it loads, then why it failed, and tries again', async () => {
     {code: 'storage_unavailable', message: 'The store is busy.'},
     {status: 503},
   );
-  const {announce} = renderApp(() => answer, address);
+  const {announce} = renderApp(
+    (request) =>
+      request === 'GET /api/templates'
+        ? listResponse([text('Name')])
+        : answer.clone(),
+    address,
+  );
 
   await expect(screen.findByText('Loading template…')).resolves.toBeDefined();
   await screen.findByRole('heading', {name: "Couldn't load this template"});
@@ -126,12 +134,14 @@ test('shows that it loads, then why it failed, and tries again', async () => {
 test('gives up on loading after 10 seconds', async () => {
   vi.useFakeTimers();
   renderApp(
-    (_request, init) =>
-      new Promise((_resolve, reject) => {
-        init.signal?.addEventListener('abort', () =>
-          reject(new DOMException('Aborted', 'AbortError')),
-        );
-      }),
+    (request, init) =>
+      request === 'GET /api/templates'
+        ? listResponse([text('Name')])
+        : new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
     address,
   );
   // Lets the form's code arrive.
@@ -142,4 +152,80 @@ test('gives up on loading after 10 seconds', async () => {
   expect(
     screen.getByText('Check that the app is running, then try again.'),
   ).toBeDefined();
+});
+
+function close() {
+  // Role queries are slow with two layers on the page.
+  return screen.getByLabelText('Close');
+}
+
+/** Waits until the address is the gallery's and the form's drawer is gone. */
+async function expectClosed() {
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(window.location.hash).toBe('#/');
+}
+
+test('opens in a drawer over the gallery, named by the template', async () => {
+  renderApp(library([text('Name')]), address);
+
+  const drawer = await screen.findByRole('dialog', {name: 'Offer'});
+
+  within(drawer).getByRole('textbox', {name: 'Name'});
+  await expect(
+    screen.findByRole('link', {name: 'Offer', hidden: true}),
+  ).resolves.toBeDefined();
+});
+
+test('the Close button goes back to the gallery that the form was opened from', async () => {
+  renderApp(library([text('Name')]));
+  await screen.findByRole('link', {name: 'Offer'});
+  await goTo(address);
+  await screen.findByLabelText('Close');
+  const back = vi.spyOn(window.history, 'back');
+
+  // The second press comes before the address has changed.
+  const button = close();
+  fireEvent.click(button);
+  fireEvent.click(button);
+
+  await waitFor(() => expect(window.location.hash).toBe(''));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const link = screen.getByText('Offer', {selector: 'a'});
+  await waitFor(() => expect(hasFocus(link)).toBe(true));
+  expect(back).toHaveBeenCalledOnce();
+  back.mockRestore();
+});
+
+test('closing replaces the address of a form that was opened directly', async () => {
+  renderApp(library([text('Name')]), address);
+  await heading('Offer');
+  const entries = window.history.length;
+
+  fireEvent.click(close());
+
+  await expectClosed();
+  expect(window.history).toHaveLength(entries);
+});
+
+test.each([
+  {
+    state: 'loading',
+    of: async () =>
+      new Promise<Response>(() => {
+        // Never answers.
+      }),
+  },
+  {state: 'failed', of: () => Response.error()},
+])('can be closed while the template is $state', async ({of}) => {
+  renderApp(
+    (request) =>
+      request === 'GET /api/templates' ? listResponse([text('Name')]) : of(),
+    address,
+  );
+  await screen.findByRole('dialog', {name: 'Template'});
+
+  fireEvent.click(close());
+
+  await expectClosed();
+  expect(window.location.hash).toBe('#/');
 });

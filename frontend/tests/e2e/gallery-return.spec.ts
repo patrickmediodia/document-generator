@@ -27,7 +27,7 @@ async function openForm(page: Page, name: string) {
 }
 
 async function backToGallery(page: Page) {
-  await page.getByRole('link', {name: 'Templates'}).click();
+  await page.getByRole('button', {name: 'Close'}).click();
 }
 
 test('shows the result of an upload that ran while a form was open', async ({

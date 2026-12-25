@@ -39,8 +39,9 @@ system's light or dark setting, and everything works by keyboard.
 
 ## Fill in a template
 
-Select a card to open its form. The form has its own address, so you can bookmark
-it or open it in a new tab. Each field appears once, in the order of the
+Select a card to open its form beside the templates. Close it with **Close**,
+Escape, a click beside it or your browser's Back button. The form has its own
+address, so you can bookmark it or open it in a new tab. Each field appears once, in the order of the
 document, and one used in several places says how often. A box that is ticked in
 the template starts ticked.
 

@@ -1,6 +1,7 @@
-/* What a form's page shows when it has no form to show. */
+/* What the form's drawer shows when it has no form to show. */
 import {
   Button,
+  DrawerBody,
   makeStyles,
   Skeleton,
   SkeletonItem,
@@ -10,16 +11,18 @@ import {
   DocumentDismissRegular,
   PlugDisconnectedRegular,
 } from '@fluentui/react-icons';
-import type {ReactElement} from 'react';
+import {useEffect, useRef} from 'react';
+import type {ReactElement, ReactNode, RefObject} from 'react';
 
 import {CenteredState} from '@/components/centered-state';
 import {LoadingMessage} from '@/components/loading-message';
 import {useLongWait} from '@/components/use-long-wait';
 import {galleryAddress} from '@/lib/addresses';
 
-import {Column} from './column';
+import {DrawerTop} from './form-header';
 
 const useStyles = makeStyles({
+  body: {display: 'flex', flexDirection: 'column'},
   placeholders: {
     display: 'flex',
     flexDirection: 'column',
@@ -28,12 +31,38 @@ const useStyles = makeStyles({
   },
 });
 
+interface StateFrameProps {
+  children: ReactNode;
+  headingRef?: RefObject<HTMLHeadingElement | null>;
+}
+
+export function StateFrame({
+  children,
+  headingRef,
+}: StateFrameProps): ReactElement {
+  const styles = useStyles();
+  const ownRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = headingRef ?? ownRef;
+
+  // A state replaces the one before, with whatever had focus in it.
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, [titleRef]);
+
+  return (
+    <>
+      <DrawerTop title="Template" headingRef={titleRef} />
+      <DrawerBody className={styles.body}>{children}</DrawerBody>
+    </>
+  );
+}
+
 export function FormLoading(): ReactElement {
   const styles = useStyles();
   const showPlaceholders = useLongWait();
 
   return (
-    <Column>
+    <>
       <LoadingMessage message="Loading template…" />
       {showPlaceholders && (
         <Skeleton
@@ -45,7 +74,7 @@ export function FormLoading(): ReactElement {
           <SkeletonItem size={32} />
         </Skeleton>
       )}
-    </Column>
+    </>
   );
 }
 

@@ -134,24 +134,26 @@ test('lists the blank fields, and goes to the first on keep editing', async () =
   const dialog = await screen.findByRole('dialog', {
     name: 'Download with 2 blank fields?',
   });
-  expect(
-    within(dialog)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent),
-  ).toStrictEqual(['Client', 'Total']);
-  const keep = within(dialog).getByRole('button', {name: 'Keep editing'});
+  const items = await within(dialog).findAllByRole('listitem');
+  expect(items.map((item) => item.textContent)).toStrictEqual([
+    'Client',
+    'Total',
+  ]);
+  const keep = await within(dialog).findByRole('button', {
+    name: 'Keep editing',
+  });
   await waitFor(() => expect(hasFocus(keep)).toBe(true));
 
   fireEvent.click(keep);
 
   await waitFor(() => expect(hasFocus(textbox('Client'))).toBe(true));
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test('returns to the Download button on Escape', async () => {
   await openForm();
   press('Download Word file');
-  const dialog = await screen.findByRole('dialog');
+  const dialog = await screen.findByRole('dialog', {name: /^Download with/u});
 
   fireEvent.keyDown(dialog, {key: 'Escape'});
 
@@ -169,7 +171,9 @@ test('downloads with blanks once it is confirmed', async () => {
     name: 'Download with 1 blank field?',
   });
 
-  fireEvent.click(within(dialog).getByRole('button', {name: 'Download'}));
+  fireEvent.click(
+    await within(dialog).findByRole('button', {name: 'Download'}),
+  );
 
   await downloaded();
   expect(saved).toHaveLength(1);
@@ -191,8 +195,8 @@ test('sends nothing while a field is wrong, and goes to it', async () => {
     screen.getByText('Correct the marked fields, then download again.'),
   ).toBeDefined();
   expect(hasFocus(textbox('Notes'))).toBe(true);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog', {name: /^Download with/u})).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
 
   write('Notes', '');
   expect(screen.queryByText('Check 2 fields.')).toBeNull();
@@ -217,7 +221,7 @@ test('keeps focus on a button that waits, while fields stay open', async () => {
   expect(hasFocus(waiting)).toBe(true);
   expect(waiting.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(waiting);
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch).toHaveBeenCalledTimes(3);
   expect(announce).toHaveBeenCalledWith('Preparing…', expect.anything());
   write('Client', 'Grace');
 
@@ -369,7 +373,7 @@ test('clears the answers only once it is confirmed', async () => {
       "You can't undo this. The template isn't affected.",
     ),
   ).toBeDefined();
-  const cancel = within(dialog).getByRole('button', {name: 'Cancel'});
+  const cancel = await within(dialog).findByRole('button', {name: 'Cancel'});
   await waitFor(() => expect(hasFocus(cancel)).toBe(true));
   fireEvent.click(cancel);
   // The page is hidden from queries while a dialog is open.
@@ -377,7 +381,9 @@ test('clears the answers only once it is confirmed', async () => {
 
   press('Clear answers');
   // A dialog opened right after another is hidden from queries for a moment.
-  const again = await screen.findByRole('dialog');
+  const again = await screen.findByRole('dialog', {
+    name: 'Clear all answers?',
+  });
   fireEvent.click(await within(again).findByRole('button', {name: 'Clear'}));
 
   await waitFor(() => expect(textbox('Total').value).toBe(''));
@@ -468,7 +474,7 @@ test('sends nothing with a year of fewer than four digits', async () => {
 
   expect(screen.getByText('Check 1 field.')).toBeDefined();
   expect(screen.getByText('Enter the year with four digits')).toBeDefined();
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test('closes the success message, and returns to Download', async () => {
@@ -490,7 +496,7 @@ test('says before deleting that unfinished answers go too', async () => {
   fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
   const untouched = await screen.findByRole('alertdialog');
   expect(within(untouched).queryByText(warning)).toBeNull();
-  fireEvent.click(within(untouched).getByRole('button', {name: 'Cancel'}));
+  fireEvent.click(within(untouched).getByText('Cancel'));
 
   await goTo(address);
   await screen.findByRole('heading', {level: 1, name: 'Offer'});
@@ -533,7 +539,7 @@ test('downloads a form of only untouched boxes, keeping its ticks', async () => 
   press('Download Word file');
   await downloaded();
 
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('dialog', {name: /^Download with/u})).toBeNull();
   expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
     answers: {'name:Insured': true, 'name:Parking': true},
   });
@@ -565,8 +571,10 @@ test('brings the ticks back on Clear answers', async () => {
   fireEvent.click(box('Remote'));
 
   press('Clear answers');
-  const dialog = await screen.findByRole('dialog');
-  fireEvent.click(within(dialog).getByRole('button', {name: 'Clear'}));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Clear all answers?',
+  });
+  fireEvent.click(await within(dialog).findByRole('button', {name: 'Clear'}));
 
   await waitFor(() => expect(ticks()).toStrictEqual([true, true, false]));
   expect(screen.queryByRole('button', {name: 'Clear answers'})).toBeNull();

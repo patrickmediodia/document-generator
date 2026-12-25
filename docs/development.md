@@ -11,7 +11,7 @@ using only the folders the app needs.
 ```text
 frontend/src/
   main.tsx        starts the app
-  app/            theme, app bar, error page
+  app/            theme, app bar, error page, address and form drawer
   features/       one folder for each feature, with its requests
     templates/    the gallery page and what its parts share
       gallery/    toolbar, search, cards, loading and empty states
@@ -20,7 +20,7 @@ frontend/src/
       results/    success and error messages
     form/         one template's form page and the answers put in it
       fields/     the control for each kind of field
-      download/   bottom bar, its messages and dialogs, saving the file
+      download/   drawer footer, its messages and dialogs, saving the file
   components/     what more than one part of the app uses
   lib/            shared code without React, such as requests and addresses
   api-types.ts    generated from openapi.yaml

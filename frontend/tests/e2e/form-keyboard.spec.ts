@@ -90,9 +90,7 @@ test('fills in and downloads a form without a mouse', async ({
   request,
 }) => {
   await openForm(page, request);
-  await page.keyboard.press('Shift+Tab');
-  await expect(page.getByRole('link', {name: 'Templates'})).toBeFocused();
-  await page.getByRole('heading', {level: 1}).focus();
+  await expectNextStop(page, button(page, 'Close'));
 
   await fillByKeyboard(page);
   await page.keyboard.press('Tab');

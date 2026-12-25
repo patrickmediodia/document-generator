@@ -14,7 +14,7 @@ import {TemplateCount} from './gallery/template-count';
 import {TemplateDialogs} from './template-dialogs';
 import {TemplateSearch} from './gallery/template-search';
 import {UploadButton} from './upload/upload-button';
-import {focusReturnedCard} from './focus-returned-card';
+import {useReturnedFocus} from './focus-returned-card';
 import {useGalleryRefs} from './use-gallery-refs';
 import {useFileDrop} from './upload/use-file-drop';
 import {useResult} from './results/use-result';
@@ -45,9 +45,9 @@ const useStyles = makeStyles({
 });
 
 interface GalleryPageProps {
-  /** False while a form hides the gallery. */
+  /** False while a form covers the gallery. */
   isShown: boolean;
-  /** A new number each time the gallery comes back on screen. */
+  /** A new number each time the address leaves a form. */
   visit: number;
   /** The templates whose forms have answers that are not downloaded. */
   unfinished: ReadonlySet<string>;
@@ -67,11 +67,12 @@ export function GalleryPage({
   const styles = useStyles();
   const refs = useGalleryRefs();
   const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
-  const {list, templates, reload, add, remove} = useTemplateList({
+  const {list, templates, loadedVisit, reload, add, remove} = useTemplateList({
     visit,
-    onLoaded: () => focusReturnedCard(returnedFrom, headingRef),
     onRemoved,
   });
+  // Focus goes back once the form is gone and the list is here.
+  useReturnedFocus(isShown && loadedVisit === visit, returnedFrom, headingRef);
   const {result, show, replace, clear} = useResult();
   const [search, setSearch] = useState('');
   const dialogs = useTemplateDialogs((template) => {

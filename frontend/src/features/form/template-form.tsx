@@ -1,12 +1,9 @@
-/* The form of a loaded template: its heading, sheet of fields and actions. */
-import {makeStyles, tokens} from '@fluentui/react-components';
+/* The form of a loaded template: its heading, fields and actions. */
+import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
 import {useCallback, useEffect, useState} from 'react';
 import type {ReactElement} from 'react';
 
-import {belowLarge, belowSmall} from '@/components/breakpoints';
-
 import type {Draft} from './answers';
-import {Column} from './column';
 import {FormActions} from './download/form-actions';
 import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
@@ -16,23 +13,21 @@ import type {FormField as Description, FormTemplate} from './form-template';
 import type {DraftActions} from './use-drafts';
 
 const useStyles = makeStyles({
-  form: {
-    flexGrow: 1,
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: tokens.spacingVerticalL,
+  // Lets the header, the body and the footer be the drawer's own.
+  form: {display: 'contents'},
+  // In a low window the drawer scrolls, not its body.
+  body: {
+    '@media (max-height: 479px)': {
+      flexGrow: 0,
+      flexShrink: 0,
+      overflow: 'visible',
+    },
   },
-  sheet: {
+  fields: {
     display: 'flex',
     flexDirection: 'column',
     rowGap: tokens.spacingVerticalXL,
-    marginBlockEnd: tokens.spacingVerticalXXL,
-    padding: tokens.spacingHorizontalXXXL,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderRadius: tokens.borderRadiusLarge,
-    boxShadow: tokens.shadow4,
-    [belowLarge]: {padding: tokens.spacingHorizontalXXL},
-    [belowSmall]: {padding: tokens.spacingHorizontalL, borderRadius: 0},
+    paddingBlock: tokens.spacingVerticalS,
   },
 });
 
@@ -86,11 +81,9 @@ export function TemplateForm({
       // Enter must not send the page away.
       onSubmit={(event) => event.preventDefault()}
     >
-      <Column>
-        <FormHeader name={name} />
-      </Column>
-      <Column fillsPhone>
-        <div key={clearCount} className={styles.sheet}>
+      <FormHeader name={name} />
+      <DrawerBody className={styles.body}>
+        <div key={clearCount} className={styles.fields}>
           {fields.map((field) => (
             <FormField
               key={field.id}
@@ -102,7 +95,7 @@ export function TemplateForm({
             />
           ))}
         </div>
-      </Column>
+      </DrawerBody>
       <FormActions
         fields={fields}
         answers={draft.answers}
