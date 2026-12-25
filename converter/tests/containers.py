@@ -120,6 +120,7 @@ class Converter:
 
         Raises:
             RuntimeError: The app's side failed.
+            TypeError: The report is not one.
         """
         done = run(
             "run",
@@ -138,7 +139,7 @@ class Converter:
             raise RuntimeError(done.stderr.decode(errors="replace"))
         report: object = json.loads(done.stdout)
         if not isinstance(report, dict):
-            raise RuntimeError(report)
+            raise TypeError(report)
         return report
 
     def results(
@@ -150,11 +151,11 @@ class Converter:
             What each step saw.
 
         Raises:
-            RuntimeError: The report has no list of results.
+            TypeError: The report has no list of results.
         """
         results = self.app(steps, seconds)["results"]
         if not isinstance(results, list):
-            raise RuntimeError(results)
+            raise TypeError(results)
         return results
 
     def logs(self) -> str:

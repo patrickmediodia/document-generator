@@ -90,12 +90,14 @@ def test_refuses_a_line_of_33_bytes() -> None:
 
 def test_refuses_a_document_that_arrives_too_slowly() -> None:
     """The whole document must arrive within 5 seconds."""
-    drip = [step for _ in range(8) for step in (steps.send("x"), steps.sleep(1))]
+    drip = [
+        step for _ in range(8) for step in (steps.send("x"), steps.sleep(1))
+    ]
     refused = _refused_then_works(
         [steps.send("convert 100\n"), *drip, steps.line()]
     )
     assert _closed(refused[-1])
-    assert refused[-1]["seconds"] < 1
+    assert steps.number(refused[-1], "seconds") < 1
 
 
 def test_accepts_a_document_that_arrives_just_in_time() -> None:

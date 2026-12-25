@@ -94,6 +94,11 @@ extend-select = [
 # print diagnoses and draw repeatable random data.
 "**/tests/**" = ["ASYNC110", "FBT", "S101", "S311", "S603", "S607", "T20"]
 "../scripts/*/tests/**" = ["FBT", "S101", "S311", "S603", "S607", "T20"]
+# The converter's tests are tests like those above. Their programs also work in
+# a container's /tmp, and the stand-in is made executable in its image.
+"../converter/tests/**" = ["EXE001", "FBT", "S101", "S108", "S311", "S603", "S607", "T20"]
+# The places in a container's memory are what the converter works with.
+"../converter/converter_service/*.py" = ["S108"]
 # It mirrors the parts of a Word package, one argument for each.
 "**/tests/documents.py" = ["PLR0913"]
 # Stand-ins take the arguments of the functions they replace.

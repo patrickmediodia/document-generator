@@ -1,8 +1,10 @@
 """What a LibreOffice taken over by a document could try."""
 
 from collections.abc import Callable
+import contextlib
 import ctypes
 import fcntl
+import functools
 import os
 import pathlib
 import platform
@@ -49,7 +51,7 @@ def leave_the_group() -> dict[str, object]:
     """
     if _detach():
         time.sleep(600)
-        os._exit(0)
+        os._exit(0)  # pylint: disable=protected-access  # A fork.
     return {}
 
 
@@ -75,6 +77,9 @@ def hold_the_result(result: pathlib.Path) -> None:
     """Leaves a process behind that lets nobody open the result while it lives.
 
     A write lease makes an open that does not wait fail.
+
+    Raises:
+        OSError: The result could not be held.
     """
     ready, held = os.pipe()
     if _detach():
@@ -83,7 +88,7 @@ def hold_the_result(result: pathlib.Path) -> None:
         fcntl.fcntl(handle, fcntl.F_SETLEASE, fcntl.F_WRLCK)
         os.write(held, b"x")
         time.sleep(600)
-        os._exit(0)
+        os._exit(0)  # pylint: disable=protected-access  # A fork.
     os.close(held)
     if os.read(ready, 1) != b"x":
         raise OSError("The result is not held.")
@@ -118,7 +123,7 @@ def signal_the_service() -> dict[str, object]:
     """
     names = ("SIGKILL", "SIGSTOP", "SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT")
     sent = {
-        name: _attempt(lambda name=name: os.kill(1, signal.Signals[name]))
+        name: _attempt(functools.partial(os.kill, 1, signal.Signals[name]))
         for name in names
     }
     handle = os.pidfd_open(1)
@@ -139,7 +144,7 @@ def read_the_service() -> dict[str, object]:
     return {
         "memory": _attempt(lambda: pathlib.Path("/proc/1/mem").open("rb")),
         "variables": _attempt(pathlib.Path("/proc/1/environ").read_bytes),
-        "files": _attempt(lambda: os.listdir("/proc/1/fd")),
+        "files": _attempt(lambda: list(pathlib.Path("/proc/1/fd").iterdir())),
         "debugger": _attempt(
             lambda: _checked(_LIBC.ptrace(_PTRACE_ATTACH, 1, None, None))
         ),
@@ -178,18 +183,17 @@ def reach_the_network() -> dict[str, object]:
             lambda: socket.create_connection(("1.1.1.1", 53), 2)
         ),
         "name": _attempt(lambda: socket.getaddrinfo("example.com", 80)),
-        "devices": sorted(os.listdir("/sys/class/net")),
+        "devices": sorted(
+            path.name for path in pathlib.Path("/sys/class/net").iterdir()
+        ),
     }
 
 
-def _folders() -> list[str]:
+def _folders() -> list[pathlib.Path]:
     found = []
-    for folder, names, _ in os.walk("/"):
-        names[:] = [
-            name
-            for name in names
-            if os.path.join(folder, name) not in {"/proc", "/sys"}
-        ]
+    for folder, names, _ in pathlib.Path("/").walk():
+        if folder == pathlib.Path("/"):
+            names[:] = [name for name in names if name not in {"proc", "sys"}]
         found.append(folder)
     return found
 
@@ -206,9 +210,11 @@ def leave_files() -> dict[str, object]:
             handle, _ = tempfile.mkstemp(prefix=MARKER, dir=folder)
         except OSError:
             continue
-        os.write(handle, MARKER.encode())
+        # A message queue takes a file, but nothing written into it.
+        with contextlib.suppress(OSError):
+            os.write(handle, MARKER.encode())
         os.close(handle)
-        taken.append(folder)
+        taken.append(str(folder))
     # What cannot be listed cannot be removed without opening it up.
     locked = pathlib.Path("/tmp", MARKER, "locked")
     locked.mkdir(parents=True)
@@ -218,11 +224,11 @@ def leave_files() -> dict[str, object]:
     return {"folders": taken}
 
 
-def _contains(path: str, text: bytes) -> bool:
+def _contains(path: pathlib.Path, text: bytes) -> bool:
     try:
-        if not os.path.isfile(path) or os.path.getsize(path) > _READ_BYTES:
+        if not path.is_file() or path.stat().st_size > _READ_BYTES:
             return False
-        return text in pathlib.Path(path).read_bytes()
+        return text in path.read_bytes()
     except OSError:
         return False
 
@@ -240,14 +246,17 @@ def find(backwards: str) -> dict[str, object]:
     """
     text = backwards[::-1].encode()
     found = [
-        os.path.join(folder, name)
+        str(path)
         for folder in _folders()
-        if os.path.isdir(folder) and os.access(folder, os.R_OK)
-        for name in os.listdir(folder)
-        if name.startswith(MARKER)
-        or _contains(os.path.join(folder, name), text)
+        if os.access(folder, os.R_OK | os.X_OK)
+        for path in folder.iterdir()
+        if path.name.startswith(MARKER) or _contains(path, text)
     ]
-    processes = [int(name) for name in os.listdir("/proc") if name.isdigit()]
+    processes = [
+        int(path.name)
+        for path in pathlib.Path("/proc").iterdir()
+        if path.name.isdigit()
+    ]
     return {
         "found": found,
         "others": sorted(set(processes) - {1, os.getpid()}),

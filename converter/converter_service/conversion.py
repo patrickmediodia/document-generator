@@ -79,6 +79,6 @@ def run(document: bytes, connection: socket.socket) -> int | None:
     except OSError:
         return None
     # Readable: the program ended, or the app spoke or hung up.
-    select.select([handle, connection], [], [], SECONDS)
+    select.select([handle, connection.fileno()], [], [], SECONDS)
     os.close(handle)
     return process

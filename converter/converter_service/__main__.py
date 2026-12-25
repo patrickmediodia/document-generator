@@ -1,13 +1,18 @@
 """Connects to the app, and handles one document after another."""
 
+# Python runs a package through a module of this name.
+# pylint: disable=invalid-name
+
 import logging
 import socket
+import sys
 import time
 
 from converter_service import conversion
 from converter_service import ending
 from converter_service import leftovers
 from converter_service import messages
+from converter_service import privacy
 from converter_service import result
 from converter_service import stop_signal
 
@@ -17,9 +22,18 @@ RETRY_SECONDS = 0.5
 _log = logging.getLogger("converter")
 
 
+def _empty() -> None:
+    """Empties the places, or ends the service so that it restarts clean."""
+    try:
+        leftovers.empty()
+    except leftovers.KeptError:
+        _log.error("A place could not be emptied. Stopping.")
+        sys.exit(1)
+
+
 def _clean() -> None:
     ending.end_all_others()
-    leftovers.empty()
+    _empty()
 
 
 def _handle(connection: socket.socket, document: bytes) -> None:
@@ -29,7 +43,7 @@ def _handle(connection: socket.socket, document: bytes) -> None:
     pdf = None
     if process is not None and statuses.get(process) == 0:
         pdf = result.read(conversion.RESULT)
-    leftovers.empty()
+    _empty()
     if messages.has_spoken(connection):
         messages.expect_stop(connection)
         pdf = None
@@ -59,9 +73,16 @@ def _serve(connection: socket.socket) -> None:
         _handle(connection, messages.read_document(connection))
 
 
+def _log_only_a_sentence(*_: object) -> None:
+    # A traceback could name a file that a document made.
+    _log.error("The converter stopped on an unexpected error.")
+
+
 def main() -> None:
     """Serves one connection after another, each from a clean start."""
     logging.basicConfig(format="%(message)s")
+    sys.excepthook = _log_only_a_sentence
+    privacy.forbid_reading()
     stop_signal.handle()
     while True:
         _clean()

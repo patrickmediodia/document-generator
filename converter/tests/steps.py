@@ -4,6 +4,21 @@ import base64
 import json
 
 
+def number(result: dict[str, object], name: str) -> float:
+    """Reads a number that a step saw.
+
+    Returns:
+        The number.
+
+    Raises:
+        TypeError: It is not one.
+    """
+    value = result[name]
+    if not isinstance(value, int | float):
+        raise TypeError(result)
+    return value
+
+
 def accept(seconds: float = 30) -> dict[str, object]:
     """Waits for the converter to connect and say ready.
 

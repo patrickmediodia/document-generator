@@ -4,15 +4,13 @@
 A document that is not JSON asks for an ordinary conversion.
 """
 
+from collections.abc import Callable
 import hashlib
 import json
 import os
 import pathlib
 import sys
 import time
-
-# The script's own folder holds LibreOffice's place, not its neighbors.
-sys.path.append("/opt/stand-in")
 
 import harm
 
@@ -51,15 +49,28 @@ def _report(result: pathlib.Path, seen: dict[str, object]) -> None:
     _write(result, json.dumps(seen))
 
 
+# What a document can ask for that only tells what was seen.
+_SEEN: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {
+    "outside_group": lambda _: harm.leave_the_group(),
+    "signal": lambda _: harm.signal_the_service(),
+    "read_service": lambda _: harm.read_the_service(),
+    "shared": lambda _: harm.write_the_shared_folder(),
+    "network": lambda _: harm.reach_the_network(),
+    "leave": lambda _: harm.leave_files(),
+    "find": lambda request: harm.find(str(request["backwards"])),
+    "shared_memory": lambda request: harm.keep_shared_memory(
+        str(request["kind"])
+    ),
+}
+
+
 def _harm(request: dict[str, object], result: pathlib.Path) -> None:
-    """Tries what the document asks for, and reports in the result.
+    """Tries what the document asks for.
 
     Raises:
         ValueError: The document asks for nothing known.
     """
     match request["act"]:
-        case "outside_group":
-            _report(result, harm.leave_the_group())
         case "pipe":
             harm.keep_connecting()
             os.mkfifo(result)
@@ -72,20 +83,8 @@ def _harm(request: dict[str, object], result: pathlib.Path) -> None:
         case "hold":
             _report(result, {})
             harm.hold_the_result(result)
-        case "signal":
-            _report(result, harm.signal_the_service())
-        case "read_service":
-            _report(result, harm.read_the_service())
-        case "shared":
-            _report(result, harm.write_the_shared_folder())
-        case "network":
-            _report(result, harm.reach_the_network())
-        case "leave":
-            _report(result, harm.leave_files())
-        case "find":
-            _report(result, harm.find(str(request["backwards"])))
-        case "shared_memory":
-            _report(result, harm.keep_shared_memory(str(request["kind"])))
+        case act if isinstance(act, str) and act in _SEEN:
+            _report(result, _SEEN[act](request))
         case act:
             raise ValueError(act)
 

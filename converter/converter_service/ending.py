@@ -1,5 +1,6 @@
 """Ends every other process in the container, and collects what ended."""
 
+import contextlib
 import os
 import signal
 import sys
@@ -17,10 +18,8 @@ def end_all_others() -> dict[int, int]:
     if os.getpid() != 1:
         sys.exit("The converter runs only as process 1 of its container.")
     statuses: dict[int, int] = {}
-    try:
+    with contextlib.suppress(ProcessLookupError):
         os.kill(-1, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
     while True:
         try:
             process, status = os.waitpid(-1, 0)

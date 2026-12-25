@@ -13,7 +13,8 @@ def _wait() -> None:
         received = signal.sigwaitinfo([signal.SIGTERM])
         # A sender outside the container has no process number inside it.
         if received.si_code == _FROM_KILL and received.si_pid == 0:
-            os._exit(0)
+            # Only this ends the whole process from a second thread.
+            os._exit(0)  # pylint: disable=protected-access
 
 
 def handle() -> None:

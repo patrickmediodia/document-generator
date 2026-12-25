@@ -6,7 +6,6 @@ It runs in a second container, beside the converter.
 import base64
 import contextlib
 import json
-import os
 import pathlib
 import queue
 import socket
@@ -170,30 +169,24 @@ def _accept(door: Doorway, step: dict[str, object]) -> dict[str, object]:
     return {"line": door.line(), "seconds": time.monotonic() - started}
 
 
-def _run(door: Doorway, step: dict[str, object]) -> dict[str, object]:
-    """Runs one step.
+def _line(door: Doorway, step: dict[str, object]) -> dict[str, object]:
+    del step  # Reading a line takes no settings.
+    started = time.monotonic()
+    line = door.line()
+    return {"line": line, "seconds": time.monotonic() - started}
 
-    Returns:
-        What the step saw.
+
+def _nothing_back(door: Doorway, step: dict[str, object]) -> None:
+    """Runs a step that only does something.
 
     Raises:
         ValueError: The step has no known operation.
     """
     match step["op"]:
-        case "accept":
-            return _accept(door, step)
-        case "convert":
-            return _convert(door, step)
         case "start":
             _start(door, step)
-        case "answer":
-            return _answer(door, step)
         case "send":
             door.send(str(step["text"]).encode())
-        case "line":
-            started = time.monotonic()
-            line = door.line()
-            return {"line": line, "seconds": time.monotonic() - started}
         case "sleep":
             time.sleep(_seconds(step, 1))
         case "drop":
@@ -202,6 +195,24 @@ def _run(door: Doorway, step: dict[str, object]) -> dict[str, object]:
             (FOLDER / "announced").touch()
         case operation:
             raise ValueError(operation)
+
+
+def _run(door: Doorway, step: dict[str, object]) -> dict[str, object]:
+    """Runs one step.
+
+    Returns:
+        What the step saw.
+    """
+    match step["op"]:
+        case "accept":
+            return _accept(door, step)
+        case "convert":
+            return _convert(door, step)
+        case "answer":
+            return _answer(door, step)
+        case "line":
+            return _line(door, step)
+    _nothing_back(door, step)
     return {}
 
 
@@ -213,7 +224,7 @@ def main() -> None:
     report = {
         "results": results,
         "refused": door.refused,
-        "folder_owner": os.stat(FOLDER).st_uid,
+        "folder_owner": FOLDER.stat().st_uid,
     }
     sys.stdout.write(json.dumps(report))
 

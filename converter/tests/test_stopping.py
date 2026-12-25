@@ -16,9 +16,7 @@ def _then_ordinary(
         What the app saw at the steps between.
     """
     with containers.Converter() as converter:
-        results = converter.results(
-            [steps.accept(), *before, steps.convert()]
-        )
+        results = converter.results([steps.accept(), *before, steps.convert()])
         assert converter.restarts() == 0
     assert results[-1]["answer"] == "done"
     return results[1:-1]
@@ -57,7 +55,7 @@ def test_anything_else_while_converting_ends_the_connection() -> None:
             ]
         )
     assert results[4]["line"] is None
-    assert results[4]["seconds"] < 3
+    assert steps.number(results[4], "seconds") < 3
     assert results[-1]["answer"] == "done"
 
 
@@ -75,7 +73,7 @@ def test_lost_connection_ends_the_conversion_and_connects_again() -> None:
             ]
         )
     assert results[4]["line"] == "ready"
-    assert results[4]["seconds"] < 4
+    assert steps.number(results[4], "seconds") < 4
     assert results[-1]["answer"] == "done"
 
 
@@ -86,7 +84,7 @@ def test_time_limit_ends_the_conversion() -> None:
         steps.convert("sleep", seconds=21),
     )
     assert [result["answer"] for result in results] == ["done", "failed"]
-    assert 20 <= results[1]["seconds"] < 21
+    assert 20 <= steps.number(results[1], "seconds") < 21
 
 
 def test_crash_fails() -> None:
@@ -119,7 +117,10 @@ def test_container_stops_within_two_seconds() -> None:
 
 def test_container_stops_within_two_seconds_while_converting() -> None:
     """A running conversion does not hold the signal back."""
-    with containers.Converter() as converter, futures.ThreadPoolExecutor() as pool:
+    with (
+        containers.Converter() as converter,
+        futures.ThreadPoolExecutor() as pool,
+    ):
         app = pool.submit(
             converter.results,
             [

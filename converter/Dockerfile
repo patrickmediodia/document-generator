@@ -12,7 +12,7 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 tests/stand_in.py /usr/lib/libreoffice/program/soffice.bin
-COPY tests/harm.py /opt/stand-in/harm.py
+COPY tests/harm.py /usr/local/lib/python3.14/site-packages/harm.py
 COPY tests/app_side.py /app_side.py
 COPY tests/pdf_reading.py /pdf_reading.py
 USER 10001:10001
