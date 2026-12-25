@@ -76,21 +76,33 @@ def unmatched(directory: pathlib.Path) -> list[tuple[object, ...]]:
     )
 
 
+def template(
+    content: bytes,
+    name: str = "Large",
+    uploaded_at: datetime.datetime | None = None,
+) -> api_models.Template:
+    """Describes a file as a template without fields or notices.
+
+    Returns:
+        The template, with a new ID, uploaded now unless a time is given.
+    """
+    return api_models.Template(
+        id=uuid.uuid4(),
+        name=name,
+        uploaded_at=uploaded_at or datetime.datetime.now(datetime.UTC),
+        sha256=hashlib.sha256(content).hexdigest(),
+        fields=[],
+        notices=[],
+    )
+
+
 def add_large_templates(directory: pathlib.Path) -> None:
     """Creates a library with five templates whose files are 5 MB each."""
     store = sqlite.Database(directory)
     store.prepare()
     for number in range(5):
         content = bytes([number]) * 5 * 1024 * 1024
-        template = api_models.Template(
-            id=uuid.uuid4(),
-            name="Large",
-            uploaded_at=datetime.datetime.now(datetime.UTC),
-            sha256=hashlib.sha256(content).hexdigest(),
-            fields=[],
-            notices=[],
-        )
-        store.add(template, content)
+        store.add(template(content), content)
 
 
 # Its own process, because the app's tests make theirs unreadable.
