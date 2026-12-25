@@ -188,3 +188,12 @@ jobs:
           tar --zstd -xf "${archive}" -C "${RUNNER_TEMP}"
           printf '%s\n' "${RUNNER_TEMP}/${name}/bin" >>"${GITHUB_PATH}"
       - run: ./scripts/check-proofs.sh
+
+  converter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup-uv
+      - *install-backend
+      - run: ./scripts/test-converter.sh

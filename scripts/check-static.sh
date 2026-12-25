@@ -11,10 +11,15 @@ npm --prefix frontend run check
 cd backend
 plugins=../scripts/pylint_plugins
 checkers=../scripts/ci
-uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers"
-uv run --locked ruff format --config pyproject.toml --check . "$plugins" "$checkers"
+converter=../converter
+uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
+  "$converter"
+uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
+  "$checkers" "$converter"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
-  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers"
-uv run --locked mypy app tests "$plugins" "$checkers"
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" \
+  "$converter"
+uv run --locked mypy app tests "$plugins" "$checkers" "$converter"
 PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
-  --load-plugins=pylint_plugins app tests "$plugins" "$checkers"
+  --load-plugins=pylint_plugins app tests "$plugins" "$checkers" \
+  "$converter"

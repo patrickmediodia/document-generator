@@ -11,6 +11,7 @@ PYTHON_SCOPES = (
     pathlib.Path("backend/tests"),
     pathlib.Path("scripts/pylint_plugins/tests"),
     pathlib.Path("scripts/ci/tests"),
+    pathlib.Path("converter/tests"),
 )
 VITEST_SCOPE = pathlib.Path("frontend/src")
 PLAYWRIGHT_SCOPE = pathlib.Path("frontend/tests/e2e")

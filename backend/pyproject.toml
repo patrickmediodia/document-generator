@@ -101,6 +101,11 @@ extend-select = [
 # Tests assert, and backend tests pass plain yes-or-no values.
 "tests/**" = ["FBT", "S101"]
 "../scripts/*/tests/**" = ["S101"]
+# The converter's tests also start programs and work in a container's /tmp. The
+# stand-in is made executable in its image.
+"../converter/tests/**" = ["EXE001", "S101", "S108", "S311", "S603"]
+# The places in a container's memory are what the converter works with.
+"../converter/converter_service/*.py" = ["S108"]
 # Its package builder takes one argument for each thing a test can change.
 "**/tests/documents.py" = ["PLR0913"]
 # These start fixed programs.
