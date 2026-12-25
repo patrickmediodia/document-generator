@@ -6,6 +6,7 @@ import {noticesOf} from './result-message';
 import type {AlreadyStored, ResultMessage} from './result-message';
 import {formatDate} from '../format-date';
 import {shortFingerprint} from '../short-fingerprint';
+import type {Notice} from '../template-answers';
 
 const useStyles = makeStyles({
   hash: {fontFamily: tokens.fontFamilyMonospace},
@@ -16,20 +17,25 @@ const useStyles = makeStyles({
   },
 });
 
-function NoticeList({notices}: {notices: string[]}): ReactElement {
+function NoticeList({title, notices}: {title: string; notices: Notice[]}) {
   const styles = useStyles();
   // Notices have no identity of their own, and the same one can come twice.
-  const items = notices.map((notice, position) => ({
+  const items = notices.map(({message}, position) => ({
     key: `${position}`,
-    notice,
+    message,
   }));
 
   return (
-    <ul className={styles.list}>
-      {items.map(({key, notice}) => (
-        <li key={key}>{notice}</li>
-      ))}
-    </ul>
+    items.length > 0 && (
+      <>
+        {` ${title}`}
+        <ul className={styles.list}>
+          {items.map(({key, message}) => (
+            <li key={key}>{message}</li>
+          ))}
+        </ul>
+      </>
+    )
   );
 }
 
@@ -37,14 +43,20 @@ function fieldsFound(fieldCount: number) {
   return `${fieldCount} ${fieldCount === 1 ? 'field' : 'fields'} found.`;
 }
 
-function LeftOut({notices, limit}: {notices: string[]; limit: number}) {
+function Notices({notices, limit}: {notices: Notice[]; limit: number}) {
+  const shown = notices.slice(0, limit);
+
   return (
-    notices.length > 0 && (
-      <>
-        {' These items were left as they are:'}
-        <NoticeList notices={notices.slice(0, limit)} />
-      </>
-    )
+    <>
+      <NoticeList
+        title="Please check:"
+        notices={shown.filter(({isToCheck}) => isToCheck)}
+      />
+      <NoticeList
+        title="These items were left as they are:"
+        notices={shown.filter(({isToCheck}) => !isToCheck)}
+      />
+    </>
   );
 }
 
@@ -58,7 +70,7 @@ function Titled({title, children}: {title: string; children?: ReactNode}) {
   );
 }
 
-function uploadedTitle(name: string, notices: string[]) {
+function uploadedTitle(name: string, notices: Notice[]) {
   const items = notices.length === 1 ? 'item' : 'items';
   const toCheck =
     notices.length > 0 ? `, with ${notices.length} ${items} to check` : '';
@@ -81,7 +93,7 @@ function AlreadyStoredText({
   );
 }
 
-/** What comes before the items left out. */
+/** What comes before the notices. */
 function ResultSummary({result}: {result: ResultMessage}): ReactElement {
   switch (result.kind) {
     case 'uploaded':
@@ -123,7 +135,7 @@ export function ResultText({
   return (
     <>
       <ResultSummary result={result} />
-      <LeftOut notices={noticesOf(result)} limit={noticeLimit} />
+      <Notices notices={noticesOf(result)} limit={noticeLimit} />
     </>
   );
 }

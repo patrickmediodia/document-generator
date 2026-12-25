@@ -35,11 +35,20 @@ export function refusal(
   return Response.json({code, message}, {status});
 }
 
+/** A notice about an item left out, or one with a code of its own. */
+type SentNotice = string | {code: string; message: string};
+
+function toNotice(notice: SentNotice) {
+  return typeof notice === 'string'
+    ? {code: 'locked_content', message: notice}
+    : notice;
+}
+
 /** One template as the API sends it, with the status that it comes with. */
 export function templateAnswer(
   status: 200 | 201,
   {name, uploaded_at: uploadedAt, sha256, field_count: fieldCount}: Summary,
-  notices: string[] = [],
+  notices: SentNotice[] = [],
 ): Response {
   return Response.json(
     {
@@ -48,7 +57,7 @@ export function templateAnswer(
       uploaded_at: uploadedAt,
       sha256,
       fields: Array.from({length: fieldCount}, () => ({})),
-      notices: notices.map((message) => ({message})),
+      notices: notices.map(toNotice),
     },
     {status},
   );
@@ -57,7 +66,7 @@ export function templateAnswer(
 export function createdTemplate(
   name: string,
   fieldCount: number,
-  notices: string[] = [],
+  notices: SentNotice[] = [],
 ): Response {
   return templateAnswer(201, summary(name, fieldCount), notices);
 }
