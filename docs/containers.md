@@ -31,9 +31,11 @@ loginctl enable-linger
 This was not tried with a reboot. If the app is not back after one, start it
 with `podman compose start`.
 
-The library holds up to 50 GB. To change that, set `DOCGEN_LIBRARY_LIMIT_GB` to
-a whole number, then run the install command again. See
-[room for templates](templates.md#room-for-templates).
+The library holds up to 50 GB. To change that, put a line such as
+`DOCGEN_LIBRARY_LIMIT_GB=200`, with a whole number, into a file named `.env`
+beside `compose.yaml`, then run the install command again. A value that is set
+only in a shell is lost with it: the next `up` from another shell goes back to
+50. See [room for templates](templates.md#room-for-templates).
 
 The volume has no size limit of its own: it fills the disk that holds the data
 of Docker or Podman, usually the system disk. To use another disk, move that
