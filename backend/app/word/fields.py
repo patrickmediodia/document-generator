@@ -156,16 +156,18 @@ def scan(parts: Sequence[etree._Element], language: str | None = None) -> Scan:
             notices.no_fields(skipped_codes),
         )
     ordered = sorted(found_fields.values(), key=lambda f: f.first.position)
-    # These come first, so that a long list of left-out items cannot hide them.
-    to_check = [
+    differing = [
         notices.differing_checkboxes(field.label)
         for field in ordered
         if field.has_differing_checkboxes
     ]
-    to_check += [notices.notice(skipped) for skipped in left_out]
+    others = [notices.notice(skipped) for skipped in left_out]
+    # Boxes to check come first. They take over half of the room only when the
+    # other notices leave it free.
+    room = max(MAX_NOTICES // 2, MAX_NOTICES - len(others))
     return Scan(
         [field.build() for field in ordered],
-        to_check[:MAX_NOTICES],
+        (differing[:room] + others)[:MAX_NOTICES],
         {key: field.count + copies[key] for key, field in found_fields.items()},
         dates.uses(),
     )

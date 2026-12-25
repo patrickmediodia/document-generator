@@ -52,9 +52,9 @@ def differing_checkboxes(label: str) -> api_models.Notice:
     return api_models.Notice(
         code=api_models.NoticeCode.DIFFERING_CHECKBOXES,
         message=(
-            f"Some boxes named {_quote(label)} are ticked and others are not. "
-            "The form starts with this box unticked, and your answer fills "
-            "them all."
+            f"Boxes named {_quote(label)} are not all ticked alike, so they "
+            "start unticked. Your answer applies to all of them. To start them "
+            "ticked, tick every one in Word and upload the document again."
         ),
     )
 

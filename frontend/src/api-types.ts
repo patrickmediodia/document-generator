@@ -137,7 +137,7 @@ export interface components {
       type: 'checkbox';
       /**
        * Checked
-       * @description Ticked in every box of this name.
+       * @description Whether the template has every box of this name ticked.
        */
       checked: boolean;
     };

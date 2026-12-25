@@ -14,6 +14,8 @@ from app.word import fields
 from app.word import packages
 
 _TICKED = ("1", "true", "on")
+# States without a value of their own, which is then true.
+_BARE = ("<w14:checked/>", '<w14:checked w:val="0"/>')
 _NOT_TICKED = ("0", "false", "off", "True", "yes", "")
 # A ticked and an unticked box, as Word writes them.
 _WORD_BOX = (
@@ -70,14 +72,11 @@ def test_reads_a_box_as_word_writes_it(value: str, symbol: str) -> None:
     ("state", "ticked"),
     [(_checked(value), True) for value in _TICKED]
     + [(_checked(value), False) for value in _NOT_TICKED]
-    + [
-        ("", False),
-        ("<w14:checked/>", False),
-        ('<w14:checked w:val="1"/>', False),
-    ],
+    + [(state, True) for state in _BARE]
+    + [("", False)],
 )
 def test_reads_every_state(state: str, ticked: bool) -> None:
-    """Checks each value, a missing one and a value in the wrong namespace."""
+    """Checks each value, a missing one and a missing element."""
     assert _ticks(_scan(_box(state))) == {"name:agreed": ticked}
 
 
@@ -131,6 +130,28 @@ def test_names_boxes_that_differ_even_with_much_left_out() -> None:
     assert notices[0].code is api_models.NoticeCode.DIFFERING_CHECKBOXES
 
 
+@pytest.mark.parametrize(
+    ("left_out", "differing"), [(1, fields.MAX_NOTICES - 1), (40, 25)]
+)
+def test_leaves_room_for_what_was_left_out(
+    left_out: int, differing: int
+) -> None:
+    """Checks that many differing names do not push every other notice out."""
+    body = "".join(
+        documents.control("<w:picture/>", tag=f"photo {number}")
+        for number in range(left_out)
+    ) + "".join(
+        _box(_checked("1"), f"box {number}")
+        + _box(_checked("0"), f"box {number}")
+        for number in range(fields.MAX_NOTICES + 10)
+    )
+
+    codes = [notice.code for notice in _scan(body).notices]
+
+    assert len(codes) == fields.MAX_NOTICES
+    assert codes.count(api_models.NoticeCode.DIFFERING_CHECKBOXES) == differing
+
+
 def test_a_locked_box_does_not_count() -> None:
     """Checks that only boxes that get filled are compared."""
     body = _box(_checked("0"), lock="sdtContentLocked") + _box(_checked("1"))
@@ -144,7 +165,7 @@ def test_a_locked_box_does_not_count() -> None:
 
 
 _STATES = st.sampled_from(
-    [_checked(value) for value in _TICKED + _NOT_TICKED] + [""]
+    [_checked(value) for value in _TICKED + _NOT_TICKED] + [*_BARE, ""]
 )
 
 
@@ -154,9 +175,8 @@ def test_boxes_of_one_name_tick_only_together(
     states: Sequence[str], data: st.DataObject
 ) -> None:
     """Checks that any order of states gives the same answer."""
-    ticked = [
-        state in [_checked(value) for value in _TICKED] for state in states
-    ]
+    ticking = [_checked(value) for value in _TICKED] + list(_BARE)
+    ticked = [state in ticking for state in states]
 
     for order in (states, data.draw(st.permutations(states))):
         scan = _scan("".join(_box(state) for state in order))
