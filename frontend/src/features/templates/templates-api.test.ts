@@ -93,14 +93,18 @@ const requests = [
     send: (signal: AbortSignal) => uploadTemplate(invoiceUpload(), signal),
     limit: 60_000,
     success: () => Response.json(created, {status: 201}),
-    data: {summary, notices: ['Terms is locked.'], wasStored: false},
+    data: {
+      summary,
+      notices: [{message: 'Terms is locked.', isToCheck: false}],
+      wasStored: false,
+    },
   },
   {
     name: 'get',
     send: (signal: AbortSignal) => getTemplate(summary.id, signal),
     limit: 10_000,
     success: () => Response.json(created),
-    data: {summary, notices: ['Terms is locked.']},
+    data: {summary, notices: [{message: 'Terms is locked.', isToCheck: false}]},
   },
   {
     name: 'delete',

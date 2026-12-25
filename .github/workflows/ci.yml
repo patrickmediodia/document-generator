@@ -52,6 +52,19 @@ jobs:
       - *install-backend
       - run: ./scripts/test-unit.sh
 
+  arm:
+    # The filter of system calls has its own numbers on an ARM processor.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *setup-uv
+      - *install-backend
+      - working-directory: backend
+        run: >-
+          uv run --locked python -m pytest tests/test_system_calls.py
+          tests/test_checking.py tests/test_filling_process.py
+
   browser:
     env:
       BROWSER_SEED: ${{ vars.BROWSER_SEED || '42' }}

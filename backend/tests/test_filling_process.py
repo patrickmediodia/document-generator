@@ -64,6 +64,20 @@ def test_passes_on_why_a_document_cannot_be_filled() -> None:
     assert refusal.value.code == Code.CHECK_FAILED
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux limits")
+def test_refuses_a_filling_that_needs_too_much_memory() -> None:
+    """Checks running out of memory under the filter, while filling."""
+    content = documents.docx(documents.paragraph("{{name}}") * 200_000)
+    scan = check.examine(content)
+    assert isinstance(scan, results.Accepted)
+    written = prepare.make(scan, {"name:name": "a\tb"})
+
+    with pytest.raises(errors.RefusedError) as refusal:
+        _fill(content, written, _probe("fill-little-memory"))
+
+    assert refusal.value.code == Code.CONTENTS_TOO_LARGE
+
+
 @pytest.mark.parametrize(
     "name", ["crash", "garbage", "nothing", "accepted", "failed-exit", "flood"]
 )

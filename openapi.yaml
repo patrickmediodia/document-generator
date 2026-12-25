@@ -309,11 +309,16 @@ components:
           title: Type
           type: string
           const: checkbox
+        checked:
+          title: Checked
+          type: boolean
+          description: Whether the template has every box of this name ticked.
       required:
       - id
       - label
       - occurrences
       - type
+      - checked
     ChoiceOption:
       title: ChoiceOption
       type: object
@@ -420,6 +425,7 @@ components:
       - malformed_marker
       - unsupported_control
       - locked_content
+      - differing_checkboxes
     Template:
       title: Template
       type: object
