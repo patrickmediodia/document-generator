@@ -189,8 +189,9 @@ from `frontend/` with the reported path.
 
 The script needs Docker with Compose, or Podman with `docker-compose`, and the
 dependencies of the browser tests. It works on a Compose project of its own,
-`documents-generator-test` on port 18080, and removes its container, image and
-data when it ends. It does not start if that project already has data. Set
+`documents-generator-test` on port 18080, and removes its containers, images and
+data when it ends. It makes a PDF through the app and its converters, so the
+first run also downloads LibreOffice. It does not start if that project already has data. Set
 `DOCGEN_TEST_PROJECT` or `DOCGEN_TEST_PORT` to use others.
 
 For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
@@ -292,8 +293,11 @@ Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend)
 ## Converter
 
 `converter/` turns a Word document into a PDF with LibreOffice, inside a
-container without a network. Nothing in the app uses it yet. Developing the app
-and `./scripts/test-unit.sh` need neither LibreOffice nor a container.
+container without a network. `backend/app/pdf/` is the app's side. Developing
+the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
+their tests play the converter with
+[a stand-in](../backend/tests/converter_stand_in.py). Without converters, the
+PDF operation answers `converter_unavailable`.
 
 **Never run the service outside a container,** also not to see it fail. It ends
 every process it can reach, which on your computer is your whole session. It

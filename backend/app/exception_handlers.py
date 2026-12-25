@@ -21,6 +21,7 @@ _STATUSES = {
     api_models.ErrorCode.TEMPLATE_FILE_DAMAGED: 500,
     api_models.ErrorCode.STORAGE_UNAVAILABLE: 503,
     api_models.ErrorCode.SERVER_BUSY: 503,
+    api_models.ErrorCode.CONVERTER_UNAVAILABLE: 503,
 }
 
 
