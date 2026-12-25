@@ -193,3 +193,11 @@ def test_reading_the_clock_is_not_refused() -> None:
 
     assert isinstance(answer, dict)
     assert answer["message"] == "allowed"
+
+
+def test_does_not_report_a_refused_call_as_damage() -> None:
+    """Checks a good document whose check opens a file under the filter."""
+    finished = _run_probe("late-file")
+
+    assert finished.stdout == b""
+    assert b"PermissionError" in finished.stderr

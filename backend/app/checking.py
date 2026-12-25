@@ -71,7 +71,10 @@ def _require_success(status: int, refusals: _Refusals) -> None:
         errors.RefusedError: It could not set its limits or did not end well.
     """
     if status == isolated.SETUP_FAILED_EXIT:
-        _LOGGER.warning("A document process could not set its limits.")
+        _LOGGER.warning(
+            "A document process could not set its limits or its filter of "
+            "system calls. The rules of a container can forbid both."
+        )
         raise errors.RefusedError(*refusals.unstarted)
     if status != 0:
         _LOGGER.warning("A document process ended with status %d.", status)

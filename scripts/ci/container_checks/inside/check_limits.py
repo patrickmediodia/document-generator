@@ -1,4 +1,7 @@
-"""Limits itself as a document check does, then lists what still works."""
+"""Sets the limits of a document check, and lists what still works.
+
+It leaves out the filter of system calls, which would hide a missing limit.
+"""
 
 from collections.abc import Callable
 import json

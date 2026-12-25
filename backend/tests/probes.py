@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 import types
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -22,6 +23,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import attacks
 
 from app import api_models
+from app.word import archive
 from app.word import check
 from app.word import fill
 from app.word import limits
@@ -100,6 +102,17 @@ def _check_and_note_when_read() -> None:
 def _check_without_a_filter() -> None:
     system_calls.prepare = lambda: lambda: None
     check.main()
+
+
+def _check_opening_a_file_late() -> None:
+    verify = archive.Archive.verify
+
+    def open_and_verify(package: archive.Archive) -> None:
+        os.close(os.open("/dev/null", os.O_RDONLY))
+        verify(package)
+
+    with mock.patch.object(archive.Archive, "verify", open_and_verify):
+        check.main()
 
 
 def _spin(unused_content: bytes) -> results.Result:
@@ -182,6 +195,7 @@ _PROGRAMS: dict[str, Callable[[], None]] = {
     "limits": _report_limits,
     "on-when-read": _check_and_note_when_read,
     "no-filter": _check_without_a_filter,
+    "late-file": _check_opening_a_file_late,
     "low-limit": _check_under_a_low_limit,
     "fill-little-memory": _fill_with_little_memory,
     "alarm": lambda: check.main(_spin, seconds=1),

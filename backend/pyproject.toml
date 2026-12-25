@@ -110,7 +110,7 @@ extend-select = [
 "**/tests/test_same_file.py" = ["S603", "S607"]
 "**/tests/test_system_calls.py" = ["S603"]
 # It tries what an attacker would, on what a test made, and prints the outcome.
-"**/tests/attacks.py" = ["S104", "S606", "T20"]
+"**/tests/attacks.py" = ["S606", "T20"]
 "../scripts/pylint_plugins/tests/test_module_imports.py" = ["S603"]
 # It starts fixed programs and waits for them in loops.
 "**/tests/test_checking.py" = ["ASYNC110", "S603"]

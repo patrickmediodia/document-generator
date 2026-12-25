@@ -343,13 +343,15 @@ def test_reports_running_out_of_memory(
     assert result.code == Code.CONTENTS_TOO_LARGE
 
 
-def test_does_not_report_too_many_open_files_as_damage(
+@pytest.mark.parametrize("number", [errno.EMFILE, errno.ENFILE, errno.EPERM])
+def test_does_not_report_a_limit_of_the_process_as_damage(
+    number: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Checks a limit of the process, which says nothing about the file."""
+    """Checks what the process may not do, which says nothing of the file."""
 
     def fail(*_: object) -> None:
-        raise OSError(errno.EMFILE, "Too many open files")
+        raise OSError(number, "Not allowed")
 
     monkeypatch.setattr(zipfile.ZipFile, "open", fail)
 
