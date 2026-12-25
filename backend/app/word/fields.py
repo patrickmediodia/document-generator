@@ -10,6 +10,7 @@ from app import api_models
 from app import errors
 from app.word import date_styles
 from app.word import left_names
+from app.word import left_reading
 from app.word import names
 from app.word import notices
 from app.word import place_finder
@@ -373,7 +374,7 @@ def _described(
 def scan(
     parts: Sequence[etree._Element],
     language: str | None = None,
-    left: left_names.LeftNames | None = None,
+    left: left_reading.Reading | None = None,
 ) -> Scan:
     """Lists the fields of a document.
 
@@ -391,29 +392,29 @@ def scan(
             here or in a filled copy.
     """
     found_fields: dict[str, _Field] = {}
-    left = left or left_names.LeftNames()
+    left = left or left_reading.Reading()
     left_out = _LeftOut()
     copies = _Copies()
     dates = date_styles.Tally(language)
     boxes: set[str] = set()
     in_controls: list[places.Place] = []
+    holds_reportable = left.reportable()
     for found in place_finder.find(parts):
         if isinstance(found, places.BoxWithMarkers):
             # A box with nothing to match by is a field of its own.
             boxes.add(found.key or f"box:{len(boxes)}")
             continue
         if isinstance(found, places.WithoutSettings):
-            left.add(left_names.Where.CONTROL, found.words)
+            left.names.add(left_names.Where.CONTROL, found.words)
             continue
         if isinstance(found, places.Skipped):
             left_out.add(found)
             continue
         _take(found_fields, found, dates, copies)
-        if not found.slices and left.can_report_in(found.element):
+        if not found.slices and holds_reportable(found.element):
             in_controls.append(found)
     _compare_forms(found_fields, copies, dates)
-    left.read_stories(_filled(found_fields, in_controls))
-    groups = list(left.groups())
+    groups = left.groups(_filled(found_fields, in_controls))
     if not found_fields:
         raise errors.RefusedError(
             api_models.ErrorCode.NO_FIELDS,

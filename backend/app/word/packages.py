@@ -11,7 +11,7 @@ from lxml import etree
 
 from app import errors
 from app.word import archive
-from app.word import left_names
+from app.word import left_reading
 from app.word import markup
 from app.word import parts
 from app.word import refusals
@@ -82,7 +82,7 @@ def _check_parts(
     package: archive.Archive,
     types: Mapping[str, str],
     field_parts: Collection[str],
-    left: left_names.LeftNames,
+    left: left_reading.Reading,
 ) -> list[etree._Element]:
     """Parses and checks every XML part.
 
@@ -113,15 +113,14 @@ def _check_parts(
                 _check_workbooks(package, linked, checked)
             else:
                 xml_parts.check(name, root)
-            left.read(name, root)
+            left.read(name, root, has_fields=name in wanted)
             if name in wanted:
-                left.add_story(name, root)
                 kept[name] = root
     return [kept[name] for name in field_parts]
 
 
 def _field_parts(
-    package: archive.Archive, left: left_names.LeftNames
+    package: archive.Archive, left: left_reading.Reading
 ) -> list[etree._Element]:
     """Checks a package's parts.
 
@@ -142,7 +141,7 @@ def _field_parts(
 
 
 def open_package(
-    data: bytes, left: left_names.LeftNames | None = None
+    data: bytes, left: left_reading.Reading | None = None
 ) -> list[etree._Element]:
     """Checks a package and returns the parts that can hold fields.
 
@@ -164,7 +163,7 @@ def open_package(
         with zipfile.ZipFile(io.BytesIO(data)) as zipped:
             package = archive.Archive(zipped)
             package.verify()
-            found = left or left_names.LeftNames()
+            found = left or left_reading.Reading()
             return _field_parts(package, found)
     except (
         zipfile.BadZipFile,
