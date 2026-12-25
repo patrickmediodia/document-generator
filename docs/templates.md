@@ -272,9 +272,9 @@ every request at once with 503 and `Service Unavailable`, the health check
 included, so a container shows as unhealthy until connections close. It serves
 again as soon as they do. A browser opens about 6 connections, so 50 people stay
 below the limit. Each unfinished filling can hold 1 MB of answers, so together
-they stay near 400 MB. A connection that never finishes its first lines counts
-too, and the server does not end it: whoever holds 400 of those keeps everyone
-out for as long as they are held.
+with the app they use under 700 MB. A connection that never finishes its first
+lines counts too, and the server does not end it: whoever holds 400 of those
+keeps everyone out for as long as they are held.
 
 Run one server process. The limits apply to each process, so more processes allow
 more uploads and need more memory. Allow about 2 GB of free memory: three such
