@@ -23,8 +23,12 @@ export function chooseFiles(...files: File[]): void {
   fireEvent.change(screen.getByLabelText('Word file'), {target: {files}});
 }
 
+/*
+ * Not `matches(':focus')`: jsdom keeps its answer until the DOM changes, so a
+ * check made before the page moved focus would say no for good.
+ */
 export function hasFocus(element: Element): boolean {
-  return element.matches(':focus');
+  return element.ownerDocument.activeElement === element;
 }
 
 interface Gallery {
