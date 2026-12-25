@@ -73,12 +73,11 @@ def _is_google_wrapper(values: dict[str, str]) -> bool:
         Google gave it.
     """
     tag = values.get(f"{markup.WORD}tag", "")
+    kinds = (*_KINDS, *_UNSUPPORTED, *_WRAPPERS, f"{markup.WORD}group")
     return (
         _GOOGLE_TAG.fullmatch(tag) is not None
         and not values.get(f"{markup.WORD}alias")
-        and not any(
-            kind in values for kind in (*_KINDS, *_UNSUPPORTED, *_WRAPPERS)
-        )
+        and not any(kind in values for kind in kinds)
     )
 
 
@@ -316,8 +315,8 @@ def read(node: etree._Element) -> Control | None:
         return None
     properties = node.find(f"{markup.WORD}sdtPr")
     control = Control(node, content, properties, _values(node))
-    # A Google wrapper is never a field, so what tracked changes left of it
-    # does not matter.
+    # A Google wrapper is never a field, so it needs no check for removed
+    # content, which would scan nested wrappers again at each level.
     if not control.is_google_wrapper and _is_removed(content):
         return None
     return control

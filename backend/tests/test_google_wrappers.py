@@ -167,3 +167,34 @@ def test_a_control_around_deleted_wrapped_words_is_left_out() -> None:
     body = f"<w:p>{clause}</w:p>"
 
     assert _identifiers(body + _NAMED) == ["name:tenant"]
+
+
+def test_a_group_with_such_a_tag_is_no_wrapper() -> None:
+    """Checks that a control around a tagged group does not replace it."""
+    group = documents.control(
+        "<w:group/>", documents.paragraph("Fixed."), tag="goog_rdk_1"
+    )
+    body = documents.control(content=group, tag="clause") + _NAMED
+
+    assert _identifiers(body) == ["name:tenant"]
+    assert _left_blank(body) == ["Fixed.", ""]
+
+
+def test_an_empty_title_is_no_title() -> None:
+    """Checks a wrapper whose title has nothing in it."""
+    wrapper = documents.control('<w:alias w:val=""/>', tag="goog_rdk_0")
+
+    assert _identifiers(f"<w:p>{wrapper}</w:p>" + _NAMED) == ["name:tenant"]
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["<w:picture/>", "<w15:repeatingSection/>"],
+    ids=["picture", "repeating-section"],
+)
+def test_a_kind_that_cannot_be_filled_is_no_wrapper(kind: str) -> None:
+    """Checks that such a control is still reported."""
+    control = documents.control(kind, tag="goog_rdk_0")
+    body = f"<w:p>{control}</w:p>" + _NAMED
+
+    assert _notices(body) == [(Notice.UNSUPPORTED_CONTROL, "Goog rdk 0")]
