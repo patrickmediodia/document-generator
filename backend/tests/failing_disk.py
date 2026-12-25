@@ -25,6 +25,25 @@ def _opens_a_file(args: tuple[object, ...]) -> bool:
     return args[0] != ":memory:"
 
 
+def _refusing[**Parameters, Result](
+    real: Callable[Parameters, Result], start: str
+) -> Callable[Parameters, Result]:
+    def refusing(*args: Parameters.args, **kwargs: Parameters.kwargs) -> Result:
+        if str(args[0]).startswith(start):
+            error = sqlite3.OperationalError("disk I/O error")
+            error.sqlite_errorcode = sqlite3.SQLITE_IOERR
+            raise error
+        return real(*args, **kwargs)
+
+    return refusing
+
+
+def fail_to_read(patch: pytest.MonkeyPatch, database: pathlib.Path) -> None:
+    """Lets SQLite fail on one database with an input/output error."""
+    start = f"{database.as_uri()}?"
+    patch.setattr(sqlite3, "connect", _refusing(sqlite3.connect, start))
+
+
 class FailingDisk:
     """Counts each step that writes or removes, and fails from one of them.
 

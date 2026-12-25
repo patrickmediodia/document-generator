@@ -6,7 +6,6 @@ import os
 import pathlib
 import shutil
 import signal
-import sqlite3
 import subprocess
 import sys
 
@@ -134,16 +133,7 @@ def _fail_to_read(
     if error == "no permission":
         database.chmod(0)
         return
-    real = sqlite3.connect
-
-    def failing(target: str, **options: float) -> sqlite3.Connection:
-        if target.startswith(f"{database.as_uri()}?"):
-            failure = sqlite3.OperationalError("disk I/O error")
-            failure.sqlite_errorcode = sqlite3.SQLITE_IOERR
-            raise failure
-        return real(target, **options)
-
-    patch.setattr(sqlite3, "connect", failing)
+    failing_disk.fail_to_read(patch, database)
 
 
 @pytest.mark.parametrize("error", ["input/output error", "no permission"])
