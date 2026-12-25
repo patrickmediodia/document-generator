@@ -18,18 +18,24 @@ _PROMPT_STYLE = "PlaceholderText"
 # What holds paragraphs, so that a control in it must hold them too.
 _BLOCK_PARENTS = frozenset(
     f"{markup.WORD}{name}"
-    for name in ("body", "tc", "hdr", "ftr", "txbxContent", "footnote")
-    + ("endnote",)
+    for name in (
+        *("body", "tc", "hdr", "ftr", "txbxContent", "footnote"),
+        "endnote",
+    )
 )
 # They mark where a bookmark or comment starts and ends, and stay.
 _RANGES = frozenset(
     f"{markup.WORD}{name}"
-    for name in ("pPr", "bookmarkStart", "bookmarkEnd")
-    + ("commentRangeStart", "commentRangeEnd", "permStart", "permEnd")
+    for name in (
+        *("pPr", "bookmarkStart", "bookmarkEnd"),
+        *("commentRangeStart", "commentRangeEnd", "permStart", "permEnd"),
+    )
 )
 
 
-def _without(properties: etree._Element, prompt_look: bool) -> etree._Element:
+def _without(
+    properties: etree._Element, *, prompt_look: bool
+) -> etree._Element:
     """Copies run properties without the look of a prompt.
 
     Args:
@@ -129,8 +135,7 @@ def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
         return content
     first, *others = paragraphs
     for other in others:
-        parent = other.getparent()
-        assert parent is not None
+        parent = markup.parent_of(other)
         if parent is first.getparent():
             parent.remove(other)
         else:
@@ -146,8 +151,7 @@ def replace(control: etree._Element, new: etree._Element) -> None:
         control: The control.
         new: The run that it holds instead.
     """
-    content = control.find(f"{markup.WORD}sdtContent")
-    assert content is not None
+    content = markup.child_of(control, f"{markup.WORD}sdtContent")
     _empty(control, content).append(new)
 
 

@@ -13,7 +13,7 @@ _SYMBOL = f"{markup.WORD}sym"
 _FONTS = f"{markup.WORD}rFonts"
 
 
-def _symbol(box: etree._Element, ticked: bool) -> checkbox_symbols.Symbol:
+def _symbol(box: etree._Element, *, ticked: bool) -> checkbox_symbols.Symbol:
     """Reads the symbol that the box names for a state.
 
     Returns:
@@ -22,9 +22,11 @@ def _symbol(box: etree._Element, ticked: bool) -> checkbox_symbols.Symbol:
     name = "checkedState" if ticked else "uncheckedState"
     state = box.find(f"{_W14}{name}")
     if state is None:
-        return checkbox_symbols.choose(ticked, None, None)
+        return checkbox_symbols.choose(ticked=ticked, code=None, font=None)
     return checkbox_symbols.choose(
-        ticked, state.get(_VALUE), state.get(f"{_W14}font")
+        ticked=ticked,
+        code=state.get(_VALUE),
+        font=state.get(f"{_W14}font"),
     )
 
 
@@ -47,8 +49,7 @@ def _shows(held: etree._Element, symbol: checkbox_symbols.Symbol) -> bool:
         return node.tag == wanted.tag and dict(node.attrib) == dict(
             wanted.attrib
         )
-    run = node.getparent()
-    assert run is not None
+    run = markup.parent_of(node)
     fonts = run.find(f"{markup.WORD}rPr/{_FONTS}")
     return (
         node.text == wanted.text
@@ -73,8 +74,7 @@ def _name_font(properties: etree._Element, font: str) -> None:
 
 def _retype(text: etree._Element, symbol: checkbox_symbols.Symbol) -> None:
     """Changes the character and font of the only run where they are."""
-    run = text.getparent()
-    assert run is not None
+    run = markup.parent_of(text)
     properties = run.find(f"{markup.WORD}rPr")
     if properties is None:
         properties = etree.SubElement(run, f"{markup.WORD}rPr")
@@ -104,7 +104,7 @@ def _show(
     content.replace(control, content.run(look, [symbol.element()]))
 
 
-def _state(box: etree._Element, ticked: bool) -> None:
+def _state(box: etree._Element, *, ticked: bool) -> None:
     checked = box.find(f"{_W14}checked")
     if checked is None:
         checked = etree.SubElement(box, f"{_W14}checked")
@@ -112,18 +112,16 @@ def _state(box: etree._Element, ticked: bool) -> None:
     checked.set(_VALUE, "1" if ticked else "0")
 
 
-def write(control: etree._Element, ticked: bool) -> None:
+def write(control: etree._Element, *, ticked: bool) -> None:
     """Shows the answer in a checkbox.
 
     Args:
         control: The checkbox control.
         ticked: The answer.
     """
-    properties = control.find(f"{markup.WORD}sdtPr")
-    held = control.find(f"{markup.WORD}sdtContent")
-    assert properties is not None and held is not None
-    box = properties.find(f"{_W14}checkbox")
-    assert box is not None
-    _show(control, properties, held, _symbol(box, ticked))
+    properties = markup.child_of(control, f"{markup.WORD}sdtPr")
+    held = markup.child_of(control, f"{markup.WORD}sdtContent")
+    box = markup.child_of(properties, f"{_W14}checkbox")
+    _show(control, properties, held, _symbol(box, ticked=ticked))
     content.release(properties)
-    _state(box, ticked)
+    _state(box, ticked=ticked)

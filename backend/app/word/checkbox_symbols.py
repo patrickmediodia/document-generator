@@ -68,7 +68,7 @@ def _own(code: str, font: str) -> Symbol | None:
     return Symbol(number, font, in_symbol_font)
 
 
-def choose(ticked: bool, code: str | None, font: str | None) -> Symbol:
+def choose(*, ticked: bool, code: str | None, font: str | None) -> Symbol:
     """Chooses the symbol for one checkbox.
 
     Args:

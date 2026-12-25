@@ -35,7 +35,7 @@ def _locale(language: str) -> babel.Locale:
     return _US_ENGLISH
 
 
-def _pattern(letter: str, count: int, names_day: bool) -> str:
+def _pattern(letter: str, count: int, *, names_day: bool) -> str:
     """Turns a run of date letters into Babel's pattern.
 
     Returns:
@@ -53,12 +53,12 @@ def _pattern(letter: str, count: int, names_day: bool) -> str:
 
 
 def _letters(
-    day: datetime.date, run: str, locale: babel.Locale, names_day: bool
+    day: datetime.date, run: str, locale: babel.Locale, *, names_day: bool
 ) -> str:
     letter = run[0]
     if letter in "hHms":
         return _MIDNIGHT[letter].zfill(min(len(run), 2))
-    pattern = _pattern(letter, len(run), names_day)
+    pattern = _pattern(letter, len(run), names_day=names_day)
     return babel_dates.format_date(day, pattern, locale=locale)
 
 
@@ -66,10 +66,11 @@ def _piece(
     day: datetime.date,
     piece: re.Match[str],
     locale: babel.Locale,
+    *,
     names_day: bool,
 ) -> str:
     if piece["letters"]:
-        return _letters(day, piece["letters"], locale, names_day)
+        return _letters(day, piece["letters"], locale, names_day=names_day)
     if piece["period"]:
         return babel_dates.format_time(datetime.time(), "a", locale=locale)
     if piece["quoted"] is not None:
@@ -97,4 +98,6 @@ def write(day: datetime.date, picture: str | None, language: str | None) -> str:
     names_day = any(
         (piece["letters"] or "").lower() in ("d", "dd") for piece in pieces
     )
-    return "".join(_piece(day, piece, locale, names_day) for piece in pieces)
+    return "".join(
+        _piece(day, piece, locale, names_day=names_day) for piece in pieces
+    )

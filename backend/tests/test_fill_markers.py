@@ -89,8 +89,9 @@ def test_fills_both_forms_of_a_text_box_and_every_part() -> None:
         f'<mc:Choice Requires="wps">{box}</mc:Choice>'
         f"<mc:Fallback>{box}</mc:Fallback>"
         "</mc:AlternateContent></w:r></w:p>"
-        f"<w:tbl><w:tr><w:tc>{documents.paragraph("{{a}}")}</w:tc></w:tr>"
-        "</w:tbl>"
+        "<w:tbl><w:tr><w:tc>"
+        + documents.paragraph("{{a}}")
+        + "</w:tc></w:tr></w:tbl>"
     )
     content = documents.docx(
         body,

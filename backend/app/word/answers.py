@@ -24,7 +24,7 @@ def _invalid(label: str, expected: str) -> errors.RefusedError:
     )
 
 
-def _text(label: str, answer: str | bool) -> str:
+def _text(label: str, *, answer: str | bool) -> str:
     if not isinstance(answer, str):
         raise _invalid(label, "text")
     text = run_text.clean(answer)
@@ -37,15 +37,15 @@ def _text(label: str, answer: str | bool) -> str:
     return text
 
 
-def _choice(field: api_models.ChoiceField, answer: str | bool) -> str:
+def _choice(field: api_models.ChoiceField, *, answer: str | bool) -> str:
     if field.allows_other:
-        return _text(field.label, answer)
+        return _text(field.label, answer=answer)
     if answer != "" and answer not in [item.label for item in field.options]:
         raise _invalid(field.label, "one of the listed options, or empty")
     return run_text.clean(str(answer))
 
 
-def _date(label: str, answer: str | bool) -> datetime.date | None:
+def _date(label: str, *, answer: str | bool) -> datetime.date | None:
     if answer == "":
         return None
     if isinstance(answer, str) and _DATE.fullmatch(answer):
@@ -57,13 +57,15 @@ def _date(label: str, answer: str | bool) -> datetime.date | None:
     raise _invalid(label, "a real date written as YYYY-MM-DD, or empty")
 
 
-def _checked(label: str, answer: str | bool) -> bool:
+def _checked(label: str, *, answer: str | bool) -> bool:
     if not isinstance(answer, bool):
         raise _invalid(label, "true or false")
     return answer
 
 
-def _value(field: api_models.TemplateField, answer: str | bool | None) -> Value:
+def _value(
+    field: api_models.TemplateField, *, answer: str | bool | None
+) -> Value:
     """Reads the answer of one field.
 
     Args:
@@ -75,13 +77,13 @@ def _value(field: api_models.TemplateField, answer: str | bool | None) -> Value:
     """
     match field.root:
         case api_models.CheckboxField(label=label):
-            return _checked(label, False if answer is None else answer)
+            return _checked(label, answer=False if answer is None else answer)
         case api_models.DateField(label=label):
-            return _date(label, "" if answer is None else answer)
+            return _date(label, answer="" if answer is None else answer)
         case api_models.ChoiceField() as choice:
-            return _choice(choice, "" if answer is None else answer)
+            return _choice(choice, answer="" if answer is None else answer)
         case api_models.TextField(label=label):
-            return _text(label, "" if answer is None else answer)
+            return _text(label, answer="" if answer is None else answer)
 
 
 def cost(text: str) -> int:
@@ -135,6 +137,6 @@ def read(
             "Reload the form, then try again.",
         )
     return {
-        field.root.id: _value(field, answers.get(field.root.id))
+        field.root.id: _value(field, answer=answers.get(field.root.id))
         for field in fields
     }

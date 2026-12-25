@@ -69,8 +69,7 @@ def _rewrite(
         written += run_text.elements(text)
         done = end
     written += _kept(original[done:])
-    parent = element.getparent()
-    assert parent is not None
+    parent = markup.parent_of(element)
     for new in written:
         element.addprevious(new)
     parent.remove(element)

@@ -45,7 +45,7 @@ class _Filler:
         if place.kind is places.Kind.CHECKBOX:
             if not isinstance(value, bool):
                 return False
-            checkboxes.write(place.element, value)
+            checkboxes.write(place.element, ticked=value)
             return True
         if not isinstance(value, str):
             return False

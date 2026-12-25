@@ -15,11 +15,14 @@ from app import checking
 from app import dependencies
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+_Send = Callable[[testclient.TestClient, str], httpx2.Response]
 MARK = "marked4711"
 PROBES = pathlib.Path(__file__).with_name("probes.py")
 LETTER = documents.docx(
     documents.paragraph("{{name}}")
-    + f"<w:p>{documents.control(documents.DATE, tag="day")}</w:p>"
+    + "<w:p>"
+    + documents.control(documents.DATE, tag="day")
+    + "</w:p>"
 )
 
 
@@ -35,7 +38,7 @@ _GARBLES = checking.Checker(fill_command=_probe("garbage"), seconds=30)
 
 def _post(
     application_directory: pathlib.Path,
-    send: Callable[[testclient.TestClient, str], httpx2.Response],
+    send: _Send,
     checker: checking.Checker | None,
 ) -> httpx2.Response:
     application = apps.create(application_directory)
@@ -52,36 +55,37 @@ def _post(
             headers={"content-type": DOCX},
         ).json()
         assert isinstance(uploaded, dict)
-        return send(client, f"/api/templates/{uploaded["id"]}/documents")
+        identifier = str(uploaded["id"])
+        return send(client, f"/api/templates/{identifier}/documents")
 
 
 def _answers(
     answers: object,
-) -> Callable[[testclient.TestClient, str], httpx2.Response]:
+) -> _Send:
     return lambda client, path: client.post(path, json={"answers": answers})
 
 
 def _body(
     content: str,
-) -> Callable[[testclient.TestClient, str], httpx2.Response]:
+) -> _Send:
     return lambda client, path: client.post(
         path, content=content, headers={"content-type": "application/json"}
     )
 
 
 @pytest.mark.parametrize(
-    ("send", "checker", "status"),
+    ("request_made", "status"),
     [
-        (_answers({"name:name": MARK}), None, 200),
-        (_answers({MARK: MARK}), None, 422),
-        (_answers({"name:day": MARK}), None, 422),
-        (_answers({"name:name": MARK * 1_001}), None, 413),
-        (_answers({"name:name": MARK * 200_000}), None, 413),
-        (_answers({"name:name": [MARK]}), None, 422),
-        (_body(f'{{"answers": {{"name:name": "{MARK}"'), None, 422),
-        (_answers({"name:name": MARK}), _CRASHES, 422),
-        (_answers({"name:name": MARK}), _HANGS, 422),
-        (_answers({"name:name": MARK}), _GARBLES, 422),
+        ((_answers({"name:name": MARK}), None), 200),
+        ((_answers({MARK: MARK}), None), 422),
+        ((_answers({"name:day": MARK}), None), 422),
+        ((_answers({"name:name": MARK * 1_001}), None), 413),
+        ((_answers({"name:name": MARK * 200_000}), None), 413),
+        ((_answers({"name:name": [MARK]}), None), 422),
+        ((_body(f'{{"answers": {{"name:name": "{MARK}"'), None), 422),
+        ((_answers({"name:name": MARK}), _CRASHES), 422),
+        ((_answers({"name:name": MARK}), _HANGS), 422),
+        ((_answers({"name:name": MARK}), _GARBLES), 422),
     ],
     ids=[
         "success",
@@ -98,8 +102,7 @@ def _body(
 )
 def test_keeps_no_answer(
     data_directory: pathlib.Path,
-    send: Callable[[testclient.TestClient, str], httpx2.Response],
-    checker: checking.Checker | None,
+    request_made: tuple[_Send, checking.Checker | None],
     status: int,
     caplog: pytest.LogCaptureFixture,
     capfd: pytest.CaptureFixture[str],
@@ -107,7 +110,7 @@ def test_keeps_no_answer(
     """Checks the logs, the output, the data files and the error."""
     caplog.set_level(logging.DEBUG)
 
-    response = _post(data_directory, send, checker)
+    response = _post(data_directory, *request_made)
 
     assert response.status_code == status, response.text
     output = capfd.readouterr()

@@ -56,9 +56,8 @@ def write(place: places.Place, value: str, written: str) -> None:
         written: What the control shows.
     """
     control = place.element
-    properties = control.find(f"{markup.WORD}sdtPr")
-    held = control.find(f"{markup.WORD}sdtContent")
-    assert properties is not None and held is not None
+    properties = markup.child_of(control, f"{markup.WORD}sdtPr")
+    held = markup.child_of(control, f"{markup.WORD}sdtContent")
     text = content.only_text(held)
     prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
     if text is None or prompted or "\n" in written or "\t" in written:

@@ -38,7 +38,7 @@ def _detach_templates(
         root = _parse(package, name)
         links = [
             node
-            for node in parts.relationships(root)
+            for node in parts.relationship_elements(root)
             if node.get("Type") == _TEMPLATE_LINK
         ]
         if not links:
