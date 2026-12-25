@@ -32,7 +32,7 @@ const alreadyHere = `It is called "Invoice" and was uploaded on ${new Intl.DateT
 )}. Your file "Invoice copy.docx" has the same fingerprint, ${short}, so nothing was added.`;
 
 interface Answers {
-  upload?: () => Response;
+  upload?: () => Response | Promise<Response>;
   get?: () => Response | Promise<Response>;
   listed?: (typeof invoice)[];
 }
@@ -194,6 +194,44 @@ test('leaves a newer message alone when a late answer says deleted', async () =>
   // The card took the focused button with it.
   expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
   expect(screen.queryByText(/has just been deleted/u)).toBeNull();
+});
+
+test('keeps focus if the answer lands before an earlier redraw ends', async () => {
+  let finishUpload: ((response: Response) => void) | undefined;
+  let answer: ((response: Response) => void) | undefined;
+  let uploads = 0;
+  await openLibrary({
+    upload: async () => {
+      uploads += 1;
+      return uploads === 1
+        ? templateAnswer(200, invoice)
+        : new Promise<Response>((resolve) => {
+            finishUpload = resolve;
+          });
+    },
+    get: async () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+  });
+  await uploadCopy();
+  fireEvent.click(button('Show template'));
+  chooseFiles(wordFile('Receipt.docx'));
+  button('Delete Invoice').focus();
+  // The answer arrives as the upload is drawn, before React runs the effects.
+  new MutationObserver((_records, observer) => {
+    if (screen.queryByText('Receipt uploaded.')) {
+      observer.disconnect();
+      answer?.(refusal(404, 'Gone.', 'template_not_found'));
+    }
+  }).observe(document.body, {childList: true, subtree: true});
+  // React then schedules its work as it does in a browser.
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+
+  finishUpload?.(templateAnswer(201, summary('Receipt')));
+
+  await waitFor(() => expect(cardNames()).not.toContain('Invoice'));
+  await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
 });
 
 test('keeps the card when the API cannot say whether it is there', async () => {
