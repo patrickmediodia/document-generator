@@ -6,7 +6,7 @@ from lxml import etree
 
 from app.word import markup
 
-_CHANGES = frozenset(
+CHANGES = frozenset(
     markup.WORD + name for name in ("ins", "del", "moveFrom", "moveTo")
 )
 _REMOVING = frozenset(
@@ -39,7 +39,7 @@ _MARKS = {
     f"{markup.WORD}tr": f"{markup.WORD}trPr",
     f"{markup.WORD}tc": f"{markup.WORD}tcPr",
 }
-_MARK_TAGS = _CHANGES | {f"{markup.WORD}cellIns", f"{markup.WORD}cellDel"}
+_MARK_TAGS = CHANGES | {f"{markup.WORD}cellIns", f"{markup.WORD}cellDel"}
 
 
 def recorded(node: etree._Element) -> tuple[Change, ...]:
@@ -67,7 +67,7 @@ def around_content(node: etree._Element) -> tuple[Change, ...]:
     Returns:
         The changes, or nothing.
     """
-    if node.tag in _CHANGES:
+    if node.tag in CHANGES:
         return (_change(node),)
     if node.tag == f"{markup.WORD}p":
         return ()

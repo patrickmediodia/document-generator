@@ -24,8 +24,8 @@ _CHART_TYPES = (
 )
 
 
-def is_embedded_by(node: etree._Element, source_type: str | None) -> bool:
-    """Tells whether a relationship embeds a workbook, which only charts can.
+def checked_embedding(node: etree._Element, source_type: str | None) -> bool:
+    """Checks that only a chart embeds a package, and tells whether this does.
 
     Args:
         node: One Relationship element of the document.
@@ -98,15 +98,29 @@ def _check_relationship(node: etree._Element) -> None:
         raise errors.RefusedError(*refusals.WORKBOOK)
 
 
+def _verify(workbook: archive.Archive) -> None:
+    """Reads every entry of a workbook, including those nothing else reads.
+
+    Raises:
+        errors.RefusedError: An entry has not the size or checksum it declares.
+    """
+    try:
+        workbook.verify()
+    except zipfile.BadZipFile as error:
+        raise errors.RefusedError(*refusals.DAMAGED) from error
+
+
 def _check_contents(workbook: archive.Archive) -> None:
     """Checks what an opened workbook holds and refers to.
 
     Raises:
-        errors.RefusedError: It is too large, or holds macros, outside links,
-            data connections or embedded objects.
+        errors.RefusedError: It is too large or damaged, or holds macros,
+            outside links, data connections or embedded objects.
     """
     if sum(map(workbook.size, workbook.names)) > MAX_WORKBOOK_BYTES:
         raise errors.RefusedError(*refusals.TOO_LARGE)
+    # The limit above counts declared sizes, so they must be true.
+    _verify(workbook)
     _check_names(workbook.names)
     if "[content_types].xml" in workbook.names:
         part_types.check(parts.content_types(workbook))
