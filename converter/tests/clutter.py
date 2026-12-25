@@ -9,10 +9,17 @@ import time
 _LONGEST = "n" * 255
 
 
-def _descend(name: str, times: int) -> None:
+def _wrap(name: str, times: int) -> None:
+    """Puts what has that name inside as many folders, from the inside out.
+
+    No path is ever long this way. AppArmor, which Docker uses, refuses a
+    path of more than 8 KiB, but not a tree that deep.
+    """
+    outer = pathlib.Path("outer")
     for _ in range(times):
-        pathlib.Path(name).mkdir()
-        os.chdir(name)
+        outer.mkdir()
+        pathlib.Path(name).rename(outer / name)
+        outer.rename(name)
 
 
 def deep(place: str, depth: int) -> dict[str, object]:
@@ -22,8 +29,9 @@ def deep(place: str, depth: int) -> dict[str, object]:
         Nothing to report.
     """
     os.chdir(place)
-    _descend("d", depth)
-    pathlib.Path("bottom").write_bytes(b"x")
+    pathlib.Path("d").mkdir()
+    pathlib.Path("d", "bottom").write_bytes(b"x")
+    _wrap("d", depth - 1)
     os.chdir("/")
     return {}
 
@@ -60,8 +68,11 @@ def awkward(place: str, files: int) -> dict[str, object]:
     os.chdir("odd")
     _odd_entries()
     os.chdir(place)
-    _descend(_LONGEST, 40)
+    pathlib.Path(_LONGEST).mkdir()
+    os.chdir(_LONGEST)
     _odd_entries()
+    os.chdir(place)
+    _wrap(_LONGEST, 39)
     os.chdir("/")
     return {}
 

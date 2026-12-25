@@ -7,6 +7,7 @@ import logging
 import socket
 import sys
 import time
+import traceback
 
 from converter_service import conversion
 from converter_service import ending
@@ -33,7 +34,7 @@ def _empty() -> None:
         sys.exit(1)
 
 
-def _end_others(noted: tuple[object, ...]) -> dict[int, int]:
+def _end_others(noted: dict[str, object]) -> dict[int, int]:
     """Ends all others, and ends the service too if one of them changed it.
 
     Nothing is repaired: the restart gives a process with fresh settings.
@@ -43,22 +44,24 @@ def _end_others(noted: tuple[object, ...]) -> dict[int, int]:
     """
     statuses = ending.end_all_others()
     try:
-        changed = own_settings.read() != noted
+        now = own_settings.read()
     except OSError:
-        changed = True
+        now = {}
+    changed = [name for name in noted if now.get(name) != noted[name]]
     if changed:
-        _log.error("The converter's own process was changed. Stopping.")
+        # The names are the service's own, so nothing of a document shows.
+        _log.error("Changed: %s. Stopping.", ", ".join(changed))
         sys.exit(1)
     return statuses
 
 
-def _clean(noted: tuple[object, ...]) -> None:
+def _clean(noted: dict[str, object]) -> None:
     _end_others(noted)
     _empty()
 
 
 def _handle(
-    connection: socket.socket, document: bytes, noted: tuple[object, ...]
+    connection: socket.socket, document: bytes, noted: dict[str, object]
 ) -> None:
     """Converts one document and answers, always in this order."""
     process = conversion.run(document, connection)
@@ -90,10 +93,21 @@ def _connect() -> socket.socket:
             return connection
 
 
-def _serve(connection: socket.socket, noted: tuple[object, ...]) -> None:
+def _serve(connection: socket.socket, noted: dict[str, object]) -> None:
     while True:
         messages.send_ready(connection)
         _handle(connection, messages.read_document(connection), noted)
+
+
+def _cause(error: BaseException) -> str:
+    """Names what went wrong and where, but nothing that a document made.
+
+    Returns:
+        The kind of error, its number if it has one, and the function.
+    """
+    frame = traceback.extract_tb(error.__traceback__)[-1]
+    number = getattr(error, "errno", None)
+    return f"{type(error).__name__} {number} in {frame.name}"
 
 
 def _log_only_a_sentence(*_: object) -> None:
@@ -114,8 +128,8 @@ def main() -> None:
         with _connect() as connection:
             try:
                 _serve(connection, noted)
-            except _CONNECTION_ENDED:
-                _log.warning("The connection ended. Connecting again.")
+            except _CONNECTION_ENDED as error:
+                _log.warning("The connection ended. Cause: %s.", _cause(error))
         time.sleep(RETRY_SECONDS)
 
 

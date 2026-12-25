@@ -17,25 +17,29 @@ _ATTRIBUTES_BYTES = 56
 _LIBC = ctypes.CDLL(None, use_errno=True)
 
 
-def _thread(thread: int) -> tuple[object, ...]:
+def _attributes(thread: int) -> bytes:
     attributes = ctypes.create_string_buffer(_ATTRIBUTES_BYTES)
     if _LIBC.syscall(_SCHED_GETATTR, thread, attributes, len(attributes), 0):
         raise OSError(ctypes.get_errno(), "sched_getattr failed")
-    return (
-        thread,
-        attributes.raw,
-        os.sched_getaffinity(thread),
-        _LIBC.syscall(_IOPRIO_GET, _IOPRIO_WHO_PROCESS, thread),
-    )
+    return attributes.raw
 
 
-def read() -> tuple[object, ...]:
+def read() -> dict[str, object]:
     """Reads the limits, and how each thread is scheduled.
 
     Returns:
-        Values that are equal as long as nothing was changed.
+        Values by name, equal as long as nothing was changed.
     """
     limits = [resource.getrlimit(number) for number in range(_LIMITS)]
     tasks = pathlib.Path("/proc/self/task").iterdir()
     threads = sorted(int(task.name) for task in tasks)
-    return limits, [_thread(thread) for thread in threads]
+    return {
+        "limits": limits,
+        "threads": threads,
+        "scheduling": [_attributes(thread) for thread in threads],
+        "processors": [os.sched_getaffinity(thread) for thread in threads],
+        "disk priority": [
+            _LIBC.syscall(_IOPRIO_GET, _IOPRIO_WHO_PROCESS, thread)
+            for thread in threads
+        ],
+    }

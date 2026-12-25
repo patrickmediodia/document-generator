@@ -18,7 +18,10 @@ def end_all_others() -> dict[int, int]:
     if os.getpid() != 1:
         sys.exit("The converter runs only as process 1 of its container.")
     statuses: dict[int, int] = {}
-    with contextlib.suppress(ProcessLookupError):
+    # A process that the runtime puts beside the service, for a health check
+    # say, may refuse the signal. All others still get it, and the loop below
+    # waits for every one that descends from the service.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
         os.kill(-1, signal.SIGKILL)
     while True:
         try:

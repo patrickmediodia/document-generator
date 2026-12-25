@@ -252,14 +252,18 @@ def test_very_long_document_fails_in_time() -> None:
     assert after["answer"] == "done"
 
 
-def _polls(converter: containers.Converter, seconds: float) -> Iterator[bool]:
+def _polls(
+    converter: containers.Converter,
+    app: futures.Future[list[dict[str, object]]],
+    seconds: float,
+) -> Iterator[bool]:
     """Looks now and then for the mark that the app's side leaves.
 
     Yields:
         Whether the mark is there.
     """
     deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
+    while time.monotonic() < deadline and not app.done():
         done = containers.run(
             "exec", converter.name, "test", "-e", "/run/converter/announced"
         )
@@ -301,7 +305,12 @@ def test_two_hundred_documents_leave_nothing_behind() -> None:
         futures.ThreadPoolExecutor() as pool,
     ):
         app = pool.submit(converter.results, plan, 500)
-        assert any(_polls(converter, 450))
+        # Without the mark, say why: what the service wrote and how the app
+        # ended.
+        assert any(_polls(converter, app, 450)), (
+            converter.logs(),
+            app.exception(timeout=60),
+        )
         assert _left(converter) == []
         results = app.result()
         assert converter.restarts() == 0

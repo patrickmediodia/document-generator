@@ -1,5 +1,6 @@
 """When a conversion ends early, and when the converter itself does."""
 
+from collections.abc import Callable
 from concurrent import futures
 import time
 
@@ -20,6 +21,13 @@ def _then_ordinary(
         assert converter.restarts() == 0
     assert results[-1]["answer"] == "done"
     return results[1:-1]
+
+
+def _run_beside(
+    converter: containers.Converter, over: Callable[[], bool]
+) -> None:
+    while not over():
+        containers.run("exec", converter.name, "true")
 
 
 def test_stop_ends_the_conversion() -> None:
@@ -132,3 +140,27 @@ def test_container_stops_within_two_seconds_while_converting() -> None:
         time.sleep(4)
         assert converter.stop() < 2
         assert app.result()[-1]["line"] is None
+
+
+def test_commands_run_beside_the_service_lose_no_document() -> None:
+    """Such a command, a health check say, may refuse the service's signal."""
+    documents = 200
+    with (
+        containers.Converter() as converter,
+        futures.ThreadPoolExecutor() as pool,
+    ):
+        app = pool.submit(
+            converter.results,
+            [steps.accept(), *[steps.convert()] * documents],
+            400,
+        )
+        commands = [
+            pool.submit(_run_beside, converter, app.done) for _ in range(3)
+        ]
+        failure = app.exception()
+        assert failure is None, (converter.logs(), failure)
+        assert converter.restarts() == 0, converter.logs()
+    for command in commands:
+        command.result()
+    answers = [result["answer"] for result in app.result()[1:]]
+    assert answers == ["done"] * documents

@@ -5,6 +5,7 @@ A document that is not JSON asks for an ordinary conversion.
 """
 
 from collections.abc import Callable
+import errno
 import hashlib
 import json
 import os
@@ -108,7 +109,12 @@ def _harm(request: dict[str, object], result: pathlib.Path) -> None:
             _report(result, {})
             harm.hold_the_result(result)
         case act if isinstance(act, str) and act in _SEEN:
-            _report(result, _SEEN[act](request))
+            try:
+                seen = _SEEN[act](request)
+            except OSError as error:
+                # The service hides what LibreOffice says, so tell it here.
+                seen = {"stopped by": errno.errorcode[error.errno or 0]}
+            _report(result, seen)
         case act:
             raise ValueError(act)
 

@@ -24,6 +24,7 @@ def _left_and_emptied(document: dict[str, object]) -> None:
         )
         assert converter.restarts() == 0, converter.logs()
     assert [result["answer"] for result in results[1:]] == ["done"] * 3
+    assert json.loads(str(results[1]["text"])[5:]) == {}, "not all was made"
     assert json.loads(str(results[2]["text"])[5:]) == {"found": {}}
 
 
