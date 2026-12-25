@@ -70,9 +70,10 @@ describes Word fairly:
   out an equation that shows nothing, so it covers only things that keep changes
   apart. In the app, an equation is part of one change with its neighbors only
   if it shows a letter or an object. An equation of empty structures, such as
-  parentheses, parts them. Hidden text counts as a letter. Other elements that
-  show nothing, such as an empty run or hyperlink, part no changes. Which of
-  these Word shows as parting two changes is not known.
+  parentheses, parts them. Hidden text counts as a letter. Not every
+  other element that shows nothing parts changes: a run with nothing in it and
+  an empty hyperlink do not. Which of these Word shows as parting two changes is
+  not known.
 - **Each change is decided on its own.** The comparison test decides which
   elements are one change: neighbors of one kind, author and date.
 - **Turning XML into the model's form is not proved.** The test does it while it
