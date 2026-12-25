@@ -13,6 +13,8 @@ from lxml import etree
 
 from app import errors
 from app.word import fields
+from app.word import place_finder
+from app.word import places
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _SETTINGS = hypothesis.settings(
@@ -47,8 +49,8 @@ def _scan(root: etree._Element) -> fields.Scan | tuple[str, str]:
 def _places(root: etree._Element) -> list[tuple[str, tuple[int, int]]]:
     return [
         (found.key, found.span)
-        for found in fields.locate([root])
-        if isinstance(found, fields.Place)
+        for found in place_finder.find([root])
+        if isinstance(found, places.Place)
     ]
 
 
@@ -95,8 +97,8 @@ def test_splitting_text_into_runs_changes_nothing(
 @hypothesis.given(st.lists(_TEXTS, max_size=6))
 def test_each_marker_position_holds_its_marker(runs: list[str]) -> None:
     """Checks that filling would replace exactly the marker."""
-    for found in fields.locate([_paragraph(runs)]):
-        if isinstance(found, fields.Place):
+    for found in place_finder.find([_paragraph(runs)]):
+        if isinstance(found, places.Place):
             text = "".join(element.text or "" for element in found.texts)
             marker = text[slice(*found.span)]
             assert marker.startswith("{{") and marker.endswith("}}")
