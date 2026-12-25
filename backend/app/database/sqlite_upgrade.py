@@ -123,10 +123,11 @@ def _require_readable(
     broken = connection.execute("PRAGMA foreign_key_check(templates)")
     rows += [f"row {row} (no record of its file)" for _, row, *_ in broken]
     if rows:
+        named = ", ".join(rows)
         raise errors.StartError(
             f"The library in {directory} cannot be upgraded for this version,"
             " because these templates cannot be read:"
-            f" {', '.join(rows)}. Nothing was changed. Start the version that"
+            f" {named}. Nothing was changed. Start the version that"
             " you used before, which still opens the library, and see"
             " what docs/containers.md says when an update cannot upgrade the"
             " library."
