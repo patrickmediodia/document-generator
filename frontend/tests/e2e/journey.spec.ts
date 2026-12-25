@@ -1,5 +1,5 @@
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
+import type {Dialog, Page} from '@playwright/test';
 
 import {chooseFile, draggedFile, wordUpload} from './files';
 import {download, everyKind, expectForm} from './form-template';
@@ -89,11 +89,14 @@ async function expectAnswers(page: Page) {
 /** Reloads, and says whether the browser asked first. */
 async function reloadAsking(page: Page) {
   let asked = false;
-  page.once('dialog', (dialog) => {
+  function accept(dialog: Dialog) {
     asked = dialog.type() === 'beforeunload';
     void dialog.accept();
-  });
+  }
+  // Taken off again: a reload that does not ask would leave it listening.
+  page.on('dialog', accept);
   await page.reload();
+  page.off('dialog', accept);
   return asked;
 }
 

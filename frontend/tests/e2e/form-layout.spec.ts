@@ -31,6 +31,8 @@ function downloadButton(page: Page) {
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [320, 390, 768, 1280, 1440]) {
+    // The sheet's padding is narrower below 1024 px.
+    const padding = width < 1024 ? 24 : 32;
     test(`fits ${width} px, ${colorScheme}`, async ({page, request}) => {
       await page.setViewportSize({width, height: 800});
       await page.emulateMedia({colorScheme});
@@ -45,7 +47,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       await expectNoSidewaysScroll(page);
       const sheet = await box(page.getByRole('textbox', {name: long}));
-      expect(sheet.width).toBeLessThanOrEqual(720 - 64);
+      expect(sheet.width).toBeLessThanOrEqual(720 - 2 * padding);
       expect(Math.abs(sheet.x + sheet.width / 2 - width / 2)).toBeLessThan(2);
       const bar = await box(downloadButton(page));
       expect(bar.y + bar.height).toBeGreaterThan(800 - 40);

@@ -43,7 +43,7 @@ export async function createDocument(
   return requestApi({
     url: `${templateUrl(id)}/documents`,
     method: 'POST',
-    body: new Blob([JSON.stringify(body)]),
+    body: JSON.stringify(body),
     contentType: 'application/json',
     expectedStatuses: [200],
     timeLimitMs: 60_000,
