@@ -134,15 +134,20 @@ and from `{{name}}` text. A document needs at least one. The response's
 Equations are not filled. The `notices` also name `{{name}}` text inside one,
 though not in every case, such as in locked content or past 50 notices.
 
+A list's options leave out the entry that asks for a choice, such as Word's
+"Choose an item.", in any language. It is known by its form: the first entry has
+no display text, where every other entry has one. A list with only Word's entry
+offers it, unless the control still shows it as its prompt. In a list that also
+has other entries without display text, the filled copy, uploaded again, may offer
+fewer options.
+
 In Google Docs files, a control tagged `goog_rdk_` and a number, with no title or
 kind, is only a wrapper: it is never a field, and its own lock does not count.
 
 A checkbox field's `checked` tells whether the template has the box ticked, read
 from the control's state and not from the symbol that it shows. It is `false` if
 boxes of one name differ, and the `notices` then name the field. Filling does not
-use it: a box without an answer is unticked, so send `true` to keep a tick. A
-template that was stored without `checked` reads as unticked. To read its ticks,
-delete it and upload the file again.
+use it: a box without an answer is unticked, so send `true` to keep a tick.
 
 | Limit | Value |
 | --- | --- |

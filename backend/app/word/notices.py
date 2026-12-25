@@ -72,8 +72,10 @@ def conflict(label: str) -> str:
     """
     return (
         f"The name {_quote(label)} is used for different kinds of field or "
-        "different lists. Give each its own name, then upload the document "
-        "again."
+        "different lists. In Word, select one field, choose Developer, then "
+        "Properties, and change both its Title and Tag. (No Developer tab? In "
+        "Word's options, tick it under Customize Ribbon.) Then upload the "
+        "document again."
     )
 
 

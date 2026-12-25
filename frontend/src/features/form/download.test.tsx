@@ -325,6 +325,10 @@ test('keeps the answers when a download fails again after a deletion', async () 
   press('Download Word file');
 
   await screen.findByText(/Your answers are still here/u);
+  // Lets every effect of that answer run before the answers are read.
+  await act(async () => {
+    await Promise.resolve();
+  });
   expect(textbox('Client').value).toBe('Ada');
   expect(textbox('Total').value).toBe('12');
 });
@@ -570,4 +574,31 @@ test('brings the ticks back on Clear answers', async () => {
 
   await waitFor(() => expect(ticks()).toStrictEqual([true, true, false]));
   expect(screen.queryByRole('button', {name: 'Clear answers'})).toBeNull();
+});
+
+test('promises no answers that were cleared during a download', async () => {
+  let send: (file: Response) => void = () => undefined;
+  await openForm(
+    library(
+      fields,
+      () =>
+        new Promise<Response>((resolve) => {
+          send = resolve;
+        }),
+    ),
+  );
+  fillIn();
+  write('Client', 'Ada');
+  press('Download Word file');
+  press('Clear answers');
+  fireEvent.click(await screen.findByRole('button', {name: 'Clear'}));
+
+  await act(async () => {
+    send(documentResponse());
+    await Promise.resolve();
+  });
+
+  await screen.findByText('Offer.docx downloaded.');
+  expect(screen.getByText(/browser's downloads/u)).toBeDefined();
+  expect(screen.queryByText(/still here/u)).toBeNull();
 });

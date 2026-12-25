@@ -6,6 +6,7 @@ It runs as the real program does, with one part replaced.
 from collections.abc import Callable
 import ctypes
 import json
+import mmap
 import os
 import pathlib
 import platform
@@ -115,6 +116,40 @@ def _check_opening_a_file_late() -> None:
         check.main()
 
 
+def _prepare_32_bit_call() -> Callable[[], int]:
+    """Writes the code of a getpid as a 32-bit program makes it, on Intel.
+
+    Returns:
+        A function that makes the call. It needs no file and no new memory, so
+        it works under the filter.
+    """
+    # mov eax, 20; int 0x80; ret
+    code = b"\xb8\x14\x00\x00\x00\xcd\x80\xc3"
+    every = mmap.PROT_READ | mmap.PROT_WRITE | mmap.PROT_EXEC
+    memory = mmap.mmap(-1, mmap.PAGESIZE, prot=every)
+    memory.write(code)
+    address = ctypes.addressof(ctypes.c_char.from_buffer(memory))
+    function = ctypes.CFUNCTYPE(ctypes.c_int)(address)
+
+    def call() -> int:
+        # The code is in this memory, so the function keeps it.
+        assert not memory.closed
+        answer: object = function()
+        assert isinstance(answer, int)
+        return answer
+
+    return call
+
+
+def _check_making_a_32_bit_call() -> None:
+    call = _prepare_32_bit_call()
+
+    def survive(unused_content: bytes) -> results.Result:
+        return _report({"answer": call()})
+
+    check.main(survive)
+
+
 def _spin(unused_content: bytes) -> results.Result:
     while True:
         pass
@@ -196,6 +231,10 @@ _PROGRAMS: dict[str, Callable[[], None]] = {
     "on-when-read": _check_and_note_when_read,
     "no-filter": _check_without_a_filter,
     "late-file": _check_opening_a_file_late,
+    "32-bit-call": _check_making_a_32_bit_call,
+    "32-bit-call-unfiltered": lambda: _write(
+        str(_prepare_32_bit_call()()).encode()
+    ),
     "low-limit": _check_under_a_low_limit,
     "fill-little-memory": _fill_with_little_memory,
     "alarm": lambda: check.main(_spin, seconds=1),
