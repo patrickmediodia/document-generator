@@ -5,6 +5,7 @@ import uuid
 import fastapi
 
 from app import api_models
+from app import dependencies
 from app import request_guard
 from app.word import media_types
 
@@ -40,13 +41,18 @@ router = fastapi.APIRouter(
         503: _error("The template store is unavailable."),
     },
 )
-def create_document(
-    template_id: uuid.UUID, request: api_models.DocumentRequest
+async def create_document(
+    template_id: uuid.UUID,
+    document: api_models.DocumentRequest,
+    request: fastapi.Request,
+    maker: dependencies.DocumentMakerDep,
 ) -> fastapi.Response:
     """Fills a template with the answers.
 
-    Raises:
-        NotImplementedError: Always, because no code fills a document.
+    Returns:
+        The document, which no cache may keep.
     """
-    del template_id, request
-    raise NotImplementedError("No code fills a document.")
+    made = await maker.make(template_id, document.answers, request)
+    return fastapi.Response(
+        made, media_type=_DOCX, headers={"cache-control": "no-store"}
+    )

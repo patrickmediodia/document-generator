@@ -35,7 +35,18 @@ async def _admit(request: fastapi.Request) -> fastapi.Request:
             "The answers are over 1 MB. Shorten them, then try again.",
         )
 
+    replayed = False
+
     async def replay() -> types.Message:
+        """Gives the body once, then what the client sends next.
+
+        Returns:
+            The message.
+        """
+        nonlocal replayed
+        if replayed:
+            return await request.receive()
+        replayed = True
         return {"type": "http.request", "body": body, "more_body": False}
 
     return fastapi.Request(request.scope, replay)

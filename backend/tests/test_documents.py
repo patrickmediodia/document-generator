@@ -1,0 +1,122 @@
+"""Tests making a document over HTTP, with real processes."""
+
+import uuid
+
+import documents
+import filled
+from fastapi import testclient
+import httpx2
+import pytest
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+LETTER = documents.docx(
+    documents.paragraph("Dear {{name}},")
+    + f"<w:p>{documents.control(documents.DATE, tag='day')}</w:p>"
+    + f"<w:p>{documents.control(documents.CHECKBOX, tag='ok')}</w:p>"
+)
+
+
+def _upload(client: testclient.TestClient, content: bytes = LETTER) -> str:
+    response = client.post(
+        "/api/templates?filename=letter.docx",
+        content=content,
+        headers={"content-type": DOCX},
+    )
+    assert response.status_code == 201, response.text
+    payload: object = response.json()
+    assert isinstance(payload, dict)
+    return str(payload["id"])
+
+
+def _fill(
+    client: testclient.TestClient, identifier: str, answers: object
+) -> httpx2.Response:
+    return client.post(
+        f"/api/templates/{identifier}/documents", json={"answers": answers}
+    )
+
+
+def test_returns_the_filled_document(client: testclient.TestClient) -> None:
+    """Checks the body and headers of a success."""
+    identifier = _upload(client)
+    answers = {
+        "name:name": "Ann\nLee",
+        "name:day": "2026-04-04",
+        "name:ok": True,
+    }
+
+    response = _fill(client, identifier, answers)
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == DOCX
+    assert response.headers["cache-control"] == "no-store"
+    assert filled.paragraphs(filled.part(response.content)) == [
+        "Dear Ann\nLee,",
+        "4 April 2026",
+        "\u2612",
+    ]
+
+
+def test_the_filled_document_can_be_uploaded_again(
+    client: testclient.TestClient,
+) -> None:
+    """Checks that the result passes the upload checks."""
+    response = _fill(client, _upload(client), {})
+
+    assert _upload(client, response.content)
+
+
+@pytest.mark.parametrize(
+    ("answers", "status", "code"),
+    [
+        ({"secret": "x"}, 422, "invalid_answers"),
+        ({"name:ok": "secret"}, 422, "invalid_answers"),
+        ({"name:name": True}, 422, "invalid_answers"),
+        ({"name:day": "2026-02-30"}, 422, "invalid_answers"),
+        ({"name:name": "secret" + "x" * 9_995}, 413, "answers_too_large"),
+    ],
+    ids=["unknown", "checkbox", "text", "date", "too-long"],
+)
+def test_refuses_answers(
+    client: testclient.TestClient,
+    answers: dict[str, object],
+    status: int,
+    code: str,
+) -> None:
+    """Checks the codes of answers that the fields cannot take."""
+    response = _fill(client, _upload(client), answers)
+
+    payload: object = response.json()
+    assert isinstance(payload, dict)
+    assert (response.status_code, payload["code"]) == (status, code)
+    assert "secret" not in str(payload["message"])
+
+
+def test_refuses_answers_that_add_too_much(
+    client: testclient.TestClient,
+) -> None:
+    """Checks a repeated field."""
+    content = documents.docx(documents.paragraph("{{a}}") * 501)
+
+    response = _fill(
+        client, _upload(client, content), {"name:a": "x" * 10_000}
+    )
+
+    assert response.status_code == 413
+
+
+def test_does_not_know_other_templates(client: testclient.TestClient) -> None:
+    """Checks the 404 response."""
+    response = _fill(client, str(uuid.uuid4()), {})
+
+    assert response.status_code == 404
+
+
+def test_leaves_the_template_as_it_was(client: testclient.TestClient) -> None:
+    """Checks that a second filling starts from the upload."""
+    identifier = _upload(client)
+
+    first = _fill(client, identifier, {"name:name": "a"})
+    second = _fill(client, identifier, {"name:name": "a"})
+
+    assert first.content == second.content

@@ -1,4 +1,4 @@
-"""Gives each upload its place and turn, first come, first served."""
+"""Gives each upload and filling its turn, first come, first served."""
 
 import asyncio
 from collections.abc import AsyncIterator, Iterator
@@ -66,6 +66,40 @@ class UploadQueue:
             self._turns.release()
 
     @contextlib.asynccontextmanager
+    async def _awaited_turn(
+        self, request: fastapi.Request
+    ) -> AsyncIterator[None]:
+        """Waits for a turn for a client that is still there.
+
+        Raises:
+            errors.RefusedError: The wait was too long.
+            requests.ClientDisconnect: The client left before its turn.
+        """
+        async with self._turn():
+            # Nobody would see the result, and a retry would repeat the work
+            # or store a file twice.
+            if await request.is_disconnected():
+                raise requests.ClientDisconnect
+            yield
+
+    @contextlib.asynccontextmanager
+    async def hold(self, request: fastapi.Request) -> AsyncIterator[None]:
+        """Holds a place and a turn for work on a stored file.
+
+        Args:
+            request: The request, whose body has been read.
+
+        Raises:
+            errors.RefusedError: There is no place or turn.
+            requests.ClientDisconnect: The client left before its turn.
+        """
+        with self._place() as placed:
+            if not placed:
+                raise errors.RefusedError(*BUSY)
+            async with self._awaited_turn(request):
+                yield
+
+    @contextlib.asynccontextmanager
     async def admit(self, request: fastapi.Request) -> AsyncIterator[bytes]:
         """Receives an upload and lets it through when its turn comes.
 
@@ -89,9 +123,5 @@ class UploadQueue:
                     await uploads.discard(request)
                     raise errors.RefusedError(*BUSY)
                 content = await uploads.read(request)
-            async with self._turn():
-                # Nobody would see the result, and a retry would store the
-                # file twice.
-                if await request.is_disconnected():
-                    raise requests.ClientDisconnect
+            async with self._awaited_turn(request):
                 yield content
