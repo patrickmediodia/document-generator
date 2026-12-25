@@ -1,0 +1,240 @@
+"""Tests writing answers into content controls."""
+
+import documents
+import filled
+from lxml import etree
+import pytest
+
+PROMPT = (
+    '<w:r><w:rPr><w:rStyle w:val="PlaceholderText"/><w:color w:val="808080"/>'
+    "<w:i/></w:rPr><w:t>Click here</w:t></w:r>"
+)
+W = filled.qualified
+
+
+def _control(
+    properties: str, content: str = documents.paragraph_run("old")
+) -> str:
+    return (
+        f'<w:sdt><w:sdtPr><w:tag w:val="a"/>{properties}</w:sdtPr>'
+        f"<w:sdtContent>{content}</w:sdtContent></w:sdt>"
+    )
+
+
+def _fill(body: str, answer: str | bool | None = None) -> etree._Element:
+    answers = {} if answer is None else {"name:a": answer}
+    return filled.part(filled.fill(documents.docx(body), answers))
+
+
+def _properties(root: etree._Element) -> list[str]:
+    (found,) = filled.find(root, ".//w:sdtPr")
+    return [etree.QName(child).localname for child in found]
+
+
+@pytest.mark.parametrize(
+    ("body", "content"),
+    [
+        (f"<w:p>{_control('<w:text/>')}</w:p>", ["r"]),
+        (
+            _control(
+                "<w:text/>",
+                '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'
+                "<w:r><w:t>old</w:t></w:r></w:p><w:p/>",
+            ),
+            ["p"],
+        ),
+        (
+            "<w:tbl><w:tr>"
+            + _control(
+                "<w:text/>",
+                f"<w:tc><w:tcPr/>{documents.paragraph('old')}</w:tc>",
+            )
+            + "</w:tr></w:tbl>",
+            ["tc"],
+        ),
+        (_control("<w:text/>", ""), ["p"]),
+    ],
+    ids=["in-a-line", "paragraph", "table-cell", "empty-block"],
+)
+def test_keeps_the_place_and_layout_of_a_control(
+    body: str, content: list[str]
+) -> None:
+    """Checks each level that a control can be at."""
+    root = _fill(body, "new")
+
+    (held,) = filled.find(root, ".//w:sdtContent")
+    assert [etree.QName(child).localname for child in held] == content
+    assert filled.shown(held) == "new"
+    assert len(filled.find(root, ".//w:jc")) == len(
+        filled.find(etree.fromstring(documents.part("body", body)), ".//w:jc")
+    )
+
+
+@pytest.mark.parametrize(
+    ("own", "expected"),
+    [("<w:rPr><w:b/></w:rPr>", ["b"]), ("", ["i"])],
+    ids=["own-settings", "prompt-without-style-and-color"],
+)
+def test_takes_the_prompt_away(own: str, expected: list[str]) -> None:
+    """Checks the formatting of a control that shows its prompt."""
+    body = _control(f"{own}<w:showingPlcHdr/><w:text/>", PROMPT)
+
+    root = _fill(f"<w:p>{body}</w:p>", "new")
+
+    assert "showingPlcHdr" not in _properties(root)
+    (formatting,) = filled.find(root, ".//w:sdtContent/w:r/w:rPr")
+    assert [etree.QName(child).localname for child in formatting] == expected
+
+
+def test_keeps_the_formatting_of_replaced_text() -> None:
+    """Checks a control that does not show a prompt."""
+    body = _control(
+        "<w:rPr><w:b/></w:rPr><w:text/>",
+        "<w:r><w:rPr><w:u/></w:rPr><w:t>old</w:t></w:r>",
+    )
+
+    root = _fill(f"<w:p>{body}</w:p>", "new")
+
+    assert filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:u")
+
+
+@pytest.mark.parametrize(
+    "kind", ["<w:text/>", "<w:date/>", "<w:comboBox/>", ""]
+)
+def test_leaves_nothing_of_a_blank_answer(kind: str) -> None:
+    """Checks that no prompt or old value stays."""
+    body = _control(f"<w:showingPlcHdr/>{kind}", PROMPT)
+
+    root = _fill(f"<w:p>{body}</w:p>")
+
+    assert filled.paragraphs(root) == [""]
+    assert "showingPlcHdr" not in _properties(root)
+
+
+def test_keeps_bookmarks() -> None:
+    """Checks that ranges around the content stay."""
+    content = (
+        '<w:bookmarkStart w:id="1" w:name="x"/>'
+        '<w:r><w:t>old</w:t></w:r><w:bookmarkEnd w:id="1"/>'
+    )
+
+    root = _fill(f"<w:p>{_control('<w:text/>', content)}</w:p>", "new")
+
+    assert filled.find(root, ".//w:sdtContent/w:bookmarkStart")
+    assert filled.find(root, ".//w:sdtContent/w:bookmarkEnd")
+
+
+@pytest.mark.parametrize(
+    ("answer", "lines"), [("a", None), ("a\nb", "1")], ids=["one", "two"]
+)
+def test_lets_a_text_control_hold_line_breaks(
+    answer: str, lines: str | None
+) -> None:
+    """Checks the setting for several lines."""
+    root = _fill(f"<w:p>{_control('<w:text/>')}</w:p>", answer)
+
+    (text,) = filled.find(root, ".//w:sdtPr/w:text")
+    assert text.get(W("w:multiLine")) == lines
+
+
+@pytest.mark.parametrize("kind", ["<w:text/>", "<w14:checkbox/>"])
+def test_removes_the_data_binding(kind: str) -> None:
+    """Checks that Word shows the answer and not a stored value."""
+    body = _control(f'<w:dataBinding w:xpath="/a"/>{kind}')
+
+    root = _fill(f"<w:p>{body}</w:p>")
+
+    assert "dataBinding" not in _properties(root)
+
+
+@pytest.mark.parametrize(
+    ("answer", "full", "shown"),
+    [
+        ("2026-04-04", "2026-04-04T00:00:00Z", "4 kwietnia 2026"),
+        ("", None, ""),
+    ],
+)
+def test_writes_a_date_and_what_the_picker_opens_on(
+    answer: str, full: str | None, shown: str
+) -> None:
+    """Checks each place's own format and language."""
+    body = _control(
+        '<w:date w:fullDate="2001-01-01T00:00:00Z">'
+        '<w:dateFormat w:val="d MMMM yyyy"/><w:lid w:val="pl-PL"/></w:date>'
+    )
+    other = _control('<w:date><w:dateFormat w:val="yyyy"/></w:date>')
+
+    root = _fill(f"<w:p>{body}</w:p><w:p>{other}</w:p>", answer)
+
+    assert filled.paragraphs(root) == [shown, answer[:4]]
+    (date, _) = filled.find(root, ".//w:sdtPr/w:date")
+    assert date.get(W("w:fullDate")) == full
+
+
+@pytest.mark.parametrize(
+    ("answer", "last"), [("30 days", "30"), ("Never", None), ("", None)]
+)
+def test_writes_a_list_label_and_stores_its_value(
+    answer: str, last: str | None
+) -> None:
+    """Checks the stored last value."""
+    kind = (
+        '<w:comboBox w:lastValue="old">'
+        '<w:listItem w:displayText="30 days" w:value="30"/></w:comboBox>'
+    )
+
+    root = _fill(f"<w:p>{_control(kind)}</w:p>", answer)
+
+    assert filled.paragraphs(root) == [answer]
+    (combo,) = filled.find(root, ".//w:comboBox")
+    assert combo.get(W("w:lastValue")) == last
+
+
+def test_numbers_unnamed_controls_around_a_text_box() -> None:
+    """Checks that both forms of a text box get the same answer."""
+    box = (
+        "<w:txbxContent><w:p>"
+        + documents.control(documents.TEXT)
+        + "</w:p></w:txbxContent>"
+    )
+    body = (
+        f"<w:p>{documents.control(documents.TEXT)}</w:p>"
+        "<w:p><w:r><mc:AlternateContent>"
+        f'<mc:Choice Requires="wps">{box}</mc:Choice>'
+        f"<mc:Fallback>{box}</mc:Fallback>"
+        "</mc:AlternateContent></w:r></w:p>"
+        f"<w:p>{documents.control(documents.TEXT)}</w:p>"
+    )
+    answers: dict[str, str | bool] = {
+        "control:1": "one",
+        "control:2": "two",
+        "control:3": "three",
+    }
+
+    data = filled.fill(documents.docx(body), answers)
+
+    texts = filled.find(filled.part(data), ".//w:t")
+    assert [text.text for text in texts] == ["one", "two", "two", "three"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        _control('<w:lock w:val="contentLocked"/><w:text/>'),
+        _control("<w:picture/>"),
+        _control("", "<w:p/><w:p><w:r><w:t>old</w:t></w:r></w:p>"),
+    ],
+    ids=["locked", "unsupported", "badly-formed"],
+)
+def test_leaves_what_cannot_be_filled(body: str) -> None:
+    """Checks locked and unsupported controls."""
+    whole = body + documents.paragraph("{{b}}")
+
+    root = _fill(whole)
+
+    before = etree.fromstring(
+        documents.part("document", f"<w:body>{body}</w:body>")
+    )
+    assert etree.tostring(filled.find(root, ".//w:sdt")[0]) == etree.tostring(
+        filled.find(before, ".//w:sdt")[0]
+    )

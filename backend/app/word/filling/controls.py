@@ -1,0 +1,72 @@
+"""Writes a text, date or list answer into a content control."""
+
+import datetime
+
+from lxml import etree
+
+from app.word import markup
+from app.word import places
+from app.word import run_text
+from app.word.filling import content
+
+_VALUE = f"{markup.WORD}val"
+
+
+def _date(properties: etree._Element, day: str) -> None:
+    """Stores the date that Word's date picker opens on."""
+    node = properties.find(f"{markup.WORD}date")
+    if node is None:
+        return
+    full = f"{markup.WORD}fullDate"
+    node.attrib.pop(full, None)
+    if day:
+        datetime.date.fromisoformat(day)
+        node.set(full, f"{day}T00:00:00Z")
+
+
+def _list(properties: etree._Element, label: str) -> None:
+    """Stores the value of the chosen item, or none."""
+    last = f"{markup.WORD}lastValue"
+    for kind in ("dropDownList", "comboBox"):
+        node = properties.find(f"{markup.WORD}{kind}")
+        if node is None:
+            continue
+        node.attrib.pop(last, None)
+        for item in node.iter(f"{markup.WORD}listItem"):
+            value = item.get(f"{markup.WORD}value", "")
+            shown = item.get(f"{markup.WORD}displayText", "") or value
+            if value and run_text.clean(shown) == label:
+                node.set(last, value)
+                return
+
+
+def _lines(properties: etree._Element, text: str) -> None:
+    """Lets a plain text control hold the line breaks it receives."""
+    node = properties.find(f"{markup.WORD}text")
+    if node is not None and "\n" in text:
+        node.set(f"{markup.WORD}multiLine", "1")
+
+
+def write(place: places.Place, value: str, written: str) -> None:
+    """Writes an answer into the control of a place.
+
+    Args:
+        place: A place filled from a control that is no checkbox.
+        value: The answer; a date as YYYY-MM-DD.
+        written: What the control shows.
+    """
+    control = place.element
+    properties = control.find(f"{markup.WORD}sdtPr")
+    held = control.find(f"{markup.WORD}sdtContent")
+    assert properties is not None and held is not None
+    run_properties = content.formatting(properties, held)
+    content.replace(
+        control, content.run(run_properties, run_text.elements(written))
+    )
+    content.release(properties)
+    if place.kind is places.Kind.DATE:
+        _date(properties, value)
+    elif place.kind is places.Kind.CHOICE:
+        _list(properties, written)
+    else:
+        _lines(properties, written)
