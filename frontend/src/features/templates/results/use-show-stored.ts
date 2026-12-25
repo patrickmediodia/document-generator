@@ -18,7 +18,7 @@ interface ShowStoredOptions {
 }
 
 export function useShowStored({
-  refs: {markedCardRef, resultRef, headingRef},
+  refs: {markedCardRef},
   result: onScreen,
   onReveal,
   remove,
@@ -44,12 +44,6 @@ export function useShowStored({
     }
     remove(id);
     replace(onScreen.id, {kind: 'gone', name, upload});
-    // The card goes away, and may have had the focus.
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) {
-        (resultRef.current ?? headingRef.current)?.focus();
-      }
-    });
   }
 
   return (stored) => {

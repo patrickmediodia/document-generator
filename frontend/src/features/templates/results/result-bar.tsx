@@ -7,7 +7,7 @@ import {
   useMergedRefs,
 } from '@fluentui/react-components';
 import {DismissRegular} from '@fluentui/react-icons';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {resultAction} from './result-action';
@@ -42,7 +42,7 @@ interface ResultBarProps extends ResultHandlers {
 
 /** Shows the latest result, and does what the person picks to do about it. */
 export function ResultBar({
-  refs: {resultRef, uploadButtonRef, headingRef},
+  refs: {resultRef, uploadButtonRef, headingRef, searchRef},
   message,
   onClear,
   onUpload,
@@ -54,6 +54,21 @@ export function ResultBar({
   // callback ref that this returns.
   const barRef = useMergedRefs(resultRef);
   const action = resultAction(message);
+  const lostFocusRef = {
+    uploaded: searchRef,
+    alreadyStored: searchRef,
+    inLibrary: searchRef,
+    uploadFailed: searchRef,
+    gone: resultRef,
+    deleted: headingRef,
+  }[message.kind];
+
+  // The redraw that shows this message can remove the control that had focus.
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      lostFocusRef.current?.focus();
+    }
+  }, [lostFocusRef]);
 
   function upload(file: Upload, unanswered: boolean) {
     // This message goes away, so focus cannot stay in it.

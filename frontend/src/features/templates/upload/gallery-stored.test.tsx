@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
 
 import {
   hashOf,
@@ -157,6 +157,22 @@ test('says so if the template has just been deleted', async () => {
   expect(
     fetch.mock.calls.filter(([, init]) => init.method === 'POST'),
   ).toHaveLength(2);
+});
+
+test('keeps focus on the page when the next frame comes before the redraw', async () => {
+  await openLibrary({
+    get: () => refusal(404, 'Gone.', 'template_not_found'),
+  });
+  await uploadCopy();
+  // As on a busy computer: a frame does not wait for React.
+  vi.stubGlobal('requestAnimationFrame', (callback: () => void) => {
+    callback();
+  });
+
+  fireEvent.click(button('Show template'));
+
+  await screen.findByText('"Invoice" has just been deleted.');
+  expect(hasFocus(screen.getByRole('group'))).toBe(true);
 });
 
 test('leaves a newer message alone when a late answer says deleted', async () => {
