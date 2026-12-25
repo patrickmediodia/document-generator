@@ -1,6 +1,5 @@
 /* The drawer over the gallery, which a template's form is shown in. */
 import {
-  makeStaticStyles,
   makeStyles,
   OverlayDrawer,
   tokens,
@@ -9,17 +8,11 @@ import {
 import {useEffect, useRef} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 
+import {useScrollLock} from './use-scroll-lock';
+
 // A narrower window, such as a phone's, gives it the whole screen. A share of
 // the window leaves its scroll bar out, which vw would not.
 const width = 'min(640px, 100%)';
-
-// Fluent locks the page's scrolling only if it scrolls as the drawer opens,
-// which a gallery that is still loading does not.
-const useScrollLock = makeStaticStyles({
-  // The scroll bar's place is kept, so that nothing moves sideways without it.
-  html: {scrollbarGutter: 'stable'},
-  'html:has([data-form-drawer])': {overflowY: 'hidden'},
-});
 
 const useStyles = makeStyles({
   drawer: {
@@ -48,12 +41,12 @@ export function FormDrawer({
   onGone,
   children,
 }: FormDrawerProps): ReactElement {
-  useScrollLock();
   const styles = useStyles();
   const drawerRef = useRef<HTMLDivElement>(null);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
   const ref = useMergedRefs(drawerRef);
+  useScrollLock(isOpen);
 
   // Focus belongs on the title. Fluent gives it to Close when the drawer opens
   // with its content already there: a form that loads after an earlier one, or
@@ -68,7 +61,6 @@ export function FormDrawer({
   return (
     <OverlayDrawer
       ref={ref}
-      data-form-drawer
       className={styles.drawer}
       position="end"
       open={isOpen}
