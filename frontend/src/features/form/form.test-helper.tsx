@@ -9,9 +9,6 @@ import type {Mock} from 'vitest';
 import {App} from '@/app/app';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
 
-// Role queries are slow with the gallery and the drawer both on the page.
-configure({asyncUtilTimeout: 3000});
-
 export const templateId = '6f2b7c1e-0000-4000-8000-000000000001';
 
 const wordType =
@@ -121,6 +118,8 @@ export async function goTo(address: string): Promise<void> {
 
 export function renderApp(api: Api, address = ''): Page {
   stubColorScheme(false);
+  // Role queries are slow with the gallery and the drawer both on the page.
+  configure({asyncUtilTimeout: 3000});
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
   // As in browsers that answer a scroll with a promise.
