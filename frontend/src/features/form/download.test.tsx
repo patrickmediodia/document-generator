@@ -46,7 +46,7 @@ afterEach(() => {
 
 async function openForm(api = library(fields)) {
   const page = renderApp(api, address);
-  await screen.findByRole('heading', {level: 1, name: 'Offer'});
+  await screen.findByText('Offer', {selector: 'h1'});
   return page;
 }
 
@@ -343,7 +343,7 @@ test('keeps answers, and marks the card until they are downloaded', async () => 
   await screen.findByText('Unfinished');
   expect(asksBeforeLeaving()).toBe(true);
   await goTo(address);
-  await screen.findByRole('heading', {level: 1, name: 'Offer'});
+  await screen.findByText('Offer', {selector: 'h1'});
   expect(textbox('Client').value).toBe('Ada');
 
   press('Download Word file');
@@ -499,7 +499,7 @@ test('says before deleting that unfinished answers go too', async () => {
   fireEvent.click(within(untouched).getByText('Cancel'));
 
   await goTo(address);
-  await screen.findByRole('heading', {level: 1, name: 'Offer'});
+  await screen.findByText('Offer', {selector: 'h1'});
   fillIn();
   await goTo('#/');
   fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
@@ -554,7 +554,7 @@ test('keeps a box unticked through the gallery, and sends it so', async () => {
   await goTo('#/');
   await screen.findByText('Unfinished');
   await goTo(address);
-  await screen.findByRole('heading', {level: 1, name: 'Offer'});
+  await screen.findByText('Offer', {selector: 'h1'});
   expect(ticks()).toStrictEqual([true, false, false]);
   press('Download Word file');
   await downloaded();

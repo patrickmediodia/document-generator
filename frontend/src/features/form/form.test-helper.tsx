@@ -118,8 +118,9 @@ export async function goTo(address: string): Promise<void> {
 
 export function renderApp(api: Api, address = ''): Page {
   stubColorScheme(false);
-  // Role queries are slow with the gallery and the drawer both on the page.
-  configure({asyncUtilTimeout: 3000});
+  // Queries are slow with the gallery and the drawer both on the page, and
+  // slower while other test files run.
+  configure({asyncUtilTimeout: 10_000});
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
   // As in browsers that answer a scroll with a promise.

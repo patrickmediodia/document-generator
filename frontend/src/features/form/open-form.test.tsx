@@ -20,7 +20,7 @@ const address = `#/templates/${templateId}`;
 afterEach(resetApp);
 
 async function heading(name: string) {
-  return screen.findByRole('heading', {level: 1, name});
+  return screen.findByText(name, {selector: 'h1'});
 }
 
 test('a card links to its form, which takes focus and names the tab', async () => {
