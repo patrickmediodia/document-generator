@@ -12,7 +12,7 @@ from app.word import answers
 
 _EXTRA: dict[str, dict[str, object]] = {
     "text": {},
-    "checkbox": {},
+    "checkbox": {"checked": False},
     "date": {"date_format": "d MMMM yyyy"},
     "choice": {
         "allows_other": False,

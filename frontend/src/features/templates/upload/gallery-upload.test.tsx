@@ -118,6 +118,29 @@ test.each([
   expect(showAll !== null).toBe(notices.length > 3);
 });
 
+test('asks to check differing boxes, apart from what was left out', async () => {
+  const differ = 'Some boxes named "agreed" are ticked and others are not.';
+  await openLibrary(() =>
+    createdTemplate('Lease', 2, [
+      'Terms is locked.',
+      {code: 'differing_checkboxes', message: differ},
+    ]),
+  );
+
+  chooseFiles(wordFile('Lease.docx'));
+
+  await screen.findByText('Lease uploaded, with 2 items to check.');
+  expect(
+    screen
+      .getAllByRole('list')
+      .slice(0, 2)
+      .map((list) => [list.previousSibling?.textContent, list.textContent]),
+  ).toStrictEqual([
+    [' Please check:', differ],
+    [' These items were left as they are:', 'Terms is locked.'],
+  ]);
+});
+
 test('shows every notice on request and keeps focus on the message', async () => {
   await openLibrary(() => createdTemplate('Lease', 2, ['A', 'B', 'C', 'D']));
   chooseFiles(wordFile('Lease.docx'));

@@ -22,6 +22,11 @@ class CheckboxField(BaseModel):
     label: str = Field(..., title="Label")
     occurrences: int = Field(..., title="Occurrences")
     type: Literal["checkbox"] = Field(..., title="Type")
+    checked: bool = Field(
+        ...,
+        description="Whether the template has every box of this name ticked.",
+        title="Checked",
+    )
 
 
 class ChoiceOption(BaseModel):
@@ -65,6 +70,7 @@ class NoticeCode(StrEnum):
     MALFORMED_MARKER = "malformed_marker"
     UNSUPPORTED_CONTROL = "unsupported_control"
     LOCKED_CONTENT = "locked_content"
+    DIFFERING_CHECKBOXES = "differing_checkboxes"
 
 
 class TemplateSummary(BaseModel):

@@ -76,7 +76,7 @@ def test_finds_each_kind_of_control() -> None:
             allows_other=True,
             options=options,
         ),
-        _field("name:agreed", "checkbox", "Agreed"),
+        _field("name:agreed", "checkbox", "Agreed", checked=False),
     ]
 
 

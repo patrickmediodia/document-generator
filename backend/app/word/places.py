@@ -44,6 +44,8 @@ class Place:
     date_format: str | None = None
     options: tuple[tuple[str, str], ...] = ()
     allows_other: bool = False
+    # Whether the document has a checkbox ticked.
+    checked: bool = False
     # A copy in the second saved form of a text box, which is not listed.
     second_form: bool = False
 
