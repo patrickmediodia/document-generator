@@ -42,6 +42,10 @@ _CANNOT_START = (
 )
 
 
+# The child finds the app package here, as it has no environment.
+_APP_PARENT = pathlib.Path(__file__).resolve().parents[1]
+
+
 async def _start(command: tuple[str, ...]) -> asyncio.subprocess.Process:
     """Starts the checking program with pipes and an empty environment.
 
@@ -58,8 +62,7 @@ async def _start(command: tuple[str, ...]) -> asyncio.subprocess.Process:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env={},
-            # The child finds the app package here, as it has no environment.
-            cwd=pathlib.Path(__file__).resolve().parents[1],
+            cwd=_APP_PARENT,
         )
     except OSError as error:
         _LOGGER.warning("A check cannot start: %s", error)

@@ -335,7 +335,7 @@ def test_waits_up_to_ten_seconds_for_a_turn(
         assert await late.answer() == (201, "")
         assert b"early" not in app.checker.started
         assert await app.stored() == 2
-        for content, upload in zip(busy[1:], running[1:]):
+        for content, upload in zip(busy[1:], running[1:], strict=True):
             app.checker.finish(content)
             assert await upload.answer() == (201, "")
 
@@ -349,7 +349,7 @@ async def _assert_all_free(app: _App) -> None:
     sent = [await app.send(content) for content in contents]
     assert app.checker.running == set(contents[:3])
     assert not any(upload.status for upload in sent)
-    for content, upload in zip(contents, sent):
+    for content, upload in zip(contents, sent, strict=True):
         app.checker.finish(content)
         assert await upload.answer() == (201, "")
         await _settle()
@@ -367,7 +367,7 @@ def test_drops_an_upload_whose_sender_left_before_its_turn(
         gone = await app.send(b"gone")
 
         gone.disconnect()
-        for content, upload in zip(busy, running):
+        for content, upload in zip(busy, running, strict=True):
             app.checker.finish(content)
             await upload.answer()
         await gone.answer()
@@ -410,7 +410,7 @@ def test_keeps_no_turn_for_one_who_stopped_waiting(
         gone = await app.send(b"gone")
         await _pass(10)
         assert await gone.answer() == (503, "server_busy")
-        for content, upload in zip(busy, running):
+        for content, upload in zip(busy, running, strict=True):
             app.checker.finish(content)
             await upload.answer()
         again = [bytes([number]) for number in range(3, 6)]
@@ -419,7 +419,7 @@ def test_keeps_no_turn_for_one_who_stopped_waiting(
 
         assert app.checker.running == set(again)
 
-        for content, upload in zip(again, started):
+        for content, upload in zip(again, started, strict=True):
             app.checker.finish(content)
             assert await upload.answer() == (201, "")
 

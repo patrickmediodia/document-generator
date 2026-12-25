@@ -18,6 +18,32 @@ from app.word.rules import part_types
 MAX_WORKBOOK_BYTES = 10 * 1024 * 1024
 
 
+_CHART_TYPES = (
+    "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
+    "application/vnd.ms-office.chartex+xml",
+)
+
+
+def is_embedded_by(node: etree._Element, source_type: str | None) -> bool:
+    """Tells whether a relationship embeds a workbook, which only charts can.
+
+    Args:
+        node: One Relationship element of the document.
+        source_type: The content type of the part it belongs to.
+
+    Returns:
+        True if it embeds a package.
+
+    Raises:
+        errors.RefusedError: A part other than a chart embeds a package.
+    """
+    if not node.get("Type", "").lower().endswith("/package"):
+        return False
+    if source_type not in _CHART_TYPES:
+        raise errors.RefusedError(*refusals.NOT_A_CHART_WORKBOOK)
+    return True
+
+
 def _check_names(names: Iterable[str]) -> None:
     """Refuses a workbook by the names of what it holds.
 
@@ -87,7 +113,7 @@ def _check_contents(workbook: archive.Archive) -> None:
     for name in workbook.names:
         if name.endswith(".rels"):
             root = xml_reading.parse(workbook.read(name))
-            for node in parts.relationships(root):
+            for node in parts.relationship_elements(root):
                 _check_relationship(node)
 
 

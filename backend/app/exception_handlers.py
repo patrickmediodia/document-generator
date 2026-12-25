@@ -25,7 +25,7 @@ _STATUSES = {
 
 
 def _respond(
-    code: api_models.ErrorCode, message: str, close: bool = False
+    code: api_models.ErrorCode, message: str, *, close: bool = False
 ) -> responses.JSONResponse:
     body = api_models.ErrorResponse(code=code, message=message)
     return responses.JSONResponse(
@@ -38,7 +38,7 @@ def _respond(
 async def _refused(
     unused_request: fastapi.Request, error: errors.RefusedError
 ) -> responses.JSONResponse:
-    return _respond(error.code, error.message, error.close)
+    return _respond(error.code, error.message, close=error.close)
 
 
 async def _interrupted(

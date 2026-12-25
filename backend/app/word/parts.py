@@ -67,7 +67,7 @@ def is_xml(name: str, content_type: str) -> bool:
     ) or content_type.endswith(("xml", "vmldrawing"))
 
 
-def relationships(root: etree._Element) -> Iterator[etree._Element]:
+def relationship_elements(root: etree._Element) -> Iterator[etree._Element]:
     """Finds the relationships that a relationships part lists.
 
     Returns:
@@ -125,7 +125,7 @@ def _targets(package: archive.Archive, source: str) -> list[tuple[str, str]]:
     root = xml_reading.parse(package.read(name))
     return [
         (node.get("Type", ""), node.get("Target", ""))
-        for node in relationships(root)
+        for node in relationship_elements(root)
     ]
 
 

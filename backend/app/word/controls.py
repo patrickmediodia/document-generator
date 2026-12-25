@@ -1,6 +1,7 @@
 """Reads one content control: its kind and what can fill it."""
 
 import dataclasses
+import functools
 
 from lxml import etree
 
@@ -100,10 +101,18 @@ class Control:
     properties: etree._Element | None
     # The value of each property, by its tag.
     values: dict[str, str]
-    # The title that Word shows on it.
-    title: str
-    # What it matches by: its tag, or else its title.
-    name: str
+
+    @functools.cached_property
+    def title(self) -> str:
+        """The title that Word shows on it."""
+        return names.read(self.values.get(f"{markup.WORD}alias", ""))
+
+    @functools.cached_property
+    def name(self) -> str:
+        """What it matches by: its tag, or else its title."""
+        tag = names.read(self.values.get(f"{markup.WORD}tag", ""))
+        # A tag of only underscores has nothing to match by.
+        return tag if names.key(tag) else self.title
 
     @property
     def is_group(self) -> bool:
@@ -151,8 +160,9 @@ class Control:
         """Describes what a value fills.
 
         Returns:
-            The place, with an empty key if the control has no name. If it
-            cannot be filled, why. None if it has no properties at all.
+            The place, with an empty key if the control has nothing to match
+            by. If it cannot be filled, why. None if it has no properties
+            element and its content is plain enough to fill.
         """
         if not self._is_fillable():
             return self._unsupported()
@@ -227,7 +237,8 @@ def read(node: etree._Element) -> Control | None:
     """Reads a control.
 
     Returns:
-        The control, or None if there is nothing in it.
+        The control, or None if it has no content element or tracked changes
+        removed all of its content.
     """
     content = node.find(f"{markup.WORD}sdtContent")
     if content is None or _is_removed(content):
@@ -236,8 +247,4 @@ def read(node: etree._Element) -> Control | None:
     values: dict[str, str] = {}
     if properties is not None:
         values = {str(child.tag): _value(child) for child in properties}
-    title = names.read(values.get(f"{markup.WORD}alias", ""))
-    tag = names.read(values.get(f"{markup.WORD}tag", ""))
-    # A tag of only underscores has nothing to match by.
-    name = tag if names.key(tag) else title
-    return Control(node, content, properties, values, title, name)
+    return Control(node, content, properties, values)

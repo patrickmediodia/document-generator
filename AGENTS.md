@@ -18,6 +18,9 @@ types, and regenerate them from the specification whenever they need to change.
 
 ## Coding conventions
 
+Give each file one job, and say it in its first line. Keep a constant beside its
+only reader.
+
 ### Frontend
 
 - Follow Google's TypeScript conventions when editing `.ts` or `.tsx` files. Use
@@ -33,11 +36,12 @@ types, and regenerate them from the specification whenever they need to change.
   application root. Do not add another component library or CSS framework, or a
   Fluent `-preview` or `-compat` package, without an approved plan.
 - ESLint and Knip enforce these conventions, the import rules between folders, and
-  unused code. The rules are in `frontend/eslint.config.js`. Fix the code rather
+  unused code. The rules are in `frontend/eslint/`, applied by
+  `frontend/eslint.config.js`. Fix the code rather
   than disabling a rule. If a rule is wrong for a line, disable only that rule on
   that line and give the reason after `--`. If it is wrong for correct code in
   general, propose a configuration change. When you add a group of rules, add a
-  planted fault to `frontend/src/eslint-config.test.ts`. Lint cannot see what
+  planted fault to `frontend/src/eslint-*.test.ts`. Lint cannot see what
   Fluent components render, so also check names, focus and keyboard use in the
   browser.
 
@@ -134,7 +138,9 @@ approval. Accept the author's choice among equally sound designs.
 2. [Check behavior and maintainability](https://google.github.io/eng-practices/review/reviewer/looking-for.html).
    Look for regressions, unnecessary complexity and speculative abstractions.
    Check whether tests would catch the relevant failures. Assess naming,
-   comments, style and documentation for clarity and accuracy.
+   comments, style and documentation for clarity and accuracy. State the job of
+   each new or heavily changed file in one sentence. A file with several jobs
+   must be split before approval.
 3. [Give respectful feedback](https://google.github.io/eng-practices/review/reviewer/comments.html)
    about the code. Explain the impact and suggest a remedy. Mark minor
    suggestions as advisory nits. Resolve disagreements using evidence,

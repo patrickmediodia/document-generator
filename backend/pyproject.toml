@@ -49,23 +49,71 @@ indent-width = 4
 [tool.ruff.lint]
 extend-select = [
     "ANN",     # Function annotations
-    "B006",    # Mutable argument defaults
+    "ARG",     # Unused arguments
+    "ASYNC",   # Blocking calls in asynchronous code
+    "B",       # Likely bugs
     "BLE001",  # Catching overly broad exceptions
+    "C4",      # Comprehensions
+    "C901",    # Complexity
     "D",       # Docstrings
     "E501",    # Line length
+    "ERA",     # Commented-out code
+    "FBT001",  # Positional yes-or-no parameters
+    "FBT002",  # Positional yes-or-no parameters with a default
     "I",       # Import order
     "N",       # Naming
+    "PERF",    # Slow patterns
+    "PIE",     # Needless code
+    "PLR0911", # Returns in one function
+    "PLR0912", # Branches in one function
+    "PLR0913", # Arguments of one function
+    "PLR0915", # Statements in one function
+    "PTH",     # pathlib instead of os.path
+    "RET",     # Return statements
+    "RUF",     # Ruff's own checks
+    "S",       # Security
+    "SIM",     # Simpler forms
+    "T20",     # print
     "TID252",  # Absolute imports
+    "UP",      # Newer syntax
 ]
 
 [tool.ruff.lint.per-file-ignores]
 # Generated model descriptions come from OpenAPI and become JSON Schema fields.
 "**/app/api_models.py" = ["D101"]
+# Its assertions tell the type checker that a process's pipes exist.
+"**/app/checking.py" = ["S101"]
+# Starlette passes handlers arguments that not all of them need.
+"**/app/exception_handlers.py" = ["ARG001"]
+# Its one check takes a condition and nothing else.
+"**/app/word/refusals.py" = ["FBT001"]
+# Command-line checkers start fixed programs and print what they find.
+"../scripts/ci/*.py" = ["S603", "S607", "T20"]
+# Its YAML loader extends the safe one.
+"../scripts/ci/check_shell.py" = ["S506"]
+# Tests assert, start programs, pass plain yes-or-no values, wait in loops,
+# print diagnoses and draw repeatable random data.
+"**/tests/**" = ["ASYNC110", "FBT", "S101", "S311", "S603", "S607", "T20"]
+"../scripts/*/tests/**" = ["FBT", "S101", "S311", "S603", "S607", "T20"]
+# It mirrors the parts of a Word package, one argument for each.
+"**/tests/documents.py" = ["PLR0913"]
+# Stand-ins take the arguments of the functions they replace.
+"**/tests/probes.py" = ["ARG001"]
+"**/tests/test_field_properties.py" = ["ARG001"]
 
 [tool.ruff.lint.isort]
 force-single-line = true
 force-sort-within-sections = true
 single-line-exclusions = ["typing", "typing_extensions", "collections.abc"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 30
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
