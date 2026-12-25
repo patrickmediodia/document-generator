@@ -84,6 +84,12 @@ def saves_and_restores(app: stack.Stack) -> None:
     app.compose("stop", "app")
     running = app.compose("ps", "--services", "--status", "running").stdout
     failures.require("converter-1" in running, "no converter is running")
+    kept = app.scratch / "library-before-restore"
+    app.compose("cp", "app:/data", str(kept))
+    failures.require(
+        (kept / "templates.sqlite3").is_file() and (kept / "files").is_dir(),
+        "the stopped app's library was not copied out",
+    )
     restored = app.backup("restore", name).stdout
     replaced = f"It replaced {len(saved) + 1} templates."
     failures.require(replaced in restored, f"restore said: {restored}")
