@@ -80,7 +80,13 @@ const formFields = [
     allows_other: true,
     options: [{label: 'Leeds', value: 'Leeds'}],
   },
-  {id: 'name:remote', label: 'Remote', occurrences: 1, type: 'checkbox'},
+  {
+    id: 'name:remote',
+    label: 'Remote',
+    occurrences: 1,
+    type: 'checkbox',
+    checked: false,
+  },
 ];
 
 /** Opens a form whose content never changes. */
