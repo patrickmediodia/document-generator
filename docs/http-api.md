@@ -55,7 +55,10 @@ guide, with absolute imports.
 | `database/` | Keeping templates in a database. Only this package may import `sqlite3`, which lint enforces |
 | `database/sqlite.py` | The operations on templates and the list of files in SQLite |
 | `database/sqlite_connection.py` | Opening SQLite with the settings that keep data safe |
-| `database/sqlite_format.py` | The SQLite tables, and refusing another format |
+| `database/sqlite_format.py` | The SQLite tables of each format, and which can be opened |
+| `database/sqlite_upgrade.py` | Creating a new library, or upgrading an older one, at a start |
+| `database/sqlite_rows.py` | Reading stored rows back as templates |
+| `template_names.py` | Which template names are one name, and how an equal one is numbered |
 | `api_models.py` | Models generated from the specification |
 | `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |

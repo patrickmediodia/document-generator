@@ -57,7 +57,7 @@ def test_a_template_stored_without_starts_or_ticks_opens(
             field.pop("checked", None)
         stores.query(
             tmp_path,
-            "UPDATE templates SET fields = ?",
+            "UPDATE versions SET fields = ?",
             json.dumps(template["fields"]),
         )
 

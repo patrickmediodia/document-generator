@@ -82,8 +82,8 @@ class TemplateLibrary:
             fields=scan.fields,
             notices=scan.notices,
         )
-        stored = self._store.add(template, content)
-        return Uploaded(stored or template, was_stored=stored is not None)
+        kept = self._store.add(template, content)
+        return Uploaded(kept, was_stored=kept.id != template.id)
 
     async def add(self, filename: str, content: bytes) -> Uploaded:
         """Checks a document and, if it is accepted and new, stores it.

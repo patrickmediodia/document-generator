@@ -12,12 +12,14 @@ disk keeps what it confirms:
 """
 
 import errno
+import itertools
 import logging
 import uuid
 
 from app import api_models
 from app import errors
 from app import file_folder
+from app import template_names
 from app.database import sqlite
 
 _LOGGER = logging.getLogger("uvicorn.error")
@@ -39,6 +41,24 @@ def _lacks_room(error: Exception) -> bool:
         return True
     cause = error if isinstance(error, OSError) else error.__cause__
     return isinstance(cause, OSError) and cause.errno in _NO_ROOM
+
+
+def _with_free_name(
+    change: sqlite.Change, template: api_models.Template
+) -> api_models.Template:
+    """Numbers the template's name if a template in the gallery has it.
+
+    Returns:
+        The template, with a name that none has.
+    """
+    if not change.has_name(template.name):
+        return template
+    numbered = (
+        template_names.numbered(template.name, number)
+        for number in itertools.count(2)
+    )
+    name = next(name for name in numbered if not change.has_name(name))
+    return template.model_copy(update={"name": name})
 
 
 class TemplateStore:
@@ -145,18 +165,20 @@ class TemplateStore:
 
     def add(
         self, template: api_models.Template, content: bytes
-    ) -> api_models.Template | None:
+    ) -> api_models.Template:
         """Stores a template and its file, unless the file has a template.
 
-        A missing or damaged file is written again. A file that the library has
-        already counts once, so it needs no room under the limit.
+        A name that another template has gets a number. A missing or damaged
+        file is written again. A file that the library has already counts once,
+        so it needs no room under the limit.
 
         Args:
             template: The template as the API describes it.
             content: The uploaded file.
 
         Returns:
-            None if the template was added, else the one that has the file.
+            The template that has the file: the given one as it was added, or
+            the one that had the file before.
 
         Raises:
             RefusedError: The library has no room for the file.
@@ -173,7 +195,7 @@ class TemplateStore:
 
     def _add(
         self, template: api_models.Template, content: bytes
-    ) -> api_models.Template | None:
+    ) -> api_models.Template:
         sha256 = template.sha256
         while True:
             # First save that the file may exist.
@@ -190,9 +212,11 @@ class TemplateStore:
                 self._files.flush_folder(sha256)
                 # Only now save the template.
                 holder = change.template_with_file()
-                if holder is None:
-                    change.add(template)
-                return holder
+                if holder is not None:
+                    return holder
+                named = _with_free_name(change, template)
+                change.add(named)
+                return named
 
     def _announce(self, sha256: str, size: int) -> None:
         """Saves that a file may exist, if the library has room for it.

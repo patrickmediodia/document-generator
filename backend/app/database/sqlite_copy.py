@@ -8,6 +8,7 @@ from app import errors
 from app.database import sqlite
 from app.database import sqlite_connection
 from app.database import sqlite_format
+from app.database import sqlite_rows
 
 
 class Listing(typing.NamedTuple):
@@ -31,7 +32,8 @@ def _problem(connection: sqlite3.Connection) -> str:
     version = sqlite_format.read_version(connection)
     if version > sqlite_format.SCHEMA_VERSION:
         return "a newer version of the app made it"
-    if version != sqlite_format.SCHEMA_VERSION:
+    # An older copy is restored as it is, and the next start upgrades it.
+    if version < sqlite_format.OLDEST_VERSION:
         return "it is not a library of this version of the app"
     if not sqlite_format.has_only_its_tables(connection):
         return "it is not a library that the app made"
@@ -66,7 +68,7 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
             if problem:
                 raise errors.BackupError(problem)
             # Details that the app could not show.
-            unreadable = sqlite.unreadable_templates(connection)
+            unreadable = sqlite_rows.unreadable_templates(connection)
             if unreadable:
                 rows = ", ".join(unreadable)
                 raise errors.BackupError(

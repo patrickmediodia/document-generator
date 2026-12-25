@@ -1,11 +1,13 @@
 """Tests that a template and its file stay together, also when steps fail."""
 
 from collections.abc import Iterator
+from concurrent import futures
 import contextlib
 import errno
 import itertools
 import os
 import pathlib
+import unicodedata
 from unittest import mock
 import uuid
 
@@ -15,6 +17,7 @@ import stores
 from app import api_models
 from app import errors
 from app import file_folder
+from app import template_names
 from app import template_store
 from app.database import sqlite
 
@@ -32,7 +35,7 @@ def _add(
     store: template_store.TemplateStore, content: bytes = _CONTENT
 ) -> api_models.Template:
     template = stores.template(content)
-    assert store.add(template, content) is None
+    assert store.add(template, content).id == template.id
     return template
 
 
@@ -129,7 +132,7 @@ def test_a_file_used_by_an_unknown_table_stays(
         data_directory,
         "CREATE TABLE bin (sha256 TEXT REFERENCES files (sha256))",
     )
-    stores.query(data_directory, "INSERT INTO bin SELECT sha256 FROM templates")
+    stores.query(data_directory, "INSERT INTO bin SELECT sha256 FROM versions")
 
     assert store.delete(template.id)
     store.prepare()
@@ -219,7 +222,8 @@ def test_a_failed_save_that_worked_keeps_the_file(
             _add(store)
 
     assert not stores.templates_without_their_file(data_directory)
-    assert store.add(stores.template(_CONTENT), _CONTENT) is not None
+    again = stores.template(_CONTENT)
+    assert store.add(again, _CONTENT).id != again.id
 
 
 def test_a_failed_removal_can_be_tried_again(
@@ -293,3 +297,56 @@ def test_deleted_although_the_file_stays(
         _allow(data_directory)
     store.prepare()
     assert not stores.leftovers(data_directory)
+
+
+def _upload(store: template_store.TemplateStore, name: str, number: int) -> str:
+    content = f"{name} {number}".encode()
+    return store.add(stores.template(content, name), content).name
+
+
+def test_numbers_a_name_that_a_template_has(
+    store: template_store.TemplateStore,
+) -> None:
+    """Checks the next free number, also beside names that have one."""
+    names = [
+        _upload(store, name, number)
+        for number, name in enumerate(
+            ["Invoice", "Invoice (2)", "invoice", "Invoice", "Invoice (2)"]
+        )
+    ]
+
+    assert names == [
+        "Invoice",
+        "Invoice (2)",
+        "invoice (3)",
+        "Invoice (4)",
+        "Invoice (2) (2)",
+    ]
+
+
+def test_a_numbered_name_is_shortened_to_fit(
+    store: template_store.TemplateStore,
+) -> None:
+    """Checks a name of the longest length that a file name allows."""
+    longest = "a" * template_names.MAX_LENGTH
+
+    assert _upload(store, longest, 1) == longest
+    assert _upload(store, longest, 2) == "a" * 251 + " (2)"
+    assert _upload(store, longest, 3) == "a" * 251 + " (3)"
+
+
+def test_uploads_of_one_name_at_once_get_different_names(
+    store: template_store.TemplateStore,
+) -> None:
+    """Checks 20 uploads with other capitals, spaces and accents."""
+    decomposed = unicodedata.normalize("NFD", "café menu")
+    spellings = ["Café menu", "CAFÉ MENU", " café  menu", decomposed] * 5
+
+    with futures.ThreadPoolExecutor(len(spellings)) as pool:
+        names = list(pool.map(_upload, [store] * 20, spellings, range(20)))
+
+    keys = {template_names.name_key(name) for name in names}
+    assert keys == {
+        "café menu",
+        *(f"café menu ({number})" for number in range(2, 21)),
+    }

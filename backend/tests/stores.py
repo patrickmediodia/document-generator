@@ -111,7 +111,7 @@ def templates_without_their_file(directory: pathlib.Path) -> list[str]:
         Their fingerprints.
     """
     broken = []
-    for (sha256,) in query(directory, "SELECT sha256 FROM templates"):
+    for (sha256,) in query(directory, "SELECT sha256 FROM versions"):
         assert isinstance(sha256, str)
         path = file_path(directory, sha256)
         if (
@@ -128,7 +128,7 @@ def leftovers(directory: pathlib.Path) -> set[str]:
     Returns:
         Their names.
     """
-    used = {row[0] for row in query(directory, "SELECT sha256 FROM templates")}
+    used = {row[0] for row in query(directory, "SELECT sha256 FROM versions")}
     recorded = {row[0] for row in query(directory, "SELECT sha256 FROM files")}
     on_disk = {path.name for path in (directory / "files").glob("??/*")}
     return {str(name) for name in (recorded | on_disk) - used}
@@ -170,6 +170,44 @@ def leave_a_journal(connection: sqlite3.Connection) -> None:
     connection.execute("PRAGMA cache_size = 1")
     connection.execute("CREATE TABLE spilled (bytes BLOB)")
     connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
+
+
+def use_a_small_cache(connection: object) -> None:
+    """Lets SQLite write into the database file before a change is saved."""
+    assert isinstance(connection, sqlite3.Connection)
+    sqlite3.Connection.execute(connection, "PRAGMA cache_size = 1")
+
+
+def limit_pages(patch: pytest.MonkeyPatch, pages: int) -> None:
+    """Lets no database file grow beyond a number of pages, as a full disk."""
+    real = sqlite3.connect
+
+    def connect(
+        database: str,
+        *,
+        timeout: float = 5.0,
+        uri: bool = False,
+        autocommit: bool = True,
+    ) -> sqlite3.Connection:
+        connection = real(
+            database, timeout=timeout, uri=uri, autocommit=autocommit
+        )
+        if database != ":memory:":
+            connection.execute(f"PRAGMA max_page_count = {pages}")
+        return connection
+
+    patch.setattr(sqlite3, "connect", connect)
+
+
+def disk_failure() -> sqlite3.OperationalError:
+    """Makes what SQLite raises when the disk fails.
+
+    Returns:
+        The error.
+    """
+    error = sqlite3.OperationalError("disk I/O error")
+    error.sqlite_errorcode = sqlite3.SQLITE_IOERR
+    return error
 
 
 def change_without_saving(connection: sqlite3.Connection) -> None:
