@@ -1,4 +1,4 @@
-"""Writes an answer's text as Word holds it."""
+"""Writes text as Word holds it."""
 
 import re
 
@@ -6,6 +6,7 @@ from lxml import etree
 
 from app.word import markup
 
+_TEXT = f"{markup.WORD}t"
 _SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 # Includes Word's own line break, the vertical tab.
 _LINE_ENDING = re.compile("\r\n|[\r\x0b\x85\u2028\u2029]")
@@ -27,6 +28,32 @@ def clean(text: str) -> str:
     return _NOT_XML.sub("", _LINE_ENDING.sub("\n", text))
 
 
+def text_element(text: str) -> etree._Element:
+    """Builds a text element that keeps every space of its text.
+
+    Args:
+        text: Text without breaks or tabs, as XML can hold it.
+
+    Returns:
+        The element.
+    """
+    element = etree.Element(_TEXT, {_SPACE: "preserve"})
+    element.text = text
+    return element
+
+
+def retype(element: etree._Element, text: str) -> None:
+    """Changes what a text element says, keeping every space of its text.
+
+    Args:
+        element: The text element.
+        text: Text without breaks or tabs, as XML can hold it.
+    """
+    element.text = text
+    if text != text.strip():
+        element.set(_SPACE, "preserve")
+
+
 def elements(text: str) -> list[etree._Element]:
     """Builds what a run holds to show some text.
 
@@ -41,7 +68,5 @@ def elements(text: str) -> list[etree._Element]:
         if piece in _ELEMENTS:
             written.append(etree.Element(_ELEMENTS[piece]))
         elif piece:
-            element = etree.Element(f"{markup.WORD}t", {_SPACE: "preserve"})
-            element.text = piece
-            written.append(element)
+            written.append(text_element(piece))
     return written

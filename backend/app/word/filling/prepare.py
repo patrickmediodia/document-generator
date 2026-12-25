@@ -49,12 +49,12 @@ def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
     values = answers.read(scan.fields, sent)
     written = [_written(use, values.get(use.field)) for use in scan.dates]
     added = sum(
-        answers.cost(value) * scan.places.get(key, 0)
+        answers.cost(value) * scan.place_counts.get(key, 0)
         for key, value in values.items()
         if isinstance(value, str)
     )
     added += sum(
-        answers.cost(date.text) * use.places
+        answers.cost(date.text) * use.place_count
         for date, use in zip(written, scan.dates, strict=True)
     )
     answers.require_room(added)

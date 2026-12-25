@@ -1,4 +1,4 @@
-"""Tests the upload queue's rules on random sequences of events.
+"""Tests the work queue's rules on random sequences of events.
 
 Hypothesis picks what happens next: uploads arrive, send their bodies, are
 checked, leave or wait. The rules are checked after each step, and every place
@@ -14,8 +14,8 @@ from hypothesis import stateful
 from hypothesis import strategies as st
 import queue_uploads
 
-from app import upload_queue
 from app import uploads
+from app import work_queue
 
 _PLACES = 16
 _TURNS = 3
@@ -27,7 +27,7 @@ class _Queue(stateful.RuleBasedStateMachine):
     def __init__(self) -> None:
         super().__init__()
         self.loop = controlled_time.Loop()
-        self.queue = self._do(upload_queue.UploadQueue)
+        self.queue = self._do(work_queue.WorkQueue)
         self.uploads: list[queue_uploads.Upload] = []
         # In the order their bodies arrived, and in the order checks started.
         self.sent: list[queue_uploads.Upload] = []
@@ -138,7 +138,7 @@ class _Queue(stateful.RuleBasedStateMachine):
         for upload in self.uploads:
             if upload.stage == "waiting":
                 waited = self.loop.now - upload.sent_at
-                assert waited < upload_queue.WAIT_SECONDS
+                assert waited < work_queue.WAIT_SECONDS
             if upload.stage == "sending":
                 assert self.loop.now - upload.started_at < uploads.BODY_SECONDS
 

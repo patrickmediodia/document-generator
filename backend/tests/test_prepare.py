@@ -48,7 +48,7 @@ def test_counts_written_dates_towards_the_text_that_is_added(
 ) -> None:
     """Checks dates of 12 characters against five million."""
     scan = _scan(DATES)
-    scan.dates[0] = scan.dates[0].model_copy(update={"places": places})
+    scan.dates[0] = scan.dates[0].model_copy(update={"place_count": places})
     answers: dict[str, str | bool] = {"name:day": "2026-04-04"}
 
     if not refused:
@@ -63,7 +63,7 @@ def test_counts_written_dates_towards_the_text_that_is_added(
 def test_counts_both_forms_of_a_text_box() -> None:
     """Checks that the places of a scan are what text is multiplied by."""
     scan = _scan(documents.paragraph_run("{{a}}"))
-    scan.places["name:a"] = 501
+    scan.place_counts["name:a"] = 501
 
     with pytest.raises(errors.RefusedError):
         prepare.make(scan, {"name:a": "x" * 10_000})

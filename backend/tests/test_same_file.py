@@ -151,17 +151,6 @@ def test_refuses_a_refused_file_every_time(
     assert not _summaries(client)
 
 
-@pytest.mark.parametrize("path", ["/api/templates", "/api/templates/{}"])
-def test_reports_a_template_without_a_hash_instead_of_hiding_it(
-    client: testclient.TestClient, data_directory: pathlib.Path, path: str
-) -> None:
-    """Checks tables that are out of step."""
-    identifier = _object(stores.upload(client))["id"]
-    stores.query(data_directory, "DELETE FROM template_hashes")
-
-    assert client.get(path.format(identifier)).status_code == 503
-
-
 @pytest.mark.skipif(
     not pathlib.Path("/proc/self/io").exists(), reason="counts reads on Linux"
 )

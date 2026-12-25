@@ -9,7 +9,6 @@ from app.word import places
 from app.word import run_text
 
 _TEXT = f"{markup.WORD}t"
-_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 
 
 def _kept(text: str) -> list[etree._Element]:
@@ -18,14 +17,10 @@ def _kept(text: str) -> list[etree._Element]:
     Returns:
         A text element, or nothing for no text.
     """
-    if not text:
-        return []
-    element = etree.Element(_TEXT, {_SPACE: "preserve"})
-    element.text = text
-    return [element]
+    return [run_text.text_element(text)] if text else []
 
 
-def _retype(
+def _edit_in_place(
     element: etree._Element, edits: Sequence[tuple[int, int, str]]
 ) -> None:
     """Changes the text of a text element where it is.
@@ -40,10 +35,7 @@ def _retype(
         pieces += (original[done:start], run_text.clean(text))
         done = end
     pieces.append(original[done:])
-    written = "".join(pieces)
-    element.text = written
-    if written != written.strip():
-        element.set(_SPACE, "preserve")
+    run_text.retype(element, "".join(pieces))
 
 
 def _rewrite(
@@ -58,7 +50,7 @@ def _rewrite(
     if element.tag == _TEXT and not any(
         "\n" in text or "\t" in text for _, _, text in edits
     ):
-        _retype(element, edits)
+        _edit_in_place(element, edits)
         return
     # A character saved as an element is always covered as a whole.
     original = element.text or "" if element.tag == _TEXT else "-"

@@ -38,7 +38,7 @@ def examine(content: bytes) -> results.Result:
     return results.Accepted(
         fields=scan.fields,
         notices=scan.notices,
-        places=scan.places,
+        place_counts=scan.place_counts,
         dates=scan.dates,
     )
 
