@@ -44,9 +44,10 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests | Before every handoff |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | For browser, API integration or browser test changes |
+| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | For changes to `converter/`. Needs Docker or Podman |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules |
 
-The CI workflow runs the same four scripts with locked dependencies. Stage
+The CI workflow runs the same five scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 
@@ -68,8 +69,8 @@ Two more checks run only on GitHub, for every pull request:
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 `frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
-Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`
-or `scripts/ci/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
+Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`,
+`scripts/ci/tests/` or `converter/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
 The test-scope guard rejects recognized test filenames outside these suite
 directories or inside their default excluded directories.
 Check actual test collection when changing runner settings or
@@ -209,20 +210,23 @@ uv run --project backend --locked python scripts/ci/check_shell.py
 uv run --project backend --locked python scripts/ci/generate_api.py --check
 ```
 
-In `backend/`, check FastAPI, the [Pylint plugin](../scripts/pylint_plugins/README.md),
+In `backend/`, check FastAPI, the converter, the [Pylint plugin](../scripts/pylint_plugins/README.md),
 the repository checkers and their tests. Install the frontend dependencies as
 well because the API generation checker tests use both generators.
 
 ```sh
 plugins=../scripts/pylint_plugins
 checkers=../scripts/ci
-uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers"
-uv run --locked ruff format --config pyproject.toml --check . "$plugins" "$checkers"
+converter=../converter
+uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
+  "$converter"
+uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
+  "$checkers" "$converter"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
-  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers"
-uv run --locked mypy app tests "$plugins" "$checkers"
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" "$converter"
+uv run --locked mypy app tests "$plugins" "$checkers" "$converter"
 PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
-  --load-plugins=pylint_plugins app tests "$plugins" "$checkers"
+  --load-plugins=pylint_plugins app tests "$plugins" "$checkers" "$converter"
 uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
 ```
 
@@ -230,6 +234,36 @@ uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests ../script
 and bare ignores (`ignore-without-code`). Strict mypy can still infer `Any` from
 `response.json()`. Treat JSON as `object` and validate it before use.
 Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend) manually.
+
+## Converter
+
+`converter/` turns a Word document into a PDF with LibreOffice, inside a
+container without a network. Nothing in the app uses it yet. Developing the app
+and `./scripts/test-unit.sh` need neither LibreOffice nor a container.
+
+**Never run the service outside a container,** also not to see it fail. It ends
+every process it can reach, which on your computer is your whole session. It
+refuses unless it is process 1, and no test imports it.
+
+```sh
+./scripts/test-converter.sh
+CONVERTER_RUNTIME=podman ./scripts/test-converter.sh
+```
+
+- The first build downloads LibreOffice and fonts.
+- The tests run the service in one container and play the app in a second one.
+- In the `test` image, [a stand-in](../converter/tests/stand_in.py) takes
+  LibreOffice's place and does what each document asks, also harmful things.
+- Cambria is drawn with Caladea. Debian
+  [describes it](https://packages.debian.org/trixie/fonts-crosextra-caladea) as
+  having the same widths. Gotenberg
+  [notes](https://github.com/gotenberg/gotenberg/blob/main/build/Dockerfile)
+  that Debian's version is a later redesign that breaks lines elsewhere. Neither
+  is checked against Cambria here.
+- To install the newest LibreOffice, set `PACKAGES_UPDATED` in the
+  [Dockerfile](../converter/Dockerfile) to today. Do this monthly and after a
+  Debian advisory. On `main`, a weekly job fails when the date is over 35 days
+  old.
 
 ## API contract
 
