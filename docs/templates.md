@@ -137,7 +137,8 @@ Filling does not do the following.
 
 Filling a place takes more memory than finding it. A document with very many
 places, such as 100,000 checkboxes, can be accepted as a template and then be
-refused with 422 `contents_too_large` when it is filled.
+refused when it is filled: 422 `contents_too_large`, or `check_failed` if the time
+runs out first.
 
 ## Checking uploads and filling
 
