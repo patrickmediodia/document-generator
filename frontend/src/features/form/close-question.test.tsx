@@ -132,6 +132,16 @@ test('asks in the plan’s words, with Keep editing in focus', async () => {
   expect(window.location.hash).toBe(address);
 });
 
+test('has no moment in which Discard answers takes a key', async () => {
+  await openForm();
+  write('Client', 'Ada');
+
+  close();
+
+  const keep = screen.getByText('Keep editing', {selector: 'button'});
+  expect(hasFocus(keep)).toBe(true);
+});
+
 test('keeps the text and returns to the field used last', async () => {
   await openForm();
   textbox('Total').focus();

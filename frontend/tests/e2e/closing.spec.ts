@@ -173,6 +173,43 @@ test('stays when the browser is told to, on a step out of the app', async ({
   await expectKept(page, before);
 });
 
+test('discards nothing on a double click where the button comes up', async ({
+  page,
+}) => {
+  // Wide enough for the question's buttons to lie beside the drawer.
+  await page.setViewportSize({width: 1920, height: 720});
+  await openFromCard(page);
+  const before = await type(page);
+  await button(page, 'Close').click();
+  const box = await button(page, 'Discard answers').boundingBox();
+  await page.keyboard.press('Escape');
+  await expectKept(page, before);
+
+  await page.mouse.dblclick((box?.x ?? 0) + 5, (box?.y ?? 0) + 5, {delay: 300});
+
+  await expect(question(page)).toBeVisible();
+  // Under the question, the form is hidden from screen readers.
+  await expect(
+    page.getByRole('textbox', {name: 'Client', includeHidden: true}),
+  ).toHaveValue('Ada Lovelace');
+});
+
+test('keeps the answers when Enter follows at once on Close', async ({
+  page,
+}) => {
+  await openFromCard(page);
+  const before = await type(page);
+  await button(page, 'Close').focus();
+
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+
+  await expect(question(page)).toBeHidden();
+  await expect(page).toHaveURL(before.address);
+  await expect(client(page)).toHaveValue('Ada Lovelace');
+});
+
 test('takes a second Escape as keep editing', async ({page}) => {
   await openFromCard(page);
   const before = await type(page);

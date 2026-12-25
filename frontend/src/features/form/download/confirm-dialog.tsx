@@ -10,7 +10,9 @@ import {
   DialogContent,
   DialogSurface,
   DialogTitle,
+  useMergedRefs,
 } from '@fluentui/react-components';
+import {useEffect, useRef} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 
 import {useDialogStyles} from '@/components/dialog-styles';
@@ -26,13 +28,6 @@ function takeFocus(button: HTMLButtonElement | null) {
         button.focus();
       }
     });
-  }
-}
-
-/** Takes focus from the button before it, which the dialog focused first. */
-function takeFocusFirst(button: HTMLButtonElement | null) {
-  if (button) {
-    requestAnimationFrame(() => button.focus());
   }
 }
 
@@ -60,9 +55,23 @@ export function ConfirmDialog({
   onDismiss,
 }: ConfirmDialogProps): ReactElement {
   const layout = useDialogStyles();
+  const stayRef = useRef<HTMLButtonElement>(null);
+  // Fluent types this ref as never with React 19.3 types, which still allow the
+  // callback ref that this returns.
+  const mainRef = useMergedRefs(stayRef);
+
+  // The dialog focuses its first button, which here goes on. This runs right
+  // after it, so that no key is ever heard there.
+  useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- this must run after the dialog's own effect, which focuses the first button
+    if (isStayMain) {
+      stayRef.current?.focus();
+    }
+  }, [isStayMain]);
+
   const stay = (
     <Button
-      ref={isStayMain ? takeFocusFirst : takeFocus}
+      ref={isStayMain ? mainRef : takeFocus}
       appearance={isStayMain ? 'primary' : 'secondary'}
       onClick={onStay}
     >
@@ -70,7 +79,16 @@ export function ConfirmDialog({
     </Button>
   );
   const goOn = (
-    <Button appearance={isStayMain ? 'secondary' : 'primary'} onClick={onGoOn}>
+    <Button
+      appearance={isStayMain ? 'secondary' : 'primary'}
+      // The second click of a double click lands wherever a button has come
+      // up, and confirms nothing.
+      onClick={(event) => {
+        if (event.detail <= 1) {
+          onGoOn();
+        }
+      }}
+    >
       {goOnLabel}
     </Button>
   );
