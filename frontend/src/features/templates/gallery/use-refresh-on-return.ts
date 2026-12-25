@@ -5,18 +5,35 @@
 import {useEffect, useEffectEvent, useRef} from 'react';
 import type {RefObject} from 'react';
 
-/** Focus goes to the heading if the card that had it has gone. */
+interface RefreshableList {
+  /** A new object each time an answer has been handled. */
+  list: object;
+  refresh: () => void;
+}
+
+/**
+ * Nothing is asked for and focus stays put while something is open over the
+ * gallery. Otherwise focus goes to the heading if the card that had it has gone.
+ */
 export function useRefreshOnReturn(
-  refresh: () => void,
-  templates: readonly unknown[],
+  {list, refresh}: RefreshableList,
+  isCovered: boolean,
   headingRef: RefObject<HTMLHeadingElement | null>,
 ): void {
   const focusedRef = useRef<Element>(null);
 
   const askAgain = useEffectEvent(() => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && !isCovered) {
       focusedRef.current = document.activeElement;
       refresh();
+    }
+  });
+
+  const keepFocus = useEffectEvent(() => {
+    const isGone = focusedRef.current?.isConnected === false;
+    focusedRef.current = null;
+    if (!isCovered && isGone && document.activeElement === document.body) {
+      headingRef.current?.focus();
     }
   });
 
@@ -30,10 +47,6 @@ export function useRefreshOnReturn(
   }, []);
 
   useEffect(() => {
-    const isGone = focusedRef.current?.isConnected === false;
-    if (isGone && document.activeElement === document.body) {
-      focusedRef.current = null;
-      headingRef.current?.focus();
-    }
-  }, [templates, headingRef]);
+    keepFocus();
+  }, [list]);
 }

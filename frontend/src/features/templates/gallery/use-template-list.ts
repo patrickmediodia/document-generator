@@ -1,11 +1,10 @@
+/* Loads the templates, and keeps the list in step with what the page does. */
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
-import type {RefObject} from 'react';
 
 import type {ApiResult} from '@/lib/request-api';
 
 import type {TemplateSummary} from '../template-answers';
 import {listTemplates} from '../templates-api';
-import {useRefreshOnReturn} from './use-refresh-on-return';
 
 export type TemplateList =
   | {status: 'loading'}
@@ -20,8 +19,6 @@ function toList(result: ApiResult<TemplateSummary[]>): TemplateList {
   const reason = result.kind === 'refused' ? result.message : undefined;
   return {status: 'failed', reason};
 }
-
-const none: TemplateSummary[] = [];
 
 /** The list, newest first, with this template in it once. */
 function withTemplate(
@@ -42,14 +39,14 @@ interface TemplateListControl {
   /** Empty until the list is loaded. */
   templates: TemplateSummary[];
   reload: () => void;
+  /** Asks for the list again, and keeps the cards until it arrives. */
+  refresh: () => void;
   /** Puts a template in its place by date, unless it is there already. */
   add: (added: TemplateSummary) => void;
   remove: (removedId: string) => void;
 }
 
 interface TemplateListOptions {
-  /** Takes focus if a card that had it has gone when the tab is shown. */
-  headingRef: RefObject<HTMLHeadingElement | null>;
   /** A new number asks for the list again, and shows the old one meanwhile. */
   visit: number;
   /** A visit's first list arrived, or a retry's, or why it did not. */
@@ -58,10 +55,8 @@ interface TemplateListOptions {
   onRemoved: (templateId: string) => void;
 }
 
-/** Loads the templates, and keeps the list in step with what the page does. */
 export function useTemplateList({
   visit,
-  headingRef,
   onLoaded,
   onRemoved,
 }: TemplateListOptions): TemplateListControl {
@@ -85,7 +80,8 @@ export function useTemplateList({
         // Cards on screen are worth more than the news that asking failed.
         setList((current) =>
           current.status === 'ready' && next.status === 'failed'
-            ? current
+            ? // A copy, so that the answer counts as one.
+              {...current}
             : next,
         );
         if (answeredRef.current !== visit) {
@@ -113,17 +109,15 @@ export function useTemplateList({
     setAttempt((count) => count + 1);
   }
 
-  const shown = list.status === 'ready' ? list.templates : none;
-  useRefreshOnReturn(refresh, shown, headingRef);
-
   return {
     list,
-    templates: shown,
+    templates: list.status === 'ready' ? list.templates : [],
     reload() {
       setList({status: 'loading'});
       answeredRef.current = null;
       refresh();
     },
+    refresh,
     add(added: TemplateSummary) {
       changeTemplates((templates) => withTemplate(templates, added));
       // A list asked for before the file was stored would drop it again.

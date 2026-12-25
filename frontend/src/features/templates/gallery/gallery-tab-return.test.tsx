@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, screen} from '@testing-library/react';
+import {act, fireEvent, screen} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {listOf, refusal, summary} from '../api-answers.test-helper';
@@ -83,4 +83,14 @@ test('leaves focus on a card that is still there', async () => {
 
   await screen.findByRole('link', {name: 'Offer'});
   expect(hasFocus(card)).toBe(true);
+});
+
+test('asks for nothing while a dialog is open over the gallery', async () => {
+  const {fetch} = await openGallery();
+  fireEvent.click(screen.getByRole('button', {name: 'Delete Invoice'}));
+  await screen.findByRole('alertdialog', {name: 'Delete "Invoice"?'});
+
+  await turnTab('visible');
+
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
