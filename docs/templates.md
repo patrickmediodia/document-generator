@@ -82,6 +82,9 @@ real templates is in either. Before updating from one, stop the app and keep a
 copy of its directory. Then start with an empty directory and upload the
 templates again. To go back, start the older version with the old directory. It
 does not open a library in format 3.
+A version without the notice about equations answers 503 `storage_unavailable`
+when a template that has this notice is opened or uploaded again, until you
+delete the template and upload the file again.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose down --volumes` removes it, with every
@@ -128,6 +131,8 @@ curl --data-binary @letter.docx \
 Fields come from text, date, dropdown, combo box and checkbox content controls,
 and from `{{name}}` text. A document needs at least one. The response's
 `notices` list what was left out, such as locked or unsupported controls.
+Equations are not filled. The `notices` also name `{{name}}` text inside one,
+though not in every case, such as in locked content or past 50 notices.
 
 In Google Docs files, a control tagged `goog_rdk_` and a number, with no title or
 kind, is only a wrapper: it is never a field, and its own lock does not count.

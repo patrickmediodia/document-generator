@@ -214,7 +214,8 @@ export interface components {
       | 'malformed_marker'
       | 'unsupported_control'
       | 'locked_content'
-      | 'differing_checkboxes';
+      | 'differing_checkboxes'
+      | 'marker_in_equation';
     /** Template */
     Template: {
       /**

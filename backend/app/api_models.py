@@ -72,6 +72,7 @@ class NoticeCode(StrEnum):
     UNSUPPORTED_CONTROL = "unsupported_control"
     LOCKED_CONTENT = "locked_content"
     DIFFERING_CHECKBOXES = "differing_checkboxes"
+    MARKER_IN_EQUATION = "marker_in_equation"
 
 
 class TemplateSummary(BaseModel):
