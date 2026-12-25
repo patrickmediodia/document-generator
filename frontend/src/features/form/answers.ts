@@ -3,7 +3,7 @@ import type {FormField} from './form-template';
 
 /**
  * What differs from how the form starts, by field ID, as the API takes it. A
- * field that is as it started has no entry: empty, or ticked as in the template.
+ * field that is as the template has it has no entry.
  */
 export type Answers = Readonly<Record<string, string | boolean>>;
 
@@ -38,9 +38,9 @@ export function isUnsaved({answers, downloaded}: Draft): boolean {
   );
 }
 
-/** How a field starts: a checkbox as in the template, anything else empty. */
-function startOf(field: FormField): string | boolean {
-  return field.type === 'checkbox' ? field.checked : '';
+/** How a field starts: as the template has it. */
+export function startOf(field: FormField): string | boolean {
+  return field.type === 'checkbox' ? field.checked : field.start;
 }
 
 /** The answers with this one in them. */
@@ -57,15 +57,15 @@ export function withAnswer(
 }
 
 /**
- * What the API is sent. It leaves a box without an answer unticked, so the
- * template's ticks go too.
+ * What the API is sent. It leaves a field without an answer empty or unticked,
+ * so the template's own values go too.
  */
 export function answersToSend(
   fields: readonly FormField[],
   answers: Answers,
 ): Answers {
-  const ticks = fields
-    .filter((field) => field.type === 'checkbox' && field.checked)
-    .map(({id}) => [id, true] as const);
-  return {...Object.fromEntries(ticks), ...answers};
+  const starts = fields
+    .map((field) => [field.id, startOf(field)] as const)
+    .filter(([, start]) => start !== '' && start !== false);
+  return {...Object.fromEntries(starts), ...answers};
 }

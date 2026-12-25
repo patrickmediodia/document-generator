@@ -43,11 +43,20 @@ Select a card to open its form beside the templates. Close it with **Close**,
 Escape, a click beside it or your browser's Back button. The form has its own
 address, so you can bookmark it or open it in a new tab. Each field appears
 once, in the order of the document, and one used in several places says how
-often. A box that is ticked in the template starts ticked.
+often.
+
+A field starts with what the template already holds: the text, date or choice
+in its content control, and a tick. Word's prompt is not a value, and a
+`{{name}}` field starts empty. Downloading such a field unchanged keeps it as it
+is in the template, formatting included. Change it, or empty it, and the
+document gets your answer. A field also starts empty if its places differ or
+the app cannot show what it holds, and the upload message then names it. A box
+that is ticked in only some places starts unticked and says so in the form.
 
 - **Download** with **Download Word file**. If fields are blank, the app lists
   them first, and you can download anyway or keep editing.
-- **Start again** with **Clear answers**, which asks first.
+- **Start again** with **Clear answers**, which asks first. The template's own
+  values come back.
 - **Close** when you are done. If the form holds changes that you have not
   downloaded, the app asks whether to discard them or to keep editing. Discarded
   answers are gone, and the form opens fresh the next time.

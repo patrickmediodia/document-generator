@@ -4,6 +4,7 @@ import {memo, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {problemOf} from '../answer-checks';
+import {startOf} from '../answers';
 import type {FormField as Description} from '../form-template';
 import {ComboboxControl} from './combobox-control';
 import {DateControl} from './date-control';
@@ -25,21 +26,23 @@ interface FormFieldProps {
 }
 
 interface ControlSwitchProps extends FormFieldProps {
+  /** What the field shows. */
+  value: string | boolean;
   /** Told whether a date is being typed. */
   onTypingDate: (isTyping: boolean) => void;
 }
 
 function Control({
   field,
-  answer,
+  value,
   isUnfinishedDate,
   onAnswer,
   onUnfinishedDate,
   onTypingDate,
 }: ControlSwitchProps): ReactElement {
-  const text = typeof answer === 'string' ? answer : '';
-  function take(value: string | boolean) {
-    onAnswer(field, value);
+  const text = typeof value === 'string' ? value : '';
+  function take(next: string | boolean) {
+    onAnswer(field, next);
   }
 
   switch (field.type) {
@@ -59,7 +62,12 @@ function Control({
       );
     case 'choice':
       return field.allowsOther ? (
-        <ComboboxControl value={text} options={field.options} onAnswer={take} />
+        <ComboboxControl
+          value={text}
+          start={field.start}
+          options={field.options}
+          onAnswer={take}
+        />
       ) : (
         <DropdownControl
           value={text}
@@ -72,7 +80,7 @@ function Control({
       return (
         <Checkbox
           label={field.label}
-          checked={(answer ?? field.checked) === true}
+          checked={value === true}
           onChange={(_event, data) => take(data.checked === true)}
         />
       );
@@ -87,7 +95,8 @@ function LabelledControl(props: FormFieldProps): ReactElement {
   const problem = isTypingDate
     ? undefined
     : problemOf(field.type, answer, isUnfinishedDate);
-  const hint = hintOf(field, answer);
+  const value = answer ?? startOf(field);
+  const hint = hintOf(field, value);
 
   return (
     <Field
@@ -98,7 +107,7 @@ function LabelledControl(props: FormFieldProps): ReactElement {
       {...(hint !== undefined && {hint})}
       {...(problem !== undefined && {validationMessage: problem})}
     >
-      <Control {...props} onTypingDate={setIsTypingDate} />
+      <Control {...props} value={value} onTypingDate={setIsTypingDate} />
     </Field>
   );
 }

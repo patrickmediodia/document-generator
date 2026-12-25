@@ -15,9 +15,23 @@ interface CheckboxField extends FieldBase {
   type: 'checkbox';
   /** Whether the template has the box ticked. */
   checked: boolean;
+  /** Whether the template ticks only some of its places. */
+  differs: boolean;
 }
 
-interface ChoiceField extends FieldBase {
+interface ValuedBase extends FieldBase {
+  /**
+   * What the template already holds, or empty. It comes from an uploaded file,
+   * so it is only ever shown as text in a control.
+   */
+  start: string;
+}
+
+interface TypedField extends ValuedBase {
+  type: Exclude<ApiField['type'], 'checkbox' | 'choice'>;
+}
+
+interface ChoiceField extends ValuedBase {
   type: 'choice';
   /** Whether other text than an option is accepted. */
   allowsOther: boolean;
@@ -25,10 +39,7 @@ interface ChoiceField extends FieldBase {
   options: string[];
 }
 
-export type FormField =
-  | (FieldBase & {type: Exclude<ApiField['type'], 'checkbox' | 'choice'>})
-  | CheckboxField
-  | ChoiceField;
+export type FormField = TypedField | CheckboxField | ChoiceField;
 
 export interface FormTemplate {
   name: string;
@@ -42,8 +53,15 @@ function readOption(value: unknown): string | undefined {
     : undefined;
 }
 
-function readChoice(
+function readValuedBase(
   base: FieldBase,
+  {start}: Record<string, unknown>,
+): ValuedBase | undefined {
+  return typeof start === 'string' ? {...base, start} : undefined;
+}
+
+function readChoice(
+  base: ValuedBase,
   value: Record<string, unknown>,
 ): ChoiceField | undefined {
   const options = readEach(value.options, readOption);
@@ -55,10 +73,10 @@ function readChoice(
 
 function readCheckbox(
   base: FieldBase,
-  {checked}: Record<string, unknown>,
+  {checked, differs}: Record<string, unknown>,
 ): CheckboxField | undefined {
-  return typeof checked === 'boolean'
-    ? {...base, type: 'checkbox', checked}
+  return typeof checked === 'boolean' && typeof differs === 'boolean'
+    ? {...base, type: 'checkbox', checked, differs}
     : undefined;
 }
 
@@ -71,22 +89,31 @@ function readBase(value: Record<string, unknown>): FieldBase | undefined {
     : undefined;
 }
 
+/** A field that starts with text: all but a checkbox. */
+function readValued(
+  base: ValuedBase,
+  value: Record<string, unknown>,
+): FormField | undefined {
+  const {type} = value;
+  if (type === 'choice') {
+    return readChoice(base, value);
+  }
+  return type === 'text' || type === 'date' ? {...base, type} : undefined;
+}
+
 function readField(value: unknown): FormField | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
   const base = readBase(value);
-  const {type} = value;
   if (!base) {
     return undefined;
   }
-  if (type === 'choice') {
-    return readChoice(base, value);
-  }
-  if (type === 'checkbox') {
+  if (value.type === 'checkbox') {
     return readCheckbox(base, value);
   }
-  return type === 'text' || type === 'date' ? {...base, type} : undefined;
+  const valued = readValuedBase(base, value);
+  return valued && readValued(valued, value);
 }
 
 export async function readFormTemplate(
