@@ -129,7 +129,9 @@ test.describe(() => {
     );
     await expect(page.getByRole('group')).toBeFocused();
     await button(page, 'Upload again').press('Enter');
-    await expect(page.getByText('Invoice copy uploaded.')).toBeVisible();
+    await expect(
+      page.getByText('Invoice copy uploaded.', {exact: true}),
+    ).toBeVisible();
   });
 });
 
