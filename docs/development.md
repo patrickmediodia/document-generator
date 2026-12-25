@@ -138,7 +138,7 @@ test.use(causesErrors(errorStatus(503), noAnswer));
 #### Screenshots
 
 [`screenshots.spec.ts`](../frontend/tests/e2e/screenshots.spec.ts) compares the
-gallery and the delete dialog with the images in
+gallery, also when empty or not loaded, and the delete dialog with the images in
 `frontend/tests/e2e/screenshots/`. Rendering differs between computers, so the
 images come from CI and only CI compares them. No pixel may differ.
 
