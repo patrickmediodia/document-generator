@@ -167,6 +167,12 @@ export interface components {
        * @default false
        */
       checked: boolean;
+      /**
+       * Differs
+       * @description Whether some boxes of this name are ticked and others not.
+       * @default false
+       */
+      differs: boolean;
     };
     /** ChoiceOption */
     ChoiceOption: {

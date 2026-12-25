@@ -57,6 +57,15 @@ def _ticks(scan: fields.Scan) -> dict[str, bool]:
     }
 
 
+def _differing(scan: fields.Scan) -> list[str]:
+    return [
+        field.root.id
+        for field in scan.fields
+        if isinstance(field.root, api_models.CheckboxField)
+        and field.root.differs
+    ]
+
+
 @pytest.mark.parametrize(
     ("value", "symbol"), [("1", "\u2612"), ("0", "\u2610")]
 )
@@ -106,6 +115,7 @@ def test_names_boxes_that_differ_in_the_notices() -> None:
     scan = _scan(body)
 
     assert _ticks(scan) == {"name:health insurance": False}
+    assert _differing(scan) == ["name:health insurance"]
     assert [notice.code for notice in scan.notices] == [
         api_models.NoticeCode.DIFFERING_CHECKBOXES,
         api_models.NoticeCode.UNSUPPORTED_CONTROL,
@@ -182,6 +192,7 @@ def test_boxes_of_one_name_tick_only_together(
         scan = _scan("".join(_box(state) for state in order))
 
         assert _ticks(scan) == {"name:agreed": all(ticked)}
+        assert bool(_differing(scan)) == (len(set(ticked)) > 1)
         assert len(scan.notices) == (len(set(ticked)) > 1)
 
 
