@@ -28,16 +28,19 @@ export function useShowStored({
   replace,
 }: ShowStoredOptions): (stored: AlreadyStored) => void {
   const newSignal = useRequestSignal();
-  // True from removing the card until the page is drawn without it.
-  const isRemovingRef = useRef(false);
+  // What had focus when a card was removed, until it leaves the page.
+  const focusedRef = useRef<Element>(null);
 
-  // That redraw can remove the control that had focus, also when the message
-  // was dismissed before the answer came.
+  // A redraw that comes before the removal must not end the wait. The message
+  // may be gone already, so it cannot be relied on to take the focus.
   useEffect(() => {
-    if (isRemovingRef.current && document.activeElement === document.body) {
+    if (focusedRef.current?.isConnected !== false) {
+      return;
+    }
+    focusedRef.current = null;
+    if (document.activeElement === document.body) {
       (resultRef.current ?? headingRef.current)?.focus();
     }
-    isRemovingRef.current = false;
   });
 
   async function show({template: {id, name}, upload}: AlreadyStored) {
@@ -56,7 +59,7 @@ export function useShowStored({
     ) {
       return;
     }
-    isRemovingRef.current = true;
+    focusedRef.current = document.activeElement;
     remove(id);
     replace(onScreen.id, {kind: 'gone', name, upload});
   }
