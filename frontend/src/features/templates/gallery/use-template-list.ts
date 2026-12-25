@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useEffectEvent, useState} from 'react';
 
 import type {ApiResult} from '@/lib/request-api';
 
@@ -43,10 +43,22 @@ interface TemplateListControl {
   remove: (removedId: string) => void;
 }
 
+interface TemplateListEvents {
+  /** The list arrived, or why it did not. */
+  onLoaded: () => void;
+  /** A template is no longer in the library. */
+  onRemoved: (templateId: string) => void;
+}
+
 /** Loads the templates, and keeps the list in step with what the page does. */
-export function useTemplateList(): TemplateListControl {
+export function useTemplateList({
+  onLoaded,
+  onRemoved,
+}: TemplateListEvents): TemplateListControl {
   const [list, setList] = useState<TemplateList>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
+
+  const loaded = useEffectEvent(onLoaded);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +67,7 @@ export function useTemplateList(): TemplateListControl {
       const result = await listTemplates(controller.signal);
       if (result.kind !== 'cancelled') {
         setList(toList(result));
+        loaded();
       }
     }
 
@@ -86,6 +99,7 @@ export function useTemplateList(): TemplateListControl {
       changeTemplates((templates) =>
         templates.filter(({id}) => id !== removedId),
       );
+      onRemoved(removedId);
     },
   };
 }

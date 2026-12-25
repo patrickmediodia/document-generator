@@ -4,6 +4,7 @@ import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 
+import {focusReturnedCard} from './focus-returned-card';
 import {DropOverlay} from './upload/drop-overlay';
 import {GalleryToolbar} from './gallery/gallery-toolbar';
 import {ResultBar} from './results/result-bar';
@@ -44,11 +45,27 @@ const useStyles = makeStyles({
   },
 });
 
-export function GalleryPage(): ReactElement {
+interface GalleryPageProps {
+  /** The templates whose forms have answers that are not downloaded. */
+  unfinished: ReadonlySet<string>;
+  /** The template whose form the person has just left. */
+  returnedFrom: string | undefined;
+  /** Told of every template that is no longer in the library. */
+  onRemoved: (templateId: string) => void;
+}
+
+export function GalleryPage({
+  unfinished,
+  returnedFrom,
+  onRemoved,
+}: GalleryPageProps): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
   const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
-  const {list, templates, reload, add, remove} = useTemplateList();
+  const {list, templates, reload, add, remove} = useTemplateList({
+    onLoaded: () => focusReturnedCard(returnedFrom, headingRef),
+    onRemoved,
+  });
   const {result, show, replace, clear} = useResult();
   const [search, setSearch] = useState('');
   const dialogs = useTemplateDialogs((template) => {
@@ -133,6 +150,7 @@ export function GalleryPage(): ReactElement {
           searchRef.current?.focus();
         }}
         onRetry={retryList}
+        unfinished={unfinished}
         marked={{id: markedId(result), ref: refs.markedCardRef}}
         {...dialogs.cardActions}
       />

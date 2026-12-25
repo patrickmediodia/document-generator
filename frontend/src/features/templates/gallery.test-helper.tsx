@@ -50,7 +50,11 @@ export function renderGallery(api: Api): Gallery {
   const view = render(
     <FluentProvider theme={webLightTheme}>
       <AriaLiveAnnouncer>
-        <GalleryPage />
+        <GalleryPage
+          unfinished={new Set()}
+          returnedFrom={undefined}
+          onRemoved={vi.fn<(templateId: string) => void>()}
+        />
       </AriaLiveAnnouncer>
     </FluentProvider>,
   );
