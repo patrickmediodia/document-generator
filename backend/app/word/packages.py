@@ -145,7 +145,7 @@ def open_package(data: bytes) -> list[etree._Element]:
 
     Raises:
         errors.RefusedError: The file cannot be used.
-        OSError: The process has too many open files.
+        OSError: The process may not do what this needs, such as open a file.
     """
     # Older Word files and password-protected files are not zip files.
     if not data.startswith(b"PK\x03\x04"):
@@ -167,7 +167,7 @@ def open_package(data: bytes) -> list[etree._Element]:
     except OSError as error:
         if error.errno == errno.ENOMEM:
             raise errors.RefusedError(*refusals.TOO_LARGE) from error
-        # The process's own limit says nothing about the file.
-        if error.errno in (errno.EMFILE, errno.ENFILE):
+        # The process's own limits and filter say nothing about the file.
+        if error.errno in (errno.EMFILE, errno.ENFILE, errno.EPERM):
             raise
         raise errors.RefusedError(*refusals.DAMAGED) from error

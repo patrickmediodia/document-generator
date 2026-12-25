@@ -234,15 +234,27 @@ more uploads and need more memory. Allow about 2 GB of free memory: three such
 processes can use about 1.6 GB together, and waiting uploads about 160 MB, or
 twice that for a moment.
 
-On Linux, such a process cannot open a file or connection, start a process,
-write a file, leave a memory dump or read the server's memory. If a limit cannot be set,
-nothing is accepted. **Outside Linux, a check has only its own process and the
-time limit**, and the server warns about this when it starts. That is not tested
-on macOS or Windows. Do not run the server as root: root is exempt from some of
-these limits. The server does not start if it cannot check a built-in
-sample document.
+On Linux, such a process can only compute, read its input and write its answer.
+It asks the system for memory and the time, and ends. Every other system call
+[is refused](../backend/app/word/system_calls.py), by a filter that Linux calls
+seccomp. So it cannot open, delete or change a file, connect, start a program,
+or signal or read another process. It turns the filter on, confirms that it
+works, and only then reads the document. It also has limits on memory and
+processor time, and leaves no memory dump.
 
-Such a process still runs as the same user as the server. An attack that takes over the
-XML or ZIP parser could delete or rename that user's files or signal the server.
-Keep `lxml` up to date. Anyone who can reach the app can also fill the disk or
-keep the queue busy.
+The app does not start under Linux if:
+
+- the filter or a limit cannot be set,
+- it cannot check and fill a built-in sample document, or
+- the processor is not 64-bit Intel or ARM, or Python is 32-bit. A container
+  built for another processor and emulated may not start either, so build it on
+  the computer that runs it.
+
+**Outside Linux, a check has only its own process and the time limit**, and the
+server warns about this when it starts. That is not tested on macOS or Windows.
+Do not run the server as root: root is exempt from some of the limits.
+
+The filter does not stop a document that takes over the XML or ZIP parser from
+approving itself or returning a harmful finished document, nor an attack on a
+flaw in Linux through one of the allowed calls. Keep `lxml` up to date. Anyone
+who can reach the app can also fill the disk or keep the queue busy.
