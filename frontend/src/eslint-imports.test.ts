@@ -14,6 +14,13 @@ const faults: Fault[] = [
     message: 'Features do not import each other',
   },
   {
+    fault: 'a nested folder that leaves its feature',
+    file: 'src/features/a/group/a.ts',
+    code: "import {b} from '../../b/b';",
+    rule: 'no-restricted-imports',
+    message: 'Features do not import each other',
+  },
+  {
     fault: 'a shared component that imports a feature',
     file: 'src/components/a.ts',
     code: "import {b} from '@/features/b/b';",
