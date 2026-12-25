@@ -19,7 +19,8 @@ def _symbol(box: etree._Element, ticked: bool) -> checkbox_symbols.Symbol:
     Returns:
         The symbol to show.
     """
-    state = box.find(f"{_W14}{'checked' if ticked else 'unchecked'}State")
+    name = "checkedState" if ticked else "uncheckedState"
+    state = box.find(f"{_W14}{name}")
     if state is None:
         return checkbox_symbols.choose(ticked, None, None)
     return checkbox_symbols.choose(

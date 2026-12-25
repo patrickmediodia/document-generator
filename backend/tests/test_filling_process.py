@@ -9,7 +9,6 @@ import uuid
 import asgi
 import documents
 import fastapi
-from fastapi import testclient
 import pytest
 from starlette import requests
 from starlette import types
@@ -91,12 +90,11 @@ def test_says_that_a_damaged_file_is_damaged() -> None:
     ("name", "value"), [("PLACES", 0), ("CHECKS_AT_ONCE", 0)]
 )
 def test_is_busy_without_a_place_or_turn(
-    client: testclient.TestClient,
     monkeypatch: pytest.MonkeyPatch,
     name: str,
     value: int,
 ) -> None:
-    """Checks the 503 response."""
+    """Checks the queue's refusal."""
     monkeypatch.setattr(upload_queue, "WAIT_SECONDS", 0.1)
     monkeypatch.setattr(upload_queue, name, value)
 

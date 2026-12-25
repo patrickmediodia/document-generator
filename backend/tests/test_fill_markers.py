@@ -83,13 +83,13 @@ def test_writes_line_breaks_tabs_and_markup_as_typed() -> None:
 
 def test_fills_both_forms_of_a_text_box_and_every_part() -> None:
     """Checks a text box, a table, a header and a footnote."""
-    box = f"<w:txbxContent>{documents.paragraph('{{a}}')}</w:txbxContent>"
+    box = "<w:txbxContent>" + documents.paragraph("{{a}}") + "</w:txbxContent>"
     body = (
         "<w:p><w:r><mc:AlternateContent>"
         f'<mc:Choice Requires="wps">{box}</mc:Choice>'
         f"<mc:Fallback>{box}</mc:Fallback>"
         "</mc:AlternateContent></w:r></w:p>"
-        f"<w:tbl><w:tr><w:tc>{documents.paragraph('{{a}}')}</w:tc></w:tr>"
+        f"<w:tbl><w:tr><w:tc>{documents.paragraph("{{a}}")}</w:tc></w:tr>"
         "</w:tbl>"
     )
     content = documents.docx(
@@ -100,7 +100,7 @@ def test_fills_both_forms_of_a_text_box_and_every_part() -> None:
             ),
             "word/footnotes.xml": documents.part(
                 "footnotes",
-                f"<w:footnote>{documents.paragraph('{{a}}')}</w:footnote>",
+                "<w:footnote>" + documents.paragraph("{{a}}") + "</w:footnote>",
             ),
         },
         links=(("header", "header1.xml"), ("footnotes", "footnotes.xml")),
@@ -122,6 +122,6 @@ def test_leaves_locked_markers_as_they_are() -> None:
     locked = documents.control(
         content=documents.paragraph_run("{{a}}"), lock="contentLocked"
     )
-    body = f"<w:p>{locked}</w:p>{documents.paragraph('{{a}}')}"
+    body = f"<w:p>{locked}</w:p>" + documents.paragraph("{{a}}")
 
     assert _fill(body, a="x") == ["{{a}}", "x"]

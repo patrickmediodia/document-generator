@@ -1,6 +1,6 @@
 """Tests what finding places says to the code that fills them."""
 
-from collections import Counter
+import collections
 
 import documents
 from lxml import etree
@@ -75,9 +75,9 @@ def test_finds_both_forms_and_numbers_them_alike() -> None:
         + f"<w:p>{UNNAMED}</w:p>"
     )
 
-    assert Counter(
+    assert collections.Counter(
         (found.key, found.second_form) for found in _places(body)
-    ) == Counter(
+    ) == collections.Counter(
         [
             ("control:1", False),
             ("control:2", False),

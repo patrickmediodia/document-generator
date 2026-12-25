@@ -5,7 +5,6 @@ import filled
 from lxml import etree
 import pytest
 
-W = filled.qualified
 GOTHIC = '<w:rPr><w:rFonts w:ascii="MS Gothic"/><w:b/></w:rPr>'
 
 
@@ -32,7 +31,7 @@ def _fill(body: str, ticked: bool) -> etree._Element:
 
 def _checked(root: etree._Element) -> str | None:
     (checked,) = filled.find(root, ".//w14:checked")
-    return checked.get(W("w14:val"))
+    return checked.get(filled.qualified("w14:val"))
 
 
 @pytest.mark.parametrize(
@@ -46,7 +45,7 @@ def test_shows_the_answer(ticked: bool, symbol: str, value: str) -> None:
     assert filled.paragraphs(root) == [symbol]
     assert _checked(root) == value
     (fonts,) = filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:rFonts")
-    assert fonts.get(W("w:ascii")) == "MS Gothic"
+    assert fonts.get(filled.qualified("w:ascii")) == "MS Gothic"
     assert filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:b")
 
 
@@ -57,7 +56,7 @@ def test_leaves_a_box_that_already_shows_the_answer() -> None:
     root = _fill(_box(content=content), ticked=False)
 
     (run,) = filled.find(root, ".//w:sdtContent/w:r")
-    assert run.get(W("w:rsidR")) == "1"
+    assert run.get(filled.qualified("w:rsidR")) == "1"
 
 
 @pytest.mark.parametrize("code", ["00FE", "F0FE"])
@@ -66,8 +65,8 @@ def test_writes_a_symbol_font_as_a_symbol(code: str) -> None:
     root = _fill(_box(states=_states(code, "Wingdings")), ticked=True)
 
     (symbol,) = filled.find(root, ".//w:sdtContent/w:r/w:sym")
-    assert symbol.get(W("w:char")) == "F0FE"
-    assert symbol.get(W("w:font")) == "Wingdings"
+    assert symbol.get(filled.qualified("w:char")) == "F0FE"
+    assert symbol.get(filled.qualified("w:font")) == "Wingdings"
     assert not filled.find(root, ".//w:sdtContent//w:t")
 
 
@@ -77,7 +76,7 @@ def test_shows_a_custom_symbol_of_the_document() -> None:
 
     assert filled.paragraphs(root) == ["\u2714"]
     (fonts,) = filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:rFonts")
-    assert fonts.get(W("w:hAnsi")) == "Segoe UI Symbol"
+    assert fonts.get(filled.qualified("w:hAnsi")) == "Segoe UI Symbol"
 
 
 def test_fills_a_box_that_names_no_state() -> None:
@@ -99,4 +98,4 @@ def test_names_the_font_of_a_run_that_has_no_settings() -> None:
 
     assert filled.paragraphs(root) == ["\u2612"]
     (fonts,) = filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:rFonts")
-    assert fonts.get(W("w:eastAsia")) == "MS Gothic"
+    assert fonts.get(filled.qualified("w:eastAsia")) == "MS Gothic"

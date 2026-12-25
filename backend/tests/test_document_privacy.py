@@ -19,7 +19,7 @@ MARK = "marked4711"
 PROBES = pathlib.Path(__file__).with_name("probes.py")
 LETTER = documents.docx(
     documents.paragraph("{{name}}")
-    + f"<w:p>{documents.control(documents.DATE, tag='day')}</w:p>"
+    + f"<w:p>{documents.control(documents.DATE, tag="day")}</w:p>"
 )
 
 
@@ -52,7 +52,7 @@ def _post(
             headers={"content-type": DOCX},
         ).json()
         assert isinstance(uploaded, dict)
-        return send(client, f"/api/templates/{uploaded['id']}/documents")
+        return send(client, f"/api/templates/{uploaded["id"]}/documents")
 
 
 def _answers(

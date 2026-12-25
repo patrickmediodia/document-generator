@@ -26,7 +26,9 @@ _ANSWERS = st.lists(
 ).map("".join)
 _LETTER = documents.docx(
     documents.paragraph("{{a}}")
-    + f"<w:p>{documents.control(documents.TEXT, tag='b')}</w:p>"
+    + "<w:p>"
+    + documents.control(documents.TEXT, tag="b")
+    + "</w:p>"
 )
 
 

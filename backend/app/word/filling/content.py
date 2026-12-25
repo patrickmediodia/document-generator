@@ -139,16 +139,16 @@ def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
     return first
 
 
-def replace(control: etree._Element, run: etree._Element) -> None:
+def replace(control: etree._Element, new: etree._Element) -> None:
     """Puts one run where a control's content was.
 
     Args:
         control: The control.
-        run: The new content.
+        new: The run that it holds instead.
     """
     content = control.find(f"{markup.WORD}sdtContent")
     assert content is not None
-    _empty(control, content).append(run)
+    _empty(control, content).append(new)
 
 
 def run(

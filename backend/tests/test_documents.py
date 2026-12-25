@@ -8,11 +8,17 @@ import filled
 import httpx2
 import pytest
 
+from app import upload_queue
+
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 LETTER = documents.docx(
     documents.paragraph("Dear {{name}},")
-    + f"<w:p>{documents.control(documents.DATE, tag='day')}</w:p>"
-    + f"<w:p>{documents.control(documents.CHECKBOX, tag='ok')}</w:p>"
+    + "<w:p>"
+    + documents.control(documents.DATE, tag="day")
+    + "</w:p>"
+    + "<w:p>"
+    + documents.control(documents.CHECKBOX, tag="ok")
+    + "</w:p>"
 )
 
 
@@ -108,6 +114,18 @@ def test_does_not_know_other_templates(client: testclient.TestClient) -> None:
     response = _fill(client, str(uuid.uuid4()), {})
 
     assert response.status_code == 404
+
+
+def test_is_busy_when_no_place_is_free(
+    client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks the 503 response."""
+    identifier = _upload(client)
+    monkeypatch.setattr(upload_queue, "PLACES", 0)
+
+    response = _fill(client, identifier, {})
+
+    assert response.status_code == 503
 
 
 def test_leaves_the_template_as_it_was(client: testclient.TestClient) -> None:

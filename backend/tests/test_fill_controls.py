@@ -9,7 +9,6 @@ PROMPT = (
     '<w:r><w:rPr><w:rStyle w:val="PlaceholderText"/><w:color w:val="808080"/>'
     "<w:i/></w:rPr><w:t>Click here</w:t></w:r>"
 )
-W = filled.qualified
 
 
 def _control(
@@ -34,7 +33,7 @@ def _properties(root: etree._Element) -> list[str]:
 @pytest.mark.parametrize(
     ("body", "content"),
     [
-        (f"<w:p>{_control('<w:text/>')}</w:p>", ["r"]),
+        ("<w:p>" + _control("<w:text/>") + "</w:p>", ["r"]),
         (
             _control(
                 "<w:text/>",
@@ -47,7 +46,7 @@ def _properties(root: etree._Element) -> list[str]:
             "<w:tbl><w:tr>"
             + _control(
                 "<w:text/>",
-                f"<w:tc><w:tcPr/>{documents.paragraph('old')}</w:tc>",
+                "<w:tc><w:tcPr/>" + documents.paragraph("old") + "</w:tc>",
             )
             + "</w:tr></w:tbl>",
             ["tc"],
@@ -118,7 +117,7 @@ def test_keeps_bookmarks() -> None:
         '<w:r><w:t>old</w:t></w:r><w:bookmarkEnd w:id="1"/>'
     )
 
-    root = _fill(f"<w:p>{_control('<w:text/>', content)}</w:p>", "new")
+    root = _fill("<w:p>" + _control("<w:text/>", content) + "</w:p>", "new")
 
     assert filled.find(root, ".//w:sdtContent/w:bookmarkStart")
     assert filled.find(root, ".//w:sdtContent/w:bookmarkEnd")
@@ -131,10 +130,10 @@ def test_lets_a_text_control_hold_line_breaks(
     answer: str, lines: str | None
 ) -> None:
     """Checks the setting for several lines."""
-    root = _fill(f"<w:p>{_control('<w:text/>')}</w:p>", answer)
+    root = _fill("<w:p>" + _control("<w:text/>") + "</w:p>", answer)
 
     (text,) = filled.find(root, ".//w:sdtPr/w:text")
-    assert text.get(W("w:multiLine")) == lines
+    assert text.get(filled.qualified("w:multiLine")) == lines
 
 
 @pytest.mark.parametrize("kind", ["<w:text/>", "<w14:checkbox/>"])
@@ -168,7 +167,7 @@ def test_writes_a_date_and_what_the_picker_opens_on(
 
     assert filled.paragraphs(root) == [shown, answer[:4]]
     (date, _) = filled.find(root, ".//w:sdtPr/w:date")
-    assert date.get(W("w:fullDate")) == full
+    assert date.get(filled.qualified("w:fullDate")) == full
 
 
 @pytest.mark.parametrize(
@@ -183,11 +182,11 @@ def test_writes_a_list_label_and_stores_its_value(
         '<w:listItem w:displayText="30 days" w:value="30"/></w:comboBox>'
     )
 
-    root = _fill(f"<w:p>{_control(kind)}</w:p>", answer)
+    root = _fill("<w:p>" + _control(kind) + "</w:p>", answer)
 
     assert filled.paragraphs(root) == [answer]
     (combo,) = filled.find(root, ".//w:comboBox")
-    assert combo.get(W("w:lastValue")) == last
+    assert combo.get(filled.qualified("w:lastValue")) == last
 
 
 def test_numbers_unnamed_controls_around_a_text_box() -> None:
@@ -198,12 +197,12 @@ def test_numbers_unnamed_controls_around_a_text_box() -> None:
         + "</w:p></w:txbxContent>"
     )
     body = (
-        f"<w:p>{documents.control(documents.TEXT)}</w:p>"
+        "<w:p>" + documents.control(documents.TEXT) + "</w:p>"
         "<w:p><w:r><mc:AlternateContent>"
         f'<mc:Choice Requires="wps">{box}</mc:Choice>'
         f"<mc:Fallback>{box}</mc:Fallback>"
         "</mc:AlternateContent></w:r></w:p>"
-        f"<w:p>{documents.control(documents.TEXT)}</w:p>"
+        "<w:p>" + documents.control(documents.TEXT) + "</w:p>"
     )
     answers: dict[str, str | bool] = {
         "control:1": "one",
