@@ -55,6 +55,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }
 }
 
+test('keeps the count at the start and Download at the end', async ({
+  page,
+  request,
+}) => {
+  // Nothing is typed, so no Clear answers button stands between them.
+  await openForm(page, request, {text: ['Client']});
+
+  const drawer = await box(page.getByRole('dialog'));
+  const count = await box(page.getByText('1 blank field'));
+  const button = await box(downloadButton(page));
+
+  // The footer's padding, and the line at the drawer's left side.
+  expect(count.x - drawer.x).toBe(24 + 1);
+  expect(drawer.x + drawer.width - (button.x + button.width)).toBe(24);
+});
+
 test('gives Download a row of its own on a phone', async ({page, request}) => {
   await page.setViewportSize({width: 320, height: 640});
   await openForm(page, request);
