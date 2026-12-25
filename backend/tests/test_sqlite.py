@@ -165,6 +165,10 @@ def test_a_damaged_row_is_unavailable(
         "UPDATE templates SET name = CAST(x'ff' AS TEXT) WHERE rowid = 1",
         "UPDATE templates SET uploaded_at = 'private words' WHERE rowid = 1",
         "UPDATE templates SET id = 'no id' WHERE rowid = 1",
+        (
+            "UPDATE templates SET fields = replace(hex(zeroblob(50000)),"
+            " '0', '[') WHERE rowid = 1"
+        ),
     ],
 )
 def test_the_list_leaves_out_a_row_that_cannot_be_read(

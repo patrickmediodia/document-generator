@@ -137,7 +137,7 @@ def _summary(
                 "field_count": len(json.loads(fields)),
             }
         )
-    except (TypeError, ValueError) as error:
+    except (RecursionError, TypeError, ValueError) as error:
         # The error itself may quote what the row holds, which is private.
         _LOGGER.warning(
             "The list leaves out the template in row %d (id %.38r), which"
