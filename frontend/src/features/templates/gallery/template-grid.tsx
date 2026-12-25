@@ -13,14 +13,11 @@ export interface MarkedCard {
 interface TemplateGridProps extends CardActions {
   templates: TemplateSummary[];
   marked: MarkedCard;
-  /** The templates whose forms have answers that are not downloaded. */
-  unfinished: ReadonlySet<string>;
 }
 
 export function TemplateGrid({
   templates,
   marked,
-  unfinished,
   ...actions
 }: TemplateGridProps): ReactElement {
   const layout = useCardStyles();
@@ -32,7 +29,6 @@ export function TemplateGrid({
           <TemplateCard
             {...actions}
             template={template}
-            isUnfinished={unfinished.has(template.id)}
             markedRef={template.id === marked.id ? marked.ref : undefined}
           />
         </li>

@@ -22,7 +22,16 @@ interface FormActionsProps {
   answers: Answers;
   unfinishedDates: ReadonlySet<string>;
   download: ReturnType<typeof useDownload>;
+  /** A question about the whole form has come up, which ends this one's. */
+  isInterrupted: boolean;
   onClear: () => void;
+}
+
+/** The download buttons, where focus goes back to. */
+function useDownloadRefs() {
+  const wordRef = useRef<HTMLButtonElement>(null);
+  const pdfRef = useRef<HTMLButtonElement>(null);
+  return {word: wordRef, pdf: pdfRef};
 }
 
 export function FormActions({
@@ -30,6 +39,7 @@ export function FormActions({
   answers,
   unfinishedDates,
   download: {result, isPreparing, format, send, report, dismiss},
+  isInterrupted,
   onClear,
 }: FormActionsProps): ReactElement {
   // A question about blank fields keeps the kind of file that it is asked for.
@@ -37,9 +47,10 @@ export function FormActions({
     {blanksBefore: DocumentFormat} | 'clear'
   >();
   const blanks = blankFields(fields, answers);
-  const wordRef = useRef<HTMLButtonElement>(null);
-  const pdfRef = useRef<HTMLButtonElement>(null);
-  const downloadRefs = {word: wordRef, pdf: pdfRef};
+  const downloadRefs = useDownloadRefs();
+  if (isInterrupted && asked !== undefined) {
+    setAsked(undefined);
+  }
 
   function start(chosen: DocumentFormat) {
     if (isPreparing) {

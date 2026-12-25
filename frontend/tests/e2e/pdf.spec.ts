@@ -212,6 +212,10 @@ test('waits for a PDF, and gives it up when the drawer closes', async ({
   await expectNoViolations(page);
 
   await button(page, 'Close').click();
+  await expect(
+    page.getByText('Your document is still being made. Closing stops it'),
+  ).toBeVisible();
+  await button(page, 'Discard answers').click();
 
   await converter.says('stopped');
   expect(seen).toStrictEqual({requests: 1, saved: 0});

@@ -1,9 +1,12 @@
 """Checks that templates survive updating and stopping the app."""
 
 import concurrent.futures
+import http.client
 import io
+import json
 import pathlib
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -84,6 +87,19 @@ def _keeps_its_name(app: stack.Stack, folder: pathlib.Path) -> None:
     )
 
 
+def _health_answers(port: int) -> bool:
+    """Asks the app whether it serves.
+
+    Returns:
+        True if anything answers the health check, whatever it says.
+    """
+    try:
+        api.request(port, "GET", "/api/health")
+    except OSError, http.client.HTTPException:
+        return False
+    return True
+
+
 def _refuses_to_start(app: stack.Stack, reason: str) -> None:
     """Builds and starts this version on data that it must leave alone.
 
@@ -95,9 +111,16 @@ def _refuses_to_start(app: stack.Stack, reason: str) -> None:
     before = app.python_beside("data_digest.py")
     up = ("up", "--build", "--detach", "--wait", "--wait-timeout", "30")
     started = app.compose(*up, check=False)
+    # `up --wait` can report success for an app that refused to start, so the
+    # app is also asked, and what the runtime saw is printed if either did.
+    answers = _health_answers(app.port)
+    if started.returncode == 0 or answers:
+        state = json.dumps(app.inspect()["State"], indent=2)
+        print(f"The container's state and health:\n{state}", file=sys.stderr)
     logs = app.logs()
     app.compose("stop", "app")
     failures.require(started.returncode != 0, "the app started on this data")
+    failures.require(not answers, "the app answers on this data")
     failures.require(reason in logs, f"the log does not say: {reason}")
     after = app.python_beside("data_digest.py")
     failures.require(after == before, "the data was changed")

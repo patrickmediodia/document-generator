@@ -1,24 +1,22 @@
 /* One template's form in the drawer, or why there is none. */
 import type {ReactElement} from 'react';
 
-import type {Draft} from './answers';
+import type {Closing} from './close-question';
 import {FormLoading, LoadFailed, TemplateNotFound} from './form-states';
 import {TemplateForm} from './template-form';
-import type {DraftActions} from './use-drafts';
 import {useFormTemplate} from './use-form-template';
 
 interface FormPageProps {
   templateId: string;
-  draft: Draft;
-  actions: DraftActions;
+  closing: Closing;
 }
 
-export function FormPage({templateId, ...drafts}: FormPageProps): ReactElement {
+export function FormPage({templateId, closing}: FormPageProps): ReactElement {
   const {loading, retry} = useFormTemplate(templateId);
   if (loading.status === 'ready') {
     return (
       <TemplateForm
-        {...drafts}
+        closing={closing}
         templateId={templateId}
         template={loading.template}
       />

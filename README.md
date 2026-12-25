@@ -49,13 +49,14 @@ often. A box that is ticked in the template starts ticked.
   blank, the app lists them first, and you can download anyway or keep editing.
   A PDF needs the app to [run in a container](#run-in-a-container), and its
   lines and pages [can differ from Word](docs/pdf.md).
-- **Come back** later. Your answers stay while the app is open in your browser
-  tab, and the card shows **Unfinished** until you download them.
 - **Start again** with **Clear answers**, which asks first.
+- **Close** when you are done. If the form holds changes that you have not
+  downloaded, the app asks whether to discard them or to keep editing. Discarded
+  answers are gone, and the form opens fresh the next time.
 
-Answers are only kept in the open page. Reloading or closing it loses them, so
-the browser asks first while there are answers that you have not downloaded. Some
-phone browsers do not ask.
+Answers are only kept while the form is open. Reloading or closing the tab loses
+them, so the browser asks first in the same cases. Some phone browsers do not
+ask.
 
 ## Make a template
 

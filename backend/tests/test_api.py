@@ -107,7 +107,7 @@ def test_names_templates_after_the_file(
     assert _object(_upload(client, filename=filename))["name"] == name
 
 
-def test_lists_newest_first_and_allows_repeated_names(
+def test_lists_newest_first_and_numbers_repeated_names(
     data_directory: pathlib.Path,
 ) -> None:
     """Checks that the order follows the upload time."""
@@ -131,7 +131,11 @@ def test_lists_newest_first_and_allows_repeated_names(
         "2026-01-01",
     ]
     assert len({item["id"] for item in listed}) == 3
-    assert [item["name"] for item in listed] == ["Letter"] * 3
+    assert [item["name"] for item in listed] == [
+        "Letter (2)",
+        "Letter",
+        "Letter (3)",
+    ]
 
 
 def _assert_error(response: httpx2.Response, status: int, code: str) -> str:

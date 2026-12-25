@@ -20,9 +20,15 @@ export interface TemplateDialogState {
 
 export function useTemplateDialogs(
   onDeleted: (template: TemplateSummary) => void,
+  /** A form covers the gallery, which then keeps no dialog of its own. */
+  isCovered: boolean,
 ): TemplateDialogState {
   const {doomed, ask, cancel, finish} = useDeleteDialog(onDeleted);
   const [fingerprinted, setFingerprinted] = useState<TemplateSummary>();
+  if (isCovered && (doomed !== undefined || fingerprinted !== undefined)) {
+    cancel();
+    setFingerprinted(undefined);
+  }
 
   return {
     doomed,

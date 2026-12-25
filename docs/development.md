@@ -185,7 +185,9 @@ the tests need neither LibreOffice nor a container.
 
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
 template in their own data directory, `docgen-browser-tests` in the system's
-temporary directory. They build their Word files in code. Install Chromium
+temporary directory. They build their Word files in code. The tests need 1 GB
+free where they put temporary files, as the app refuses uploads below that.
+`TMPDIR` names another place. Install Chromium
 on first use and after Playwright upgrades.
 
 ```sh

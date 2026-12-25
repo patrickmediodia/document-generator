@@ -14,7 +14,7 @@ interface Deletion {
 export function useDelete(templateId: string, onDeleted: () => void): Deletion {
   const [isDeleting, setIsDeleting] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const newSignal = useRequestSignal();
+  const {newSignal} = useRequestSignal();
 
   async function send() {
     setIsDeleting(true);

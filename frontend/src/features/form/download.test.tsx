@@ -8,7 +8,6 @@ import {
   checkbox,
   date,
   documentResponse,
-  goTo,
   library,
   renderApp,
   resetApp,
@@ -279,35 +278,6 @@ test('removes an old result when an answer changes', async () => {
   expect(screen.queryByText('Offer.docx downloaded.')).toBeNull();
 });
 
-test('says that the template is gone, and forgets its answers', async () => {
-  await openForm(
-    library(fields, () =>
-      Response.json(
-        {code: 'template_not_found', message: 'Gone.'},
-        {status: 404},
-      ),
-    ),
-  );
-  fillIn();
-
-  press('Download Word file');
-
-  await screen.findByText('This template was deleted.');
-  expect(
-    screen.getByText(/Copy any answers you need before you leave\./u),
-  ).toBeDefined();
-  expect(textbox('Client').value).toBe('Ada');
-  expect(
-    screen.getByRole('link', {name: 'Back to templates'}).getAttribute('href'),
-  ).toBe('#/');
-
-  await goTo('#/');
-  await screen.findByRole('link', {name: 'Offer'});
-
-  expect(screen.queryByText('Unfinished')).toBeNull();
-  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
-});
-
 test('keeps the answers when a download fails again after a deletion', async () => {
   let requests = 0;
   await openForm(
@@ -335,32 +305,6 @@ test('keeps the answers when a download fails again after a deletion', async () 
   });
   expect(textbox('Client').value).toBe('Ada');
   expect(textbox('Total').value).toBe('12');
-});
-
-test('keeps answers, and marks the card until they are downloaded', async () => {
-  await openForm();
-  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
-  fillIn();
-  expect(asksBeforeLeaving()).toBe(true);
-
-  await goTo('#/');
-  await screen.findByText('Unfinished');
-  expect(asksBeforeLeaving()).toBe(true);
-  await goTo(address);
-  await screen.findByText('Offer', {selector: 'h1'});
-  expect(textbox('Client').value).toBe('Ada');
-
-  press('Download Word file');
-  await downloaded();
-  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
-  write('Client', 'Grace');
-  expect(asksBeforeLeaving()).toBe(true);
-  write('Client', 'Ada');
-  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
-
-  await goTo('#/');
-  await screen.findByRole('link', {name: 'Offer'});
-  expect(screen.queryByText('Unfinished')).toBeNull();
 });
 
 test('clears the answers only once it is confirmed', async () => {
@@ -393,48 +337,6 @@ test('clears the answers only once it is confirmed', async () => {
   await waitFor(() => expect(textbox('Total').value).toBe(''));
   await waitFor(() => expect(hasFocus(textbox('Client'))).toBe(true));
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
-});
-
-test('forgets the answers of a template that is deleted', async () => {
-  const api = library(fields);
-  await openForm((request, init) =>
-    request === `DELETE /api/templates/${templateId}`
-      ? new Response(null, {status: 204})
-      : api(request, init),
-  );
-  fillIn();
-  await goTo('#/');
-
-  fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
-  fireEvent.click(await screen.findByRole('button', {name: 'Delete'}));
-
-  await screen.findByText('Offer deleted.');
-  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
-});
-
-test('does nothing with a document that arrives after leaving', async () => {
-  let answer!: (response: Response) => void;
-  await openForm(
-    library(
-      fields,
-      async () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    ),
-  );
-  fillIn();
-  press('Download Word file');
-  await goTo('#/');
-
-  await act(async () => {
-    answer(documentResponse());
-    await Promise.resolve();
-  });
-  await screen.findByRole('link', {name: 'Offer'});
-
-  expect(saved).toStrictEqual([]);
-  expect(screen.getByText('Unfinished')).toBeDefined();
 });
 
 test('gives up on a document after 60 seconds', async () => {
@@ -493,25 +395,6 @@ test('closes the success message, and returns to Download', async () => {
   expect(hasFocus(button('Download Word file'))).toBe(true);
 });
 
-test('says before deleting that unfinished answers go too', async () => {
-  await openForm();
-  const warning = /Your unfinished answers will be lost too\./u;
-  await goTo('#/');
-  fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
-  const untouched = await screen.findByRole('alertdialog');
-  expect(within(untouched).queryByText(warning)).toBeNull();
-  fireEvent.click(within(untouched).getByText('Cancel'));
-
-  await goTo(address);
-  await screen.findByText('Offer', {selector: 'h1'});
-  fillIn();
-  await goTo('#/');
-  fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
-
-  const started = await screen.findByRole('alertdialog');
-  expect(within(started).getByText(warning)).toBeDefined();
-});
-
 const boxes = [
   checkbox('Insured', true),
   checkbox('Parking', true),
@@ -532,9 +415,6 @@ test('starts with the template’s ticks, which are not answers', async () => {
   expect(ticks()).toStrictEqual([true, true, false]);
   expect(screen.queryByRole('button', {name: 'Clear answers'})).toBeNull();
   expect(asksBeforeLeaving()).toBe(false);
-  await goTo('#/');
-  await screen.findByRole('link', {name: 'Offer'});
-  expect(screen.queryByText('Unfinished')).toBeNull();
 });
 
 test('downloads a form of only untouched boxes, keeping its ticks', async () => {
@@ -547,19 +427,14 @@ test('downloads a form of only untouched boxes, keeping its ticks', async () => 
   expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
     answers: {'name:Insured': true, 'name:Parking': true},
   });
-  expect(asksBeforeLeaving()).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
-test('keeps a box unticked through the gallery, and sends it so', async () => {
+test('keeps a box unticked, and sends it so', async () => {
   const {fetch} = await openForm(library(boxes));
   fireEvent.click(box('Parking'));
   expect(asksBeforeLeaving()).toBe(true);
 
-  await goTo('#/');
-  await screen.findByText('Unfinished');
-  await goTo(address);
-  await screen.findByText('Offer', {selector: 'h1'});
-  expect(ticks()).toStrictEqual([true, false, false]);
   press('Download Word file');
   await downloaded();
 

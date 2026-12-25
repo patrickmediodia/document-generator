@@ -50,28 +50,19 @@ interface GalleryPageProps {
   isShown: boolean;
   /** A new number each time the address leaves a form. */
   visit: number;
-  /** The templates whose forms have answers that are not downloaded. */
-  unfinished: ReadonlySet<string>;
   /** The template whose form the person has just left. */
   returnedFrom: string | undefined;
-  /** Told of every template that is no longer in the library. */
-  onRemoved: (templateId: string) => void;
 }
 
 export function GalleryPage({
   isShown,
   visit,
-  unfinished,
   returnedFrom,
-  onRemoved,
 }: GalleryPageProps): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
   const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
-  const templateList = useTemplateList({
-    visit,
-    onRemoved,
-  });
+  const templateList = useTemplateList(visit);
   const {list, templates, loadedVisit, reload, add, remove} = templateList;
   // Focus goes back once the form is gone and the list is here.
   useReturnedFocus(isShown && loadedVisit === visit, returnedFrom, headingRef);
@@ -82,7 +73,7 @@ export function GalleryPage({
     show({kind: 'deleted', name: template.name});
     // After the dialog has let go of focus.
     requestAnimationFrame(() => headingRef.current?.focus());
-  });
+  }, !isShown);
   useRefreshOnReturn(templateList, !isShown || dialogs.isOpen, headingRef);
   const upload = useUpload({
     refs,
@@ -151,12 +142,11 @@ export function GalleryPage({
           headingRef.current?.focus();
           reload();
         }}
-        unfinished={unfinished}
         marked={{id: markedId(result), ref: refs.markedCardRef}}
         {...dialogs.cardActions}
       />
       {invitesDrop && <DropOverlay />}
-      <TemplateDialogs {...dialogs} isShown={isShown} unfinished={unfinished} />
+      <TemplateDialogs {...dialogs} />
     </main>
   );
 }

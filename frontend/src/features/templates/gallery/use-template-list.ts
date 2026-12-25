@@ -48,17 +48,10 @@ interface TemplateListControl {
   remove: (removedId: string) => void;
 }
 
-interface TemplateListOptions {
+export function useTemplateList(
   /** A new number asks for the list again, and shows the old one meanwhile. */
-  visit: number;
-  /** A template is no longer in the library. */
-  onRemoved: (templateId: string) => void;
-}
-
-export function useTemplateList({
-  visit,
-  onRemoved,
-}: TemplateListOptions): TemplateListControl {
+  visit: number,
+): TemplateListControl {
   const [list, setList] = useState<TemplateList>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
   const isAskingRef = useRef(false);
@@ -128,7 +121,6 @@ export function useTemplateList({
       if (isAskingRef.current) {
         refresh();
       }
-      onRemoved(removedId);
     },
   };
 }

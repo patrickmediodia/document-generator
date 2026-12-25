@@ -92,6 +92,25 @@ function button(name: string) {
   return screen.getByRole<HTMLButtonElement>('button', {name});
 }
 
+async function question() {
+  return screen.findByRole('dialog', {name: 'Close without saving?'});
+}
+
+async function discardAnswers() {
+  fireEvent.click(
+    await within(await question()).findByRole('button', {
+      name: 'Discard answers',
+    }),
+  );
+}
+
+/** Whether the browser would ask before the page is closed. */
+function asksBeforeLeaving() {
+  const leaving = new Event('beforeunload', {cancelable: true});
+  window.dispatchEvent(leaving);
+  return leaving.defaultPrevented;
+}
+
 /** Clicks a button, as the first or a later click in quick succession. */
 function press(name: string, clicks = 1) {
   const pressed = button(name);
@@ -267,6 +286,7 @@ test('gives up on a PDF when the drawer closes', async () => {
   press('Download PDF');
 
   await goTo('#/');
+  await discardAnswers();
   await waitFor(() => expect(signal?.aborted).toBe(true));
   finish?.(pdfResponse());
 
@@ -276,16 +296,75 @@ test('gives up on a PDF when the drawer closes', async () => {
   expect(saved).toStrictEqual([]);
 });
 
+test('says that closing stops a PDF that waits for its turn', async () => {
+  await openForm(
+    async () =>
+      new Promise(() => {
+        // Its turn never comes.
+      }),
+  );
+  fillIn();
+  press('Download PDF');
+
+  await goTo('#/');
+
+  const dialog = await question();
+  expect(
+    within(dialog).getByText(
+      'Your document is still being made. Closing stops it, and your answers in "Offer" will be lost.',
+    ),
+  ).toBeDefined();
+});
+
+test('lets the question go when the PDF arrives', async () => {
+  let finish: ((response: Response) => void) | undefined;
+  await openForm(
+    async () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fillIn();
+  press('Download PDF');
+  await goTo('#/');
+  await question();
+
+  finish?.(pdfResponse());
+
+  await screen.findByText('Offer.pdf downloaded.');
+  await waitFor(() =>
+    expect(screen.queryByText('Close without saving?')).toBeNull(),
+  );
+  await waitFor(() =>
+    expect(window.location.hash).toBe(`#/templates/${templateId}`),
+  );
+  expect(saved.map(({name}) => name)).toStrictEqual(['Offer.pdf']);
+});
+
+test('gives up the question about a PDF’s blank fields for closing', async () => {
+  const {fetch} = await openForm();
+  write('Client', 'Ada');
+  press('Download PDF');
+  await screen.findByRole('dialog', {name: 'Download with 1 blank field?'});
+
+  await goTo('#/');
+
+  const dialog = await question();
+  expect(screen.queryByText('Download with 1 blank field?')).toBeNull();
+  fireEvent.click(
+    within(dialog).getByRole('button', {name: 'Keep editing', hidden: true}),
+  );
+  expect(screen.queryByText('Download with 1 blank field?')).toBeNull();
+  expect(asked(fetch)).toStrictEqual([]);
+});
+
 test('counts a PDF as a download of the answers', async () => {
   await openForm();
   fillIn();
   press('Download PDF');
   await screen.findByText('Offer.pdf downloaded.');
 
-  const leaving = new Event('beforeunload', {cancelable: true});
-  window.dispatchEvent(leaving);
-
-  expect(leaving.defaultPrevented).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
 test('closes the message of a PDF, and returns to its button', async () => {

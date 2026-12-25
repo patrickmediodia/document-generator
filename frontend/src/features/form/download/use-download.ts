@@ -55,6 +55,8 @@ interface Download {
   report: (outcome: Outcome) => void;
   /** Takes the result off the screen. */
   dismiss: () => void;
+  /** Gives up on a document that is being made. */
+  cancel: () => void;
 }
 
 interface DownloadTarget {
@@ -77,7 +79,7 @@ export function useDownload({
   const [isPreparing, setIsPreparing] = useState(false);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
-  const newSignal = useRequestSignal();
+  const {newSignal, abort} = useRequestSignal();
   const {announce} = useAnnounce();
 
   function report(next: Outcome) {
@@ -124,5 +126,6 @@ export function useDownload({
     },
     report,
     dismiss,
+    cancel: abort,
   };
 }

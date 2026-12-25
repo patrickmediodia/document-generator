@@ -52,19 +52,12 @@ export function renderGallery(api: Api): Gallery {
     async (url, init) => api(`${init.method ?? 'GET'} ${url}`, init),
   );
   vi.stubGlobal('fetch', fetch);
-  const onRemoved = vi.fn<(templateId: string) => void>();
 
   function page(visit: number) {
     return (
       <FluentProvider theme={webLightTheme}>
         <AriaLiveAnnouncer>
-          <GalleryPage
-            unfinished={new Set()}
-            returnedFrom={undefined}
-            isShown
-            visit={visit}
-            onRemoved={onRemoved}
-          />
+          <GalleryPage returnedFrom={undefined} isShown visit={visit} />
         </AriaLiveAnnouncer>
       </FluentProvider>
     );

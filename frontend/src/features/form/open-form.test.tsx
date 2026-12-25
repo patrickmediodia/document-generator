@@ -234,3 +234,16 @@ test.each([
   await expectClosed();
   expect(window.location.hash).toBe('#/');
 });
+
+test('a delete dialog that a form covered does not come back', async () => {
+  renderApp(library([text('Name')]));
+  fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
+  await screen.findByRole('alertdialog');
+  await goTo(address);
+  await heading('Offer');
+
+  await goTo('#/');
+
+  await expectClosed();
+  expect(screen.queryByRole('alertdialog', {hidden: true})).toBeNull();
+});
