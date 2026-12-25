@@ -33,12 +33,11 @@ def was_locked(error: errors.StorageError) -> bool:
 def _use_one(store: template_store.TemplateStore, number: int) -> bool:
     content = _FILES[number % len(_FILES)]
     template = stores.template(content)
-    holder = store.add(template, content)
-    identifier = (holder or template).id
+    identifier = store.add(template, content).id
     assert store.content(identifier) in (None, content)
     if number % 3:
         store.delete(identifier)
-    return holder is None
+    return identifier == template.id
 
 
 def _use(store: template_store.TemplateStore, end: float) -> int:

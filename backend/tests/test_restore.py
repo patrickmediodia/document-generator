@@ -216,9 +216,9 @@ def test_says_that_there_is_no_copy_yet(folders: backups.Folders) -> None:
 @pytest.mark.parametrize(
     "spoil",
     [
-        "UPDATE templates SET fields = 'private words' WHERE rowid = 1",
+        "UPDATE versions SET fields = 'private words' WHERE rowid = 1",
         "UPDATE templates SET name = CAST(x'ff' AS TEXT) WHERE rowid = 1",
-        "UPDATE templates SET uploaded_at = 'private words' WHERE rowid = 1",
+        "UPDATE versions SET uploaded_at = 'private words' WHERE rowid = 1",
     ],
 )
 def test_a_row_that_cannot_be_read_is_named(
@@ -251,7 +251,7 @@ def test_saves_again_once_the_unreadable_template_is_deleted(
     """Checks the way out that the message gives."""
     _saved(folders)
     stores.query(
-        folders.data, "UPDATE templates SET fields = '?' WHERE rowid = 1"
+        folders.data, "UPDATE versions SET fields = '?' WHERE rowid = 1"
     )
     identifier = stores.query(
         folders.data, "SELECT id FROM templates WHERE rowid = 1"

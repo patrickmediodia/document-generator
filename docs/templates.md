@@ -126,6 +126,11 @@ The same file is stored once, under any name. Uploading a file that is already
 in the library answers 200 with the stored template, where a new file answers
 201. The stored template keeps its name and date.
 
+No two templates have one name. A new file under a name that is taken is stored
+with a number, as in "Invoice (2)". Capitals, extra spaces and the way an accent
+is written make no difference. A name that would be over 255 characters with its
+number is shortened.
+
 Each template has a `sha256`: the SHA-256 hash of the uploaded file, which the
 app calls its fingerprint. To calculate it for a file on your computer, run one
 of these, with the file's name in place of `letter.docx`:

@@ -227,7 +227,7 @@ def test_counts_deeply_nested_details_as_unreadable(
 ) -> None:
     """Saves a library with a row that cannot even be taken apart."""
     backups.add(folders.data, b"first")
-    stores.query(folders.data, "UPDATE templates SET fields = ?", "[" * 100_000)
+    stores.query(folders.data, "UPDATE versions SET fields = ?", "[" * 100_000)
 
     ran = folders.run("save")
 

@@ -13,19 +13,20 @@ import uuid
 
 from app import api_models
 from app import errors
+from app import template_names
 from app.database import sqlite_connection
 from app.database import sqlite_format
+from app.database import sqlite_rows
+from app.database import sqlite_upgrade
 
 _LOGGER = logging.getLogger("uvicorn.error")
 FILE_NAME = "templates.sqlite3"
+# Each template with its current version.
 _TEMPLATE = (
-    "SELECT id, name, uploaded_at, sha256, fields, notices FROM templates"
-)
-# The records of files that nothing uses. Each table with files needs a
-# condition here, as `sqlite_format` says.
-_UNUSED_FILES = (
-    "SELECT sha256 FROM files WHERE NOT EXISTS"
-    " (SELECT 1 FROM templates WHERE templates.sha256 = files.sha256)"
+    "SELECT templates.id, templates.name, versions.uploaded_at,"
+    " versions.sha256, versions.fields, versions.notices FROM templates"
+    " JOIN versions ON versions.template_id = templates.id"
+    " AND versions.number = templates.current_version"
 )
 
 
@@ -59,23 +60,10 @@ def used_files(connection: sqlite3.Connection) -> list[StoredFile]:
     Returns:
         The files.
     """
-    unused = {sha256 for (sha256,) in connection.execute(_UNUSED_FILES)}
+    query = sqlite_format.of(connection).unused_files
+    unused = {sha256 for (sha256,) in connection.execute(query)}
     rows = connection.execute("SELECT sha256, size FROM files")
     return [StoredFile(*row) for row in rows if row[0] not in unused]
-
-
-def _template(row: tuple[str, str, str, str, str, str]) -> api_models.Template:
-    identifier, name, uploaded_at, sha256, fields, notices = row
-    return api_models.Template.model_validate(
-        {
-            "id": identifier,
-            "name": name,
-            "uploaded_at": uploaded_at,
-            "sha256": sha256,
-            "fields": json.loads(fields),
-            "notices": json.loads(notices),
-        }
-    )
 
 
 def count_templates(connection: sqlite3.Connection) -> int:
@@ -87,40 +75,6 @@ def count_templates(connection: sqlite3.Connection) -> int:
     query = "SELECT count(*) FROM templates"
     count: int = connection.execute(query).fetchone()[0]
     return count
-
-
-def unreadable_templates(connection: sqlite3.Connection) -> list[str]:
-    """Names each row that does not read back as a whole template.
-
-    Returns:
-        The number and ID of each such row. Nothing else that a row holds, as
-        it is private.
-    """
-    # Text arrives as bytes, so that one that is not UTF-8 fails its own row
-    # and not the whole query.
-    connection.text_factory = bytes
-    rows = connection.execute(
-        "SELECT rowid, id, name, uploaded_at, sha256, fields, notices"
-        " FROM templates"
-    )
-    unreadable = []
-    for number, identifier, name, uploaded_at, sha256, fields, notices in rows:
-        try:
-            _template(
-                (
-                    identifier.decode(),
-                    name.decode(),
-                    uploaded_at.decode(),
-                    sha256.decode(),
-                    fields.decode(),
-                    notices.decode(),
-                )
-            )
-        except RecursionError, TypeError, ValueError:
-            shown = identifier.decode(errors="replace")
-            unreadable.append(f"row {number} (id {shown!r:.38})")
-    connection.text_factory = str
-    return unreadable
 
 
 def _summary(
@@ -197,19 +151,47 @@ class Change:
             The template, or None if no template has the file.
         """
         row = self._connection.execute(
-            f"{_TEMPLATE} WHERE sha256 = ?", (self._sha256,)
+            f"{_TEMPLATE} JOIN versions AS holding"
+            " ON holding.template_id = templates.id WHERE holding.sha256 = ?",
+            (self._sha256,),
         ).fetchone()
-        return None if row is None else _template(row)
+        return None if row is None else sqlite_rows.template(row)
+
+    def has_name(self, name: str) -> bool:
+        """Looks for a template in the gallery with this name.
+
+        Returns:
+            True if one has it, compared as names are.
+        """
+        row = self._connection.execute(
+            "SELECT 1 FROM templates WHERE name_key = ? AND deleted_at IS NULL",
+            (template_names.name_key(name),),
+        ).fetchone()
+        return row is not None
 
     def add(self, template: api_models.Template) -> None:
-        """Adds a template that has this file, which must be announced."""
+        """Adds a template that has this file, which must be announced.
+
+        Its name must be one that no template in the gallery has.
+        """
         described = template.model_dump(mode="json")
+        uploaded_at = template.uploaded_at.isoformat(timespec="microseconds")
         self._connection.execute(
-            "INSERT INTO templates VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO templates (id, name, name_key, updated_at,"
+            " current_version) VALUES (?, ?, ?, ?, 1)",
             (
                 described["id"],
                 template.name,
-                template.uploaded_at.isoformat(timespec="microseconds"),
+                template_names.name_key(template.name),
+                uploaded_at,
+            ),
+        )
+        self._connection.execute(
+            "INSERT INTO versions (template_id, number, uploaded_at, fields,"
+            " notices, sha256) VALUES (?, 1, ?, ?, ?, ?)",
+            (
+                described["id"],
+                uploaded_at,
                 json.dumps(described["fields"]),
                 json.dumps(described["notices"]),
                 self._sha256,
@@ -217,13 +199,17 @@ class Change:
         )
 
     def remove(self, identifier: uuid.UUID) -> bool:
-        """Removes a template that has this file.
+        """Removes a template whose current version has this file.
+
+        All its versions go with it.
 
         Returns:
             True if there was one with this ID.
         """
         cursor = self._connection.execute(
-            "DELETE FROM templates WHERE id = ? AND sha256 = ?",
+            "DELETE FROM templates WHERE id = ? AND EXISTS"
+            " (SELECT 1 FROM versions WHERE template_id = templates.id"
+            " AND number = templates.current_version AND sha256 = ?)",
             (str(identifier), self._sha256),
         )
         return cursor.rowcount == 1
@@ -355,7 +341,7 @@ class Database:
         # could save.
         # pylint: disable-next=contextmanager-generator-missing-cleanup
         with self._starting(), self._transaction() as connection:
-            sqlite_format.require_current(connection, self._directory)
+            sqlite_format.require_openable(connection, self._directory)
             blank = sqlite_format.is_blank(connection)
             row = (
                 None
@@ -365,19 +351,20 @@ class Database:
             yield Contents(is_blank=blank, has_template=row is not None)
 
     def prepare(self) -> None:
-        """Creates the database if it is blank, private to this user.
+        """Creates a blank database, or upgrades it to the current format.
+
+        The database file is private to this user.
 
         Raises:
             OSError: The database file cannot be created or closed to others.
-            StartError: Another process holds the library, or it has another
-                format.
+            StartError: Another process holds the library, or it has a format
+                that cannot be opened or upgraded.
             StorageError: The database cannot be written.
         """
         os.close(os.open(self._path, os.O_RDWR | os.O_CREAT, 0o600))
         self._path.chmod(0o600)
-        with self._starting(), self._transaction("IMMEDIATE") as connection:
-            sqlite_format.require_current(connection, self._directory)
-            sqlite_format.create(connection)
+        with self._starting():
+            sqlite_upgrade.start(self._path, self._directory)
 
     def summaries(self) -> list[api_models.TemplateSummary]:
         """Lists the templates that can be read, and logs each other row.
@@ -389,9 +376,15 @@ class Database:
             # Text arrives as bytes, so that one that is not UTF-8 fails its
             # own row and not the whole query.
             connection.text_factory = bytes
+            # A template whose version is missing is logged, not left out.
             rows = connection.execute(
-                "SELECT rowid, id, name, uploaded_at, sha256, fields"
-                " FROM templates ORDER BY uploaded_at DESC, rowid DESC"
+                "SELECT templates.rowid, templates.id, templates.name,"
+                " versions.uploaded_at, versions.sha256, versions.fields"
+                " FROM templates LEFT JOIN versions"
+                " ON versions.template_id = templates.id"
+                " AND versions.number = templates.current_version"
+                " WHERE templates.deleted_at IS NULL"
+                " ORDER BY templates.updated_at DESC, templates.id DESC"
             ).fetchall()
         summaries = (_summary(row) for row in rows)
         return [summary for summary in summaries if summary is not None]
@@ -404,9 +397,9 @@ class Database:
         """
         with self._transaction() as connection:
             row = connection.execute(
-                f"{_TEMPLATE} WHERE id = ?", (str(identifier),)
+                f"{_TEMPLATE} WHERE templates.id = ?", (str(identifier),)
             ).fetchone()
-            return None if row is None else _template(row)
+            return None if row is None else sqlite_rows.template(row)
 
     def file_of(self, identifier: uuid.UUID) -> StoredFile | None:
         """Reads which file a template has.
@@ -417,6 +410,8 @@ class Database:
         with self._transaction() as connection:
             row = connection.execute(
                 "SELECT files.sha256, files.size FROM templates"
+                " JOIN versions ON versions.template_id = templates.id"
+                " AND versions.number = templates.current_version"
                 " JOIN files USING (sha256) WHERE templates.id = ?",
                 (str(identifier),),
             ).fetchone()
@@ -476,5 +471,6 @@ class Database:
             Their fingerprints.
         """
         with self._transaction() as connection:
-            rows = connection.execute(_UNUSED_FILES).fetchall()
+            query = sqlite_format.of(connection).unused_files
+            rows = connection.execute(query).fetchall()
             return [sha256 for (sha256,) in rows]

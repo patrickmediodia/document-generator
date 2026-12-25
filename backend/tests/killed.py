@@ -12,9 +12,11 @@ import typing
 import uuid
 
 import pytest
+import statements
 import stores
 
 from app import file_folder
+from app import template_names
 from app import template_store
 from app.backup import __main__ as command_line
 from app.backup import folder as backup_folder
@@ -143,6 +145,32 @@ def _arm(patch: pytest.MonkeyPatch, kill: Kill) -> None:
     patch.setattr(kill.owner, kill.name, killing)
 
 
+def _arm_upgrade(patch: pytest.MonkeyPatch, step: str) -> None:
+    """Is killed at a step of an upgrade.
+
+    Args:
+        patch: Arms the kill.
+        step: The number of the statement to be killed before, or "while
+            naming". A leading "spilled " lets SQLite write into the database
+            file before the change is saved, so that a journal is left.
+    """
+    spilled = step.startswith("spilled ")
+    step = step.removeprefix("spilled ")
+    count: list[None] = []
+
+    def before(connection: object, sql: str) -> None:
+        del sql
+        count.append(None)
+        if str(len(count)) == step:
+            os.kill(os.getpid(), signal.SIGKILL)
+        if spilled and len(count) == 1:
+            stores.use_a_small_cache(connection)
+
+    statements.before_each(patch, before)
+    if step == "while naming":
+        _arm(patch, Kill(template_names, "numbered"))
+
+
 def _first_copy() -> str:
     copies = pathlib.Path(os.environ["DOCGEN_BACKUP_DIR"], "copies")
     return min(path.stem for path in copies.glob("*.sqlite3"))
@@ -161,6 +189,10 @@ def main() -> None:
         return
     if action == "change":
         _tear(pathlib.Path(directory))
+    if action == "upgrade":
+        _arm_upgrade(patch, step)
+        store.prepare()
+        return
     if action == "start":
         _arm(patch, STARTING[step])
         store.prepare()
