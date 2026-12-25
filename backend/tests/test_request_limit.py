@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Iterator
 import contextlib
-import functools
 import http.client
 import json
 import os
@@ -145,12 +144,14 @@ def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
     run_sync = to_thread.run_sync
     hold = work_queue.WorkQueue.hold
 
-    async def recorded_thread(
-        function: Callable[..., object], *arguments: object, **options: object
+    async def recorded_thread[*Arguments](
+        function: Callable[[*Arguments], object],
+        *arguments: *Arguments,
+        **options: object,
     ) -> object:
         del options
         events.append("thread")
-        return await run_sync(functools.partial(function, *arguments))
+        return await run_sync(function, *arguments)
 
     def recorded_place(
         queue: work_queue.WorkQueue, request: fastapi.Request
