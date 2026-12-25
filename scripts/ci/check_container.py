@@ -14,6 +14,7 @@ from container_checks import filling
 from container_checks import isolation
 from container_checks import journey
 from container_checks import memory
+from container_checks import pdfs
 from container_checks import privacy
 from container_checks import stack
 from container_checks import updates
@@ -50,6 +51,7 @@ def _check(app: stack.Stack, base: str) -> None:
         privacy.image_names_no_sources(app)
     journey.run(app)
     filling.fills_a_template(app)
+    pdfs.makes_a_pdf(app)
     updates.stop_waits_for_an_upload(app)
     updates.refuses_newer_data(app)
     memory.checks_end_and_the_app_stays(app)

@@ -9,10 +9,11 @@ from container_checks import api
 from container_checks import failures
 from container_checks import stack
 
-# The data, and places that a runtime provides in memory. Podman adds /tmp,
-# /var/tmp and /run.
-_WRITABLE = (
-    pathlib.PurePosixPath("/data"),
+SOCKET_FOLDERS = tuple(f"/run/converter-{number}" for number in range(1, 5))
+# What the app keeps on disk, then places that a runtime provides in memory.
+# Podman adds /tmp, /var/tmp and /run.
+_ON_DISK = tuple(map(pathlib.PurePosixPath, ("/data", *SOCKET_FOLDERS)))
+_IN_MEMORY = (
     *(pathlib.PurePosixPath("/", name) for name in ("run", "tmp", "var/tmp")),
     *(pathlib.PurePosixPath("/dev", name) for name in ("mqueue", "shm")),
 )
@@ -85,8 +86,9 @@ def _set_up(app: stack.Stack) -> None:
     mounts = described.get("Mounts")
     failures.require(
         isinstance(mounts, list)
-        and [m.get("Destination") for m in mounts] == ["/data"],
-        f"other mounts than the data: {mounts}",
+        and sorted(m.get("Destination") for m in mounts)
+        == sorted(map(str, _ON_DISK)),
+        f"other mounts than the data and the sockets: {mounts}",
     )
     policy = host.get("RestartPolicy")
     failures.require(
@@ -96,7 +98,7 @@ def _set_up(app: stack.Stack) -> None:
     failures.report("AC-010", "restart policy is unless-stopped")
 
 
-def _findings(app: stack.Stack, program: str) -> list[str]:
+def _findings(app: stack.Stack, program: str, *arguments: str) -> list[str]:
     """Runs a program that lists what is wrong inside the container.
 
     Returns:
@@ -105,7 +107,7 @@ def _findings(app: stack.Stack, program: str) -> list[str]:
     Raises:
         failures.CheckError: It answered in another shape.
     """
-    answer: object = json.loads(app.python(program, *map(str, _WRITABLE)))
+    answer: object = json.loads(app.python(program, *arguments))
     if not isinstance(answer, list):
         raise failures.CheckError(f"{program} did not answer with a list")
     return [str(item) for item in answer]
@@ -117,12 +119,13 @@ def _inside(app: stack.Stack) -> None:
         (
             "AC-006",
             "writable.py",
-            "writes only to the data and to places in memory",
+            "writes only to the data, the socket folders and memory",
         ),
         ("AC-007", "check_limits.py", "the limits of a check hold"),
         ("AC-012", "tools.py", "no compiler, npm, uv or pip"),
     ):
-        found = _findings(app, program)
+        places = map(str, (*_ON_DISK, *_IN_MEMORY))
+        found = _findings(app, program, str(len(_ON_DISK)), *places)
         failures.require(not found, f"{program}: {found[:20]}")
         failures.report(criterion, what)
 

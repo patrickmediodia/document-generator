@@ -254,6 +254,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}/pdfs:
+    post:
+      summary: Create Pdf
+      description: Fills a template and returns it as a PDF. Stores nothing.
+      operationId: create_pdf_api_templates__template_id__pdfs_post
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentRequest'
+      responses:
+        '200':
+          description: The finished document as a PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The answers are too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request or an answer was rejected, or the document cannot
+            be made into a PDF.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The file of the template is missing or damaged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, too many documents are
+            being made, documents cannot be filled just now, or no converter is connected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     HealthResponse:
@@ -423,6 +488,8 @@ components:
       - server_busy
       - answers_too_large
       - invalid_answers
+      - conversion_failed
+      - converter_unavailable
     Notice:
       title: Notice
       type: object

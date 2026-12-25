@@ -1,7 +1,9 @@
 """Lists what this user can write outside the places given as arguments.
 
-It also lists a place other than the data that is not in memory, and any
-socket, as a container runtime's would be one.
+The first argument says how many of the places are kept on disk: the data,
+then the converters' socket folders. It also lists another place that is not in
+memory, and any socket but the app's own in those folders, as a container
+runtime's would be one.
 """
 
 import json
@@ -10,8 +12,9 @@ import pathlib
 import stat
 import sys
 
-# The data comes first. The others must be in memory.
-allowed = [pathlib.Path(argument) for argument in sys.argv[1:]]
+allowed = [pathlib.Path(argument) for argument in sys.argv[2:]]
+on_disk = allowed[: int(sys.argv[1])]
+own_sockets = [folder / "converter.sock" for folder in on_disk[1:]]
 found = []
 
 
@@ -43,7 +46,7 @@ for line in (
 ):
     _, place, kind = line.split()[:3]
     mounted = pathlib.Path(place)
-    if mounted in allowed[1:] and kind not in MEMORY_TYPES:
+    if mounted in allowed[len(on_disk) :] and kind not in MEMORY_TYPES:
         found.append(f"{place} is on {kind}, not in memory")
 
 SKIPPED = {pathlib.Path("/proc"), pathlib.Path("/sys")}
@@ -58,7 +61,7 @@ for folder, folders, files in pathlib.Path("/").walk():
         path = folder / name
         mode = path.lstat().st_mode
         regular = stat.S_ISREG(mode) and not is_allowed(path)
-        if stat.S_ISSOCK(mode):
+        if stat.S_ISSOCK(mode) and path not in own_sockets:
             found.append(f"socket {path}")
         elif regular and opens(path, os.O_WRONLY | os.O_APPEND):
             found.append(str(path))

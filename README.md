@@ -148,6 +148,8 @@ The app answers only on the computer it runs on. To use another port, set
 `DOCGEN_PORT`. It is tested with Docker on Linux and, by hand, with Podman on
 Linux, not yet on Windows or macOS.
 
+The same command starts the converters that make [PDFs](docs/pdf.md).
+
 ## For developers
 
 The app uses React with [Fluent UI](https://storybooks.fluentui.dev/react/) and a
