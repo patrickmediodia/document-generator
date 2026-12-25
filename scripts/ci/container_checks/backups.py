@@ -86,9 +86,10 @@ def saves_and_restores(app: stack.Stack) -> None:
     failures.require("converter-1" in running, "no converter is running")
     # The command that the guide gives for a library that `save` refuses.
     copy = ("run", "--rm", "-T", "--entrypoint", "cp", "backup", "-r", "/data")
-    app.compose(*copy, "/backup/library-before-restore")
+    folder = "/backup/library-before-restore"
+    app.compose(*copy, folder)
     listing = ("run", "--rm", "-T", "--entrypoint", "ls", "backup")
-    kept = app.compose(*listing, "/backup/library-before-restore").stdout.split()
+    kept = app.compose(*listing, folder).stdout.split()
     failures.require(
         sorted(kept) == ["files", "templates.sqlite3"],
         f"the stopped app's library was copied out as: {kept}",
