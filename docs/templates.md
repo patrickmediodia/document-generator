@@ -35,9 +35,9 @@ server's log names the file. Upload the same file again to repair it: the
 template keeps its name and date.
 
 If the database holds a template that cannot be read, the list leaves it out and
-shows the others. The server's log names its row. Restore a saved copy to get it
-back. Until it is deleted or restored,
-[`save` makes no copy](containers.md#when-save-makes-no-copy).
+shows the others. The server's log names its row. A newer version of the app may
+have made it, so delete nothing yet: see
+[when save makes no copy](containers.md#when-save-makes-no-copy).
 
 To save, check or restore the library, see
 [the container's commands](containers.md#save). Run from source, the same

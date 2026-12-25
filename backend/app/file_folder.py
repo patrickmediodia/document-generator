@@ -34,19 +34,26 @@ def _storage_errors() -> Iterator[None]:
         raise errors.StorageError(str(error)) from error
 
 
-def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:
-    """Puts a private copy of a file in place, whole or not at all.
+@contextlib.contextmanager
+def staged_copy(
+    source: pathlib.Path, target: pathlib.Path
+) -> Iterator[pathlib.Path]:
+    """Writes and flushes a private copy of a file beside its target.
 
-    Also flushes it, and the folder, so that it stays through a power cut.
-    What is left of an interrupted attempt has the target's name and `.part`.
+    The block may look at the copy, then put it in place with `put_in_place`.
+    Otherwise it is removed when the block ends. What is left of an interrupted
+    attempt has the target's name and `.part`.
+
+    Yields:
+        The copy.
 
     Raises:
         StorageError: The copy cannot be written.
     """
     part = target.with_name(f"{target.name}.part")
-    with _storage_errors():
-        part.unlink(missing_ok=True)
-        try:
+    try:
+        with _storage_errors():
+            part.unlink(missing_ok=True)
             with (
                 source.open("rb") as original,
                 os.fdopen(os.open(part, _CREATE, 0o600), "wb") as copy,
@@ -54,11 +61,33 @@ def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:
                 shutil.copyfileobj(original, copy)
                 copy.flush()
                 os.fsync(copy.fileno())
-            part.replace(target)
-        finally:
-            with contextlib.suppress(OSError):
-                part.unlink(missing_ok=True)
+        yield part
+    finally:
+        with contextlib.suppress(OSError):
+            part.unlink(missing_ok=True)
+
+
+def put_in_place(copy: pathlib.Path, target: pathlib.Path) -> None:
+    """Renames a staged copy to its target, and flushes the folder.
+
+    The target is the old file or the whole new one, also through a power cut.
+
+    Raises:
+        StorageError: The copy cannot be renamed, or the folder flushed.
+    """
+    with _storage_errors():
+        copy.replace(target)
         _flush(target.parent)
+
+
+def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:
+    """Puts a private copy of a file in place, whole or not at all.
+
+    Raises:
+        StorageError: The copy cannot be written.
+    """
+    with staged_copy(source, target) as part:
+        put_in_place(part, target)
 
 
 class FileFolder:

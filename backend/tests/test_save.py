@@ -1,5 +1,6 @@
 """Tests saving a copy of the library."""
 
+import hashlib
 import pathlib
 import subprocess
 import sys
@@ -196,3 +197,57 @@ def test_each_copy_has_a_name_of_its_own(
     folders.save()
 
     assert len(folders.copies()) == 2
+
+
+def test_flushes_the_folders_of_files_that_were_already_there(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saves after a save that may have stopped before it flushed."""
+    backups.add(folders.data, b"first", b"second")
+    folders.save()
+    flushed: set[str] = set()
+    real = file_folder.FileFolder.flush_folder
+
+    def recording(stored: file_folder.FileFolder, sha256: str) -> None:
+        if stored.directory == folders.backup:
+            flushed.add(sha256[:2])
+        real(stored, sha256)
+
+    monkeypatch.setattr(file_folder.FileFolder, "flush_folder", recording)
+    folders.save()
+
+    assert flushed == {
+        hashlib.sha256(content).hexdigest()[:2]
+        for content in (b"first", b"second")
+    }
+
+
+def test_counts_deeply_nested_details_as_unreadable(
+    folders: backups.Folders,
+) -> None:
+    """Saves a library with a row that cannot even be taken apart."""
+    backups.add(folders.data, b"first")
+    stores.query(folders.data, "UPDATE templates SET fields = ?", "[" * 100_000)
+
+    ran = folders.run("save")
+
+    assert ran.code == 1
+    assert "these templates cannot be read" in ran.output
+    assert "a newer version of the app" in ran.output
+
+
+@pytest.mark.parametrize("start", [0, 4096], ids=["header", "page"])
+def test_makes_no_copy_of_a_damaged_database(
+    folders: backups.Folders, start: int
+) -> None:
+    """Spoils the database itself."""
+    backups.add(folders.data, b"first")
+    with (folders.data / "templates.sqlite3").open("r+b") as database:
+        database.seek(start)
+        database.write(b"\xff" * 4096)
+
+    ran = folders.run("save")
+
+    assert ran.code == 1
+    assert "No copy was made" in ran.output
+    assert "When save makes no copy" in ran.output

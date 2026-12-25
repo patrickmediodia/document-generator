@@ -116,7 +116,7 @@ def unreadable_templates(connection: sqlite3.Connection) -> list[str]:
                     notices.decode(),
                 )
             )
-        except TypeError, ValueError:
+        except RecursionError, TypeError, ValueError:
             shown = identifier.decode(errors="replace")
             unreadable.append(f"row {number} (id {shown!r:.38})")
     connection.text_factory = str

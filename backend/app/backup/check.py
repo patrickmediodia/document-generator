@@ -47,13 +47,30 @@ def copy(backup: folder.BackupFolder, name: str | None) -> Checked:
         BackupError: There is no such copy, or its database cannot be used.
     """
     name = name or next(reversed(backup.names()), "")
+    return database(backup.database(name), backup.files, name)
+
+
+def database(
+    path: pathlib.Path, files: file_folder.FileFolder, name: str
+) -> Checked:
+    """Says whether one database of a copy, and its files, can be restored.
+
+    Args:
+        path: The database.
+        files: The files of the backup folder.
+        name: The copy.
+
+    Returns:
+        What was found.
+
+    Raises:
+        BackupError: The database cannot be used.
+    """
     try:
-        listing = sqlite_copy.read(backup.database(name))
+        listing = sqlite_copy.read(path)
     except errors.BackupError as error:
-        if not name:
-            raise
         raise errors.BackupError(f"{name}: {error}") from error
-    damaged = [file.sha256 for file in _damaged(listing.files, backup.files)]
+    damaged = [file.sha256 for file in _damaged(listing.files, files)]
     return Checked(name, listing.templates, listing.files, damaged)
 
 

@@ -54,6 +54,17 @@ def upload(
     )
 
 
+def connect(
+    directory: pathlib.Path, name: str = "templates.sqlite3"
+) -> sqlite3.Connection:
+    """Opens a database beside the application, saving each statement at once.
+
+    Returns:
+        The connection, which the caller closes.
+    """
+    return sqlite3.connect(directory / name, autocommit=True)
+
+
 def query(
     directory: pathlib.Path,
     sql: str,
@@ -65,8 +76,7 @@ def query(
     Returns:
         The rows.
     """
-    path = directory / name
-    with contextlib.closing(sqlite3.connect(path, autocommit=True)) as database:
+    with contextlib.closing(connect(directory, name)) as database:
         return database.execute(sql, values).fetchall()
 
 

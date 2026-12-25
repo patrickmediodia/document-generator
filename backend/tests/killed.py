@@ -7,6 +7,7 @@ import os
 import pathlib
 import shutil
 import signal
+import sqlite3
 import sys
 import typing
 import uuid
@@ -99,13 +100,25 @@ SAVING = {
     "saved": Kill(backup_folder.BackupFolder, "add", after=True),
 }
 RESTORING = {
+    "new database written": Kill(shutil, "copyfileobj", after=True),
     "a file put back": Kill(_Files, "write", after=True),
     "files put back": Kill(sqlite_copy, "settle"),
     "old database settled": Kill(sqlite_copy, "settle", after=True),
-    "database not yet swapped": Kill(shutil, "copyfileobj", after=True),
+    "database not yet swapped": Kill(file_folder, "put_in_place"),
     "database swapped": Kill(_Files, "remove_others"),
     "restored": Kill(_Files, "remove_others", after=True),
 }
+
+
+def _tear(directory: pathlib.Path) -> None:
+    """Is killed while SQLite saves a change to the templates themselves."""
+    connection = sqlite3.connect(directory / sqlite.FILE_NAME, autocommit=True)
+    connection.execute("PRAGMA cache_size = 1")
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute("DELETE FROM templates WHERE rowid % 2 = 0")
+    connection.execute("CREATE TABLE spilled (bytes BLOB)")
+    connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
+    os.kill(os.getpid(), signal.SIGKILL)
 
 
 def _die(kill: Kill, args: tuple[object, ...]) -> None:
@@ -151,6 +164,8 @@ def main() -> None:
         names = ["restore", _first_copy()] if action == "restore" else ["save"]
         command_line.main(names)
         return
+    if action == "change":
+        _tear(pathlib.Path(directory))
     if action == "start":
         _arm(patch, STARTING[step])
         store.prepare()

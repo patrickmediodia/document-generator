@@ -1,6 +1,7 @@
 """Tests checking a copy and putting it in the place of the library."""
 
 from collections.abc import Callable
+import contextlib
 import pathlib
 import shutil
 
@@ -274,3 +275,47 @@ def test_says_how_many_templates_were_replaced(
     assert "It replaced 0 templates." in folders.run("restore", name).output
     (folders.data / "templates.sqlite3").write_bytes(b"garbage" * 1000)
     assert "could not be read" in folders.run("restore", name).output
+
+
+def test_checks_the_very_database_that_it_puts_in_place(
+    folders: backups.Folders,
+) -> None:
+    """Restores a copy whose log, which is not restored, hides a trigger."""
+    name = _saved(folders)
+    copy = _copy_path(folders, name)
+    prepared = folders.data.parent / "prepared.sqlite3"
+    shutil.copy(copy, prepared)
+    with contextlib.closing(
+        stores.connect(prepared.parent, prepared.name)
+    ) as database:
+        database.execute("PRAGMA journal_mode = WAL")
+        database.execute(
+            "CREATE TRIGGER planted AFTER INSERT ON templates BEGIN"
+            " DELETE FROM templates; END"
+        )
+        database.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        database.execute("DROP TRIGGER planted")
+        shutil.copy(prepared, copy)
+        shutil.copy(f"{prepared}-wal", f"{copy}-wal")
+
+    ran = folders.run("restore", name)
+
+    assert ran.code == 1, ran.output
+    found = stores.query(
+        folders.data, "SELECT name FROM sqlite_master WHERE type = 'trigger'"
+    )
+    assert not found
+
+
+def test_says_that_the_copy_is_in_place_when_clearing_up_fails(
+    folders: backups.Folders,
+) -> None:
+    """Puts a folder where only old files are expected."""
+    name = _saved(folders)
+    (folders.data / "files" / "00" / "stray").mkdir()
+
+    ran = folders.run("restore", name)
+
+    assert ran.code == 0, ran.output
+    assert f"Restored copy {name}" in ran.output
+    assert "could not be removed" in ran.output

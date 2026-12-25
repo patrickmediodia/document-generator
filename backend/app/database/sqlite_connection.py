@@ -42,6 +42,14 @@ def require_folder_flushing() -> None:
         )
 
 
+# The errors of SQLite that callers treat apart.
+_KINDS: dict[int, type[errors.StorageError]] = {
+    sqlite3.SQLITE_FULL: errors.DiskFullError,
+    sqlite3.SQLITE_CORRUPT: errors.UnreadableDatabaseError,
+    sqlite3.SQLITE_NOTADB: errors.UnreadableDatabaseError,
+}
+
+
 def _describe(error: Exception) -> str:
     """Says what went wrong, without anything that a row holds.
 
@@ -70,6 +78,7 @@ def transaction(
 
     Raises:
         DiskFullError: There is no room to write.
+        UnreadableDatabaseError: The file is damaged, or not a database.
         StorageError: The database cannot be read or written, or holds values
             that cannot be read back.
     """
@@ -91,11 +100,7 @@ def transaction(
     except (sqlite3.Error, ValueError) as error:
         # The low byte is the kind of an extended result code.
         code = getattr(error, "sqlite_errorcode", 0) & 0xFF
-        kind = (
-            errors.DiskFullError
-            if code == sqlite3.SQLITE_FULL
-            else errors.StorageError
-        )
+        kind = _KINDS.get(code, errors.StorageError)
         raise kind(_describe(error)) from error
 
 

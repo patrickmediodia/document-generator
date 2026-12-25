@@ -48,8 +48,8 @@ class _Copier:
         self._backup = backup
         self._present: set[str] = set()
         self._unreadable: set[str] = set()
-        # One fingerprint for each folder that was written to.
-        self._written: dict[str, str] = {}
+        # One fingerprint for each folder that holds a file of the copy.
+        self._folders: dict[str, str] = {}
         self.new_files = 0
 
     def waiting(self, files: list[sqlite.StoredFile]) -> int:
@@ -79,14 +79,16 @@ class _Copier:
                     missing.append(sha256)
                     continue
                 self._backup.write(sha256, content)
-                self._written[sha256[:2]] = sha256
                 self.new_files += 1
+            # Also for a file that was there: an interrupted save may not have
+            # flushed its folder.
+            self._folders[sha256[:2]] = sha256
             self._present.add(sha256)
         return missing
 
     def flush(self) -> None:
-        """Puts on the disk that the written files are there."""
-        for sha256 in self._written.values():
+        """Puts on the disk that the files are there."""
+        for sha256 in self._folders.values():
             self._backup.flush_folder(sha256)
 
 
@@ -144,28 +146,12 @@ def _copy_database(
             return
 
 
-def save(
+def _save(
     data_directory: pathlib.Path,
     backup_directory: pathlib.Path | None,
     time: datetime.datetime,
 ) -> Saved:
-    """Adds a copy of the library to the backup folder.
-
-    Args:
-        data_directory: The library.
-        backup_directory: Where the copies are.
-        time: Names the copy.
-
-    Returns:
-        What was done.
-
-    Raises:
-        BackupError: There is nothing or nowhere to save, or a file is damaged.
-        LockedError: A restore, or another save, is running.
-        StartError: The library cannot be used.
-        StorageError: Something cannot be read or written.
-        OSError: A folder cannot be used.
-    """
+    """Does what `save` says."""
     backup = folder.open_apart(backup_directory, data_directory)
     library = file_folder.FileFolder(data_directory)
     database = sqlite.Database(data_directory)
@@ -192,3 +178,34 @@ def save(
             finally:
                 local.unlink(missing_ok=True)
     return Saved(name, templates, copier.new_files)
+
+
+def save(
+    data_directory: pathlib.Path,
+    backup_directory: pathlib.Path | None,
+    time: datetime.datetime,
+) -> Saved:
+    """Adds a copy of the library to the backup folder.
+
+    Args:
+        data_directory: The library.
+        backup_directory: Where the copies are.
+        time: Names the copy.
+
+    Returns:
+        What was done.
+
+    Raises:
+        BackupError: There is nothing or nowhere to save, or a file is damaged.
+        LockedError: A restore, or another save, is running.
+        StartError: The library cannot be used.
+        StorageError: Something cannot be read or written.
+        OSError: A folder cannot be used.
+    """
+    try:
+        return _save(data_directory, backup_directory, time)
+    except errors.UnreadableDatabaseError as error:
+        raise errors.BackupError(
+            "No copy was made, because the library's database is damaged:"
+            f' {error}. See "When save makes no copy" in docs/containers.md.'
+        ) from error

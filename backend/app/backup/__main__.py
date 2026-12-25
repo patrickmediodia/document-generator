@@ -72,6 +72,11 @@ def _restore(
         f"Restored copy {restored.name}: {templates}. {replaced} Start the app"
         " again."
     )
+    if restored.uncleared:
+        write(
+            "Some files of the old library could not be removed. They only"
+            f" take room: {restored.uncleared}"
+        )
     return 0
 
 

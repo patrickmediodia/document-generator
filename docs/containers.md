@@ -34,16 +34,45 @@ with `podman compose start`.
 ## Stop, update and go back
 
 - **Stop** with `docker compose stop`. An upload in progress can finish.
-- **Update** by downloading the new version and running the install command, from
-  any folder. Templates stay in a volume named `documents-generator_templates`.
-  [Save a copy](#save) first.
-- **Go back** by running the same command in the older version's folder. If the
-  newer version changed the format of the library, the older app does not start
-  and changes nothing. Then [restore](#restore) the copy that you saved before
-  the update.
-  To go back to a version without converters, add `--remove-orphans`.
+- **Update** by [saving a copy](#save), downloading the new version and running
+  the install command, from any folder. Templates stay in a volume named
+  `documents-generator_templates`. A version from before `save` cannot save: the
+  first time, run `docker compose build app` in the new version's folder and
+  [save](#save) from there, before the install command.
+- **Go back** as [described below](#go-back).
 - **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
   every template.
+
+## Go back
+
+To go back means to put back the copy that you saved before the update, **and
+only then start the older version**. The restore deletes templates that were
+added since that copy; step 1 saves them in a copy of their own.
+
+1. In the **newer** version's folder, which has these commands:
+
+   ```sh
+   docker compose build app
+   docker compose stop app
+   docker compose run --rm backup save
+   docker compose run --rm backup restore 20261225-090000
+   ```
+
+   Both versions give their image the same name, so `build` first makes sure
+   that `backup` is the newer one, also if you already started the older one.
+
+2. In the **older** version's folder, run the install command. For a version
+   without converters, add `--remove-orphans`.
+
+To keep every template instead, run only step 2. The older version opens the
+library as it is, unless the newer one changed what it stores. Then it does not
+start, or cannot open a template, and changes nothing: do both steps.
+
+If `restore` in step 1 refuses the older copy, because the format changed, and
+the older folder's guide has these commands too, run `docker compose build app`
+and the `restore` command in the older folder, before its install command.
+
+To return to the newer version, run the install command in its folder.
 
 ## Save
 
@@ -121,36 +150,45 @@ Restored copy 20261225-090000: 12 templates. It replaced 14 templates. Start the
 
 **If `save` makes no copy,** because the present library is damaged, keep the
 library as it is before you restore. With the app stopped, this copies the
-database and every file into a new folder inside your backup folder:
+database and every file into a new folder inside your backup folder, named by
+the time:
 
 ```sh
 docker compose stop app
-docker compose run --rm --entrypoint cp backup -r /data /backup/library-before-restore
+docker compose run --rm --entrypoint cp backup -r /data "/backup/library-$(date +%Y%m%d-%H%M%S)"
 ```
 
 `restore` cannot use that folder, but each uploaded file is in it, under
-`files/`, to upload again. It holds private documents and, like the rest of the
+`files/`, named by its fingerprint and without an ending. To upload one again,
+copy it to a name that ends in `.docx`. The folder holds private documents and, like the rest of the
 backup folder, belongs to the app's user: open or delete it with `sudo`, or with
 `podman unshare` on Podman without root. Delete it when you no longer need it.
 
 A damaged copy, or one of a newer version, is refused and the library stays as it
 was. A restore works also over a damaged library or one of a newer version, and
-on a new computer. If it is interrupted, run it again. Restoring a different
-library needs room for both until it ends.
+on a new computer. If it fails or is interrupted, the library is the old one or
+the restored one, never a mix: run it again. It needs room for both databases,
+and for the files that the library lacks, until it ends.
 
 ## When save makes no copy
 
 `save` makes only copies that can be restored. It says what stands in the way.
 
-- **A damaged file:** upload the same file again, or delete its template.
-- **A template that cannot be read:** the list leaves it out. `save` and
-  `check library` name its row and ID. Delete it with its ID, then save again,
-  or [restore](#restore) an earlier copy, which may still have it.
+- **A template that cannot be read:** `save` and `check library` name its row and
+  ID. **Delete nothing yet.** A newer version of the app may have made it, and
+  can still read it: if you went back from one, run the install command in its
+  folder again. If no newer version made it, keep the library as it is, with the
+  [copy command above](#restore), then [restore](#restore) an earlier copy that
+  has the template. Without such a copy, delete it by its ID and upload its file
+  again:
 
   ```sh
   curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
   ```
 
+- **A damaged file:** upload the same file again, or delete its template.
+- **A damaged database:** keep the library as it is, with the
+  [copy command above](#restore), then [restore](#restore) an earlier copy.
 - **A full disk:** make room on the disk that it names.
 
 ## A full disk

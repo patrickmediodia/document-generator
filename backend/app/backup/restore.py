@@ -1,7 +1,16 @@
 """Puts a copy in the place of the library, while the app is stopped.
 
-Until the database is swapped, the old library stays whole: files are only
-added to it. So an interrupted restore is finished by running it again.
+The order of the steps keeps the old library or the restored one whole,
+whichever step fails, so that running it again finishes it:
+
+1. Write the new database beside the old one and flush it. A full disk most
+   likely shows here, with nothing changed.
+2. Check that private copy, which is the very file that is renamed later.
+3. Add the files that the library lacks. None is changed or removed.
+4. Settle the old database. Its crash journal stays until SQLite has applied
+   it, as it may be the only way back to a whole library.
+5. Rename the new database into place.
+6. Only then remove the files that it does not list.
 """
 
 import pathlib
@@ -24,11 +33,13 @@ class Restored(typing.NamedTuple):
         templates: How many templates it has.
         replaced: How many the library had before, or None if it could not be
             read.
+        uncleared: Why some files of the old library are still there, or "".
     """
 
     name: str
     templates: int
     replaced: int | None
+    uncleared: str
 
 
 def _put_files(
@@ -81,18 +92,24 @@ def restore(
     library = file_folder.FileFolder(data_directory)
     database = library.directory / sqlite.FILE_NAME
     with library_use.alone(data_directory):
-        checked = check.copy(backup, name)
-        if checked.damaged:
-            names = ", ".join(checked.damaged)
-            raise errors.BackupError(
-                f"{name} cannot be restored, because these files are missing or"
-                f" damaged: {names}. The library was not"
-                " changed."
-            )
+        source = backup.database(name)
         library.create()
-        _put_files(checked.files, backup.files, library)
-        replaced = sqlite_copy.settle(database)
-        file_folder.put_copy(backup.database(name), database)
-        # Only now, and only here, is the folder searched.
-        library.remove_others({file.sha256 for file in checked.files})
-    return Restored(name, checked.templates, replaced)
+        with file_folder.staged_copy(source, database) as new:
+            checked = check.database(new, backup.files, name)
+            if checked.damaged:
+                names = ", ".join(checked.damaged)
+                raise errors.BackupError(
+                    f"{name} cannot be restored, because these files are"
+                    f" missing or damaged: {names}. The library was not"
+                    " changed."
+                )
+            _put_files(checked.files, backup.files, library)
+            replaced = sqlite_copy.settle(database)
+            file_folder.put_in_place(new, database)
+        uncleared = ""
+        try:
+            # Only now, and only here, is the folder searched.
+            library.remove_others({file.sha256 for file in checked.files})
+        except errors.StorageError as error:
+            uncleared = str(error)
+    return Restored(name, checked.templates, replaced, uncleared)

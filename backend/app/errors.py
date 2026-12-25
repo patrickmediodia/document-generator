@@ -13,6 +13,10 @@ class DiskFullError(StorageError):
     """Nothing can be saved, because there is no room left."""
 
 
+class UnreadableDatabaseError(StorageError):
+    """The file of the library is not a database that SQLite can read."""
+
+
 class DamagedFileError(StorageError):
     """The file of a template is missing or damaged."""
 
