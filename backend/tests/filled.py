@@ -7,7 +7,7 @@ from lxml import etree
 
 from app.word import check
 from app.word import results
-from app.word.filling import order
+from app.word.filling import prepare
 from app.word.filling import package
 
 NAMESPACES = {
@@ -35,7 +35,7 @@ def fill(content: bytes, answers: dict[str, str | bool]) -> bytes:
     """
     scan = check.examine(content)
     assert isinstance(scan, results.Accepted), scan
-    return package.fill(content, order.make(scan, answers))
+    return package.fill(content, prepare.make(scan, answers))
 
 
 def entries(data: bytes) -> dict[str, bytes]:
