@@ -6,10 +6,11 @@ import {everyKind, expectForm, openForm} from './form-template';
 import {addTemplates, test} from './library';
 import {causesErrors, errorStatus} from './page-errors';
 
+// The longest labels that a template can give are near 100 characters.
 const long =
-  'The full legal name of the other party, as written on the '.concat(
-    'registration papers that they sent to us in the spring',
-  );
+  'The full legal name of the other party as written on the registration papers they sent in May';
+const longChoice =
+  'The city of the registered office of the other party as written on the papers sent to us in May';
 
 async function box(locator: Locator) {
   const found = await locator.boundingBox();
@@ -37,9 +38,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await openForm(page, request, {
         ...everyKind,
         text: [long, 'Averyveryveryveryveryverylongwordwithoutanyspaceatall'],
-        combobox: {[`${long} city`]: [long]},
+        combobox: {[longChoice]: [long]},
       });
-      await page.getByRole('combobox', {name: `${long} city`}).fill(long);
+      await page.getByRole('combobox', {name: longChoice}).fill(long);
       await page.keyboard.press('Tab');
 
       await expectNoSidewaysScroll(page);
