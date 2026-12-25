@@ -1,0 +1,162 @@
+/* Follows a file's hash, from a card to the message about a stored file. */
+import {createHash} from 'node:crypto';
+
+import {expect} from '@playwright/test';
+import type {Page} from '@playwright/test';
+
+import {chooseFile} from './files';
+import {addTemplates, storedUpload, test} from './library';
+import {causesErrors, errorStatus, noAnswer} from './page-errors';
+
+function hashOf(content: Uint8Array) {
+  return createHash('sha256').update(content).digest('hex');
+}
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', {name, exact: true});
+}
+
+const invoice = storedUpload('Invoice', 'Invoice copy.docx');
+const hash = hashOf(invoice.buffer);
+const fingerprint = `Fingerprint ${hash.slice(0, 8)} of Invoice`;
+
+test.describe(() => {
+  test.use({permissions: ['clipboard-read', 'clipboard-write']});
+
+  test('shows and copies the whole hash with the keyboard', async ({
+    page,
+    request,
+  }) => {
+    await addTemplates(request, 'Invoice');
+    await page.goto('/');
+
+    await button(page, fingerprint).press('Enter');
+    const dialog = page.getByRole('dialog', {
+      name: 'Fingerprint of "Invoice"',
+    });
+    await expect(button(page, 'Close')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+
+    await expect(dialog.getByRole('status')).toHaveText('Fingerprint copied.');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(hash);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(button(page, fingerprint)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await button(page, 'Close').press('Enter');
+    await expect(button(page, fingerprint)).toBeFocused();
+  });
+});
+
+test('says that copying was refused, and leaves the hash to select', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Invoice');
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async () =>
+      Promise.reject(new DOMException('No.', 'NotAllowedError'));
+  });
+  await page.goto('/');
+  await button(page, fingerprint).click();
+
+  await button(page, 'Copy fingerprint').click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('status')).toHaveText(
+    "The browser didn't copy it. Select the characters and copy them yourself.",
+  );
+  const selected = await dialog.getByRole('code').evaluate((code) => {
+    window.getSelection()?.selectAllChildren(code);
+    return window.getSelection()?.toString();
+  });
+  expect(selected).toBe(hash);
+});
+
+test('shows the stored template to someone who uploads it again', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Invoice');
+  await page.goto('/');
+  await expect(page.getByRole('heading', {name: 'Invoice'})).toBeVisible();
+  // A colleague adds one after the page was loaded.
+  await addTemplates(request, 'Offer');
+  await page.getByRole('searchbox').fill('zz');
+
+  await chooseFile(page, storedUpload('Offer', 'Copy of offer.docx'));
+
+  await expect(page.getByRole('group')).toContainText(
+    'This template is already here. It is called "Offer"',
+  );
+  await expect(page.getByRole('group')).toContainText(
+    'Your file "Copy of offer.docx" has the same fingerprint',
+  );
+  await expect(page.getByRole('heading', {level: 2})).toHaveText([
+    'Offer',
+    'Invoice',
+  ]);
+  await expect(page.getByRole('searchbox')).toHaveValue('');
+  await button(page, 'Show template').press('Enter');
+  await expect(page.getByRole('heading', {name: 'Offer'})).toBeFocused();
+});
+
+test.describe(() => {
+  test.use(causesErrors(errorStatus(404)));
+
+  test('offers to upload again when the template was just deleted', async ({
+    page,
+    request,
+  }) => {
+    await addTemplates(request, 'Invoice');
+    await page.goto('/');
+    await chooseFile(page, invoice);
+    await expect(button(page, 'Show template')).toBeVisible();
+    const listed: unknown = await (await request.get('/api/templates')).json();
+    const id = /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(listed))?.groups?.id;
+    await request.delete(`/api/templates/${id ?? ''}`);
+
+    await button(page, 'Show template').press('Enter');
+
+    await expect(page.getByRole('group')).toContainText(
+      '"Invoice" has just been deleted. You can upload your file again.',
+    );
+    await expect(page.getByRole('group')).toBeFocused();
+    await button(page, 'Upload again').press('Enter');
+    await expect(page.getByText('Invoice copy uploaded.')).toBeVisible();
+  });
+});
+
+test.describe(() => {
+  test.use(causesErrors(noAnswer));
+
+  test('says after trying again that the file is in the library', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    // The API stores the file, and the answer is lost.
+    await page.route(
+      '/api/templates?*',
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      {times: 1},
+    );
+    await chooseFile(page, invoice);
+    await expect(
+      page.getByText('You can try again: the same file is never stored twice.'),
+    ).toBeVisible();
+
+    await button(page, 'Try again').press('Enter');
+
+    await expect(page.getByRole('group')).toContainText(
+      'Your file is in the library. It is called "Invoice copy". 2 fields found.',
+    );
+    await expect(page.getByRole('heading', {level: 2})).toHaveText([
+      'Invoice copy',
+    ]);
+  });
+});

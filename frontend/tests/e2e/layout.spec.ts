@@ -104,6 +104,7 @@ async function expectUploadStatesToFit(page: Page, name: string) {
       id: 'uploaded',
       name,
       uploaded_at: '2026-12-20T12:00:00Z',
+      sha256: 'b832002d'.repeat(8),
       fields: [],
       notices: [{code: 'malformed_marker', message: `Left as it is: ${name}`}],
     },
@@ -121,8 +122,35 @@ async function expectUploadStatesToFit(page: Page, name: string) {
 
   const third = await startUpload(page, name);
   await third.abort();
-  await expect(page.getByRole('button', {name: 'Refresh list'})).toBeVisible();
+  await expect(
+    page.getByText('The template may have been saved.'),
+  ).toBeVisible();
   await expectNothingClipped(page);
+}
+
+/** The message about a stored file, and the dialog with the whole hash. */
+async function expectStoredStatesToFit(page: Page, name: string) {
+  const stored = {
+    id: 'stored',
+    name,
+    uploaded_at: '2026-12-20T12:00:00Z',
+    sha256: 'feedc0de'.repeat(8),
+    fields: [],
+    notices: [],
+  };
+  const upload = await startUpload(page, name);
+  await upload.fulfill({status: 200, json: stored});
+  await expect(page.getByText('This template is already here.')).toBeVisible();
+  await expectNothingClipped(page);
+
+  await page
+    .getByRole('button', {name: `Fingerprint feedc0de of ${name}`})
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expectNothingClipped(page);
+  await dialog.getByRole('button', {name: 'Close'}).click();
+  await expect(dialog).toBeHidden();
 }
 
 async function expectDeleteStatesToFit(
@@ -165,6 +193,7 @@ test.describe(() => {
           ).toBeVisible();
 
           await expectUploadStatesToFit(page, name);
+          await expectStoredStatesToFit(page, name);
           await expectDeleteStatesToFit(page, request, name);
         });
       }

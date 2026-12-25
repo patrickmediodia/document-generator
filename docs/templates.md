@@ -12,12 +12,63 @@ pages from other origins read its responses. Keep the server bound to
 Templates, including the uploaded files, are stored in `templates.sqlite3` in
 `backend/data`, which Git ignores. Set `DOCGEN_DATA_DIR` to use another
 directory. A relative path starts from the directory the server is started in.
-The server creates the directory, and does not start if it cannot write to it or
-if a newer version of the app wrote the data.
+The server creates the directory. It does not start if it cannot write to it, if
+a newer version of the app wrote the data, or if another copy of the app is using
+the library for more than a few seconds.
 
 To remove every template, stop the server and delete the data directory. A
 single template can be deleted through the API, which also overwrites it in the
 database file. The uploaded file name appears in the server's local access log.
+
+## Updating and going back
+
+The library has a format number. An update that changes the format upgrades the
+library at its first start, in one step that either finishes or changes nothing.
+Format 2 adds the hash of every stored file. It reads each file once, changes
+none, and needs a few KB of free space. On a full disk an older library does not
+start, stays as it was, and the message asks for room.
+
+Before updating, stop every copy of the app, then copy all files in the data
+directory. Run only one copy while the library is upgraded.
+
+An older version of the app does not start with a newer library. To go back from
+format 2, either restore your copy, which loses the templates added since, or
+remove the hashes. For that, stop the app and run this in `backend/`:
+
+```sh
+uv run --locked python -c "import sqlite3; db = sqlite3.connect('file:data/templates.sqlite3?mode=rw', uri=True, autocommit=True); db.executescript('BEGIN; DROP TABLE template_hashes; PRAGMA user_version = 1; COMMIT;')"
+```
+
+With `DOCGEN_DATA_DIR` set, put that directory in place of `data`. The command
+removes the hashes and nothing else, and does not touch the stored files. A later
+update adds the hashes again. A restored copy from before an update is upgraded
+at the next start.
+
+## Fingerprints
+
+The same file is stored once, under any name. Uploading a file that is already
+in the library answers 200 with the stored template, where a new file answers
+201. The stored template keeps its name and date.
+
+Each template has a `sha256`: the SHA-256 hash of the uploaded file, which the
+app calls its fingerprint. To calculate it for a file on your computer, run one
+of these, with the file's name in place of `letter.docx`:
+
+| System | Command |
+| --- | --- |
+| Windows, in PowerShell | `(Get-FileHash letter.docx).Hash` |
+| macOS | `shasum -a 256 letter.docx` |
+| Linux | `sha256sum letter.docx` |
+
+Capital and small letters mean the same: `Get-FileHash` prints capitals, and the
+app shows small letters.
+
+Saving a file again in Word can change its hash, even if the text is the same.
+The app then stores it as another template.
+
+Fields are read when a file is stored, and not again when the same file is
+uploaded. To have them read anew, for example after an update that finds more
+fields, delete the template and upload the file again.
 
 ## Accepted files and limits
 
