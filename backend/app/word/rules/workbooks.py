@@ -24,8 +24,8 @@ _CHART_TYPES = (
 )
 
 
-def is_embedded_by(node: etree._Element, source_type: str | None) -> bool:
-    """Tells whether a relationship embeds a workbook, which only charts can.
+def checked_embedding(node: etree._Element, source_type: str | None) -> bool:
+    """Checks that only a chart embeds a package, and tells whether this does.
 
     Args:
         node: One Relationship element of the document.
