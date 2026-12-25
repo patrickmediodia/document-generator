@@ -81,6 +81,8 @@ class NoticeCode(StrEnum):
     DIFFERING_CHECKBOXES = "differing_checkboxes"
     MARKER_IN_EQUATION = "marker_in_equation"
     STARTS_EMPTY = "starts_empty"
+    DIFFERING_TITLES = "differing_titles"
+    NAME_LEFT = "name_left"
 
 
 class TemplateSummary(BaseModel):

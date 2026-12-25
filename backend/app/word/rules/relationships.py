@@ -62,8 +62,16 @@ _PACKAGE_KINDS = _all(
     digital-signature/certificate
     """,
 )
+# LibreOffice names the core properties so in its "Office Open XML Text".
+_CORE_PROPERTIES = (
+    "http://schemas.openxmlformats.org/officedocument/2006/relationships/"
+    "metadata/core-properties"
+)
 _LISTED = (
-    _OFFICE_KINDS | _MICROSOFT_KINDS | _PACKAGE_KINDS | {_HYPERLINK, _TEMPLATE}
+    _OFFICE_KINDS
+    | _MICROSOFT_KINDS
+    | _PACKAGE_KINDS
+    | {_HYPERLINK, _TEMPLATE, _CORE_PROPERTIES}
 )
 
 

@@ -10,6 +10,7 @@ from app import errors
 from app.word import date_styles
 from app.word import fields
 from app.word import isolated
+from app.word import left_reading
 from app.word import packages
 from app.word import refusals
 from app.word import results
@@ -29,8 +30,10 @@ def examine(content: bytes) -> results.Result:
         The fields and notices, or why the file cannot be used.
     """
     try:
-        roots = packages.open_package(content)
-        scan = fields.scan(roots, date_styles.document_language(content))
+        left = left_reading.Reading()
+        roots = packages.open_package(content, left)
+        language = date_styles.document_language(content)
+        scan = fields.scan(roots, language, left)
     except errors.RefusedError as refused:
         return results.refused(refused.code, refused.message)
     except MemoryError:
@@ -40,6 +43,7 @@ def examine(content: bytes) -> results.Result:
         notices=scan.notices,
         place_counts=scan.place_counts,
         dates=scan.dates,
+        differing_titles=scan.differing_titles,
     )
 
 

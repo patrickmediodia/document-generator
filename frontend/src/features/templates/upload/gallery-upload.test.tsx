@@ -121,6 +121,7 @@ test.each([
 test.each([
   ['differing_checkboxes', 'Boxes named "agreed" are not all ticked alike.'],
   ['starts_empty', '"Company" starts empty.'],
+  ['differing_titles', '"Street" and "City" have the same tag.'],
 ])('asks to check %s, apart from what was left out', async (code, differ) => {
   await openLibrary(() =>
     createdTemplate('Lease', 2, ['Terms is locked.', {code, message: differ}]),

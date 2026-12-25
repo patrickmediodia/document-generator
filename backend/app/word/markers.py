@@ -90,6 +90,16 @@ def read(text: str) -> Iterator[Marker]:
             yield Marker(match, name, key, label)
 
 
+def text_of(node: etree._Element) -> str:
+    """Reads the text of one of `TEXT_ELEMENTS`, or of one of its kind.
+
+    Returns:
+        The text, with the character that stands for a break or a hyphen.
+    """
+    tag = str(node.tag)
+    return _BREAKS.get(tag) or _CHARACTERS.get(tag) or node.text or ""
+
+
 class ParagraphText:
     """Collects the text of one paragraph, then finds the markers in it."""
 
@@ -100,7 +110,7 @@ class ParagraphText:
     def add(self, position: int, node: etree._Element, *, fixed: bool) -> None:
         """Adds the text of one of `TEXT_ELEMENTS`."""
         tag = str(node.tag)
-        text = _BREAKS.get(tag) or _CHARACTERS.get(tag) or node.text or ""
+        text = text_of(node)
         # Each run keeps its element alive, so runs that cannot change what is
         # found are left out: empty ones and repeated breaks.
         repeated_break = (

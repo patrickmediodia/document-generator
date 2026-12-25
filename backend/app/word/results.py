@@ -32,6 +32,10 @@ class Accepted(pydantic.BaseModel, extra="forbid"):
         list[date_styles.DateUse],
         pydantic.Field(max_length=date_styles.MAX_STYLES),
     ] = pydantic.Field(default_factory=list)
+    # The fields whose controls have different titles.
+    differing_titles: Annotated[
+        list[str], pydantic.Field(max_length=field_scan.MAX_FIELDS)
+    ] = pydantic.Field(default_factory=list)
 
 
 class Refused(pydantic.BaseModel, extra="forbid"):
