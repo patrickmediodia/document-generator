@@ -73,15 +73,9 @@ function fillIn() {
   write('Total', '12');
 }
 
-/** What a request sent. jsdom's blobs can only be read this way. */
-async function sentAnswers(init: RequestInit | undefined): Promise<unknown> {
-  const body = init?.body instanceof Blob ? init.body : new Blob();
-  const reader = new FileReader();
-  const read = new Promise((resolve) => {
-    reader.addEventListener('load', () => resolve(reader.result));
-  });
-  reader.readAsText(body);
-  return JSON.parse(String(await read));
+/** What a request sent. */
+function sentAnswers(init: RequestInit | undefined): unknown {
+  return JSON.parse(String(init?.body));
 }
 
 /** Whether the browser would ask before the page is closed. */
@@ -106,7 +100,7 @@ test('saves the bytes that came, under the template’s name', async () => {
 
   expect(saved.map(({name}) => name)).toStrictEqual(['Offer.docx']);
   await expect(saved[0]?.file.text()).resolves.toBe('PK document');
-  await expect(sentAnswers(fetch.mock.lastCall?.[1])).resolves.toStrictEqual({
+  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
     answers: {'name:Client': 'Ada', 'name:Total': '12'},
   });
   expect(textbox('Client').value).toBe('Ada');
@@ -264,7 +258,7 @@ test.each([
   press('Try again');
   await downloaded();
 
-  await expect(sentAnswers(fetch.mock.lastCall?.[1])).resolves.toStrictEqual({
+  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
     answers: {'name:Client': 'Ada', 'name:Total': '12'},
   });
 });
