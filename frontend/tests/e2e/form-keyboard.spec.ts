@@ -118,14 +118,10 @@ test('takes focus to an unfinished date, and sends nothing', async ({
 
   await expect(page.getByText('Check 1 field.')).toBeVisible();
   await expect(date).toBeFocused();
-  await expect(
-    page.getByText('Enter a complete date, or clear it'),
-  ).toBeVisible();
+  await expect(page.getByText('Enter a real date, or clear it')).toBeVisible();
 
   await date.fill('2027-01-04');
-  await expect(
-    page.getByText('Enter a complete date, or clear it'),
-  ).toBeHidden();
+  await expect(page.getByText('Enter a real date, or clear it')).toBeHidden();
 });
 
 test('announces errors, progress and results without moving focus', async ({

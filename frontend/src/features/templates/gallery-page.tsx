@@ -156,7 +156,7 @@ export function GalleryPage({
         {...dialogs.cardActions}
       />
       {invitesDrop && <DropOverlay />}
-      <TemplateDialogs {...dialogs} isShown={isShown} />
+      <TemplateDialogs {...dialogs} isShown={isShown} unfinished={unfinished} />
     </main>
   );
 }

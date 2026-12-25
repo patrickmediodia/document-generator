@@ -3,14 +3,25 @@ import type {Answers} from './answers';
 import type {FormField} from './form-template';
 
 const longestAnswer = 10_000;
+// An earlier date is a year typed with too few digits: "26" is taken as 0026.
+const earliestDate = '1900-01-01';
 
 /** What is wrong with a field's answer, if anything is. */
 export function problemOf(
+  type: FormField['type'],
   answer: string | boolean | undefined,
   isUnfinishedDate: boolean,
 ): string | undefined {
   if (isUnfinishedDate) {
-    return 'Enter a complete date, or clear it';
+    return 'Enter a real date, or clear it';
+  }
+  const isTooEarly =
+    type === 'date' &&
+    typeof answer === 'string' &&
+    answer !== '' &&
+    answer < earliestDate;
+  if (isTooEarly) {
+    return 'Enter the year with four digits';
   }
   // Counted as the API counts, so that no character counts twice.
   return typeof answer === 'string' && Array.from(answer).length > longestAnswer

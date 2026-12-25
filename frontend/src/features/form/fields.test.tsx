@@ -99,7 +99,7 @@ test('takes 10,000 characters, and says at once that more is too long', async ()
 test('shows an unfinished date on leaving, until it is fixed', async () => {
   await openForm(date('Start'));
   const start = screen.getByLabelText<HTMLInputElement>('Start');
-  const error = 'Enter a complete date, or clear it';
+  const error = 'Enter a real date, or clear it';
   let isBad = true;
   Object.defineProperty(start, 'validity', {
     get: () => ({badInput: isBad}),
@@ -113,6 +113,50 @@ test('shows an unfinished date on leaving, until it is fixed', async () => {
   write(start, '2026-12-24');
 
   expect(screen.queryByText(error)).toBeNull();
+});
+
+test('asks for a four-digit year once the date field is left', async () => {
+  await openForm(date('Start'), text('Note'));
+  const start = screen.getByLabelText<HTMLInputElement>('Start');
+  const error = 'Enter the year with four digits';
+
+  // Typing a year passes through smaller ones, which are not yet wrong.
+  write(start, '0026-01-05');
+  expect(screen.queryByText(error)).toBeNull();
+  fireEvent.blur(start);
+  expect(screen.getByRole('alert').textContent).toContain(error);
+
+  write(start, '1900-01-01');
+  fireEvent.blur(start);
+  expect(screen.queryByText(error)).toBeNull();
+
+  write(start, '1899-12-31');
+  fireEvent.blur(start);
+  expect(screen.getByRole('alert').textContent).toContain(error);
+
+  write(start, '');
+  write(textbox('Note'), '0026-01-05');
+  fireEvent.blur(textbox('Note'));
+  expect(screen.queryByText(error)).toBeNull();
+});
+
+test('says that other text in a combo box is used as typed', async () => {
+  await openForm(
+    choice('City', true, ...cities),
+    choice('Office', false, ...cities),
+  );
+  const city = combobox('City');
+  const note = 'Not in the list. It will be used as typed';
+  expect(screen.queryByText(note)).toBeNull();
+
+  write(city, 'Lon');
+  expect(screen.getByText(note)).toBeDefined();
+
+  write(city, 'London');
+  expect(screen.queryByText(note)).toBeNull();
+
+  write(city, ' ');
+  expect(screen.queryByText(note)).toBeNull();
 });
 
 test.each(['Lon', 'Xyz'])(

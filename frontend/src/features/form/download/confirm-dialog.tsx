@@ -36,7 +36,7 @@ interface ConfirmDialogProps {
   goOnLabel: string;
   onStay: () => void;
   onGoOn: () => void;
-  /** Escape, or a click outside. */
+  /** Escape. */
   onDismiss: () => void;
 }
 
@@ -55,12 +55,18 @@ export function ConfirmDialog({
     <Dialog
       open
       onOpenChange={(_event, data) => {
-        if (!data.open) {
+        // A click outside does not close: the second click of a double click
+        // lands there.
+        if (!data.open && data.type !== 'backdropClick') {
           onDismiss();
         }
       }}
     >
-      <DialogSurface className={layout.surface}>
+      <DialogSurface
+        className={layout.surface}
+        // Keeps focus in the dialog, where Escape is heard.
+        backdrop={{onMouseDown: (event) => event.preventDefault()}}
+      >
         <DialogBody className={layout.body}>
           <DialogTitle className={layout.title}>{title}</DialogTitle>
           <DialogContent>{children}</DialogContent>

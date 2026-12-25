@@ -2,7 +2,7 @@
  * What can be done with a form as a whole: download it and clear it, with what
  * either asks first.
  */
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {blankFields, problemOf} from '../answer-checks';
@@ -33,13 +33,15 @@ export function FormActions({
 }: FormActionsProps): ReactElement {
   const [asked, setAsked] = useState<'blank' | 'clear'>();
   const blanks = blankFields(fields, answers);
+  const downloadRef = useRef<HTMLButtonElement>(null);
 
   function start() {
     if (isPreparing) {
       return;
     }
     const wrong = fields.filter(
-      ({id}) => problemOf(answers[id], unfinishedDates.has(id)) !== undefined,
+      ({id, type}) =>
+        problemOf(type, answers[id], unfinishedDates.has(id)) !== undefined,
     );
     const [first] = wrong;
     if (first) {
@@ -77,12 +79,18 @@ export function FormActions({
               key={result.id}
               outcome={result.outcome}
               onRetry={start}
+              onDismiss={() => {
+                // This message goes away, so focus cannot stay in it.
+                downloadRef.current?.focus();
+                dismiss();
+              }}
             />
           )
         }
         isPreparing={isPreparing}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}
+        downloadRef={downloadRef}
       />
       {asked === 'blank' && (
         <BlankFieldsDialog

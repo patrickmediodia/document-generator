@@ -6,6 +6,7 @@ import {
   MessageBarBody,
   MessageBarTitle,
 } from '@fluentui/react-components';
+import {DismissRegular} from '@fluentui/react-icons';
 import type {ReactElement, ReactNode} from 'react';
 
 import {galleryAddress} from '@/lib/addresses';
@@ -67,11 +68,14 @@ function toMessage(outcome: Outcome, onRetry: () => void): Message {
 interface DownloadMessageProps {
   outcome: Outcome;
   onRetry: () => void;
+  /** Closes the message of a success, which nothing else needs. */
+  onDismiss: () => void;
 }
 
 export function DownloadMessage({
   outcome,
   onRetry,
+  onDismiss,
 }: DownloadMessageProps): ReactElement {
   const {intent, title, text, action} = toMessage(outcome, onRetry);
 
@@ -86,6 +90,18 @@ export function DownloadMessage({
         {text}
       </MessageBarBody>
       {action !== undefined && <MessageBarActions>{action}</MessageBarActions>}
+      {intent === 'success' && (
+        <MessageBarActions
+          containerAction={
+            <Button
+              appearance="transparent"
+              icon={<DismissRegular />}
+              aria-label="Dismiss"
+              onClick={onDismiss}
+            />
+          }
+        />
+      )}
     </MessageBar>
   );
 }

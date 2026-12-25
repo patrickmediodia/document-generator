@@ -431,3 +431,48 @@ test('shows an answer as text, whatever it holds', async () => {
   expect(textbox('<img src=x onerror=alert()>')).toBeDefined();
   expect(screen.queryByRole('img')).toBeNull();
 });
+
+test('sends nothing with a year of fewer than four digits', async () => {
+  const {fetch} = await openForm(library([date('Start')]));
+  const start = screen.getByLabelText<HTMLInputElement>('Start');
+  fireEvent.change(start, {target: {value: '0026-01-05'}});
+  // A click on a button leaves the field first, as a browser does it.
+  fireEvent.blur(start);
+
+  press('Download Word file');
+
+  expect(screen.getByText('Check 1 field.')).toBeDefined();
+  expect(screen.getByText('Enter the year with four digits')).toBeDefined();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('closes the success message, and returns to Download', async () => {
+  await openForm();
+  fillIn();
+  press('Download Word file');
+  await downloaded();
+
+  press('Dismiss');
+
+  expect(screen.queryByText('Offer.docx downloaded.')).toBeNull();
+  expect(hasFocus(button('Download Word file'))).toBe(true);
+});
+
+test('says before deleting that unfinished answers go too', async () => {
+  await openForm();
+  const warning = /Your unfinished answers will be lost too\./u;
+  await goTo('#/');
+  fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
+  const untouched = await screen.findByRole('alertdialog');
+  expect(within(untouched).queryByText(warning)).toBeNull();
+  fireEvent.click(within(untouched).getByRole('button', {name: 'Cancel'}));
+
+  await goTo(address);
+  await screen.findByRole('heading', {level: 1, name: 'Offer'});
+  fillIn();
+  await goTo('#/');
+  fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
+
+  const started = await screen.findByRole('alertdialog');
+  expect(within(started).getByText(warning)).toBeDefined();
+});

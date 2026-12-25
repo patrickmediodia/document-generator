@@ -7,11 +7,12 @@ import {
   Caption1,
   makeStyles,
   tokens,
+  useMergedRefs,
   useRestoreFocusTarget,
 } from '@fluentui/react-components';
 import {ArrowDownloadRegular} from '@fluentui/react-icons';
 import {useRef} from 'react';
-import type {ReactElement, ReactNode} from 'react';
+import type {ReactElement, ReactNode, RefObject} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
 
@@ -63,6 +64,7 @@ interface BottomBarProps {
   /** Missing when there is nothing to clear. */
   onClear: (() => void) | undefined;
   onDownload: () => void;
+  downloadRef: RefObject<HTMLButtonElement | null>;
 }
 
 export function BottomBar({
@@ -71,12 +73,16 @@ export function BottomBar({
   isPreparing,
   onClear,
   onDownload,
+  downloadRef,
 }: BottomBarProps): ReactElement {
   const styles = useStyles();
   const barRef = useRef<HTMLDivElement>(null);
   // Lets each dialog give focus back to the button that opened it.
   const restoreFocusTarget = useRestoreFocusTarget();
   useScrollPadding(barRef);
+  // Fluent types this ref as never with React 19.3 types, which still allow the
+  // callback ref that this returns.
+  const buttonRef = useMergedRefs(downloadRef);
 
   return (
     <div ref={barRef} className={styles.bar}>
@@ -98,6 +104,7 @@ export function BottomBar({
             )}
             <Button
               {...restoreFocusTarget}
+              ref={buttonRef}
               className={styles.download}
               appearance="primary"
               icon={<ArrowDownloadRegular />}

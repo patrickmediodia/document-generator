@@ -9,6 +9,8 @@ const useStyles = makeStyles({input: {maxWidth: '240px'}});
 
 interface DateControlProps extends ControlProps<string> {
   isUnfinished: boolean;
+  /** Told when typing starts, and when the field is left. */
+  onTyping: (isTyping: boolean) => void;
   /** Told whether only part of a date is filled in. */
   onUnfinished: (isUnfinished: boolean) => void;
 }
@@ -18,6 +20,7 @@ export function DateControl({
   isUnfinished,
   onAnswer,
   onUnfinished,
+  onTyping,
   ...field
 }: DateControlProps & Omit<InputProps, keyof DateControlProps>): ReactElement {
   const styles = useStyles();
@@ -37,9 +40,13 @@ export function DateControl({
       value={value}
       onChange={(event, data) => {
         onAnswer(data.value);
+        onTyping(true);
         check(event.target);
       }}
-      onBlur={(event) => check(event.target)}
+      onBlur={(event) => {
+        onTyping(false);
+        check(event.target);
+      }}
       // Emptying a part of a date that has no value yet changes nothing else.
       onKeyUp={(event) => {
         if (isUnfinished) {

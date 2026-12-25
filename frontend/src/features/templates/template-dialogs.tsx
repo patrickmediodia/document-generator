@@ -11,10 +11,13 @@ interface TemplateDialogsProps extends TemplateDialogState {
    * so hiding the page would not hide it.
    */
   isShown: boolean;
+  /** The templates whose forms have answers that are not downloaded. */
+  unfinished: ReadonlySet<string>;
 }
 
 export function TemplateDialogs({
   isShown,
+  unfinished,
   doomed,
   fingerprinted,
   cancelDelete,
@@ -29,6 +32,7 @@ export function TemplateDialogs({
       {doomed && (
         <DeleteDialog
           template={doomed}
+          hasUnfinished={unfinished.has(doomed.id)}
           onCancel={cancelDelete}
           onDeleted={finishDelete}
         />

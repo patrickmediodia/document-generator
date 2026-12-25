@@ -1,6 +1,6 @@
 /* One field of a form: its label, hint, error and control. */
 import {Checkbox, Field, makeStyles} from '@fluentui/react-components';
-import {memo} from 'react';
+import {memo, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {problemOf} from '../answer-checks';
@@ -8,6 +8,7 @@ import type {FormField as Description} from '../form-template';
 import {ComboboxControl} from './combobox-control';
 import {DateControl} from './date-control';
 import {DropdownControl} from './dropdown-control';
+import {hintOf} from './hint-of';
 import {TextControl} from './text-control';
 
 const useStyles = makeStyles({
@@ -23,13 +24,19 @@ interface FormFieldProps {
   onUnfinishedDate: (fieldId: string, isUnfinished: boolean) => void;
 }
 
+interface ControlSwitchProps extends FormFieldProps {
+  /** Told whether a date is being typed. */
+  onTypingDate: (isTyping: boolean) => void;
+}
+
 function Control({
   field,
   answer,
   isUnfinishedDate,
   onAnswer,
   onUnfinishedDate,
-}: FormFieldProps): ReactElement {
+  onTypingDate,
+}: ControlSwitchProps): ReactElement {
   const text = typeof answer === 'string' ? answer : '';
   function take(value: string | boolean) {
     onAnswer(field.id, value);
@@ -44,6 +51,7 @@ function Control({
           value={text}
           isUnfinished={isUnfinishedDate}
           onAnswer={take}
+          onTyping={onTypingDate}
           onUnfinished={(isUnfinished) =>
             onUnfinishedDate(field.id, isUnfinished)
           }
@@ -74,8 +82,14 @@ function Control({
 function LabelledControl(props: FormFieldProps): ReactElement {
   const styles = useStyles();
   const {field, answer, isUnfinishedDate} = props;
-  const problem = problemOf(answer, isUnfinishedDate);
-  const places = field.occurrences;
+  // A year passes through smaller ones while typed, so it waits until then.
+  const [isTypingDate, setIsTypingDate] = useState(false);
+  const problem = problemOf(
+    field.type,
+    isTypingDate ? undefined : answer,
+    isUnfinishedDate,
+  );
+  const hint = hintOf(field, answer);
 
   return (
     <Field
@@ -83,10 +97,10 @@ function LabelledControl(props: FormFieldProps): ReactElement {
       data-field-id={field.id}
       // A checkbox has its label beside it.
       {...(field.type !== 'checkbox' && {label: field.label})}
-      {...(places > 1 && {hint: `Used in ${places} places`})}
+      {...(hint !== undefined && {hint})}
       {...(problem !== undefined && {validationMessage: problem})}
     >
-      <Control {...props} />
+      <Control {...props} onTypingDate={setIsTypingDate} />
     </Field>
   );
 }
