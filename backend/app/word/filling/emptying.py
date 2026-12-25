@@ -121,7 +121,10 @@ def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
     first, *others = paragraphs
     closing = _after_tables(content)
     for other in others:
-        parent = markup.parent_of(other)
+        parent = other.getparent()
+        # Clearing a paragraph can take out one that stood right inside it.
+        if parent is None:
+            continue
         if parent is first.getparent() and other not in closing:
             parent.remove(other)
         else:

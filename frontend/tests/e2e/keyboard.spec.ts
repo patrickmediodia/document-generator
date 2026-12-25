@@ -84,7 +84,7 @@ test('keeps focus around the delete dialog', async ({page, request}) => {
   await page.keyboard.press('Enter');
   await expectNextStop(page, button(page, 'Delete'));
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Offer deleted.')).toBeVisible();
+  await expect(page.getByText('Offer deleted.', {exact: true})).toBeVisible();
   await expect(page.getByRole('heading', {level: 1})).toBeFocused();
 });
 
@@ -151,7 +151,9 @@ test.describe(() => {
     await expect(button(page, 'Try again')).toBeVisible();
 
     await chooseAfterRefusal(page);
-    await expect(page.getByText('Notes uploaded.')).toBeVisible();
+    await expect(
+      page.getByText('Notes uploaded.', {exact: true}),
+    ).toBeVisible();
     await expect(button(page, 'Upload')).toBeFocused();
   });
 });
