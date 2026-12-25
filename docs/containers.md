@@ -257,10 +257,12 @@ template, or if the disk has no room. For room, free three times the size of
 For a template, the log names its row and ID. Start the older version again,
 which still opens the library. If a newer version made the template, start that
 one instead. Otherwise, save the database and files with the
-[copy command above](#restore), then delete the template by its ID, or
-[restore](#restore) an earlier copy that has it whole, and update again:
+[copy command above](#restore), which stops the app. Then delete the template by
+its ID, or [restore](#restore) an earlier copy that has it whole, and update
+again. To delete it, start the older version's app first:
 
 ```sh
+docker compose start app
 curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
 ```
 

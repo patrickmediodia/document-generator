@@ -10,6 +10,11 @@ stops it, the library is wholly the old one or wholly the new one, and the next
 start finishes the work. No Word file is read or written, and tables that the
 app does not know stay.
 
+A foreign key in such a table must not refer to `templates`: SQLite makes it
+follow the old table as that is renamed, and it breaks when the old table is
+dropped. No version of the app has such a table. A format that adds one makes
+every later step that replaces `templates` rebuild that table too.
+
 A format has steps in `_STEPS`, under the number that they start from. To add a
 format, add its steps there.
 """

@@ -88,7 +88,8 @@ the server's local access log.
 ## When the app does not start
 
 The message says what to do. A refused start changes no template or file. A
-library that can be read is opened also on a full disk.
+library that can be read is opened also on a full disk, unless it must be
+upgraded first.
 
 | Reason | What to do |
 | --- | --- |
@@ -98,17 +99,41 @@ library that can be read is opened also on a full disk.
 | Another copy of the app holds the library | Stop it, or wait |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
 | A newer version of the app wrote the library | Start that version |
+| The library cannot be upgraded | Make room on its disk, or see [what to do about a template](containers.md#when-an-update-cannot-upgrade-the-library) |
 | A test version of the app made the library | Choose an empty directory and upload the templates again |
 | SQLite cannot flush folders, as in some systems' own Python | Use the Python that uv installs, or the app's container |
 
 ## Updating and going back
 
-The library has a format number, now 3. Formats 1 and 2, of test versions of the
-app, are not upgraded: the files were inside the database, and no library with
-real templates is in either. Before updating from one, stop the app and keep a
-copy of its directory. Then start with an empty directory and upload the
-templates again. To go back, start the older version with the old directory. It
-does not open a library in format 3.
+The library has a format number, now 4. The first start of this version upgrades
+a library in format 3, in one change, and an older version cannot open it after
+that. So before you update, stop the app and save a copy. Run from source, in
+`backend/`:
+
+```sh
+DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
+```
+
+For a version from before `save`, run that command in the new version's
+`backend/` before its first start, with `DOCGEN_DATA_DIR` naming the library.
+`save` does not upgrade it.
+
+To go back, stop the app, restore that copy with the newer version, and only then
+start the older one:
+
+```sh
+DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 20261225-090000
+```
+
+`save` prints the copy's name. The restore deletes the templates that were added
+since then, so save those in a copy of their own first. A container has
+[its own steps](containers.md#go-back).
+
+Formats 1 and 2, of test versions of the app, are not upgraded: the files were
+inside the database, and no library with real templates is in either. Before
+updating from one, stop the app and keep a copy of its directory. Then start with
+an empty directory and upload the templates again. To go back to such a version,
+start it with the old directory.
 A version that does not know a notice of a template, such as one about
 equations, a field that starts empty, different titles or names that were left,
 answers 503 `storage_unavailable` when that template is opened or uploaded
