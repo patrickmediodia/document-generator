@@ -15,6 +15,7 @@ import documents
 import pytest
 import stores
 
+from app import errors
 from app.database import sqlite
 from app.database import sqlite_format
 
@@ -122,7 +123,7 @@ def stop_at_the_second(content):
     return real(content)
 
 hashlib.sha256 = stop_at_the_second
-sqlite.TemplateStore(pathlib.Path(sys.argv[1])).prepare()
+sqlite.Database(pathlib.Path(sys.argv[1])).prepare()
 """
 
     ended = subprocess.run(
@@ -133,7 +134,7 @@ sqlite.TemplateStore(pathlib.Path(sys.argv[1])).prepare()
 
     assert ended.returncode == 9
     assert _everything(data_directory) == before
-    sqlite.TemplateStore(data_directory).prepare()
+    sqlite.Database(data_directory).prepare()
     _expect_upgraded(data_directory)
 
 
@@ -151,7 +152,7 @@ def test_one_of_two_starts_at_once_upgrades(
         return real(content)
 
     monkeypatch.setattr(hashlib, "sha256", slow)
-    store = sqlite.TemplateStore(data_directory)
+    store = sqlite.Database(data_directory)
 
     with futures.ThreadPoolExecutor(2) as pool:
         list(pool.map(lambda _: store.prepare(), range(2)))
@@ -174,8 +175,8 @@ def test_says_that_the_library_is_in_use(
         sqlite3.connect(database, autocommit=True)
     ) as other:
         other.execute("BEGIN IMMEDIATE")
-        with pytest.raises(sqlite.StorageError) as failure:
-            sqlite.TemplateStore(data_directory).prepare()
+        with pytest.raises(errors.StorageError) as failure:
+            sqlite.Database(data_directory).prepare()
 
     assert str(failure.value) == (
         f"Another copy of the app is using the library in {data_directory}."
@@ -205,8 +206,8 @@ def test_says_why_an_upgrade_failed_and_changes_nothing(
 
     with monkeypatch.context() as patch:
         patch.setattr(sqlite3, "connect", full)
-        with pytest.raises(sqlite.StorageError) as failure:
-            sqlite.TemplateStore(data_directory).prepare()
+        with pytest.raises(errors.StorageError) as failure:
+            sqlite.Database(data_directory).prepare()
 
     assert str(failure.value) == (
         f"The library in {data_directory} could not be upgraded: database or"
@@ -214,7 +215,7 @@ def test_says_why_an_upgrade_failed_and_changes_nothing(
         " Check that the app can write to the folder. Then start the app again."
     )
     assert _everything(data_directory) == before
-    sqlite.TemplateStore(data_directory).prepare()
+    sqlite.Database(data_directory).prepare()
     _expect_upgraded(data_directory)
 
 
@@ -227,8 +228,8 @@ def test_says_to_check_the_folder_when_it_cannot_be_written(
     data_directory.chmod(0o500)
 
     try:
-        with pytest.raises(sqlite.StorageError) as failure:
-            sqlite.TemplateStore(data_directory).prepare()
+        with pytest.raises(errors.StorageError) as failure:
+            sqlite.Database(data_directory).prepare()
     finally:
         data_directory.chmod(0o700)
 
@@ -261,7 +262,7 @@ def test_the_documented_way_back_works_on_any_path(
     directory = tmp_path / name
     _old_library(directory)
     rows = stores.query(directory, "SELECT * FROM templates ORDER BY id")
-    sqlite.TemplateStore(directory).prepare()
+    sqlite.Database(directory).prepare()
 
     subprocess.run(_way_back(directory), cwd=_BACKEND, check=True)
 
@@ -270,7 +271,7 @@ def test_the_documented_way_back_works_on_any_path(
         [("sqlite_autoindex_templates_1",), ("templates",)],
         rows,
     ]
-    sqlite.TemplateStore(directory).prepare()
+    sqlite.Database(directory).prepare()
     _expect_upgraded(directory)
 
 
@@ -278,7 +279,7 @@ def test_a_new_library_has_the_current_format(
     data_directory: pathlib.Path,
 ) -> None:
     """Checks a first start."""
-    sqlite.TemplateStore(data_directory).prepare()
+    sqlite.Database(data_directory).prepare()
 
     assert stores.query(data_directory, "PRAGMA user_version") == [
         (sqlite_format.SCHEMA_VERSION,)

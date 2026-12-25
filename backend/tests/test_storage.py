@@ -14,6 +14,7 @@ import pytest
 import stores
 
 from app import config
+from app import errors
 from app.database import sqlite
 from app.database import sqlite_format
 
@@ -181,7 +182,7 @@ def test_refuses_to_start_with_data_from_a_newer_version(
     _database(data_directory, f"PRAGMA user_version = {newer}")
 
     with (
-        pytest.raises(sqlite.StorageError, match="newer version"),
+        pytest.raises(errors.StorageError, match="newer version"),
         _client(data_directory),
     ):
         pass
@@ -214,7 +215,7 @@ def test_refuses_to_start_with_an_unusable_directory(
     spoil(data_directory)
     try:
         with (
-            pytest.raises(sqlite.StorageError, match="DOCGEN_DATA_DIR"),
+            pytest.raises(errors.StorageError, match="DOCGEN_DATA_DIR"),
             _client(data_directory),
         ):
             pass

@@ -35,19 +35,19 @@ SettingsDep = Annotated[
 ]
 
 
-def get_store(settings: SettingsDep) -> sqlite.TemplateStore:
+def get_store(settings: SettingsDep) -> sqlite.Database:
     """Opens the template store at startup.
 
     Returns:
         The store, with its directory and table ready.
     """
-    store = sqlite.TemplateStore(settings.data_directory)
+    store = sqlite.Database(settings.data_directory)
     store.prepare()
     return store
 
 
 StoreDep = Annotated[
-    sqlite.TemplateStore, fastapi.Depends(get_store, scope="lifespan")
+    sqlite.Database, fastapi.Depends(get_store, scope="lifespan")
 ]
 
 

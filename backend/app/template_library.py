@@ -54,7 +54,7 @@ class TemplateLibrary:
 
     def __init__(
         self,
-        store: sqlite.TemplateStore,
+        store: sqlite.Database,
         checker: checking.Checker,
         clock: Callable[[], datetime.datetime],
     ) -> None:

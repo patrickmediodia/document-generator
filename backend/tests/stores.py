@@ -78,7 +78,7 @@ def unmatched(directory: pathlib.Path) -> list[tuple[object, ...]]:
 
 def add_large_templates(directory: pathlib.Path) -> None:
     """Creates a library with five templates whose files are 5 MB each."""
-    store = sqlite.TemplateStore(directory)
+    store = sqlite.Database(directory)
     store.prepare()
     for number in range(5):
         content = bytes([number]) * 5 * 1024 * 1024
@@ -101,7 +101,7 @@ from app.database import sqlite
 def bytes_read():
     return int(pathlib.Path("/proc/self/io").read_text().split()[1])
 
-store = sqlite.TemplateStore(pathlib.Path(sys.argv[1]))
+store = sqlite.Database(pathlib.Path(sys.argv[1]))
 before = bytes_read()
 getattr(store, sys.argv[2])()
 print(bytes_read() - before)
