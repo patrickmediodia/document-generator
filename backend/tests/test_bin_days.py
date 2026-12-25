@@ -144,10 +144,12 @@ def test_restored_during_the_clean_up_stays(
     real = sqlite_bin.Bin.count_day
 
     def restored_first(
-        database: sqlite_bin.Bin, today: datetime.date, kept_days: int
+        database: sqlite_bin.Bin,
+        read_today: Callable[[], datetime.date],
+        kept_days: int,
     ) -> int:
         restore()
-        return real(database, today, kept_days)
+        return real(database, read_today, kept_days)
 
     monkeypatch.setattr(sqlite_bin.Bin, "count_day", restored_first)
 
@@ -168,9 +170,7 @@ def test_restoring_while_removing_at_once(data_directory: pathlib.Path) -> None:
         identifiers.append(store.add(stores.template(content), content).id)
         bins.of(store, clock).move(identifiers[-1])
     count = bins.day_count(data_directory, clock)
-    for _ in range(30):
-        clock.pass_days(1)
-        count.run()
+    stores.query(data_directory, "UPDATE templates SET bin_days = 30")
     restored: list[uuid.UUID] = []
 
     def restore_all() -> None:
@@ -220,19 +220,40 @@ def test_a_full_disk_counts_nothing(
     assert library.day(1) == 29
 
 
+def test_a_count_that_had_to_wait_reads_the_date_after_it(
+    library: _Bin, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks two copies around midnight, where the later one gets in first."""
+
+    def the_other_copy() -> None:
+        library.clock.pass_days(1)
+        bins.day_count(library.directory, library.clock).run()
+
+    library.clock.pass_days(1)
+    stores.before_the_next_change(monkeypatch, the_other_copy)
+    library.count.run()
+    library.count.run()
+
+    assert library.days_left() == 29
+
+
 def _run_hours(
     loop: controlled_time.Loop,
     work: Callable[[hourly.Stopping], None],
     times: tuple[float, ...],
+    turns: int = 100,
 ) -> None:
-    """Runs `work` hourly, and sets the loop's time to each of the times."""
+    """Runs `work` hourly, and sets the loop's time to each of the times.
+
+    Each time lasts `turns` turns of the loop.
+    """
 
     async def scenario() -> None:
-        async with hourly.Hourly(work):
+        async with hourly.Hourly(work, "Work failed"):
             for now in times:
                 loop.now = now
                 # Lets the loop wake, and the work's thread answer.
-                for _ in range(100):
+                for _ in range(turns):
                     await asyncio.sleep(0)
                     await asyncio.to_thread(time.sleep, 0.001)
 
@@ -269,7 +290,8 @@ def test_a_clock_that_is_wrong_at_each_start_costs_nothing(
             return wrong if loop.time() < 60 else day
 
         count = bins.day_count(library.directory, clock)
-        _run_hours(loop, count.run, (0, 60, 3600))
+        # Enough for the loop to wake: stopping waits for the count.
+        _run_hours(loop, count.run, (0, 60, 3600), turns=10)
         left.append(library.days_left())
 
     assert left == [*range(29, -1, -1), None]
@@ -291,7 +313,7 @@ def test_a_failure_is_logged_and_tried_an_hour_later(
     _run_hours(loop, work, (0, 3600, 7200, 10800))
 
     assert runs == [3600, 7200, 10800]
-    assert "disk I/O error" in caplog.text
+    assert "Work failed: disk I/O error" in caplog.text
     assert "ValueError" in caplog.text
     assert "Secret-name" not in caplog.text
 

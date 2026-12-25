@@ -1,6 +1,6 @@
 """Uploads to an application and looks into its database."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 import contextlib
 import datetime
 import hashlib
@@ -325,3 +325,24 @@ def report_failure_after_writing(patch: pytest.MonkeyPatch) -> None:
         raise errors.StorageError("reported")
 
     patch.setattr(sqlite.Database, "writing", reported)
+
+
+def before_the_next_change(
+    patch: pytest.MonkeyPatch, act: Callable[[], None]
+) -> None:
+    """Lets something happen before the next change gets its turn.
+
+    Args:
+        patch: Undoes this.
+        act: What happens. Its own changes are not held up.
+    """
+    real = sqlite.Database.writing
+
+    @contextlib.contextmanager
+    def later(database: sqlite.Database) -> Iterator[sqlite3.Connection]:
+        patch.setattr(sqlite.Database, "writing", real)
+        act()
+        with real(database) as connection:
+            yield connection
+
+    patch.setattr(sqlite.Database, "writing", later)

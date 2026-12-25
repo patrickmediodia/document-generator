@@ -4,10 +4,10 @@ A template is in the recycle bin while `deleted_at`, `bin_days` and
 `bin_day_counted` are filled. Its file stays where it is.
 """
 
+from collections.abc import Callable
 import datetime
 import logging
 import sqlite3
-import typing
 import uuid
 
 from app import api_models
@@ -16,26 +16,6 @@ from app.database import sqlite
 from app.database import sqlite_rows
 
 _LOGGER = logging.getLogger("uvicorn.error")
-
-
-class Entry(typing.NamedTuple):
-    """A template in the recycle bin.
-
-    Attributes:
-        id: Its ID.
-        name: Its name.
-        deleted_at: When it was moved there.
-        counted_days: The dates that were counted since then.
-        size: The bytes that its files take.
-        sha256: The fingerprint of its current file.
-    """
-
-    id: uuid.UUID
-    name: str
-    deleted_at: datetime.datetime
-    counted_days: int
-    size: int
-    sha256: str
 
 
 # Text arrives as bytes, so that one that is not UTF-8 fails its own row and
@@ -54,18 +34,21 @@ _ENTRIES = (
 
 def _entry(
     row: tuple[int, bytes, bytes, bytes, int, int, bytes],
-) -> Entry | None:
+    days_left: Callable[[int], int],
+) -> api_models.DeletedTemplate | None:
     number, identifier, name, deleted_at, days, size, sha256 = row
     try:
-        return Entry(
-            uuid.UUID(identifier.decode()),
-            name.decode(),
-            datetime.datetime.fromisoformat(deleted_at.decode()),
-            days,
-            int(size),
-            sha256.decode(),
+        return api_models.DeletedTemplate.model_validate(
+            {
+                "id": identifier,
+                "name": name,
+                "deleted_at": deleted_at,
+                "days_left": days_left(days),
+                "size": size,
+                "sha256": sha256,
+            }
         )
-    except (AttributeError, TypeError, ValueError) as error:
+    except (TypeError, ValueError) as error:
         # The row holds private text, which its error may quote.
         _LOGGER.warning(
             "The recycle bin leaves out the template in row %d, which cannot"
@@ -113,8 +96,14 @@ class Bin:
             ).fetchone()
             return row is not None
 
-    def entries(self) -> list[Entry]:
+    def entries(
+        self, days_left: Callable[[int], int]
+    ) -> list[api_models.DeletedTemplate]:
         """Lists what can be read of the recycle bin, and logs each other row.
+
+        Args:
+            days_left: Turns the dates counted for a template into the days
+                that it still has.
 
         Returns:
             The templates, the one that was deleted last first.
@@ -122,7 +111,7 @@ class Bin:
         with self._database.reading() as connection:
             connection.text_factory = bytes
             rows = connection.execute(_ENTRIES).fetchall()
-        entries = (_entry(row) for row in rows)
+        entries = (_entry(row, days_left) for row in rows)
         return [entry for entry in entries if entry is not None]
 
     def restore(self, identifier: uuid.UUID) -> api_models.Template | None:
@@ -172,7 +161,9 @@ class Bin:
             ).rowcount
         return [sha256 for (sha256,) in rows] if removed else None
 
-    def count_day(self, today: datetime.date, kept_days: int) -> int:
+    def count_day(
+        self, read_today: Callable[[], datetime.date], kept_days: int
+    ) -> int:
         """Counts a date, and removes what has been there for too many.
 
         A template gets one more day if the date differs from the one that was
@@ -180,13 +171,16 @@ class Bin:
         is restored in between.
 
         Args:
-            today: The date.
+            read_today: Gives the date. It is asked once nothing else can
+                change the library, so no date that was counted meanwhile
+                gives way to an older one.
             kept_days: A template with more days than this is removed.
 
         Returns:
             How many templates were removed. Their files are still there.
         """
         with self._database.writing() as connection:
+            today = read_today()
             connection.execute(
                 "UPDATE templates SET bin_days = bin_days + 1,"
                 " bin_day_counted = ?1"

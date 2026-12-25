@@ -550,9 +550,11 @@ def test_restoring_and_deleting_for_good_at_once(
     client: testclient.TestClient, data_directory: pathlib.Path
 ) -> None:
     """Checks that the template is wholly there or wholly gone."""
+    store = stores.store(data_directory)
     outcomes: set[bool] = set()
     for number in range(30):
-        template = _add(client, _document(f"field{number}"), f"T{number}")
+        content = f"field{number}".encode()
+        template = store.add(stores.template(content, f"T{number}"), content)
         _delete(client, template.id)
         actions: list[_Action] = [_restore, _delete_for_good]
         if number % 2:
@@ -633,6 +635,28 @@ def test_a_name_taken_while_restoring_gets_a_number(
         "Invoice",
         "Invoice (2)",
     ]
+
+
+def test_a_damaged_time_leaves_out_only_its_own_template(
+    client: testclient.TestClient,
+    data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Checks a time without a zone, which the app never writes."""
+    damaged = _add(client)
+    whole = _add(client, _SECOND, "Other")
+    _delete(client, damaged.id)
+    _delete(client, whole.id)
+    stores.query(
+        data_directory,
+        "UPDATE templates SET deleted_at = '2026-12-01T12:00:00' WHERE id = ?",
+        str(damaged.id),
+    )
+
+    assert [entry.id for entry in _bin(client)] == [whole.id]
+    assert "cannot be read" in caplog.text
+    assert str(damaged.id) not in caplog.text
+    assert _restore(client, damaged.id).status_code == 200
 
 
 def test_deleted_at_is_in_utc(

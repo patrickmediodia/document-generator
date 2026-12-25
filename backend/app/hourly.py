@@ -25,13 +25,15 @@ class Hourly:
     A failure is logged, and the work is run again an hour later.
     """
 
-    def __init__(self, work: Callable[[Stopping], None]) -> None:
+    def __init__(self, work: Callable[[Stopping], None], failure: str) -> None:
         """Sets the work.
 
         Args:
             work: What is done. It asks its argument whether to stop early.
+            failure: What the log says, before the cause, when the work fails.
         """
         self._work = work
+        self._failure = failure
         # Both are set: one wakes the event loop, the other the work's thread.
         self._stop = asyncio.Event()
         self._stopping = threading.Event()
@@ -52,11 +54,7 @@ class Hourly:
             if isinstance(error, errors.StorageError)
             else type(error).__name__
         )
-        _LOGGER.warning(
-            "The recycle bin's days could not be counted, and are counted in"
-            " an hour: %s",
-            cause,
-        )
+        _LOGGER.warning("%s: %s", self._failure, cause)
 
     async def _repeat(self) -> None:
         while True:

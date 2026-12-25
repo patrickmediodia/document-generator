@@ -16,17 +16,6 @@ _NOT_IN_THE_BIN = (
 )
 
 
-def _listed(entry: sqlite_bin.Entry) -> api_models.DeletedTemplate:
-    return api_models.DeletedTemplate(
-        id=entry.id,
-        name=entry.name,
-        deleted_at=entry.deleted_at,
-        days_left=bin_days.days_left(entry.counted_days),
-        size=entry.size,
-        sha256=entry.sha256,
-    )
-
-
 class RecycleBin:
     """Deletes, lists, restores and removes templates."""
 
@@ -63,7 +52,7 @@ class RecycleBin:
         Returns:
             Every readable template, the one that was deleted last first.
         """
-        return [_listed(entry) for entry in self._database.entries()]
+        return self._database.entries(bin_days.days_left)
 
     def restore(self, identifier: uuid.UUID) -> api_models.Template:
         """Brings a template back to the gallery, if it is not there yet.

@@ -131,7 +131,11 @@ async def use_recycle_bin(
     """
     database = sqlite_bin.Bin(store.database)
     count = bin_days.DayCount(database, store.cleanup, clock)
-    async with hourly.Hourly(count.run):
+    async with hourly.Hourly(
+        count.run,
+        "The recycle bin's days could not be counted, and are counted in an"
+        " hour",
+    ):
         yield recycle_bin.RecycleBin(database, store.cleanup, clock)
 
 

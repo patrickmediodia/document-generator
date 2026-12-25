@@ -47,6 +47,9 @@ class DayCount:
         self._cleanup = cleanup
         self._clock = clock
 
+    def _today(self) -> datetime.date:
+        return self._clock().astimezone(datetime.UTC).date()
+
     def run(self, stopping: Callable[[], bool] = lambda: False) -> None:
         """Counts today, removes what had 30 full days, and clears up files.
 
@@ -58,8 +61,7 @@ class DayCount:
         Raises:
             StorageError: The day cannot be counted. Nothing was changed.
         """
-        today = self._clock().astimezone(datetime.UTC).date()
-        removed = self._database.count_day(today, _KEPT_DAYS)
+        removed = self._database.count_day(self._today, _KEPT_DAYS)
         if removed:
             _LOGGER.info(
                 "Removed %d templates from the recycle bin after %d days.",
