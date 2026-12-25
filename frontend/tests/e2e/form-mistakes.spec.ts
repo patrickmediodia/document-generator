@@ -40,10 +40,12 @@ for (const name of ['Download Word file', 'Clear answers']) {
     await button(page, name).dblclick({delay: 100});
 
     // The second click lands outside the dialog that the first one opened.
-    await expect(page.getByRole('dialog')).toBeVisible();
+    // Its title is a question, which the drawer's is not.
+    const dialog = page.getByRole('dialog', {name: /\?$/u});
+    await expect(dialog).toBeVisible();
     await page.mouse.click(5, 5);
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(dialog).toBeHidden();
   });
 }

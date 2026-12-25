@@ -7,8 +7,8 @@ import type {TemplateDialogState} from './use-template-dialogs';
 
 interface TemplateDialogsProps extends TemplateDialogState {
   /**
-   * False while a form hides the gallery. A dialog is drawn outside the page,
-   * so hiding the page would not hide it.
+   * False while a form covers the gallery, which then shows no dialog of its
+   * own.
    */
   isShown: boolean;
   /** The templates whose forms have answers that are not downloaded. */

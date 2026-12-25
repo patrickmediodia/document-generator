@@ -1,5 +1,6 @@
 import {expect} from '@playwright/test';
 
+import {recordAnnouncements} from './announced';
 import {chooseFile, wordUpload} from './files';
 import {test} from './library';
 import {causesErrors, errorStatus} from './page-errors';
@@ -10,20 +11,7 @@ test.use(causesErrors(errorStatus(422)));
 test('announces loading, uploads, refusals, deletion and counts', async ({
   page,
 }) => {
-  const said: string[] = [];
-  await page.exposeFunction('recordAnnouncement', (message: string) =>
-    said.push(message),
-  );
-  await page.addInitScript(() => {
-    Object.assign(document, {
-      ariaNotify: (message: string) => {
-        const record: unknown = Reflect.get(window, 'recordAnnouncement');
-        if (typeof record === 'function') {
-          Reflect.apply(record, window, [message]);
-        }
-      },
-    });
-  });
+  const said = await recordAnnouncements(page);
   await page.goto('/');
   await expect.poll(() => said).toContain('Loading templates…');
 
