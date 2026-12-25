@@ -9,7 +9,7 @@ export type ApiResult<Data> =
 export interface ApiRequest<Data> {
   url: string;
   method: 'DELETE' | 'GET' | 'POST';
-  body?: Blob;
+  body?: Blob | string;
   contentType?: string;
   /** The statuses of success. The reader sees which one came. */
   expectedStatuses: readonly number[];
@@ -46,7 +46,7 @@ async function exchange<Data>(
   const response = await fetch(url, {
     method,
     signal,
-    ...(body && {body}),
+    ...(body !== undefined && {body}),
     ...(contentType !== undefined && {
       headers: {'content-type': contentType},
     }),

@@ -18,6 +18,10 @@ function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
 
+function cardLink(page: Page, name: string) {
+  return page.getByRole('link', {name, exact: true});
+}
+
 function fingerprint(page: Page, name: string) {
   return page.getByRole('button', {
     name: new RegExp(`^Fingerprint [0-9a-f]{8} of ${name}$`, 'u'),
@@ -37,8 +41,10 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
 
   await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, search);
+  await expectNextStop(page, cardLink(page, 'Invoice'));
   await expectNextStop(page, fingerprint(page, 'Invoice'));
   await expectNextStop(page, button(page, 'Delete Invoice'));
+  await expectNextStop(page, cardLink(page, 'Offer'));
   await expectNextStop(page, fingerprint(page, 'Offer'));
   await expectNextStop(page, button(page, 'Delete Offer'));
 
