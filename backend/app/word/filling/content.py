@@ -149,10 +149,19 @@ def _make_room(
     return node
 
 
-def _follows_table(paragraph: etree._Element) -> bool:
-    before = paragraph.itersiblings(preceding=True)
-    nearest = next((node for node in before if node.tag not in _RANGES), None)
-    return nearest is not None and nearest.tag == _TABLE
+def _after_tables(content: etree._Element) -> set[etree._Element | None]:
+    """Finds what comes next after each table, past any range markers.
+
+    Looking from each table, rather than back from each paragraph, takes time
+    in line with the size of the content.
+
+    Returns:
+        Those nodes, with None for a table that nothing follows.
+    """
+    return {
+        next((n for n in table.itersiblings() if n.tag not in _RANGES), None)
+        for table in content.iter(_TABLE)
+    }
 
 
 def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
@@ -172,9 +181,10 @@ def _empty(control: etree._Element, content: etree._Element) -> etree._Element:
         _clear(content)
         return _make_room(control, content)
     first, *others = paragraphs
+    closing = _after_tables(content)
     for other in others:
         parent = markup.parent_of(other)
-        if parent is first.getparent() and not _follows_table(other):
+        if parent is first.getparent() and other not in closing:
             parent.remove(other)
         else:
             _clear(other)

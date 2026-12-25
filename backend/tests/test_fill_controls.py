@@ -260,7 +260,11 @@ PARENTS = ["<w:group/>", "", "<w:docPartObj/>"]
 
 
 def _misplaced(root: etree._Element) -> list[str]:
-    """Lists the runs, cells and rows that are not where Word allows them."""
+    """Lists the runs, cells and rows that are not where Word allows them.
+
+    Returns:
+        One line for each.
+    """
     expected = {"r": ("p",), "p": ("body", "tc", "hdr"), "tc": ("tr",)}
     wrong = []
     for name, parents in expected.items():
@@ -329,14 +333,20 @@ def test_gives_an_empty_row_or_cell_control_somewhere_to_write(
     assert filled.paragraphs(root) == ["new"]
 
 
-def test_ends_a_cell_with_a_paragraph_after_a_table() -> None:
+@pytest.mark.parametrize(
+    "between",
+    ["", '<w:bookmarkStart w:id="0" w:name="b"/>'],
+    ids=["next", "after-a-bookmark"],
+)
+def test_ends_a_cell_with_a_paragraph_after_a_table(between: str) -> None:
     """Checks a control around a table in a cell, which Word needs."""
     table = (
         "<w:tbl><w:tr><w:tc>"
         + documents.paragraph("inner")
         + "</w:tc></w:tr></w:tbl>"
     )
-    held = documents.paragraph("old") + table + documents.paragraph("end")
+    end = between + documents.paragraph("end")
+    held = documents.paragraph("old") + table + end
     control = _control("<w:text/>", held)
     body = f"<w:tbl><w:tr><w:tc>{control}</w:tc></w:tr></w:tbl>"
 
