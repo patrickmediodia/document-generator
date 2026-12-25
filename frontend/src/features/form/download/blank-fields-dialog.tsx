@@ -1,12 +1,17 @@
 /* Lists the fields that would be empty, before a download. */
-import {makeStyles} from '@fluentui/react-components';
+import {Card, makeStyles} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
 import type {FormField} from '../form-template';
 import {ConfirmDialog} from './confirm-dialog';
 
 const useStyles = makeStyles({
-  list: {maxHeight: '240px', overflowY: 'auto', overflowWrap: 'anywhere'},
+  list: {
+    display: 'block',
+    maxHeight: '240px',
+    overflowY: 'auto',
+    overflowWrap: 'anywhere',
+  },
 });
 
 interface BlankFieldsDialogProps {
@@ -36,19 +41,20 @@ export function BlankFieldsDialog({
       onDismiss={onDismiss}
     >
       These will be empty in the document:
-      <div
+      {/* A Card takes focus, so a long list can be scrolled by keyboard. */}
+      <Card
+        appearance="subtle"
+        focusMode="tab-only"
         className={styles.list}
         role="group"
         aria-label="Blank fields"
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A long list is scrolled by keyboard.
-        tabIndex={0}
       >
         <ul>
           {fields.map((field) => (
             <li key={field.id}>{field.label}</li>
           ))}
         </ul>
-      </div>
+      </Card>
     </ConfirmDialog>
   );
 }
