@@ -2,6 +2,7 @@
 FROM python:3.14-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS base
 RUN install -d -o 10001 -g 10001 /run/converter /opt/docgen/profile
 WORKDIR /opt/docgen
+COPY converter_service converter_service
 ENV PYTHONDONTWRITEBYTECODE=1
 CMD ["python3", "-u", "-m", "converter_service"]
 
