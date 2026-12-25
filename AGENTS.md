@@ -67,8 +67,8 @@ only reader.
   definition needs a description.
 - Each file starts with its job in plain words. No proof uses `sorry` or an added
   axiom. Use no library beyond Lean itself.
-- Run `./scripts/check-proofs.sh` for changes to `proofs/` or to the field rules.
-  See [Verification](docs/verification.md).
+- CI runs `./scripts/check-proofs.sh`. With Lean installed, also run it yourself for
+  changes to `proofs/` or to the field rules. See [Verification](docs/verification.md).
 
 ### Development tooling
 
@@ -101,22 +101,32 @@ Make the smallest change that passes the test, then refactor with tests green.
 Repeat for each behavior. Keep tests deterministic and independent. Record
 the failing and passing results in the issue or explain any exception there.
 
-Before handoff, run the required checks from the repository root.
+CI runs everything it can. Run on your own computer what CI cannot, and what
+tells you early that a change works. Don't repeat a full suite that CI runs.
 
-- Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
-  Ruff lint and formatting, strict mypy, Pylint, ShellCheck, shfmt,
-  Python directive, test-scope and API contract generation checks.
-  For Python alone, follow the
-  [checker, Ruff, mypy and plugin-enabled Pylint commands](README.md#check-one-stack).
-- Run `./scripts/test-unit.sh` for Vitest and pytest, including the Pylint
-  plugin's CLI tests and the tooling checker tests.
-- For changes affecting the browser, API integration or browser tests, also
-  run `./scripts/test-browser.sh`. See the [browser setup](README.md#browser-tests)
-  and record the seed for any failure.
+**Before handoff**, run these from the repository root:
 
-Rerun affected checks after edits. Record commands, results and the reviewed
-revision in the pull request or work record. Keep work pending if any required
-check fails or has not run.
+- `./scripts/check-static.sh`. For Python alone, use the
+  [checks for one stack](README.md#check-one-stack).
+- The tests of the code that you changed, and of the code that uses it. For a
+  change to the page, that includes its browser tests in Chromium. See the
+  [browser setup](README.md#browser-tests).
+
+**In CI**, every pull request runs all the static checks, the unit, browser,
+container and converter tests, the proofs and the dependency check. When one
+fails, reproduce it with that job's script, fix it and record the seed of a
+browser failure.
+
+**Only on a computer**, when the change needs it and you have the means:
+
+- Podman, because CI uses Docker.
+- Speed and memory, with numbers before and after.
+- Microsoft Word, Google Docs, Safari, a phone and a screen reader.
+
+Rerun affected checks after edits. In the pull request, record the commands,
+results and revision. Write "CI" for what you leave to it and "not tried" for
+what nobody ran, never "pass" for a check that you did not see pass. Don't merge
+while a check in CI fails or has not run on the final revision.
 
 When a change affects something people can see, show it working in the pull
 request with screenshots or video of the app at the reviewed commit. For other

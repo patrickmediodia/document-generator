@@ -157,9 +157,9 @@ Python API built with [FastAPI](https://fastapi.tiangolo.com/). Start with
 
 ### Check the code
 
-Run `./scripts/check-static.sh`, `./scripts/test-unit.sh` and
-`./scripts/test-browser.sh`. See
-[what they cover and where tests belong](docs/development.md#check-the-code).
+Run `./scripts/check-static.sh` and the tests of what you changed. CI runs every
+suite on each pull request. See
+[what to run and where tests belong](docs/development.md#check-the-code).
 
 ### Browser tests
 
