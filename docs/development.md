@@ -121,7 +121,8 @@ on first use and after Playwright upgrades.
 
 #### Page errors
 
-A test fails on any console error or uncaught error that it does not expect.
+A test fails on any console error or uncaught error that it does not expect,
+and on anything that the page's content security policy blocks.
 Import `test` from `./library`, which lint enforces. When a test causes an error
 on purpose, name it for that test or block. Each named error must also appear.
 
@@ -193,8 +194,11 @@ one, run this in `backend/`, then open <http://127.0.0.1:8000>.
 DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-The app does not start if the folder is missing. A relative path starts from the
-folder where you run the command. Developing needs no build: use
+The API's own pages, `/docs` and `/redoc`, are there only when the app serves no
+build, as while developing.
+
+The app does not start if the folder is missing or has no `index.html`. A
+relative path starts from the folder where you run the command. Developing needs no build: use
 [the two servers](../README.md#run-locally).
 
 ### Repository checks

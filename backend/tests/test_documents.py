@@ -55,7 +55,9 @@ def test_returns_the_filled_document(client: testclient.TestClient) -> None:
 
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == DOCX
-    assert response.headers["cache-control"] == "no-store"
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert "content-security-policy" in response.headers
     assert filled.paragraphs(filled.part(response.content)) == [
         "Dear Ann\nLee,",
         "4 April 2026",
@@ -95,6 +97,8 @@ def test_refuses_answers(
     payload: object = response.json()
     assert isinstance(payload, dict)
     assert (response.status_code, payload["code"]) == (status, code)
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert "content-security-policy" in response.headers
     assert "secret" not in str(payload["message"])
 
 
