@@ -74,6 +74,10 @@ library of templates. It keeps uploaded templates until someone deletes them. It
 Run from source, the app stores templates in `backend/data`, or in the directory
 named by `DOCGEN_DATA_DIR`. To remove them all, stop the app and delete that
 directory. A [container](#run-in-a-container) keeps them in its volume.
+Deleting a single template does not overwrite its file, and traces of it may
+stay on the disk, so encrypt the computer's disk if the documents are private.
+See
+[templates](docs/templates.md#deleting).
 
 There is no login: anyone who can reach the app can see, use and delete every
 template. Do not expose it to a network or the internet.
@@ -117,6 +121,8 @@ podman.socket`, then use `podman compose`.
 - **Stop** with `docker compose stop`. An upload in progress can finish.
 - **Update** by downloading the new version and running the same command, from
   any folder. Templates stay in a volume named `documents-generator_templates`.
+  A volume that a test version made is
+  [not upgraded](docs/templates.md#updating-and-going-back).
 - **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
   every template.
 

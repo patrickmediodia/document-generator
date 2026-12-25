@@ -5,12 +5,16 @@ import io
 import pathlib
 import subprocess
 import tarfile
+import tempfile
 import time
 
 from container_checks import api
 from container_checks import documents
 from container_checks import failures
 from container_checks import stack
+
+# Older formats are those of test versions, which the app does not open.
+_FIRST_KEPT_FORMAT = 3
 
 
 def _previous_folder(app: stack.Stack, revision: str) -> pathlib.Path:
@@ -41,7 +45,7 @@ def _previous_folder(app: stack.Stack, revision: str) -> pathlib.Path:
         capture_output=True,
         check=True,
     )
-    folder = app.scratch / "previous"
+    folder = pathlib.Path(tempfile.mkdtemp(dir=app.scratch))
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as files:
         files.extractall(folder, filter="data")
     return folder
@@ -70,12 +74,31 @@ def _keeps_its_name(app: stack.Stack, folder: pathlib.Path) -> None:
     )
 
 
-def keeps_templates(app: stack.Stack, revision: str) -> None:
-    """Adds templates to an earlier version and reads them in this one.
+def _refuses_to_start(app: stack.Stack, reason: str) -> None:
+    """Builds and starts this version on data that it must leave alone.
+
+    Args:
+        app: The test project, whose app is running.
+        reason: What the log has to say.
+    """
+    app.compose("stop", "app")
+    before = app.python_beside("data_digest.py")
+    up = ("up", "--build", "--detach", "--wait", "--wait-timeout", "30")
+    started = app.compose(*up, check=False)
+    logs = app.logs()
+    app.compose("stop", "app")
+    failures.require(started.returncode != 0, "the app started on this data")
+    failures.require(reason in logs, f"the log does not say: {reason}")
+    after = app.python_beside("data_digest.py")
+    failures.require(after == before, "the data was changed")
+
+
+def _fill_library(app: stack.Stack, revision: str) -> None:
+    """Starts a revision from a second folder and adds two templates.
 
     Args:
         app: The test project.
-        revision: The version to update from.
+        revision: The version to start.
     """
     previous = _previous_folder(app, revision)
     _keeps_its_name(app, previous)
@@ -83,6 +106,24 @@ def keeps_templates(app: stack.Stack, revision: str) -> None:
     for number in (1, 2):
         content = documents.letter(f"{{{{field_{number}}}}}")
         api.upload(app.port, f"Kept {number}.docx", content)
+
+
+def keeps_templates(app: stack.Stack, revision: str) -> None:
+    """Adds templates to an earlier version and reads them in this one.
+
+    A library of a test version is refused instead, and the templates of this
+    revision are then checked to survive a change of folder.
+
+    Args:
+        app: The test project.
+        revision: The version to update from.
+    """
+    _fill_library(app, revision)
+    if int(app.python("data_version.py")) < _FIRST_KEPT_FORMAT:
+        _refuses_to_start(app, "was made by a test version of the app")
+        failures.report("AC-009", "a test version's data: refused, unchanged")
+        app.compose("down", "--volumes")
+        _fill_library(app, "HEAD")
     before = app.python("library_state.py")
     app.start()
     status, page = api.request(app.port, "GET", "/")
@@ -127,22 +168,9 @@ def stop_waits_for_an_upload(app: stack.Stack) -> None:
     failures.report("AC-010", "stopping waited for an upload, which was kept")
 
 
-_NEWER = "a newer version of the app wrote it"
-
-
 def refuses_newer_data(app: stack.Stack) -> None:
     """Marks the data as written by a newer version, then starts the app."""
     version = app.python("data_version.py", "99")
-    app.compose("stop", "app")
-    before = app.python_beside("data_digest.py")
-    started = app.compose(
-        "up", "--detach", "--wait", "--wait-timeout", "30", check=False
-    )
-    logs = app.logs()
-    app.compose("stop", "app")
-    failures.require(started.returncode != 0, "the app started on newer data")
-    failures.require(_NEWER in logs, "the log does not say why")
-    after = app.python_beside("data_digest.py")
-    failures.require(after == before, "the newer data was changed")
+    _refuses_to_start(app, "a newer version of the app wrote it")
     app.python_beside("data_version.py", version)
     failures.report("AC-008", "newer data: no start, a reason, nothing changed")

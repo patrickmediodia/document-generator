@@ -115,7 +115,7 @@ def test_keeps_no_answer(
     assert response.status_code == status, response.text
     output = capfd.readouterr()
     assert MARK not in caplog.text + output.out + output.err
-    for path in data_directory.rglob("*"):
+    for path in filter(pathlib.Path.is_file, data_directory.rglob("*")):
         assert MARK.encode() not in path.read_bytes(), path
     if status != 200:
         assert MARK not in response.text

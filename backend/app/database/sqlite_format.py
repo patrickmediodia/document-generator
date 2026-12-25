@@ -1,10 +1,23 @@
-"""Creates the database's tables, and gives every template its hash."""
+"""Creates the database's tables, and refuses any other format."""
 
-import hashlib
+import pathlib
 import sqlite3
 
-SCHEMA_VERSION = 2
+from app import errors
+
+SCHEMA_VERSION = 3
 _CREATE = (
+    # Every file that may be on the disk, saved before the file is. A later
+    # table with files of its own needs three things: `REFERENCES files
+    # (sha256)`, which keeps its files from being removed, an index on that
+    # column, and a condition in `Database.unused_files`.
+    """
+CREATE TABLE IF NOT EXISTS files (
+  sha256 TEXT PRIMARY KEY
+    CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'),
+  size INTEGER NOT NULL
+) STRICT, WITHOUT ROWID
+""",
     """
 CREATE TABLE IF NOT EXISTS templates (
   id TEXT PRIMARY KEY,
@@ -12,20 +25,13 @@ CREATE TABLE IF NOT EXISTS templates (
   uploaded_at TEXT NOT NULL,
   fields TEXT NOT NULL,
   notices TEXT NOT NULL,
-  content BLOB NOT NULL
+  sha256 TEXT NOT NULL REFERENCES files (sha256)
 ) STRICT
 """,
-    # Apart from the files, so that reading a hash never walks through one.
-    """
-CREATE TABLE IF NOT EXISTS template_hashes (
-  template_id TEXT PRIMARY KEY,
-  sha256 TEXT NOT NULL
-) STRICT
-""",
-    # Not unique: a library can hold the same file more than once.
+    "CREATE UNIQUE INDEX IF NOT EXISTS templates_sha256 ON templates (sha256)",
     (
-        "CREATE INDEX IF NOT EXISTS template_hashes_sha256"
-        " ON template_hashes (sha256)"
+        "CREATE INDEX IF NOT EXISTS templates_uploaded_at"
+        " ON templates (uploaded_at)"
     ),
 )
 
@@ -34,46 +40,65 @@ def read_version(connection: sqlite3.Connection) -> int:
     """Reads the format of the library.
 
     Returns:
-        The format number, or 0 for a new library.
+        The format number, or 0 if none is written.
     """
     number: int = connection.execute("PRAGMA user_version").fetchone()[0]
     return number
 
 
-def _match_hashes(connection: sqlite3.Connection) -> None:
-    """Gives every template its hash, and removes each hash without one.
+def is_blank(connection: sqlite3.Connection) -> bool:
+    """Tells a database that nothing was ever written to.
 
-    An older library has no hashes, and an older copy of the app that is still
-    running adds and deletes templates without them.
+    Returns:
+        True if it has neither a format number nor tables.
     """
-    connection.execute(
-        "DELETE FROM template_hashes"
-        " WHERE template_id NOT IN (SELECT id FROM templates)"
+    return (
+        not read_version(connection)
+        and connection.execute("SELECT 1 FROM sqlite_master").fetchone() is None
     )
-    identifiers = connection.execute(
-        "SELECT id FROM templates"
-        " WHERE id NOT IN (SELECT template_id FROM template_hashes)"
-    ).fetchall()
-    # One file at a time, to keep no more than one in memory.
-    for (identifier,) in identifiers:
-        content = connection.execute(
-            "SELECT content FROM templates WHERE id = ?", (identifier,)
-        ).fetchone()[0]
-        connection.execute(
-            "INSERT INTO template_hashes VALUES (?, ?)",
-            (identifier, hashlib.sha256(content).hexdigest()),
-        )
 
 
-def bring_up_to_date(connection: sqlite3.Connection) -> None:
-    """Gives the library the current format, inside the caller's transaction.
+def require_current(
+    connection: sqlite3.Connection, directory: pathlib.Path
+) -> None:
+    """Refuses a database that is not blank and has another format.
 
     Args:
-        connection: A connection that holds the write lock, to a library whose
-            format is at most the current one.
+        connection: A connection to the database.
+        directory: The data directory, to name it.
+
+    Raises:
+        StartError: Another version of the app, or something else, wrote it.
+    """
+    version = read_version(connection)
+    if version == SCHEMA_VERSION or is_blank(connection):
+        return
+    if 0 < version < SCHEMA_VERSION:
+        raise errors.StartError(
+            f"The library in {directory} was made by a test version of the app"
+            " and cannot be opened. Nothing was changed. Set DOCGEN_DATA_DIR to"
+            " an empty folder, or use a new volume for the container. Then"
+            " upload the templates again."
+        )
+    if version > SCHEMA_VERSION:
+        raise errors.StartError(
+            f"Cannot open the library in {directory}: a newer version of the"
+            " app wrote it. Start that version."
+        )
+    raise errors.StartError(
+        f"Cannot open the library in {directory}: its database belongs to"
+        " something else. Set DOCGEN_DATA_DIR to an empty folder, or use a new"
+        " volume for the container."
+    )
+
+
+def create(connection: sqlite3.Connection) -> None:
+    """Creates what is missing, inside the caller's transaction.
+
+    Args:
+        connection: A connection that holds the write lock.
     """
     for statement in _CREATE:
         connection.execute(statement)
-    _match_hashes(connection)
-    # Writing on every start finds a read-only store early.
+    # Writing on every start finds a read-only library early.
     connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")

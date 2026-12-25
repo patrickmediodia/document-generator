@@ -1,0 +1,215 @@
+"""Keeps every template and its file together, by the order of its steps.
+
+A crash or power cut cannot leave a template without its file, as long as the
+disk keeps what it confirms:
+
+- A template is saved only after its file is on the disk, and is removed before
+  the file is.
+- A row for the file is saved before the file is written, and removed only with
+  the file. So every file on the disk is known, and nothing else is deleted.
+- The database refuses to remove that row while anything uses the file, and
+  lets nobody else change what uses it meanwhile.
+"""
+
+import logging
+import uuid
+
+from app import api_models
+from app import errors
+from app import file_folder
+from app.database import sqlite
+
+_LOGGER = logging.getLogger("uvicorn.error")
+
+
+class TemplateStore:
+    """Adds, reads and deletes templates with their files."""
+
+    def __init__(
+        self, database: sqlite.Database, files: file_folder.FileFolder
+    ) -> None:
+        """Sets where templates are kept.
+
+        Args:
+            database: Keeps the details, and the list of files.
+            files: Keeps the files.
+        """
+        self._database = database
+        self._files = files
+
+    def prepare(self) -> None:
+        """Opens the library, creating what a new one needs, and cleans up.
+
+        Raises:
+            StartError: The library cannot be opened. A refused start changes no
+                template or file.
+        """
+        try:
+            self._open()
+        except errors.StartError:
+            raise
+        except (OSError, errors.StorageError) as error:
+            raise errors.StartError(
+                f"Cannot use the data directory {self._files.directory}:"
+                f" {error}. Check that the app can read and write it and that"
+                " its disk has room, or restore a saved copy. Run from source,"
+                " DOCGEN_DATA_DIR can name another directory."
+            ) from error
+        self._clean_up_everything()
+
+    def _open(self) -> None:
+        # The files first: another copy that is starting a new library saves
+        # its database before it writes a file.
+        had_files = self._files.has_files()
+        with self._database.look() as library:
+            if library.is_blank and had_files:
+                raise errors.StartError(
+                    f"The files of the library in {self._files.directory} are"
+                    " there, but templates.sqlite3 is missing or empty. Nothing"
+                    " was changed. Put it back or restore a saved copy."
+                )
+            # Look again: another copy may have added the first template. It
+            # cannot delete it while the database is being looked at.
+            if library.has_template and not (
+                had_files or self._files.has_files()
+            ):
+                raise errors.StartError(
+                    "The database of the library in"
+                    f' {self._files.directory} is there, but the "files" folder'
+                    " is missing or empty. Nothing was changed. If the files"
+                    " are on another disk, connect it. Otherwise restore a"
+                    " saved copy."
+                )
+        self._files.create()
+        self._database.prepare()
+
+    def _clean_up_everything(self) -> None:
+        """Removes what a crash or a failure left behind. Never fails."""
+        try:
+            unused = self._database.unused_files()
+        except errors.StorageError as error:
+            _LOGGER.warning("Unused files are kept for now: %s", error)
+            return
+        for sha256 in unused:
+            self._clean_up(sha256)
+
+    def _clean_up(self, sha256: str) -> None:
+        """Removes a file and its row, if nothing uses them.
+
+        A failure is only logged, and the next start tries again.
+        """
+        try:
+            with self._database.change(sha256) as change:
+                # The database refuses while anything uses the file.
+                if change.forget_file():
+                    self._files.remove(sha256)
+                    self._files.flush_folder(sha256)
+        except errors.StorageError as error:
+            _LOGGER.warning(
+                "The unused file %s is kept for now: %s", sha256, error
+            )
+
+    def add(
+        self, template: api_models.Template, content: bytes
+    ) -> api_models.Template | None:
+        """Stores a template and its file, unless the file has a template.
+
+        A missing or damaged file is written again.
+
+        Args:
+            template: The template as the API describes it.
+            content: The uploaded file.
+
+        Returns:
+            None if the template was added, else the one that has the file.
+
+        Raises:
+            StorageError: The template or its file cannot be saved.
+        """
+        try:
+            return self._add(template, content)
+        except errors.StorageError:
+            self._clean_up(template.sha256)
+            raise
+
+    def _add(
+        self, template: api_models.Template, content: bytes
+    ) -> api_models.Template | None:
+        sha256 = template.sha256
+        while True:
+            # First save that the file may exist.
+            with self._database.change(sha256) as change:
+                change.announce(len(content))
+            with self._database.change(sha256) as change:
+                # Somebody deleted the file in between, so start again.
+                if not change.is_announced():
+                    continue
+                # Then put the file on the disk.
+                if self._files.read(sha256, len(content)) is None:
+                    self._files.write(sha256, content)
+                # Also for a good file: flushing it may have failed before.
+                self._files.flush_folder(sha256)
+                # Only now save the template.
+                holder = change.template_with_file()
+                if holder is None:
+                    change.add(template)
+                return holder
+
+    def delete(self, identifier: uuid.UUID) -> bool:
+        """Deletes one template, and its file if nothing else uses it.
+
+        Returns:
+            True if there was one with this ID.
+
+        Raises:
+            StorageError: The template cannot be removed.
+        """
+        file = self._database.file_of(identifier)
+        if file is None:
+            return False
+        # First remove the template, and save.
+        with self._database.change(file.sha256) as change:
+            if not change.remove(identifier):
+                return False
+        # Only then the file. Not after a failure above: a power cut could
+        # still bring the template back.
+        self._clean_up(file.sha256)
+        return True
+
+    def content(self, identifier: uuid.UUID) -> bytes | None:
+        """Reads the file of one template, and compares it.
+
+        Returns:
+            The file, or None if there is no template with this ID.
+
+        Raises:
+            StorageError: The file is missing or damaged.
+        """
+        file = self._database.file_of(identifier)
+        if file is None:
+            return None
+        content = self._files.read(file.sha256, file.size)
+        if content is not None:
+            return content
+        # It may have been deleted while it was read.
+        if self._database.file_of(identifier) is None:
+            return None
+        raise errors.StorageError(
+            f"the file {file.sha256} is missing or damaged"
+        )
+
+    def summaries(self) -> list[api_models.TemplateSummary]:
+        """Lists the templates. No file is read.
+
+        Returns:
+            Every template's summary, newest first.
+        """
+        return self._database.summaries()
+
+    def get(self, identifier: uuid.UUID) -> api_models.Template | None:
+        """Reads one template.
+
+        Returns:
+            The template, or None if there is none with this ID.
+        """
+        return self._database.get(identifier)
