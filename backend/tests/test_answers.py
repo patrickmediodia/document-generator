@@ -21,14 +21,12 @@ _EXTRA: dict[str, dict[str, object]] = {
 }
 
 
-def _field(
-    kind: str, identifier: str = "a", occurrences: int = 1, **changes: object
-) -> api_models.TemplateField:
+def _field(kind: str, **changes: object) -> api_models.TemplateField:
     common: dict[str, object] = {
-        "id": identifier,
-        "label": f"Field {identifier}",
+        "id": "a",
+        "label": "Field a",
         "type": kind,
-        "occurrences": occurrences,
+        "occurrences": 1,
     }
     return api_models.TemplateField.model_validate(
         common | _EXTRA[kind] | changes
@@ -130,20 +128,18 @@ def test_limits_one_answer_to_ten_thousand_characters(kind: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("answer", "occurrences"),
-    [("x" * 10_000, 500), ("\n" * 10_000, 25), ("\t" * 10_000, 25)],
-    ids=["characters", "line-breaks", "tabs"],
+    ("text", "cost"), [("abc", 3), ("a\nb", 22), ("\t\t", 40), ("", 0)]
 )
-def test_limits_the_text_that_answers_add(
-    answer: str, occurrences: int
-) -> None:
-    """Checks five million characters, with 20 for a line break or tab."""
-    within = _field("text", occurrences=occurrences)
-    over = _field("text", identifier="b", occurrences=1)
+def test_weighs_line_breaks_and_tabs(text: str, cost: int) -> None:
+    """Checks 20 for a line break or tab."""
+    assert answers.cost(text) == cost
 
-    assert answers.read([within], {"a": answer})
+
+def test_limits_the_text_that_answers_add() -> None:
+    """Checks five million characters."""
+    answers.require_room(5_000_000)
     with pytest.raises(errors.RefusedError) as refusal:
-        answers.read([within, over], {"a": answer, "b": "y"})
+        answers.require_room(5_000_001)
 
     assert refusal.value.code == api_models.ErrorCode.ANSWERS_TOO_LARGE
 

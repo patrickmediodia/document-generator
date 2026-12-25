@@ -84,11 +84,31 @@ def _value(field: api_models.TemplateField, answer: str | bool | None) -> Value:
             return _text(label, "" if answer is None else answer)
 
 
-def _cost(value: Value) -> int:
-    if not isinstance(value, str):
-        return 0
-    elements = value.count("\n") + value.count("\t")
-    return len(value) + elements * (_ELEMENT_COST - 1)
+def cost(text: str) -> int:
+    """Weighs a text by what writing it once takes.
+
+    Returns:
+        Its length, with 20 for a line break or tab.
+    """
+    elements = text.count("\n") + text.count("\t")
+    return len(text) + elements * (_ELEMENT_COST - 1)
+
+
+def require_room(added: int) -> None:
+    """Limits the text that answers add to a document.
+
+    Args:
+        added: The cost of every text, once for each place it is written.
+
+    Raises:
+        errors.RefusedError: It is too much.
+    """
+    if added > MAX_ADDED_CHARACTERS:
+        raise errors.RefusedError(
+            api_models.ErrorCode.ANSWERS_TOO_LARGE,
+            "The answers would add too much text to the document. Shorten "
+            "the answers that appear in many places.",
+        )
 
 
 def read(
@@ -106,7 +126,7 @@ def read(
 
     Raises:
         errors.RefusedError: An answer is for no field, does not suit its
-            field, or the answers would add too much text.
+            field or is too long.
     """
     if answers.keys() - {field.root.id for field in fields}:
         raise errors.RefusedError(
@@ -114,16 +134,7 @@ def read(
             "An answer is for a field that this template does not have. "
             "Reload the form, then try again.",
         )
-    values: dict[str, Value] = {}
-    added = 0
-    for field in fields:
-        value = _value(field, answers.get(field.root.id))
-        values[field.root.id] = value
-        added += _cost(value) * field.root.occurrences
-    if added > MAX_ADDED_CHARACTERS:
-        raise errors.RefusedError(
-            api_models.ErrorCode.ANSWERS_TOO_LARGE,
-            "The answers would add too much text to the document. Shorten "
-            "the answers that appear in many places.",
-        )
-    return values
+    return {
+        field.root.id: _value(field, answers.get(field.root.id))
+        for field in fields
+    }
