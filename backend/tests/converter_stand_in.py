@@ -1,9 +1,12 @@
 """Plays a converter on the app's socket, doing only what a test says."""
 
 import asyncio
+from collections.abc import Iterator
+import contextlib
 import pathlib
 import socket
 import tempfile
+import threading
 import time
 import types
 from typing import Self
@@ -128,6 +131,33 @@ class StandIn:
             return await self._receive(1) == b""
         except ConnectionResetError:
             return True
+
+
+def _convert_all(connection: socket.socket) -> None:
+    with connection.makefile("rb") as requests:
+        for line in requests:
+            requests.read(int(line.removeprefix(b"convert ")))
+            connection.sendall(b"done %d\n" % len(PDF) + PDF + b"ready\n")
+
+
+@contextlib.contextmanager
+def converting(folder: pathlib.Path) -> Iterator[None]:
+    """Answers every document with a PDF, from its own thread.
+
+    For tests whose requests are not asynchronous. The app has to listen in the
+    folder already, and notices the converter a moment after this begins.
+    """
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.connect(str(folder / "converter.sock"))
+        connection.sendall(b"ready\n")
+        thread = threading.Thread(target=_convert_all, args=(connection,))
+        thread.start()
+        try:
+            yield
+        finally:
+            # Ends the thread's wait for the next document.
+            connection.shutdown(socket.SHUT_RDWR)
+            thread.join()
 
 
 class Folders:
