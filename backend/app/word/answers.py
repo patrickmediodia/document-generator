@@ -29,7 +29,11 @@ def _text(label: str, answer: str | bool) -> str:
         raise _invalid(label, "text")
     text = run_text.clean(answer)
     if len(text) > MAX_ANSWER_LENGTH:
-        raise _invalid(label, f"at most {MAX_ANSWER_LENGTH:,} characters")
+        raise errors.RefusedError(
+            api_models.ErrorCode.ANSWERS_TOO_LARGE,
+            f"The answer for \u201c{label}\u201d is over "
+            f"{MAX_ANSWER_LENGTH:,} characters. Shorten it, then try again.",
+        )
     return text
 
 

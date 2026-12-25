@@ -79,7 +79,6 @@ def test_accepts_any_text_for_a_list_that_allows_other_values() -> None:
     ("kind", "answer"),
     [
         ("text", True),
-        ("text", "secret" + "x" * 10_000),
         ("choice", "secret"),
         ("choice", "30"),
         ("choice", False),
@@ -115,6 +114,19 @@ def test_refuses_an_unknown_field_without_repeating_its_id() -> None:
     assert refusal.value.code == api_models.ErrorCode.INVALID_ANSWERS
     assert "secret" not in refusal.value.message
     assert "Reload the form" in refusal.value.message
+
+
+@pytest.mark.parametrize("kind", ["text", "choice"])
+def test_limits_one_answer_to_ten_thousand_characters(kind: str) -> None:
+    """Checks that a longer answer is too large, not invalid."""
+    field = _field("text") if kind == "text" else _field(kind, allows_other=True)
+
+    with pytest.raises(errors.RefusedError) as refusal:
+        answers.read([field], {"a": "secret" + "x" * 9_995})
+
+    assert refusal.value.code == api_models.ErrorCode.ANSWERS_TOO_LARGE
+    assert "\u201cField a\u201d" in refusal.value.message
+    assert "secret" not in refusal.value.message
 
 
 @pytest.mark.parametrize(
