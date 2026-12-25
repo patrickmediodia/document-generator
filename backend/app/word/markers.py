@@ -3,6 +3,7 @@
 import bisect
 from collections.abc import Iterator
 import dataclasses
+import functools
 import itertools
 import re
 
@@ -53,6 +54,18 @@ def _malformed(rest: list[str]) -> Iterator[places.Skipped]:
             api_models.NoticeCode.MALFORMED_MARKER,
             left[start : start + _EXCERPT_LENGTH].replace("\x00", " "),
         )
+
+
+# A document can repeat one marker hundreds of thousands of times.
+@functools.lru_cache(maxsize=1024)
+def _named(text: str) -> tuple[str, str, str]:
+    """Reads a marker's name once for each way it is written.
+
+    Returns:
+        The name, its key and its label.
+    """
+    name = names.read(text)
+    return name, names.key(name), names.label(name)
 
 
 class ParagraphText:
@@ -118,8 +131,7 @@ class ParagraphText:
         rest: list[str] = []
         end = 0
         for match in _MARKER.finditer(joined):
-            name = names.read(match[1])
-            key = names.key(name)
+            name, key, label = _named(match[1])
             if not key:
                 continue
             rest.append(joined[end : match.start()])
@@ -132,7 +144,7 @@ class ParagraphText:
             yield places.Place(
                 key=f"name:{key}",
                 kind=places.Kind.TEXT,
-                label=names.label(name),
+                label=label,
                 element=self._runs[first].element,
                 slices=self._slices(match.span(), starts, range(first, last)),
                 position=self._runs[first].position,

@@ -106,18 +106,19 @@ def _write(
     with zipfile.ZipFile(buffer, "w") as output:
         for entry in zipped.infolist():
             name = entry.filename.lower()
-            if name in changed:
-                data = etree.tostring(
-                    changed[name].getroottree(),
+            copied = zipfile.ZipInfo(entry.filename, entry.date_time)
+            copied.compress_type = zipfile.ZIP_DEFLATED
+            if name not in changed:
+                output.writestr(copied, package.read(name))
+                continue
+            # Written as it is made, so the XML is never held as a whole.
+            with output.open(copied, "w") as stream:
+                changed[name].getroottree().write(
+                    stream,
                     encoding="UTF-8",
                     xml_declaration=True,
                     standalone=True,
                 )
-            else:
-                data = package.read(name)
-            copied = zipfile.ZipInfo(entry.filename, entry.date_time)
-            copied.compress_type = zipfile.ZIP_DEFLATED
-            output.writestr(copied, data)
     return buffer.getvalue()
 
 

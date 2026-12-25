@@ -1,6 +1,6 @@
 """Walks a document's parts to find every place a value goes."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator
 import dataclasses
 import enum
 import itertools
@@ -154,12 +154,13 @@ class _Walker:
 
 
 def find(
-    parts: Sequence[etree._Element],
+    parts: Iterable[etree._Element],
 ) -> Iterator[places.Place | places.Skipped]:
     """Yields every place a value goes.
 
     Args:
-        parts: The roots of the parts that can hold fields.
+        parts: The roots of the parts that can hold fields. The next is asked
+            for only after every place of the one before has been yielded.
 
     Yields:
         Each place. A paragraph's markers follow anything nested in it, so

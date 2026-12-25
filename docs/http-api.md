@@ -34,8 +34,9 @@ guide, with absolute imports.
 | `local_source.py` | Refusing requests from other hosts and websites |
 | `request_guard.py` | Refusing a document request before its body is parsed |
 | `uploads.py` | Reading an upload's body within its limits |
-| `upload_queue.py` | Giving each upload its place and turn |
-| `checking.py` | Running each document check in its own process |
+| `upload_queue.py` | Giving each upload and filling its place and turn |
+| `checking.py` | Running each check and filling in its own process |
+| `document_maker.py` | Making a filled document from a stored template |
 | `template_library.py` | Adding, finding and deleting templates |
 | `config.py` | Settings read from the environment |
 | `exception_handlers.py` | Errors turned into the contract's error body |
@@ -44,6 +45,8 @@ guide, with absolute imports.
 | `api_models.py` | Models generated from the specification |
 | `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |
+| `word/fill.py` | The program that fills one document in its own process |
+| `word/filling/` | Writing answers into a checked document |
 | `word/rules/` | What a document can hold |
 
 The store, the upload queue and the checker are

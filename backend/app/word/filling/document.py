@@ -1,6 +1,6 @@
 """Fills every place in the parts of a document."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 
 from lxml import etree
 
@@ -71,16 +71,18 @@ def fill(
     Returns:
         The names of the parts that changed.
     """
-    names = {root: name for name, root in roots.items()}
     filler = _Filler(order, language)
     changed: set[str] = set()
-    for found in place_finder.find(list(roots.values())):
-        if isinstance(found, places.Skipped):
-            continue
-        # Asked before writing, which takes marker elements out of the tree.
-        element = found.slices[0].element if found.slices else found.element
-        root = element.getroottree().getroot()
-        if filler.fill(found):
-            changed.add(names[root])
+    current = ""
+
+    def read() -> Iterator[etree._Element]:
+        nonlocal current
+        for name, root in roots.items():
+            current = name
+            yield root
+
+    for found in place_finder.find(read()):
+        if isinstance(found, places.Place) and filler.fill(found):
+            changed.add(current)
     filler.markers.finish()
     return changed

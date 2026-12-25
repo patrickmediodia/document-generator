@@ -25,6 +25,27 @@ def _kept(text: str) -> list[etree._Element]:
     return [element]
 
 
+def _retype(
+    element: etree._Element, edits: Sequence[tuple[int, int, str]]
+) -> None:
+    """Changes the text of a text element where it is.
+
+    This takes far less memory and time than new elements, which answers need
+    only for line breaks and tabs.
+    """
+    original = element.text or ""
+    pieces: list[str] = []
+    done = 0
+    for start, end, text in edits:
+        pieces += (original[done:start], run_text.clean(text))
+        done = end
+    pieces.append(original[done:])
+    written = "".join(pieces)
+    element.text = written
+    if written != written.strip():
+        element.set(_SPACE, "preserve")
+
+
 def _rewrite(
     element: etree._Element, edits: Sequence[tuple[int, int, str]]
 ) -> None:
@@ -34,6 +55,11 @@ def _rewrite(
         element: A text element, or a character that Word saves as an element.
         edits: The start, end and new text of each part, in order.
     """
+    if element.tag == _TEXT and not any(
+        "\n" in text or "\t" in text for _, _, text in edits
+    ):
+        _retype(element, edits)
+        return
     # A character saved as an element is always covered as a whole.
     original = element.text or "" if element.tag == _TEXT else "-"
     written: list[etree._Element] = []
