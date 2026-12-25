@@ -1,13 +1,18 @@
 """Tests making a document over HTTP, with real processes."""
 
+import pathlib
+import sys
 import uuid
 
+import apps
 import documents
 from fastapi import testclient
 import filled
 import httpx2
 import pytest
 
+from app import checking
+from app import dependencies
 from app import upload_queue
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -130,6 +135,63 @@ def test_is_busy_when_no_place_is_free(
     response = _fill(client, identifier, {})
 
     assert response.status_code == 503
+
+
+PROBES = pathlib.Path(__file__).with_name("probes.py")
+_CRASHES = (sys.executable, "-B", str(PROBES), "crash")
+_MISSING = ("/nonexistent/program",)
+
+
+@pytest.mark.parametrize(
+    ("limit", "checker"),
+    [
+        ("PLACES", None),
+        ("CHECKS_AT_ONCE", None),
+        ("", checking.Checker(command=_CRASHES, seconds=30)),
+        ("", checking.Checker(command=_MISSING)),
+        ("", checking.Checker(fill_command=_CRASHES, seconds=30)),
+        ("", checking.Checker(fill_command=_MISSING)),
+    ],
+    ids=[
+        "no-place",
+        "no-turn",
+        "finding-fails",
+        "finding-cannot-start",
+        "filling-fails",
+        "filling-cannot-start",
+    ],
+)
+def test_speaks_of_filling_when_it_cannot_fill(
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    limit: str,
+    checker: checking.Checker | None,
+) -> None:
+    """Checks that no refusal tells of a check, which the person never asked."""
+    with testclient.TestClient(
+        apps.create(data_directory), base_url="http://localhost"
+    ) as client:
+        identifier = _upload(client)
+    monkeypatch.setattr(upload_queue, "WAIT_SECONDS", 0.1)
+    if limit:
+        monkeypatch.setattr(upload_queue, limit, 0)
+    application = apps.create(data_directory)
+    if checker is not None:
+        application.dependency_overrides[dependencies.get_checker] = lambda: (
+            checker
+        )
+
+    with testclient.TestClient(
+        application, base_url="http://localhost"
+    ) as client:
+        response = _fill(client, identifier, {})
+
+    payload: object = response.json()
+    assert isinstance(payload, dict)
+    message = str(payload["message"])
+    assert payload["code"] in ("server_busy", "check_failed")
+    assert "check" not in message.lower()
+    assert "then upload that file" not in message
 
 
 def test_leaves_the_template_as_it_was(client: testclient.TestClient) -> None:

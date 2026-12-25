@@ -21,6 +21,10 @@ BUSY = (
     api_models.ErrorCode.SERVER_BUSY,
     "Many files are being checked just now. Try again in a minute.",
 )
+FILLING_BUSY = (
+    api_models.ErrorCode.SERVER_BUSY,
+    "Many documents are being made just now. Try again in a minute.",
+)
 
 
 class UploadQueue:
@@ -49,8 +53,13 @@ class UploadQueue:
             self._taken -= 1
 
     @contextlib.asynccontextmanager
-    async def _turn(self) -> AsyncIterator[None]:
-        """Waits for a turn to check and store a document.
+    async def _turn(
+        self, busy: tuple[api_models.ErrorCode, str]
+    ) -> AsyncIterator[None]:
+        """Waits for a turn to work on a document.
+
+        Args:
+            busy: The refusal of a wait that is too long.
 
         Raises:
             errors.RefusedError: The wait was too long.
@@ -59,7 +68,7 @@ class UploadQueue:
             async with asyncio.timeout(WAIT_SECONDS):
                 await self._turns.acquire()
         except TimeoutError as error:
-            raise errors.RefusedError(*BUSY) from error
+            raise errors.RefusedError(*busy) from error
         try:
             yield
         finally:
@@ -67,7 +76,7 @@ class UploadQueue:
 
     @contextlib.asynccontextmanager
     async def _awaited_turn(
-        self, request: fastapi.Request
+        self, request: fastapi.Request, busy: tuple[api_models.ErrorCode, str]
     ) -> AsyncIterator[None]:
         """Waits for a turn for a client that is still there.
 
@@ -75,7 +84,7 @@ class UploadQueue:
             errors.RefusedError: The wait was too long.
             requests.ClientDisconnect: The client left before its turn.
         """
-        async with self._turn():
+        async with self._turn(busy):
             # Nobody would see the result, and a retry would repeat the work
             # or store a file twice.
             if await request.is_disconnected():
@@ -95,8 +104,8 @@ class UploadQueue:
         """
         with self._place() as placed:
             if not placed:
-                raise errors.RefusedError(*BUSY)
-            async with self._awaited_turn(request):
+                raise errors.RefusedError(*FILLING_BUSY)
+            async with self._awaited_turn(request, FILLING_BUSY):
                 yield
 
     @contextlib.asynccontextmanager
@@ -123,5 +132,5 @@ class UploadQueue:
                     await uploads.discard(request)
                     raise errors.RefusedError(*BUSY)
                 content = await uploads.read(request)
-            async with self._awaited_turn(request):
+            async with self._awaited_turn(request, BUSY):
                 yield content

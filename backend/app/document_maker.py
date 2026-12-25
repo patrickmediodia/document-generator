@@ -58,7 +58,7 @@ class DocumentMaker:
             content = await concurrency.run_in_threadpool(
                 self._library.content, identifier
             )
-            scan = await self._checker.check(content)
+            scan = await self._checker.find_fields(content)
             written = await concurrency.run_in_threadpool(
                 prepare.make, scan, answers
             )

@@ -5,6 +5,7 @@ import contextlib
 import logging
 import pathlib
 import sys
+from typing import NamedTuple
 
 import pydantic
 
@@ -36,18 +37,36 @@ _NOT_FILLED = (
         "document simpler in Word and upload it again."
     ),
 )
-_CANNOT_START = (
+_CANNOT_CHECK = (
     api_models.ErrorCode.SERVER_BUSY,
     "Files cannot be checked just now. Try again in a minute.",
 )
+_CANNOT_FILL = (
+    api_models.ErrorCode.SERVER_BUSY,
+    "Documents cannot be filled just now. Try again in a minute.",
+)
+_Failure = tuple[api_models.ErrorCode, str]
+
+
+class _Refusals(NamedTuple):
+    """What to say when a process does not do its work."""
+
+    failed: _Failure
+    unstarted: _Failure
+
+
+_UPLOAD = _Refusals(_FAILED, _CANNOT_CHECK)
+_FILLING = _Refusals(_NOT_FILLED, _CANNOT_FILL)
 
 
 # The child finds the app package here, as it has no environment.
 _APP_PARENT = pathlib.Path(__file__).resolve().parents[1]
 
 
-async def _start(command: tuple[str, ...]) -> asyncio.subprocess.Process:
-    """Starts the checking program with pipes and an empty environment.
+async def _start(
+    command: tuple[str, ...], unstarted: _Failure
+) -> asyncio.subprocess.Process:
+    """Starts a document program with pipes and an empty environment.
 
     Returns:
         The process.
@@ -65,8 +84,8 @@ async def _start(command: tuple[str, ...]) -> asyncio.subprocess.Process:
             cwd=_APP_PARENT,
         )
     except OSError as error:
-        _LOGGER.warning("A check cannot start: %s", error)
-        raise errors.RefusedError(*_CANNOT_START) from error
+        _LOGGER.warning("A document process cannot start: %s", error)
+        raise errors.RefusedError(*unstarted) from error
 
 
 async def _send(process: asyncio.subprocess.Process, content: bytes) -> None:
@@ -82,7 +101,6 @@ MAX_RESULT_BYTES = 8 * 1024 * 1024
 # A file of 10 MB with 5 million characters added to it, and room to spare.
 MAX_DOCUMENT_BYTES = 48 * 1024 * 1024
 _CHUNK_BYTES = 64 * 1024
-_Failure = tuple[api_models.ErrorCode, str]
 
 
 async def _receive(
@@ -144,7 +162,7 @@ async def _end(process: asyncio.subprocess.Process) -> None:
     await process.wait()
 
 
-def _require_success(status: int, failure: _Failure) -> None:
+def _require_success(status: int, refusals: _Refusals) -> None:
     """Judges how the process ended.
 
     Raises:
@@ -152,10 +170,10 @@ def _require_success(status: int, failure: _Failure) -> None:
     """
     if status == isolated.SETUP_FAILED_EXIT:
         _LOGGER.warning("A document process could not set its limits.")
-        raise errors.RefusedError(*_CANNOT_START)
+        raise errors.RefusedError(*refusals.unstarted)
     if status != 0:
         _LOGGER.warning("A document process ended with status %d.", status)
-        raise errors.RefusedError(*failure)
+        raise errors.RefusedError(*refusals.failed)
 
 
 def _parse(output: bytes, failure: _Failure) -> results.Result:
@@ -203,7 +221,7 @@ class Checker:
         command: tuple[str, ...],
         data: bytes,
         limit: int,
-        failure: _Failure,
+        refusals: _Refusals,
     ) -> bytes:
         """Runs one program on some input.
 
@@ -213,18 +231,37 @@ class Checker:
         Raises:
             errors.RefusedError: It cannot run, or did not end well.
         """
-        process = await _start(command)
+        process = await _start(command, refusals.unstarted)
         try:
             output, status = await _converse(
-                process, data, self._seconds, limit, failure
+                process, data, self._seconds, limit, refusals.failed
             )
         finally:
             await _end(process)
-        _require_success(status, failure)
+        _require_success(status, refusals)
         return output
 
+    async def _accepted(
+        self, content: bytes, refusals: _Refusals
+    ) -> results.Accepted:
+        """Runs the checking program.
+
+        Returns:
+            What it found.
+
+        Raises:
+            errors.RefusedError: The file cannot be used, or the run failed.
+        """
+        output = await self._run(
+            self._command, content, MAX_RESULT_BYTES, refusals
+        )
+        result = await asyncio.to_thread(_parse, output, refusals.failed)
+        if isinstance(result, results.Refused):
+            raise errors.RefusedError(result.code, result.message)
+        return result
+
     async def check(self, content: bytes) -> results.Accepted:
-        """Checks a document.
+        """Checks an uploaded document.
 
         Args:
             content: The file.
@@ -235,13 +272,21 @@ class Checker:
         Raises:
             errors.RefusedError: The file cannot be used or checked.
         """
-        output = await self._run(
-            self._command, content, MAX_RESULT_BYTES, _FAILED
-        )
-        result = await asyncio.to_thread(_parse, output, _FAILED)
-        if isinstance(result, results.Refused):
-            raise errors.RefusedError(result.code, result.message)
-        return result
+        return await self._accepted(content, _UPLOAD)
+
+    async def find_fields(self, content: bytes) -> results.Accepted:
+        """Checks a stored document again, to fill it.
+
+        Args:
+            content: The file.
+
+        Returns:
+            Its fields, and what filling needs.
+
+        Raises:
+            errors.RefusedError: The file cannot be used or filled.
+        """
+        return await self._accepted(content, _FILLING)
 
     async def fill(self, content: bytes, written: order.Order) -> bytes:
         """Fills a document that has been checked.
@@ -258,7 +303,7 @@ class Checker:
         """
         data = await asyncio.to_thread(fill.request, content, written)
         output = await self._run(
-            self._fill_command, data, MAX_DOCUMENT_BYTES, _NOT_FILLED
+            self._fill_command, data, MAX_DOCUMENT_BYTES, _FILLING
         )
         if output.startswith(b"PK"):
             return output
@@ -279,9 +324,9 @@ class Checker:
                 self._fill_command,
                 fill.sample_request(),
                 MAX_DOCUMENT_BYTES,
-                _NOT_FILLED,
+                _FILLING,
             )
         except errors.RefusedError as error:
             raise RuntimeError(
-                f"The built-in sample document cannot be checked: {error}"
+                f"The built-in sample cannot be checked and filled: {error}"
             ) from error
