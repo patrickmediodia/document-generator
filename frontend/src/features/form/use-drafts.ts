@@ -3,11 +3,12 @@ import {useMemo, useState} from 'react';
 
 import {emptyDraft, isUnfinished, withAnswer} from './answers';
 import type {Answers, Draft} from './answers';
+import type {FormField} from './form-template';
 
 export interface DraftActions {
   answer: (
     templateId: string,
-    fieldId: string,
+    field: FormField,
     value: string | boolean,
   ) => void;
   clear: (templateId: string) => void;
@@ -39,10 +40,10 @@ export function useDrafts(): Drafts {
     }
 
     return {
-      answer(templateId: string, fieldId: string, value: string | boolean) {
+      answer(templateId: string, field: FormField, value: string | boolean) {
         change(templateId, (draft) => ({
           ...draft,
-          answers: withAnswer(draft.answers, fieldId, value),
+          answers: withAnswer(draft.answers, field, value),
         }));
       },
       clear(templateId: string) {

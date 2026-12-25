@@ -20,7 +20,7 @@ interface FormFieldProps {
   field: Description;
   answer: string | boolean | undefined;
   isUnfinishedDate: boolean;
-  onAnswer: (fieldId: string, value: string | boolean) => void;
+  onAnswer: (field: Description, value: string | boolean) => void;
   onUnfinishedDate: (fieldId: string, isUnfinished: boolean) => void;
 }
 
@@ -39,7 +39,7 @@ function Control({
 }: ControlSwitchProps): ReactElement {
   const text = typeof answer === 'string' ? answer : '';
   function take(value: string | boolean) {
-    onAnswer(field.id, value);
+    onAnswer(field, value);
   }
 
   switch (field.type) {
@@ -72,7 +72,7 @@ function Control({
       return (
         <Checkbox
           label={field.label}
-          checked={answer === true}
+          checked={(answer ?? field.checked) === true}
           onChange={(_event, data) => take(data.checked === true)}
         />
       );

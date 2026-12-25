@@ -12,7 +12,7 @@ import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
 import {useUnfinishedDates} from './fields/use-unfinished-dates';
 import {FormHeader} from './form-header';
-import type {FormTemplate} from './form-template';
+import type {FormField as Description, FormTemplate} from './form-template';
 import type {DraftActions} from './use-drafts';
 
 const useStyles = makeStyles({
@@ -56,6 +56,7 @@ export function TemplateForm({
   const download = useDownload({
     templateId,
     templateName: name,
+    fields,
     onSaved: (answers) => actions.markDownloaded(templateId, answers),
   });
   const {dismiss, isGone} = download;
@@ -69,10 +70,10 @@ export function TemplateForm({
   }, [isGone, actions, templateId]);
 
   const answer = useCallback(
-    (fieldId: string, value: string | boolean) => {
+    (field: Description, value: string | boolean) => {
       // The message is about answers that have now changed.
       dismiss();
-      actions.answer(templateId, fieldId, value);
+      actions.answer(templateId, field, value);
     },
     [actions, dismiss, templateId],
   );

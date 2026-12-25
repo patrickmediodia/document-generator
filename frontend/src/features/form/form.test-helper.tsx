@@ -45,8 +45,9 @@ export function choice(
   };
 }
 
-export function checkbox(label: string): Field {
-  return {id: `name:${label}`, label, occurrences: 1, type: 'checkbox'};
+export function checkbox(label: string, checked = false): Field {
+  const id = `name:${label}`;
+  return {id, label, occurrences: 1, type: 'checkbox', checked};
 }
 
 export function templateResponse(fields: Field[], name = 'Offer'): Response {

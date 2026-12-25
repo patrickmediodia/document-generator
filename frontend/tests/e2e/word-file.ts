@@ -96,6 +96,8 @@ export interface FormFields {
   dropdown?: Readonly<Record<string, readonly string[]>>;
   combobox?: Readonly<Record<string, readonly string[]>>;
   checkbox?: readonly string[];
+  /** Checkboxes that the document has ticked. */
+  ticked?: readonly string[];
 }
 
 /** Makes a .docx whose fields come in the order of the kinds above. */
@@ -105,6 +107,7 @@ export function formDocument({
   dropdown = {},
   combobox = {},
   checkbox = [],
+  ticked = [],
 }: FormFields): Buffer {
   const dateKind = '<w:date><w:dateFormat w:val="d MMMM yyyy"/></w:date>';
   return wordPackage(
@@ -118,6 +121,12 @@ export function formDocument({
         control(name, list('comboBox', options)),
       ),
       ...checkbox.map((name) => control(name, '<w14:checkbox/>')),
+      ...ticked.map((name) =>
+        control(
+          name,
+          '<w14:checkbox><w14:checked w14:val="1"/></w14:checkbox>',
+        ),
+      ),
     ].join(''),
   );
 }

@@ -11,6 +11,12 @@ interface FieldBase {
   occurrences: number;
 }
 
+interface CheckboxField extends FieldBase {
+  type: 'checkbox';
+  /** Whether the template has the box ticked. */
+  checked: boolean;
+}
+
 interface ChoiceField extends FieldBase {
   type: 'choice';
   /** Whether other text than an option is accepted. */
@@ -20,7 +26,9 @@ interface ChoiceField extends FieldBase {
 }
 
 export type FormField =
-  (FieldBase & {type: Exclude<ApiField['type'], 'choice'>}) | ChoiceField;
+  | (FieldBase & {type: Exclude<ApiField['type'], 'checkbox' | 'choice'>})
+  | CheckboxField
+  | ChoiceField;
 
 export interface FormTemplate {
   name: string;
@@ -45,6 +53,15 @@ function readChoice(
     : undefined;
 }
 
+function readCheckbox(
+  base: FieldBase,
+  {checked}: Record<string, unknown>,
+): CheckboxField | undefined {
+  return typeof checked === 'boolean'
+    ? {...base, type: 'checkbox', checked}
+    : undefined;
+}
+
 function readBase(value: Record<string, unknown>): FieldBase | undefined {
   const {id, label, occurrences} = value;
   return typeof id === 'string' &&
@@ -60,13 +77,16 @@ function readField(value: unknown): FormField | undefined {
   }
   const base = readBase(value);
   const {type} = value;
-  if (base && type === 'choice') {
+  if (!base) {
+    return undefined;
+  }
+  if (type === 'choice') {
     return readChoice(base, value);
   }
-  if (base && (type === 'text' || type === 'date' || type === 'checkbox')) {
-    return {...base, type};
+  if (type === 'checkbox') {
+    return readCheckbox(base, value);
   }
-  return undefined;
+  return type === 'text' || type === 'date' ? {...base, type} : undefined;
 }
 
 export async function readFormTemplate(

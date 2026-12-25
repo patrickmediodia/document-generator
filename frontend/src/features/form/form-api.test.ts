@@ -17,7 +17,13 @@ const fields = [
     allows_other: true,
     options: [{label: 'Leeds', value: 'LDS'}],
   },
-  {id: 'name:d', label: 'D', occurrences: 1, type: 'checkbox'},
+  {
+    id: 'name:d',
+    label: 'D',
+    occurrences: 1,
+    type: 'checkbox',
+    checked: true,
+  },
 ];
 const template = {
   id,
@@ -96,7 +102,13 @@ test('reads a template with every kind of field, in its order', async () => {
           allowsOther: true,
           options: ['Leeds'],
         },
-        {id: 'name:d', label: 'D', occurrences: 1, type: 'checkbox'},
+        {
+          id: 'name:d',
+          label: 'D',
+          occurrences: 1,
+          type: 'checkbox',
+          checked: true,
+        },
       ],
     },
   });
@@ -115,6 +127,10 @@ test.each([
   ['no id', {...template, fields: [{...fields[0], id: undefined}]}],
   ['no count', {...template, fields: [{...fields[0], occurrences: -1}]}],
   ['no options', {...template, fields: [{...fields[2], options: undefined}]}],
+  [
+    'no word on a tick',
+    {...template, fields: [{...fields[3], checked: undefined}]},
+  ],
   [
     'an option without a label',
     {...template, fields: [{...fields[2], options: [{value: 'x'}]}]},

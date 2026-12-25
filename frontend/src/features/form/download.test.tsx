@@ -476,3 +476,73 @@ test('says before deleting that unfinished answers go too', async () => {
   const started = await screen.findByRole('alertdialog');
   expect(within(started).getByText(warning)).toBeDefined();
 });
+
+const boxes = [
+  checkbox('Insured', true),
+  checkbox('Parking', true),
+  checkbox('Remote'),
+];
+
+function box(name: string) {
+  return screen.getByRole<HTMLInputElement>('checkbox', {name});
+}
+
+function ticks() {
+  return ['Insured', 'Parking', 'Remote'].map((name) => box(name).checked);
+}
+
+test('starts with the template’s ticks, which are not answers', async () => {
+  await openForm(library(boxes));
+
+  expect(ticks()).toStrictEqual([true, true, false]);
+  expect(screen.queryByRole('button', {name: 'Clear answers'})).toBeNull();
+  expect(asksBeforeLeaving()).toBe(false);
+  await goTo('#/');
+  await screen.findByRole('link', {name: 'Offer'});
+  expect(screen.queryByText('Unfinished')).toBeNull();
+});
+
+test('downloads a form of only untouched boxes, keeping its ticks', async () => {
+  const {fetch} = await openForm(library(boxes));
+
+  press('Download Word file');
+  await downloaded();
+
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
+    answers: {'name:Insured': true, 'name:Parking': true},
+  });
+  expect(asksBeforeLeaving()).toBe(false);
+});
+
+test('keeps a box unticked through the gallery, and sends it so', async () => {
+  const {fetch} = await openForm(library(boxes));
+  fireEvent.click(box('Parking'));
+  expect(asksBeforeLeaving()).toBe(true);
+
+  await goTo('#/');
+  await screen.findByText('Unfinished');
+  await goTo(address);
+  await screen.findByRole('heading', {level: 1, name: 'Offer'});
+  expect(ticks()).toStrictEqual([true, false, false]);
+  press('Download Word file');
+  await downloaded();
+
+  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
+    answers: {'name:Insured': true, 'name:Parking': false},
+  });
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
+});
+
+test('brings the ticks back on Clear answers', async () => {
+  await openForm(library(boxes));
+  fireEvent.click(box('Insured'));
+  fireEvent.click(box('Remote'));
+
+  press('Clear answers');
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Clear'}));
+
+  await waitFor(() => expect(ticks()).toStrictEqual([true, true, false]));
+  expect(screen.queryByRole('button', {name: 'Clear answers'})).toBeNull();
+});

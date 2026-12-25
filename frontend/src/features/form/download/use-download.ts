@@ -5,8 +5,10 @@ import {useCallback, useState} from 'react';
 import {useRequestSignal} from '@/components/use-request-signal';
 import type {ApiResult} from '@/lib/request-api';
 
+import {answersToSend} from '../answers';
 import type {Answers} from '../answers';
 import {createDocument} from '../form-api';
+import type {FormField} from '../form-template';
 import {saveFile} from './save-file';
 
 export type Outcome =
@@ -53,12 +55,14 @@ interface Download {
 interface DownloadTarget {
   templateId: string;
   templateName: string;
+  fields: readonly FormField[];
   onSaved: (answers: Answers) => void;
 }
 
 export function useDownload({
   templateId,
   templateName,
+  fields,
   onSaved,
 }: DownloadTarget): Download {
   const [latest, setLatest] = useState<{id: number; outcome?: Outcome}>({
@@ -81,7 +85,11 @@ export function useDownload({
     setIsPreparing(true);
     announce('Preparing…', {polite: true});
 
-    const answer = await createDocument(templateId, answers, newSignal());
+    const answer = await createDocument(
+      templateId,
+      answersToSend(fields, answers),
+      newSignal(),
+    );
     if (answer.kind === 'cancelled') {
       return;
     }
