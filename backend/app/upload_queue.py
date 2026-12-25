@@ -21,6 +21,7 @@ BUSY = (
     api_models.ErrorCode.SERVER_BUSY,
     "Many files are being checked just now. Try again in a minute.",
 )
+_TOO_SLOW = "The upload took too long to arrive. Try again."
 FILLING_BUSY = (
     api_models.ErrorCode.SERVER_BUSY,
     "Many documents are being made just now. Try again in a minute.",
@@ -127,7 +128,7 @@ class UploadQueue:
             requests.ClientDisconnect: The client left before its turn.
         """
         with self._place() as placed:
-            async with uploads.body_limit():
+            async with uploads.body_limit(_TOO_SLOW):
                 if not placed:
                     await uploads.discard(request)
                     raise errors.RefusedError(*BUSY)

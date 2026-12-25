@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection
 import json
 import pathlib
+import uuid
 import threading
 
 from anyio import to_thread
@@ -88,6 +89,7 @@ class _Upload:
         application: fastapi.FastAPI,
         state: dict[str, object],
         content_type: str = DOCX,
+        path: str = "/api/templates",
     ) -> None:
         self.status = 0
         self.headers: dict[str, str] = {}
@@ -101,8 +103,8 @@ class _Upload:
             "http_version": "1.1",
             "method": "POST",
             "scheme": "http",
-            "path": "/api/templates",
-            "raw_path": b"/api/templates",
+            "path": path,
+            "raw_path": path.encode(),
             "root_path": "",
             "query_string": b"filename=a.docx",
             "headers": [
@@ -170,13 +172,15 @@ class _App:
         self.state = state
         self.checker = checker
 
-    def upload(self, content_type: str = DOCX) -> _Upload:
+    def upload(
+        self, content_type: str = DOCX, path: str = "/api/templates"
+    ) -> _Upload:
         """Starts a request.
 
         Returns:
             The upload, with no body sent yet.
         """
-        return _Upload(self.application, self.state, content_type)
+        return _Upload(self.application, self.state, content_type, path)
 
     async def send(
         self, content: bytes, blocked: Collection[object] = ()
@@ -443,9 +447,31 @@ def test_gives_a_body_thirty_seconds_to_arrive(
             await _pass(0.001)
 
             assert await slow.answer() == (503, "server_busy")
+            assert (
+                slow.message == "The upload took too long to arrive. Try again."
+            )
             assert slow.headers["connection"] == "close"
         assert not app.checker.started
         assert not await app.stored()
+
+    _run(data_directory, test)
+
+
+def test_speaks_of_answers_that_arrive_too_slowly(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that a filling is not told of an upload."""
+
+    async def test(app: _App) -> None:
+        path = f"/api/templates/{uuid.uuid4()}/documents"
+        slow = app.upload("application/json", path)
+        slow.send(b"{", more=True)
+
+        await _pass(30)
+
+        assert await slow.answer() == (503, "server_busy")
+        assert slow.message == "The answers took too long to arrive. Try again."
+        assert slow.headers["connection"] == "close"
 
     _run(data_directory, test)
 

@@ -20,7 +20,16 @@ _ROW = f"{markup.WORD}tr"
 _CELL = f"{markup.WORD}tc"
 # They can be at any level, so what is in them is at the level around them.
 _WRAPPERS = frozenset(
-    f"{markup.WORD}{name}" for name in ("sdt", "sdtContent", "customXml")
+    [
+        *(
+            f"{markup.WORD}{name}"
+            for name in ("sdt", "sdtContent", "customXml")
+        ),
+        *(
+            f"{markup.COMPATIBILITY}{name}"
+            for name in ("AlternateContent", "Choice", "Fallback")
+        ),
+    ]
 )
 # What a control needs around its run, by what it is in. Without an entry it is
 # in a line of text, where a run can be as it is.
@@ -41,6 +50,15 @@ _RANGES = frozenset(
     for name in (
         *("pPr", "bookmarkStart", "bookmarkEnd"),
         *("commentRangeStart", "commentRangeEnd", "permStart", "permEnd"),
+    )
+)
+# Besides the ranges, what can stand between a table and a paragraph without
+# being a paragraph to Word.
+_NOT_AFTER_A_TABLE = _RANGES | frozenset(
+    f"{markup.WORD}{name}"
+    for name in (
+        *("proofErr", "moveFromRangeStart", "moveFromRangeEnd"),
+        *("moveToRangeStart", "moveToRangeEnd"),
     )
 )
 
@@ -150,7 +168,7 @@ def _make_room(
 
 
 def _after_tables(content: etree._Element) -> set[etree._Element | None]:
-    """Finds what comes next after each table, past any range markers.
+    """Finds what comes next after each table, past any markers.
 
     Looking from each table, rather than back from each paragraph, takes time
     in line with the size of the content.
@@ -159,7 +177,14 @@ def _after_tables(content: etree._Element) -> set[etree._Element | None]:
         Those nodes, with None for a table that nothing follows.
     """
     return {
-        next((n for n in table.itersiblings() if n.tag not in _RANGES), None)
+        next(
+            (
+                node
+                for node in table.itersiblings()
+                if node.tag not in _NOT_AFTER_A_TABLE
+            ),
+            None,
+        )
         for table in content.iter(_TABLE)
     }
 
