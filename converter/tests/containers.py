@@ -86,6 +86,9 @@ class Converter:
 
         Returns:
             The running converter.
+
+        Raises:
+            RuntimeError: It did not start.
         """
         output("volume", "create", self.name)
         try:
