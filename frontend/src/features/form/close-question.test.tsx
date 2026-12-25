@@ -261,31 +261,170 @@ test('asks while a document of an untouched form is made', async () => {
   await expect(question()).resolves.toBeDefined();
 });
 
-test('keeps asking when the download ends under the question', async () => {
-  let send!: (response: Response) => void;
-  await openForm(
-    library(
-      fields,
-      async () =>
-        new Promise((resolve) => {
-          send = resolve;
-        }),
+/** How a request for a document can end. */
+const endings = {
+  arrives: () => documentResponse(),
+  'is refused': () =>
+    Response.json({code: 'refused', message: 'No.'}, {status: 422}),
+  'gets no answer': () => {
+    throw new TypeError('Failed to fetch');
+  },
+  'finds the template deleted': () =>
+    Response.json(
+      {code: 'template_not_found', message: 'Gone.'},
+      {status: 404},
     ),
+};
+
+/**
+ * Opens a form and asks for its document, which ends only when the returned
+ * function is called.
+ */
+async function startDownload(form = fields) {
+  let end!: (ending: keyof typeof endings) => Promise<void>;
+  await openForm(
+    library(form, async () => {
+      const ending = await new Promise<keyof typeof endings>((resolve) => {
+        end = async (name) => {
+          await act(async () => {
+            resolve(name);
+            await Promise.resolve();
+          });
+        };
+      });
+      return endings[ending]();
+    }),
   );
+  async function send() {
+    fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+    await waitFor(() => expect(end).toBeDefined());
+  }
+  return {send, end: async (name: keyof typeof endings) => end(name)};
+}
+
+/** Answers both text fields, asks for the document and then to close. */
+async function closeWhileMade() {
+  const made = await startDownload();
   write('Client', 'Ada');
+  textbox('Total').focus();
   write('Total', '12');
-  fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+  await made.send();
   close();
+  return made;
+}
+
+/** The text that a screen reader reads with a dialog. */
+function description(dialog: HTMLElement) {
+  const id = dialog.getAttribute('aria-describedby') ?? '';
+  return document.getElementById(id)?.textContent;
+}
+
+const usual =
+  'Your answers in "Offer" will be lost. Download the document first to keep them.';
+
+test('says that closing stops the document being made', async () => {
+  await closeWhileMade();
+
+  expect(description(await question())).toBe(
+    'Your document is still being made. Closing stops it, and your answers in "Offer" will be lost.',
+  );
+});
+
+test('speaks of no answers for the document of an untouched form', async () => {
+  const made = await startDownload([checkbox('Paid')]);
+  await made.send();
+
+  close();
+
+  expect(description(await question())).toBe(
+    'Your document is still being made. Closing stops it.',
+  );
+});
+
+test('lets the question go when the document arrives', async () => {
+  const made = await closeWhileMade();
   await question();
 
-  await act(async () => {
-    send(documentResponse());
-    await Promise.resolve();
-  });
-  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
-  await answer('Discard answers');
+  await made.end('arrives');
 
-  await expectClosed();
+  await waitFor(expectNoQuestion);
+  await screen.findByText('Offer.docx downloaded.');
+  await waitFor(() => expect(hasFocus(textbox('Total'))).toBe(true));
+  expect(window.location.hash).toBe(address);
+});
+
+test('goes back to the form when the document arrives after a move', async () => {
+  const made = await startDownload();
+  write('Client', 'Ada');
+  write('Total', '12');
+  await made.send();
+  await goTo('#/');
+  await question();
+
+  await made.end('arrives');
+
+  await waitFor(() => expect(window.location.hash).toBe(address));
+  await waitFor(expectNoQuestion);
+});
+
+test.each(['is refused', 'gets no answer'] as const)(
+  'asks in the usual words when the download %s',
+  async (ending) => {
+    const made = await closeWhileMade();
+    await question();
+
+    await made.end(ending);
+
+    await waitFor(async () =>
+      expect(description(await question())).toBe(usual),
+    );
+  },
+);
+
+test('leaves out the download when it finds the template deleted', async () => {
+  const made = await closeWhileMade();
+  await question();
+
+  await made.end('finds the template deleted');
+
+  await waitFor(async () =>
+    expect(description(await question())).toBe(
+      'Your answers in "Offer" will be lost.',
+    ),
+  );
+});
+
+test.each(['is refused', 'gets no answer'] as const)(
+  'lets the question go when an untouched form’s download %s',
+  async (ending) => {
+    const made = await startDownload([checkbox('Paid')]);
+    await made.send();
+    close();
+    await question();
+
+    await made.end(ending);
+
+    await waitFor(expectNoQuestion);
+    expect(window.location.hash).toBe(address);
+  },
+);
+
+test('describes the questions before a download and a clear', async () => {
+  await openForm();
+  write('Client', 'Ada');
+
+  fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+  const blank = await screen.findByRole('dialog', {
+    name: 'Download with 1 blank field?',
+  });
+  expect(description(blank)).toBe('These will be empty in the document:');
+  fireEvent.click(within(blank).getByRole('button', {name: 'Keep editing'}));
+
+  fireEvent.click(await screen.findByRole('button', {name: 'Clear answers'}));
+  const clear = await screen.findByRole('dialog', {name: 'Clear all answers?'});
+  expect(description(clear)).toBe(
+    "You can't undo this. The template isn't affected.",
+  );
 });
 
 test('leaves out the download when the template is deleted', async () => {

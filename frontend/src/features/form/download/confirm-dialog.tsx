@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogSurface,
   DialogTitle,
+  useId,
   useMergedRefs,
 } from '@fluentui/react-components';
 import {useEffect, useRef} from 'react';
@@ -33,7 +34,10 @@ function takeFocus(button: HTMLButtonElement | null) {
 
 interface ConfirmDialogProps {
   title: string;
+  /** What the question is about, which screen readers read with its title. */
   children: ReactNode;
+  /** More to look through, which is not read along. */
+  details?: ReactNode;
   stayLabel: string;
   goOnLabel: string;
   /** Makes the button that stays the main one, and puts it last. */
@@ -47,6 +51,7 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   children,
+  details,
   stayLabel,
   goOnLabel,
   isStayMain = false,
@@ -55,6 +60,7 @@ export function ConfirmDialog({
   onDismiss,
 }: ConfirmDialogProps): ReactElement {
   const layout = useDialogStyles();
+  const descriptionId = useId('dialog-description');
   const stayRef = useRef<HTMLButtonElement>(null);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
@@ -106,6 +112,7 @@ export function ConfirmDialog({
     >
       <DialogSurface
         className={layout.surface}
+        aria-describedby={descriptionId}
         // Nor does such a second click, where it lands on the dialog, move
         // focus off its button.
         onMouseDown={(event) => {
@@ -118,7 +125,10 @@ export function ConfirmDialog({
       >
         <DialogBody className={layout.body}>
           <DialogTitle className={layout.title}>{title}</DialogTitle>
-          <DialogContent>{children}</DialogContent>
+          <DialogContent>
+            <div id={descriptionId}>{children}</div>
+            {details}
+          </DialogContent>
           <DialogActions>
             {isStayMain ? goOn : stay}
             {isStayMain ? stay : goOn}

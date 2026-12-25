@@ -63,9 +63,9 @@ export function TemplateForm({
     onSaved: (downloaded) => setDraft((last) => ({...last, downloaded})),
   });
   const {dismiss} = download;
-  const hasSomethingToLose =
-    // Closing cancels a document that is being made.
-    download.isPreparing || unfinishedDates.ids.size > 0 || isUnsaved(draft);
+  const hasAnswersToLose = unfinishedDates.ids.size > 0 || isUnsaved(draft);
+  // Closing cancels a document that is being made.
+  const hasSomethingToLose = download.isPreparing || hasAnswersToLose;
 
   useEffect(() => {
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- the form keeps its answers, and the app learns only whether there is something to lose
@@ -123,21 +123,22 @@ export function TemplateForm({
           setClearCount((count) => count + 1);
         }}
       />
-      {isAsked && (
-        <CloseQuestion
-          templateName={name}
-          canDownload={!download.isGone}
-          onStay={() => {
-            onStay();
-            // After the question has let go of focus.
-            requestAnimationFrame(() => lastField.focus(fields[0]?.id));
-          }}
-          onDiscard={() => {
-            download.cancel();
-            onDiscard();
-          }}
-        />
-      )}
+      <CloseQuestion
+        isAsked={isAsked}
+        templateName={name}
+        canDownload={!download.isGone}
+        isMaking={download.isPreparing}
+        hasAnswers={hasAnswersToLose}
+        onStay={() => {
+          onStay();
+          // After the question has let go of focus.
+          requestAnimationFrame(() => lastField.focus(fields[0]?.id));
+        }}
+        onDiscard={() => {
+          download.cancel();
+          onDiscard();
+        }}
+      />
     </form>
   );
 }
