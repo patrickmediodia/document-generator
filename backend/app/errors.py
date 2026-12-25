@@ -17,6 +17,23 @@ class UnreadableDatabaseError(StorageError):
     """The file of the library is not a database that SQLite can read."""
 
 
+class JournalError(StorageError):
+    """A journal beside the database holds a change that cannot be applied.
+
+    Attributes:
+        journal: The journal's file name.
+    """
+
+    def __init__(self, journal: str, cause: str) -> None:
+        """Names the journal, and what keeps it from being applied."""
+        super().__init__(cause)
+        self.journal = journal
+
+
+class UnflushedError(StorageError):
+    """A file is in place, but may not stay through a power cut."""
+
+
 class DamagedFileError(StorageError):
     """The file of a template is missing or damaged."""
 

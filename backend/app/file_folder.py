@@ -63,8 +63,10 @@ def staged_copy(
                 os.fsync(copy.fileno())
         yield part
     finally:
-        with contextlib.suppress(OSError):
-            part.unlink(missing_ok=True)
+        # Looking at a database with a write-ahead log makes two more files.
+        for suffix in ("", "-wal", "-shm"):
+            with contextlib.suppress(OSError):
+                part.with_name(f"{part.name}{suffix}").unlink(missing_ok=True)
 
 
 def put_in_place(copy: pathlib.Path, target: pathlib.Path) -> None:
@@ -73,11 +75,15 @@ def put_in_place(copy: pathlib.Path, target: pathlib.Path) -> None:
     The target is the old file or the whole new one, also through a power cut.
 
     Raises:
-        StorageError: The copy cannot be renamed, or the folder flushed.
+        StorageError: The copy cannot be renamed. The target is as it was.
+        UnflushedError: The copy is in place, but the folder cannot be flushed.
     """
     with _storage_errors():
         copy.replace(target)
+    try:
         _flush(target.parent)
+    except OSError as error:
+        raise errors.UnflushedError(str(error)) from error
 
 
 def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:

@@ -46,7 +46,8 @@ with `podman compose start`.
   the install command, from any folder. Templates stay in a volume named
   `documents-generator_templates`. A version from before `save` cannot save: the
   first time, run `docker compose build app` in the new version's folder and
-  [save](#save) from there, before the install command.
+  [save](#save) from there, before the install command. A `.env` file
+  moves to the new folder with you: copy it.
 - **Go back** as [described below](#go-back).
 - **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
   every template.
@@ -65,6 +66,10 @@ added since that copy; step 1 saves them in a copy of their own.
    docker compose run --rm backup save
    docker compose run --rm backup restore 20261225-090000
    ```
+
+   In the last command, put the name of the copy from before the update, not of
+   the one that `save` just made. If `DOCGEN_BACKUP_DIR` is in a `.env` file,
+   the folder that you run these in needs that file too.
 
    Both versions give their image the same name, so `build` first makes sure
    that `backup` is the newer one, also if you already started the older one.
@@ -181,6 +186,19 @@ A restore works also over a damaged library or one of a newer version, and
 on a new computer. If it fails or is interrupted, the library is the old one or
 the restored one, never a mix: run it again. It needs room for both databases,
 and for the files that the library lacks, until it ends.
+
+## When restore cannot apply a journal
+
+A change that was interrupted leaves a journal beside the database, which
+`restore` never deletes while SQLite cannot apply it. If a disk is full, make
+room and restore again. If it stays, for a failing disk or a missing permission,
+keep the library as it is with the [copy command above](#restore), which reports
+what it cannot read and copies the rest. Then rename the journal that `restore`
+named, shown here for one that ends in `-journal`, and restore again:
+
+```sh
+docker compose run --rm --entrypoint mv backup /data/templates.sqlite3-journal /data/kept-journal
+```
 
 ## When save makes no copy
 
