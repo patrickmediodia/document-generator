@@ -3,8 +3,8 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {listOf, noAnswer, refusal, summary} from './api-answers.test-helper';
-import {hasFocus, renderGallery, resetPage} from './gallery.test-helper';
+import {listOf, noAnswer, refusal, summary} from '../api-answers.test-helper';
+import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
 
 afterEach(resetPage);
 

@@ -4,12 +4,12 @@ import type {RefObject} from 'react';
 
 import {checkFiles} from './check-files';
 import {describeUpload} from './describe-upload';
-import type {ResultMessage} from './result-message';
-import type {TemplateSummary} from './template-answers';
-import {uploadTemplate} from './templates-api';
-import type {Upload} from './templates-api';
-import type {GalleryRefs} from './use-gallery-refs';
-import {useRequestSignal} from './use-request-signal';
+import type {ResultMessage} from '../results/result-message';
+import type {TemplateSummary} from '../template-answers';
+import {uploadTemplate} from '../templates-api';
+import type {Upload} from '../templates-api';
+import type {GalleryRefs} from '../use-gallery-refs';
+import {useRequestSignal} from '../use-request-signal';
 
 export const progressText = 'Checking the document for fields…';
 

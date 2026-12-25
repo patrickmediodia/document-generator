@@ -9,14 +9,14 @@ import {
   noAnswer,
   refusal,
   summary,
-} from './api-answers.test-helper';
+} from '../api-answers.test-helper';
 import {
   chooseFiles,
   hasFocus,
   renderGallery,
   resetPage,
   wordFile,
-} from './gallery.test-helper';
+} from '../gallery.test-helper';
 
 afterEach(resetPage);
 

@@ -12,80 +12,58 @@ from app.word import refusals
 from app.word.rules import addresses
 
 _OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
-_MS = "http://schemas.microsoft.com/office/"
-_PACKAGE = "http://schemas.openxmlformats.org/package/2006/relationships/"
 _HYPERLINK = f"{_OFFICE}hyperlink"
 _TEMPLATE = f"{_OFFICE}attachedTemplate"
 _EMBEDDED = ("/oleobject", "/control", "/activexcontrolbinary", "/afchunk")
-_LISTED = frozenset(
-    [
-        _HYPERLINK,
-        _TEMPLATE,
-        *(
-            _OFFICE + name
-            for name in (
-                "officeDocument",
-                "styles",
-                "settings",
-                "fontTable",
-                "font",
-                "theme",
-                "themeOverride",
-                "numbering",
-                "webSettings",
-                "header",
-                "footer",
-                "footnotes",
-                "endnotes",
-                "comments",
-                "image",
-                "chart",
-                "chartUserShapes",
-                "diagramData",
-                "diagramLayout",
-                "diagramQuickStyle",
-                "diagramColors",
-                "glossaryDocument",
-                "customXml",
-                "customXmlProps",
-                "extended-properties",
-                "custom-properties",
-                "printerSettings",
-                # Only a chart's workbook, which is checked on its own.
-                "package",
-            )
-        ),
-        *(
-            _MS + name
-            for name in (
-                "2007/relationships/customData",
-                "2007/relationships/customDataProps",
-                "2007/relationships/diagramDrawing",
-                "2007/relationships/hdphoto",
-                "2007/relationships/stylesWithEffects",
-                "2011/relationships/chartColorStyle",
-                "2011/relationships/chartStyle",
-                "2011/relationships/commentsExtended",
-                "2011/relationships/people",
-                "2014/relationships/chartEx",
-                "2016/09/relationships/commentsIds",
-                "2018/08/relationships/commentsExtensible",
-                "2019/05/relationships/documenttasks",
-                "2020/02/relationships/classificationlabels",
-                "2020/10/relationships/intelligence",
-            )
-        ),
-        *(
-            _PACKAGE + name
-            for name in (
-                "metadata/core-properties",
-                "metadata/thumbnail",
-                "digital-signature/origin",
-                "digital-signature/signature",
-                "digital-signature/certificate",
-            )
-        ),
-    ]
+
+
+def _all(start: str, names: str) -> frozenset[str]:
+    return frozenset(start + name for name in names.split())
+
+
+# A package among them is only a chart's workbook, which is checked on its own.
+_OFFICE_KINDS = _all(
+    _OFFICE,
+    """
+    officeDocument styles settings fontTable font theme themeOverride numbering
+    webSettings header footer footnotes endnotes comments image chart
+    chartUserShapes diagramData diagramLayout diagramQuickStyle diagramColors
+    glossaryDocument customXml customXmlProps extended-properties
+    custom-properties printerSettings package
+    """,
+)
+_MICROSOFT_KINDS = _all(
+    "http://schemas.microsoft.com/office/",
+    """
+    2007/relationships/customData
+    2007/relationships/customDataProps
+    2007/relationships/diagramDrawing
+    2007/relationships/hdphoto
+    2007/relationships/stylesWithEffects
+    2011/relationships/chartColorStyle
+    2011/relationships/chartStyle
+    2011/relationships/commentsExtended
+    2011/relationships/people
+    2014/relationships/chartEx
+    2016/09/relationships/commentsIds
+    2018/08/relationships/commentsExtensible
+    2019/05/relationships/documenttasks
+    2020/02/relationships/classificationlabels
+    2020/10/relationships/intelligence
+    """,
+)
+_PACKAGE_KINDS = _all(
+    "http://schemas.openxmlformats.org/package/2006/relationships/",
+    """
+    metadata/core-properties
+    metadata/thumbnail
+    digital-signature/origin
+    digital-signature/signature
+    digital-signature/certificate
+    """,
+)
+_LISTED = (
+    _OFFICE_KINDS | _MICROSOFT_KINDS | _PACKAGE_KINDS | {_HYPERLINK, _TEMPLATE}
 )
 
 

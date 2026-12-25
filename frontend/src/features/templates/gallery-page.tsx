@@ -4,22 +4,22 @@ import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 
-import {DeleteDialog} from './delete-dialog';
-import {DropOverlay} from './drop-overlay';
-import {GalleryToolbar} from './gallery-toolbar';
-import {ResultBar} from './result-bar';
-import {searchTemplates} from './search-templates';
-import {TemplateCollection} from './template-collection';
-import {TemplateCount} from './template-count';
-import {TemplateSearch} from './template-search';
-import {UploadButton} from './upload-button';
-import {UploadProgress} from './upload-progress';
+import {DeleteDialog} from './delete/delete-dialog';
+import {DropOverlay} from './upload/drop-overlay';
+import {GalleryToolbar} from './gallery/gallery-toolbar';
+import {ResultBar} from './results/result-bar';
+import {searchTemplates} from './gallery/search-templates';
+import {TemplateCollection} from './gallery/template-collection';
+import {TemplateCount} from './gallery/template-count';
+import {TemplateSearch} from './gallery/template-search';
+import {UploadButton} from './upload/upload-button';
+import {UploadProgress} from './upload/upload-progress';
 import {useGalleryRefs} from './use-gallery-refs';
-import {useDeleteDialog} from './use-delete-dialog';
-import {useFileDrop} from './use-file-drop';
-import {useResult} from './use-result';
-import {useTemplateList} from './use-template-list';
-import {useUpload} from './use-upload';
+import {useDeleteDialog} from './delete/use-delete-dialog';
+import {useFileDrop} from './upload/use-file-drop';
+import {useResult} from './results/use-result';
+import {useTemplateList} from './gallery/use-template-list';
+import {useUpload} from './upload/use-upload';
 
 const useStyles = makeStyles({
   page: {

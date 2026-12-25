@@ -2,8 +2,8 @@ import {useEffect, useState} from 'react';
 
 import type {ApiResult} from '@/lib/request-api';
 
-import type {TemplateSummary} from './template-answers';
-import {listTemplates} from './templates-api';
+import type {TemplateSummary} from '../template-answers';
+import {listTemplates} from '../templates-api';
 
 export type TemplateList =
   | {status: 'loading'}

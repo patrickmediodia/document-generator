@@ -1,5 +1,5 @@
 /* What the message bar says about the last upload or deletion. */
-import type {Upload} from './templates-api';
+import type {Upload} from '../templates-api';
 
 /** What the person can do about a failed upload. */
 export type Recovery =
