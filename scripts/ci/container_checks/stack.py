@@ -156,20 +156,18 @@ class Stack:
         return self.scratch / "backup"
 
     def backup(
-        self, *arguments: str, name: str = "", check: bool = True
+        self, *arguments: str, check: bool = True
     ) -> subprocess.CompletedProcess[str]:
         """Runs one command of the `backup` entry.
 
         Args:
             *arguments: The command, such as "save".
-            name: A name that keeps the container, to look at it afterwards.
             check: Whether the command has to work.
 
         Returns:
             How it ended and what it wrote.
         """
-        kept = ["--name", name] if name else ["--rm"]
-        command = ("run", *kept, "-T", "backup", *arguments)
+        command = ("run", "--rm", "-T", "backup", *arguments)
         return self.compose(*command, check=check)
 
     def _as_root_on_backups(self, *command: str) -> None:
@@ -200,7 +198,10 @@ class Stack:
             The project, which has nothing yet.
         """
         return Stack(
-            f"{self.project}-{suffix}", self.port, self.source, self.scratch
+            f"{self.project}-{suffix}",
+            self.port,
+            self.source,
+            self.scratch / suffix,
         )
 
     def python_on_a_small_disk(self, program: str) -> str:

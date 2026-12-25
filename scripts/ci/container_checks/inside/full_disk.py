@@ -12,11 +12,16 @@ import signal
 import subprocess
 import time
 
+from app.word import sample
+
 DISK = pathlib.Path("/full")
+WORD_TYPE = (
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+)
 
 
-def get(path: str) -> bytes:
-    """Asks the app for something.
+def ask(method: str, path: str, body: bytes = b"") -> bytes:
+    """Sends the app one request.
 
     Returns:
         The answer's body.
@@ -26,7 +31,8 @@ def get(path: str) -> bytes:
     """
     connection = http.client.HTTPConnection("127.0.0.1", 8000, timeout=5)
     try:
-        connection.request("GET", path)
+        headers = {"Content-Type": WORD_TYPE} if body else {}
+        connection.request(method, path, body or None, headers)
         return connection.getresponse().read()
     finally:
         connection.close()
@@ -46,7 +52,7 @@ def start() -> subprocess.Popen[str]:
     )
     for _ in range(300):
         try:
-            get("/api/health")
+            ask("GET", "/api/health")
         except OSError:
             if app.poll() is not None:
                 break
@@ -86,15 +92,17 @@ def fill() -> None:
 
 def main() -> None:
     """Runs the check."""
-    stop(start())
+    app = start()
+    ask("POST", "/api/templates?filename=Kept.docx", sample.build())
+    stop(app)
     fill()
     app = start()
     try:
-        listed = get("/api/templates")
+        listed = ask("GET", "/api/templates")
     except OSError as error:
         listed = str(error).encode()
     logged = stop(app)
-    if listed == b"[]" and "The disk is full" in logged:
+    if b"Kept" in listed and "The disk is full" in logged:
         print("ok")
     else:
         print(f"listed {listed!r}, logged {logged[-1500:]}")

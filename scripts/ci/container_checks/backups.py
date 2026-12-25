@@ -15,36 +15,48 @@ def _names(app: stack.Stack) -> list[str]:
         The names, sorted.
 
     Raises:
-        failures.CheckError: The answer is not a list.
+        failures.CheckError: The answer has no list.
     """
-    answer: object = json.loads(
-        api.request(app.port, "GET", "/api/templates")[1]
+    body = api.request(app.port, "GET", "/api/templates")[1]
+    answer: object = json.loads(body)
+    listed = answer.get("templates") if isinstance(answer, dict) else None
+    if not isinstance(listed, list):
+        raise failures.CheckError(f"there is no list of templates: {body[:200]}")
+    return sorted(str(item["name"]) for item in listed)
+
+
+def _keeps_no_log(app: stack.Stack) -> None:
+    """Looks at a `backup` container that stays, to see what the runtime kept."""
+    container = f"{app.project}-kept"
+    # Detached, because Compose on Podman does not return from a container that
+    # stays and has no log.
+    app.compose("run", "--detach", "--name", container, "backup", "check")
+    app.docker("wait", container)
+    described: object = json.loads(app.docker("inspect", container).stdout)
+    logged = app.docker("logs", container, check=False)
+    app.docker("rm", container)
+    failures.require(
+        '"Type": "none"' in json.dumps(described),
+        "the runtime keeps a log of backup",
     )
-    if not isinstance(answer, list):
-        raise failures.CheckError("the list of templates is not a list")
-    return sorted(str(item["name"]) for item in answer)
+    failures.require(
+        "is whole" not in logged.stdout + logged.stderr,
+        "what check printed is in the runtime's log",
+    )
 
 
-def _saves_outside_the_logs(app: stack.Stack) -> str:
-    """Saves while the app runs, and looks for what the runtime kept.
+def _saves_while_the_app_runs(app: stack.Stack) -> str:
+    """Saves, and checks the copy.
 
     Returns:
         The new copy's name.
     """
-    container = f"{app.project}-save"
-    printed = app.backup("save", name=container).stdout
-    described = app.docker("inspect", container).stdout
-    logged = app.docker("logs", container, check=False)
-    app.docker("rm", container)
-    failures.require('"none"' in described, "the runtime keeps a log of backup")
-    failures.require(
-        "Saved copy" not in logged.stdout + logged.stderr,
-        "what save printed is in the runtime's log",
-    )
+    printed = app.backup("save").stdout
     name = printed.partition("Saved copy ")[2].partition(":")[0]
     failures.require(name, f"save did not name its copy: {printed}")
     app.backup("check", name)
-    failures.report("AC-014", "saved while the app ran, outside the logs")
+    _keeps_no_log(app)
+    failures.report("AC-014", "saved while the app ran, with no log kept")
     return name
 
 
@@ -54,7 +66,7 @@ def saves_and_restores(app: stack.Stack) -> None:
     app.start()
     api.upload(app.port, "Saved.docx", documents.letter("{{saved}}"))
     saved = _names(app)
-    name = _saves_outside_the_logs(app)
+    name = _saves_while_the_app_runs(app)
     api.upload(app.port, "Later.docx", documents.letter("{{later}}"))
 
     refused = app.backup("restore", name, check=False)

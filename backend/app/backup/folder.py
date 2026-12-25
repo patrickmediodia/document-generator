@@ -57,6 +57,8 @@ class BackupFolder:
             BackupError: There is no copy of this name.
         """
         names = self.names()
+        if not names:
+            raise errors.BackupError("The backup folder has no copy yet.")
         if name not in names:
             found = ", ".join(names[-10:]) or "none"
             raise errors.BackupError(

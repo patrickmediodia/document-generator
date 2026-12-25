@@ -202,3 +202,11 @@ def test_refuses_a_name_without_a_copy(
 
     assert ran.code == 1
     assert saved in ran.output
+
+
+def test_says_that_there_is_no_copy_yet(folders: backups.Folders) -> None:
+    """Checks an empty backup folder."""
+    ran = folders.run("check")
+
+    assert ran.code == 1
+    assert "no copy yet" in ran.output
