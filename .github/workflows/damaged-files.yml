@@ -1,0 +1,39 @@
+# Tries many more damaged files than a pull request does.
+name: Damaged files
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  damaged-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.6'
+          python-version: '3.14'
+          enable-cache: false
+      - working-directory: backend
+        run: uv sync --locked
+      - name: Try 200,000 new numbers
+        working-directory: backend
+        env:
+          DAMAGE_FILES: '200000'
+        run: |
+          # No other run had these numbers, and no pull request tries them. A
+          # failure says which one repeats it.
+          export DAMAGE_FIRST=$((GITHUB_RUN_NUMBER * DAMAGE_FILES))
+          uv run --locked python -m pytest tests/test_damaged_uploads.py

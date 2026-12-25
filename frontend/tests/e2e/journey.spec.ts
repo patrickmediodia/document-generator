@@ -140,7 +140,9 @@ async function expectAnswersInDocument(page: Page) {
   ]) {
     expect(saved.text).toContain(answer);
   }
-  await expect(page.getByText('Offer.docx downloaded.')).toBeVisible();
+  await expect(
+    page.getByText('Offer.docx downloaded.', {exact: true}),
+  ).toBeVisible();
   await expectAnswers(page);
 }
 
