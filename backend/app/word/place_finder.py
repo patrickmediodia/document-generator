@@ -14,6 +14,8 @@ from app.word import markers
 from app.word import markup
 from app.word import places
 
+type Found = places.Place | places.Skipped | places.BoxWithMarkers
+
 _EQUATION = f"{markup.MATH}oMath"
 _PARAGRAPH = f"{markup.WORD}p"
 _CONTROL = f"{markup.WORD}sdt"
@@ -69,7 +71,7 @@ class _Walker:
 
     def _paragraph(
         self, node: etree._Element, fixed: _Fixed
-    ) -> Iterator[places.Place | places.Skipped]:
+    ) -> Iterator[Found]:
         text = markers.ParagraphText()
         yield from self.walk(node, text, fixed)
         yield from text.markers()
@@ -79,11 +81,11 @@ class _Walker:
         node: etree._Element,
         text: markers.ParagraphText,
         fixed: _Fixed = _Fixed.NOTHING,
-    ) -> Iterator[places.Place | places.Skipped]:
+    ) -> Iterator[Found]:
         """Walks below a node, recording the text of its paragraph.
 
         Yields:
-            The places and skipped items below the node.
+            What is found below the node.
         """
         two_forms: bool | None = None
         unnamed = self._unnamed
@@ -110,14 +112,14 @@ class _Walker:
 
     def _other(
         self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed
-    ) -> Iterator[places.Place | places.Skipped]:
+    ) -> Iterator[Found]:
         if node.tag == _EQUATION:
             yield from equation_text.find(node)
         yield from self.walk(node, text, fixed)
 
     def _control(
         self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed
-    ) -> Iterator[places.Place | places.Skipped]:
+    ) -> Iterator[Found]:
         control = controls.read(node)
         if control is None:
             return
@@ -131,6 +133,10 @@ class _Walker:
         )
         if looks_inside:
             inner = _Fixed.EVERYTHING if locked else fixed
+            if inner is _Fixed.NOTHING:
+                box = control.box_with_markers()
+                if box is not None:
+                    yield box
             yield from self.walk(control.content, text, inner)
             return
         text.separate(self._position, node)
@@ -164,16 +170,17 @@ class _Walker:
 
 def find(
     parts: Iterable[etree._Element],
-) -> Iterator[places.Place | places.Skipped]:
-    """Yields every place a value goes.
+) -> Iterator[Found]:
+    """Yields every place a value goes, and what a filled copy would add.
 
     Args:
         parts: The roots of the parts that can hold fields. The next is asked
             for only after every place of the one before has been yielded.
 
     Yields:
-        Each place. A paragraph's markers follow anything nested in it, so
-        order places by their positions.
+        Each place, each item that cannot be filled and each box with
+        markers. A paragraph's markers follow anything nested in it, so order
+        places by their positions.
     """
     walker = _Walker()
     for part in parts:

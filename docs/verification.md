@@ -53,6 +53,7 @@ describes Word fairly:
 | `test_field_properties.py` | The app's field rules on random structures, including that ordinary edited fields are accepted |
 | `test_queue_properties.py` | The work queue keeps its limits and order, and gives everything back |
 | `test_field_scan_properties.py` | Finding fields never crashes, repeats exactly and points at each marker |
+| `test_damaged_uploads.py` | A damaged document is accepted or refused with a code, and the filled copy of an accepted one can be uploaded again, with the [exceptions](#damaged-files) |
 
 ## Assumed, and not modeled
 
@@ -112,6 +113,26 @@ The same commit draws the same inputs, so running the test again repeats it.
 - **The comparison** prints the document. To try it on every run, add it to
   `_KNOWN` in `test_field_model.py`. Do this for a failure from a new seed,
   because later runs do not draw it again.
+
+## Damaged files
+
+`test_damaged_uploads.py` damages small documents that are built in code. A number
+decides the document and the damage. Every pull request tries numbers 0 to 4999,
+and the [weekly workflow](../.github/workflows/damaged-files.yml) tries 200,000
+new ones. It does not test the memory and time limits, which have their own
+tests.
+
+A filled copy of an accepted document can be uploaded as a new template, with
+two exceptions. In both, the finished document is right.
+
+- It has no fields left, as when its only fields were `{{name}}` text.
+- An answer itself holds `{{` or `}}`, which reads as a field or as part of one.
+
+To repeat a failure, run this in `backend/` with the number it names:
+
+```sh
+DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest tests/test_damaged_uploads.py
+```
 
 ## Which check to use
 

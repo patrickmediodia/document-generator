@@ -126,6 +126,9 @@ Fields come from text, date, dropdown, combo box and checkbox content controls,
 and from `{{name}}` text. A document needs at least one. The response's
 `notices` list what was left out, such as locked or unsupported controls.
 
+In Google Docs files, a control tagged `goog_rdk_` and a number, with no title or
+kind, is only a wrapper: it is never a field, and its own lock does not count.
+
 A checkbox field's `checked` tells whether the template has the box ticked, read
 from the control's state and not from the symbol that it shows. It is `false` if
 boxes of one name differ, and the `notices` then name the field. Filling does not
