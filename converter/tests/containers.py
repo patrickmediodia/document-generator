@@ -88,16 +88,20 @@ class Converter:
             The running converter.
         """
         output("volume", "create", self.name)
-        output(
-            "run",
-            "--detach",
-            f"--name={self.name}",
-            f"--volume={self.name}:{FOLDER}:ro",
-            *RUN_OPTIONS,
-            f"--memory={self._memory}",
-            f"--memory-swap={self._memory}",
-            self._image,
-        )
+        try:
+            output(
+                "run",
+                "--detach",
+                f"--name={self.name}",
+                f"--volume={self.name}:{FOLDER}:ro",
+                *RUN_OPTIONS,
+                f"--memory={self._memory}",
+                f"--memory-swap={self._memory}",
+                self._image,
+            )
+        except RuntimeError:
+            self._remove()
+            raise
         return self
 
     def __exit__(
@@ -107,6 +111,9 @@ class Converter:
         trace: types.TracebackType | None,
     ) -> None:
         """Removes the converter, the app's side and the volume."""
+        self._remove()
+
+    def _remove(self) -> None:
         run("rm", "--force", self.name, f"{self.name}-app")
         run("volume", "rm", "--force", self.name)
 
