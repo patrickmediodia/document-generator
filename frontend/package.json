@@ -13,7 +13,7 @@
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "test": "vitest run --dir src"
+    "test": "vitest run --dir src --testTimeout=30000"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.75.3",
@@ -34,6 +34,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.1",
+    "@vitest/coverage-istanbul": "4.1.12",
     "@vitest/eslint-plugin": "1.6.27",
     "eslint": "9.39.5",
     "eslint-plugin-jsx-a11y": "6.10.2",

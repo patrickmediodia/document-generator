@@ -28,7 +28,7 @@ test('says how to repair a damaged file', async ({page, request}) => {
   // Both fields are blank, which the form asks about first.
   await page.getByRole('button', {name: 'Download', exact: true}).click();
 
-  await expect(page.getByRole('main')).toContainText(
+  await expect(page.getByRole('dialog')).toContainText(
     "Couldn't make the document. The file of this template is missing or " +
       'damaged. Upload the same file again to repair it, or ask the person ' +
       'who runs the app to restore it.',

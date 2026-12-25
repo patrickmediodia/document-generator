@@ -1,32 +1,58 @@
-/* A form's heading, which takes focus and names the browser's tab. */
+/* The top of the form's drawer: what the drawer holds, and Close. */
 import {
-  Body1,
+  Button,
+  DialogTrigger,
+  DrawerHeader,
+  DrawerHeaderTitle,
   makeStyles,
-  tokens,
-  typographyStyles,
+  useMergedRefs,
 } from '@fluentui/react-components';
+import {DismissRegular} from '@fluentui/react-icons';
 import {useEffect, useRef} from 'react';
-import type {ReactElement} from 'react';
-
-import {belowSmall} from '@/components/breakpoints';
+import type {ReactElement, RefObject} from 'react';
 
 const useStyles = makeStyles({
-  header: {
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: tokens.spacingVerticalXS,
-  },
-  name: {
-    ...typographyStyles.title2,
-    margin: 0,
-    overflowWrap: 'anywhere',
-    [belowSmall]: typographyStyles.title3,
-  },
-  introduction: {color: tokens.colorNeutralForeground2},
+  // Stays whole when a long name needs more than one line.
+  title: {alignItems: 'flex-start'},
+  name: {margin: 0, minWidth: 0, overflowWrap: 'anywhere'},
 });
 
-export function FormHeader({name}: {name: string}): ReactElement {
+interface DrawerTopProps {
+  title: string;
+  headingRef?: RefObject<HTMLHeadingElement | null> | undefined;
+}
+
+export function DrawerTop({title, headingRef}: DrawerTopProps): ReactElement {
   const styles = useStyles();
+  // Fluent types this ref as never with React 19.3 types, which still allow the
+  // callback ref that this returns.
+  const ref = useMergedRefs(headingRef);
+
+  return (
+    <DrawerHeader>
+      <DrawerHeaderTitle
+        className={styles.title}
+        heading={{as: 'h1', ref, tabIndex: -1, className: styles.name}}
+        action={
+          // The drawer hears this as a request to close.
+          <DialogTrigger action="close" disableButtonEnhancement>
+            <Button
+              appearance="subtle"
+              icon={<DismissRegular />}
+              aria-label="Close"
+              title="Close"
+            />
+          </DialogTrigger>
+        }
+      >
+        {title}
+      </DrawerHeaderTitle>
+    </DrawerHeader>
+  );
+}
+
+/** A form's heading, which takes focus and names the browser's tab. */
+export function FormHeader({name}: {name: string}): ReactElement {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -38,14 +64,5 @@ export function FormHeader({name}: {name: string}): ReactElement {
     };
   }, [name]);
 
-  return (
-    <header className={styles.header}>
-      <h1 ref={headingRef} tabIndex={-1} className={styles.name}>
-        {name}
-      </h1>
-      <Body1 className={styles.introduction}>
-        Fill in the fields, then download the finished Word document.
-      </Body1>
-    </header>
-  );
+  return <DrawerTop title={name} headingRef={headingRef} />;
 }
