@@ -169,13 +169,12 @@ _LEFT_PLACES = {
         "names in link addresses",
     ),
     _Where.KEPT_LINK: (
-        *_name_left(
-            "link addresses inside a field",
-            (
-                "Such a link stays only if the field keeps the text it started "
-                "with, and then opens the old address. Change that text to "
-                "replace the link."
-            ),
+        api_models.NoticeCode.NAME_LEFT,
+        (
+            "Links inside fields have names in their addresses: {0}. If you "
+            "leave a field's text unchanged, its link stays, name and all. If "
+            "you change the text, the link is removed. To correct a link, "
+            "change it in Word, then upload the document again."
         ),
         "names in link addresses",
     ),

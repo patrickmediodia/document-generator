@@ -31,7 +31,7 @@ _FOOTNOTES = f"{documents.WORD}footnotes+xml"
 _OFFICE_NS = documents.OFFICE.rstrip("/")
 _RELATIONSHIPS = f'xmlns:r="{_OFFICE_NS}"'
 _ID = f"{{{_OFFICE_NS}}}id"
-_CONDITIONAL = "inside a field were left"
+_CONDITIONAL = "Links inside fields"
 # The kinds of content that show the name as text of the document.
 _TYPED = ("text", "inserted")
 

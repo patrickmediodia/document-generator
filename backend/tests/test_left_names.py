@@ -1,13 +1,16 @@
 """Tests what is said about names and fields that stay as they are."""
 
 import time
+import tracemalloc
 
 import documents
 import filled
+from lxml import etree
 import pytest
 
 from app import api_models
 from app.word import check
+from app.word import left_reading
 from app.word import results
 
 _Code = api_models.NoticeCode
@@ -444,10 +447,10 @@ def test_says_when_a_link_stays_with_the_text_of_its_field() -> None:
     )
 
     message = (
-        "Names in link addresses inside a field were left as they are: "
-        "\u201ccase_id\u201d. Such a link stays only if the field keeps the "
-        "text it started with, and then opens the old address. Change that "
-        "text to replace the link."
+        "Links inside fields have names in their addresses: \u201ccase_id"
+        "\u201d. If you leave a field's text unchanged, its link stays, name "
+        "and all. If you change the text, the link is removed. To correct a "
+        "link, change it in Word, then upload the document again."
     )
     assert _notices(content) == [(_Code.NAME_LEFT, message)]
     kept = filled.part(filled.fill(content, {"name:notes": "here"}))
@@ -559,3 +562,36 @@ def test_reads_nested_properties_once(depth: int) -> None:
 
     assert time.perf_counter() - start < 5
     assert notices == _left(_PROPERTIES, "a")
+
+
+def test_keeps_little_of_link_targets_full_of_names() -> None:
+    """Checks that the memory does not grow with the names in targets."""
+    address = "https://example.com/" + "".join(
+        f"{{{{n{number}}}}}" for number in range(100_000)
+    )
+    root = etree.fromstring(documents.relationships(_link(address)))
+    reading = left_reading.Reading()
+    tracemalloc.start()
+
+    reading.read("word/_rels/document.xml.rels", root, has_fields=False)
+
+    kept, _ = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert kept < 1_000_000
+
+
+def test_a_link_that_stays_is_named_past_the_limit_on_links() -> None:
+    """Checks that no link is passed over once no more are kept apart."""
+    addresses = [f"https://example.com/{{{{a}}}}?{n}" for n in range(1_001)]
+    links = tuple(map(_link, [*addresses, "https://example.com/{{last}}"]))
+    content = documents.docx(_FIELD, links=links)
+
+    assert _notices(content) == _left(_LINKS, "a", "last")
+
+
+def test_one_relationship_keeps_each_name_once() -> None:
+    """Checks a target that repeats a name."""
+    address = "https://example.com/" + "{{a}}" * 5_000 + "{{b}}"
+    content = documents.docx(_FIELD, links=(_link(address),))
+
+    assert _notices(content) == _left(_LINKS, "a", "b")

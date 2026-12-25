@@ -135,9 +135,12 @@ class Reading:
         self.names = left_names.LeftNames()
         # The parts with fields, by name, to read once the controls are known.
         self._stories: dict[str, etree._Element] = {}
-        # The names in link targets: whose link, which relationship, the name
-        # and its key. A marker itself would keep the whole address.
-        self._links: list[tuple[str, str, str, str]] = []
+        # The names in link targets, once for each relationship: whose link,
+        # which relationship and the name's key. A marker itself would keep
+        # the whole address.
+        self._links: dict[tuple[str, str, str], str] = {}
+        # Those past the limit on the links that are kept apart, by key.
+        self._other_links: dict[str, str] = {}
 
     def _add_description(
         self, node: etree._Element, where: left_names.Where
@@ -229,15 +232,21 @@ class Reading:
             self.names.add_markers(left_names.Where.COMMENT, text)
         self._read_story(root, left_names.Where.COMMENT, {})
 
+    def _add_link(self, source: str, relationship: str, address: str) -> None:
+        for marker in markers.read(address):
+            link = (source, relationship, marker.key)
+            if link in self._links or len(self._links) < left_names.MAX_COUNTED:
+                self._links[link] = marker.name
+            elif len(self._other_links) <= left_names.MAX_COUNTED:
+                # Named as a link that stays, so that none is passed over.
+                self._other_links[marker.key] = marker.name
+
     def _add_links(self, name: str, root: etree._Element) -> None:
         for node in parts.relationship_elements(root):
             if node.get("Type") == _HYPERLINK:
                 address = urllib.parse.unquote(node.get("Target", ""))
                 source = parts.source_of(name)
-                self._links.extend(
-                    (source, node.get("Id", ""), marker.name, marker.key)
-                    for marker in markers.read(address)
-                )
+                self._add_link(source, node.get("Id", ""), address)
 
     def _add_properties(self, root: etree._Element) -> None:
         wanted = _PROPERTIES[str(root.tag)]
@@ -297,8 +306,10 @@ class Reading:
             for name, root in self._stories.items()
         }
         unused = _References()
-        for source, relationship, name, key in self._links:
+        for (source, relationship, key), name in self._links.items():
             where = references.get(source, unused).kind_of(relationship)
             if where is not None:
                 self.names.add(where, name, key)
+        for key, name in self._other_links.items():
+            self.names.add(left_names.Where.LINK, name, key)
         return list(self.names.groups())
