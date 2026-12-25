@@ -121,6 +121,12 @@ export interface components {
       allows_other: boolean;
       /** Options */
       options: components['schemas']['ChoiceOption'][];
+      /**
+       * Start
+       * @description What the template's list control shows, or empty.
+       * @default
+       */
+      start: string;
     };
     /** CheckboxField */
     CheckboxField: {
@@ -138,6 +144,7 @@ export interface components {
       /**
        * Checked
        * @description Whether the template has every box of this name ticked.
+       * @default false
        */
       checked: boolean;
     };
@@ -163,6 +170,12 @@ export interface components {
       type: 'date';
       /** Date Format */
       date_format: string | null;
+      /**
+       * Start
+       * @description The template's date as YYYY-MM-DD, or empty.
+       * @default
+       */
+      start: string;
     };
     /** DocumentRequest */
     DocumentRequest: {
@@ -215,7 +228,8 @@ export interface components {
       | 'unsupported_control'
       | 'locked_content'
       | 'differing_checkboxes'
-      | 'marker_in_equation';
+      | 'marker_in_equation'
+      | 'starts_empty';
     /** Template */
     Template: {
       /**
@@ -280,6 +294,12 @@ export interface components {
        * @enum {string}
        */
       type: 'text';
+      /**
+       * Start
+       * @description The text that the template's control holds, or empty.
+       * @default
+       */
+      start: string;
     };
   };
   responses: never;

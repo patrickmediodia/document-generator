@@ -20,3 +20,5 @@ class Order(pydantic.BaseModel, extra="forbid"):
     # The kind of each field, by its ID.
     kinds: dict[str, places.Kind]
     dates: list[WrittenDate]
+    # The IDs of the fields whose answer is what they start with.
+    kept: set[str] = pydantic.Field(default_factory=set)

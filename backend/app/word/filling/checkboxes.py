@@ -4,6 +4,7 @@ from lxml import etree
 
 from app.word import checkbox_symbols
 from app.word import markup
+from app.word import prompts
 from app.word import run_text
 from app.word.filling import content
 from app.word.filling import emptying
@@ -91,7 +92,7 @@ def _show(
     symbol: checkbox_symbols.Symbol,
 ) -> None:
     """Makes a control's content the symbol, unless it already is."""
-    prompted = properties.find(f"{markup.WORD}showingPlcHdr") is not None
+    prompted = prompts.is_shown(properties)
     if not prompted and _shows(held, symbol):
         return
     text = content.only_text(held)

@@ -5,12 +5,13 @@ import copy
 from lxml import etree
 
 from app.word import markup
+from app.word import prompts
 
 _P = f"{markup.WORD}p"
 _T = f"{markup.WORD}t"
 _R = f"{markup.WORD}r"
 _RUN_PROPERTIES = f"{markup.WORD}rPr"
-_SHOWING = f"{markup.WORD}showingPlcHdr"
+_BINDINGS = (f"{markup.WORD}dataBinding", f"{markup.WORD_2012}dataBinding")
 _STYLE = f"{markup.WORD}rStyle"
 _PROMPT_STYLE = "PlaceholderText"
 
@@ -55,7 +56,7 @@ def formatting(
     own = properties.find(_RUN_PROPERTIES)
     first = next(content.iter(_R), None)
     replaced = None if first is None else first.find(_RUN_PROPERTIES)
-    if properties.find(_SHOWING) is None:
+    if not prompts.is_shown(properties):
         found = own if first is None else replaced
         return None if found is None else copy.deepcopy(found)
     if own is not None:
@@ -100,16 +101,29 @@ def run(
     return built
 
 
+def unbind(properties: etree._Element) -> bool:
+    """Ends the tie of a control to stored data.
+
+    Word would otherwise show the stored value instead of the control's text.
+
+    Args:
+        properties: The control's properties.
+
+    Returns:
+        True if it had one.
+    """
+    ties = [node for tag in _BINDINGS for node in properties.findall(tag)]
+    for node in ties:
+        properties.remove(node)
+    return bool(ties)
+
+
 def release(properties: etree._Element) -> None:
     """Ends the prompt of a control and its tie to stored data.
 
     Word would otherwise treat the answer as a prompt, or show an older stored
     value instead of it.
     """
-    for tag in (
-        _SHOWING,
-        f"{markup.WORD}dataBinding",
-        f"{markup.WORD_2012}dataBinding",
-    ):
-        for node in properties.findall(tag):
-            properties.remove(node)
+    for node in properties.findall(prompts.SHOWING):
+        properties.remove(node)
+    unbind(properties)
