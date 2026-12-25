@@ -29,6 +29,7 @@ PROBES = pathlib.Path(__file__).with_name("probes.py")
 GOOD = documents.docx(documents.paragraph("{{name}}"))
 PATH = f"/api/templates/{uuid.uuid4()}/documents"
 NOTHING = order.Order(values={}, dates=[])
+BROKEN: dict[str, str | bytes] = {"word/document.xml": "<broken"}
 # Long enough that a loaded computer still starts a process in time.
 SECONDS = 30.0
 
@@ -79,7 +80,7 @@ def test_refuses_a_filling_that_goes_wrong(name: str) -> None:
 def test_says_that_a_damaged_file_is_damaged() -> None:
     """Checks the answer of the program itself."""
     answer: object = json.loads(
-        fill.make(fill.request(b"PK\x03\x04", NOTHING))
+        fill.make(fill.request(documents.docx(parts=BROKEN), NOTHING))
     )
 
     assert isinstance(answer, dict)
