@@ -31,7 +31,8 @@ test('a card links to its form, which takes focus and names the tab', async () =
   await goTo(address);
 
   const title = await heading('Offer');
-  expect(hasFocus(title)).toBe(true);
+  // Effects focus the heading and name the tab, just after it appears.
+  await waitFor(() => expect(hasFocus(title)).toBe(true));
   expect(document.title).toBe('Offer - Documents Generator');
 });
 

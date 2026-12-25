@@ -75,7 +75,8 @@ function fillIn() {
 
 /** What a request sent. */
 function sentAnswers(init: RequestInit | undefined): unknown {
-  return JSON.parse(String(init?.body));
+  const body = init?.body;
+  return typeof body === 'string' ? JSON.parse(body) : undefined;
 }
 
 /** Whether the browser would ask before the page is closed. */
@@ -300,12 +301,12 @@ test('says that the template is gone, and forgets its answers', async () => {
   await screen.findByRole('link', {name: 'Offer'});
 
   expect(screen.queryByText('Unfinished')).toBeNull();
-  expect(asksBeforeLeaving()).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
 test('keeps answers, and marks the card until they are downloaded', async () => {
   await openForm();
-  expect(asksBeforeLeaving()).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
   fillIn();
   expect(asksBeforeLeaving()).toBe(true);
 
@@ -318,11 +319,11 @@ test('keeps answers, and marks the card until they are downloaded', async () => 
 
   press('Download Word file');
   await downloaded();
-  expect(asksBeforeLeaving()).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
   write('Client', 'Grace');
   expect(asksBeforeLeaving()).toBe(true);
   write('Client', 'Ada');
-  expect(asksBeforeLeaving()).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 
   await goTo('#/');
   await screen.findByRole('link', {name: 'Offer'});
@@ -350,15 +351,13 @@ test('clears the answers only once it is confirmed', async () => {
   await waitFor(() => expect(textbox('Total').value).toBe('12'));
 
   press('Clear answers');
-  fireEvent.click(
-    within(await screen.findByRole('dialog')).getByRole('button', {
-      name: 'Clear',
-    }),
-  );
+  // A dialog opened right after another is hidden from queries for a moment.
+  const again = await screen.findByRole('dialog');
+  fireEvent.click(await within(again).findByRole('button', {name: 'Clear'}));
 
   await waitFor(() => expect(textbox('Total').value).toBe(''));
   await waitFor(() => expect(hasFocus(textbox('Client'))).toBe(true));
-  expect(asksBeforeLeaving()).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
 test('forgets the answers of a template that is deleted', async () => {
@@ -375,7 +374,7 @@ test('forgets the answers of a template that is deleted', async () => {
   fireEvent.click(await screen.findByRole('button', {name: 'Delete'}));
 
   await screen.findByText('Offer deleted.');
-  expect(asksBeforeLeaving()).toBe(false);
+  await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
 test('does nothing with a document that arrives after leaving', async () => {
