@@ -14,7 +14,7 @@ import {
 } from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
-import type {TemplateSummary} from './template-answers';
+import type {TemplateSummary} from '../template-answers';
 import {useDelete} from './use-delete';
 
 const useStyles = makeStyles({

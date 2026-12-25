@@ -1,6 +1,6 @@
 import type {ReactElement} from 'react';
 import {LoadingTemplates} from './loading-templates';
-import type {TemplateSummary} from './template-answers';
+import type {TemplateSummary} from '../template-answers';
 import {TemplateGrid} from './template-grid';
 import {EmptyLibrary, LoadFailed, NoMatches} from './template-states';
 import type {TemplateList} from './use-template-list';

@@ -1,6 +1,6 @@
 import {useState} from 'react';
 
-import type {TemplateSummary} from './template-answers';
+import type {TemplateSummary} from '../template-answers';
 
 interface DeleteDialogState {
   /** The template that the dialog asks about. */

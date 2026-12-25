@@ -1,4 +1,4 @@
-import type {TemplateSummary} from './template-answers';
+import type {TemplateSummary} from '../template-answers';
 
 /** Ignores case and whether an accent is part of its letter. */
 function comparable(text: string) {

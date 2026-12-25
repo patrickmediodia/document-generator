@@ -1,6 +1,6 @@
 import type {ReactElement} from 'react';
 import {useCardStyles} from './card-styles';
-import type {TemplateSummary} from './template-answers';
+import type {TemplateSummary} from '../template-answers';
 import {TemplateCard} from './template-card';
 
 interface TemplateGridProps {

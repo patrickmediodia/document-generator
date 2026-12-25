@@ -1,8 +1,12 @@
 import type {ApiResult} from '@/lib/request-api';
 
-import type {FailedUpload, Recovery, ResultMessage} from './result-message';
-import type {UploadedTemplate} from './template-answers';
-import type {Upload} from './templates-api';
+import type {
+  FailedUpload,
+  Recovery,
+  ResultMessage,
+} from '../results/result-message';
+import type {UploadedTemplate} from '../template-answers';
+import type {Upload} from '../templates-api';
 
 /** Statuses that say the file itself is the problem. */
 const fileStatuses = new Set([413, 415, 422]);
