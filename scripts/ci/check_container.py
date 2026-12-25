@@ -6,9 +6,11 @@ names, and removes that project's container, image and data at the end.
 
 import os
 import pathlib
+import signal
 import sys
 import tempfile
 
+from container_checks import backups
 from container_checks import failures
 from container_checks import filling
 from container_checks import isolation
@@ -50,9 +52,17 @@ def _check(app: stack.Stack, base: str) -> None:
     journey.run(app)
     filling.fills_a_template(app)
     updates.stop_waits_for_an_upload(app)
+    backups.saves_and_restores(app)
+    backups.starts_on_a_full_disk(app)
+    backups.never_downloads(app)
     updates.refuses_newer_data(app)
     memory.checks_end_and_the_app_stays(app)
     privacy.logs_name_nothing(app)
+
+
+def _interrupted(number: int, _: object) -> None:
+    """Ends the run through its `finally` blocks, which remove the project."""
+    sys.exit(128 + number)
 
 
 def main() -> int:
@@ -61,6 +71,8 @@ def main() -> int:
     Returns:
         Zero if every check passed, one otherwise.
     """
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, _interrupted)
     with tempfile.TemporaryDirectory(prefix="docgen-container-") as scratch:
         app = _settings(pathlib.Path(scratch))
         try:
@@ -68,13 +80,17 @@ def main() -> int:
         except failures.CheckError as error:
             print(f"FAIL {error}", file=sys.stderr)
             return 1
+        passed = False
         try:
             _check(app, os.environ.get("DOCGEN_BASE_REVISION") or "HEAD")
+            passed = True
         except failures.CheckError as error:
             print(f"FAIL {error}", file=sys.stderr)
-            app.show_logs()
             return 1
         finally:
+            # For every kind of failure, also one that the checks do not name.
+            if not passed:
+                app.show_logs()
             app.remove()
     print("Every container check passed.")
     return 0

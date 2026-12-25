@@ -11,6 +11,7 @@ disk keeps what it confirms:
   lets nobody else change what uses it meanwhile.
 """
 
+import errno
 import logging
 import uuid
 
@@ -20,6 +21,19 @@ from app import file_folder
 from app.database import sqlite
 
 _LOGGER = logging.getLogger("uvicorn.error")
+_NO_ROOM = (errno.ENOSPC, errno.EDQUOT)
+
+
+def _lacks_room(error: Exception) -> bool:
+    """Tells a full disk from other failures.
+
+    Returns:
+        True if only room is missing.
+    """
+    if isinstance(error, errors.DiskFullError):
+        return True
+    cause = error if isinstance(error, OSError) else error.__cause__
+    return isinstance(cause, OSError) and cause.errno in _NO_ROOM
 
 
 class TemplateStore:
@@ -40,6 +54,8 @@ class TemplateStore:
     def prepare(self) -> None:
         """Opens the library, creating what a new one needs, and cleans up.
 
+        A library that can be read is opened also when its disk is full.
+
         Raises:
             StartError: The library cannot be opened. A refused start changes no
                 template or file.
@@ -49,13 +65,21 @@ class TemplateStore:
         except errors.StartError:
             raise
         except (OSError, errors.StorageError) as error:
-            raise errors.StartError(
-                f"Cannot use the data directory {self._files.directory}:"
-                f" {error}. Check that the app can read and write it and that"
-                " its disk has room, or restore a saved copy. Run from source,"
-                " DOCGEN_DATA_DIR can name another directory."
-            ) from error
+            if not (_lacks_room(error) and self._can_list()):
+                message = errors.unopened_message(self._files.directory, error)
+                raise errors.StartError(message) from error
+            _LOGGER.error(
+                "The disk is full. Templates can be listed and filled. Make"
+                " room to add or delete them."
+            )
         self._clean_up_everything()
+
+    def _can_list(self) -> bool:
+        try:
+            self._database.summaries()
+        except errors.StorageError:
+            return False
+        return True
 
     def _open(self) -> None:
         # The files first: another copy that is starting a new library saves

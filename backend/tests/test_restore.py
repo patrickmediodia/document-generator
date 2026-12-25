@@ -1,0 +1,204 @@
+"""Tests checking a copy and putting it in the place of the library."""
+
+from collections.abc import Callable
+import pathlib
+import shutil
+
+import backups
+import pytest
+import stores
+
+from app import errors
+from app import library_use
+
+_FIRST = b"first"
+_SECOND = b"second"
+_LATER = b"later"
+
+
+def _everything(directory: pathlib.Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(directory)): path.read_bytes()
+        for path in directory.rglob("*")
+        if path.is_file()
+    }
+
+
+def _saved(folders: backups.Folders) -> str:
+    backups.add(folders.data, _FIRST, _SECOND)
+    return folders.save()
+
+
+def _copy_path(folders: backups.Folders, name: str) -> pathlib.Path:
+    return folders.backup / "copies" / f"{name}.sqlite3"
+
+
+def _newer(path: pathlib.Path) -> None:
+    stores.query(path.parent, "PRAGMA user_version = 99", path.name)
+
+
+def _cut(path: pathlib.Path) -> None:
+    path.write_bytes(path.read_bytes()[: path.stat().st_size // 2])
+
+
+def _text(path: pathlib.Path) -> None:
+    path.write_text("not a database, only some words\n" * 100)
+
+
+def _empty(path: pathlib.Path) -> None:
+    path.write_bytes(b"")
+
+
+def _with_a_trigger(path: pathlib.Path) -> None:
+    stores.query(
+        path.parent,
+        "CREATE TRIGGER t AFTER INSERT ON templates BEGIN"
+        " DELETE FROM templates; END",
+        path.name,
+    )
+
+
+def _missing_file(path: pathlib.Path) -> None:
+    sha256 = stores.template(_FIRST).sha256
+    stores.file_path(path.parents[1], sha256).unlink()
+
+
+def _changed_file(path: pathlib.Path) -> None:
+    sha256 = stores.template(_FIRST).sha256
+    stores.file_path(path.parents[1], sha256).write_bytes(b"FIRST")
+
+
+@pytest.mark.parametrize(
+    ("spoil", "reason"),
+    [
+        (_newer, "newer version"),
+        (_cut, "damaged"),
+        (_text, "damaged"),
+        (_empty, "not a library"),
+        (_with_a_trigger, "not a library"),
+        (_missing_file, stores.template(_FIRST).sha256),
+        (_changed_file, stores.template(_FIRST).sha256),
+    ],
+)
+def test_a_damaged_or_newer_copy_is_refused(
+    folders: backups.Folders,
+    spoil: Callable[[pathlib.Path], None],
+    reason: str,
+) -> None:
+    """Checks that both commands say why, and the library stays as it was."""
+    name = _saved(folders)
+    assert folders.run("check").code == 0
+    spoil(_copy_path(folders, name))
+    before = _everything(folders.data)
+
+    checked = folders.run("check")
+    restored = folders.run("restore", name)
+
+    assert (checked.code, restored.code) == (1, 1)
+    assert reason in checked.output
+    assert reason in restored.output
+    assert _everything(folders.data) == before
+
+
+def test_check_names_a_damaged_file_of_the_library(
+    folders: backups.Folders,
+) -> None:
+    """Checks the library itself."""
+    _saved(folders)
+    assert folders.run("check", "library").code == 0
+    sha256 = stores.template(_SECOND).sha256
+    stores.file_path(folders.data, sha256).unlink()
+
+    ran = folders.run("check", "library")
+
+    assert ran.code == 1
+    assert sha256 in ran.output
+
+
+def test_restores_over_a_newer_library(folders: backups.Folders) -> None:
+    """Brings back deleted templates, and removes what came later."""
+    name = _saved(folders)
+    backups.delete_all(folders.data)
+    backups.add(folders.data, _LATER)
+    stores.query(folders.data, "PRAGMA user_version = 99")
+
+    ran = folders.run("restore", name)
+
+    assert ran.code == 0, ran.output
+    assert backups.contents(folders.data) == {_FIRST, _SECOND}
+    assert not stores.leftovers(folders.data)
+    database = folders.data / "templates.sqlite3"
+    assert database.stat().st_mode & 0o777 == 0o600
+
+
+def test_restores_into_an_empty_folder(folders: backups.Folders) -> None:
+    """Checks a new computer."""
+    name = _saved(folders)
+    shutil.rmtree(folders.data)
+
+    assert folders.run("restore", name).code == 0
+
+    assert backups.contents(folders.data) == {_FIRST, _SECOND}
+
+
+def _garbage(directory: pathlib.Path) -> None:
+    (directory / "templates.sqlite3").write_bytes(b"garbage" * 1000)
+    (directory / "templates.sqlite3-journal").write_bytes(b"garbage")
+
+
+def test_restores_over_a_damaged_library(folders: backups.Folders) -> None:
+    """Checks a database and a file that cannot be read."""
+    name = _saved(folders)
+    _garbage(folders.data)
+    sha256 = stores.template(_FIRST).sha256
+    stores.file_path(folders.data, sha256).write_bytes(b"damaged")
+
+    ran = folders.run("restore", name)
+
+    assert ran.code == 0, ran.output
+    assert backups.contents(folders.data) == {_FIRST, _SECOND}
+    assert not (folders.data / "templates.sqlite3-journal").exists()
+
+
+def test_refuses_to_restore_while_the_app_runs(
+    folders: backups.Folders,
+) -> None:
+    """Checks the lock that a running app holds."""
+    name = _saved(folders)
+    backups.delete_all(folders.data)
+
+    with stores.client(folders.data):
+        ran = folders.run("restore", name)
+        assert folders.run("save").code == 0
+
+    assert ran.code == 1
+    assert "stop app" in ran.output
+    assert backups.contents(folders.data) == set()
+    assert folders.run("restore", name).code == 0
+
+
+def test_an_app_does_not_start_during_a_restore(
+    folders: backups.Folders,
+) -> None:
+    """Checks the other side of the lock."""
+    _saved(folders)
+
+    with (
+        library_use.alone(folders.data),
+        pytest.raises(errors.LockedError, match="being restored"),
+        stores.client(folders.data),
+    ):
+        pass
+
+
+@pytest.mark.parametrize("name", ["20000101-000000", "../../etc/passwd"])
+def test_refuses_a_name_without_a_copy(
+    folders: backups.Folders, name: str
+) -> None:
+    """Checks that the answer lists the copies that there are."""
+    saved = _saved(folders)
+
+    ran = folders.run("restore", name)
+
+    assert ran.code == 1
+    assert saved in ran.output

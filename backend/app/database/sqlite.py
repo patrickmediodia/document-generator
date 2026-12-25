@@ -19,6 +19,12 @@ FILE_NAME = "templates.sqlite3"
 _TEMPLATE = (
     "SELECT id, name, uploaded_at, sha256, fields, notices FROM templates"
 )
+# The records of files that nothing uses. Each table with files needs a
+# condition here, as `sqlite_format` says.
+_UNUSED_FILES = (
+    "SELECT sha256 FROM files WHERE NOT EXISTS"
+    " (SELECT 1 FROM templates WHERE templates.sha256 = files.sha256)"
+)
 
 
 class Contents(typing.NamedTuple):
@@ -45,6 +51,17 @@ class StoredFile(typing.NamedTuple):
     size: int
 
 
+def used_files(connection: sqlite3.Connection) -> list[StoredFile]:
+    """Reads which files something uses, and so must be there.
+
+    Returns:
+        The files.
+    """
+    unused = {sha256 for (sha256,) in connection.execute(_UNUSED_FILES)}
+    rows = connection.execute("SELECT sha256, size FROM files")
+    return [StoredFile(*row) for row in rows if row[0] not in unused]
+
+
 def _template(row: tuple[str, str, str, str, str, str]) -> api_models.Template:
     identifier, name, uploaded_at, sha256, fields, notices = row
     return api_models.Template.model_validate(
@@ -57,6 +74,15 @@ def _template(row: tuple[str, str, str, str, str, str]) -> api_models.Template:
             "notices": json.loads(notices),
         }
     )
+
+
+def all_templates(connection: sqlite3.Connection) -> list[api_models.Template]:
+    """Reads every template.
+
+    Returns:
+        The templates.
+    """
+    return [_template(row) for row in connection.execute(_TEMPLATE)]
 
 
 class Change:
@@ -149,6 +175,48 @@ class Change:
                 raise
             return False
         return cursor.rowcount == 1
+
+
+class Held:
+    """What can be done while nobody else changes the library."""
+
+    def __init__(
+        self, connection: sqlite3.Connection, path: pathlib.Path
+    ) -> None:
+        """Sets what is held.
+
+        Args:
+            connection: A connection that holds the write lock.
+            path: The database.
+        """
+        self._connection = connection
+        self._path = path
+
+    def used_files(self) -> list[StoredFile]:
+        """Reads which files something uses.
+
+        Returns:
+            The files.
+        """
+        return used_files(self._connection)
+
+    def template_count(self) -> int:
+        """Counts the templates.
+
+        Returns:
+            Their number.
+        """
+        query = "SELECT count(*) FROM templates"
+        count: int = self._connection.execute(query).fetchone()[0]
+        return count
+
+    def write_copy(self, target: pathlib.Path) -> None:
+        """Copies the database, as it is now, into an existing empty file.
+
+        Raises:
+            StorageError: The copy cannot be written.
+        """
+        sqlite_connection.copy_database(self._path, target)
 
 
 class Database:
@@ -315,18 +383,39 @@ class Database:
         with self._changing, self._transaction("IMMEDIATE") as connection:
             yield Change(connection, sha256)
 
+    def used_files(self) -> list[StoredFile]:
+        """Reads which files something uses.
+
+        Returns:
+            The files.
+        """
+        with self._transaction() as connection:
+            return used_files(connection)
+
+    @contextlib.contextmanager
+    def held(self) -> Iterator[Held]:
+        """Keeps everybody else from changing the library.
+
+        People can still read it.
+
+        Yields:
+            What can be done meanwhile.
+
+        Raises:
+            StorageError: The database cannot be read.
+        """
+        # Nothing is written, so there is nothing that a block that raises
+        # could save.
+        # pylint: disable-next=contextmanager-generator-missing-cleanup
+        with self._changing, self._transaction("IMMEDIATE") as connection:
+            yield Held(connection, self._path)
+
     def unused_files(self) -> list[str]:
         """Finds the records of files that nothing uses.
-
-        Each table with files needs a condition here, as `sqlite_format` says.
 
         Returns:
             Their fingerprints.
         """
         with self._transaction() as connection:
-            rows = connection.execute(
-                "SELECT sha256 FROM files WHERE NOT EXISTS"
-                " (SELECT 1 FROM templates"
-                " WHERE templates.sha256 = files.sha256)"
-            ).fetchall()
+            rows = connection.execute(_UNUSED_FILES).fetchall()
             return [sha256 for (sha256,) in rows]

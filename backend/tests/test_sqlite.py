@@ -275,7 +275,9 @@ def test_refuses_to_start_with_an_unusable_directory(
             pass
         # The advice also fits a container, where no setting can help.
         assert "restore a saved copy" in str(failure.value)
-        assert "Run from source, DOCGEN_DATA_DIR" in str(failure.value)
+        assert "Cannot open the library in" in str(failure.value)
+        # Another directory would look like the loss of every template.
+        assert "DOCGEN_DATA_DIR" not in str(failure.value)
     finally:
         if data_directory.is_dir():
             data_directory.chmod(0o700)
@@ -294,3 +296,16 @@ def test_a_missing_database_is_not_replaced_by_an_empty_one(
 
     moved.rename(path)
     assert client.get("/api/templates").status_code == 200
+
+
+def test_no_room_is_told_apart(data_directory: pathlib.Path) -> None:
+    """Checks what SQLite answers when the database may not grow."""
+    stores.store(data_directory).prepare()
+    path = data_directory / "templates.sqlite3"
+
+    with (
+        pytest.raises(errors.DiskFullError),
+        sqlite_connection.transaction(path) as connection,
+    ):
+        connection.execute("PRAGMA max_page_count = 1")
+        connection.execute("CREATE TABLE spilled AS SELECT zeroblob(100000)")

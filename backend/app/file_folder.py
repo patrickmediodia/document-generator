@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import os
 import pathlib
+import shutil
 import stat
 
 from app import errors
@@ -31,6 +32,33 @@ def _storage_errors() -> Iterator[None]:
         yield
     except OSError as error:
         raise errors.StorageError(str(error)) from error
+
+
+def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:
+    """Puts a private copy of a file in place, whole or not at all.
+
+    Also flushes it, and the folder, so that it stays through a power cut.
+    What is left of an interrupted attempt has the target's name and `.part`.
+
+    Raises:
+        StorageError: The copy cannot be written.
+    """
+    part = target.with_name(f"{target.name}.part")
+    with _storage_errors():
+        part.unlink(missing_ok=True)
+        try:
+            with (
+                source.open("rb") as original,
+                os.fdopen(os.open(part, _CREATE, 0o600), "wb") as copy,
+            ):
+                shutil.copyfileobj(original, copy)
+                copy.flush()
+                os.fsync(copy.fileno())
+            part.replace(target)
+        finally:
+            with contextlib.suppress(OSError):
+                part.unlink(missing_ok=True)
+        _flush(target.parent)
 
 
 class FileFolder:
@@ -83,6 +111,36 @@ class FileFolder:
             (self._root / name).mkdir(mode=0o700, exist_ok=True)
         _flush(self._root)
         _flush(self.directory)
+
+    def has(self, sha256: str, size: int) -> bool:
+        """Looks for a file of the right size, without reading it.
+
+        Returns:
+            True if it is there.
+        """
+        try:
+            status = self._path(sha256).lstat()
+        except OSError:
+            return False
+        return stat.S_ISREG(status.st_mode) and status.st_size == size
+
+    def remove_others(self, kept: set[str]) -> None:
+        """Searches the 256 folders, and removes every file not to be kept.
+
+        Args:
+            kept: The fingerprints of the files that stay.
+
+        Raises:
+            StorageError: Something cannot be read or removed.
+        """
+        with _storage_errors():
+            for name in _FOLDERS:
+                folder = self._root / name
+                others = [p for p in folder.iterdir() if p.name not in kept]
+                for path in others:
+                    path.unlink()
+                if others:
+                    _flush(folder)
 
     def read(self, sha256: str, size: int) -> bytes | None:
         """Reads a file and compares it with its size and fingerprint.

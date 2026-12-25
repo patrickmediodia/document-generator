@@ -1,0 +1,100 @@
+"""Compares every file that a database lists with its fingerprint."""
+
+import pathlib
+import typing
+
+from app import errors
+from app import file_folder
+from app import library_use
+from app.backup import folder
+from app.database import sqlite
+from app.database import sqlite_copy
+
+
+class Checked(typing.NamedTuple):
+    """What a check found.
+
+    Attributes:
+        name: The copy, or "library".
+        templates: How many templates it has.
+        files: The files that they use.
+        damaged: The fingerprints of missing or damaged files.
+    """
+
+    name: str
+    templates: int
+    files: list[sqlite.StoredFile]
+    damaged: list[str]
+
+
+def _damaged(
+    files: list[sqlite.StoredFile], stored: file_folder.FileFolder
+) -> list[sqlite.StoredFile]:
+    return [file for file in files if stored.read(*file) is None]
+
+
+def copy(backup: folder.BackupFolder, name: str | None) -> Checked:
+    """Says whether a copy can be restored.
+
+    Args:
+        backup: The backup folder.
+        name: The copy, or None for the newest one.
+
+    Returns:
+        What was found.
+
+    Raises:
+        BackupError: There is no such copy, or its database cannot be used.
+    """
+    name = name or next(reversed(backup.names()), "")
+    try:
+        listing = sqlite_copy.read(backup.database(name))
+    except errors.BackupError as error:
+        if not name:
+            raise
+        raise errors.BackupError(f"{name}: {error}") from error
+    damaged = [file.sha256 for file in _damaged(listing.files, backup.files)]
+    return Checked(name, listing.templates, listing.files, damaged)
+
+
+def copy_named(
+    backup_directory: pathlib.Path | None,
+    data_directory: pathlib.Path,
+    name: str | None,
+) -> Checked:
+    """Checks a copy in the folder that was named.
+
+    Returns:
+        What was found.
+
+    Raises:
+        BackupError: There is no such folder or copy, or it cannot be used.
+    """
+    return copy(folder.open_apart(backup_directory, data_directory), name)
+
+
+def library(data_directory: pathlib.Path) -> Checked:
+    """Checks the library itself, also while people use it.
+
+    Returns:
+        What was found.
+
+    Raises:
+        BackupError: There is no library, or its database cannot be used.
+        LockedError: It is being restored.
+    """
+    database = data_directory.absolute() / sqlite.FILE_NAME
+    with library_use.shared(data_directory):
+        if not database.exists():
+            raise errors.BackupError("There is no library yet.")
+        listing = sqlite_copy.read(database, writable=True)
+        stored = file_folder.FileFolder(data_directory)
+        damaged = _damaged(listing.files, stored)
+        if damaged:
+            # A file may have been deleted while it was read. Look again while
+            # nobody can delete.
+            with sqlite.Database(data_directory).held() as held:
+                used = set(held.used_files())
+                damaged = _damaged([f for f in damaged if f in used], stored)
+    names = [file.sha256 for file in damaged]
+    return Checked("library", listing.templates, listing.files, names)

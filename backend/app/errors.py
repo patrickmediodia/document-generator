@@ -1,5 +1,7 @@
 """Defines the errors that one part of the app raises for another."""
 
+import pathlib
+
 from app import api_models
 
 
@@ -7,8 +9,33 @@ class StorageError(Exception):
     """Templates cannot be read or saved."""
 
 
+class DiskFullError(StorageError):
+    """Nothing can be saved, because there is no room left."""
+
+
 class StartError(StorageError):
     """The library cannot be opened. The message says why and what to do."""
+
+
+def unopened_message(directory: pathlib.Path, cause: Exception) -> str:
+    """Says that a library could not be opened, and what to look at.
+
+    Returns:
+        The message of the `StartError`.
+    """
+    return (
+        f"Cannot open the library in {directory}: {cause}. Check that the app"
+        " can read and write it and that its disk has room, or restore a saved"
+        " copy."
+    )
+
+
+class LockedError(Exception):
+    """Another process uses a folder in a way that excludes this one."""
+
+
+class BackupError(Exception):
+    """A copy cannot be saved or restored. The message says what to do."""
 
 
 class RefusedError(Exception):

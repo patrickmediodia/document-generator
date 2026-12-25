@@ -5,6 +5,7 @@ Run as `killed.py DIRECTORY ACTION STEP`. The kill is that of `kill -9`.
 
 import os
 import pathlib
+import shutil
 import signal
 import sys
 import typing
@@ -15,7 +16,10 @@ import stores
 
 from app import file_folder
 from app import template_store
+from app.backup import __main__ as command_line
+from app.backup import folder as backup_folder
 from app.database import sqlite
+from app.database import sqlite_copy
 from app.database import sqlite_format
 
 # What the process adds or deletes.
@@ -87,6 +91,23 @@ STARTING = {
 }
 
 
+SAVING = {
+    "a file copied": Kill(_Files, "write", after=True),
+    "files copied": Kill(sqlite.Held, "write_copy"),
+    "database copied aside": Kill(sqlite.Held, "write_copy", after=True),
+    "copy not yet named": Kill(shutil, "copyfileobj", after=True),
+    "saved": Kill(backup_folder.BackupFolder, "add", after=True),
+}
+RESTORING = {
+    "a file put back": Kill(_Files, "write", after=True),
+    "files put back": Kill(sqlite_copy, "settle"),
+    "old database settled": Kill(sqlite_copy, "settle", after=True),
+    "database not yet swapped": Kill(shutil, "copyfileobj", after=True),
+    "database swapped": Kill(_Files, "remove_others"),
+    "restored": Kill(_Files, "remove_others", after=True),
+}
+
+
 def _die(kill: Kill, args: tuple[object, ...]) -> None:
     if kill.leaving == "file":
         # The function is fsync, so the file is written and open.
@@ -114,11 +135,22 @@ def _arm(patch: pytest.MonkeyPatch, kill: Kill) -> None:
     patch.setattr(kill.owner, kill.name, killing)
 
 
+def _first_copy() -> str:
+    copies = pathlib.Path(os.environ["DOCGEN_BACKUP_DIR"], "copies")
+    return min(path.stem for path in copies.glob("*.sqlite3"))
+
+
 def main() -> None:
     """Runs the action that the command line names."""
     directory, action, step = sys.argv[1:]
     store = stores.store(pathlib.Path(directory))
     patch = pytest.MonkeyPatch()
+    if action in ("save", "restore"):
+        steps = SAVING if action == "save" else RESTORING
+        _arm(patch, steps[step])
+        names = ["restore", _first_copy()] if action == "restore" else ["save"]
+        command_line.main(names)
+        return
     if action == "start":
         _arm(patch, STARTING[step])
         store.prepare()

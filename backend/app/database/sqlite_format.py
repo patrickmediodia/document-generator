@@ -1,5 +1,6 @@
 """Creates the database's tables, and refuses any other format."""
 
+import contextlib
 import pathlib
 import sqlite3
 
@@ -10,7 +11,7 @@ _CREATE = (
     # Every file that may be on the disk, saved before the file is. A later
     # table with files of its own needs three things: `REFERENCES files
     # (sha256)`, which keeps its files from being removed, an index on that
-    # column, and a condition in `Database.unused_files`.
+    # column, and a condition in `sqlite._UNUSED_FILES`.
     """
 CREATE TABLE IF NOT EXISTS files (
   sha256 TEXT PRIMARY KEY
@@ -102,3 +103,21 @@ def create(connection: sqlite3.Connection) -> None:
         connection.execute(statement)
     # Writing on every start finds a read-only library early.
     connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+
+def _schema(connection: sqlite3.Connection) -> list[tuple[str, str, str]]:
+    return connection.execute(
+        "SELECT type, name, coalesce(sql, '') FROM sqlite_master ORDER BY name"
+    ).fetchall()
+
+
+def has_only_its_tables(connection: sqlite3.Connection) -> bool:
+    """Compares the tables and indexes with those that the app creates.
+
+    Returns:
+        False if one is missing or changed, or there is anything else, such as
+        a trigger.
+    """
+    with contextlib.closing(sqlite3.connect(":memory:")) as new:
+        create(new)
+        return _schema(connection) == _schema(new)

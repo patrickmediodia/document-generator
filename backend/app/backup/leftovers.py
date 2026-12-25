@@ -1,0 +1,45 @@
+"""Removes what an interrupted save or restore left on the library's disk."""
+
+from collections.abc import Iterator
+import contextlib
+import pathlib
+
+from app import errors
+from app import folder_lock
+
+# The database of a save, before it moves to the backup folder.
+SAVE_COPY = "save.tmp"
+# The database of a restore, before it takes the library's place.
+RESTORE_COPY = "templates.sqlite3.part"
+
+
+@contextlib.contextmanager
+def one_save(data_directory: pathlib.Path) -> Iterator[None]:
+    """Keeps a second save of this library from starting.
+
+    Yields:
+        Nothing.
+
+    Raises:
+        LockedError: A save is running.
+    """
+    with folder_lock.held(
+        data_directory / "files",
+        exclusive=True,
+        refusal="Another save is running. Wait until it has ended.",
+    ):
+        yield
+
+
+def remove(data_directory: pathlib.Path) -> None:
+    """Removes the leftovers, when the app starts.
+
+    The caller shares the library, so no restore is running. A save may be.
+    """
+    (data_directory / RESTORE_COPY).unlink(missing_ok=True)
+    # A new library has no folder to lock yet.
+    with (
+        contextlib.suppress(errors.LockedError, FileNotFoundError),
+        one_save(data_directory),
+    ):
+        (data_directory / SAVE_COPY).unlink(missing_ok=True)
