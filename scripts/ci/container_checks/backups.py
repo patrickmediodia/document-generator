@@ -21,12 +21,12 @@ def _names(app: stack.Stack) -> list[str]:
     answer: object = json.loads(body)
     listed = answer.get("templates") if isinstance(answer, dict) else None
     if not isinstance(listed, list):
-        raise failures.CheckError(f"there is no list of templates: {body[:200]}")
+        raise failures.CheckError(f"no list of templates: {body[:200]}")
     return sorted(str(item["name"]) for item in listed)
 
 
 def _keeps_no_log(app: stack.Stack) -> None:
-    """Looks at a `backup` container that stays, to see what the runtime kept."""
+    """Looks at a `backup` container that stays, for what the runtime kept."""
     container = f"{app.project}-kept"
     # Detached, because Compose on Podman does not return from a container that
     # stays and has no log.
