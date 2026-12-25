@@ -23,7 +23,9 @@ class CheckboxField(BaseModel):
     occurrences: int = Field(..., title="Occurrences")
     type: Literal["checkbox"] = Field(..., title="Type")
     checked: bool = Field(
-        ..., description="Ticked in every box of this name.", title="Checked"
+        ...,
+        description="Whether the template has every box of this name ticked.",
+        title="Checked",
     )
 
 

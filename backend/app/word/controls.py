@@ -48,12 +48,13 @@ def _is_ticked(checkbox: etree._Element) -> bool:
     The symbol that the control shows does not count, as Word ignores it too.
 
     Returns:
-        True if the box is ticked. A missing or unknown state is unticked.
+        True if the box is ticked. A missing or unknown state is unticked, and
+        a state without a value is ticked, as that is the value's default.
     """
     state = checkbox.find(f"{markup.WORD_2010}checked")
     if state is None:
         return False
-    return state.get(f"{markup.WORD_2010}val") in ("1", "true", "on")
+    return state.get(f"{markup.WORD_2010}val", "true") in ("1", "true", "on")
 
 
 def _date_format(kind: etree._Element) -> str | None:
