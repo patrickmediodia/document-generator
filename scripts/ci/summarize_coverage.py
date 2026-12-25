@@ -33,9 +33,15 @@ def _number(report: object, *keys: str) -> int:
     return report
 
 
+def _lines(covered: int, total: int) -> str:
+    if total == 0:
+        raise ValueError("a report has no lines, so nothing was measured")
+    return _share(covered, total)
+
+
 def _backend_row(path: pathlib.Path) -> str:
     report: object = json.loads(path.read_text(encoding="utf-8"))
-    lines = _share(
+    lines = _lines(
         _number(report, "totals", "covered_lines"),
         _number(report, "totals", "num_statements"),
     )
@@ -49,11 +55,11 @@ def _backend_row(path: pathlib.Path) -> str:
 def _page_row(path: pathlib.Path) -> str:
     report: object = json.loads(path.read_text(encoding="utf-8"))
     lines, branches = (
-        _share(
+        share(
             _number(report, "total", kind, "covered"),
             _number(report, "total", kind, "total"),
         )
-        for kind in ("lines", "branches")
+        for share, kind in ((_lines, "lines"), (_share, "branches"))
     )
     return f"| Page | {lines} | {branches} |"
 

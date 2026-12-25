@@ -110,7 +110,7 @@ CI runs each of these on every pull request.
 | Example tests of the backend, the Pylint plugin and the checkers | `backend/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `arm` job repeats the checking and filling tests on ARM | Run the named test |
 | [Property tests](verification.md) | `backend/tests/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
 | [Damaged files](verification.md#damaged-files) | `test_damaged_uploads.py` | `test-unit.sh`, and weekly with new numbers | Name the number that failed |
-| [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | Run the named test |
+| [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | [Run its test function](#random-requests) |
 | [Lean comparison](verification.md) | `test_field_model.py`, `proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
 | [Browser tests](#browser-tests), with screenshots | `frontend/tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
 | [Container checks](#container-checks) | `scripts/ci/container_checks/` | `test-container.sh` | Run the script |
@@ -136,15 +136,19 @@ counted either.
 [`test_random_requests.py`](../backend/tests/test_random_requests.py) uses
 [Schemathesis](https://schemathesis.readthedocs.io/) to make valid and invalid
 requests from [`openapi.yaml`](../openapi.yaml). It fails on a server error, or
-on a status, content type or body that the contract does not have. No converter
-is connected, so a PDF is refused with `converter_unavailable`, the one 503 it
-accepts.
+on a status, content type or body that the contract does not have. A
+[stand-in](../backend/tests/converter_stand_in.py) takes the converter's place.
+One template is stored, and each operation on it must succeed at least once.
+No random upload is a valid Word file, so accepted uploads are covered by
+[`test_api.py`](../backend/tests/test_api.py).
 
 The requests are the same on every run of one commit. To repeat a failure, run
-this in `backend/` with the test that it names:
+the test function that it names, in `backend/`. A function runs all of its
+operations. The part in brackets cannot be given to pytest.
 
 ```sh
-uv run --locked python -m pytest "tests/test_random_requests.py::test_random_request[POST /api/templates]"
+uv run --locked python -m pytest tests/test_random_requests.py::test_random_request
+uv run --locked python -m pytest tests/test_random_requests.py::test_random_request_about_a_stored_template
 ```
 
 A change to the contract, to the app's code or to a locked package may draw

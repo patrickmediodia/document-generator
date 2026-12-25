@@ -1,9 +1,15 @@
 """Sends requests made from the API contract and checks answers against it."""
 
-from collections.abc import Sequence
+import collections
+from collections.abc import Iterator, Mapping
+import copy
+import pathlib
+import time
 import uuid
 
+import apps
 import contract
+import converter_stand_in
 import documents
 from fastapi import testclient
 import httpx2
@@ -65,15 +71,70 @@ def _serialize_word_file(
     return value if isinstance(value, bytes) else str(value).encode()
 
 
+def _wait_for_converter(client: testclient.TestClient) -> None:
+    """Returns once the app has noticed the converter."""
+    path = f"/api/templates/{uuid.UUID(int=0)}/pdfs"
+    deadline = time.monotonic() + 5
+    while client.post(path, json={"answers": {}}).status_code == 503:
+        assert time.monotonic() < deadline, "No converter is connected."
+        time.sleep(0.01)
+
+
+@pytest.fixture(name="client")
+def _client(data_directory: pathlib.Path) -> Iterator[testclient.TestClient]:
+    with converter_stand_in.Folders(1) as folders:
+        application = apps.create(
+            data_directory, converter_folders=folders.paths
+        )
+        with (
+            testclient.TestClient(application, base_url=_BASE_URL) as client,
+            converter_stand_in.converting(folders.paths[0]),
+        ):
+            _wait_for_converter(client)
+            yield client
+
+
+@pytest.fixture(name="statuses")
+def _statuses() -> Iterator[list[int]]:
+    """Collects the statuses of one operation's requests.
+
+    Yields:
+        The list to add to. The test fails if none of them is a success, as
+        the requests then no longer reach the app's code.
+    """
+    statuses: list[int] = []
+    yield statuses
+    assert any(200 <= status < 300 for status in statuses), (
+        f"No request succeeded: {collections.Counter(statuses)}"
+    )
+
+
+def _starts(template: api_models.Template) -> Mapping[str, str | bool]:
+    """Answers every field with what it starts with, as the page does.
+
+    Returns:
+        The answers of the fields that are not checkboxes, by field ID.
+    """
+    return {
+        field.root.id: field.root.start
+        for field in template.fields
+        if not isinstance(field.root, api_models.CheckboxField)
+    }
+
+
 @pytest.fixture(name="stored_template")
 def _stored_template(client: testclient.TestClient) -> api_models.Template:
+    date = (
+        '<w:date w:fullDate="2026-01-05T00:00:00Z">'
+        '<w:dateFormat w:val="d MMMM yyyy"/><w:lid w:val="en-GB"/></w:date>'
+    )
     body = "".join(
-        documents.control(kind, tag=tag)
-        for tag, kind in (
-            ("name", documents.TEXT),
-            ("day", documents.DATE),
-            ("tick", documents.CHECKBOX),
-            ("list", documents.choices("dropDownList", ("One", "1"))),
+        documents.control(kind, documents.paragraph_run(shown), tag=tag)
+        for tag, kind, shown in (
+            ("name", documents.TEXT, "Ada"),
+            ("day", date, "5 January 2026"),
+            ("tick", documents.CHECKBOX, "\u2610"),
+            ("list", documents.choices("dropDownList", ("One", "1")), "One"),
         )
     )
     response = client.post(
@@ -83,7 +144,9 @@ def _stored_template(client: testclient.TestClient) -> api_models.Template:
         headers={"content-type": f"{documents.WORD}document"},
     )
     assert response.status_code == 201, response.text
-    return api_models.Template.model_validate_json(response.content)
+    template = api_models.Template.model_validate_json(response.content)
+    assert all(_starts(template).values()), "A field starts empty."
+    return template
 
 
 def _send(client: testclient.TestClient, case: _Case) -> httpx2.Response:
@@ -109,9 +172,14 @@ def _is_server_error(response: httpx2.Response) -> bool:
     )
 
 
-def _check(client: testclient.TestClient, case: _Case) -> None:
+def _check(client: testclient.TestClient, case: _Case) -> int:
+    """Sends a request and compares the answer with the contract.
+
+    Returns:
+        The answer's status.
+    """
     response = _send(client, case)
-    assert not _is_server_error(response), (
+    assert response.status_code < 500, (
         f"{response.status_code} {response.text}\n{case.as_curl_command()}"
     )
     case.validate_response(
@@ -122,15 +190,24 @@ def _check(client: testclient.TestClient, case: _Case) -> None:
             checks.response_schema_conformance,
         ],
     )
+    return response.status_code
 
 
-def _name_answers(body: object, names: Sequence[str]) -> None:
-    """Gives the first drawn answers the names of the template's fields."""
+def _fill_answers(body: object, template: api_models.Template) -> None:
+    """Makes drawn answers speak of the template's fields.
+
+    The first drawn answers get the names of the fields. A request without any
+    answer sends back what the fields start with instead.
+    """
     if not isinstance(body, dict):
         return
     answers = body.get("answers")
     if not isinstance(answers, dict):
         return
+    if not answers:
+        body["answers"] = dict(_starts(template))
+        return
+    names = [field.root.id for field in template.fields]
     drawn = list(answers.items())
     named = dict(zip(names, (value for _, value in drawn), strict=False))
     body["answers"] = named | dict(drawn[len(named) :])
@@ -150,14 +227,17 @@ def test_random_request_about_a_stored_template(
     case: _Case,
     client: testclient.TestClient,
     stored_template: api_models.Template,
+    statuses: list[int],
 ) -> None:
     """Sends a drawn request with a real template ID and field names."""
+    # Drawn cases share their parts, so each one is changed on a copy.
+    case.path_parameters = copy.deepcopy(case.path_parameters)
+    case.body = copy.deepcopy(case.body)
     try:
         uuid.UUID(str(case.path_parameters["template_id"]))
     except ValueError:
         pass  # A malformed ID stays, to be refused.
     else:
         case.path_parameters["template_id"] = str(stored_template.id)
-    names = [field.root.id for field in stored_template.fields]
-    _name_answers(case.body, names)
-    _check(client, case)
+    _fill_answers(case.body, stored_template)
+    statuses.append(_check(client, case))

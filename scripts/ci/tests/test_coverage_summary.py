@@ -56,3 +56,28 @@ def test_totals_of_both_reports(tmp_path: pathlib.Path) -> None:
 def test_missing_report_fails(tmp_path: pathlib.Path) -> None:
     """A report that was not made is an error, not an empty summary."""
     assert _run(tmp_path).returncode != 0
+
+
+def test_report_without_lines_fails(tmp_path: pathlib.Path) -> None:
+    """A part with no lines was not measured."""
+    _write(
+        tmp_path / "backend" / "totals.json",
+        {
+            "totals": {
+                "covered_lines": 0,
+                "num_statements": 0,
+                "covered_branches": 0,
+                "num_branches": 0,
+            }
+        },
+    )
+    nothing = {"covered": 0, "total": 0}
+    _write(
+        tmp_path / "page" / "coverage-summary.json",
+        {"total": {"lines": nothing, "branches": nothing}},
+    )
+
+    result = _run(tmp_path)
+
+    assert result.returncode != 0
+    assert "no lines" in result.stderr
