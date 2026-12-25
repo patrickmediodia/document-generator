@@ -21,6 +21,12 @@ FILE_NAME = "templates.sqlite3"
 _TEMPLATE = (
     "SELECT id, name, uploaded_at, sha256, fields, notices FROM templates"
 )
+# The records of files that nothing uses. Each table with files needs a
+# condition here, as `sqlite_format` says.
+_UNUSED_FILES = (
+    "SELECT sha256 FROM files WHERE NOT EXISTS"
+    " (SELECT 1 FROM templates WHERE templates.sha256 = files.sha256)"
+)
 
 
 class Contents(typing.NamedTuple):
@@ -47,6 +53,17 @@ class StoredFile(typing.NamedTuple):
     size: int
 
 
+def used_files(connection: sqlite3.Connection) -> list[StoredFile]:
+    """Reads which files something uses, and so must be there.
+
+    Returns:
+        The files.
+    """
+    unused = {sha256 for (sha256,) in connection.execute(_UNUSED_FILES)}
+    rows = connection.execute("SELECT sha256, size FROM files")
+    return [StoredFile(*row) for row in rows if row[0] not in unused]
+
+
 def _template(row: tuple[str, str, str, str, str, str]) -> api_models.Template:
     identifier, name, uploaded_at, sha256, fields, notices = row
     return api_models.Template.model_validate(
@@ -59,6 +76,51 @@ def _template(row: tuple[str, str, str, str, str, str]) -> api_models.Template:
             "notices": json.loads(notices),
         }
     )
+
+
+def count_templates(connection: sqlite3.Connection) -> int:
+    """Counts the templates.
+
+    Returns:
+        Their number.
+    """
+    query = "SELECT count(*) FROM templates"
+    count: int = connection.execute(query).fetchone()[0]
+    return count
+
+
+def unreadable_templates(connection: sqlite3.Connection) -> list[str]:
+    """Names each row that does not read back as a whole template.
+
+    Returns:
+        The number and ID of each such row. Nothing else that a row holds, as
+        it is private.
+    """
+    # Text arrives as bytes, so that one that is not UTF-8 fails its own row
+    # and not the whole query.
+    connection.text_factory = bytes
+    rows = connection.execute(
+        "SELECT rowid, id, name, uploaded_at, sha256, fields, notices"
+        " FROM templates"
+    )
+    unreadable = []
+    for number, identifier, name, uploaded_at, sha256, fields, notices in rows:
+        try:
+            _template(
+                (
+                    identifier.decode(),
+                    name.decode(),
+                    uploaded_at.decode(),
+                    sha256.decode(),
+                    fields.decode(),
+                    notices.decode(),
+                )
+            )
+        except RecursionError, TypeError, ValueError:
+            shown = identifier.decode(errors="replace")
+            unreadable.append(f"row {number} (id {shown!r:.38})")
+    connection.text_factory = str
+    return unreadable
 
 
 def _summary(
@@ -75,7 +137,7 @@ def _summary(
                 "field_count": len(json.loads(fields)),
             }
         )
-    except (TypeError, ValueError) as error:
+    except (RecursionError, TypeError, ValueError) as error:
         # The error itself may quote what the row holds, which is private.
         _LOGGER.warning(
             "The list leaves out the template in row %d (id %.38r), which"
@@ -177,6 +239,38 @@ class Change:
                 raise
             return False
         return cursor.rowcount == 1
+
+
+class Held:
+    """What can be done while nobody else changes the library."""
+
+    def __init__(
+        self, connection: sqlite3.Connection, path: pathlib.Path
+    ) -> None:
+        """Sets what is held.
+
+        Args:
+            connection: A connection that holds the write lock.
+            path: The database.
+        """
+        self._connection = connection
+        self._path = path
+
+    def used_files(self) -> list[StoredFile]:
+        """Reads which files something uses.
+
+        Returns:
+            The files.
+        """
+        return used_files(self._connection)
+
+    def write_copy(self, target: pathlib.Path) -> None:
+        """Copies the database, as it is now, into an existing empty file.
+
+        Raises:
+            StorageError: The copy cannot be written.
+        """
+        sqlite_connection.copy_database(self._path, target)
 
 
 class Database:
@@ -338,18 +432,39 @@ class Database:
         with self._changing, self._transaction("IMMEDIATE") as connection:
             yield Change(connection, sha256)
 
+    def used_files(self) -> list[StoredFile]:
+        """Reads which files something uses.
+
+        Returns:
+            The files.
+        """
+        with self._transaction() as connection:
+            return used_files(connection)
+
+    @contextlib.contextmanager
+    def held(self) -> Iterator[Held]:
+        """Keeps everybody else from changing the library.
+
+        People can still read it.
+
+        Yields:
+            What can be done meanwhile.
+
+        Raises:
+            StorageError: The database cannot be read.
+        """
+        # Nothing is written, so there is nothing that a block that raises
+        # could save.
+        # pylint: disable-next=contextmanager-generator-missing-cleanup
+        with self._changing, self._transaction("IMMEDIATE") as connection:
+            yield Held(connection, self._path)
+
     def unused_files(self) -> list[str]:
         """Finds the records of files that nothing uses.
-
-        Each table with files needs a condition here, as `sqlite_format` says.
 
         Returns:
             Their fingerprints.
         """
         with self._transaction() as connection:
-            rows = connection.execute(
-                "SELECT sha256 FROM files WHERE NOT EXISTS"
-                " (SELECT 1 FROM templates"
-                " WHERE templates.sha256 = files.sha256)"
-            ).fetchall()
+            rows = connection.execute(_UNUSED_FILES).fetchall()
             return [sha256 for (sha256,) in rows]

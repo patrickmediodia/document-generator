@@ -29,6 +29,8 @@ x-converter: &converter
 services:
   app:
     build: .
+    # Named, so that `backup` can use the same image.
+    image: ${COMPOSE_PROJECT_NAME}-app
     # A missing image is built here, and its name is never looked up elsewhere.
     pull_policy: build
     ports:
@@ -81,6 +83,39 @@ services:
   converter-4:
     <<: *converter
     volumes: ["converter-4:/run/converter:ro"]
+
+  # Saves, checks and restores copies of the library. It runs only when asked,
+  # as in `docker compose run --rm backup save`.
+  backup:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    # It gets the image that the app's start built, and never downloads one.
+    pull_policy: never
+    profiles: [backup]
+    entrypoint: ["python", "-m", "app.backup"]
+    environment:
+      DOCGEN_BACKUP_DIR: /backup
+    volumes:
+      - templates:/data
+      - type: bind
+        # A folder that is not there may be a disk that is not connected.
+        # Docker refuses it. Podman makes it, but the app's user cannot write
+        # there, so nothing is saved to it. Unset, the error names the variable.
+        source: ${DOCGEN_BACKUP_DIR:-/set-DOCGEN_BACKUP_DIR-to-your-backup-folder}
+        target: /backup
+        bind:
+          create_host_path: false
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    # Without `label=disable`, SELinux keeps the folder out, and the other way,
+    # relabeling it, would change the owner's disk.
+    security_opt: ["no-new-privileges:true", "label=disable"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    logging:
+      # What it prints names files, and belongs in the terminal only.
+      driver: none
 
 volumes:
   templates:

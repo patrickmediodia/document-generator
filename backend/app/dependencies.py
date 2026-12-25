@@ -4,7 +4,7 @@ A lifespan dependency is created once when an application starts and belongs
 to that application alone.
 """
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 import datetime
 import logging
 import sys
@@ -16,9 +16,11 @@ from app import checking
 from app import config
 from app import document_maker
 from app import file_folder
+from app import library_use
 from app import template_library
 from app import template_store
 from app import work_queue
+from app.backup import leftovers
 from app.database import sqlite
 from app.pdf import converters
 from app.word import limits
@@ -39,7 +41,7 @@ SettingsDep = Annotated[
 
 
 def get_store(settings: SettingsDep) -> template_store.TemplateStore:
-    """Opens the template store at startup.
+    """Opens the template store.
 
     Returns:
         The store, with its library ready.
@@ -52,9 +54,20 @@ def get_store(settings: SettingsDep) -> template_store.TemplateStore:
     return store
 
 
+def use_store(settings: SettingsDep) -> Iterator[template_store.TemplateStore]:
+    """Opens the template store at startup, for as long as the app runs.
+
+    Yields:
+        The store. Its library cannot be restored meanwhile.
+    """
+    with library_use.shared(settings.data_directory):
+        leftovers.remove(settings.data_directory)
+        yield get_store(settings)
+
+
 StoreDep = Annotated[
     template_store.TemplateStore,
-    fastapi.Depends(get_store, scope="lifespan"),
+    fastapi.Depends(use_store, scope="lifespan"),
 ]
 
 

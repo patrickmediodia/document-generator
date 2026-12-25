@@ -54,16 +54,29 @@ def upload(
     )
 
 
+def open_database(
+    directory: pathlib.Path, name: str = "templates.sqlite3"
+) -> sqlite3.Connection:
+    """Opens a database beside the application, saving each statement at once.
+
+    Returns:
+        The connection, which the caller closes.
+    """
+    return sqlite3.connect(directory / name, autocommit=True)
+
+
 def query(
-    directory: pathlib.Path, sql: str, *values: str
+    directory: pathlib.Path,
+    sql: str,
+    *values: str,
+    name: str = "templates.sqlite3",
 ) -> list[tuple[object, ...]]:
     """Runs one statement on the database, beside the application.
 
     Returns:
         The rows.
     """
-    path = directory / "templates.sqlite3"
-    with contextlib.closing(sqlite3.connect(path, autocommit=True)) as database:
+    with contextlib.closing(open_database(directory, name)) as database:
         return database.execute(sql, values).fetchall()
 
 
@@ -151,6 +164,15 @@ def leave_a_journal(connection: sqlite3.Connection) -> None:
     leaves: a half changed database, and the journal that undoes it.
     """
     connection.execute("PRAGMA cache_size = 1")
+    connection.execute("CREATE TABLE spilled (bytes BLOB)")
+    connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
+
+
+def change_without_saving(connection: sqlite3.Connection) -> None:
+    """Removes every second template, written to the file but not saved."""
+    connection.execute("PRAGMA cache_size = 1")
+    connection.execute("BEGIN IMMEDIATE")
+    connection.execute("DELETE FROM templates WHERE rowid % 2 = 0")
     connection.execute("CREATE TABLE spilled (bytes BLOB)")
     connection.execute("INSERT INTO spilled VALUES (zeroblob(100000))")
 

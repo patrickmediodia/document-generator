@@ -35,11 +35,20 @@ server's log names the file. Upload the same file again to repair it: the
 template keeps its name and date.
 
 If the database holds a template that cannot be read, the list leaves it out and
-shows the others. The server's log names its row. Restore a saved copy to get it
-back.
+shows the others. The server's log names its row. A newer version of the app may
+have made it, so delete nothing yet: see
+[when save makes no copy](containers.md#when-save-makes-no-copy).
 
-To copy the library, stop the server and copy the whole directory. A copy made
-while the app runs can mix old and new.
+To save, check or restore the library, see
+[the container's commands](containers.md#save). Run from source, the same
+commands work in `backend/`, with `DOCGEN_BACKUP_DIR` naming the folder:
+
+```sh
+DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
+```
+
+Copying the data directory by hand is safe only while the app is stopped. A copy
+made while it runs can mix old and new.
 
 ## Deleting
 
@@ -62,11 +71,12 @@ the server's local access log.
 
 ## When the app does not start
 
-The message says what to do. A refused start changes no template or file.
+The message says what to do. A refused start changes no template or file. A
+library that can be read is opened also on a full disk.
 
 | Reason | What to do |
 | --- | --- |
-| The directory cannot be used | Check that the app can read and write it and that its disk has room, or restore a saved copy. Run from source, `DOCGEN_DATA_DIR` can name another directory |
+| The library cannot be opened | Check that the app can read and write it and that its disk has room, or [restore](containers.md#restore) a saved copy |
 | The database belongs to something else | Choose an empty directory, or a new volume for the container |
 | Another copy of the app holds the library | Stop it, or wait |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |

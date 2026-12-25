@@ -45,3 +45,13 @@ def read_frontend_directory() -> pathlib.Path | None:
     """
     directory = os.environ.get("DOCGEN_FRONTEND_DIR")
     return pathlib.Path(directory) if directory else None
+
+
+def read_backup_directory() -> pathlib.Path | None:
+    """Reads where copies of the library are saved.
+
+    Returns:
+        DOCGEN_BACKUP_DIR, or None when it is unset or empty.
+    """
+    directory = os.environ.get("DOCGEN_BACKUP_DIR")
+    return pathlib.Path(directory) if directory else None
