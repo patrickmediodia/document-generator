@@ -335,11 +335,12 @@ def _compare_forms(
 def _filled(
     found_fields: dict[str, _Field], in_controls: Sequence[places.Place]
 ) -> dict[etree._Element, bool]:
-    """Finds the controls that filling writes into.
+    """Finds the controls that filling writes into, among those given.
 
     Args:
         found_fields: The fields of the document.
-        in_controls: Every place that a control has, also in second forms.
+        in_controls: The places of controls that hold something to report,
+            also in second forms.
 
     Returns:
         Each control, and whether it is left as it is when the answer is the
@@ -408,7 +409,7 @@ def scan(
             left_out.add(found)
             continue
         _take(found_fields, found, dates, copies)
-        if not found.slices:
+        if not found.slices and left.can_report_in(found.element):
             in_controls.append(found)
     _compare_forms(found_fields, copies, dates)
     left.read_stories(_filled(found_fields, in_controls))

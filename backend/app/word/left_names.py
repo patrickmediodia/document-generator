@@ -89,6 +89,15 @@ _STORY = (
 )
 # A field's code ends at a space, a quote or a switch.
 _CODE_NAME = re.compile(r'\s*([^\s"\\]*)')
+# What an element must hold for anything in it to be reported.
+_REPORTABLE = (
+    _FIELD_MARK,
+    _SIMPLE_FIELD,
+    "{*}docPr",
+    "{*}cNvPr",
+    f"{_VML}*",
+    *_LINKING,
+)
 _MERGE_NAME = re.compile(r'\s*(?:"([^"]*)"|([^\s"\\]+))?')
 # Fields of a mail merge letter that stand for several of its columns.
 _MERGE_BLOCKS = {
@@ -154,6 +163,10 @@ def _without_tooltip(switches: str) -> str:
     return "".join(kept)
 
 
+def _holds_reportable(node: etree._Element) -> bool:
+    return next(node.iter(*_REPORTABLE), None) is not None
+
+
 class _References:
     """The links that one part uses, by their relationship IDs."""
 
@@ -195,6 +208,8 @@ class LeftNames:
         self._stories: dict[str, etree._Element] = {}
         # The names in link targets: whose link, and which relationship.
         self._links: list[tuple[str, str, markers.Marker]] = []
+        # Whether any part with fields holds something to report.
+        self._has_reportable: bool | None = None
 
     def add(self, where: Where, text: str, key: str | None = None) -> None:
         """Takes in one name, field or control.
@@ -365,6 +380,21 @@ class LeftNames:
     def add_story(self, name: str, root: etree._Element) -> None:
         """Keeps a part with fields, which `read_stories` reads."""
         self._stories[name] = root
+
+    def can_report_in(self, control: etree._Element) -> bool:
+        """Checks for anything in a control that a notice could be about.
+
+        Call it once every part with fields was added.
+
+        Returns:
+            True if there is. Most documents and controls hold text only.
+        """
+        if self._has_reportable is None:
+            # Looked for once, so that other documents cost next to nothing.
+            self._has_reportable = any(
+                map(_holds_reportable, self._stories.values())
+            )
+        return self._has_reportable and _holds_reportable(control)
 
     def read_stories(self, filled: Mapping[etree._Element, bool]) -> None:
         """Reads the parts with fields, and then decides about the links.
