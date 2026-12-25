@@ -21,31 +21,30 @@ _FALLBACK = f"{markup.COMPATIBILITY}Fallback"
 _APART = "\n"
 
 
-def _character(brackets: etree._Element, name: str, default: str) -> str:
+def _character(settings: etree._Element | None, name: str, default: str) -> str:
     """Reads one of the characters that a bracket object is written with.
 
     Returns:
         The character, or nothing if the object shows none.
     """
-    setting = brackets.find(f"{markup.MATH}dPr/{markup.MATH}{name}")
+    if settings is None:
+        return default
+    setting = settings.find(f"{markup.MATH}{name}")
     if setting is None:
         return default
     return setting.get(f"{markup.MATH}val", "")[:1]
 
 
-def _bracketed(brackets: etree._Element) -> Iterator[str]:
-    """Reads a bracket object as if its brackets had been typed.
-
-    Yields:
-        The pieces of its text.
-    """
-    yield _character(brackets, "begChr", "(")
-    separator = _character(brackets, "sepChr", "|")
+def _add_bracketed(brackets: etree._Element, pieces: list[str]) -> None:
+    """Adds a bracket object's text, as if its brackets had been typed."""
+    settings = brackets.find(f"{markup.MATH}dPr")
+    pieces.append(_character(settings, "begChr", "("))
+    separator = _character(settings, "sepChr", "|")
     for number, argument in enumerate(brackets.iterchildren(_ARGUMENT)):
         if number:
-            yield separator
-        yield from _pieces(argument)
-    yield _character(brackets, "endChr", ")")
+            pieces.append(separator)
+        _add_pieces(argument, pieces)
+    pieces.append(_character(settings, "endChr", ")"))
 
 
 def _is_unread(node: etree._Element, *, has_choice: bool) -> bool:
@@ -60,14 +59,16 @@ def _is_unread(node: etree._Element, *, has_choice: bool) -> bool:
     return tag in controls.REMOVED or tag.endswith("Pr")
 
 
-def _pieces(node: etree._Element) -> Iterator[str]:
-    """Reads the math text below a node, in order.
+def _add_pieces(node: etree._Element, pieces: list[str]) -> None:
+    """Adds the math text below a node, in order.
 
     A fraction, root or other structure is apart from the text around it, and
     so are its parts from each other. A bracket object is not.
 
-    Yields:
-        The pieces of text.
+    Args:
+        node: The element.
+        pieces: The text so far. One list serves every level, so the work does
+            not grow with the depth.
     """
     # Looked for once, as an element can have very many children.
     has_choice = node.find(_CHOICE) is not None
@@ -76,18 +77,18 @@ def _pieces(node: etree._Element) -> Iterator[str]:
         if _is_unread(child, has_choice=has_choice):
             continue
         if tag == _TEXT:
-            yield child.text or ""
+            pieces.append(child.text or "")
         elif tag == _BRACKETS:
-            yield from _bracketed(child)
+            _add_bracketed(child, pieces)
         elif tag == _EQUATION:
             # It is read by itself.
-            yield _APART
+            pieces.append(_APART)
         elif tag == _RUN or not tag.startswith(markup.MATH):
-            yield from _pieces(child)
+            _add_pieces(child, pieces)
         else:
-            yield _APART
-            yield from _pieces(child)
-            yield _APART
+            pieces.append(_APART)
+            _add_pieces(child, pieces)
+            pieces.append(_APART)
 
 
 def find(equation: etree._Element) -> Iterator[places.Skipped]:
@@ -99,8 +100,9 @@ def find(equation: etree._Element) -> Iterator[places.Skipped]:
     Yields:
         Each name, in order.
     """
-    text = "".join(_pieces(equation))
-    for marker in markers.read(text):
+    pieces: list[str] = []
+    _add_pieces(equation, pieces)
+    for marker in markers.read("".join(pieces)):
         yield places.Skipped(
             api_models.NoticeCode.MARKER_IN_EQUATION, marker.name
         )

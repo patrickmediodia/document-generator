@@ -89,13 +89,12 @@ class _Walker:
         """
         two_forms: bool | None = None
         unnamed = self._unnamed
-        for child in node:
+        read = (child for child in node if child.tag not in _IGNORED)
+        for child in read:
             tag = child.tag
             # Word saves some content, such as text boxes, in two forms.
             if tag == _FALLBACK and two_forms is None:
                 two_forms = node.find(_CHOICE) is not None
-            if tag in _IGNORED:
-                continue
             self._position += 1
             if tag == _FALLBACK and two_forms:
                 yield from self._second_form(child, fixed, unnamed)
@@ -107,15 +106,11 @@ class _Walker:
                 text.add(
                     self._position, child, fixed=fixed is not _Fixed.NOTHING
                 )
+            elif tag == _EQUATION:
+                yield from equation_text.find(child)
+                yield from self.walk(child, text, fixed)
             else:
-                yield from self._other(child, text, fixed)
-
-    def _other(
-        self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed
-    ) -> Iterator[Found]:
-        if node.tag == _EQUATION:
-            yield from equation_text.find(node)
-        yield from self.walk(node, text, fixed)
+                yield from self.walk(child, text, fixed)
 
     def _control(
         self, node: etree._Element, text: markers.ParagraphText, fixed: _Fixed
