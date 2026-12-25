@@ -42,6 +42,21 @@ def _is_removed(content: etree._Element) -> bool:
     return removed
 
 
+def _is_ticked(checkbox: etree._Element) -> bool:
+    """Reads the state of a checkbox control, as Word does.
+
+    The symbol that the control shows does not count, as Word ignores it too.
+
+    Returns:
+        True if the box is ticked. A missing or unknown state is unticked, and
+        a state without a value is ticked, as that is the value's default.
+    """
+    state = checkbox.find(f"{markup.WORD_2010}checked")
+    if state is None:
+        return False
+    return state.get(f"{markup.WORD_2010}val", "true") in ("1", "true", "on")
+
+
 def _date_format(kind: etree._Element) -> str | None:
     written = kind.find(f"{markup.WORD}dateFormat")
     return None if written is None else _value(written) or None
@@ -201,10 +216,13 @@ class Control:
         kind = places.Kind.TEXT if node is None else _KINDS[str(node.tag)]
         date_format = None
         options: tuple[tuple[str, str], ...] = ()
+        checked = False
         if node is not None and kind is places.Kind.DATE:
             date_format = _date_format(node)
         elif node is not None and kind is places.Kind.CHOICE:
             options = _options(node, self._prompt())
+        elif node is not None and kind is places.Kind.CHECKBOX:
+            checked = _is_ticked(node)
         key = names.key(self.name)
         return places.Place(
             key=f"name:{key}" if key else "",
@@ -214,6 +232,7 @@ class Control:
             titled=bool(self.title),
             date_format=date_format,
             options=options,
+            checked=checked,
             allows_other=(
                 node is not None and node.tag == f"{markup.WORD}comboBox"
             ),
