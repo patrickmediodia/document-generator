@@ -54,7 +54,7 @@ def test_writes_a_date_as_its_picture_and_language_say(
         ("xx-XX", "April"),
         ("x-none", "April"),
         ("../../secret", "April"),
-        ("de-XX", "April"),
+        ("es-XX", "abril"),
         ("es-ES_tradnl", "abril"),
         ("sr-Latn-RS", "april"),
         ("zh-TW", "4\u6708"),
