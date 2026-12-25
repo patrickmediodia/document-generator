@@ -6,6 +6,7 @@ import fastapi
 
 from app import config
 from app import exception_handlers
+from app import response_headers
 from app.routers import health
 from app.routers import templates
 
@@ -22,8 +23,12 @@ def create_app(
     Returns:
         The application. It reads the settings and opens the store when it
         starts.
+
+    Raises:
+        RuntimeError: The frontend folder does not exist or has no index.html.
     """
     application = fastapi.FastAPI(title="Documents Generator API")
+    application.add_middleware(response_headers.ResponseHeaders)
     exception_handlers.register(application)
     application.include_router(health.router)
     application.include_router(templates.router)
@@ -32,6 +37,11 @@ def create_app(
         application.frontend(
             "/", directory=frontend_directory, fallback=None, check_dir=True
         )
+        if not (frontend_directory / "index.html").is_file():
+            raise RuntimeError(
+                f"The frontend folder '{frontend_directory}' has no "
+                "index.html. Build the frontend first."
+            )
     return application
 
 

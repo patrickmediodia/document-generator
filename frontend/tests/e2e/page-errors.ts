@@ -1,6 +1,12 @@
-/* Fails a browser test on a page error that it does not expect. */
+/* Fails a browser test on an unexpected page error or anything blocked. */
 import {test as base, expect} from '@playwright/test';
 import type {BrowserContext} from '@playwright/test';
+
+declare global {
+  interface Window {
+    reportViolation: (violation: string) => Promise<void>;
+  }
+}
 
 interface PageErrorFixtures {
   /** Every error must match one of these, and each one must appear. */
@@ -38,11 +44,28 @@ function collectErrors(context: BrowserContext) {
   return errors;
 }
 
+/** Collects what the content security policy blocks in any page. */
+async function collectViolations(context: BrowserContext) {
+  const violations: string[] = [];
+  await context.exposeFunction('reportViolation', (violation: string) => {
+    violations.push(violation);
+  });
+  await context.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      void window.reportViolation(
+        `${event.violatedDirective} blocked ${event.blockedURI}`,
+      );
+    });
+  });
+  return violations;
+}
+
 export const test = base.extend<PageErrorFixtures>({
   expectedErrors: [[], {option: true}],
   checksPageErrors: [
     async ({context, expectedErrors}, use) => {
       const errors = collectErrors(context);
+      const violations = await collectViolations(context);
       await use(undefined);
       const unexpected = errors.filter(
         (error) => !expectedErrors.some((pattern) => pattern.test(error)),
@@ -50,7 +73,8 @@ export const test = base.extend<PageErrorFixtures>({
       const missing = expectedErrors.filter(
         (pattern) => !errors.some((error) => pattern.test(error)),
       );
-      expect({unexpected, missing}).toStrictEqual({
+      expect({violations, unexpected, missing}).toStrictEqual({
+        violations: [],
         unexpected: [],
         missing: [],
       });

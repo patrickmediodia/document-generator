@@ -1,0 +1,91 @@
+"""Adds the security and caching headers to every answer."""
+
+from starlette import datastructures
+from starlette import responses
+from starlette import types
+
+# Fluent UI adds empty style elements and fills them from script, so the only
+# style allowed beside the app's own files is the empty text, by its hash.
+_CONTENT_SECURITY_POLICY = (
+    "default-src 'none'; "
+    "script-src 'self'; "
+    "style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; "
+    "connect-src 'self'; "
+    "img-src 'self'; "
+    "base-uri 'none'; "
+    "form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+_SECURITY_HEADERS = {
+    "content-security-policy": _CONTENT_SECURITY_POLICY,
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+}
+
+
+def _caching(path: str, status: int) -> str:
+    if status >= 400 or path == "/api" or path.startswith("/api/"):
+        return "no-store"
+    # The build puts a hash of the content in each of these names.
+    if path.startswith("/assets/") and status in {200, 206, 304}:
+        return "public, max-age=31536000, immutable"
+    return "no-cache"
+
+
+class ResponseHeaders:
+    """Middleware that sets the headers, also when the application fails."""
+
+    def __init__(self, app: types.ASGIApp) -> None:
+        """Wraps an application.
+
+        Args:
+            app: The application whose answers get the headers.
+        """
+        self._app = app
+
+    async def __call__(
+        self, scope: types.Scope, receive: types.Receive, send: types.Send
+    ) -> None:
+        """Passes a request on and adds the headers to its answer.
+
+        A route's own Cache-Control is kept.
+
+        Args:
+            scope: The connection.
+            receive: Gives what the client sends.
+            send: Takes what goes to the client.
+
+        Raises:
+            Exception: Whatever the application raised, after answering 500 if
+                no answer had started.
+        """
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        started = False
+
+        async def send_with_headers(message: types.Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+                headers = datastructures.MutableHeaders(scope=message)
+                headers.update(_SECURITY_HEADERS)
+                headers.setdefault(
+                    "cache-control",
+                    _caching(scope["path"], message["status"]),
+                )
+            await send(message)
+
+        try:
+            await self._app(scope, receive, send_with_headers)
+        except Exception:
+            # The server's own 500 is made outside every middleware, where it
+            # would have no headers.
+            if not started:
+                failure = responses.PlainTextResponse(
+                    "Internal Server Error", 500
+                )
+                await failure(scope, receive, send_with_headers)
+            raise
