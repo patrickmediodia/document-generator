@@ -1,5 +1,5 @@
 /* Lists the fields that would be empty, before a download. */
-import {Card, makeStyles} from '@fluentui/react-components';
+import {Card, makeStyles, tokens} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
 import type {FormField} from '../form-template';
@@ -8,10 +8,12 @@ import {ConfirmDialog} from './confirm-dialog';
 const useStyles = makeStyles({
   list: {
     display: 'block',
+    padding: tokens.spacingVerticalXS,
     maxHeight: '240px',
     overflowY: 'auto',
     overflowWrap: 'anywhere',
   },
+  items: {marginBlock: 0, paddingInlineStart: tokens.spacingHorizontalXL},
 });
 
 interface BlankFieldsDialogProps {
@@ -49,7 +51,7 @@ export function BlankFieldsDialog({
         role="group"
         aria-label="Blank fields"
       >
-        <ul>
+        <ul className={styles.items}>
           {fields.map((field) => (
             <li key={field.id}>{field.label}</li>
           ))}
