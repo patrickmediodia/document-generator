@@ -44,17 +44,14 @@ export function createHistoryEntries(): HistoryEntries {
   let present: EntryNote | undefined;
   // No entry above this one is left. A new entry takes away all after it.
   let highest = -1;
-  let {hash: address} = window.location;
-  let {length} = window.history;
+  let {hash: address, href} = window.location;
 
   /** The note for an entry that has none yet. */
-  function noteFor(previousAddress: string): EntryNote {
+  function noteFor(previousAddress: string, isSameEntry: boolean): EntryNote {
     if (present === undefined) {
       return {number: 0, followsGallery: false};
     }
     // Firefox empties the entry's state when its address is loaded again.
-    const isSameEntry =
-      address === previousAddress && window.history.length <= length;
     if (isSameEntry) {
       return present;
     }
@@ -65,9 +62,10 @@ export function createHistoryEntries(): HistoryEntries {
   return {
     note() {
       const previousAddress = address;
-      ({hash: address} = window.location);
+      const isSameEntry = window.location.href === href;
+      ({hash: address, href} = window.location);
       const noted = readNote();
-      const next = noted ?? noteFor(previousAddress);
+      const next = noted ?? noteFor(previousAddress, isSameEntry);
       if (!noted) {
         window.history.replaceState(next, '');
         if (next !== present) {
@@ -76,14 +74,13 @@ export function createHistoryEntries(): HistoryEntries {
       }
       present = next;
       highest = Math.max(highest, next.number);
-      ({length} = window.history);
       return address !== previousAddress;
     },
     present: () => present?.number ?? 0,
     followsGallery: () => readNote()?.followsGallery === true,
     write(next) {
       window.history.replaceState(window.history.state, '', next);
-      ({hash: address} = window.location);
+      ({hash: address, href} = window.location);
     },
     goTo(number) {
       const steps = number - (present?.number ?? 0);
