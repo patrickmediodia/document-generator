@@ -1,5 +1,6 @@
 """Reads and writes the lines and lengths between a converter and the app."""
 
+import select
 import socket
 import time
 
@@ -77,6 +78,15 @@ def read_document(connection: socket.socket) -> bytes:
     while line == b"stop":
         line = _read_line(connection)
     return _read_exactly(connection, _document_length(line))
+
+
+def has_spoken(connection: socket.socket) -> bool:
+    """Looks for something from the app, without waiting.
+
+    Returns:
+        True if a line or the loss of the connection is waiting to be read.
+    """
+    return bool(select.select([connection], [], [], 0)[0])
 
 
 def expect_stop(connection: socket.socket) -> None:

@@ -2,4 +2,6 @@
 *
 !converter_service/*.py
 !tests/app_side.py
+!tests/harm.py
+!tests/pdf_reading.py
 !tests/stand_in.py

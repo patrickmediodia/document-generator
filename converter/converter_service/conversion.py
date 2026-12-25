@@ -1,13 +1,17 @@
-"""Runs LibreOffice on one document until it ends."""
+"""Runs LibreOffice on one document until it ends, is stopped or too slow."""
 
 import os
 import pathlib
+import select
 import shutil
+import signal
+import socket
 
 PROGRAM = "/usr/lib/libreoffice/program/soffice.bin"
 PROFILE = pathlib.Path("/opt/docgen/profile")
 WORK = pathlib.Path("/tmp/docgen")
 RESULT = WORK / "document.pdf"
+SECONDS = 20
 
 
 def _prepare(document: bytes) -> tuple[str, ...]:
@@ -51,17 +55,30 @@ def _start(command: tuple[str, ...]) -> int:
         (os.POSIX_SPAWN_OPEN, stream, os.devnull, os.O_RDWR, 0)
         for stream in (0, 1, 2)
     ]
-    return os.posix_spawn(PROGRAM, command, environment, file_actions=silenced)
+    return os.posix_spawn(
+        PROGRAM,
+        command,
+        environment,
+        file_actions=silenced,
+        setsigmask=(),
+        setsigdef=(signal.SIGPIPE,),
+    )
 
 
-def run(document: bytes) -> int:
-    """Converts one document.
+def run(document: bytes, connection: socket.socket) -> int | None:
+    """Starts a conversion, and waits for whatever comes first.
+
+    The program may still run afterwards, so the caller must end it.
 
     Returns:
-        The process number of LibreOffice, which has ended.
+        The process number of LibreOffice, or nothing if it never started.
     """
-    process = _start(_prepare(document))
-    handle = os.pidfd_open(process)
-    os.waitid(os.P_PIDFD, handle, os.WEXITED | os.WNOWAIT)
+    try:
+        process = _start(_prepare(document))
+        handle = os.pidfd_open(process)
+    except OSError:
+        return None
+    # Readable: the program ended, or the app spoke or hung up.
+    select.select([handle, connection], [], [], SECONDS)
     os.close(handle)
     return process

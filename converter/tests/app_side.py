@@ -14,6 +14,8 @@ import sys
 import threading
 import time
 
+import pdf_reading
+
 FOLDER = pathlib.Path("/run/converter")
 LINE_SECONDS = 40.0
 KEPT_CHARACTERS = 20_000
@@ -140,8 +142,8 @@ def _answer(door: Doorway, step: dict[str, object]) -> dict[str, object]:
         pdf = door.read(int(length))
         result["length"] = len(pdf)
         result["text"] = pdf[:KEPT_CHARACTERS].decode("latin-1")
-        if step.get("keep"):
-            result["pdf"] = base64.b64encode(pdf).decode()
+        if step.get("describe"):
+            result["described"] = pdf_reading.describe(pdf)
     result["ready"] = door.line() == "ready"
     return result
 
@@ -196,6 +198,8 @@ def _run(door: Doorway, step: dict[str, object]) -> dict[str, object]:
             time.sleep(_seconds(step, 1))
         case "drop":
             door.drop()
+        case "announce":
+            (FOLDER / "announced").touch()
         case operation:
             raise ValueError(operation)
     return {}

@@ -1,5 +1,6 @@
 """Writes the steps that the app's side runs."""
 
+import base64
 import json
 
 
@@ -19,6 +20,16 @@ def convert(act: str = "ok", **details: object) -> dict[str, object]:
         The step, which also reads the answer.
     """
     return {"op": "convert", "document": json.dumps({"act": act, **details})}
+
+
+def document(data: bytes) -> dict[str, object]:
+    """Sends a Word document, and describes the PDF that comes back.
+
+    Returns:
+        The step, which also reads the answer.
+    """
+    encoded = base64.b64encode(data).decode()
+    return {"op": "convert", "base64": encoded, "describe": True}
 
 
 def start(act: str = "ok", **details: object) -> dict[str, object]:
