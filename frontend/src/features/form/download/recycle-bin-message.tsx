@@ -11,7 +11,6 @@ import {DismissRegular} from '@fluentui/react-icons';
 import {useEffect, useRef} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 
-import {countsOncePerPress} from '@/components/repeated-presses';
 import {templateAddress} from '@/lib/addresses';
 import {backWords, deletedForGoodWords} from '@/lib/restore-words';
 import type {TemplateName} from '@/lib/template-name';
@@ -150,6 +149,7 @@ export function RecycleBinMessage({
   // now that button is gone, and the drawer has given focus to another one.
   const isAfterRestore = outcome.kind !== 'binned';
   useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- only the message that a restore leads to can take focus, once it is drawn
     if (!isAfterRestore) {
       return;
     }
@@ -166,7 +166,6 @@ export function RecycleBinMessage({
       layout="multiline"
       intent={intent}
       politeness={intent === 'error' ? 'assertive' : 'polite'}
-      {...countsOncePerPress}
     >
       <MessageBarBody>
         <MessageBarTitle>{title} </MessageBarTitle>

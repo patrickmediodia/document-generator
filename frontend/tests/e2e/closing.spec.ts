@@ -318,13 +318,24 @@ test('keeps the answers when Enter follows at once on Close', async ({
   const before = await type(page);
   await button(page, 'Close').focus();
 
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+
+  await expectKept(page, before);
+});
+
+test('presses nothing in the question while Enter is held', async ({page}) => {
+  await openFromCard(page);
+  await type(page);
+  await button(page, 'Close').focus();
+
   await page.keyboard.down('Enter');
+  // A key that is down already repeats.
   await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
 
-  await expect(question(page)).toBeHidden();
-  await expect(page).toHaveURL(before.address);
-  await expect(client(page)).toHaveValue('Ada Lovelace');
+  await expect(question(page)).toBeVisible();
+  await expect(button(page, 'Keep editing')).toBeFocused();
 });
 
 test('takes a second Escape as keep editing', async ({page}) => {

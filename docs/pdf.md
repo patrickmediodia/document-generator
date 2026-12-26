@@ -1,8 +1,12 @@
 # PDFs
 
-The app can give a filled template as a PDF, through
-`POST /api/templates/{template_id}/pdfs`. It takes the same request as
-[filling](templates.md#filling). The page has no button for it yet.
+**Download PDF** on a template's form gives the filled template as a PDF. It
+checks the answers and asks about blank fields as **Download Word file** does,
+and saves `{name}.pdf`. A PDF can wait for its turn, so the button says
+"Preparing…" until it arrives. Closing the form gives it up.
+
+The page uses `POST /api/templates/{template_id}/pdfs`, which takes the same
+request as [filling](templates.md#filling).
 
 LibreOffice makes each PDF, in containers beside the app. So PDFs need the app
 to [run in a container](../README.md#run-in-a-container). The Word download

@@ -127,17 +127,23 @@ test('keeps the fields from scrolling sideways under a pasted word', async ({
   }
 });
 
-test('gives Download a row of its own on a phone', async ({page, request}) => {
+test('gives each Download a row of its own on a phone', async ({
+  page,
+  request,
+}) => {
   await page.setViewportSize({width: 320, height: 640});
   await openForm(page, request);
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
 
   const button = await box(downloadButton(page));
+  const pdf = await box(page.getByRole('button', {name: 'Download PDF'}));
   const clear = await box(page.getByRole('button', {name: 'Clear answers'}));
 
   // The footer's padding, and the line at the drawer's left side.
   expect(button.width).toBe(320 - 48 - 1);
-  expect(clear.y + clear.height).toBeLessThanOrEqual(button.y);
+  expect(pdf.width).toBe(button.width);
+  expect(clear.y + clear.height).toBeLessThanOrEqual(pdf.y);
+  expect(pdf.y + pdf.height).toBeLessThanOrEqual(button.y);
 });
 
 /** Tabs through the fields, and checks that the footer covers none of them. */

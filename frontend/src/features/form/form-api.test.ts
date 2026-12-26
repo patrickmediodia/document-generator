@@ -78,7 +78,8 @@ const requests = [
   },
   {
     name: 'document',
-    send: (signal: AbortSignal) => createDocument(id, {}, signal),
+    send: (signal: AbortSignal) =>
+      createDocument({id, format: 'word'}, {}, signal),
     limit: 60_000,
     success: () => documentResponse(),
   },
@@ -151,7 +152,11 @@ test('sends the answers and gives the bytes that came', async () => {
   const fetch = answerWith(() => documentResponse('PK bytes'));
   const answers = {'name:a': 'Ada', 'name:d': true};
 
-  const result = await createDocument(id, answers, neverAborted());
+  const result = await createDocument(
+    {id, format: 'word'},
+    answers,
+    neverAborted(),
+  );
 
   expect(result.kind).toBe('ok');
   await expect(result.kind === 'ok' ? result.data.text() : '').resolves.toBe(
@@ -172,7 +177,9 @@ test.each([
 ])('does not take %s for a document', async (_name, respond) => {
   answerWith(respond);
 
-  await expect(createDocument(id, {}, neverAborted())).resolves.toStrictEqual({
+  await expect(
+    createDocument({id, format: 'word'}, {}, neverAborted()),
+  ).resolves.toStrictEqual({
     kind: 'unanswered',
   });
 });

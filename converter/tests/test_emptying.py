@@ -85,7 +85,13 @@ def test_slow_emptying_restarts_until_it_is_done() -> None:
         )
         assert back, (first, converter.logs())
         converter.set_processors(2)
-        ready = converter.results([steps.accept(60)])[0]
+        # One run of the app's side, so that nothing empties the places again
+        # between the first "ready" and the look at them.
+        ready, listed, after = converter.results(
+            [steps.accept(60), steps.convert("list_places"), steps.convert()]
+        )
         assert ready.get("line") == "ready", (ready, converter.logs())
-        after = converter.results([steps.accept(), steps.convert()])[1]
+        assert listed["answer"] == "done", (listed, converter.logs())
+        assert json.loads(str(listed["text"])[5:]) == {"found": {}}
         assert after["answer"] == "done", (after, converter.logs())
+        assert "A place could not be emptied." in converter.logs()

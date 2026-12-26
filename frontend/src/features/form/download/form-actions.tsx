@@ -8,6 +8,7 @@ import type {ReactElement} from 'react';
 import {blankFields, problemOf} from '../answer-checks';
 import {hasAnswers} from '../answers';
 import type {Answers} from '../answers';
+import type {DocumentFormat} from '../form-api';
 import {focusField} from '../fields/focus-field';
 import type {FormField} from '../form-template';
 import {BlankFieldsDialog} from './blank-fields-dialog';
@@ -17,39 +18,6 @@ import {DownloadMessage} from './download-message';
 import type {FormTemplateRef} from './recycle-bin-message';
 import {isBinOutcome, useBinViews} from '../bin-views';
 import type {useDownload} from './use-download';
-
-interface LatestMessageProps {
-  download: ReturnType<typeof useDownload>;
-  template: FormTemplateRef;
-  keepsAnswers: boolean;
-  onRetry: () => void;
-  onDismiss: () => void;
-}
-
-/** How the last download or restore went, if there is something to say. */
-function LatestMessage({
-  download: {result},
-  onRetry,
-  template,
-  ...message
-}: LatestMessageProps) {
-  const {Message} = useBinViews();
-  if (!result) {
-    return null;
-  }
-  const {id, outcome} = result;
-  // A new element for every result, so that each one is announced.
-  return isBinOutcome(outcome) ? (
-    <Message key={id} outcome={outcome} template={template} {...message} />
-  ) : (
-    <DownloadMessage
-      key={id}
-      outcome={outcome}
-      onRetry={onRetry}
-      {...message}
-    />
-  );
-}
 
 interface FormActionsProps {
   fields: readonly FormField[];
@@ -62,6 +30,62 @@ interface FormActionsProps {
   onClear: () => void;
 }
 
+/** The download buttons, where focus goes back to. */
+function useDownloadRefs() {
+  const wordRef = useRef<HTMLButtonElement>(null);
+  const pdfRef = useRef<HTMLButtonElement>(null);
+  return {word: wordRef, pdf: pdfRef};
+}
+
+interface LatestMessageProps {
+  download: ReturnType<typeof useDownload>;
+  template: FormTemplateRef;
+  answers: Answers;
+  buttonRefs: ReturnType<typeof useDownloadRefs>;
+  onRetry: () => void;
+}
+
+/** How the last download or restore went, if there is something to say. */
+function LatestMessage({
+  download: {result, format, dismiss},
+  template,
+  answers,
+  buttonRefs,
+  onRetry,
+}: LatestMessageProps) {
+  const {Message} = useBinViews();
+
+  /** The message goes away, so focus cannot stay in it. */
+  function leave(next: () => void) {
+    buttonRefs[format].current?.focus();
+    next();
+  }
+
+  if (!result) {
+    return null;
+  }
+  const {id, outcome} = result;
+  // A new element for every result, so that each one is announced.
+  return isBinOutcome(outcome) ? (
+    <Message
+      key={id}
+      outcome={outcome}
+      template={template}
+      keepsAnswers={hasAnswers(answers)}
+      onDismiss={() => leave(dismiss)}
+    />
+  ) : (
+    <DownloadMessage
+      key={id}
+      outcome={outcome}
+      format={format}
+      answers={answers}
+      onRetry={() => leave(onRetry)}
+      onDismiss={() => leave(dismiss)}
+    />
+  );
+}
+
 export function FormActions({
   fields,
   answers,
@@ -71,15 +95,18 @@ export function FormActions({
   isInterrupted,
   onClear,
 }: FormActionsProps): ReactElement {
-  const [asked, setAsked] = useState<'blank' | 'clear'>();
-  const {result, isPreparing, send, report, dismiss} = download;
+  // A question about blank fields keeps the kind of file that it is asked for.
+  const [asked, setAsked] = useState<
+    {blanksBefore: DocumentFormat} | 'clear'
+  >();
+  const {result, isPreparing, format, send, report, dismiss} = download;
   const blanks = blankFields(fields, answers);
-  const downloadRef = useRef<HTMLButtonElement>(null);
+  const downloadRefs = useDownloadRefs();
   if (isInterrupted && asked !== undefined) {
     setAsked(undefined);
   }
 
-  function start() {
+  function start(chosen: DocumentFormat) {
     if (isPreparing) {
       return;
     }
@@ -92,9 +119,9 @@ export function FormActions({
       report({kind: 'invalid', count: wrong.length});
       focusField(first.id);
     } else if (blanks.length > 0) {
-      setAsked('blank');
+      setAsked({blanksBefore: chosen});
     } else {
-      send(answers);
+      send(answers, chosen);
     }
   }
 
@@ -120,29 +147,25 @@ export function FormActions({
           <LatestMessage
             download={download}
             template={template}
-            keepsAnswers={hasAnswers(answers)}
-            onRetry={start}
-            onDismiss={() => {
-              // This message goes away, so focus cannot stay in it.
-              downloadRef.current?.focus();
-              dismiss();
-            }}
+            answers={answers}
+            buttonRefs={downloadRefs}
+            onRetry={() => start(format)}
           />
         }
         // It cannot work until the template is restored.
         isBlocked={result?.outcome.kind === 'binned'}
-        isPreparing={isPreparing}
+        preparing={isPreparing ? format : undefined}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}
-        downloadRef={downloadRef}
+        downloadRefs={downloadRefs}
       />
-      {asked === 'blank' && (
+      {typeof asked === 'object' && (
         <BlankFieldsDialog
           fields={blanks}
           onKeepEditing={() => focusAfterClosing(blanks[0])}
           onDownload={() => {
             close();
-            send(answers);
+            send(answers, asked.blanksBefore);
           }}
           onDismiss={close}
         />

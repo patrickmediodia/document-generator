@@ -72,7 +72,12 @@ export function CloseQuestion({
     <ConfirmDialog
       title="Close without saving?"
       stayLabel="Keep editing"
-      goOnLabel="Discard answers"
+      // With no answers to lose, only the file being made would be.
+      goOnLabel={
+        facts.isMaking && !facts.hasAnswers
+          ? 'Stop and close'
+          : 'Discard answers'
+      }
       isStayMain
       onStay={onStay}
       onGoOn={onDiscard}

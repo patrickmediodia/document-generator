@@ -182,6 +182,10 @@ needs Ubuntu's libraries, so it may not start on other systems.
 ./scripts/test-browser.sh --project=firefox
 ```
 
+For PDFs, [`pdf.spec.ts`](../frontend/tests/e2e/pdf.spec.ts) starts
+[a stand-in](../backend/tests/browser_converter.py) in the converter's place, so
+the tests need neither LibreOffice nor a container.
+
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
 template in their own data directory, `docgen-browser-tests` in the system's
 temporary directory. They build their Word files in code. The tests need 1 GB

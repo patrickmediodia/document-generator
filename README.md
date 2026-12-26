@@ -10,8 +10,8 @@ offer letters, certificates and leave requests.
 > The app is still being built, and this page describes the first full release.
 > So far you can
 > [keep a library of templates](#your-templates),
-> [fill one in](#fill-in-a-template) and download the Word file. The preview and
-> PDF come later.
+> [fill one in](#fill-in-a-template) and download it as a Word file or a PDF.
+> The preview comes later.
 
 ## What it does
 
@@ -46,8 +46,10 @@ address, so you can bookmark it or open it in a new tab. Each field appears
 once, in the order of the document, and one used in several places says how
 often. A box that is ticked in the template starts ticked.
 
-- **Download** with **Download Word file**. If fields are blank, the app lists
-  them first, and you can download anyway or keep editing.
+- **Download** with **Download Word file** or **Download PDF**. If fields are
+  blank, the app lists them first, and you can download anyway or keep editing.
+  A PDF needs the app to [run in a container](#run-in-a-container), and its
+  lines and pages [can differ from Word](docs/pdf.md).
 - **Start again** with **Clear answers**, which asks first.
 - **Close** when you are done. If the form holds changes that you have not
   downloaded, the app asks whether to discard them or to keep editing. Discarded
