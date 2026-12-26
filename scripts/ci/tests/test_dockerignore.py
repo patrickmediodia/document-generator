@@ -10,7 +10,7 @@ def test_every_app_folder_has_a_line() -> None:
     listed = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     needed = {
         f"!{path.parent.relative_to(ROOT).as_posix()}/*.py"
-        for path in (ROOT / "backend" / "app").rglob("*.py")
+        for path in (ROOT / "backend/api/app").rglob("*.py")
     }
 
     missing = sorted(needed - set(listed))

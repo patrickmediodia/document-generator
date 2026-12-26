@@ -12,8 +12,8 @@ if ! "$runtime" info >/dev/null 2>&1; then
 fi
 
 started=$(date +%s)
-"$runtime" build --target test --tag docgen-converter-test converter
-"$runtime" build --tag docgen-converter-real converter
+"$runtime" build --target test --tag docgen-converter-test backend/converter
+"$runtime" build --tag docgen-converter-real backend/converter
 echo "Built the images in $(($(date +%s) - started)) seconds."
 
 # Only programs inside the image are started here, none of the service's.
@@ -25,5 +25,5 @@ echo "Built the images in $(($(date +%s) - started)) seconds."
 started=$(date +%s)
 cd backend
 CONVERTER_RUNTIME="$runtime" uv run --locked python -m pytest -rs \
-  --durations=10 ../converter/tests
+  --durations=10 converter/tests
 echo "Ran the tests in $(($(date +%s) - started)) seconds."

@@ -11,7 +11,7 @@ import yaml
 from yaml import nodes
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MODELS = pathlib.Path("backend/app/api_models.py")
+MODELS = pathlib.Path("backend/api/app/api_models.py")
 TYPES = pathlib.Path("frontend/src/api-types.ts")
 
 

@@ -11,7 +11,7 @@ from container_checks import failures
 from container_checks import stack
 
 # Where someone's own files could lie beside the sources.
-_PLACES = ("backend/data", "backend/app", "frontend/src", ".")
+_PLACES = ("backend/data", "backend/api/app", "frontend/src", ".")
 
 
 @contextlib.contextmanager

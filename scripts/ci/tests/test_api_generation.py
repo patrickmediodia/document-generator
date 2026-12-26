@@ -9,7 +9,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUTPUTS = (
-    pathlib.Path("backend/app/api_models.py"),
+    pathlib.Path("backend/api/app/api_models.py"),
     pathlib.Path("frontend/src/api-types.ts"),
 )
 

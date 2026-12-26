@@ -1,0 +1,254 @@
+"""Tests saving a copy of the library."""
+
+import hashlib
+import pathlib
+import subprocess
+import sys
+
+import backups
+import bins
+import pytest
+import stores
+
+from app.backup import __main__ as command_line
+from app.library import file_folder
+
+_FIRST = b"first"
+_SECOND = b"second"
+
+
+def _files(directory: pathlib.Path) -> dict[str, tuple[int, int]]:
+    return {
+        path.name: (path.stat().st_ino, path.stat().st_mtime_ns)
+        for path in (directory / "files").glob("??/*")
+    }
+
+
+def test_copies_the_database_and_every_file(
+    folders: backups.Folders,
+) -> None:
+    """Checks a first copy, and that only its owner can read it."""
+    backups.add(folders.data, _FIRST, _SECOND)
+
+    ran = folders.run("save")
+
+    assert ran.code == 0, ran.output
+    (name,) = folders.copies()
+    assert name in ran.output
+    assert "2 templates" in ran.output
+    assert len(_files(folders.backup)) == 2
+    for path in folders.backup.rglob("*"):
+        expected = 0o700 if path.is_dir() else 0o600
+        assert path.stat().st_mode & 0o777 == expected, path
+
+
+def test_copies_only_what_is_new(folders: backups.Folders) -> None:
+    """Checks that a second save leaves the earlier files and copy alone."""
+    backups.add(folders.data, _FIRST)
+    first = folders.save()
+    before = _files(folders.backup)
+    database = folders.backup / "copies" / f"{first}.sqlite3"
+    earlier = database.read_bytes()
+
+    unchanged = folders.run("save")
+    assert "0 new files" in unchanged.output
+    assert _files(folders.backup) == before
+
+    backups.add(folders.data, _SECOND)
+    assert "1 new file" in folders.run("save").output
+    assert before.items() <= _files(folders.backup).items()
+    assert database.read_bytes() == earlier
+    assert len(folders.copies()) == 3
+
+
+def test_a_damaged_file_does_not_replace_a_good_copy(
+    folders: backups.Folders,
+) -> None:
+    """Checks a file that was good when it was saved and is damaged now."""
+    backups.add(folders.data, _FIRST)
+    folders.save()
+    sha256 = stores.template(_FIRST).sha256
+    stores.file_path(folders.data, sha256).write_bytes(b"FIRST")
+
+    assert folders.run("save").code == 0
+    assert stores.file_path(folders.backup, sha256).read_bytes() == _FIRST
+
+
+def test_a_damaged_file_is_named_and_no_copy_is_made(
+    folders: backups.Folders,
+) -> None:
+    """Checks a damaged file that the folder does not have yet."""
+    backups.add(folders.data, _FIRST, _SECOND)
+    sha256 = stores.template(_FIRST).sha256
+    stores.file_path(folders.data, sha256).write_bytes(b"FIRST")
+
+    ran = folders.run("save")
+
+    assert ran.code == 1
+    assert sha256 in ran.output
+    assert not folders.copies()
+
+
+def test_a_copy_made_during_uploads_and_deletions_is_whole(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Changes the library while every file is written to a slow disk.
+
+    The library must stay writable all the time but the last moment, in which
+    at most four files are written.
+    """
+    backups.add(folders.data, *(bytes([n]) * 100 for n in range(8)))
+    other = stores.store(folders.data)
+    write = file_folder.FileFolder.write
+    written_while_held: list[str] = []
+    uploads: list[bytes] = []
+
+    def slow(
+        folder: file_folder.FileFolder, sha256: str, content: bytes
+    ) -> None:
+        if folder.directory != folders.backup:
+            write(folder, sha256, content)
+            return
+        if _is_held(folders.data):
+            written_while_held.append(sha256)
+        elif len(uploads) < 6:
+            uploads.append(b"upload %d" % len(uploads))
+            other.add(stores.template(uploads[-1]), uploads[-1])
+            bins.remove(other, other.summaries()[-1].id)
+        write(folder, sha256, content)
+
+    monkeypatch.setattr(file_folder.FileFolder, "write", slow)
+
+    name = folders.save()
+
+    assert len(uploads) == 6
+    assert len(written_while_held) <= 4
+    assert folders.run("check", name).code == 0, folders.run("check").output
+
+
+def _is_held(directory: pathlib.Path) -> bool:
+    """Tries to take the database's write lock, without waiting.
+
+    Returns:
+        True if somebody else holds it.
+    """
+    program = (
+        "import sqlite3, sys\n"
+        "c = sqlite3.connect(sys.argv[1], timeout=0, autocommit=True)\n"
+        "c.execute('BEGIN IMMEDIATE')\n"
+    )
+    path = directory / "templates.sqlite3"
+    tried = subprocess.run(
+        [sys.executable, "-c", program, str(path)],
+        capture_output=True,
+        check=False,
+    )
+    return tried.returncode != 0
+
+
+@pytest.mark.parametrize("place", ["missing", "inside", "library"])
+def test_refuses_a_folder_that_cannot_take_a_copy(
+    folders: backups.Folders, place: str
+) -> None:
+    """Checks a folder that is not there, or is in the library."""
+    backups.add(folders.data, _FIRST)
+    chosen = {
+        "missing": folders.backup / "not-mounted",
+        "inside": folders.data / "files",
+        "library": folders.data,
+    }[place]
+
+    ran = backups.Folders(folders.data, chosen).run("save")
+
+    assert ran.code == 1
+    assert "DOCGEN_BACKUP_DIR" in ran.output
+    assert not list(folders.backup.iterdir())
+
+
+def test_refuses_to_save_to_an_unnamed_folder(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks a command without DOCGEN_BACKUP_DIR."""
+    backups.add(folders.data, _FIRST)
+    monkeypatch.setenv("DOCGEN_DATA_DIR", str(folders.data))
+    monkeypatch.delenv("DOCGEN_BACKUP_DIR", raising=False)
+    printed: list[str] = []
+
+    assert command_line.main(["save"], printed.append) == 1
+
+    assert "DOCGEN_BACKUP_DIR" in printed[0]
+
+
+def test_saves_nothing_without_a_library(folders: backups.Folders) -> None:
+    """Checks a data directory that has no database."""
+    ran = folders.run("save")
+
+    assert ran.code == 1
+    assert "no library" in ran.output
+    assert not list(folders.backup.iterdir())
+
+
+def test_each_copy_has_a_name_of_its_own(
+    folders: backups.Folders,
+) -> None:
+    """Checks two copies that are made within one second."""
+    backups.add(folders.data, _FIRST)
+
+    folders.save()
+    folders.save()
+
+    assert len(folders.copies()) == 2
+
+
+def test_flushes_the_folders_of_files_that_were_already_there(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saves after a save that may have stopped before it flushed."""
+    backups.add(folders.data, b"first", b"second")
+    folders.save()
+    flushed: set[str] = set()
+    real = file_folder.FileFolder.flush_folder
+
+    def recording(stored: file_folder.FileFolder, sha256: str) -> None:
+        if stored.directory == folders.backup:
+            flushed.add(sha256[:2])
+        real(stored, sha256)
+
+    monkeypatch.setattr(file_folder.FileFolder, "flush_folder", recording)
+    folders.save()
+
+    assert flushed == {
+        hashlib.sha256(content).hexdigest()[:2]
+        for content in (b"first", b"second")
+    }
+
+
+def test_counts_deeply_nested_details_as_unreadable(
+    folders: backups.Folders,
+) -> None:
+    """Saves a library with a row that cannot even be taken apart."""
+    backups.add(folders.data, b"first")
+    stores.query(folders.data, "UPDATE versions SET fields = ?", "[" * 100_000)
+
+    ran = folders.run("save")
+
+    assert ran.code == 1
+    assert "these templates cannot be read" in ran.output
+    assert "a newer version of the app" in ran.output
+
+
+@pytest.mark.parametrize("start", [0, 4096], ids=["header", "page"])
+def test_makes_no_copy_of_a_damaged_database(
+    folders: backups.Folders, start: int
+) -> None:
+    """Spoils the database itself."""
+    backups.add(folders.data, b"first")
+    with (folders.data / "templates.sqlite3").open("r+b") as database:
+        database.seek(start)
+        database.write(b"\xff" * 4096)
+
+    ran = folders.run("save")
+
+    assert ran.code == 1
+    assert "No copy was made" in ran.output
+    assert "When save makes no copy" in ran.output

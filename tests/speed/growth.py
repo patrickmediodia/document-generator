@@ -16,9 +16,9 @@ import time
 
 import word_files
 
-from app import checking
 from app import errors
-from app import uploads
+from app.processing import checking
+from app.web import uploads
 from app.word import fill
 from app.word import results
 from app.word.filling import prepare
@@ -26,7 +26,7 @@ from app.word.filling import prepare
 # It is gone once a process has ended.
 _PEAK = re.compile(r"^VmHWM:\s+(\d+)", re.MULTILINE)
 # The programs find the app here, as they have no environment.
-_BACKEND = pathlib.Path(__file__).resolve().parents[2] / "backend"
+_BACKEND = pathlib.Path(__file__).resolve().parents[2] / "backend" / "api"
 # How many of its things the smallest document has. The next has twice as many.
 _FIRST_COUNTS = {
     "pages of text": 25,

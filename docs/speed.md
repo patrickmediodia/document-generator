@@ -104,7 +104,7 @@ in [`word_files.py`](../tests/speed/word_files.py). All of the data is made up.
 
 No check in CI has a limit in seconds, because they differ from run to run.
 
-- [`test_word_growth.py`](../backend/tests/test_word_growth.py) counts the lines
+- [`test_word_growth.py`](../backend/api/tests/word/test_word_growth.py) counts the lines
   of code that checking and filling run for each field, paragraph and so on. It
   fails when that number doubles, or grows with the document. A second test
   compares how long two sizes take, and fails if four times the size takes over 8
