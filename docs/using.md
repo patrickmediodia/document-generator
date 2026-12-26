@@ -51,9 +51,10 @@ ask.
 
 ## Files that the app accepts
 
-Templates can be `.docx` or `.dotx` files up to 10 MB, with up to 500 fields.
-Unpacked, a file can hold up to 100 MB, of which 20 MB can be text markup (XML).
-Files with macros, password protection, embedded objects or content that reaches
-outside the document, such as linked pictures or links to shared folders, are
-refused. Web, email and phone links are fine. See
+Templates can be `.docx` or `.dotx` files up to 10 MB, with up to 500 fields and
+20,000 list options in all their fields together. Unpacked, a file can hold up to
+100 MB, of which 20 MB can be text markup (XML). Files with macros, password
+protection, embedded objects or content that reaches outside the document, such
+as linked pictures or links to shared folders, are refused. Web, email and phone
+links are fine. See
 [templates](templates.md) for every limit and refusal.

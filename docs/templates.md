@@ -290,6 +290,7 @@ file can show older text than Word, which shows the stored value.
 | XML in all parts together, expanded | 20 MB |
 | One run of XML text, and XML nesting | 10 million bytes, 256 levels |
 | Fields | 500 |
+| List options in all fields together | 20,000 |
 | A chart's workbook, expanded | 10 MB |
 | Ways one document writes its dates | 2,000 |
 
