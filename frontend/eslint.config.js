@@ -132,7 +132,7 @@ export default defineConfig(
   },
   {
     // Vite and Playwright load their configuration through default exports.
-    files: ['{src,tests/e2e}/**/*.{ts,tsx}'],
+    files: ['{src,tests}/**/*.{ts,tsx}'],
     ...noDefaultExports,
   },
   {
@@ -141,6 +141,11 @@ export default defineConfig(
     rules: {...unitTests.rules, ...restrictImports([fluentOnly], [])},
   },
   {files: browserTestFiles, ...browserTests},
+  {
+    // One thing is timed after another.
+    files: ['tests/speed/*.ts'],
+    rules: {'no-await-in-loop': 'off'},
+  },
   {
     files: ['tests/e2e/**/*.spec.{ts,tsx}'],
     rules: restrictImports([], [noBareTest]),

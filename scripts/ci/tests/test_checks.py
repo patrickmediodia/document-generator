@@ -61,7 +61,7 @@ def test_noqa_string(tmp_path: pathlib.Path) -> None:
         "frontend/tests/missed.spec.ts",
         "other/example.test.js",
         "other/example.spec.mts",
-        "backend/tests/build/test_missed.py",
+        "backend/api/tests/build/test_missed.py",
         "frontend/src/node_modules/missed.test.ts",
         "frontend/tests/e2e/node_modules/missed.spec.ts",
     ],
@@ -79,20 +79,20 @@ def test_misplaced_test(tmp_path: pathlib.Path, name: str) -> None:
 )
 def test_pytest_exclusions(tmp_path: pathlib.Path, directory: str) -> None:
     """Reject tracked tests in pytest-excluded directories."""
-    missed = f"backend/tests/{directory}/test_missed.py"
+    missed = f"backend/api/tests/{directory}/test_missed.py"
     result = _run(
         tmp_path,
         "check_test_scopes.py",
         {
             missed: "def test_missed(): pass\n",
-            "backend/tests/test_visible.py": "def test_visible(): pass\n",
-            "backend/tests/virtualenv/pyvenv.cfg": "",
-            "backend/tests/conda/conda-meta/history": "",
+            "backend/api/tests/test_visible.py": "def test_visible(): pass\n",
+            "backend/api/tests/virtualenv/pyvenv.cfg": "",
+            "backend/api/tests/conda/conda-meta/history": "",
         },
     )
     collected = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", "tests"],
-        cwd=tmp_path / "backend",
+        cwd=tmp_path / "backend/api",
         capture_output=True,
         text=True,
         check=False,
@@ -107,10 +107,10 @@ def test_pytest_exclusions(tmp_path: pathlib.Path, directory: str) -> None:
 def test_valid_test_scopes(tmp_path: pathlib.Path) -> None:
     """Accept test files in the existing and new test suites."""
     names = (
-        "backend/tests/unit/test_example.py",
+        "backend/api/tests/unit/test_example.py",
         "scripts/pylint_plugins/tests/example_test.py",
         "scripts/ci/tests/test_checks.py",
-        "converter/tests/test_safety.py",
+        "backend/converter/tests/test_safety.py",
         "frontend/src/example.test.tsx",
         "frontend/tests/e2e/example.spec.ts",
         "frontend/src/example.spec.cts",

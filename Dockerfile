@@ -24,7 +24,7 @@ RUN python -m pip uninstall --yes --root-user-action=ignore pip \
         /run/converter-1 /run/converter-2 /run/converter-3 /run/converter-4
 WORKDIR /srv
 COPY --from=packages /srv/.venv .venv
-COPY backend/app app
+COPY backend/api/app app
 # A check cannot write compiled files, so they are made here.
 RUN .venv/bin/python -m compileall -q app
 COPY --from=page /build/dist frontend

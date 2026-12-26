@@ -5,7 +5,7 @@ name: documents-generator
 # Turns one document at a time into a PDF. It has no network, and it must be
 # process 1 of its container, so it has no `init`.
 x-converter: &converter
-  build: converter
+  build: backend/converter
   pull_policy: build
   init: false
   network_mode: none

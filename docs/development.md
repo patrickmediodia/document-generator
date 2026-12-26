@@ -58,7 +58,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `Dockerfile`, `compose.yaml` or how the app starts and stops |
-| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `converter/` |
+| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules, if Lean is installed |
 
 In CI, [`download.sh`](../scripts/ci/download.sh) stops a Playwright download
@@ -87,8 +87,8 @@ rules and their exemptions are in
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 `frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
-Keep pytest test files in `backend/tests/`, `scripts/pylint_plugins/tests/`,
-`scripts/ci/tests/` or `converter/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
+Keep pytest test files in `backend/api/tests/`, `scripts/pylint_plugins/tests/`,
+`scripts/ci/tests/` or `backend/converter/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
 The test-scope guard rejects recognized test filenames outside these suite
 directories or inside their default excluded directories.
 Check actual test collection when changing runner settings or
@@ -110,14 +110,17 @@ CI runs each of these on every pull request.
 | Kind | Where | When else it runs | To repeat a failure |
 | --- | --- | --- | --- |
 | Example tests of the page | `frontend/src/`, beside the code | `test-unit.sh` | Run the named file |
-| Example tests of the backend, the Pylint plugin and the checkers | `backend/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `arm` job repeats the checking and filling tests on ARM | Run the named test |
-| [Property tests](verification.md) | `backend/tests/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
+| Example tests of the backend, the Pylint plugin and the checkers | `backend/api/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `arm` job repeats the checking and filling tests on ARM | Run the named test |
+| [Property tests](verification.md) | `backend/api/tests/**/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
 | [Damaged files](verification.md#damaged-files) | `test_damaged_uploads.py` | `test-unit.sh`, and weekly with new numbers | Name the number that failed |
 | [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | [Run its test function](#random-requests) |
 | [Lean comparison](verification.md) | `test_field_model.py`, `proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
 | [Browser tests](#browser-tests), with screenshots | `frontend/tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
 | [Container checks](#container-checks) | `scripts/ci/container_checks/` | `test-container.sh` | Run the script |
-| [Converter tests](#converter) | `converter/tests/` | `test-converter.sh` | Run the script |
+| [Growth tests](speed.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
+| [Converter tests](#converter) | `backend/converter/tests/` | `test-converter.sh` | Run the script |
+
+[Speed at the app's real size](speed.md) is measured by hand, before a release.
 
 ### Coverage
 
@@ -136,22 +139,22 @@ counted either.
 
 ### Random requests
 
-[`test_random_requests.py`](../backend/tests/test_random_requests.py) uses
+[`test_random_requests.py`](../backend/api/tests/routers/test_random_requests.py) uses
 [Schemathesis](https://schemathesis.readthedocs.io/) to make valid and invalid
 requests from [`openapi.yaml`](../openapi.yaml). It fails on a server error, or
 on a status, content type or body that the contract does not have. A
-[stand-in](../backend/tests/converter_stand_in.py) takes the converter's place.
+[stand-in](../backend/api/tests/helpers/server/converter_stand_in.py) takes the converter's place.
 One template is stored, and each operation on it must succeed at least once.
 No random upload is a valid Word file, so accepted uploads are covered by
-[`test_api.py`](../backend/tests/test_api.py).
+[`test_api.py`](../backend/api/tests/routers/test_api.py).
 
 The requests are the same on every run of one commit. To repeat a failure, run
 the test function that it names, in `backend/`. A function runs all of its
 operations. The part in brackets cannot be given to pytest.
 
 ```sh
-uv run --locked python -m pytest tests/test_random_requests.py::test_random_request
-uv run --locked python -m pytest tests/test_random_requests.py::test_random_request_about_a_stored_template
+uv run --locked python -m pytest api/tests/routers/test_random_requests.py::test_random_request
+uv run --locked python -m pytest api/tests/routers/test_random_requests.py::test_random_request_about_a_stored_template
 ```
 
 A change to the contract, to the app's code or to a locked package may draw
@@ -183,7 +186,7 @@ needs Ubuntu's libraries, so it may not start on other systems.
 ```
 
 For PDFs, [`pdf.spec.ts`](../frontend/tests/e2e/pdf.spec.ts) starts
-[a stand-in](../backend/tests/browser_converter.py) in the converter's place, so
+[a stand-in](../backend/api/tests/helpers/server/browser_converter.py) in the converter's place, so
 the tests need neither LibreOffice nor a container.
 
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
@@ -282,7 +285,7 @@ Run only some tests by naming their files:
 
 ```sh
 (cd frontend && npm test -- src/app)
-(cd backend && uv run --locked python -m pytest tests/test_field_rules.py)
+(cd backend && uv run --locked python -m pytest api/tests/word/rules/test_field_rules.py)
 ./scripts/test-browser.sh journey --project=chromium
 ```
 
@@ -311,10 +314,10 @@ uv run --project backend --locked python scripts/ci/check_page_size.py frontend/
 ### Try the build
 
 The API serves a build only when `DOCGEN_FRONTEND_DIR` names its folder. To try
-one, run this in `backend/`, then open <http://127.0.0.1:8000>.
+one, run this in `backend/api/`, then open <http://127.0.0.1:8000>.
 
 ```sh
-DOCGEN_FRONTEND_DIR=../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --limit-concurrency 400
+DOCGEN_FRONTEND_DIR=../../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --limit-concurrency 400
 ```
 
 The API's own pages, `/docs` and `/redoc`, are there only when the app serves no
@@ -343,17 +346,32 @@ well because the API generation checker tests use both generators.
 ```sh
 plugins=../scripts/pylint_plugins
 checkers=../scripts/ci
-converter=../converter
+speed=../tests/speed
 uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
-  "$converter"
+  "$speed"
+# What may not import what, for the folders that have rules of their own.
+uv run --locked ruff check --config word-imports.toml --select TID251 \
+  api/app/word
+uv run --locked ruff check --config converter-imports.toml --select TID251 \
+  converter
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
-  "$checkers" "$converter"
+  "$checkers" "$speed"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
-  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" "$converter"
-uv run --locked mypy app tests "$plugins" "$checkers" "$converter"
-PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
-  --load-plugins=pylint_plugins app tests "$plugins" "$checkers" "$converter"
-uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" \
+  "$speed"
+# The speed scripts use the container checks.
+export MYPYPATH="$checkers"
+uv run --locked mypy api/app api/tests "$plugins" "$checkers" converter \
+  "$speed"
+# Tests import the modules beside them by bare name, so Pylint searches every
+# folder of tests.
+test_folders="$(find api/tests converter/tests -name '*.py' \
+  -exec dirname {} \; | sort -u | paste -sd: -)"
+PYTHONPATH="$PWD/../scripts:$PWD/../scripts/ci:api:$test_folders" \
+  uv run --locked pylint \
+  --load-plugins=pylint_plugins api/app api/tests "$plugins" "$checkers" \
+  converter "$speed"
+uv run --locked python -m pytest api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
 ```
 
 [Our mypy settings](../backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)
@@ -363,11 +381,11 @@ Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend)
 
 ## Converter
 
-`converter/` turns a Word document into a PDF with LibreOffice, inside a
-container without a network. `backend/app/pdf/` is the app's side. Developing
+`backend/converter/` turns a Word document into a PDF with LibreOffice, inside a
+container without a network. `backend/api/app/processing/pdf/` is the app's side. Developing
 the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
 their tests play the converter with
-[a stand-in](../backend/tests/converter_stand_in.py). Without converters, the
+[a stand-in](../backend/api/tests/helpers/server/converter_stand_in.py). Without converters, the
 PDF operation answers `converter_unavailable`.
 
 **Never run the service outside a container,** also not to see it fail. It ends
@@ -381,7 +399,7 @@ CONVERTER_RUNTIME=podman ./scripts/test-converter.sh
 
 - The first build downloads LibreOffice and fonts.
 - The tests run the service in one container and play the app in a second one.
-- In the `test` image, [a stand-in](../converter/tests/stand_in.py) takes
+- In the `test` image, [a stand-in](../backend/converter/tests/inside/stand_in.py) takes
   LibreOffice's place and does what each document asks, also harmful things.
 - Cambria is drawn with Caladea. Debian
   [describes it](https://packages.debian.org/trixie/fonts-crosextra-caladea) as
@@ -390,7 +408,7 @@ CONVERTER_RUNTIME=podman ./scripts/test-converter.sh
   that Debian's version is a later redesign that breaks lines elsewhere. Neither
   is checked against Cambria here.
 - To install the newest LibreOffice, set `PACKAGES_UPDATED` in the
-  [Dockerfile](../converter/Dockerfile) to today. Do this monthly and after a
+  [Dockerfile](../backend/converter/Dockerfile) to today. Do this monthly and after a
   Debian advisory. On `main`, a weekly job fails when the date is over 35 days
   old.
 
@@ -412,7 +430,7 @@ uv run --project backend --locked python scripts/ci/generate_api.py
 
 The command validates the contract through Redocly's integration in
 [openapi-typescript](https://openapi-ts.dev/), generates
-[Pydantic v2 models](../backend/app/api_models.py) using
+[Pydantic v2 models](../backend/api/app/api_models.py) using
 [datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
 and generates [TypeScript types](../frontend/src/api-types.ts). It formats both
 outputs with the project's locked formatters. Commit both generated files

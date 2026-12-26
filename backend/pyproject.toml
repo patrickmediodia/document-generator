@@ -33,7 +33,7 @@ dev = [
 # in coverage/ at the root.
 [tool.coverage.run]
 branch = true
-source = ["app"]
+source = ["api/app"]
 data_file = "../coverage/backend/.coverage"
 
 [tool.coverage.html]
@@ -41,6 +41,17 @@ directory = "../coverage/backend/html"
 
 [tool.coverage.json]
 output = "../coverage/backend/totals.json"
+
+[tool.pytest.ini_options]
+# The converter's tests start containers, so only their own script runs them.
+testpaths = ["api/tests"]
+pythonpath = [
+    "api",
+    "api/tests/helpers/server",
+    "api/tests/helpers/library",
+    "api/tests/helpers/word",
+    "converter/tests/inside",
+]
 
 [tool.mypy]
 strict = true
@@ -61,6 +72,7 @@ warn_required_dynamic_aliases = true
 [tool.ruff]
 line-length = 80
 indent-width = 4
+src = ["api"]
 
 [tool.ruff.lint]
 extend-select = [
@@ -99,12 +111,12 @@ extend-select = [
 # Generated model descriptions come from OpenAPI and become JSON Schema fields.
 "**/app/api_models.py" = ["D101"]
 # Its assertions tell the type checker that a process's pipes exist.
-"**/app/limited_process.py" = ["S101"]
+"**/app/processing/limited_process.py" = ["S101"]
 # Starlette passes handlers arguments that not all of them need.
-"**/app/exception_handlers.py" = ["ARG001"]
+"**/app/web/exception_handlers.py" = ["ARG001"]
 # The database package, and the tests of its SQLite, import sqlite3.
-"**/app/database/*.py" = ["TID251"]
-"**/tests/test_sqlite.py" = ["TID251"]
+"**/app/library/database/*.py" = ["TID251"]
+"**/tests/**/test_sqlite.py" = ["TID251"]
 # These look into a test library in its container.
 "../scripts/ci/container_checks/inside/data_version.py" = ["TID251"]
 "../scripts/ci/container_checks/inside/library_state.py" = ["TID251"]
@@ -114,52 +126,56 @@ extend-select = [
 "**/app/word/refusals.py" = ["FBT001"]
 # Command-line checkers start fixed programs and print what they find.
 "../scripts/ci/*.py" = ["S603", "S607", "T20"]
+# The speed measurements start the app's programs, print what they find and need
+# no secret chance.
+"../tests/speed/*.py" = ["S101", "S311", "S603", "T20"]
 # Its YAML loader extends the safe one.
 "../scripts/ci/check_shell.py" = ["S506"]
 # Tests assert, and backend tests pass plain yes-or-no values.
-"tests/**" = ["FBT", "S101"]
+"api/tests/**" = ["FBT", "S101"]
 "../scripts/*/tests/**" = ["S101"]
 # The converter's tests also start programs and work in a container's /tmp. The
 # stand-in is made executable in its image.
-"../converter/tests/**" = ["EXE001", "S101", "S108", "S311", "S603"]
+"converter/tests/**" = ["EXE001", "S101", "S108", "S311", "S603"]
 # The places in a container's memory are what the converter works with.
-"../converter/converter_service/*.py" = ["S108"]
+"converter/converter_service/*.py" = ["S108", "TID251"]
 # Its package builder takes one argument for each thing a test can change.
-"**/tests/documents.py" = ["PLR0913"]
+"**/tests/**/documents.py" = ["PLR0913"]
 # It starts the server as the container does.
-"**/tests/test_request_limit.py" = ["S603"]
+"**/tests/**/test_request_limit.py" = ["S603"]
 # These start fixed programs.
-"**/tests/test_processes.py" = ["S603"]
-"**/tests/test_interrupted_backups.py" = ["S603"]
-"**/tests/test_save.py" = ["S603"]
-"**/tests/test_failing_restores.py" = ["S603"]
+"**/tests/**/test_processes.py" = ["S603"]
+"**/tests/**/test_interrupted_backups.py" = ["S603"]
+"**/tests/**/test_save.py" = ["S603"]
+"**/tests/**/test_failing_restores.py" = ["S603"]
 # Fails the calls of SQLite, as a full disk would.
-"**/tests/failing_disk.py" = ["TID251"]
+"**/tests/**/failing_disk.py" = ["TID251"]
 # Watches the statements of SQLite.
-"**/tests/statements.py" = ["TID251"]
-"**/tests/field_model.py" = ["S603"]
-"**/tests/stores.py" = ["S603", "TID251"]
-"**/tests/test_same_file.py" = ["S603", "S607"]
-"**/tests/test_upgrade.py" = ["S603"]
-"**/tests/test_system_calls.py" = ["S603"]
+"**/tests/**/statements.py" = ["TID251"]
+"**/tests/**/field_model.py" = ["S603"]
+"**/tests/**/stores.py" = ["S603", "TID251"]
+"**/tests/**/test_same_file.py" = ["S603", "S607"]
+"**/tests/**/test_upgrade.py" = ["S603"]
+"**/tests/**/test_system_calls.py" = ["S603"]
 # It tries what an attacker would, on what a test made, and prints the outcome.
-"**/tests/attacks.py" = ["S606", "T20"]
+"**/tests/**/attacks.py" = ["S606", "T20"]
 "../scripts/pylint_plugins/tests/test_module_imports.py" = ["S603"]
 # It starts fixed programs and waits for them in loops.
-"**/tests/test_checking.py" = ["ASYNC110", "S603"]
+"**/tests/**/test_checking.py" = ["ASYNC110", "S603"]
 # It prints how many documents it compared.
-"**/tests/test_field_model.py" = ["T20"]
+"**/tests/**/test_field_model.py" = ["T20"]
 # It draws repeatable random data.
 "../scripts/ci/tests/test_page_size.py" = ["S311"]
 # These draw repeatable random damage and answers.
-"**/tests/damage.py" = ["S311"]
-"**/tests/test_damaged_uploads.py" = ["S311"]
+"**/tests/**/damage.py" = ["S311"]
+"**/tests/**/test_damaged_uploads.py" = ["S311"]
 # Stand-ins take the arguments of the functions they replace.
-"**/tests/probes.py" = ["ARG001"]
-"**/tests/test_field_properties.py" = ["ARG001"]
+"**/tests/**/probes.py" = ["ARG001"]
+"**/tests/**/test_field_properties.py" = ["ARG001"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-sqlite3.msg = "Only app/database/ knows SQLite. Call its operations."
+converter_service.msg = "The app and the converter never import each other."
+sqlite3.msg = "Only library/database/ knows SQLite. Call its operations."
 
 [tool.ruff.lint.isort]
 force-single-line = true

@@ -1,0 +1,251 @@
+"""Provides what path operations need, as `Annotated` dependencies.
+
+A lifespan dependency is created once when an application starts and belongs
+to that application alone.
+"""
+
+from collections.abc import AsyncIterator, Callable, Iterator
+import datetime
+import logging
+import sys
+from typing import Annotated
+
+import fastapi
+
+from app import config
+from app.backup import leftovers
+from app.library import bin_days
+from app.library import file_folder
+from app.library import library_use
+from app.library import recycle_bin
+from app.library import template_library
+from app.library import template_store
+from app.library.database import sqlite
+from app.library.database import sqlite_bin
+from app.processing import checking
+from app.processing import document_maker
+from app.processing import hourly
+from app.processing import work_queue
+from app.processing.pdf import converters
+from app.word.isolation import limits
+
+
+def get_settings() -> config.Settings:
+    """Reads the settings at startup.
+
+    Returns:
+        The settings.
+    """
+    return config.read_settings()
+
+
+SettingsDep = Annotated[
+    config.Settings, fastapi.Depends(get_settings, scope="lifespan")
+]
+
+
+def get_library_limit() -> int:
+    """Reads at startup how much the library may hold.
+
+    Returns:
+        The limit in bytes.
+    """
+    return config.read_library_limit()
+
+
+LibraryLimitDep = Annotated[
+    int, fastapi.Depends(get_library_limit, scope="lifespan")
+]
+
+
+def get_store(
+    settings: SettingsDep, limit_bytes: LibraryLimitDep
+) -> template_store.TemplateStore:
+    """Opens the template store.
+
+    Returns:
+        The store, with its library ready.
+    """
+    directory = settings.data_directory
+    store = template_store.TemplateStore(
+        sqlite.Database(directory),
+        file_folder.FileFolder(directory),
+        limit_bytes,
+    )
+    store.prepare()
+    return store
+
+
+def use_store(
+    settings: SettingsDep, limit_bytes: LibraryLimitDep
+) -> Iterator[template_store.TemplateStore]:
+    """Opens the template store at startup, for as long as the app runs.
+
+    Yields:
+        The store. Its library cannot be restored meanwhile.
+    """
+    with library_use.shared(settings.data_directory):
+        leftovers.remove(settings.data_directory)
+        yield get_store(settings, limit_bytes)
+
+
+StoreDep = Annotated[
+    template_store.TemplateStore,
+    fastapi.Depends(use_store, scope="lifespan"),
+]
+
+
+def _utc_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC)
+
+
+async def get_clock() -> Callable[[], datetime.datetime]:
+    """Gives the source of the current time.
+
+    A plain function would be run in a thread, and each filling would wait for
+    it before taking its place in the work queue.
+
+    Returns:
+        A function that returns the time in UTC.
+    """
+    return _utc_now
+
+
+ClockDep = Annotated[
+    Callable[[], datetime.datetime], fastapi.Depends(get_clock)
+]
+# The same clock, for what starts with the app.
+LifespanClockDep = Annotated[
+    Callable[[], datetime.datetime],
+    fastapi.Depends(get_clock, scope="lifespan"),
+]
+
+
+async def use_recycle_bin(
+    store: StoreDep, clock: LifespanClockDep
+) -> AsyncIterator[recycle_bin.RecycleBin]:
+    """Opens the recycle bin at startup, and counts its days every hour.
+
+    Yields:
+        The recycle bin. No day is counted after the block that uses it.
+    """
+    database = sqlite_bin.Bin(store.database)
+    count = bin_days.DayCount(database, store.cleanup, clock)
+    async with hourly.Hourly(
+        count.run,
+        "The recycle bin's days could not be counted, and are counted in an"
+        " hour",
+    ):
+        yield recycle_bin.RecycleBin(database, store.cleanup, clock)
+
+
+RecycleBinDep = Annotated[
+    recycle_bin.RecycleBin,
+    fastapi.Depends(use_recycle_bin, scope="lifespan"),
+]
+
+
+async def get_work_queue() -> work_queue.WorkQueue:
+    """Creates the queue of uploads and fillings at startup.
+
+    Returns:
+        The queue.
+    """
+    return work_queue.WorkQueue()
+
+
+WorkQueueDep = Annotated[
+    work_queue.WorkQueue,
+    fastapi.Depends(get_work_queue, scope="lifespan"),
+]
+
+
+def get_check_command() -> tuple[str, ...]:
+    """Gives the program that checks a document.
+
+    Returns:
+        The program and its arguments.
+    """
+    return checking.CHECK_COMMAND
+
+
+CheckCommandDep = Annotated[
+    tuple[str, ...], fastapi.Depends(get_check_command, scope="lifespan")
+]
+
+
+async def get_document_programs(
+    command: CheckCommandDep,
+) -> AsyncIterator[checking.DocumentPrograms]:
+    """Prepares the programs that check and fill documents, at startup.
+
+    Yields:
+        The programs, which have checked and filled a sample document.
+    """
+    if sys.platform == "linux":
+        # A check runs as the same user, and must not read the app's memory.
+        limits.forbid_dumps()
+    else:
+        logging.getLogger("uvicorn.error").warning(
+            "Outside Linux, a document check has its own process and a time "
+            "limit only."
+        )
+    programs = checking.DocumentPrograms(command)
+    await programs.verify()
+    yield programs
+
+
+DocumentProgramsDep = Annotated[
+    checking.DocumentPrograms,
+    fastapi.Depends(get_document_programs, scope="lifespan"),
+]
+
+
+async def get_library(
+    store: StoreDep, programs: DocumentProgramsDep, clock: ClockDep
+) -> template_library.TemplateLibrary:
+    """Puts together the template library for one request.
+
+    Returns:
+        The library.
+    """
+    return template_library.TemplateLibrary(store, programs, clock)
+
+
+LibraryDep = Annotated[
+    template_library.TemplateLibrary, fastapi.Depends(get_library)
+]
+
+
+async def get_document_maker(
+    library: LibraryDep, programs: DocumentProgramsDep, queue: WorkQueueDep
+) -> document_maker.DocumentMaker:
+    """Puts together what makes documents for one request.
+
+    Returns:
+        The maker.
+    """
+    return document_maker.DocumentMaker(library, programs, queue)
+
+
+DocumentMakerDep = Annotated[
+    document_maker.DocumentMaker, fastapi.Depends(get_document_maker)
+]
+
+
+async def get_converters(
+    settings: SettingsDep,
+) -> AsyncIterator[converters.Converters]:
+    """Listens for converters from startup to shutdown.
+
+    Yields:
+        The converters, which the app does not wait for.
+    """
+    async with converters.Converters(settings.converter_folders) as running:
+        yield running
+
+
+ConvertersDep = Annotated[
+    converters.Converters,
+    fastapi.Depends(get_converters, scope="lifespan"),
+]

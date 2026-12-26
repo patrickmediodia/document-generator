@@ -2,14 +2,21 @@
 # line, because Podman does not look into folders for a `**` pattern.
 **
 
-!backend/app/*.py
-!backend/app/backup/*.py
-!backend/app/database/*.py
-!backend/app/pdf/*.py
-!backend/app/routers/*.py
-!backend/app/word/*.py
-!backend/app/word/rules/*.py
-!backend/app/word/filling/*.py
+!backend/api/app/*.py
+!backend/api/app/backup/*.py
+!backend/api/app/library/*.py
+!backend/api/app/library/database/*.py
+!backend/api/app/processing/*.py
+!backend/api/app/processing/pdf/*.py
+!backend/api/app/routers/*.py
+!backend/api/app/web/*.py
+!backend/api/app/word/*.py
+!backend/api/app/word/fields/*.py
+!backend/api/app/word/filling/*.py
+!backend/api/app/word/isolation/*.py
+!backend/api/app/word/package/*.py
+!backend/api/app/word/rules/*.py
+!backend/api/app/word/values/*.py
 !backend/pyproject.toml
 !backend/uv.lock
 !frontend/index.html

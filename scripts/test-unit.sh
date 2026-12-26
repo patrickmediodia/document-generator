@@ -11,4 +11,4 @@ cd backend
 uv run --locked python -m pytest -rs --numprocesses=4 --dist=worksteal \
   --cov --cov-report=term \
   --cov-report=html --cov-report=json \
-  tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
+  api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
