@@ -1,6 +1,33 @@
 # Development
 
-Install the dependencies as described in [Run locally](../README.md#run-locally).
+The app uses React with [Fluent UI](https://storybooks.fluentui.dev/react/) and a
+Python API built with [FastAPI](https://fastapi.tiangolo.com/).
+
+## Run from source
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
+[Node.js](https://nodejs.org/) 22.12 or later (20.19+ also works). Start the API
+in one terminal.
+
+```sh
+cd backend/api
+uv python install 3.14
+uv sync --locked
+uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --limit-concurrency 400
+```
+
+Start the app in a second terminal, then open <http://localhost:5173>.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Templates are then kept in `backend/data`, or in the folder that `DOCGEN_DATA_DIR`
+names. To remove them all, stop the app and delete that folder. See
+[the data directory](templates.md#data-directory).
+
 The browser tests have packages of their own, which the static checks need as
 well. They use the page's tools, so install the page's first.
 
@@ -333,7 +360,7 @@ build, as while developing.
 
 The app does not start if the folder is missing or has no `index.html`. A
 relative path starts from the folder where you run the command. Developing needs no build: use
-[the two servers](../README.md#run-locally).
+[the two servers](#run-from-source).
 
 ### Repository checks
 
@@ -441,7 +468,7 @@ and models. Tests compare that document structurally with the specification
 and exercise the actual API and its consumers.
 
 Install the locked backend and frontend dependencies as described in
-[Run locally](../README.md#run-locally), then run this command from the repository root.
+[Run from source](#run-from-source), then run this command from the repository root.
 
 ```sh
 uv run --project backend --locked python scripts/ci/generate_api.py
