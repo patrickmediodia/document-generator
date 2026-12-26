@@ -12,14 +12,17 @@ cd backend
 plugins=../scripts/pylint_plugins
 checkers=../scripts/ci
 converter=../converter
+speed=../tests/speed
 uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
-  "$converter"
+  "$converter" "$speed"
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
-  "$checkers" "$converter"
+  "$checkers" "$converter" "$speed"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
   --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" \
-  "$converter"
-uv run --locked mypy app tests "$plugins" "$checkers" "$converter"
-PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
+  "$converter" "$speed"
+# The speed scripts use the container checks.
+export MYPYPATH="$checkers"
+uv run --locked mypy app tests "$plugins" "$checkers" "$converter" "$speed"
+PYTHONPATH="$PWD/../scripts:$PWD/$checkers" uv run --locked pylint \
   --load-plugins=pylint_plugins app tests "$plugins" "$checkers" \
-  "$converter"
+  "$converter" "$speed"

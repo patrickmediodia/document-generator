@@ -114,7 +114,10 @@ CI runs each of these on every pull request.
 | [Lean comparison](verification.md) | `test_field_model.py`, `proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
 | [Browser tests](#browser-tests), with screenshots | `frontend/tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
 | [Container checks](#container-checks) | `scripts/ci/container_checks/` | `test-container.sh` | Run the script |
+| [Growth tests](speed.md#in-ci) | `backend/tests/test_word_growth.py` | `test-unit.sh` | Run the named test |
 | [Converter tests](#converter) | `converter/tests/` | `test-converter.sh` | Run the script |
+
+[Speed at the app's real size](speed.md) is measured by hand, before a release.
 
 ### Coverage
 
@@ -341,15 +344,17 @@ well because the API generation checker tests use both generators.
 plugins=../scripts/pylint_plugins
 checkers=../scripts/ci
 converter=../converter
+speed=../tests/speed
+export MYPYPATH="$checkers"
 uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
-  "$converter"
+  "$converter" "$speed"
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
-  "$checkers" "$converter"
+  "$checkers" "$converter" "$speed"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
-  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" "$converter"
-uv run --locked mypy app tests "$plugins" "$checkers" "$converter"
-PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
-  --load-plugins=pylint_plugins app tests "$plugins" "$checkers" "$converter"
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" "$converter" "$speed"
+uv run --locked mypy app tests "$plugins" "$checkers" "$converter" "$speed"
+PYTHONPATH="$PWD/../scripts:$PWD/$checkers" uv run --locked pylint \
+  --load-plugins=pylint_plugins app tests "$plugins" "$checkers" "$converter" "$speed"
 uv run --locked python -m pytest tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
 ```
 

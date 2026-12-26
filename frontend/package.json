@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "lint": "eslint --max-warnings=0 . && knip",
-    "format:check": "prettier --check \"{src,tests/e2e}/**/*.{ts,tsx}\" \"*.{js,ts}\" \"eslint/*.js\"",
+    "format:check": "prettier --check \"{src,tests/e2e,tests/speed}/**/*.{ts,tsx}\" \"*.{js,ts}\" \"eslint/*.js\"",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
