@@ -1,6 +1,4 @@
 /* The top of the form's drawer: what the drawer holds, and Close. */
-import {isolated} from '@/lib/isolate-name';
-
 import {
   Button,
   DialogTrigger,
@@ -12,6 +10,8 @@ import {
 import {DismissRegular} from '@fluentui/react-icons';
 import {useEffect, useRef} from 'react';
 import type {ReactElement, RefObject} from 'react';
+
+import {isolated} from '@/lib/isolate-name';
 
 const useStyles = makeStyles({
   // Stays whole when a long name needs more than one line.

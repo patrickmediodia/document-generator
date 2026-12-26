@@ -183,7 +183,9 @@ export function FormActions({
           }}
           onDismiss={close}
         >
-          {"Fields go back to how the template has them. You can't undo this."}
+          {
+            "Fields go back to what the template has, or to empty. You can't undo this."
+          }
         </ConfirmDialog>
       )}
     </>

@@ -164,7 +164,7 @@ test('brings the template’s values back on Clear answers', async () => {
   press('Clear answers');
   const asked = await screen.findByRole('dialog', {name: 'Clear all answers?'});
   expect(asked.textContent).toContain(
-    "Fields go back to how the template has them. You can't undo this.",
+    "Fields go back to what the template has, or to empty. You can't undo this.",
   );
   fireEvent.click(await within(asked).findByRole('button', {name: 'Clear'}));
 
@@ -178,7 +178,26 @@ test('says that boxes of one name are ticked in some places', async () => {
   expect(
     screen.getByRole('checkbox', {
       name: 'Insured',
-      description: 'Used in 2 places. Ticked in some places in the template',
+      description:
+        'Used in 2 places. Ticked in only some places in the template. Your answer applies to all',
+    }),
+  ).toBeDefined();
+});
+
+test('has no small print under values that need none', async () => {
+  await openForm();
+
+  expect(control('Signed').getAttribute('aria-describedby')).toBeNull();
+  expect(control('Paid').getAttribute('aria-describedby')).toBeNull();
+});
+
+test('says that the template’s own unlisted text is used as it is', async () => {
+  await openForm({...choice('City', true, ...cities), start: 'Cebu office'});
+
+  expect(
+    screen.getByRole('combobox', {
+      name: 'City',
+      description: 'Not in the list. It will be used as it is',
     }),
   ).toBeDefined();
 });

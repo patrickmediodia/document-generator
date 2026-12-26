@@ -285,3 +285,26 @@ test('keeps a name from reordering the words of the question', async () => {
     await screen.findByText(`Delete "\u2068${name}\u2069" for good?`),
   ).toBeDefined();
 });
+
+test('moves focus on though a frame comes before the page is drawn', async () => {
+  await openBin({
+    list: () => binOf(deleted('Invoice'), deleted('Offer')),
+    purge: noContent,
+  });
+  const confirm = await askToPurge();
+  confirm.focus();
+  // A frame can be that early, while the question is still on the page.
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) =>
+    queueMicrotask(() => frame(0)),
+  );
+
+  fireEvent.click(confirm);
+
+  await screen.findByText('"Invoice" was deleted for good.', {exact: false});
+  await waitFor(() =>
+    expect(
+      hasFocus(screen.getByRole('heading', {level: 2, name: 'Offer'})),
+    ).toBe(true),
+  );
+  vi.unstubAllGlobals();
+});

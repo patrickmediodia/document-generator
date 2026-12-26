@@ -21,6 +21,7 @@ import stores
 
 from app import config
 from app.processing import work_queue
+from app.processing.pdf import conversation
 from app.processing.pdf import making
 
 _WORD_TYPE = (
@@ -58,13 +59,15 @@ class _App:
     async def post(
         self,
         path: str,
-        body: bytes,
+        body: bytes | None,
         content_type: str = "application/json",
         *,
         origin: str | None = None,
         leaves: asyncio.Event | None = None,
     ) -> _Answer:
         """Sends a request whose client stays until told to leave.
+
+        Without a body, it is a DELETE.
 
         Returns:
             What the client was answered.
@@ -77,7 +80,7 @@ class _App:
             "type": "http",
             "asgi": {"version": "3.0"},
             "http_version": "1.1",
-            "method": "POST",
+            "method": "DELETE" if body is None else "POST",
             "scheme": "http",
             "path": path,
             "raw_path": path.encode(),
@@ -92,7 +95,7 @@ class _App:
             "state": dict(self._state),
         }
         messages: list[types.Message] = [
-            {"type": "http.request", "body": body, "more_body": False}
+            {"type": "http.request", "body": body or b"", "more_body": False}
         ]
         gone = leaves or asyncio.Event()
         answer = _Answer(0, {}, b"")
@@ -115,6 +118,11 @@ class _App:
 
         await self._application(scope, receive, send)
         return answer
+
+    async def delete(self, path: str) -> None:
+        """Moves a template to the recycle bin."""
+        answer = await self.post(path, None)
+        assert answer.status == 204, answer.body
 
     async def upload(self, content: bytes = _LETTER) -> str:
         """Uploads a document, the letter unless given another.
@@ -269,6 +277,26 @@ def test_without_a_converter_only_pdfs_fail(
     _run(data_directory, scenario)
 
 
+def test_without_a_converter_says_that_a_template_is_in_the_bin(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that the answer is the one a Word download gets."""
+
+    async def scenario(app: _App) -> None:
+        identifier = await app.upload()
+        await app.delete(f"/api/templates/{identifier}")
+
+        pdf = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+        word = await app.post(
+            f"/api/templates/{identifier}/documents", _ANSWERS
+        )
+
+        assert (pdf.status, pdf.code()) == (404, "template_in_recycle_bin")
+        assert (word.status, word.code()) == (404, "template_in_recycle_bin")
+
+    _run(data_directory, scenario)
+
+
 def test_starts_when_the_sockets_cannot_be_made(
     data_directory: pathlib.Path, tmp_path: pathlib.Path
 ) -> None:
@@ -368,10 +396,18 @@ def test_a_waiting_pdf_holds_no_place_for_documents(
 def test_answers_in_time(
     data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Checks the limit on the whole request."""
-    monkeypatch.setattr(making, "ANSWER_SECONDS", 2.0)
+    """Checks the limit on the whole request.
+
+    The loop's clock is moved past it once the converter has the document, so
+    that a slow computer has time to fill it first. It stays short of the
+    converter's own limit.
+    """
+    assert conversation.ANSWER_SECONDS > 21
+    monkeypatch.setattr(making, "ANSWER_SECONDS", 20.0)
 
     async def scenario(app: _App) -> None:
+        loop = asyncio.get_running_loop()
+        clock = loop.time
         identifier = await app.upload()
         await app.connect()
         request = asyncio.create_task(
@@ -379,6 +415,7 @@ def test_answers_in_time(
         )
         await app.converter.read_document()
 
+        monkeypatch.setattr(loop, "time", lambda: clock() + 21)
         assert await app.converter.read_line() == b"stop"
         answer = await request
 

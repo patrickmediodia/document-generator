@@ -92,6 +92,30 @@ test('presses nothing twice while Enter is held', async ({page, request}) => {
   await expect(message(page)).toContainText('is in the recycle bin.');
 });
 
+for (const width of [1280, 390]) {
+  test(`keeps focus on the message after a slow double click at ${width} px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    for (const name of ['Offer', 'Contract', 'Report', 'Invoice']) {
+      await add(request, name);
+    }
+    await page.goto('/');
+    await button(page, 'Delete Invoice').hover();
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(message(page)).toBeFocused();
+
+    // The mouse has not moved, and another card has come up under it.
+    await page.mouse.down({clickCount: 2});
+    await page.mouse.up({clickCount: 2});
+
+    await expect(message(page)).toBeFocused();
+    await expect(page.getByRole('button', {name: /^Delete /u})).toHaveCount(3);
+  });
+}
+
 test('asks before deleting for good, and keeps focus', async ({
   page,
   request,

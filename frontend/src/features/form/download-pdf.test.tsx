@@ -428,7 +428,9 @@ test.each([
     finish();
 
     await expect(
-      screen.findByText(`${usual} It doesn't include your latest changes.`),
+      screen.findByText(
+        `${usual} This file doesn't include your latest changes.`,
+      ),
     ).resolves.toBeDefined();
   },
 );

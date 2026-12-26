@@ -31,6 +31,10 @@ const useStyles = makeStyles({
     overflowWrap: 'anywhere',
     [belowSmall]: {width: '100%'},
   },
+  // Both labels share one cell, so the button is as wide as its usual label.
+  labels: {display: 'grid', justifyItems: 'center'},
+  label: {gridArea: '1 / 1'},
+  unseen: {visibility: 'hidden'},
   // "Preparing…" says what is going on, so it is as readable as other text,
   // though the button is disabled.
   making: {
@@ -88,7 +92,19 @@ export function DownloadButton({
       disabledFocusable={preparing !== undefined}
       onClick={() => onDownload(format)}
     >
-      {isMaking ? 'Preparing…' : label}
+      {isMaking ? (
+        <span className={styles.labels}>
+          <span
+            aria-hidden
+            className={mergeClasses(styles.label, styles.unseen)}
+          >
+            {label}
+          </span>
+          <span className={styles.label}>Preparing…</span>
+        </span>
+      ) : (
+        label
+      )}
     </Button>
   );
 }
