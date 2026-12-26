@@ -62,6 +62,7 @@ guide, with absolute imports.
 | `library/recycle_bin.py` | Deleting, listing, restoring and removing templates |
 | `library/bin_days.py` | Counting the days of the recycle bin |
 | `library/file_cleanup.py` | Removing the files that no template uses |
+| `library/restore_marker.py` | Remembering that a restore has not finished |
 | `library/file_folder.py` | The files on disk, each named by its fingerprint |
 | `library/database/` | Keeping templates in a database. Only this package may import `sqlite3`, which lint enforces |
 | `library/database/sqlite.py` | The operations on templates and the list of files in SQLite |
@@ -70,6 +71,7 @@ guide, with absolute imports.
 | `library/database/sqlite_format.py` | The SQLite tables of each format, and which can be opened |
 | `library/database/sqlite_upgrade.py` | Creating a new library, or upgrading an older one, at a start |
 | `library/database/sqlite_rows.py` | Reading stored rows back as templates |
+| `library/database/sqlite_soundness.py` | Saying whether a database is damaged |
 | `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |
 | `word/fill.py` | The program that fills one document in its own process |

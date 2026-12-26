@@ -7,6 +7,7 @@ import shutil
 import threading
 
 import bins
+import damage_database
 import pytest
 import stores
 
@@ -140,6 +141,78 @@ def test_an_unknown_file_is_never_deleted_at_a_start(
     assert unknown.read_bytes() == b"from another library"
 
 
+def test_a_start_removes_what_a_stopped_repair_left(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks a part beside the file that it was to replace."""
+    path = _library(data_directory)
+    part = path.with_name(f"{path.name}.part")
+    part.write_bytes(_CONTENT[:3])
+
+    stores.store(data_directory).prepare()
+
+    assert not part.exists()
+    assert path.read_bytes() == _CONTENT
+
+
+def test_a_part_stays_while_the_database_is_damaged(
+    data_directory: pathlib.Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Checks that nothing at all is removed then."""
+    path = _library(data_directory)
+    part = path.with_name(f"{path.name}.part")
+    part.write_bytes(_CONTENT)
+    damage_database.spoil_index(data_directory, path.name)
+
+    stores.store(data_directory).prepare()
+
+    assert part.exists()
+    assert path.exists()
+    assert "database is damaged" in caplog.text
+
+
+def test_a_start_removes_what_a_stopped_save_left(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the copy of the database, and SQLite's files beside it."""
+    _library(data_directory)
+    for suffix in ("", "-journal", "-wal", "-shm"):
+        (data_directory / f"save.tmp{suffix}").write_bytes(b"part")
+
+    with stores.client(data_directory):
+        pass
+
+    assert not list(data_directory.glob("save.tmp*"))
+
+
+def test_a_start_writes_nothing_to_a_library_that_lacks_nothing(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks a start that needs no journal, so no room for a new file."""
+    _library(data_directory)
+    database = data_directory / "templates.sqlite3"
+    before = database.read_bytes()
+
+    stores.store(data_directory).prepare()
+
+    assert database.read_bytes() == before
+
+
+def test_a_start_makes_an_index_that_is_missing(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks a library in the current format that lacks something."""
+    _library(data_directory)
+    stores.query(data_directory, "DROP INDEX templates_updated_at")
+
+    stores.store(data_directory).prepare()
+
+    assert stores.query(
+        data_directory,
+        "SELECT 1 FROM sqlite_master WHERE name = 'templates_updated_at'",
+    )
+
+
 def test_the_database_is_private(data_directory: pathlib.Path) -> None:
     """Checks a new database, and one that was copied back with wide rights."""
     data_directory.mkdir(mode=0o755)
@@ -210,12 +283,17 @@ def test_a_start_reads_no_stored_file(data_directory: pathlib.Path) -> None:
     assert stores.bytes_read_by(data_directory, "prepare") < 1_000_000
 
 
+def _disk_nearly_full(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(file_folder.FileFolder, "free_bytes", lambda _: 0)
+
+
 def _disk_full_while_saving(monkeypatch: pytest.MonkeyPatch) -> None:
     def no_room(connection: object) -> None:
         del connection
         raise errors.DiskFullError("database or disk is full")
 
     monkeypatch.setattr(sqlite_format, "create", no_room)
+    monkeypatch.setattr(sqlite_format, "lacks_nothing", lambda _: False)
 
 
 def _disk_full_while_making_folders(
@@ -229,7 +307,12 @@ def _disk_full_while_making_folders(
 
 
 @pytest.mark.parametrize(
-    "fill", [_disk_full_while_saving, _disk_full_while_making_folders]
+    "fill",
+    [
+        _disk_nearly_full,
+        _disk_full_while_saving,
+        _disk_full_while_making_folders,
+    ],
 )
 def test_starts_on_a_full_disk(
     data_directory: pathlib.Path,

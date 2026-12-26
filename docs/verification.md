@@ -53,6 +53,8 @@ describes Word fairly:
 | `test_field_properties.py` | The app's field rules on random structures, including that ordinary edited fields are accepted |
 | `test_queue_properties.py` | The work queue keeps its limits and order, and gives everything back |
 | `test_field_scan_properties.py` | Finding fields never crashes, repeats exactly and points at each marker |
+| `test_damaged_database_properties.py` | One changed bit, or one older page, in any table or index of the database costs no template in the gallery its Word file. In the recycle bin, a changed bit can shorten a template's 30 days, which no check notices |
+| `test_damaged_upgrade_properties.py` | The same for the upgrade of a library in format 3, also with two older pages |
 | `test_damaged_uploads.py` | A damaged document is accepted or refused with a code, and the filled copy of an accepted one can be uploaded again, with the [exceptions](#damaged-files) |
 
 ## Assumed, and not modeled

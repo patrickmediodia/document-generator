@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 import contextlib
+import errno
 import json
 import logging
 import os
@@ -17,6 +18,7 @@ from app.library import template_names
 from app.library.database import sqlite_connection
 from app.library.database import sqlite_format
 from app.library.database import sqlite_rows
+from app.library.database import sqlite_soundness
 from app.library.database import sqlite_upgrade
 
 _LOGGER = logging.getLogger("uvicorn.error")
@@ -54,16 +56,25 @@ class StoredFile(typing.NamedTuple):
     size: int
 
 
+def _in_use(connection: sqlite3.Connection) -> set[str]:
+    """Asks the tables themselves which files something uses, without an index.
+
+    Returns:
+        Their fingerprints.
+    """
+    query = sqlite_format.of(connection).files_in_use
+    return {sha256 for (sha256,) in connection.execute(query)}
+
+
 def used_files(connection: sqlite3.Connection) -> list[StoredFile]:
     """Reads which files something uses, and so must be there.
 
     Returns:
         The files.
     """
-    query = sqlite_format.of(connection).unused_files
-    unused = {sha256 for (sha256,) in connection.execute(query)}
+    used = _in_use(connection)
     rows = connection.execute("SELECT sha256, size FROM files")
-    return [StoredFile(*row) for row in rows if row[0] not in unused]
+    return [StoredFile(*row) for row in rows if row[0] in used]
 
 
 def count_templates(connection: sqlite3.Connection) -> int:
@@ -262,6 +273,14 @@ class Change:
             ),
         )
 
+    def require_sound(self) -> None:
+        """Refuses a damaged database, before a file is removed.
+
+        Raises:
+            UnreadableDatabaseError: The database is damaged.
+        """
+        sqlite_soundness.require(self._connection)
+
     def forget_file(self) -> bool:
         """Removes the record of the file, unless something uses the file.
 
@@ -274,6 +293,10 @@ class Change:
         Raises:
             IntegrityError: Something but a reference refused the removal.
         """
+        # The reference is checked with an index, which may be damaged. So the
+        # tables themselves are asked too.
+        if self._sha256 in _in_use(self._connection):
+            return False
         try:
             cursor = self._connection.execute(
                 "DELETE FROM files WHERE sha256 = ?", (self._sha256,)
@@ -307,6 +330,23 @@ class Held:
             The files.
         """
         return used_files(self._connection)
+
+    def require_sound(self) -> None:
+        """Refuses a damaged database, before a file is removed.
+
+        Raises:
+            UnreadableDatabaseError: The database is damaged.
+        """
+        sqlite_soundness.require(self._connection)
+
+    def named_files(self) -> set[str]:
+        """Reads every file that a record or a template names.
+
+        Returns:
+            Their fingerprints.
+        """
+        rows = self._connection.execute("SELECT sha256 FROM files")
+        return {sha256 for (sha256,) in rows} | _in_use(self._connection)
 
     def write_copy(self, target: pathlib.Path) -> None:
         """Copies the database, as it is now, into an existing empty file.
@@ -430,10 +470,16 @@ class Database:
 
         Raises:
             OSError: The database file cannot be created or closed to others.
+            PermissionError: Nothing can be added beside it.
             StartError: Another process holds the library, or it has a format
                 that cannot be opened or upgraded.
             StorageError: The database cannot be written.
         """
+        # Nothing may have to be written now, so ask for what changes need.
+        if not os.access(self._directory, os.W_OK | os.X_OK):
+            raise PermissionError(
+                errno.EACCES, os.strerror(errno.EACCES), str(self._directory)
+            )
         os.close(os.open(self._path, os.O_RDWR | os.O_CREAT, 0o600))
         self._path.chmod(0o600)
         with self._starting():
@@ -545,10 +591,20 @@ class Database:
     def unused_files(self) -> list[str]:
         """Finds the records of files that nothing uses.
 
+        The database is checked before its answer is believed. That takes long
+        in a large library, so it is done only if there is an answer.
+
         Returns:
             Their fingerprints.
+
+        Raises:
+            UnreadableDatabaseError: There may be some, and the database is
+                damaged.
         """
         with self._transaction() as connection:
             query = sqlite_format.of(connection).unused_files
-            rows = connection.execute(query).fetchall()
-            return [sha256 for (sha256,) in rows]
+            if connection.execute(query).fetchone() is None:
+                return []
+        with self.writing() as connection:
+            sqlite_soundness.require(connection)
+            return [sha256 for (sha256,) in connection.execute(query)]
