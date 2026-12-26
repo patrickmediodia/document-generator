@@ -6,6 +6,7 @@ import {motionTokens} from '@fluentui/react-components';
 import {Component} from 'react';
 import type {RefObject} from 'react';
 
+import {cardLinkId} from './card-link-id';
 import type {useResult} from '../results/use-result';
 
 const {durationFast, durationNormal, durationGentle, durationSlow} =
@@ -18,6 +19,12 @@ const messageDelay = 120;
 /** The wait before a card that comes back shows, while the others make room. */
 const returnDelay = 100;
 const small = 'scale(0.92)';
+/**
+ * A card that fades in lies over others that are still seen there, so it takes
+ * no click until halfway, when it can be seen itself.
+ */
+const unseen = {opacity: 0, pointerEvents: 'none'};
+const seen = {opacity: 1, pointerEvents: 'auto'};
 
 type Result = ReturnType<typeof useResult>['result'];
 
@@ -96,6 +103,10 @@ function showMessage(element: HTMLElement, {hadMessage}: Before): Movement {
 
 /** Slides everything below the message from where it was. */
 function makeRoom(page: Element, message: Element, before: Before): Movement[] {
+  // With no cards before, the count would slide over what was there.
+  if (before.cards.size === 0) {
+    return [];
+  }
   const rect = page.getBoundingClientRect();
   const blocks = [...page.children];
   return blocks.slice(blocks.indexOf(message) + 1).flatMap((element) => {
@@ -115,42 +126,65 @@ function isInView({top, bottom}: DOMRect): boolean {
   return bottom > 0 && top < window.innerHeight;
 }
 
+function isAnyInView(now: Place, was: Place | undefined): boolean {
+  return isInView(now.rect) || (was !== undefined && isInView(was.rect));
+}
+
+/** Above the cards that fade in, so that a click goes to the card that moves. */
+function slide(
+  element: Element,
+  [x, y]: [number, number],
+  delay: number,
+): Movement {
+  const frames = [
+    {transform: `translate(${x}px, ${y}px)`, zIndex: 1},
+    {transform: 'none', zIndex: 1},
+  ];
+  const timing = {duration: durationSlow, easing: settle, delay};
+  return {element, frames, timing};
+}
+
+function comeBack(element: Element): Movement {
+  const frames = [
+    {...unseen, transform: small},
+    {...seen, transform: 'none'},
+  ];
+  const timing = {
+    duration: durationGentle,
+    easing: settle,
+    delay: returnDelay,
+  };
+  return {element, frames, timing};
+}
+
 function moveCard(
   [element, now]: [Element, Place],
   was: Place | undefined,
-  delay: number,
+  {delay, isBack}: {delay: number; isBack: boolean},
 ): Movement[] {
-  if (!isInView(now.rect) && !(was && isInView(was.rect))) {
+  // The page may yet scroll to the card that comes back.
+  if (!isBack && !isAnyInView(now, was)) {
     return [];
   }
   if (!was) {
-    const frames = [
-      {opacity: 0, transform: small},
-      {opacity: 1, transform: 'none'},
-    ];
-    const timing = {
-      duration: durationGentle,
-      easing: settle,
-      delay: returnDelay,
-    };
-    return [{element, frames, timing}];
+    return [comeBack(element)];
   }
   const [x, y] = [was.x - now.x, was.y - now.y];
-  // A card that changes rows would cross the others, so it fades in instead.
-  if (Math.abs(y) > was.rect.height / 2) {
-    const frames = [{opacity: 0}, {opacity: 1}];
+  // A card that changes row and column would cross others, so it fades in.
+  if (Math.abs(x) > 1 && Math.abs(y) > was.rect.height / 2) {
     const timing = {duration: durationGentle, easing: ease, delay};
-    return [{element, frames, timing}];
+    return [{element, frames: [unseen, seen], timing}];
   }
-  if (Math.abs(x) <= 1 && Math.abs(y) <= 1) {
-    return [];
-  }
-  const frames = [
-    {transform: `translate(${x}px, ${y}px)`},
-    {transform: 'none'},
-  ];
-  const timing = {duration: durationSlow, easing: settle, delay};
-  return [{element, frames, timing}];
+  return Math.hypot(x, y) <= 1 ? [] : [slide(element, [x, y], delay)];
+}
+
+/** The card of the template that "Undo" or "Restore" has brought back. */
+function cardThatIsBack(result: Result): Element | null | undefined {
+  return result?.message.kind === 'restored'
+    ? document
+        .getElementById(cardLinkId(result.message.templateId))
+        ?.closest('li')
+    : null;
 }
 
 /**
@@ -223,11 +257,15 @@ export class CardMovement extends Component<CardMovementProps> {
     const cards = [...placesOf(page)];
     const gone = [...before.cards].filter(([card]) => !card.isConnected);
     const delay = gone.length > 0 ? cardDelay : 0;
+    const back = cardThatIsBack(this.props.result);
     const movements = [
       showMessage(message, before),
       ...makeRoom(page, message, before),
       ...cards.flatMap((card) =>
-        moveCard(card, before.cards.get(card[0]), delay),
+        moveCard(card, before.cards.get(card[0]), {
+          delay,
+          isBack: card[0] === back,
+        }),
       ),
     ];
     for (const movement of movements) {

@@ -3,6 +3,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {addTemplates, test} from '../helpers/library';
+import {waitForMotion} from '../helpers/motion';
 
 /** What the page itself has set in motion, without Fluent's CSS transitions. */
 async function movements(page: Page) {
@@ -62,6 +63,64 @@ test('waits for no movement to end', async ({page, request}) => {
   await expect(link(page, 'Invoice')).toBeFocused();
   // The picture is gone, so each card says its number of fields once.
   await expect(page.getByText('2 fields')).toHaveCount(2);
+});
+
+/**
+ * Holds every movement at this time, and gives the cards that are seen there
+ * and whose "Delete" button a click would miss.
+ */
+async function missedButtons(page: Page, time: number) {
+  return page
+    .getByRole('button', {name: /^Delete /u})
+    .evaluateAll((buttons, at) => {
+      for (const one of document.getAnimations()) {
+        if (one.constructor.name === 'Animation') {
+          one.currentTime = at;
+        }
+      }
+      return buttons
+        .filter((button) => {
+          const card = button.closest('li');
+          if (!card || Number(getComputedStyle(card).opacity) < 0.5) {
+            return false;
+          }
+          const {x, y, width, height} = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+          return !button.contains(hit);
+        })
+        .map((button) => button.getAttribute('aria-label'));
+    }, time);
+}
+
+test('gives each click to the card that is seen there', async ({
+  page,
+  request,
+}) => {
+  // Four in a row, so that one card changes rows each way.
+  const names = Array.from({length: 7}, (_, index) => `Form ${index + 1}`);
+  await addTemplates(request, ...names, 'Invoice');
+  await open(page);
+
+  await deleteInvoice(page);
+
+  // At the start, and when the card that fades in can first be clicked.
+  expect(await missedButtons(page, 0)).toStrictEqual([]);
+  expect(await missedButtons(page, 220)).toStrictEqual([]);
+  await page.getByRole('button', {name: 'Undo'}).click();
+  await expect(link(page, 'Invoice')).toBeFocused();
+  expect(await missedButtons(page, 0)).toStrictEqual([]);
+  expect(await missedButtons(page, 220)).toStrictEqual([]);
+});
+
+test('takes its picture away when it has faded', async ({page, request}) => {
+  await addTemplates(request, 'Offer', 'Invoice');
+  await page.goto('/');
+
+  await deleteInvoice(page);
+  await waitForMotion(page);
+
+  // The picture would say the number of fields a second time.
+  await expect(page.getByText('2 fields')).toHaveCount(1);
 });
 
 test.describe(() => {

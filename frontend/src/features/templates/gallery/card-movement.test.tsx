@@ -124,7 +124,7 @@ test('slides the cards that stay in their row', async () => {
   await remove('Invoice');
 
   expect(startsOf(movements, 'Lease')).toStrictEqual([
-    {transform: 'translate(200px, 0px)'},
+    {transform: 'translate(200px, 0px)', zIndex: 1},
   ]);
 });
 
@@ -133,7 +133,19 @@ test('fades in a card that changes rows, so that it crosses no other', async () 
 
   await remove('Invoice');
 
-  expect(startsOf(movements, 'Offer')).toStrictEqual([{opacity: 0}]);
+  expect(startsOf(movements, 'Offer')).toStrictEqual([
+    {opacity: 0, pointerEvents: 'none'},
+  ]);
+});
+
+test('slides the cards up in one column, where they cross no other', async () => {
+  const movements = await openGallery({columns: 1});
+
+  await remove('Invoice');
+
+  expect(startsOf(movements, 'Offer')).toStrictEqual([
+    {transform: 'translate(0px, 200px)', zIndex: 1},
+  ]);
 });
 
 test('ends the last movement when the next template is deleted', async () => {
@@ -162,11 +174,24 @@ test('brings the card back at once while its picture still fades', async () => {
   expect(picture?.isConnected).toBe(false);
   expect(startsOf(movements, 'Invoice').at(-1)).toStrictEqual({
     opacity: 0,
+    pointerEvents: 'none',
     transform: 'scale(0.92)',
   });
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('link', {name: 'Invoice'}))).toBe(true),
   );
+});
+
+test('fades in the card that comes back, also before it is in view', async () => {
+  const movements = await openGallery();
+  await remove('Invoice');
+  // Every card is now below the window.
+  vi.stubGlobal('innerHeight', -1);
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" is back.');
+  expect(startsOf(movements, 'Invoice')).toHaveLength(1);
 });
 
 test('moves nothing when the person asks for less motion', async () => {
