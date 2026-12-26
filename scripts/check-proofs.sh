@@ -16,4 +16,4 @@ lake build
 LEAN_NUM_THREADS=1 lake env leanchecker FieldCodes
 export FIELD_MODEL="${PWD}/.lake/build/bin/fieldcodes"
 cd ../backend
-uv run --locked python -m pytest tests/test_field_model.py -rsP
+uv run --locked python -m pytest api/tests/word/rules/test_field_model.py -rsP

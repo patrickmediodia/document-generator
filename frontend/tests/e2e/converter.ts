@@ -31,12 +31,12 @@ function spawnConverter(mode: Mode): Converter {
       'run',
       '--locked',
       'python',
-      'tests/browser_converter.py',
+      'tests/helpers/server/browser_converter.py',
       converterFolder,
       mode,
     ],
     {
-      cwd: join(import.meta.dirname, '../../../backend'),
+      cwd: join(import.meta.dirname, '../../../backend/api'),
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   );

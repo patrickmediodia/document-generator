@@ -71,8 +71,9 @@ jobs:
       - *install-backend
       - working-directory: backend
         run: >-
-          uv run --locked python -m pytest tests/test_system_calls.py
-          tests/test_checking.py tests/test_filling_process.py
+          uv run --locked python -m pytest api/tests/word/isolation/test_system_calls.py
+          api/tests/processing/test_checking.py
+          api/tests/processing/test_filling_process.py
 
   browser:
     env:

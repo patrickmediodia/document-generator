@@ -1,0 +1,4 @@
+# What the converter may not import. Pass it to Ruff with `--select TID251`.
+[lint.flake8-tidy-imports.banned-api]
+app.msg = "The app and the converter never import each other."
+sqlite3.msg = "Only library/database/ knows SQLite."

@@ -10,7 +10,7 @@ import pathlib
 import signal
 import socket
 
-from app.word import limits
+from app.word.isolation import limits
 
 
 def write_file() -> None:

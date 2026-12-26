@@ -47,7 +47,7 @@ describes Word fairly:
 
 ## Tested
 
-| Test in `backend/tests/` | Rule |
+| Test in `backend/api/tests/` | Rule |
 | --- | --- |
 | `test_field_model.py` | The app accepts no random document that the model refuses |
 | `test_field_properties.py` | The app's field rules on random structures, including that ordinary edited fields are accepted |
@@ -131,7 +131,7 @@ two exceptions. In both, the finished document is right.
 To repeat a failure, run this in `backend/` with the number it names:
 
 ```sh
-DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest tests/test_damaged_uploads.py
+DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest api/tests/word/test_damaged_uploads.py
 ```
 
 ## Which check to use
