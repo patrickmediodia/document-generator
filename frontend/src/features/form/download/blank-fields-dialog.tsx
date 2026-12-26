@@ -41,22 +41,24 @@ export function BlankFieldsDialog({
       onStay={onKeepEditing}
       onGoOn={onDownload}
       onDismiss={onDismiss}
+      details={
+        // A Card takes focus, so a long list can be scrolled by keyboard.
+        <Card
+          appearance="subtle"
+          focusMode="tab-only"
+          className={styles.list}
+          role="group"
+          aria-label="Blank fields"
+        >
+          <ul className={styles.items}>
+            {fields.map((field) => (
+              <li key={field.id}>{field.label}</li>
+            ))}
+          </ul>
+        </Card>
+      }
     >
       These will be empty in the document:
-      {/* A Card takes focus, so a long list can be scrolled by keyboard. */}
-      <Card
-        appearance="subtle"
-        focusMode="tab-only"
-        className={styles.list}
-        role="group"
-        aria-label="Blank fields"
-      >
-        <ul className={styles.items}>
-          {fields.map((field) => (
-            <li key={field.id}>{field.label}</li>
-          ))}
-        </ul>
-      </Card>
     </ConfirmDialog>
   );
 }

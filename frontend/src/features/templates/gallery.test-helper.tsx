@@ -23,8 +23,12 @@ export function chooseFiles(...files: File[]): void {
   fireEvent.change(screen.getByLabelText('Word file'), {target: {files}});
 }
 
+/*
+ * Not `matches(':focus')`: jsdom keeps its answer until the DOM changes, so a
+ * check made before the page moved focus would say no for good.
+ */
 export function hasFocus(element: Element): boolean {
-  return element.matches(':focus');
+  return element.ownerDocument.activeElement === element;
 }
 
 interface Gallery {
@@ -48,19 +52,12 @@ export function renderGallery(api: Api): Gallery {
     async (url, init) => api(`${init.method ?? 'GET'} ${url}`, init),
   );
   vi.stubGlobal('fetch', fetch);
-  const onRemoved = vi.fn<(templateId: string) => void>();
 
   function page(visit: number) {
     return (
       <FluentProvider theme={webLightTheme}>
         <AriaLiveAnnouncer>
-          <GalleryPage
-            unfinished={new Set()}
-            returnedFrom={undefined}
-            isShown
-            visit={visit}
-            onRemoved={onRemoved}
-          />
+          <GalleryPage returnedFrom={undefined} isShown visit={visit} />
         </AriaLiveAnnouncer>
       </FluentProvider>
     );

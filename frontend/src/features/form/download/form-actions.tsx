@@ -21,6 +21,8 @@ interface FormActionsProps {
   answers: Answers;
   unfinishedDates: ReadonlySet<string>;
   download: ReturnType<typeof useDownload>;
+  /** A question about the whole form has come up, which ends this one's. */
+  isInterrupted: boolean;
   onClear: () => void;
 }
 
@@ -29,11 +31,15 @@ export function FormActions({
   answers,
   unfinishedDates,
   download: {result, isPreparing, send, report, dismiss},
+  isInterrupted,
   onClear,
 }: FormActionsProps): ReactElement {
   const [asked, setAsked] = useState<'blank' | 'clear'>();
   const blanks = blankFields(fields, answers);
   const downloadRef = useRef<HTMLButtonElement>(null);
+  if (isInterrupted && asked !== undefined) {
+    setAsked(undefined);
+  }
 
   function start() {
     if (isPreparing) {

@@ -30,8 +30,6 @@ function bringIntoView(element: HTMLElement | null) {
 
 interface DeleteDialogProps {
   template: TemplateSummary;
-  /** Its form has answers that have not been downloaded. */
-  hasUnfinished: boolean;
   onCancel: () => void;
   onDeleted: (template: TemplateSummary) => void;
 }
@@ -39,7 +37,6 @@ interface DeleteDialogProps {
 /** Asks before deleting, and stays open until the template is gone. */
 export function DeleteDialog({
   template,
-  hasUnfinished,
   onCancel,
   onDeleted,
 }: DeleteDialogProps): ReactElement {
@@ -68,7 +65,6 @@ export function DeleteDialog({
             {
               "You can't undo this. The Word file you uploaded it from isn't affected."
             }
-            {hasUnfinished && ' Your unfinished answers will be lost too.'}
             {failure !== undefined && (
               <div ref={bringIntoView} className={styles.failure}>
                 <MessageBar intent="error" layout="multiline">

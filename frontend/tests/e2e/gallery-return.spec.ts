@@ -7,7 +7,8 @@ import type {Page} from '@playwright/test';
 
 import {recordAnnouncements} from './announced';
 import {chooseFile, draggedFile, wordUpload} from './files';
-import {addTemplates, test} from './library';
+import {addTemplates, storedUpload, test} from './library';
+import {causesErrors, errorStatus} from './page-errors';
 
 /** Keeps every upload from reaching the API until it is let go. */
 async function holdUploads(page: Page) {
@@ -170,4 +171,45 @@ test('leaves the list alone while a form hides it, and returns to the card', asy
 
   await expect(page.getByRole('link', {name: 'Invoice'})).toBeFocused();
   expect(lists).toBe(1);
+});
+
+test.describe(() => {
+  test.use(causesErrors(errorStatus(404)));
+
+  test('returns to the card, not to a message of a deletion', async ({
+    page,
+  }) => {
+    await addTemplates(page.request, 'Offer', 'Invoice');
+    await page.goto('/');
+    await chooseFile(page, storedUpload('Offer', 'Offer copy.docx'));
+    const show = page.getByRole('button', {name: 'Show template'});
+    await expect(show).toBeVisible();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let isCheck = true;
+    await page.route('/api/templates/*', async (route) => {
+      if (!isCheck) {
+        await route.continue();
+        return;
+      }
+      isCheck = false;
+      await held;
+      await route.fulfill({
+        status: 404,
+        json: {code: 'template_not_found', message: 'Gone.'},
+      });
+    });
+    await show.click();
+    await openForm(page, 'Invoice');
+    const checked = page.waitForResponse((found) => found.status() === 404);
+    answer();
+    await checked;
+
+    await backToGallery(page);
+
+    await expect(page.getByRole('link', {name: 'Invoice'})).toBeFocused();
+    await expect(page.getByText('has just been deleted')).toBeVisible();
+  });
 });
