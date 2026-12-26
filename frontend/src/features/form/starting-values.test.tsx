@@ -54,16 +54,12 @@ async function openForm(...given: Parameters<typeof library>[0]) {
   return page;
 }
 
-function textbox(name: string) {
-  return screen.getByRole<HTMLTextAreaElement>('textbox', {name});
-}
-
-function combobox(name: string) {
-  return screen.getByRole<HTMLInputElement>('combobox', {name});
-}
-
-function signed() {
-  return screen.getByLabelText<HTMLInputElement>('Signed');
+// Role queries are slow with two layers on the page, so controls are found by
+// their labels.
+function control(label: string) {
+  return screen.getByLabelText<HTMLInputElement>(label, {
+    selector: 'input, textarea, button',
+  });
 }
 
 function write(element: Element, value: string) {
@@ -76,11 +72,11 @@ function press(name: string) {
 
 function shown() {
   return [
-    textbox('Terms').value,
-    signed().value,
-    combobox('Office').textContent,
-    combobox('City').value,
-    screen.getByRole<HTMLInputElement>('checkbox', {name: 'Paid'}).checked,
+    control('Terms').value,
+    control('Signed').value,
+    control('Office').textContent,
+    control('City').value,
+    control('Paid').checked,
   ];
 }
 
@@ -114,10 +110,10 @@ test('shows what the template holds, with no blank field', async () => {
 test('has nothing to lose while the values are untouched', async () => {
   await openForm();
 
-  fireEvent.focus(combobox('City'));
-  fireEvent.blur(combobox('City'));
+  fireEvent.focus(control('City'));
+  fireEvent.blur(control('City'));
 
-  expect(combobox('City').value).toBe('paris');
+  expect(control('City').value).toBe('paris');
   expect(asksBeforeLeaving()).toBe(false);
   fireEvent.click(screen.getByLabelText('Close'));
   await waitFor(() => expect(window.location.hash).toBe('#/'));
@@ -135,17 +131,17 @@ test('sends untouched values back, without any question', async () => {
 test('asks about a changed value until it is back', async () => {
   await openForm();
 
-  write(textbox('Terms'), 'Sixty days.');
+  write(control('Terms'), 'Sixty days.');
   expect(asksBeforeLeaving()).toBe(true);
 
-  write(textbox('Terms'), terms);
+  write(control('Terms'), terms);
   expect(asksBeforeLeaving()).toBe(false);
 });
 
 test('counts an emptied value as blank, and sends it empty', async () => {
   const page = await openForm();
 
-  write(textbox('Terms'), '');
+  write(control('Terms'), '');
 
   expect(screen.getByText('1 blank field')).toBeDefined();
   expect(asksBeforeLeaving()).toBe(true);
@@ -161,16 +157,16 @@ test('counts an emptied value as blank, and sends it empty', async () => {
 
 test('brings the template’s values back on Clear answers', async () => {
   await openForm();
-  write(textbox('Terms'), '');
-  write(signed(), '2026-09-15');
-  write(combobox('City'), 'York');
+  write(control('Terms'), '');
+  write(control('Signed'), '2026-09-15');
+  write(control('City'), 'York');
 
   press('Clear answers');
   const asked = await screen.findByRole('dialog', {name: 'Clear all answers?'});
   expect(asked.textContent).toContain(
     "Fields go back to how the template has them. You can't undo this.",
   );
-  fireEvent.click(within(asked).getByRole('button', {name: 'Clear'}));
+  fireEvent.click(await within(asked).findByRole('button', {name: 'Clear'}));
 
   await waitFor(() => expect(shown()).toStrictEqual(asTheTemplate));
   expect(asksBeforeLeaving()).toBe(false);
