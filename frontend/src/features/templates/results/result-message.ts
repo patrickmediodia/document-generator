@@ -1,4 +1,6 @@
-/* What the message bar says about the last upload or deletion. */
+/* What a message bar says about the last upload, deletion or restore. */
+import type {TemplateName} from '@/lib/template-name';
+
 import type {Notice, TemplateSummary} from '../template-answers';
 import type {Upload} from '../templates-api';
 
@@ -32,6 +34,8 @@ export interface InRecycleBin {
   kind: 'inRecycleBin';
   template: TemplateSummary;
   deletedAt: string;
+  /** The gallery's template with the name of the deleted one. */
+  sameName?: TemplateName;
   notices: Notice[];
   upload: Upload;
 }
@@ -44,6 +48,15 @@ export interface Gone {
   upload: Upload;
 }
 
+/** Moving a template to or from the recycle bin did not work. */
+export interface ActionFailed {
+  kind: 'actionFailed';
+  action: 'delete' | 'restore';
+  template: TemplateName;
+  title: string;
+  reason: string;
+}
+
 export type ResultMessage =
   | {kind: 'uploaded'; name: string; fieldCount: number; notices: Notice[]}
   | AlreadyStored
@@ -53,19 +66,32 @@ export type ResultMessage =
   /** The stored template went away before it could be shown. */
   | Gone
   | FailedUpload
-  | {kind: 'deleted'; name: string};
+  | {kind: 'binned'; template: TemplateName}
+  | {kind: 'restored'; oldName: string; name: string}
+  /** Removed for good by someone else, or by its days running out. */
+  | {kind: 'purged'; name: string}
+  | {kind: 'removedForGood'; name: string}
+  /** "Delete for good" came too late. */
+  | {kind: 'leftBin'; name: string}
+  | ActionFailed;
 
 /** What the API had to say about the items of an upload. */
 export function noticesOf(message: ResultMessage): Notice[] {
   return 'notices' in message ? message.notices : [];
 }
 
+function cardOf(message: ResultMessage): string | undefined {
+  if (message.kind === 'inRecycleBin') {
+    return message.sameName?.id;
+  }
+  return message.kind === 'alreadyStored' || message.kind === 'inLibrary'
+    ? message.template.id
+    : undefined;
+}
+
 /** The template whose card the message points to. */
 export function markedId(
   result: {message: ResultMessage} | undefined,
 ): string | undefined {
-  const message = result?.message;
-  return message?.kind === 'alreadyStored' || message?.kind === 'inLibrary'
-    ? message.template.id
-    : undefined;
+  return result && cardOf(result.message);
 }

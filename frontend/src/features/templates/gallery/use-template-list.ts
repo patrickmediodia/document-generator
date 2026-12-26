@@ -40,6 +40,8 @@ interface TemplateListControl {
   templates: TemplateSummary[];
   /** The visit whose list last arrived, or failed to. */
   loadedVisit: number | undefined;
+  /** How many requests for the list have been answered. */
+  answers: number;
   reload: () => void;
   /** Asks for the list again, and keeps the cards until it arrives. */
   refresh: () => void;
@@ -56,6 +58,7 @@ export function useTemplateList(
   const [attempt, setAttempt] = useState(0);
   const isAskingRef = useRef(false);
   const [loadedVisit, setLoadedVisit] = useState<number>();
+  const [answers, setAnswers] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -69,11 +72,11 @@ export function useTemplateList(
         // Cards on screen are worth more than the news that asking failed.
         setList((current) =>
           current.status === 'ready' && next.status === 'failed'
-            ? // A copy, so that the answer counts as one.
-              {...current}
+            ? current
             : next,
         );
         setLoadedVisit(visit);
+        setAnswers((count) => count + 1);
       }
     }
 
@@ -99,6 +102,7 @@ export function useTemplateList(
     list,
     templates: list.status === 'ready' ? list.templates : [],
     loadedVisit,
+    answers,
     reload() {
       setList({status: 'loading'});
       // The answer to a retry counts as the visit's list anew.

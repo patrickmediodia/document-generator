@@ -1,50 +1,49 @@
-import {useState} from 'react';
+/* Moves templates to the recycle bin, and says how that went. */
+import type {TemplateName} from '@/lib/template-name';
 
-import {useRequestSignal} from '@/components/use-request-signal';
-
+import {failureMessage} from '../results/failure-message';
+import type {ResultMessage} from '../results/result-message';
 import {deleteTemplate} from '../templates-api';
+import {usePending} from '../use-pending';
 
-interface Deletion {
-  isDeleting: boolean;
-  /** Why the last attempt failed. */
-  failure: string | undefined;
-  confirm: () => void;
+interface DeleteOptions {
+  onDeleted: (templateId: string) => void;
+  /** What became of the template is not known. */
+  onFailed: () => void;
+  show: (message: ResultMessage) => void;
 }
 
-export function useDelete(templateId: string, onDeleted: () => void): Deletion {
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const {newSignal} = useRequestSignal();
+interface Delete {
+  deleting: ReadonlySet<string>;
+  delete: (template: TemplateName) => void;
+}
 
-  async function send() {
-    setIsDeleting(true);
-    setFailure(undefined);
+export function useDelete({onDeleted, onFailed, show}: DeleteOptions): Delete {
+  const {pending, run} = usePending();
 
-    const result = await deleteTemplate(templateId, newSignal());
+  async function send(template: TemplateName, signal: AbortSignal) {
+    const result = await deleteTemplate(template.id, signal);
     if (result.kind === 'cancelled') {
       return;
     }
-    // Someone else may have deleted it, which is what was wanted.
-    if (
-      result.kind === 'ok' ||
-      (result.kind === 'refused' && result.code === 'template_not_found')
+    if (result.kind === 'ok') {
+      onDeleted(template.id);
+      show({kind: 'binned', template});
+    } else if (
+      result.kind === 'refused' &&
+      result.code === 'template_not_found'
     ) {
-      onDeleted();
-      return;
+      onDeleted(template.id);
+      show({kind: 'purged', name: template.name});
+    } else {
+      show(failureMessage('delete', template, result));
+      onFailed();
     }
-    setIsDeleting(false);
-    setFailure(
-      result.kind === 'refused'
-        ? result.message
-        : "The app didn't respond. Try again.",
-    );
   }
 
   return {
-    isDeleting,
-    failure,
-    confirm() {
-      void send();
-    },
+    deleting: pending,
+    delete: (template) =>
+      run(template.id, async (signal) => send(template, signal)),
   };
 }

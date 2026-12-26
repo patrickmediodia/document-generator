@@ -52,8 +52,9 @@ test('uploads, searches, survives a reload and deletes', async ({
   await expect(page.getByRole('status')).toHaveText('2 templates');
 
   await page.getByRole('button', {name: 'Delete Invoice'}).click();
-  await page.getByRole('button', {name: 'Delete', exact: true}).click();
-  await expect(page.getByText('Invoice deleted.', {exact: true})).toBeVisible();
+  await expect(
+    page.getByText('"Invoice" is in the recycle bin.', {exact: true}),
+  ).toBeVisible();
   await expect(page.getByRole('heading', {level: 2})).toHaveText([
     'Offer letter',
   ]);

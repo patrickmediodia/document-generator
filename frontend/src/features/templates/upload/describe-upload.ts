@@ -1,3 +1,4 @@
+import {isolated} from '@/lib/isolate-name';
 import type {ApiResult} from '@/lib/request-api';
 
 import type {
@@ -21,7 +22,7 @@ function failed(
 
 function stored(
   upload: Upload,
-  {summary, notices, wasStored, deletedAt}: UploadedTemplate,
+  {summary, notices, wasStored, deletedAt, sameName}: UploadedTemplate,
   afterNoAnswer: boolean,
 ): ResultMessage {
   if (deletedAt !== undefined) {
@@ -29,6 +30,7 @@ function stored(
       kind: 'inRecycleBin',
       template: summary,
       deletedAt,
+      ...(sameName && {sameName}),
       notices,
       upload,
     };
@@ -63,7 +65,7 @@ export function describeUpload(
   }
   if (result.kind === 'refused') {
     return failed(
-      `Couldn't upload ${name}.`,
+      `Couldn't upload ${isolated(name)}.`,
       result.message,
       fileStatuses.has(result.status)
         ? {action: 'choose', label: 'Choose another file'}
@@ -72,7 +74,7 @@ export function describeUpload(
     );
   }
   return failed(
-    `Couldn't confirm the upload of ${name}.`,
+    `Couldn't confirm the upload of ${isolated(name)}.`,
     'The template may have been saved. You can try again: the same file is never stored twice.',
     {action: 'retry', upload, unanswered: true},
   );

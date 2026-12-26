@@ -27,6 +27,7 @@ test('announces loading, uploads, refusals, deletion and counts', async ({
   await expect(page.getByRole('status')).toHaveText('1 template');
 
   await page.getByRole('button', {name: 'Delete Notes'}).click();
-  await page.getByRole('button', {name: 'Delete', exact: true}).click();
-  await expect.poll(() => said.join('\n')).toContain('Notes deleted.');
+  await expect
+    .poll(() => said.join('\n'))
+    .toContain('"Notes" is in the recycle bin.');
 });

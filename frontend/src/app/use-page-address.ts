@@ -4,7 +4,12 @@
  */
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
 
-import {galleryAddress, templateAddress, templateIdIn} from '@/lib/addresses';
+import {
+  galleryAddress,
+  recycleBinAddress,
+  templateAddress,
+  templateIdIn,
+} from '@/lib/addresses';
 
 import {createHistoryEntries} from './history-entries';
 
@@ -13,9 +18,13 @@ interface Page {
   openId: string | undefined;
   /** The template whose form was last open before this address. */
   leftId: string | undefined;
+  /** Whether the recycle bin is asked for, in the gallery's place. */
+  showsBin: boolean;
+  /** How often the address has left the recycle bin. */
+  binVisits: number;
   /**
-   * A new number each time the address leaves a form, so that the gallery can
-   * bring its list up to date.
+   * A new number each time the address leaves a form or the recycle bin, so
+   * that the gallery can bring its list up to date.
    */
   galleryVisit: number;
 }
@@ -31,15 +40,27 @@ interface PageAddress extends Page {
   leave: () => void;
 }
 
+/** What comes before the first address. */
+const nothingYet: Page = {
+  openId: undefined,
+  leftId: undefined,
+  showsBin: false,
+  binVisits: 0,
+  galleryVisit: 1,
+};
+
 /** The page at an address, after the one that was on screen. */
-function nextPage(address: string, before?: Page): Page {
+function nextPage(address: string, before = nothingYet): Page {
   const openId = templateIdIn(address);
-  const {openId: formBefore, leftId, galleryVisit = 1} = before ?? {};
-  const closes = openId === undefined && formBefore !== undefined;
+  const showsBin = address === recycleBinAddress;
+  const closes = openId === undefined && before.openId !== undefined;
+  const leavesBin = before.showsBin && !showsBin;
   return {
     openId,
-    leftId: formBefore ?? leftId,
-    galleryVisit: galleryVisit + Number(closes),
+    leftId: before.openId ?? before.leftId,
+    showsBin,
+    binVisits: before.binVisits + Number(leavesBin),
+    galleryVisit: before.galleryVisit + Number(closes || leavesBin),
   };
 }
 

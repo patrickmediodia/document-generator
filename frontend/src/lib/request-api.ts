@@ -1,7 +1,18 @@
+import {isRecord} from './read-json';
+import {readTemplateName} from './template-name';
+import type {TemplateName} from './template-name';
+
 /** How a request to the API ended. */
 export type ApiResult<Data> =
   | {kind: 'ok'; data: Data}
-  | {kind: 'refused'; status: number; code: string; message: string}
+  | {
+      kind: 'refused';
+      status: number;
+      code: string;
+      message: string;
+      /** The gallery's template with the name of the refused one. */
+      sameName?: TemplateName;
+    }
   /** No usable answer arrived, so the API may or may not have acted. */
   | {kind: 'unanswered'}
   | {kind: 'cancelled'};
@@ -27,16 +38,21 @@ async function readRefusal(response: Response): Promise<Refusal | undefined> {
   }
   const body: unknown = await response.json();
   if (
-    typeof body !== 'object' ||
-    body === null ||
-    !('code' in body && 'message' in body) ||
+    !isRecord(body) ||
     typeof body.code !== 'string' ||
     typeof body.message !== 'string'
   ) {
     return undefined;
   }
   const {code, message} = body;
-  return {kind: 'refused', status: response.status, code, message};
+  const sameName = readTemplateName(body.same_name);
+  return {
+    kind: 'refused',
+    status: response.status,
+    code,
+    message,
+    ...(sameName && {sameName}),
+  };
 }
 
 async function exchange<Data>(

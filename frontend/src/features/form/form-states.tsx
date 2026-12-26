@@ -37,7 +37,7 @@ interface StateFrameProps {
 }
 
 /** The title, which takes focus and names the drawer, over one state. */
-function StateFrame({title, children}: StateFrameProps): ReactElement {
+export function StateFrame({title, children}: StateFrameProps): ReactElement {
   const styles = useStyles();
   const titleRef = useRef<HTMLHeadingElement>(null);
 

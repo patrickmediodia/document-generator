@@ -6,6 +6,7 @@ import {
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {vi} from 'vitest';
 import type {Mock} from 'vitest';
+import type {ReactElement} from 'react';
 
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
 
@@ -31,16 +32,23 @@ export function hasFocus(element: Element): boolean {
   return element.ownerDocument.activeElement === element;
 }
 
-interface Gallery {
+interface RenderedPage {
   /** What a screen reader was told to say. */
   announce: Mock<(message: string) => void>;
   fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   unmount: () => void;
+}
+
+interface Gallery extends RenderedPage {
   /** Shows the gallery once more, as on the way back from a form. */
   comeBack: () => void;
 }
 
-export function renderGallery(api: Api): Gallery {
+/** Renders one page of the feature against a fake API. */
+export function renderPage(
+  api: Api,
+  element: ReactElement,
+): RenderedPage & {draw: (element: ReactElement) => void} {
   stubColorScheme(false);
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
@@ -53,22 +61,28 @@ export function renderGallery(api: Api): Gallery {
   );
   vi.stubGlobal('fetch', fetch);
 
-  function page(visit: number) {
+  function inProvider(page: ReactElement) {
     return (
       <FluentProvider theme={webLightTheme}>
-        <AriaLiveAnnouncer>
-          <GalleryPage returnedFrom={undefined} isShown visit={visit} />
-        </AriaLiveAnnouncer>
+        <AriaLiveAnnouncer>{page}</AriaLiveAnnouncer>
       </FluentProvider>
     );
   }
-  const view = render(page(1));
+  const view = render(inProvider(element));
   return {
     announce,
     fetch,
     unmount: view.unmount,
-    comeBack: () => view.rerender(page(2)),
+    draw: (next) => view.rerender(inProvider(next)),
   };
+}
+
+export function renderGallery(api: Api): Gallery {
+  function gallery(visit: number) {
+    return <GalleryPage returnedFrom={undefined} isShown visit={visit} />;
+  }
+  const {draw, ...page} = renderPage(api, gallery(1));
+  return {...page, comeBack: () => draw(gallery(2))};
 }
 
 export function resetPage(): void {

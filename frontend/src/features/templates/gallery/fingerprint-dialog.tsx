@@ -13,6 +13,7 @@ import {
 import {CopyRegular} from '@fluentui/react-icons';
 import type {ReactElement} from 'react';
 
+import {isolated} from '@/lib/isolate-name';
 import {useDialogStyles} from '@/components/dialog-styles';
 
 import type {TemplateSummary} from '../template-answers';
@@ -69,7 +70,7 @@ export function FingerprintDialog({
       <DialogSurface className={layout.surface}>
         <DialogBody className={layout.body}>
           <DialogTitle className={layout.title}>
-            {`Fingerprint of "${name}"`}
+            {`Fingerprint of "${isolated(name)}"`}
           </DialogTitle>
           <DialogContent>
             <p className={styles.text}>SHA-256 hash of the uploaded file</p>

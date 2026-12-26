@@ -16,7 +16,9 @@ frontend/src/
     templates/    the gallery page and what its parts share
       gallery/    toolbar, search, cards, loading and empty states
       upload/     button, drag and drop, file checks, progress
-      delete/     the dialog and its request
+      delete/     moving a template to the recycle bin
+      restore/    bringing one back
+      recycle-bin/ the recycle bin's page, loaded when first opened
       results/    success and error messages
     form/         one template's form and the answers put in it
       fields/     the control for each kind of field
@@ -29,7 +31,8 @@ frontend/src/
 - Inside a large feature, group files by what the user does, not by kind.
 - Features do not import from each other. `app/` connects them.
 - `app/` also shows the page that the address asks for, and loads the form's
-  code when the first form opens.
+  code when the first form opens, the recycle bin's when it is first opened,
+  and what the form says about the bin when it first says it.
 - `components/` and `lib/` never import from a feature or from `app/`.
 - Requests are sent through `lib/`.
 - Import files directly, without `index.ts` files that re-export others.

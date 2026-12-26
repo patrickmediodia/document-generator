@@ -251,8 +251,6 @@ test('opens from anywhere on a card but its buttons', async ({
   const card = await box(page.getByRole('listitem'));
   await page.getByRole('button', {name: /^Fingerprint /u}).click();
   await page.getByRole('button', {name: 'Close'}).click();
-  await page.getByRole('button', {name: 'Delete Invoice'}).click();
-  await page.getByRole('button', {name: 'Cancel'}).click();
   expect(new URL(page.url()).hash).toBe('');
 
   // The name is a real link, so it opens in a new tab too.
@@ -273,7 +271,7 @@ test.describe(() => {
   test('shows that a template is gone', async ({page}) => {
     await page.goto('/#/templates/00000000-0000-4000-8000-000000000000');
     await expect(
-      page.getByRole('heading', {name: 'Template not found'}),
+      page.getByRole('heading', {name: 'This template was deleted for good'}),
     ).toBeVisible();
 
     await page.getByRole('link', {name: 'Back to templates'}).click();

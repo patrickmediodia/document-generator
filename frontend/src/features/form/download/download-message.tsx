@@ -9,11 +9,14 @@ import {
 import {DismissRegular} from '@fluentui/react-icons';
 import type {ReactElement, ReactNode} from 'react';
 
+import {useMessageStyles} from '@/components/message-styles';
+import {isolated} from '@/lib/isolate-name';
 import {galleryAddress} from '@/lib/addresses';
 
 import {areSame, hasAnswers} from '../answers';
 import type {Answers} from '../answers';
 import type {DocumentFormat} from '../form-api';
+import type {BinOutcome} from '../use-restore-template';
 import type {Outcome} from './use-download';
 
 interface Message {
@@ -46,6 +49,9 @@ function failed(
 function about(text: string, answers: string, keepsAnswers: boolean): string {
   return keepsAnswers ? `${text} ${answers}` : text;
 }
+
+/** The outcomes that are about the document and its template. */
+type DownloadOutcome = Exclude<Outcome, BinOutcome>;
 
 const savedTexts: Record<DocumentFormat, (keepsAnswers: boolean) => string> = {
   word: (keepsAnswers) =>
@@ -86,7 +92,7 @@ function toMessage({
     case 'saved':
       return {
         intent: 'success',
-        title: `${outcome.fileName} downloaded.`,
+        title: `${isolated(outcome.fileName)} downloaded.`,
         text: savedText(format, outcome.answers, answers),
       };
     case 'refused':
@@ -117,7 +123,7 @@ function toMessage({
 }
 
 interface DownloadMessageProps {
-  outcome: Outcome;
+  outcome: DownloadOutcome;
   /** The kind of file that was asked for. */
   format: DocumentFormat;
   /** What the form holds now, which the message can speak of. */
@@ -131,6 +137,7 @@ export function DownloadMessage({
   onDismiss,
   ...download
 }: DownloadMessageProps): ReactElement {
+  const styles = useMessageStyles();
   const {intent, title, text, action} = toMessage(download);
 
   return (
@@ -139,7 +146,7 @@ export function DownloadMessage({
       intent={intent}
       politeness={intent === 'error' ? 'assertive' : 'polite'}
     >
-      <MessageBarBody>
+      <MessageBarBody className={styles.body}>
         <MessageBarTitle>{title} </MessageBarTitle>
         {text}
       </MessageBarBody>

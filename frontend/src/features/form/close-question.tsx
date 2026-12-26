@@ -2,6 +2,7 @@
 import {useEffect, useEffectEvent} from 'react';
 import type {ReactElement} from 'react';
 
+import {isolated} from '@/lib/isolate-name';
 import {ConfirmDialog} from './download/confirm-dialog';
 
 /** What the app and a form tell each other about closing it. */
@@ -37,7 +38,7 @@ function warningOf({
   CloseQuestionProps,
   'templateName' | 'canDownload' | 'isMaking' | 'hasAnswers'
 >) {
-  const answers = `answers in "${templateName}" will be lost.`;
+  const answers = `answers in "${isolated(templateName)}" will be lost.`;
   if (isMaking) {
     const stops = 'Your document is still being made. Closing stops it';
     return hasAnswers ? `${stops}, and your ${answers}` : `${stops}.`;

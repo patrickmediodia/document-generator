@@ -522,9 +522,11 @@ test.describe(() => {
     await type(page);
     await page.request.delete(`/api/templates/${id}`);
     await button(page, 'Download Word file').click();
-    await expect(page.getByText('This template was deleted.')).toBeVisible();
+    await expect(
+      page.getByText('This template is in the recycle bin.'),
+    ).toBeVisible();
 
-    await page.getByRole('link', {name: 'Back to templates'}).click();
+    await button(page, 'Close').click();
 
     await expect(question(page)).toContainText(
       'Your answers in "Offer" will be lost.',
