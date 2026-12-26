@@ -360,7 +360,12 @@ uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
 export MYPYPATH="$checkers"
 uv run --locked mypy api/app api/tests "$plugins" "$checkers" converter \
   "$speed"
-PYTHONPATH="$PWD/../scripts:$PWD/$checkers" uv run --locked pylint \
+# Tests import the modules beside them by bare name, so Pylint searches every
+# folder of tests.
+test_folders="$(find api/tests converter/tests -name '*.py' \
+  -exec dirname {} \; | sort -u | paste -sd: -)"
+PYTHONPATH="$PWD/../scripts:$PWD/../scripts/ci:api:$test_folders" \
+  uv run --locked pylint \
   --load-plugins=pylint_plugins api/app api/tests "$plugins" "$checkers" \
   converter "$speed"
 uv run --locked python -m pytest api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
