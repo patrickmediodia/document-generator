@@ -86,31 +86,39 @@ async function missedButtons(page: Page, time: number) {
           }
           const {x, y, width, height} = button.getBoundingClientRect();
           const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-          return !button.contains(hit);
+          // Nothing is found outside the window.
+          return hit !== null && !button.contains(hit);
         })
         .map((button) => button.getAttribute('aria-label'));
     }, time);
 }
 
-test('gives each click to the card that is seen there', async ({
-  page,
-  request,
-}) => {
-  // Four in a row, so that one card changes rows each way.
-  const names = Array.from({length: 7}, (_, index) => `Form ${index + 1}`);
-  await addTemplates(request, ...names, 'Invoice');
-  await open(page);
+// Four cards in a row, so that one changes rows each way. One card in a row,
+// and more of them than fit.
+for (const [width, height] of [
+  [1280, 720],
+  [390, 844],
+] as const) {
+  test(`gives each click to the card that is seen there at ${width} px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height});
+    const names = Array.from({length: 7}, (_, index) => `Form ${index + 1}`);
+    await addTemplates(request, ...names, 'Invoice');
+    await open(page);
 
-  await deleteInvoice(page);
+    await deleteInvoice(page);
 
-  // At the start, and when the card that fades in can first be clicked.
-  expect(await missedButtons(page, 0)).toStrictEqual([]);
-  expect(await missedButtons(page, 220)).toStrictEqual([]);
-  await page.getByRole('button', {name: 'Undo'}).click();
-  await expect(link(page, 'Invoice')).toBeFocused();
-  expect(await missedButtons(page, 0)).toStrictEqual([]);
-  expect(await missedButtons(page, 220)).toStrictEqual([]);
-});
+    // At the start, and when the card that fades in can first be clicked.
+    expect(await missedButtons(page, 0)).toStrictEqual([]);
+    expect(await missedButtons(page, 220)).toStrictEqual([]);
+    await page.getByRole('button', {name: 'Undo'}).click();
+    await expect(link(page, 'Invoice')).toBeFocused();
+    expect(await missedButtons(page, 0)).toStrictEqual([]);
+    expect(await missedButtons(page, 220)).toStrictEqual([]);
+  });
+}
 
 test('takes its picture away when it has faded', async ({page, request}) => {
   await addTemplates(request, 'Offer', 'Invoice');
