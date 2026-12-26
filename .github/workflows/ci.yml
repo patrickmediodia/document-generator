@@ -15,6 +15,7 @@ defaults:
 
 jobs:
   static:
+    name: Code / static
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,27 +45,58 @@ jobs:
         run: npm ci
       - run: ./scripts/check-static.sh
 
-  unit:
+  app:
+    name: Containers / app
+    # Builds the image that people run, and checks it.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Leaves room for three attempts at a download that hangs.
+    timeout-minutes: 15
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The update check starts the base revision.
+          fetch-depth: 0
+          persist-credentials: false
       - *setup-node
       - *setup-uv
       - *install-frontend
       - *install-backend
-      - run: ./scripts/test-unit.sh
-      - name: Add the coverage totals to the run's summary
-        run: python3 scripts/ci/summarize_coverage.py coverage >>"${GITHUB_STEP_SUMMARY}"
-      - name: Upload the coverage reports
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - *install-browser-tests
+      # The runner already has the system packages that Chromium needs.
+      - name: Download the browser
+        run: ./scripts/ci/install-browsers.sh chromium
+      - run: ./scripts/test-container.sh
+        env:
+          DOCGEN_BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+  converter:
+    name: Containers / converter
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *setup-uv
+      - *install-backend
+      - run: ./scripts/test-converter.sh
+
+  packages:
+    name: Security / packages
+    # Compares the packages of a pull request with those of its base.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          name: coverage
-          path: coverage
-          retention-days: 7
-          if-no-files-found: error
+          fail-on-severity: high
+          # Development tools run in CI and on the maintainers' computers.
+          fail-on-scopes: runtime, development, unknown
+          license-check: false
+          show-patched-versions: true
 
   arm:
+    name: Tests / arm
     # The filter of system calls has its own numbers on an ARM processor.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
@@ -72,13 +104,10 @@ jobs:
       - *checkout
       - *setup-uv
       - *install-backend
-      - working-directory: backend
-        run: >-
-          uv run --locked python -m pytest api/tests/word/isolation/test_system_calls.py
-          api/tests/processing/test_checking.py
-          api/tests/processing/test_filling_process.py
+      - run: ./scripts/test-arm.sh
 
   browser:
+    name: Tests / browser
     env:
       BROWSER_SEED: ${{ vars.BROWSER_SEED || '42' }}
     # The reference screenshots match how this image renders.
@@ -91,19 +120,10 @@ jobs:
       - *install-frontend
       - *install-backend
       - *install-browser-tests
-      # Each download is stopped when it hangs, and tried again. The system
-      # packages are installed as root, so that stopping ends the package
-      # manager too.
-      - name: Install system packages for the browsers
-        working-directory: tests/e2e
+      - name: Install the browsers
         run: >-
-          sudo env "PATH=${PATH}" ../../scripts/ci/download.sh 'the system packages'
-          ./node_modules/.bin/playwright install-deps chromium firefox webkit
-      - name: Download the browsers
-        working-directory: tests/e2e
-        run: >-
-          ../../scripts/ci/download.sh 'the browsers'
-          npx playwright install --only-shell chromium firefox webkit
+          ./scripts/ci/install-browsers.sh --system-packages
+          chromium firefox webkit
       - id: browser-tests
         run: ./scripts/test-browser.sh
       - name: Report browser seed
@@ -124,11 +144,7 @@ jobs:
       - name: Look for changed screenshots
         id: screenshots
         if: failure() && steps.browser-tests.outcome == 'failure'
-        run: |
-          changes="$(git status --porcelain -- tests/e2e/screenshots)"
-          if [[ -n "${changes}" ]]; then
-            echo 'changed=true' >>"${GITHUB_OUTPUT}"
-          fi
+        run: ./scripts/ci/find-changed-screenshots.sh
       - name: Upload new screenshots
         if: failure() && steps.screenshots.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -139,76 +155,35 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  container:
-    # Builds the image that people run, and checks it.
-    runs-on: ubuntu-latest
-    # Leaves room for three attempts at a download that hangs.
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The update check starts the base revision.
-          fetch-depth: 0
-          persist-credentials: false
-      - *setup-node
-      - *setup-uv
-      - *install-frontend
-      - *install-backend
-      - *install-browser-tests
-      # The runner already has the system packages that Chromium needs.
-      - name: Download the browser
-        working-directory: tests/e2e
-        run: >-
-          ../../scripts/ci/download.sh 'the browser'
-          npx playwright install --only-shell chromium
-      - run: ./scripts/test-container.sh
-        env:
-          DOCGEN_BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
-
-  dependencies:
-    # Compares the packages of a pull request with those of its base.
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - *checkout
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
-          # Development tools run in CI and on the maintainers' computers.
-          fail-on-scopes: runtime, development, unknown
-          license-check: false
-          show-patched-versions: true
-
   proofs:
+    name: Tests / proofs
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      # Of the Linux archive of the version in tests/proofs/lean-toolchain.
-      LEAN_SHA256: dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1
     steps:
       - *checkout
       - *setup-uv
       - *install-backend
       - name: Install Lean
-        run: |
-          toolchain="$(cat tests/proofs/lean-toolchain)"
-          version="${toolchain##*:v}"
-          name="lean-${version}-linux"
-          archive="${RUNNER_TEMP}/${name}.tar.zst"
-          releases='https://github.com/leanprover/lean4/releases/download'
-          curl -sSfL --retry 3 -o "${archive}" \
-            "${releases}/v${version}/${name}.tar.zst"
-          printf '%s  %s\n' "${LEAN_SHA256}" "${archive}" | sha256sum --check
-          tar --zstd -xf "${archive}" -C "${RUNNER_TEMP}"
-          printf '%s\n' "${RUNNER_TEMP}/${name}/bin" >>"${GITHUB_PATH}"
+        run: ./scripts/ci/install-lean.sh
       - run: ./scripts/check-proofs.sh
 
-  converter:
+  unit:
+    name: Tests / unit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - *checkout
+      - *setup-node
       - *setup-uv
+      - *install-frontend
       - *install-backend
-      - run: ./scripts/test-converter.sh
+      - run: ./scripts/test-unit.sh
+      - name: Add the coverage totals to the run's summary
+        run: python3 scripts/ci/summarize_coverage.py coverage >>"${GITHUB_STEP_SUMMARY}"
+      - name: Upload the coverage reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 7
+          if-no-files-found: error

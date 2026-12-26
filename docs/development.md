@@ -50,8 +50,8 @@ ESLint enforces the import rules.
 
 ## Check the code
 
-CI runs every script below for each pull request, so don't repeat a full suite on
-your own computer. Before handoff, run the static checks and the tests of what
+CI runs each script in the first table for each pull request, so don't repeat a
+full suite on your own computer. Before handoff, run the static checks and the tests of what
 you changed, as the [project instructions](../AGENTS.md#project-implementation-and-checks)
 say. The scripts are there for reproducing a failure from CI.
 
@@ -68,22 +68,49 @@ lockfile changes.
 | `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` or its image |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `tests/proofs/` or the field rules, if Lean is installed |
 
-In CI, [`download.sh`](../scripts/ci/download.sh) stops a Playwright download
-that takes over 3 minutes and tries it again. After three attempts the job fails
-and names the download.
+CI's other steps are scripts too:
+
+| Command | Coverage | On your own computer |
+| --- | --- | --- |
+| `./scripts/test-arm.sh` | The tests whose results depend on the processor, which CI runs on ARM | Runs on any processor, but checks only that one |
+| `./scripts/test-damaged-files.sh` | 200,000 new [damaged files](verification.md#damaged-files), weekly | Set `DAMAGE_FILES` for fewer |
+| `./scripts/ci/install-browsers.sh` | Downloads Playwright's browsers. `--system-packages` also installs what they need, with `sudo` | Name the browsers, such as `chromium` |
+| `./scripts/ci/install-lean.sh` | Downloads and checks Lean | Name a folder, on Linux with an x86-64 processor |
+| `./scripts/ci/find-changed-screenshots.sh` | Lists reference screenshots that differ from the commit | Runs as it is |
+
+A `run:` step in a workflow is one command. Put more in a script. The shell
+checker enforces this.
+
+`install-browsers.sh` uses [`download.sh`](../scripts/ci/download.sh), which
+stops a download that takes over 3 minutes and tries it again. After three
+attempts the job fails and names the download.
 
 CI runs these scripts with locked dependencies. Stage
 new files before running the static checks because the shell, Python directive
 and test-scope checks use the Git-tracked file list.
 
-Two more checks run only on GitHub, for every pull request:
+CI's checks are named in groups:
 
-- **`dependencies`** fails when a pull request adds a package with a known
+| Check | What it runs |
+| --- | --- |
+| `Code / static` | `check-static.sh` |
+| `Containers / app` | `test-container.sh` |
+| `Containers / converter` | `test-converter.sh` |
+| `Security / code scan (actions)`, `(javascript-typescript)` and `(python)` | CodeQL |
+| `Security / packages` | GitHub's dependency review |
+| `Tests / arm` | `test-arm.sh` |
+| `Tests / browser` | `test-browser.sh` |
+| `Tests / proofs` | `check-proofs.sh` |
+| `Tests / unit` | `test-unit.sh` |
+
+Two of them run only on GitHub, for every pull request:
+
+- **`Security / packages`** fails when a pull request adds a package with a known
   vulnerability rated high or critical, development tools included. The run's
   summary page lists them all, and its log only the first. Choose a fixed
   version. If there is none, ask the maintainer before allowing it.
-- **`codeql`** scans the code for security mistakes. It also runs after each merge,
-  and weekly on `main`. Fix a finding, or dismiss a false alarm on GitHub with a
+- **`Security / code scan`** scans the code for security mistakes. It also runs
+  after each merge, and weekly on `main`. Fix a finding, or dismiss a false alarm on GitHub with a
   written reason.
 
 Lint fails on a function with a complexity over 8. In Python it also fails on
@@ -117,11 +144,11 @@ CI runs each of these on every pull request.
 | Kind | Where | When else it runs | To repeat a failure |
 | --- | --- | --- | --- |
 | Example tests of the page | `frontend/src/`, beside the code | `test-unit.sh` | Run the named file |
-| Example tests of the backend, the Pylint plugin and the checkers | `backend/api/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `arm` job repeats the checking and filling tests on ARM | Run the named test |
+| Example tests of the backend, the Pylint plugin and the checkers | `backend/api/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `Tests / arm` job repeats the checking and filling tests on ARM | Run the named test |
 | [Property tests](verification.md) | `backend/api/tests/**/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
 | [Damaged files](verification.md#damaged-files) | `test_damaged_uploads.py` | `test-unit.sh`, and weekly with new numbers | Name the number that failed |
 | [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | [Run its test function](#random-requests) |
-| [Lean comparison](verification.md) | `test_field_model.py`, `tests/proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
+| [Lean comparison](verification.md) | `test_field_model.py`, `tests/proofs/` | `check-proofs.sh`, in the `Tests / proofs` job | See [replay a failure](verification.md#replay-a-failure) |
 | [Browser tests](#browser-tests), with screenshots | `tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
 | [Container checks](#container-checks) | `tests/container/` | `test-container.sh` | Run the script |
 | [Growth tests](speed.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
@@ -136,7 +163,7 @@ page the tests run, including files that no test loads. It writes the reports
 to `coverage/`: open `coverage/backend/html/index.html` or
 `coverage/page/index.html`. Nothing fails on a percentage.
 
-In CI, the `unit` job puts both totals on the run's summary page and uploads
+In CI, the `Tests / unit` job puts both totals on the run's summary page and uploads
 the reports as `coverage`.
 
 **Code that only a child process runs is not counted.** The app checks and
