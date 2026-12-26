@@ -21,6 +21,7 @@ from app.library import bin_days
 from app.library import file_cleanup
 from app.library import file_folder
 from app.library import recycle_bin
+from app.library import restore_marker
 from app.library import template_names
 from app.library import template_store
 from app.library.database import sqlite
@@ -112,12 +113,14 @@ SAVING = {
 }
 RESTORING = {
     "new database written": Kill(shutil, "copyfileobj", after=True),
+    "marker written": Kill(restore_marker, "write", after=True),
     "a file put back": Kill(_Files, "write", after=True),
     "files put back": Kill(sqlite_copy, "settle"),
     "old database settled": Kill(sqlite_copy, "settle", after=True),
     "database not yet swapped": Kill(file_folder, "put_in_place"),
     "database swapped": Kill(_Files, "remove_others"),
-    "restored": Kill(_Files, "remove_others", after=True),
+    "marker not yet removed": Kill(restore_marker, "remove"),
+    "restored": Kill(restore_marker, "remove", after=True),
 }
 
 

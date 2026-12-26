@@ -1,13 +1,31 @@
-"""Removes the files that no template uses, each with its record."""
+"""Removes the files that no template uses, each with its record.
+
+A damaged database can say of a good file that nothing uses it. So before
+anything is removed the database is checked, and if it is damaged every file
+stays.
+"""
 
 from collections.abc import Callable
 import logging
 
 from app import errors
 from app.library import file_folder
+from app.library import restore_marker
 from app.library.database import sqlite
 
 _LOGGER = logging.getLogger("uvicorn.error")
+
+
+def _log_kept(kept: str, error: Exception) -> None:
+    if isinstance(error, errors.UnreadableDatabaseError):
+        _LOGGER.error(
+            "%s kept, and nothing is cleaned up, because the library's database"
+            ' is damaged: %s. See "A damaged database" in docs/containers.md.',
+            kept,
+            error,
+        )
+        return
+    _LOGGER.warning("%s kept for now: %s", kept, error)
 
 
 class FileCleanup:
@@ -25,6 +43,40 @@ class FileCleanup:
         self._database = database
         self._files = files
 
+    def run_at_start(self) -> None:
+        """Removes what has no record too, before anybody uses the library.
+
+        A stopped repair leaves a part of a file, and a stopped restore leaves
+        whole files.
+        """
+        try:
+            self._remove_unrecorded()
+        except (OSError, errors.StorageError) as error:
+            _log_kept("What a stopped repair or restore left is", error)
+            if isinstance(error, errors.UnreadableDatabaseError):
+                return
+        self.remove_all()
+
+    def _remove_unrecorded(self) -> None:
+        # Nobody writes a file while the library is held.
+        with self._database.held() as held:
+            restoring = restore_marker.is_there(self._files)
+            found = self._files.found()
+            if not (restoring or found.parts):
+                return
+            held.require_sound()
+            for sha256 in found.parts:
+                self._files.remove_part(sha256)
+            if not restoring:
+                return
+            # Or a power cut could bring the replaced database back, without
+            # its files.
+            self._files.flush()
+            for sha256 in found.files - held.named_files():
+                self._files.remove(sha256)
+                self._files.flush_folder(sha256)
+            restore_marker.remove(self._files)
+
     def remove_all(self, stopping: Callable[[], bool] = lambda: False) -> None:
         """Removes what a deletion, a crash or a failure left behind.
 
@@ -34,25 +86,34 @@ class FileCleanup:
         try:
             unused = self._database.unused_files()
         except errors.StorageError as error:
-            _LOGGER.warning("Unused files are kept for now: %s", error)
+            _log_kept("Unused files are", error)
             return
         for sha256 in unused:
             if stopping():
                 return
-            self.remove(sha256)
+            self._remove(sha256, is_sound=True)
 
     def remove(self, sha256: str) -> None:
         """Removes a file and its row, if nothing uses them.
 
         A failure is only logged.
         """
+        self._remove(sha256, is_sound=False)
+
+    def _remove(self, sha256: str, *, is_sound: bool) -> None:
+        """Does what `remove` says.
+
+        Args:
+            sha256: The fingerprint of the file.
+            is_sound: True if the database was checked just before.
+        """
         try:
             with self._database.change(sha256) as change:
+                if not is_sound:
+                    change.require_sound()
                 # The database refuses while anything uses the file.
                 if change.forget_file():
                     self._files.remove(sha256)
                     self._files.flush_folder(sha256)
         except errors.StorageError as error:
-            _LOGGER.warning(
-                "The unused file %s is kept for now: %s", sha256, error
-            )
+            _log_kept(f"The unused file {sha256} is", error)

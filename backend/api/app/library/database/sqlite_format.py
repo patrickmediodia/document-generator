@@ -12,9 +12,9 @@ SCHEMA_VERSION = 4
 OLDEST_VERSION = 3
 
 # Every file that may be on the disk, saved before the file is. A table with
-# files of its own needs three things: `REFERENCES files (sha256)`, which keeps
-# its files from being removed, an index on that column, and a condition in its
-# format's `unused_files`.
+# files of its own needs four things: `REFERENCES files (sha256)`, which keeps
+# its files from being removed, an index on that column, a condition in its
+# format's `unused_files` and a part in its `files_in_use`.
 _FILES = """
 CREATE TABLE IF NOT EXISTS files (
   sha256 TEXT PRIMARY KEY
@@ -32,12 +32,16 @@ class Format(typing.NamedTuple):
         every_file: A query for each file of each template: the template's
             row number and ID, its name, and the file's upload time,
             fingerprint, fields and notices.
-        unused_files: A query for the records of files that nothing uses.
+        unused_files: A query for the records of files that nothing uses. It
+            is quick, and wrong if an index is damaged.
+        files_in_use: A query for the fingerprint of each file that something
+            uses. It reads the tables themselves and no index.
     """
 
     create: tuple[str, ...]
     every_file: str
     unused_files: str
+    files_in_use: str
 
 
 # One table of templates, each with one file.
@@ -71,6 +75,7 @@ CREATE TABLE IF NOT EXISTS templates (
         "SELECT sha256 FROM files WHERE NOT EXISTS"
         " (SELECT 1 FROM templates WHERE templates.sha256 = files.sha256)"
     ),
+    files_in_use="SELECT sha256 FROM templates NOT INDEXED",
 )
 
 # A template has versions, and each version one file. The columns about
@@ -131,6 +136,7 @@ CREATE TABLE IF NOT EXISTS versions (
         "SELECT sha256 FROM files WHERE NOT EXISTS"
         " (SELECT 1 FROM versions WHERE versions.sha256 = files.sha256)"
     ),
+    files_in_use="SELECT sha256 FROM versions NOT INDEXED",
 )
 
 _FORMATS = {3: _FORMAT_3, 4: _FORMAT_4}
@@ -212,7 +218,6 @@ def create(
     """
     for statement in _FORMATS[version].create:
         connection.execute(statement)
-    # Writing on every start finds a read-only library early.
     connection.execute(f"PRAGMA user_version = {version}")
 
 
@@ -220,6 +225,20 @@ def _schema(connection: sqlite3.Connection) -> list[tuple[str, str, str]]:
     return connection.execute(
         "SELECT type, name, coalesce(sql, '') FROM sqlite_master ORDER BY name"
     ).fetchall()
+
+
+def lacks_nothing(connection: sqlite3.Connection) -> bool:
+    """Looks for the current format with all its tables and indexes.
+
+    Returns:
+        True if a start has nothing to create.
+    """
+    if read_version(connection) != SCHEMA_VERSION:
+        return False
+    with contextlib.closing(sqlite3.connect(":memory:")) as new:
+        create(new)
+        needed = {name for _, name, _ in _schema(new)}
+    return needed <= {name for _, name, _ in _schema(connection)}
 
 
 def has_only_its_tables(connection: sqlite3.Connection) -> bool:

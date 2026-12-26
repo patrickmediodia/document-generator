@@ -17,7 +17,7 @@ class DiskFullError(StorageError):
 
 
 class UnreadableDatabaseError(StorageError):
-    """The file of the library is not a database that SQLite can read."""
+    """The library's database is damaged, or not one that SQLite can read."""
 
 
 class JournalError(StorageError):

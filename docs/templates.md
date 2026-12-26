@@ -18,6 +18,7 @@ directory the server is started in. The server creates the directory. A
 data/
   templates.sqlite3     names, dates, fields and which files there are
   files/b8/b832002d…    each uploaded file, named by its fingerprint
+  restore.unfinished    only after an interrupted restore, until the next start
 ```
 
 Only the user who runs the app can read the database and the files. The `files`
@@ -27,7 +28,12 @@ two computers could run the app on one folder.
 
 A crash or power cut cannot leave a template without its file, as long as the
 disk keeps what it confirms and nobody changes the folder by hand. A start
-removes what an interrupted upload or deletion left behind.
+removes what an interrupted upload, deletion, save or restore left behind.
+
+The app removes no file while its database is damaged. It checks that before each
+clean-up that has something to remove. What can be read still works, and the
+server's log says what to do: see
+[a damaged database](containers.md#a-damaged-database).
 
 If a file is damaged or missing all the same, filling its template fails with
 `template_file_damaged`, while the list and the other templates work. The
@@ -87,7 +93,8 @@ not count, and a wrong clock costs at most one day each time it jumps.
 
 Removing for good removes the file and overwrites the template's details in the
 database. If the file cannot be removed, the template is gone all the same, the
-server's log names the file, and the app tries again within an hour.
+server's log names the file, and the app tries again within an hour. The same
+happens while the database is damaged.
 
 **The app does not overwrite the file,** nor the temporary copy of the details
 that SQLite makes while it saves. The system only marks their space as free, so
@@ -113,6 +120,7 @@ upgraded first.
 | The library cannot be opened | Check that the app can read and write it and that its disk has room, or [restore](containers.md#restore) a saved copy |
 | The database belongs to something else | Choose an empty directory, or a new volume for the container |
 | Another copy of the app holds the library | Stop it, or wait |
+| `files` is not a folder | Move it away, and put the library's folder there |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
 | A newer version of the app wrote the library | Start that version |
 | The library cannot be upgraded | Make room on its disk, or see [what to do about a template](containers.md#when-an-update-cannot-upgrade-the-library) |

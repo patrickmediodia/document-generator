@@ -222,7 +222,9 @@ enough is deleted or the limit is raised.
 
 A restore works also over a damaged library or one of a newer version, and
 on a new computer. If it fails or is interrupted, the library is the old one or
-the restored one, never a mix: run it again. It needs room for both databases,
+the restored one, never a mix: run it again. If you start the app instead, the
+start removes the files that the library it finds does not name, like a finished
+restore. It needs room for both databases,
 and for the files that the library lacks, until it ends.
 
 ## When restore cannot apply a journal
@@ -267,14 +269,26 @@ docker compose -f docker/compose.yaml run --rm --entrypoint rm backup /data/kept
 
 - **A damaged file:** upload the same file again, or delete its template for
   good.
-- **A damaged database:** keep the library as it is, with the
-  [copy command above](#restore), then [restore](#restore) an earlier copy.
+- **A damaged database:** see [below](#a-damaged-database).
 - **A full disk:** make room on the disk that it names.
+
+## A damaged database
+
+A failing disk can damage the database while the Word files are whole. The app
+then opens what can be read, removes no file and logs "the library's database is
+damaged". Files of templates that you delete for good stay too. It notices this
+only when there is something to clean up, so check now and then with
+`check library`, which always looks.
+
+Stop the app and keep the library as it is, with the
+[copy command above](#restore). Then [restore](#restore) an earlier copy, and
+upload the files that were added since from the folder that you kept.
 
 ## A full disk
 
-The app refuses uploads while less than 1 GB is free. It starts on a full disk,
-lists and fills templates, and logs "The disk is full". Deleting may fail there
+The app refuses uploads while less than 1 GB is free, and a start then logs "The
+disk is full, or almost full". It starts also if the disk cannot take one more
+file, and lists and fills templates. Deleting may fail there
 until you make room. Read the log with `docker compose -f docker/compose.yaml logs app`.
 
 `save` needs free room on the library's disk for a second copy of the database,
