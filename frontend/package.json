@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "lint": "eslint --max-warnings=0 . && knip",
-    "format:check": "prettier --check \"{src,tests/e2e,tests/speed}/**/*.{ts,tsx}\" \"*.{js,ts}\" \"eslint/*.js\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"*.{js,ts}\" \"eslint/*.js\"",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
@@ -22,12 +22,10 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint-react/eslint-plugin": "5.30.10",
     "@eslint/js": "9.39.5",
     "@griffel/eslint-plugin": "3.0.2",
-    "@playwright/test": "1.66.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "^22.0.0",

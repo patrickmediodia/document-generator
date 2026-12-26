@@ -61,14 +61,14 @@ only reader.
 ### Lean
 
 - Follow the [Mathlib style](https://mathlib.org/contribute/style.html) in
-  `proofs/`: 100 columns and two-space proofs. Lean has no official formatter, so
+  `tests/proofs/`: 100 columns and two-space proofs. Lean has no official formatter, so
   review covers layout.
 - Lean's own linters run in the build, and a warning is an error. Every
   definition needs a description.
 - Each file starts with its job in plain words. No proof uses `sorry` or an added
   axiom. Use no library beyond Lean itself.
 - CI runs `./scripts/check-proofs.sh`. With Lean installed, also run it yourself for
-  changes to `proofs/` or to the field rules. See [Verification](docs/verification.md).
+  changes to `tests/proofs/` or to the field rules. See [Verification](docs/verification.md).
 
 ### Development tooling
 

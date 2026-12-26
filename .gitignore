@@ -6,8 +6,8 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-/frontend/test-results/
+test-results/
 /coverage/
 
 /backend/data/
-/proofs/.lake/
+.lake/

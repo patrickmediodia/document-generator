@@ -1,0 +1,20 @@
+{
+  "entry": ["eslint.config.js", "speed/page.ts"],
+  "include": [
+    "files",
+    "dependencies",
+    "unlisted",
+    "binaries",
+    "unresolved",
+    "exports",
+    "types",
+    "enumMembers",
+    "namespaceMembers",
+    "duplicates",
+    "cycles"
+  ],
+  "rules": {
+    "cycles": "error"
+  },
+  "ignoreBinaries": ["uv"]
+}

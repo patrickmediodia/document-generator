@@ -39,6 +39,9 @@ jobs:
       - &install-backend
         working-directory: backend
         run: uv sync --locked
+      - &install-browser-tests
+        working-directory: tests/e2e
+        run: npm ci
       - run: ./scripts/check-static.sh
 
   unit:
@@ -87,18 +90,19 @@ jobs:
       - *setup-uv
       - *install-frontend
       - *install-backend
+      - *install-browser-tests
       # Each download is stopped when it hangs, and tried again. The system
       # packages are installed as root, so that stopping ends the package
       # manager too.
       - name: Install system packages for the browsers
-        working-directory: frontend
+        working-directory: tests/e2e
         run: >-
-          sudo env "PATH=${PATH}" ../scripts/ci/download.sh 'the system packages'
+          sudo env "PATH=${PATH}" ../../scripts/ci/download.sh 'the system packages'
           ./node_modules/.bin/playwright install-deps chromium firefox webkit
       - name: Download the browsers
-        working-directory: frontend
+        working-directory: tests/e2e
         run: >-
-          ../scripts/ci/download.sh 'the browsers'
+          ../../scripts/ci/download.sh 'the browsers'
           npx playwright install --only-shell chromium firefox webkit
       - id: browser-tests
         run: ./scripts/test-browser.sh
@@ -110,7 +114,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-results
-          path: frontend/test-results
+          path: tests/e2e/test-results
           retention-days: 7
           if-no-files-found: ignore
       # These come last, because a new run clears the results of the one before.
@@ -121,7 +125,7 @@ jobs:
         id: screenshots
         if: failure() && steps.browser-tests.outcome == 'failure'
         run: |
-          changes="$(git status --porcelain -- frontend/tests/e2e/screenshots)"
+          changes="$(git status --porcelain -- tests/e2e/screenshots)"
           if [[ -n "${changes}" ]]; then
             echo 'changed=true' >>"${GITHUB_OUTPUT}"
           fi
@@ -130,7 +134,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: new-screenshots
-          path: frontend/tests/e2e/screenshots
+          path: tests/e2e/screenshots
           overwrite: true
           retention-days: 7
           if-no-files-found: ignore
@@ -150,11 +154,12 @@ jobs:
       - *setup-uv
       - *install-frontend
       - *install-backend
+      - *install-browser-tests
       # The runner already has the system packages that Chromium needs.
       - name: Download the browser
-        working-directory: frontend
+        working-directory: tests/e2e
         run: >-
-          ../scripts/ci/download.sh 'the browser'
+          ../../scripts/ci/download.sh 'the browser'
           npx playwright install --only-shell chromium
       - run: ./scripts/test-container.sh
         env:
@@ -179,7 +184,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Of the Linux archive of the version in proofs/lean-toolchain.
+      # Of the Linux archive of the version in tests/proofs/lean-toolchain.
       LEAN_SHA256: dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1
     steps:
       - *checkout
@@ -187,7 +192,7 @@ jobs:
       - *install-backend
       - name: Install Lean
         run: |
-          toolchain="$(cat proofs/lean-toolchain)"
+          toolchain="$(cat tests/proofs/lean-toolchain)"
           version="${toolchain##*:v}"
           name="lean-${version}-linux"
           archive="${RUNNER_TEMP}/${name}.tar.zst"

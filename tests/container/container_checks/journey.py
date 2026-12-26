@@ -11,7 +11,7 @@ from container_checks import stack
 def run(app: stack.Stack) -> None:
     """Runs the journey in Chromium, which empties the test library."""
     app.start()
-    frontend = app.source / "frontend"
+    tests = app.source / "tests/e2e"
     result = subprocess.run(
         [
             "./node_modules/.bin/playwright",
@@ -19,7 +19,7 @@ def run(app: stack.Stack) -> None:
             "journey",
             "--project=chromium",
         ],
-        cwd=frontend,
+        cwd=tests,
         env={**os.environ, "DOCGEN_TEST_URL": f"http://{api.HOST}:{app.port}"},
         check=False,
     )

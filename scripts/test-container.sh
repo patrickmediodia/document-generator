@@ -4,4 +4,4 @@ set -eu
 
 unset CDPATH
 cd "$(dirname "$0")/.."
-exec uv run --project backend --locked python scripts/ci/check_container.py "$@"
+exec uv run --project backend --locked python tests/container/check_container.py "$@"

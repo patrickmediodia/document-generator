@@ -20,7 +20,7 @@ const blankLineRules = Object.fromEntries(
 export const noBareTest = {
   name: '@playwright/test',
   importNames: ['default', 'test'],
-  message: 'Import test from ./library, which fails on page errors.',
+  message: 'Import test from helpers/library, which fails on page errors.',
 };
 
 export const unitTests = {

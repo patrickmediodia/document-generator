@@ -27,10 +27,10 @@ failure state. Leave out images that prove nothing new.
    mockups.
 2. Use synthetic data only. Cause failures for real where you can, for example by
    stopping the API.
-3. Save media outside the repository, or in the ignored `frontend/test-results/`,
+3. Save media outside the repository, or in the ignored `tests/e2e/test-results/`,
    which browser test runs clear. Never commit it to any branch.
 4. Capture only the page, not the desktop or browser window. For a still, run this
-   from `frontend/`:
+   from `tests/e2e/`:
 
    ```sh
    npx playwright screenshot --viewport-size=320,568 --color-scheme=dark \
@@ -45,7 +45,7 @@ failure state. Leave out images that prove nothing new.
    [`recordVideo`](https://playwright.dev/docs/videos). Set its `size` to the
    viewport and close the context to save the file. Attach the WebM as it is.
    Keep it to one behavior and under 30 seconds. Save it as a `.cjs` file and run
-   it with `NODE_PATH` set to the full path of `frontend/node_modules`, so that it
+   it with `NODE_PATH` set to the full path of `tests/e2e/node_modules`, so that it
    finds Playwright.
 6. Open every file and watch every video. Check that it shows what you claim.
 

@@ -5,6 +5,8 @@ export interface Sample {
   file: string;
   code: string;
   rule: string;
+  /** Where ESLint runs, when the file gets its rules from outside the page. */
+  folder?: string;
 }
 
 /** Code with a mistake that the named rule must report. */
@@ -19,10 +21,11 @@ export const lintTimeout = 30_000;
 
 /** Lints code as if it were the named file, which need not exist. */
 export async function lint(
-  {file, code, rule}: Sample,
+  {file, code, rule, folder}: Sample,
   typed = false,
 ): Promise<ESLint.LintResult['messages']> {
   const eslint = new ESLint({
+    ...(folder !== undefined && {cwd: folder}),
     ruleFilter: ({ruleId}) => ruleId === rule,
     overrideConfig: {languageOptions: {parserOptions: {projectService: typed}}},
   });

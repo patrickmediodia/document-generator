@@ -13,7 +13,7 @@ import type {Browser, Page, Route} from '@playwright/test';
 
 import {fieldsOf, templateId, templatesOf} from './answers.ts';
 
-const build = join(import.meta.dirname, '../../dist');
+const build = join(import.meta.dirname, '../../../frontend/dist');
 // Nothing listens there. A browser trusts it as it does the real app.
 const address = 'http://localhost:18609';
 /** A phone, as Lighthouse imitates one. */
