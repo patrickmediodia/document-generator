@@ -16,8 +16,10 @@ import type {ReactElement} from 'react';
 
 import {useDialogStyles} from '@/components/dialog-styles';
 
-import type {TemplateSummary} from '../template-answers';
-import {useDelete} from './use-delete';
+import {countsOncePerPress} from '@/components/repeated-presses';
+
+import type {DeletedTemplate} from './bin-api';
+import {usePurge} from './use-purge';
 
 const useStyles = makeStyles({
   failure: {marginBlockStart: tokens.spacingVerticalM},
@@ -28,23 +30,27 @@ function bringIntoView(element: HTMLElement | null) {
   element?.scrollIntoView({block: 'center'});
 }
 
-interface DeleteDialogProps {
-  template: TemplateSummary;
+interface PurgeDialogProps {
+  template: DeletedTemplate;
   onCancel: () => void;
-  onDeleted: (template: TemplateSummary) => void;
+  onPurged: () => void;
+  /** The bin no longer has it. */
+  onLeftBin: () => void;
 }
 
-/** Asks before deleting, and stays open until the template is gone. */
-export function DeleteDialog({
+/** Asks before deleting for good, and stays open until that has happened. */
+export function PurgeDialog({
   template,
   onCancel,
-  onDeleted,
-}: DeleteDialogProps): ReactElement {
+  onPurged,
+  onLeftBin,
+}: PurgeDialogProps): ReactElement {
   const styles = useStyles();
   const layout = useDialogStyles();
-  const {isDeleting, failure, confirm} = useDelete(template.id, () =>
-    onDeleted(template),
-  );
+  const {isDeleting, failure, confirm} = usePurge(template.id, {
+    onPurged,
+    onLeftBin,
+  });
 
   return (
     <Dialog
@@ -56,21 +62,21 @@ export function DeleteDialog({
         }
       }}
     >
-      <DialogSurface className={layout.surface}>
+      <DialogSurface className={layout.surface} {...countsOncePerPress}>
         <DialogBody className={layout.body}>
           <DialogTitle className={layout.title}>
-            {`Delete "${template.name}"?`}
+            {`Delete "${template.name}" for good?`}
           </DialogTitle>
           <DialogContent>
             {
-              "It goes to the recycle bin, which removes it after 30 days. The Word file you uploaded it from isn't affected."
+              "Nobody can bring it back. The Word file on your computer isn't affected."
             }
             {failure !== undefined && (
               <div ref={bringIntoView} className={styles.failure}>
                 <MessageBar intent="error" layout="multiline">
                   <MessageBarBody>
                     <MessageBarTitle>
-                      {"Couldn't delete the template."}{' '}
+                      {"Couldn't delete the template for good."}{' '}
                     </MessageBarTitle>
                     {failure}
                   </MessageBarBody>
@@ -87,7 +93,7 @@ export function DeleteDialog({
               disabledFocusable={isDeleting}
               onClick={confirm}
             >
-              {isDeleting ? 'Deleting…' : 'Delete'}
+              {isDeleting ? 'Deleting…' : 'Delete for good'}
             </Button>
           </DialogActions>
         </DialogBody>

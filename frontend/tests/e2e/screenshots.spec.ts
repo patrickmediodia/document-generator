@@ -49,11 +49,46 @@ for (const {name, width, media} of looks) {
   });
 }
 
-test('delete dialog looks the same', async ({page}) => {
-  await openGallery(page);
-  await page.getByRole('button', {name: 'Delete Invoice'}).click();
+function deleted(id: number, name: string, daysLeft: number) {
+  return {
+    id: `00000000-0000-4000-8000-00000000000${id}`,
+    name,
+    deleted_at: '2026-12-20T12:00:00Z',
+    days_left: daysLeft,
+    size: 700_000,
+    sha256: `${id}9720e17`.repeat(8),
+  };
+}
+
+/** Opens a recycle bin whose content never changes. */
+async function openBin(page: Page) {
+  const binned = [
+    deleted(1, 'Employment contract', 30),
+    deleted(2, 'Offer letter for a new colleague in the Manila office', 1),
+  ];
+  await page.route('/api/recycle-bin', (route) =>
+    route.fulfill({json: {templates: binned}}),
+  );
+  await page.goto('/#/recycle-bin');
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+}
+
+for (const {name, width, media} of looks) {
+  test(`recycle bin looks the same: ${name}`, async ({page}) => {
+    await page.setViewportSize({width, height: 720});
+    await page.emulateMedia(media);
+    await openBin(page);
+    await expect(page).toHaveScreenshot(`bin-${name}.png`);
+  });
+}
+
+test('question before deleting for good looks the same', async ({page}) => {
+  await openBin(page);
+  await page
+    .getByRole('button', {name: 'Delete for good: Employment contract'})
+    .click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
-  await expect(page).toHaveScreenshot('delete-dialog.png');
+  await expect(page).toHaveScreenshot('purge-dialog.png');
 });
 
 test('empty gallery looks the same', async ({page}) => {

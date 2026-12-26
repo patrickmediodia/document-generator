@@ -1,6 +1,8 @@
 /* Checks what the API answers before the page uses it. */
 import type {components} from '@/api-types';
 import {isCount, isRecord, readEach} from '@/lib/read-json';
+import {readTemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/lib/template-name';
 
 export type TemplateSummary = components['schemas']['TemplateSummary'];
 
@@ -27,6 +29,8 @@ export interface UploadedTemplate extends TemplateDetails {
   wasStored: boolean;
   /** When its template was moved to the recycle bin, if it is there. */
   deletedAt?: string;
+  /** The gallery's template with the name of that one. */
+  sameName?: TemplateName;
 }
 
 function isSha256(value: unknown): value is string {
@@ -112,9 +116,11 @@ export async function readUploadedTemplate(
   if (deletedAt !== undefined && !isTime(deletedAt)) {
     return undefined;
   }
+  const sameName = readTemplateName(body.same_name);
   return {
     ...details,
     wasStored: response.status === 200,
     ...(deletedAt !== undefined && {deletedAt}),
+    ...(sameName && {sameName}),
   };
 }

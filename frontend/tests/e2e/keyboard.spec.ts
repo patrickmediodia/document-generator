@@ -39,6 +39,7 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
   await openTwo(page, request);
   const search = page.getByRole('searchbox');
 
+  await expectNextStop(page, page.getByRole('link', {name: 'Recycle bin'}));
   await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, search);
   await expectNextStop(page, cardLink(page, 'Invoice'));
@@ -66,26 +67,6 @@ test('reaches every control in the order it appears', async ({
 test('shows where focus is in forced colors', async ({page, request}) => {
   await page.emulateMedia({forcedColors: 'active'});
   await expectEveryStop(page, request);
-});
-
-test('keeps focus around the delete dialog', async ({page, request}) => {
-  await openTwo(page, request);
-  const opener = button(page, 'Delete Offer');
-
-  await opener.press('Enter');
-  await expect(button(page, 'Cancel')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(opener).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(button(page, 'Cancel')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(opener).toBeFocused();
-
-  await page.keyboard.press('Enter');
-  await expectNextStop(page, button(page, 'Delete'));
-  await page.keyboard.press('Enter');
-  await expect(page.getByText('Offer deleted.', {exact: true})).toBeVisible();
-  await expect(page.getByRole('heading', {level: 1})).toBeFocused();
 });
 
 test('clears a search without matches and dismisses a message', async ({

@@ -94,7 +94,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expectNoViolations(page);
         await button(page, 'Discard answers').click();
         await expect(
-          page.getByRole('heading', {name: 'Template not found'}),
+          page.getByRole('heading', {
+            name: 'This template was deleted for good',
+          }),
         ).toBeVisible();
         await expectNoViolations(page);
       });

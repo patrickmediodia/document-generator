@@ -48,6 +48,8 @@ interface BottomBarProps {
   /** A message about the last download. */
   message: ReactNode;
   isPreparing: boolean;
+  /** A download cannot work just now. */
+  isBlocked: boolean;
   /** Missing when there is nothing to clear. */
   onClear: (() => void) | undefined;
   onDownload: () => void;
@@ -58,6 +60,7 @@ export function BottomBar({
   blankCount,
   message,
   isPreparing,
+  isBlocked,
   onClear,
   onDownload,
   downloadRef,
@@ -83,7 +86,7 @@ export function BottomBar({
           {...restoreFocusTarget}
           ref={buttonRef}
           className={styles.download}
-          appearance="primary"
+          appearance={isBlocked ? 'secondary' : 'primary'}
           icon={<ArrowDownloadRegular />}
           disabledFocusable={isPreparing}
           onClick={onDownload}

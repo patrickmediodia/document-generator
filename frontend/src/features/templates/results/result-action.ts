@@ -1,7 +1,12 @@
-/* Which button a message offers, and what it does. */
+/* Which buttons a message offers, and what they do. */
+import type {TemplateName} from '@/lib/template-name';
+
+import {isBinResult} from './bin-words';
+import type {BinResult} from './bin-words';
 import type {
-  AlreadyStored,
+  ActionFailed,
   Gone,
+  InRecycleBin,
   Recovery,
   ResultMessage,
 } from './result-message';
@@ -10,11 +15,16 @@ import type {Upload} from '../templates-api';
 export interface ResultHandlers {
   onChooseFile: () => void;
   onUpload: (upload: Upload, unanswered: boolean) => void;
-  onShowTemplate: (stored: AlreadyStored) => void;
+  /** Moves to the card of a template that the file or its name is like. */
+  onShowTemplate: (shown: {template: TemplateName; upload: Upload}) => void;
+  onDelete: (template: TemplateName) => void;
+  onRestore: (template: TemplateName) => void;
 }
 
 interface ResultAction {
   label: string;
+  /** The template that a request of this button is about. */
+  templateId?: string;
   run: (handlers: ResultHandlers) => void;
 }
 
@@ -27,31 +37,83 @@ function recoveryAction(recovery: Recovery): ResultAction {
       };
 }
 
-function goneAction(message: Gone): ResultAction | null {
+function goneActions(message: Gone): ResultAction[] {
   return message.inRecycleBin
-    ? null
-    : {
-        label: 'Upload again',
-        run: ({onUpload}) => onUpload(message.upload, false),
-      };
+    ? []
+    : [
+        {
+          label: 'Upload again',
+          run: ({onUpload}) => onUpload(message.upload, false),
+        },
+      ];
 }
 
-export function resultAction(message: ResultMessage): ResultAction | null {
+function restoreAction(label: string, template: TemplateName): ResultAction {
+  return {
+    label,
+    templateId: template.id,
+    run: ({onRestore}) => onRestore(template),
+  };
+}
+
+/** The template that has the name now is offered first. */
+function binActions({
+  template,
+  sameName,
+  upload,
+}: InRecycleBin): ResultAction[] {
+  if (!sameName) {
+    return [restoreAction('Restore', template)];
+  }
+  return [
+    {
+      label: 'Show current',
+      run: ({onShowTemplate}) => onShowTemplate({template: sameName, upload}),
+    },
+    restoreAction('Restore old', template),
+  ];
+}
+
+function retryAction({action, template}: ActionFailed): ResultAction {
+  return {
+    label: 'Try again',
+    templateId: template.id,
+    run: ({onDelete, onRestore}) =>
+      (action === 'delete' ? onDelete : onRestore)(template),
+  };
+}
+
+function uploadActions(
+  message: Exclude<ResultMessage, BinResult>,
+): ResultAction[] {
   switch (message.kind) {
     case 'uploadFailed':
-      return recoveryAction(message.recovery);
+      return [recoveryAction(message.recovery)];
     case 'alreadyStored':
-      return {
-        label: 'Show template',
-        run: ({onShowTemplate}) => onShowTemplate(message),
-      };
+      return [
+        {
+          label: 'Show template',
+          run: ({onShowTemplate}) => onShowTemplate(message),
+        },
+      ];
     case 'gone':
-      return goneAction(message);
-    case 'uploaded':
+      return goneActions(message);
     case 'inRecycleBin':
+      return binActions(message);
+    case 'uploaded':
     case 'inLibrary':
-    case 'deleted':
       break;
   }
-  return null;
+  return [];
+}
+
+function movedActions(message: BinResult): ResultAction[] {
+  if (message.kind === 'binned') {
+    return [restoreAction('Undo', message.template)];
+  }
+  return message.kind === 'actionFailed' ? [retryAction(message)] : [];
+}
+
+export function resultActions(message: ResultMessage): ResultAction[] {
+  return isBinResult(message) ? movedActions(message) : uploadActions(message);
 }

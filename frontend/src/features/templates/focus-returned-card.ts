@@ -27,3 +27,16 @@ export function useReturnedFocus(
     });
   }, [isReady, templateId, headingRef]);
 }
+
+/** Back from the recycle bin, the way to it has focus again. */
+export function useFocusFromBin(
+  binVisits: number,
+  binLinkRef: RefObject<HTMLAnchorElement | null>,
+): void {
+  useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- A move by the address has no handler in the gallery.
+    if (binVisits > 0) {
+      binLinkRef.current?.focus();
+    }
+  }, [binVisits, binLinkRef]);
+}

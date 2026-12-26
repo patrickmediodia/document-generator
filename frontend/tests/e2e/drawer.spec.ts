@@ -180,7 +180,7 @@ test.describe(() => {
   test('closes on Escape when the template is gone', async ({page}) => {
     await page.goto('/#/templates/00000000-0000-4000-8000-000000000000');
     await expect(
-      page.getByRole('heading', {name: 'Template not found'}),
+      page.getByRole('heading', {name: 'This template was deleted for good'}),
     ).toBeFocused();
 
     await page.keyboard.press('Escape');

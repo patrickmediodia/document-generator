@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+
+// Loaded up front, so that no test spends its waiting time on the lazy import.
+import '@/features/templates/recycle-bin/bin-page';
+
+import {screen, waitFor} from '@testing-library/react';
+import {afterEach, expect, test} from 'vitest';
+
+import {
+  goTo,
+  library,
+  renderApp,
+  resetApp,
+  text,
+} from '@/features/form/form.test-helper';
+import {hasFocus} from '@/features/templates/gallery.test-helper';
+
+afterEach(resetApp);
+
+const api = library([text('Client')]);
+
+function renderAt(address: string) {
+  return renderApp(
+    (request, init) =>
+      request === 'GET /api/recycle-bin'
+        ? Response.json({templates: []})
+        : api(request, init),
+    address,
+  );
+}
+
+test('asks only for the bin at its address', async () => {
+  const {fetch} = renderAt('#/recycle-bin');
+
+  await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
+
+  expect(fetch.mock.calls.map(([url]) => url)).toStrictEqual([
+    '/api/recycle-bin',
+  ]);
+});
+
+test('goes to the bin from the gallery and back, to the same link', async () => {
+  const {fetch} = renderAt('#/');
+  const link = await screen.findByRole('link', {name: 'Recycle bin'});
+  expect(link.getAttribute('href')).toBe('#/recycle-bin');
+
+  await goTo('#/recycle-bin');
+  await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
+  expect(
+    screen.getByRole('link', {name: 'Templates'}).getAttribute('href'),
+  ).toBe('#/');
+  await goTo('#/');
+
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('link', {name: 'Recycle bin'}))).toBe(
+      true,
+    ),
+  );
+  // The list is asked for again, as a restore changes it.
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.filter(([url]) => url === '/api/templates'),
+    ).toHaveLength(2),
+  );
+});

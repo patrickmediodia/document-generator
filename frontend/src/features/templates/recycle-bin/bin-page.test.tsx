@@ -1,0 +1,238 @@
+// @vitest-environment jsdom
+
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {afterEach, expect, test, vi} from 'vitest';
+
+import {
+  noAnswer,
+  noContent,
+  refusal,
+  restoredAnswer,
+  summary,
+} from '../api-answers.test-helper';
+import {hasFocus, renderPage, resetPage} from '../gallery.test-helper';
+import {BinPage} from './bin-page';
+
+afterEach(resetPage);
+
+function deleted(name: string, daysLeft = 7, size = 700_000) {
+  return {
+    id: `id of ${name}`,
+    name,
+    deleted_at: '2026-12-02T12:00:00Z',
+    days_left: daysLeft,
+    size,
+    sha256: 'ab'.repeat(32),
+  };
+}
+
+function binOf(...templates: ReturnType<typeof deleted>[]) {
+  return Response.json({templates});
+}
+
+type Answer = (init: RequestInit) => Response | Promise<Response>;
+
+interface Bin {
+  list?: () => Response;
+  restore?: Answer;
+  purge?: Answer;
+}
+
+async function openBin({
+  list = () => binOf(deleted('Invoice'), deleted('Offer', 1)),
+  restore = () => restoredAnswer(summary('Invoice')),
+  purge = noContent,
+}: Bin = {}) {
+  const page = renderPage(
+    (request, init) => {
+      if (request === 'GET /api/recycle-bin') {
+        return list();
+      }
+      return request.startsWith('DELETE') ? purge(init) : restore(init);
+    },
+    <BinPage />,
+  );
+  await waitFor(() =>
+    expect(screen.queryByText('Loading the recycle bin…')).toBeNull(),
+  );
+  return page;
+}
+
+/** As in a browser, where a button that is pressed has focus. */
+function press(name: string, detail = 1) {
+  const button = screen.getByRole('button', {name});
+  button.focus();
+  fireEvent.click(button, {detail});
+}
+
+function names() {
+  return screen
+    .queryAllByRole('heading', {level: 2})
+    .map((heading) => heading.textContent);
+}
+
+async function askToPurge() {
+  press('Delete for good: Invoice');
+  await screen.findByRole('alertdialog', {
+    name: 'Delete "Invoice" for good?',
+  });
+  // In jsdom, the dialog drops out of role queries a moment after it opens, so
+  // its button is found at once.
+  return screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Delete for good',
+  });
+}
+
+test('lists what is in the bin and how long it stays', async () => {
+  await openBin({
+    list: () =>
+      binOf(deleted('Invoice'), deleted('Offer', 1), deleted('Notes', 0, 0)),
+  });
+
+  expect(screen.getByRole('heading', {level: 1}).textContent).toBe(
+    'Recycle bin',
+  );
+  expect(document.title).toBe('Recycle bin - Documents Generator');
+  expect(
+    screen.getByText(
+      'Deleted templates stay here for 30 days and can be restored. They still take up space. Everyone who uses the app can restore them or delete them for good.',
+    ),
+  ).toBeDefined();
+  expect(screen.getByText('3 templates, 1.3 MB')).toBeDefined();
+  expect(names()).toStrictEqual(['Invoice', 'Offer', 'Notes']);
+  const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+  const date = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'}).format(
+    new Date('2026-12-02T12:00:00Z'),
+  );
+  expect(rows[0]).toContain(`Deleted on ${date}`);
+  expect(rows[0]).toContain('Removed for good in 7 days');
+  expect(rows[1]).toContain('Removed for good in 1 day');
+  expect(rows[2]).toContain('Removed for good within a day');
+});
+
+test('says that the bin is empty', async () => {
+  await openBin({list: () => binOf()});
+
+  expect(
+    screen.getByRole('heading', {name: 'The recycle bin is empty.'}),
+  ).toBeDefined();
+  expect(
+    screen.getByText('Deleted templates appear here for 30 days.'),
+  ).toBeDefined();
+});
+
+test('can ask again when the list does not load', async () => {
+  let failing = true;
+  await openBin({
+    list: () =>
+      failing ? refusal(503, 'The store is busy.') : binOf(deleted('Invoice')),
+  });
+  expect(screen.getByText('The store is busy.')).toBeDefined();
+
+  failing = false;
+  press('Try again');
+
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+});
+
+test('takes a restored template out of the list', async () => {
+  const {fetch} = await openBin();
+
+  press('Restore Invoice');
+
+  await screen.findByText('"Invoice" is back.');
+  expect(names()).toStrictEqual(['Offer']);
+  expect(fetch.mock.calls.at(-1)?.[0]).toBe(
+    '/api/recycle-bin/id%20of%20Invoice/restore',
+  );
+  await waitFor(() =>
+    expect(
+      hasFocus(screen.getByRole('heading', {level: 2, name: 'Offer'})),
+    ).toBe(true),
+  );
+});
+
+test('says that a template was deleted for good before the restore', async () => {
+  await openBin({
+    restore: () => refusal(404, 'Gone.', 'template_not_found'),
+  });
+
+  press('Restore Invoice');
+
+  await screen.findByText('"Invoice" was deleted for good.');
+  expect(names()).toStrictEqual(['Offer']);
+});
+
+test('keeps the row when the restore fails', async () => {
+  await openBin({restore: () => refusal(503, 'The disk is full.')});
+
+  press('Restore Invoice');
+
+  await screen.findByText('Couldn\'t restore "Invoice".');
+  expect(screen.getByText('The disk is full.')).toBeDefined();
+  expect(names()).toStrictEqual(['Invoice', 'Offer']);
+});
+
+test('deletes for good after a question', async () => {
+  const {fetch} = await openBin();
+  const confirm = await askToPurge();
+  expect(
+    screen.getByText(
+      "Nobody can bring it back. The Word file on your computer isn't affected.",
+    ),
+  ).toBeDefined();
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(confirm);
+
+  await screen.findByText('"Invoice" was deleted for good.');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(names()).toStrictEqual(['Offer']);
+  expect(fetch.mock.calls.at(-1)?.[0]).toBe(
+    '/api/recycle-bin/id%20of%20Invoice',
+  );
+});
+
+test('brings the list up to date if the template has left the bin', async () => {
+  let hasLeft = false;
+  await openBin({
+    list: () =>
+      hasLeft
+        ? binOf(deleted('Offer'))
+        : binOf(deleted('Invoice'), deleted('Offer')),
+    purge: () => {
+      hasLeft = true;
+      return refusal(404, 'Not there.', 'template_not_found');
+    },
+  });
+
+  fireEvent.click(await askToPurge());
+
+  await screen.findByText('"Invoice" is no longer in the recycle bin.');
+  expect(screen.getByRole('group').textContent).toContain(
+    'The list is up to date now.',
+  );
+  await waitFor(() => expect(names()).toStrictEqual(['Offer']));
+});
+
+test('keeps the question open with the reason when deleting fails', async () => {
+  const {fetch} = await openBin({purge: noAnswer});
+  const confirm = await askToPurge();
+  vi.useFakeTimers();
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+  expect(screen.getByText("The app didn't respond. Try again.")).toBeDefined();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Delete "Invoice" for good?')).toBeDefined();
+});
+
+test('takes no notice of the second click of a double click', async () => {
+  const {fetch} = await openBin();
+
+  press('Restore Invoice', 2);
+
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

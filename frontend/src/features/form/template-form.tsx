@@ -12,6 +12,7 @@ import {FormField} from './fields/form-field';
 import {useLastField} from './fields/use-last-field';
 import {useUnfinishedDates} from './fields/use-unfinished-dates';
 import {FormHeader} from './form-header';
+import type {BinOutcome} from './use-restore-template';
 import type {FormField as Description, FormTemplate} from './form-template';
 
 const useStyles = makeStyles({
@@ -43,14 +44,19 @@ interface TemplateFormProps {
   templateId: string;
   template: FormTemplate;
   closing: Closing;
+  /** What the restore that brought this form has to say. */
+  restored: BinOutcome | undefined;
 }
 
 export function TemplateForm({
   templateId,
-  template: {name, fields},
+  template: {name: loadedName, fields},
   closing: {isAsked, onStay, onDiscard, onHasSomethingToLose},
+  restored,
 }: TemplateFormProps): ReactElement {
   const styles = useStyles();
+  // Restoring can give the template a number behind its name.
+  const [name, setName] = useState(loadedName);
   const [draft, setDraft] = useState(emptyDraft);
   const unfinishedDates = useUnfinishedDates();
   const lastField = useLastField();
@@ -61,8 +67,9 @@ export function TemplateForm({
     templateName: name,
     fields,
     onSaved: (downloaded) => setDraft((last) => ({...last, downloaded})),
+    restored,
   });
-  const {dismiss} = download;
+  const {dismissStale} = download;
   const hasAnswersToLose = unfinishedDates.ids.size > 0 || isUnsaved(draft);
   // Closing cancels a document that is being made.
   const hasSomethingToLose = download.isPreparing || hasAnswersToLose;
@@ -76,13 +83,13 @@ export function TemplateForm({
   const answer = useCallback(
     (field: Description, value: string | boolean) => {
       // The message is about answers that have now changed.
-      dismiss();
+      dismissStale();
       setDraft((last) => ({
         ...last,
         answers: withAnswer(last.answers, field, value),
       }));
     },
-    [dismiss],
+    [dismissStale],
   );
 
   return (
@@ -116,6 +123,14 @@ export function TemplateForm({
         answers={draft.answers}
         unfinishedDates={unfinishedDates.ids}
         download={download}
+        template={{
+          templateId,
+          name,
+          onDone: (outcome) => {
+            setName(outcome.kind === 'restored' ? outcome.name : name);
+            download.report(outcome);
+          },
+        }}
         isInterrupted={isAsked}
         onClear={() => {
           setDraft(emptyDraft);

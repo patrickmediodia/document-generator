@@ -11,6 +11,7 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {galleryAddress} from '@/lib/addresses';
 
+import type {BinOutcome} from '../use-restore-template';
 import type {Outcome} from './use-download';
 
 interface Message {
@@ -34,8 +35,11 @@ function about(text: string, answers: string, keepsAnswers: boolean): string {
   return keepsAnswers ? `${text} ${answers}` : text;
 }
 
+/** The outcomes that are about the document and its template. */
+type DownloadOutcome = Exclude<Outcome, BinOutcome>;
+
 function toMessage(
-  outcome: Outcome,
+  outcome: DownloadOutcome,
   onRetry: () => void,
   keepsAnswers: boolean,
 ): Message {
@@ -83,7 +87,7 @@ function toMessage(
 }
 
 interface DownloadMessageProps {
-  outcome: Outcome;
+  outcome: DownloadOutcome;
   /** Whether the form holds answers, which the message can speak of. */
   keepsAnswers: boolean;
   onRetry: () => void;

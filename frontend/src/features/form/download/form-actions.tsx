@@ -14,13 +14,49 @@ import {BlankFieldsDialog} from './blank-fields-dialog';
 import {BottomBar} from './bottom-bar';
 import {ConfirmDialog} from './confirm-dialog';
 import {DownloadMessage} from './download-message';
+import type {FormTemplateRef} from './recycle-bin-message';
+import {isBinOutcome, useBinViews} from '../bin-views';
 import type {useDownload} from './use-download';
+
+interface LatestMessageProps {
+  download: ReturnType<typeof useDownload>;
+  template: FormTemplateRef;
+  keepsAnswers: boolean;
+  onRetry: () => void;
+  onDismiss: () => void;
+}
+
+/** How the last download or restore went, if there is something to say. */
+function LatestMessage({
+  download: {result},
+  onRetry,
+  template,
+  ...message
+}: LatestMessageProps) {
+  const {Message} = useBinViews();
+  if (!result) {
+    return null;
+  }
+  const {id, outcome} = result;
+  // A new element for every result, so that each one is announced.
+  return isBinOutcome(outcome) ? (
+    <Message key={id} outcome={outcome} template={template} {...message} />
+  ) : (
+    <DownloadMessage
+      key={id}
+      outcome={outcome}
+      onRetry={onRetry}
+      {...message}
+    />
+  );
+}
 
 interface FormActionsProps {
   fields: readonly FormField[];
   answers: Answers;
   unfinishedDates: ReadonlySet<string>;
   download: ReturnType<typeof useDownload>;
+  template: FormTemplateRef;
   /** A question about the whole form has come up, which ends this one's. */
   isInterrupted: boolean;
   onClear: () => void;
@@ -30,11 +66,13 @@ export function FormActions({
   fields,
   answers,
   unfinishedDates,
-  download: {result, isPreparing, send, report, dismiss},
+  download,
+  template,
   isInterrupted,
   onClear,
 }: FormActionsProps): ReactElement {
   const [asked, setAsked] = useState<'blank' | 'clear'>();
+  const {result, isPreparing, send, report, dismiss} = download;
   const blanks = blankFields(fields, answers);
   const downloadRef = useRef<HTMLButtonElement>(null);
   if (isInterrupted && asked !== undefined) {
@@ -79,21 +117,20 @@ export function FormActions({
       <BottomBar
         blankCount={blanks.length}
         message={
-          result && (
-            // A new element for every result, so that each one is announced.
-            <DownloadMessage
-              key={result.id}
-              outcome={result.outcome}
-              keepsAnswers={hasAnswers(answers)}
-              onRetry={start}
-              onDismiss={() => {
-                // This message goes away, so focus cannot stay in it.
-                downloadRef.current?.focus();
-                dismiss();
-              }}
-            />
-          )
+          <LatestMessage
+            download={download}
+            template={template}
+            keepsAnswers={hasAnswers(answers)}
+            onRetry={start}
+            onDismiss={() => {
+              // This message goes away, so focus cannot stay in it.
+              downloadRef.current?.focus();
+              dismiss();
+            }}
+          />
         }
+        // It cannot work until the template is restored.
+        isBlocked={result?.outcome.kind === 'binned'}
         isPreparing={isPreparing}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}

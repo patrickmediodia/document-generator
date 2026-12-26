@@ -13,6 +13,7 @@ import {
 } from '@fluentui/react-components';
 import {DeleteRegular, DocumentTextRegular} from '@fluentui/react-icons';
 
+import {countsOncePerPress} from '@/components/repeated-presses';
 import {templateAddress} from '@/lib/addresses';
 
 import {cardLinkId} from './card-link-id';
@@ -81,6 +82,8 @@ const useStyles = makeStyles({
 
 /** What the buttons of a card do. */
 export interface CardActions {
+  /** The templates that are on their way to the recycle bin. */
+  deleting: ReadonlySet<string>;
   onDelete: (template: TemplateSummary) => void;
   onShowFingerprint: (template: TemplateSummary) => void;
 }
@@ -94,6 +97,7 @@ interface TemplateCardProps extends CardActions {
 export function TemplateCard({
   template,
   markedRef,
+  deleting,
   onDelete,
   onShowFingerprint,
 }: TemplateCardProps): ReactElement {
@@ -107,6 +111,7 @@ export function TemplateCard({
 
   return (
     <Card
+      {...countsOncePerPress}
       className={mergeClasses(
         layout.card,
         styles.card,
@@ -159,6 +164,7 @@ export function TemplateCard({
           appearance="subtle"
           icon={<DeleteRegular />}
           aria-label={`Delete ${name}`}
+          disabledFocusable={deleting.has(template.id)}
           onClick={() => onDelete(template)}
         />
       </Tooltip>

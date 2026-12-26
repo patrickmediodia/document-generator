@@ -2,8 +2,8 @@
 import {useEffect, useState} from 'react';
 
 import {isTemplateId} from '@/lib/addresses';
-import {isDeleted} from '@/lib/is-deleted';
 import type {ApiResult} from '@/lib/request-api';
+import type {TemplateName} from '@/lib/template-name';
 
 import {loadFormTemplate} from './form-api';
 import type {FormTemplate} from './form-template';
@@ -13,14 +13,21 @@ type Loading =
   /** The reason is the API's own, if it gave one. */
   | {status: 'failed'; reason: string | undefined}
   | {status: 'notFound'}
+  | {status: 'binned'; sameName: TemplateName | undefined}
+  | {status: 'purged'}
   | {status: 'ready'; template: FormTemplate};
 
 function toState(result: ApiResult<FormTemplate>): Loading {
   if (result.kind === 'ok') {
     return {status: 'ready', template: result.data};
   }
-  if (result.kind === 'refused' && isDeleted(result.code)) {
-    return {status: 'notFound'};
+  if (result.kind === 'refused') {
+    if (result.code === 'template_in_recycle_bin') {
+      return {status: 'binned', sameName: result.sameName};
+    }
+    if (result.code === 'template_not_found') {
+      return {status: 'purged'};
+    }
   }
   const reason = result.kind === 'refused' ? result.message : undefined;
   return {status: 'failed', reason};

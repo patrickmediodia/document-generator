@@ -2,6 +2,7 @@
 import {makeStyles, MessageBarTitle, tokens} from '@fluentui/react-components';
 import type {ReactElement, ReactNode} from 'react';
 
+import {binWords, isBinResult} from './bin-words';
 import {noticesOf} from './result-message';
 import type {
   AlreadyStored,
@@ -99,13 +100,21 @@ function AlreadyStoredText({
 }
 
 function InRecycleBinText({
-  result: {template, deletedAt, upload},
+  result: {template, deletedAt, sameName, upload},
 }: {
   result: InRecycleBin;
 }) {
+  const deleted = `It is called "${template.name}" and was deleted on ${formatDate(deletedAt)}.`;
+  if (sameName) {
+    return (
+      <Titled title="This file is in the recycle bin.">
+        {`Nothing was added. ${deleted} Another template is called "${sameName.name}" now, and may have replaced it.`}
+      </Titled>
+    );
+  }
   return (
     <Titled title="This template is in the recycle bin.">
-      {`It is called "${template.name}" and was deleted on ${formatDate(deletedAt)}. Your file "${upload.file.name}" is exactly the same, so nothing was added.`}
+      {`${deleted} Your file "${upload.file.name}" is exactly the same, so nothing was added.`}
     </Titled>
   );
 }
@@ -125,6 +134,10 @@ function GoneText({result: {name, inRecycleBin}}: {result: Gone}) {
 
 /** What comes before the notices. */
 function ResultSummary({result}: {result: ResultMessage}): ReactElement {
+  if (isBinResult(result)) {
+    const {title, text} = binWords(result);
+    return <Titled title={title}>{text}</Titled>;
+  }
   switch (result.kind) {
     case 'uploaded':
       return (
@@ -144,8 +157,6 @@ function ResultSummary({result}: {result: ResultMessage}): ReactElement {
       );
     case 'gone':
       return <GoneText result={result} />;
-    case 'deleted':
-      return <MessageBarTitle>{`${result.name} deleted.`}</MessageBarTitle>;
     case 'uploadFailed':
       return <Titled title={result.title}>{result.reason}</Titled>;
   }

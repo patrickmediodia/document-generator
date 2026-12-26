@@ -21,7 +21,7 @@ function failed(
 
 function stored(
   upload: Upload,
-  {summary, notices, wasStored, deletedAt}: UploadedTemplate,
+  {summary, notices, wasStored, deletedAt, sameName}: UploadedTemplate,
   afterNoAnswer: boolean,
 ): ResultMessage {
   if (deletedAt !== undefined) {
@@ -29,6 +29,7 @@ function stored(
       kind: 'inRecycleBin',
       template: summary,
       deletedAt,
+      ...(sameName && {sameName}),
       notices,
       upload,
     };

@@ -163,13 +163,7 @@ async function expectDeleteStatesToFit(
   await addTemplates(request, name);
   await page.reload();
   await page.getByRole('button', {name: `Delete ${name}`}).click();
-  await expect(page.getByRole('alertdialog')).toBeVisible();
-  await expectNothingClipped(page);
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', {name: 'Delete'})
-    .click();
-  await expect(page.getByText(`${name} deleted.`, {exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
   await expectNothingClipped(page);
   await page.getByRole('searchbox').fill(name);
   await expect(page.getByText('No templates match')).toBeVisible();
@@ -206,23 +200,26 @@ test.describe(() => {
 test.describe(() => {
   test.use(causesErrors(errorStatus(503)));
 
-  test('keeps the delete dialog usable on a short screen', async ({
+  test('keeps the question of the bin usable on a short screen', async ({
     page,
     request,
   }) => {
     const name = longNames['without spaces'];
     await addTemplates(request, name);
     await page.setViewportSize({width: 320, height: 480});
-    await page.route('/api/templates/*', (route) =>
+    await page.goto('/');
+    await page.getByRole('button', {name: `Delete ${name}`}).click();
+    await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
+    await page.route('/api/recycle-bin/*', (route) =>
       route.fulfill({
         status: 503,
         json: {code: 'storage_unavailable', message: 'The store is offline.'},
       }),
     );
-    await page.goto('/');
-    await page.getByRole('button', {name: `Delete ${name}`}).click();
+    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await page.getByRole('button', {name: `Delete for good: ${name}`}).click();
     const dialog = page.getByRole('alertdialog');
-    const confirm = dialog.getByRole('button', {name: 'Delete'});
+    const confirm = dialog.getByRole('button', {name: 'Delete for good'});
 
     // Scrolls even if only an edge of the button is off the screen.
     await confirm.evaluate((button) => button.scrollIntoView());
@@ -268,10 +265,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(new Set(lefts).size).toBe(columns);
       await expectNothingClipped(page);
 
-      await page.getByRole('button', {name: `Delete ${longestName}`}).click();
-      await expect(page.getByRole('alertdialog')).toBeVisible();
-      await expectNothingClipped(page);
-      await page.getByRole('button', {name: 'Cancel'}).click();
       await page.getByRole('searchbox').fill(longestName.repeat(2));
       await expect(page.getByRole('heading', {level: 2})).toContainText(
         'No templates match',
@@ -295,10 +288,14 @@ test.describe('at 200% zoom', () => {
     await expectNothingClipped(page);
 
     await page.getByRole('button', {name: 'Delete Invoice'}).click();
+    await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
+    await expectNothingClipped(page);
+    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await page.getByRole('button', {name: 'Delete for good: Invoice'}).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
     await expectNothingClipped(page);
-    for (const name of ['Cancel', 'Delete']) {
+    for (const name of ['Cancel', 'Delete for good']) {
       await expect(dialog.getByRole('button', {name})).toBeInViewport({
         ratio: 1,
       });

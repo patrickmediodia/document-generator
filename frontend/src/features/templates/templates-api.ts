@@ -2,6 +2,7 @@
 import type {paths} from '@/api-types';
 import {requestApi} from '@/lib/request-api';
 import type {ApiResult} from '@/lib/request-api';
+import {requestRestore} from '@/lib/restore-template';
 import {templatesPath, templateUrl} from '@/lib/template-url';
 
 import {
@@ -82,4 +83,12 @@ export async function deleteTemplate(
     // The status is the whole answer.
     readData: () => Promise.resolve(null),
   });
+}
+
+/** Gives the template as it is in the gallery again. */
+export async function restoreTemplate(
+  id: string,
+  signal: AbortSignal,
+): Promise<ApiResult<TemplateDetails>> {
+  return requestRestore(id, signal, readTemplate);
 }

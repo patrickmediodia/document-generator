@@ -453,7 +453,7 @@ test('leaves out the download when the template is deleted', async () => {
   expect(asksBeforeLeaving()).toBe(false);
 });
 
-test('offers the download again once a deleted template is restored', async () => {
+test('offers the download again once a binned template is restored', async () => {
   let isBinned = true;
   await openForm(
     library(fields, () =>
@@ -468,7 +468,7 @@ test('offers the download again once a deleted template is restored', async () =
   write('Client', 'Ada');
   write('Total', '12');
   fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
-  await screen.findByText('This template was deleted.');
+  await screen.findByText('This template is in the recycle bin.');
   isBinned = false;
   fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
   await screen.findByText('Offer.docx downloaded.');

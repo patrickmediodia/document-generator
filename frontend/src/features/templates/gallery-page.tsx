@@ -14,15 +14,13 @@ import {TemplateCount} from './gallery/template-count';
 import {TemplateDialogs} from './template-dialogs';
 import {TemplateSearch} from './gallery/template-search';
 import {UploadButton} from './upload/upload-button';
-import {useReturnedFocus} from './focus-returned-card';
+import {useFocusFromBin, useReturnedFocus} from './focus-returned-card';
+import {useGalleryActions} from './use-gallery-actions';
 import {useGalleryRefs} from './use-gallery-refs';
 import {useRefreshOnReturn} from './gallery/use-refresh-on-return';
 import {useFileDrop} from './upload/use-file-drop';
-import {useResult} from './results/use-result';
 import {useTemplateDialogs} from './use-template-dialogs';
-import {useShowStored} from './results/use-show-stored';
 import {useTemplateList} from './gallery/use-template-list';
-import {useUpload} from './upload/use-upload';
 
 const useStyles = makeStyles({
   page: {
@@ -52,58 +50,43 @@ interface GalleryPageProps {
   visit: number;
   /** The template whose form the person has just left. */
   returnedFrom: string | undefined;
+  /** A new number above 0 each time the person leaves the recycle bin. */
+  binVisits?: number;
 }
 
 export function GalleryPage({
   isShown,
   visit,
   returnedFrom,
+  binVisits = 0,
 }: GalleryPageProps): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
-  const {headingRef, uploadButtonRef, fileInputRef, searchRef} = refs;
+  const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
+    refs;
   const templateList = useTemplateList(visit);
-  const {list, templates, loadedVisit, reload, add, remove} = templateList;
+  const {list, templates, loadedVisit, reload} = templateList;
+  useFocusFromBin(binVisits, binLinkRef);
   // Focus goes back once the form is gone and the list is here.
   useReturnedFocus(isShown && loadedVisit === visit, returnedFrom, headingRef);
-  const {result, show, replace, clear} = useResult();
   const [search, setSearch] = useState('');
-  const dialogs = useTemplateDialogs((template) => {
-    remove(template.id);
-    show({kind: 'deleted', name: template.name});
-    // After the dialog has let go of focus.
-    requestAnimationFrame(() => headingRef.current?.focus());
-  }, !isShown);
-  useRefreshOnReturn(templateList, !isShown || dialogs.isOpen, headingRef);
-  const upload = useUpload({
-    refs,
-    onStart: clear,
-    onFinish(message, added) {
-      if (added) {
-        add(added);
-        setSearch('');
-      }
-      show(message);
-    },
-  });
-  const showStored = useShowStored({
-    refs,
-    result,
-    onReveal: () => setSearch(''),
-    remove,
-    replace,
-  });
+  const dialogs = useTemplateDialogs(!isShown);
+  const isCovered = !isShown || dialogs.fingerprinted !== undefined;
+  useRefreshOnReturn(templateList, isCovered, headingRef);
+  const {result, clear, upload, deleting, handlers, pending} =
+    useGalleryActions(refs, templateList, () => setSearch(''));
   const takesDrops =
-    isShown &&
-    list.status === 'ready' &&
-    !dialogs.isOpen &&
-    upload.fileName === undefined;
+    !isCovered && list.status === 'ready' && upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);
   const matches = searchTemplates(templates, search);
 
   return (
     <main className={styles.page}>
-      <GalleryToolbar headingRef={headingRef}>
+      <GalleryToolbar
+        headingRef={headingRef}
+        binLinkRef={binLinkRef}
+        onOpenBin={clear}
+      >
         <UploadButton
           ref={uploadButtonRef}
           inputRef={fileInputRef}
@@ -120,10 +103,9 @@ export function GalleryPage({
         uploadingFile={upload.fileName}
         refs={refs}
         result={result}
+        pending={pending}
         onClear={clear}
-        onChooseFile={refs.chooseFile}
-        onUpload={upload.retry}
-        onShowTemplate={showStored}
+        {...handlers}
       />
       <TemplateCount
         shown={matches.length}
@@ -143,7 +125,9 @@ export function GalleryPage({
           reload();
         }}
         marked={{id: markedId(result), ref: refs.markedCardRef}}
-        {...dialogs.cardActions}
+        deleting={deleting}
+        onDelete={handlers.onDelete}
+        onShowFingerprint={dialogs.showFingerprint}
       />
       {invitesDrop && <DropOverlay />}
       <TemplateDialogs {...dialogs} />

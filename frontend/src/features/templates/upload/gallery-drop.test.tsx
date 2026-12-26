@@ -111,7 +111,9 @@ test('ignores a drop during an upload', async () => {
 
 test('ignores a drop while a dialog is open', async () => {
   const {fetch} = await openLibrary();
-  fireEvent.click(screen.getByRole('button', {name: 'Delete Invoice'}));
+  fireEvent.click(
+    screen.getByRole('button', {name: /^Fingerprint .* of Invoice$/u}),
+  );
 
   expect(dragAndDrop()).toStrictEqual(ignored);
   expect(fetch).toHaveBeenCalledTimes(1);

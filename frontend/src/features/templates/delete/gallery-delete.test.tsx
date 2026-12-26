@@ -3,167 +3,185 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {listOf, noAnswer, refusal, summary} from '../api-answers.test-helper';
+import {
+  listOf,
+  noAnswer,
+  noContent,
+  refusal,
+  restoredAnswer,
+  summary,
+} from '../api-answers.test-helper';
 import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
 
 afterEach(resetPage);
 
-type Deletion = (init: RequestInit) => Response | Promise<Response>;
+const invoice = summary('Invoice');
 
-function deleted() {
-  return new Response(null, {status: 204});
+type Answer = (init: RequestInit) => Response | Promise<Response>;
+
+interface Library {
+  deletion?: Answer;
+  restore?: Answer;
+  list?: () => Response;
 }
 
-function button(name: string) {
-  return screen.getByRole<HTMLButtonElement>('button', {name});
+/** A gallery with "Invoice" in it, ready to be deleted. */
+async function openGallery({
+  deletion = noContent,
+  restore = () => restoredAnswer(invoice),
+  list = () => listOf(invoice),
+}: Library = {}) {
+  const gallery = renderGallery((request, init) => {
+    if (request.startsWith('DELETE')) {
+      return deletion(init);
+    }
+    return request.startsWith('POST') ? restore(init) : list();
+  });
+  await screen.findByRole('button', {name: 'Delete Invoice'});
+  return gallery;
 }
 
-async function openDialog(deletion: Deletion) {
-  const gallery = renderGallery((request, init) =>
-    request.startsWith('DELETE') ? deletion(init) : listOf(summary('Invoice')),
-  );
-  const opener = await screen.findByRole('button', {name: 'Delete Invoice'});
-  fireEvent.click(opener);
-  await screen.findByRole('alertdialog', {name: 'Delete "Invoice"?'});
-  // In jsdom, the dialog drops out of role queries a moment after it opens, so
-  // its buttons are found at once.
-  return {...gallery, cancel: button('Cancel'), confirm: button('Delete')};
+function press(name: string, detail = 1) {
+  fireEvent.click(screen.getByRole('button', {name}), {detail});
 }
 
-// Where focus goes is left to the browser tests: jsdom has no layout.
-test.each([
-  {way: 'Cancel', leave: (cancel: Element) => fireEvent.click(cancel)},
-  {
-    way: 'Escape',
-    leave: (cancel: Element) => fireEvent.keyDown(cancel, {key: 'Escape'}),
-  },
-])('changes nothing on $way', async ({leave}) => {
-  const {fetch, cancel} = await openDialog(deleted);
+function card() {
+  return screen.queryByRole('heading', {level: 2, name: 'Invoice'});
+}
 
-  leave(cancel);
+function message() {
+  return screen.getByRole('group');
+}
 
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(screen.getByRole('heading', {name: 'Invoice'})).toBeDefined();
-  expect(fetch).toHaveBeenCalledTimes(1);
-});
+async function deleteInvoice() {
+  press('Delete Invoice');
+  await screen.findByText('"Invoice" is in the recycle bin.');
+}
 
-test.each([
-  {answer: 'confirms', respond: deleted},
-  {
-    answer: 'no longer has it',
-    respond: () => refusal(404, 'Gone.', 'template_not_found'),
-  },
-])('removes the card once the API $answer', async ({respond}) => {
-  const {fetch, announce, confirm} = await openDialog(respond);
+test('moves the template to the recycle bin without asking', async () => {
+  const {fetch, announce} = await openGallery();
 
-  fireEvent.click(confirm);
-  expect(screen.getByText('Delete "Invoice"?')).toBeDefined();
+  await deleteInvoice();
 
-  await screen.findByText('Invoice deleted.');
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(screen.queryByRole('heading', {name: 'Invoice'})).toBeNull();
-  expect(
-    screen.getByRole('heading', {name: 'Add your first template'}),
-  ).toBeDefined();
+  expect(message().textContent).toContain('You can restore it for 30 days.');
+  expect(card()).toBeNull();
   expect(fetch.mock.calls.at(-1)?.[0]).toBe('/api/templates/id%20of%20Invoice');
-  // The message bar announces itself a moment after it appears.
+  await waitFor(() => expect(hasFocus(message())).toBe(true));
   await waitFor(() =>
-    expect(announce.mock.calls.at(-1)?.[0]).toContain('Invoice deleted.'),
-  );
-  await waitFor(() =>
-    expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
+    expect(announce.mock.calls.at(-1)?.[0]).toContain(
+      '"Invoice" is in the recycle bin.',
+    ),
   );
 });
 
-test('stays open with the reason, and can try again', async () => {
-  let failing = true;
-  const {confirm} = await openDialog(() =>
-    failing ? refusal(503, 'The store is busy.') : deleted(),
+test('brings the card back with "Undo"', async () => {
+  const {fetch} = await openGallery();
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" is back.');
+  expect(card()).not.toBeNull();
+  expect(fetch.mock.calls.at(-1)?.[0]).toBe(
+    '/api/recycle-bin/id%20of%20Invoice/restore',
   );
-  fireEvent.click(confirm);
-  await screen.findByText('The store is busy.');
-  expect(screen.getByText("Couldn't delete the template.")).toBeDefined();
-  expect(screen.queryByText('Invoice deleted.')).toBeNull();
+  await waitFor(() => expect(hasFocus(message())).toBe(true));
+});
+
+test('says under which name it is back if its name is taken', async () => {
+  const renamed = {...summary('Invoice (2)'), id: invoice.id};
+  await openGallery({restore: () => restoredAnswer(renamed)});
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('Your template is back as "Invoice (2)".');
+  expect(message().textContent).toContain(
+    'Another template is called "Invoice" now.',
+  );
+});
+
+test('says that it was deleted for good when "Undo" comes too late', async () => {
+  await openGallery({
+    restore: () => refusal(404, 'Gone.', 'template_not_found'),
+  });
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" was deleted for good.');
+  expect(message().textContent).toContain(
+    'If you still have the Word file, upload it again.',
+  );
+  expect(screen.queryByRole('button', {name: 'Undo'})).toBeNull();
+});
+
+test('says that it was deleted for good when it was gone before', async () => {
+  await openGallery({
+    deletion: () => refusal(404, 'Gone.', 'template_not_found'),
+  });
+
+  press('Delete Invoice');
+
+  await screen.findByText('"Invoice" was deleted for good.');
+  expect(card()).toBeNull();
+});
+
+test('keeps the card and offers to try again when the API refuses', async () => {
+  let failing = true;
+  await openGallery({
+    deletion: () =>
+      failing ? refusal(503, 'The store is busy.') : noContent(),
+  });
+  press('Delete Invoice');
+  await screen.findByText('Couldn\'t delete "Invoice".');
+  expect(screen.getByText('The store is busy.')).toBeDefined();
+  expect(card()).not.toBeNull();
 
   failing = false;
-  fireEvent.click(confirm);
+  press('Try again');
 
-  await screen.findByText('Invoice deleted.');
+  await screen.findByText('"Invoice" is in the recycle bin.');
 });
 
-test('holds still while deleting and gives up after ten seconds', async () => {
-  const {fetch, cancel, confirm} = await openDialog(noAnswer);
+test('does not claim to know what an unanswered deletion did', async () => {
+  let isThere = true;
+  const {fetch} = await openGallery({
+    deletion: noAnswer,
+    list: () => (isThere ? listOf(invoice) : listOf()),
+  });
   vi.useFakeTimers();
+  press('Delete Invoice');
+  isThere = false;
 
-  fireEvent.click(confirm);
-  fireEvent.click(confirm);
-  fireEvent.click(cancel);
-  fireEvent.keyDown(cancel, {key: 'Escape'});
-  await act(() => vi.advanceTimersByTimeAsync(9999));
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  vi.useRealTimers();
 
-  expect(confirm.textContent).toBe('Deleting…');
-  expect(confirm.getAttribute('aria-disabled')).toBe('true');
-  expect(cancel.getAttribute('aria-disabled')).toBe('true');
+  await screen.findByText('Couldn\'t confirm that "Invoice" was deleted.');
+  // The list is asked for again, so that it shows what happened.
+  await waitFor(() => expect(card()).toBeNull());
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test('sends one request for a button pressed again', async () => {
+  const {fetch} = await openGallery({deletion: noAnswer});
+
+  press('Delete Invoice');
+  press('Delete Invoice');
+
   expect(fetch).toHaveBeenCalledTimes(2);
-
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(screen.getByText("The app didn't respond. Try again.")).toBeDefined();
-  expect(confirm.textContent).toBe('Delete');
-  expect(screen.queryByText('Invoice deleted.')).toBeNull();
-});
-
-test('cancels the deletion when the page is left', async () => {
-  const signals: (AbortSignal | null | undefined)[] = [];
-  const {unmount, confirm} = await openDialog(async (init) => {
-    signals.push(init.signal);
-    return noAnswer(init);
-  });
-  fireEvent.click(confirm);
-
-  unmount();
-
-  expect(signals.map((signal) => signal?.aborted)).toStrictEqual([true]);
-});
-
-test('keeps a card deleted when an older list arrives afterwards', async () => {
-  let lists = 0;
-  let sendOldList: (list: Response) => void = () => undefined;
-  const {comeBack} = renderGallery((request) => {
-    if (request.startsWith('DELETE')) {
-      return deleted();
-    }
-    lists += 1;
-    if (lists === 2) {
-      return new Promise<Response>((resolve) => {
-        sendOldList = resolve;
-      });
-    }
-    return lists === 1 ? listOf(summary('Invoice')) : listOf();
-  });
-  const opener = await screen.findByRole('button', {name: 'Delete Invoice'});
-  comeBack();
-  fireEvent.click(opener);
-  await screen.findByRole('alertdialog', {name: 'Delete "Invoice"?'});
-  fireEvent.click(button('Delete'));
-  await screen.findByText('Invoice deleted.');
-
-  await act(async () => {
-    sendOldList(listOf(summary('Invoice')));
-    await Promise.resolve();
-  });
-
-  expect(screen.queryByRole('heading', {name: 'Invoice'})).toBeNull();
   expect(
-    screen.getByRole('heading', {name: 'Add your first template'}),
-  ).toBeDefined();
+    screen
+      .getByRole('button', {name: 'Delete Invoice'})
+      .getAttribute('aria-disabled'),
+  ).toBe('true');
 });
 
-test('says that the template goes to the recycle bin', async () => {
-  await openDialog(deleted);
+test('takes no notice of the second click of a double click', async () => {
+  const {fetch} = await openGallery();
 
-  expect(
-    screen.getByText(
-      "It goes to the recycle bin, which removes it after 30 days. The Word file you uploaded it from isn't affected.",
-    ),
-  ).toBeDefined();
+  press('Delete Invoice', 2);
+
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

@@ -31,9 +31,9 @@ found and when you uploaded it.
 - **Add** one with **Upload**, or by dropping a `.docx` or `.dotx` file anywhere
   on the page. Upload one file at a time. If the app left anything in the
   document as it was, it lists it once, after the upload.
-- **Delete** one with the button on its card. The app asks first. The template
-  goes to a recycle bin for 30 days, which only the
-  [API](docs/templates.md#deleting) can restore it from.
+- **Delete** one with the button on its card. It goes to the recycle bin, and
+  the message has "Undo". For 30 days, everyone can restore it from "Recycle
+  bin" or delete it there for good.
 
 When something fails, the page says why and what to do next. It follows your
 system's light or dark setting, and everything works by keyboard.

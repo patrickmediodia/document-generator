@@ -68,8 +68,13 @@ export function templateAnswer(
 }
 
 /** The answer to an upload of a file whose template is in the recycle bin. */
-export function binnedAnswer(template: Summary, deletedAt: string): Response {
-  const deletion = {deleted_at: deletedAt, same_name: null};
+export function binnedAnswer(
+  template: Summary,
+  deletedAt: string,
+  sameName: Summary | null = null,
+): Response {
+  const same = sameName && {id: sameName.id, name: sameName.name};
+  const deletion = {deleted_at: deletedAt, same_name: same};
   return Response.json({...templateBody(template, []), ...deletion});
 }
 
@@ -88,4 +93,13 @@ export async function noAnswer(init: RequestInit): Promise<Response> {
       reject(new DOMException('Aborted', 'AbortError')),
     );
   });
+}
+
+/** The answer to a restore: the template as it is in the gallery again. */
+export function restoredAnswer(template: Summary): Response {
+  return Response.json({...templateBody(template, []), id: template.id});
+}
+
+export function noContent(): Response {
+  return new Response(null, {status: 204});
 }
