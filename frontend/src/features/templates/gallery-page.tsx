@@ -1,9 +1,10 @@
 import {makeStyles, tokens} from '@fluentui/react-components';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 
+import {CardMovement} from './gallery/card-movement';
 import {DropOverlay} from './upload/drop-overlay';
 import {GalleryToolbar} from './gallery/gallery-toolbar';
 import {GalleryMessages} from './results/gallery-messages';
@@ -25,6 +26,8 @@ import {useTemplateList} from './gallery/use-template-list';
 
 const useStyles = makeStyles({
   page: {
+    // Holds the picture of a card that fades away.
+    position: 'relative',
     boxSizing: 'border-box',
     // 1280 px of content between the side paddings.
     maxWidth: '1344px',
@@ -66,6 +69,7 @@ export function GalleryPage({
 }: GalleryPageProps): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
+  const pageRef = useRef<HTMLElement>(null);
   const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
     refs;
   const templateList = useTemplateList(visit);
@@ -86,7 +90,7 @@ export function GalleryPage({
   const matches = searchTemplates(templates, search);
 
   return (
-    <main className={styles.page}>
+    <main ref={pageRef} className={styles.page}>
       <GalleryToolbar headingRef={headingRef} binLinkRef={binLinkRef}>
         <UploadButton
           ref={uploadButtonRef}
@@ -132,6 +136,12 @@ export function GalleryPage({
       />
       {invitesDrop && <DropOverlay />}
       <TemplateDialogs {...dialogs} />
+      {/* Last, so that the message is on the page when the cards move. */}
+      <CardMovement
+        result={result}
+        pageRef={pageRef}
+        messageRef={refs.resultRef}
+      />
     </main>
   );
 }

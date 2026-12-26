@@ -1,0 +1,268 @@
+/*
+ * Moves the gallery smoothly when a card leaves or comes back: the card that
+ * leaves fades, the others make room, and nothing waits for any of it.
+ */
+import {motionTokens} from '@fluentui/react-components';
+import {Component} from 'react';
+import type {RefObject} from 'react';
+
+import type {useResult} from '../results/use-result';
+
+const {durationFast, durationNormal, durationGentle, durationSlow} =
+  motionTokens;
+const {curveDecelerateMid: settle, curveEasyEase: ease} = motionTokens;
+/** The wait before the others move, while a card that leaves fades. */
+const cardDelay = 80;
+/** The wait before a new message shows, while the page makes room for it. */
+const messageDelay = 120;
+/** The wait before a card that comes back shows, while the others make room. */
+const returnDelay = 100;
+const small = 'scale(0.92)';
+
+type Result = ReturnType<typeof useResult>['result'];
+
+/** A card's place on screen, and in its grid. */
+interface Place {
+  rect: DOMRect;
+  x: number;
+  y: number;
+}
+
+/** Where things were just before the page changed. */
+interface Before {
+  hadMessage: boolean;
+  page: DOMRect;
+  /** The tops of the page's own children, from the top of the page. */
+  blocks: Map<Element, number>;
+  cards: Map<Element, Place>;
+}
+
+interface Movement {
+  element: Element;
+  frames: Keyframe[];
+  timing: KeyframeAnimationOptions;
+}
+
+/** Whether a new message says that a card has left or come back. */
+function tellsOfMove(next: Result, last: Result): boolean {
+  const kind = next?.message.kind;
+  return next?.id !== last?.id && (kind === 'binned' || kind === 'restored');
+}
+
+function placesOf(page: Element): Map<Element, Place> {
+  const grid = page.querySelector(':scope > ul');
+  if (!grid) {
+    return new Map();
+  }
+  const origin = grid.getBoundingClientRect();
+  return new Map(
+    [...grid.children].map((card) => {
+      const rect = card.getBoundingClientRect();
+      const [x, y] = [rect.left - origin.left, rect.top - origin.top];
+      return [card, {rect, x, y}];
+    }),
+  );
+}
+
+function topIn(page: DOMRect, element: Element): number {
+  return element.getBoundingClientRect().top - page.top;
+}
+
+function measure(page: Element, message: Element | null): Before {
+  const rect = page.getBoundingClientRect();
+  return {
+    hadMessage: message !== null,
+    page: rect,
+    blocks: new Map(
+      [...page.children].map((block) => [block, topIn(rect, block)]),
+    ),
+    cards: placesOf(page),
+  };
+}
+
+function showMessage(element: HTMLElement, {hadMessage}: Before): Movement {
+  // Above what slides out from under it, so that its buttons take a click.
+  Object.assign(element.style, {position: 'relative', zIndex: '1'});
+  return {
+    element,
+    frames: [{opacity: hadMessage ? 0.4 : 0}, {opacity: 1}],
+    timing: {
+      duration: durationNormal,
+      easing: ease,
+      delay: hadMessage ? 0 : messageDelay,
+    },
+  };
+}
+
+/** Slides everything below the message from where it was. */
+function makeRoom(page: Element, message: Element, before: Before): Movement[] {
+  const rect = page.getBoundingClientRect();
+  const blocks = [...page.children];
+  return blocks.slice(blocks.indexOf(message) + 1).flatMap((element) => {
+    const was = before.blocks.get(element);
+    const room = was === undefined ? 0 : was - topIn(rect, element);
+    if (Math.abs(room) <= 1) {
+      return [];
+    }
+    const frames = [{transform: `translateY(${room}px)`}, {transform: 'none'}];
+    const timing = {duration: durationGentle, easing: settle};
+    return [{element, frames, timing}];
+  });
+}
+
+/** Only what can be seen moves, so that a long gallery stays quick. */
+function isInView({top, bottom}: DOMRect): boolean {
+  return bottom > 0 && top < window.innerHeight;
+}
+
+function moveCard(
+  [element, now]: [Element, Place],
+  was: Place | undefined,
+  delay: number,
+): Movement[] {
+  if (!isInView(now.rect) && !(was && isInView(was.rect))) {
+    return [];
+  }
+  if (!was) {
+    const frames = [
+      {opacity: 0, transform: small},
+      {opacity: 1, transform: 'none'},
+    ];
+    const timing = {
+      duration: durationGentle,
+      easing: settle,
+      delay: returnDelay,
+    };
+    return [{element, frames, timing}];
+  }
+  const [x, y] = [was.x - now.x, was.y - now.y];
+  // A card that changes rows would cross the others, so it fades in instead.
+  if (Math.abs(y) > was.rect.height / 2) {
+    const frames = [{opacity: 0}, {opacity: 1}];
+    const timing = {duration: durationGentle, easing: ease, delay};
+    return [{element, frames, timing}];
+  }
+  if (Math.abs(x) <= 1 && Math.abs(y) <= 1) {
+    return [];
+  }
+  const frames = [
+    {transform: `translate(${x}px, ${y}px)`},
+    {transform: 'none'},
+  ];
+  const timing = {duration: durationSlow, easing: settle, delay};
+  return [{element, frames, timing}];
+}
+
+/**
+ * A copy of a card that has left, where it was. It can't be clicked, focused or
+ * read out.
+ */
+function pictureOf(
+  item: Element,
+  {rect}: Place,
+  page: DOMRect,
+): HTMLElement | undefined {
+  const picture = item.firstElementChild?.cloneNode(true);
+  if (!(picture instanceof HTMLElement)) {
+    return undefined;
+  }
+  picture.setAttribute('inert', '');
+  picture.setAttribute('aria-hidden', 'true');
+  picture.removeAttribute('data-marked');
+  picture.querySelectorAll('[id]').forEach((part) => {
+    part.removeAttribute('id');
+  });
+  Object.assign(picture.style, {
+    position: 'absolute',
+    margin: '0',
+    pointerEvents: 'none',
+    left: `${rect.left - page.left}px`,
+    top: `${rect.top - page.top}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+  });
+  return picture;
+}
+
+interface CardMovementProps {
+  /** The message that comes with a card leaving or coming back. */
+  result: Result;
+  /** What holds the message, the cards and everything around them. */
+  pageRef: RefObject<HTMLElement | null>;
+  messageRef: RefObject<HTMLElement | null>;
+}
+
+// eslint-disable-next-line @eslint-react/no-class-component -- Only a class can read the page just before React changes it.
+export class CardMovement extends Component<CardMovementProps> {
+  /** Ends what the last change started. */
+  private readonly stops: (() => void)[] = [];
+
+  override getSnapshotBeforeUpdate({result}: CardMovementProps): Before | null {
+    const {result: next, pageRef, messageRef} = this.props;
+    const moves =
+      tellsOfMove(next, result) &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // A test's stand-in for a browser may be unable to move anything.
+    return moves && pageRef.current && 'animate' in pageRef.current
+      ? measure(pageRef.current, messageRef.current)
+      : null;
+  }
+
+  override componentDidUpdate(
+    _props: CardMovementProps,
+    _state: unknown,
+    before: Before | null,
+  ): void {
+    const page = this.props.pageRef.current;
+    const message = this.props.messageRef.current;
+    if (!before || !page || !message) {
+      return;
+    }
+    // Ends the last movement first, so that what is measured is at rest.
+    this.stops.splice(0).forEach((stop) => stop());
+    const cards = [...placesOf(page)];
+    const gone = [...before.cards].filter(([card]) => !card.isConnected);
+    const delay = gone.length > 0 ? cardDelay : 0;
+    const movements = [
+      showMessage(message, before),
+      ...makeRoom(page, message, before),
+      ...cards.flatMap((card) =>
+        moveCard(card, before.cards.get(card[0]), delay),
+      ),
+    ];
+    for (const movement of movements) {
+      this.play(movement);
+    }
+    for (const [card, place] of gone) {
+      if (isInView(place.rect)) {
+        this.fadeOut(page, pictureOf(card, place, before.page));
+      }
+    }
+  }
+
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this -- React asks every class for it.
+  override render(): null {
+    return null;
+  }
+
+  private play({element, frames, timing}: Movement): Animation {
+    const animation = element.animate(frames, {...timing, fill: 'backwards'});
+    this.stops.push(() => animation.cancel());
+    return animation;
+  }
+
+  private fadeOut(page: Element, element: HTMLElement | undefined): void {
+    if (!element) {
+      return;
+    }
+    // First, so that the cards paint over it.
+    page.prepend(element);
+    const frames = [
+      {opacity: 1, transform: 'none'},
+      {opacity: 0, transform: small},
+    ];
+    const timing = {duration: durationFast, easing: ease};
+    this.play({element, frames, timing}).onfinish = () => element.remove();
+    this.stops.push(() => element.remove());
+  }
+}
