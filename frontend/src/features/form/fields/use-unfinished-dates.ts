@@ -1,38 +1,29 @@
 /* Remembers which date fields hold only part of a date. */
-import {useCallback} from 'react';
-
-import {useCurrentState} from '../use-current-state';
-
-const none: ReadonlySet<string> = new Set();
+import {useCallback, useState} from 'react';
 
 interface UnfinishedDates {
   ids: ReadonlySet<string>;
-  /** The same at this moment, also before it is drawn. */
-  read: () => ReadonlySet<string>;
   note: (fieldId: string, isUnfinished: boolean) => void;
   forgetAll: () => void;
 }
 
 export function useUnfinishedDates(): UnfinishedDates {
-  const [ids, change, read] = useCurrentState(none);
+  const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  const note = useCallback(
-    (fieldId: string, isUnfinished: boolean) => {
-      change((current) => {
-        if (current.has(fieldId) === isUnfinished) {
-          return current;
-        }
-        const next = new Set(current);
-        if (isUnfinished) {
-          next.add(fieldId);
-        } else {
-          next.delete(fieldId);
-        }
-        return next;
-      });
-    },
-    [change],
-  );
+  const note = useCallback((fieldId: string, isUnfinished: boolean) => {
+    setIds((current) => {
+      if (current.has(fieldId) === isUnfinished) {
+        return current;
+      }
+      const next = new Set(current);
+      if (isUnfinished) {
+        next.add(fieldId);
+      } else {
+        next.delete(fieldId);
+      }
+      return next;
+    });
+  }, []);
 
-  return {ids, read, note, forgetAll: () => change(() => none)};
+  return {ids, note, forgetAll: () => setIds(new Set())};
 }

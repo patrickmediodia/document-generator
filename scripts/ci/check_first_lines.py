@@ -12,12 +12,16 @@ import sys
 
 _SUFFIXES = ("js", "py", "sh", "ts", "tsx")
 _TEST = re.compile(r"\.(test|spec)\.tsx?$|(^|/)test_[^/]*\.py$|_test\.py$")
-# A comment or docstring with words. A shebang may come before it, and a
-# tool's directive does not count.
+# What opens a comment that speaks to a tool, which describes nothing.
+_DIRECTIVE = (
+    r"(?:/|@|eslint|shellcheck|prettier-ignore|globals? "
+    r"|type:|pylint:|noqa|mypy:|ruff:)"
+)
+# A comment or docstring with words. A shebang may come before it.
 _DESCRIPTION = re.compile(
     r"(?:#!.*\n)?\s*"
     r'(?:"""|//|/\*\*?|\#)'
-    r"(?!\s*(?:/|@|eslint|shellcheck))"
+    rf"(?![\s*]*{_DIRECTIVE})"
     r"[\s*]*[A-Za-z]"
 )
 

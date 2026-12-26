@@ -16,14 +16,11 @@ import {usePageRestore} from './use-page-restore';
 
 export function Pages(): ReactElement {
   // Whether closing the form would lose something, which the form answers.
-  const checkRef = useRef<() => boolean>(undefined);
+  const checkRef = useRef<() => boolean>(null);
   const hasSomethingToLose = useCallback(
     () => checkRef.current?.() === true,
     [],
   );
-  const keepCheck = useCallback((check: (() => boolean) | undefined) => {
-    checkRef.current = check;
-  }, []);
   const {openId, leftId, showsBin, binVisits, galleryVisit, ...address} =
     usePageAddress(hasSomethingToLose);
   const {isAsking, close, stay, leave} = address;
@@ -67,7 +64,7 @@ export function Pages(): ReactElement {
               isAsked: isAsking,
               onStay: stay,
               onDiscard: leave,
-              keepCheck,
+              checkRef,
             }}
           />
         )}

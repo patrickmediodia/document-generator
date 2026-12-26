@@ -189,6 +189,8 @@ export function RecycleBinMessage({
         <MessageBarTitle>{title} </MessageBarTitle>
         {text}
       </MessageBarBody>
+      {/* Its own, ahead of "Dismiss", so that Tab reaches these first. */}
+      <MessageBarActions>{actions}</MessageBarActions>
       <MessageBarActions
         containerAction={
           <Button
@@ -200,9 +202,7 @@ export function RecycleBinMessage({
             onClick={onDismiss}
           />
         }
-      >
-        {actions}
-      </MessageBarActions>
+      />
     </MessageBar>
   );
 }

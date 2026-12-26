@@ -42,6 +42,34 @@ function focusLater(ref: RefObject<HTMLButtonElement | null>) {
   requestAnimationFrame(() => ref.current?.focus());
 }
 
+interface ClearQuestionProps {
+  /** The button that asked. */
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onClear: () => void;
+}
+
+function ClearQuestion({buttonRef, onClose, onClear}: ClearQuestionProps) {
+  return (
+    <ConfirmDialog
+      title="Clear all answers?"
+      stayLabel="Cancel"
+      goOnLabel="Clear"
+      onStay={() => {
+        onClose();
+        // As for the download.
+        focusLater(buttonRef);
+      }}
+      onGoOn={onClear}
+      onDismiss={onClose}
+    >
+      {
+        "Fields go back to what the template has, or to empty. You can't undo this."
+      }
+    </ConfirmDialog>
+  );
+}
+
 interface LatestMessageProps {
   download: ReturnType<typeof useDownload>;
   template: FormTemplateRef;
@@ -107,6 +135,7 @@ export function FormActions({
   const {result, preparing, format, send, report} = download;
   const blanks = blankFields(fields, answers);
   const downloadRefs = useDownloadRefs();
+  const clearRef = useRef<HTMLButtonElement>(null);
   if (isInterrupted && asked !== undefined) {
     setAsked(undefined);
   }
@@ -163,6 +192,7 @@ export function FormActions({
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}
         downloadRefs={downloadRefs}
+        clearRef={clearRef}
       />
       {typeof asked === 'object' && (
         <BlankFieldsDialog
@@ -178,23 +208,16 @@ export function FormActions({
         />
       )}
       {asked === 'clear' && (
-        <ConfirmDialog
-          title="Clear all answers?"
-          stayLabel="Cancel"
-          goOnLabel="Clear"
-          onStay={close}
-          onGoOn={() => {
+        <ClearQuestion
+          buttonRef={clearRef}
+          onClose={close}
+          onClear={() => {
             // A running restore's message stays, to hear its answer.
             download.dismissStale();
             onClear();
             focusAfterClosing(fields[0]);
           }}
-          onDismiss={close}
-        >
-          {
-            "Fields go back to what the template has, or to empty. You can't undo this."
-          }
-        </ConfirmDialog>
+        />
       )}
     </>
   );

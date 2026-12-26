@@ -117,6 +117,16 @@ test('offers to restore the template, and keeps the answers', async () => {
   await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
 });
 
+test('puts what to do before "Dismiss" for the keyboard', async () => {
+  await downloadTooLate();
+
+  const names = within(screen.getByRole('group'))
+    .getAllByRole('button')
+    .map((each) => each.getAttribute('aria-label') ?? each.textContent);
+
+  expect(names).toStrictEqual(['Restore template', 'Dismiss']);
+});
+
 test('takes the new name of a restored template', async () => {
   await downloadTooLate({sameName: 'Offer', restoredName: 'Offer (2)'});
 

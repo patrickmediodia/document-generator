@@ -1,6 +1,6 @@
 /* The question before a form's answers are lost. */
 import {useEffect, useEffectEvent} from 'react';
-import type {ReactElement} from 'react';
+import type {ReactElement, Ref} from 'react';
 
 import {isolated} from '@/lib/isolate-name';
 import {ConfirmDialog} from './download/confirm-dialog';
@@ -12,10 +12,10 @@ export interface Closing {
   onStay: () => void;
   onDiscard: () => void;
   /**
-   * Takes the form's answer to whether closing would lose something, which is
-   * asked at the moment of closing. A form that goes takes it back.
+   * Where the form puts its answer to whether closing would lose something,
+   * which is asked at the moment of closing.
    */
-  keepCheck: (hasSomethingToLose: (() => boolean) | undefined) => void;
+  checkRef: Ref<() => boolean>;
 }
 
 interface CloseQuestionProps {

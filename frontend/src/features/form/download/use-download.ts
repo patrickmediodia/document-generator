@@ -10,7 +10,6 @@ import type {Answers} from '../answers';
 import {createDocument} from '../form-api';
 import type {DocumentFormat} from '../form-api';
 import type {FormField} from '../form-template';
-import {useCurrentState} from '../use-current-state';
 import type {BinOutcome} from '../use-restore-template';
 import {saveFile} from './save-file';
 
@@ -65,8 +64,6 @@ const extensions: Record<DocumentFormat, string> = {word: 'docx', pdf: 'pdf'};
 interface Download {
   result: Result | undefined;
   isPreparing: boolean;
-  /** The same at this moment, also before it is drawn. */
-  readIsPreparing: () => boolean;
   /**
    * The kind of file being made. Null while a restore runs, whose answer a
    * download would replace, so none can be asked for either.
@@ -120,7 +117,7 @@ export function useDownload({
     ...(restored && {outcome: restored}),
   });
   const {id, outcome} = latest;
-  const [isPreparing, setPreparing, readIsPreparing] = useCurrentState(false);
+  const [isPreparing, setIsPreparing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
@@ -150,7 +147,7 @@ export function useDownload({
   async function send(answers: Answers, asked: DocumentFormat) {
     dismiss();
     setFormat(asked);
-    setPreparing(() => true);
+    setIsPreparing(true);
     announce('Preparing…', {polite: true});
 
     const answer = await createDocument(
@@ -167,14 +164,13 @@ export function useDownload({
       onSaved(answers);
     }
     const next = toOutcome(answer, fileName, answers);
-    setPreparing(() => false);
+    setIsPreparing(false);
     report(next);
   }
 
   return {
     result: outcome && {id, outcome},
     isPreparing,
-    readIsPreparing,
     preparing: preparingOf(isRestoring, isPreparing, format),
     noteRestore: () => setIsRestoring(true),
     format,

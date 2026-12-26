@@ -297,6 +297,13 @@ def test_first_line(tmp_path: pathlib.Path, files: dict[str, str]) -> None:
         ("run.sh", "#!/bin/sh\nset -eu\n"),
         ("run.py", "import os\n"),
         ("empty.ts", "//\n"),
+        ("type.py", "# type: ignore\n"),
+        ("lint.py", "# pylint: disable=x\n"),
+        ("quiet.py", "# noqa: D100\n"),
+        ("pretty.ts", "// prettier-ignore\n"),
+        ("global.js", "/* global window */\n"),
+        ("block.ts", "/** eslint-disable */\n"),
+        ("lines.ts", "/*\n * eslint-disable\n */\n"),
     ],
 )
 def test_no_first_line(tmp_path: pathlib.Path, name: str, content: str) -> None:
