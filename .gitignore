@@ -11,3 +11,6 @@ dist/
 
 /backend/data/
 /proofs/.lake/
+
+# Settings of one computer, read by Compose.
+.env
