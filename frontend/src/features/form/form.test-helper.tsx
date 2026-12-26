@@ -17,7 +17,8 @@ const wordType =
 type Field = Record<string, unknown>;
 
 export function text(label: string, occurrences = 1): Field {
-  return {id: `name:${label}`, label, occurrences, type: 'text'};
+  const id = `name:${label}`;
+  return {id, label, occurrences, type: 'text', start: ''};
 }
 
 export function date(label: string): Field {
@@ -27,6 +28,7 @@ export function date(label: string): Field {
     occurrences: 1,
     type: 'date',
     date_format: null,
+    start: '',
   };
 }
 
@@ -42,12 +44,14 @@ export function choice(
     type: 'choice',
     allows_other: allowsOther,
     options: options.map((option) => ({label: option, value: option})),
+    start: '',
   };
 }
 
 export function checkbox(label: string, checked = false): Field {
   const id = `name:${label}`;
-  return {id, label, occurrences: 1, type: 'checkbox', checked};
+  const box = {id, label, occurrences: 1, type: 'checkbox'};
+  return {...box, checked, differs: false};
 }
 
 export function templateResponse(fields: Field[], name = 'Offer'): Response {

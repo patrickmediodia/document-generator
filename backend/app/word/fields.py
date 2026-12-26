@@ -156,7 +156,10 @@ class _Field:
         extra: dict[str, object] = {}
         if first.kind is places.Kind.CHECKBOX:
             # One answer fills every box, so it starts ticked only if all are.
-            extra = {"checked": self.states == {True}}
+            extra = {
+                "checked": self.states == {True},
+                "differs": self.has_differing_checkboxes,
+            }
         elif first.kind is places.Kind.DATE:
             extra = {"date_format": first.date_format}
         elif first.kind is places.Kind.CHOICE:

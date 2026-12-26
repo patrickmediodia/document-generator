@@ -1,4 +1,5 @@
 /* Finds what is wrong with a form's answers, and what is left blank. */
+import {startOf} from './answers';
 import type {Answers} from './answers';
 import type {FormField} from './form-template';
 
@@ -38,7 +39,8 @@ export function blankFields(
   answers: Answers,
 ): FormField[] {
   return fields.filter(
-    ({id, type}) =>
-      type !== 'checkbox' && String(answers[id] ?? '').trim() === '',
+    (field) =>
+      field.type !== 'checkbox' &&
+      String(answers[field.id] ?? startOf(field)).trim() === '',
   );
 }

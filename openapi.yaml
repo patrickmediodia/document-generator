@@ -502,6 +502,11 @@ components:
           type: boolean
           default: false
           description: Whether the template has every box of this name ticked.
+        differs:
+          title: Differs
+          type: boolean
+          default: false
+          description: Whether only some boxes of this name are ticked.
       required:
       - id
       - label

@@ -12,14 +12,18 @@ function isOtherText(field: FormField, answer: string): boolean {
   );
 }
 
+/** The small print for what a field shows. */
 export function hintOf(
   field: FormField,
-  answer: string | boolean | undefined,
+  value: string | boolean,
 ): string | undefined {
   const notes = [
     field.occurrences > 1 && `Used in ${field.occurrences} places`,
-    typeof answer === 'string' &&
-      isOtherText(field, answer) &&
+    field.type === 'checkbox' &&
+      field.differs &&
+      'Ticked in some places in the template',
+    typeof value === 'string' &&
+      isOtherText(field, value) &&
       'Not in the list. It will be used as typed',
   ].filter((note) => note !== false);
   return notes.length > 0 ? notes.join('. ') : undefined;

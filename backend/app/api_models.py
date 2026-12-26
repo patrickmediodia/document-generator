@@ -27,6 +27,11 @@ class CheckboxField(BaseModel):
         description="Whether the template has every box of this name ticked.",
         title="Checked",
     )
+    differs: bool = Field(
+        False,
+        description="Whether only some boxes of this name are ticked.",
+        title="Differs",
+    )
 
 
 class ChoiceOption(BaseModel):

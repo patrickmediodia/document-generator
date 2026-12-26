@@ -55,6 +55,7 @@ def test_a_template_stored_without_starts_or_ticks_opens(
         for field in template["fields"]:
             field.pop("start", None)
             field.pop("checked", None)
+            field.pop("differs", None)
         stores.query(
             tmp_path,
             "UPDATE versions SET fields = ?",
@@ -68,3 +69,4 @@ def test_a_template_stored_without_starts_or_ticks_opens(
     fields = answer.json()["fields"]
     assert fields[0]["start"] == ""
     assert fields[1]["checked"] is False
+    assert fields[1]["differs"] is False
