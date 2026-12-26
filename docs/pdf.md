@@ -3,7 +3,7 @@
 **Download PDF** on a template's form gives the filled template as a PDF. It
 checks the answers and asks about blank fields as **Download Word file** does,
 and saves `{name}.pdf`. A PDF can wait for its turn, so the button says
-"Preparing…" until it arrives. Closing the form gives it up.
+"Preparing…" until it arrives. Closing the form asks first, and then stops it.
 
 The page uses `POST /api/templates/{template_id}/pdfs`, which takes the same
 request as [filling](templates.md#filling).
