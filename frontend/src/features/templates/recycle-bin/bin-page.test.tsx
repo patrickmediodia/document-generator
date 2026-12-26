@@ -153,7 +153,9 @@ test('takes a restored template out of the list', async () => {
 });
 
 test('keeps a restored template out of a list that arrives late', async () => {
-  const both = () => binOf(deleted('Invoice'), deleted('Offer'));
+  function both() {
+    return binOf(deleted('Invoice'), deleted('Offer'));
+  }
   let send: (list: Response) => void = () => undefined;
   const late = new Promise<Response>((resolve) => {
     send = resolve;
@@ -190,18 +192,22 @@ test('keeps a restored template out of a list that arrives late', async () => {
   expect(names()).toStrictEqual(['Offer']);
 });
 
+/** How often a screen reader was told something with these words. */
+function timesSaid(announce: {mock: {calls: string[][]}}, words: string) {
+  return announce.mock.calls.filter(([said]) => said?.includes(words) === true)
+    .length;
+}
+
 test('announces the second of two restores too', async () => {
   const {announce} = await openBin({
     restore: () => restoredAnswer(summary('Invoice')),
   });
-  const times = () =>
-    announce.mock.calls.filter(([said]) => said.includes('is back')).length;
   press('Restore Invoice');
-  await waitFor(() => expect(times()).toBe(1));
+  await waitFor(() => expect(timesSaid(announce, 'is back')).toBe(1));
 
   press('Restore Offer');
 
-  await waitFor(() => expect(times()).toBe(2));
+  await waitFor(() => expect(timesSaid(announce, 'is back')).toBe(2));
 });
 
 test('says that a template was deleted for good before the restore', async () => {

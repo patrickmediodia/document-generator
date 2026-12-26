@@ -418,20 +418,23 @@ test('sends nothing with a year of fewer than four digits', async () => {
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
+/** How often a screen reader was told something with these words. */
+function timesSaid(announce: {mock: {calls: string[][]}}, words: string) {
+  return announce.mock.calls.filter(([said]) => said?.includes(words) === true)
+    .length;
+}
+
 test('announces the same mistake again', async () => {
   const {announce} = await openForm(library([date('Start')]));
   const start = screen.getByLabelText<HTMLInputElement>('Start');
   fireEvent.change(start, {target: {value: '0026-01-05'}});
   fireEvent.blur(start);
-  const times = () =>
-    announce.mock.calls.filter(([said]) => said.includes('Check 1 field.'))
-      .length;
 
   press('Download Word file');
-  await waitFor(() => expect(times()).toBe(1));
+  await waitFor(() => expect(timesSaid(announce, 'Check 1 field.')).toBe(1));
   press('Download Word file');
 
-  await waitFor(() => expect(times()).toBe(2));
+  await waitFor(() => expect(timesSaid(announce, 'Check 1 field.')).toBe(2));
 });
 
 test('closes the success message, and returns to Download', async () => {
