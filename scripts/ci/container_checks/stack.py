@@ -15,6 +15,23 @@ from container_checks import failures
 # The project that people run, whose data a test must never touch.
 OWN_PROJECT = "documents-generator"
 _INSIDE = pathlib.Path(__file__).resolve().parent / "inside"
+# Where a version keeps its Compose file: the first of these that it has.
+COMPOSE_FILES = ("docker/compose.yaml", "compose.yaml")
+
+
+def compose_file(folder: pathlib.Path) -> pathlib.Path:
+    """Finds the Compose file of the version in a folder.
+
+    Returns:
+        The file.
+
+    Raises:
+        failures.CheckError: The folder has none.
+    """
+    for name in COMPOSE_FILES:
+        if (folder / name).is_file():
+            return folder / name
+    raise failures.CheckError(f"{folder} has no Compose file")
 
 
 class Stack:
@@ -32,7 +49,7 @@ class Stack:
         Args:
             project: The Compose project's name.
             port: The port on this computer that the app answers on.
-            source: The folder that holds `compose.yaml`.
+            source: The main folder of the version that is tested.
             scratch: A folder for files that last as long as the test.
         """
         self.project = project
@@ -91,16 +108,13 @@ class Stack:
         Returns:
             How it ended and what it wrote.
         """
-        folder = source or self.source
-        files = ["-f", str(folder / "compose.yaml")]
+        files = ["-f", str(compose_file(source or self.source))]
         if override is not None:
             files += ["-f", str(override)]
         return self.docker(
             "compose",
             "--project-name",
             self.project,
-            "--project-directory",
-            str(folder),
             *files,
             *arguments,
             stdin=stdin,

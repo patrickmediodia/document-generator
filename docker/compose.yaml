@@ -5,7 +5,9 @@ name: documents-generator
 # Turns one document at a time into a PDF. It has no network, and it must be
 # process 1 of its container, so it has no `init`.
 x-converter: &converter
-  build: backend/converter
+  build:
+    context: ..
+    dockerfile: docker/converter.Dockerfile
   pull_policy: build
   init: false
   network_mode: none
@@ -28,7 +30,9 @@ x-converter: &converter
 
 services:
   app:
-    build: .
+    build:
+      context: ..
+      dockerfile: docker/app.Dockerfile
     # Named, so that `backup` can use the same image.
     image: ${COMPOSE_PROJECT_NAME}-app
     # A missing image is built here, and its name is never looked up elsewhere.
@@ -87,7 +91,8 @@ services:
     volumes: ["converter-4:/run/converter:ro"]
 
   # Saves, checks and restores copies of the library. It runs only when asked,
-  # as in `docker compose run --rm backup save`.
+  # as in
+  # `docker compose -f docker/compose.yaml run --rm backup save`.
   backup:
     image: ${COMPOSE_PROJECT_NAME}-app
     # It gets the image that the app's start built, and never downloads one.

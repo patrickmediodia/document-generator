@@ -10,16 +10,19 @@ FROM base AS test
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends poppler-utils \
     && rm -rf /var/lib/apt/lists/*
-COPY --chmod=755 tests/inside/stand_in.py /usr/lib/libreoffice/program/soffice.bin
-COPY tests/inside/clutter.py tests/inside/harm.py tests/inside/meddling.py \
+COPY --chmod=755 backend/converter/tests/inside/stand_in.py \
+    /usr/lib/libreoffice/program/soffice.bin
+COPY backend/converter/tests/inside/clutter.py \
+    backend/converter/tests/inside/harm.py \
+    backend/converter/tests/inside/meddling.py \
     /usr/local/lib/python3.14/site-packages/
-COPY tests/inside/app_side.py /app_side.py
-COPY tests/inside/pdf_reading.py /pdf_reading.py
-COPY converter_service converter_service
+COPY backend/converter/tests/inside/app_side.py /app_side.py
+COPY backend/converter/tests/inside/pdf_reading.py /pdf_reading.py
+COPY backend/converter/converter_service converter_service
 USER 10001:10001
 
 FROM base
-COPY fonts.conf /etc/fonts/conf.d/29-docgen.conf
+COPY backend/converter/fonts.conf /etc/fonts/conf.d/29-docgen.conf
 # Change the date to install the newest LibreOffice.
 ENV PACKAGES_UPDATED=2026-12-25
 RUN apt-get update \
@@ -39,5 +42,5 @@ RUN mkdir /tmp/home \
     && chmod -R a+rX /opt/docgen/profile \
     && find /tmp /var/tmp -mindepth 1 -delete
 # Last, so that a change of the service installs nothing again.
-COPY converter_service converter_service
+COPY backend/converter/converter_service converter_service
 USER 10001:10001

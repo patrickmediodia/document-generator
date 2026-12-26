@@ -54,7 +54,8 @@ made while it runs can mix old and new.
 
 The stored files may take 50 GB together. `DOCGEN_LIBRARY_LIMIT_GB` sets another
 whole number of gigabytes above 0, and any other value stops the start. It is a
-safety limit: the names and fields in the database do not count. An upload is
+safety limit: the names and fields in the database do not count. A container
+takes it from [`docker/.env`](containers.md#install). An upload is
 refused with status 503 and nothing of it is stored in two cases:
 
 | Code | When | What to do |
@@ -161,7 +162,7 @@ that is ticked in only some places. To read either, delete the template for
 good and upload the file again.
 
 A container keeps its library in a volume. The app does not start on a volume
-that a test version made. `docker compose down --volumes` removes it, with every
+that a test version made. `docker compose -f docker/compose.yaml down --volumes` removes it, with every
 template in it.
 
 ## Fingerprints
