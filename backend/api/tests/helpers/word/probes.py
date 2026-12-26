@@ -202,6 +202,12 @@ def _report_environment() -> None:
     check.main(lambda _: _report({"environment": environment.decode()}))
 
 
+def _complain() -> None:
+    sys.stderr.write("Secret text of a document")
+    sys.stderr.flush()
+    _write(_accepted())
+
+
 def _check_attempts() -> None:
     # A file in memory, left open as the filter refuses closing it.
     written_to = os.memfd_create("written")
@@ -234,6 +240,7 @@ _PROGRAMS: dict[str, Callable[[], None]] = {
     "flood": _flood,
     "sleep": _sleep,
     "environment": _report_environment,
+    "complain": _complain,
     "attempts": _check_attempts,
     "limits": _report_limits,
     "on-when-read": _check_and_note_when_read,

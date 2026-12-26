@@ -1,5 +1,6 @@
 """Tests saving a copy of the library."""
 
+from collections.abc import Callable
 import hashlib
 import pathlib
 import subprocess
@@ -252,3 +253,74 @@ def test_makes_no_copy_of_a_damaged_database(
     assert ran.code == 1
     assert "No copy was made" in ran.output
     assert "When save makes no copy" in ran.output
+
+
+def test_saves_over_what_an_interrupted_save_left(
+    folders: backups.Folders,
+) -> None:
+    """Checks a half-written copy of the database on the library's disk."""
+    backups.add(folders.data, _FIRST)
+    (folders.data / "save.tmp").write_bytes(b"half written" * 1000)
+
+    ran = folders.run("save")
+
+    assert ran.code == 0, ran.output
+
+
+def _during_a_save(
+    folders: backups.Folders,
+    monkeypatch: pytest.MonkeyPatch,
+    action: Callable[[], backups.Ran],
+) -> backups.Ran:
+    """Saves, and runs something while the first file is written.
+
+    Returns:
+        How that ended.
+    """
+    write = file_folder.FileFolder.write
+    ran: list[backups.Ran] = []
+    started: list[str] = []
+
+    def during(
+        folder: file_folder.FileFolder, sha256: str, content: bytes
+    ) -> None:
+        if folder.directory == folders.backup and not started:
+            started.append(sha256)
+            ran.append(action())
+        write(folder, sha256, content)
+
+    monkeypatch.setattr(file_folder.FileFolder, "write", during)
+    folders.save()
+    return ran[0]
+
+
+def test_one_save_at_a_time_writes_into_a_folder(
+    folders: backups.Folders,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks two libraries that are saved into one folder."""
+    backups.add(folders.data, _FIRST)
+    other = backups.Folders(tmp_path / "other", folders.backup)
+    backups.add(other.data, _SECOND)
+
+    second = _during_a_save(folders, monkeypatch, lambda: other.run("save"))
+
+    assert second.code == 1
+    assert "Another save into this folder" in second.output
+
+
+def test_refuses_to_restore_while_a_save_runs(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that the library stays as it is until it is copied."""
+    backups.add(folders.data, _FIRST)
+    name = folders.save()
+    backups.add(folders.data, _SECOND)
+
+    restored = _during_a_save(
+        folders, monkeypatch, lambda: folders.run("restore", name)
+    )
+
+    assert restored.code == 1, restored.output
+    assert backups.contents(folders.data) == {_FIRST, _SECOND}

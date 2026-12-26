@@ -546,9 +546,9 @@ def test_merges_places_that_only_differ_in_detail() -> None:
 
 def test_orders_and_labels_a_field_by_its_first_place() -> None:
     """Checks a name that a marker and, after another field, a control use."""
-    controls = documents.control(
-        documents.TEXT, tag="b"
-    ) + documents.control(documents.TEXT, tag="First_Name")
+    controls = documents.control(documents.TEXT, tag="b") + documents.control(
+        documents.TEXT, tag="First_Name"
+    )
 
     found = _fields(
         "<w:p><w:r><w:t>{{first name}}</w:t></w:r>" + controls + "</w:p>"
