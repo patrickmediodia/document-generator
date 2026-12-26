@@ -121,9 +121,9 @@ def test_few_connections_can_wait_to_be_accepted() -> None:
             address = str(folders.paths[0] / "converter.sock")
             for client in clients:
                 client.setblocking(False)
-            refused = [client.connect_ex(address) for client in clients]
+            results = [client.connect_ex(address) for client in clients]
 
-            assert refused.count(0) <= 2
+            assert 1 <= results.count(0) <= 2
         finally:
             for client in (*clients, listener):
                 client.close()

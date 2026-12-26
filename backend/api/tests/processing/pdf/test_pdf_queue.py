@@ -342,17 +342,20 @@ def test_a_request_that_had_a_converter_goes_first() -> None:
     _with_a_waiting_request(scenario)
 
 
-def test_a_request_that_had_a_converter_waits_without_a_place(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("limit", ["PLACES", "WAITING_BYTES"])
+def test_a_request_that_had_a_converter_waits_though_the_queue_is_full(
+    monkeypatch: pytest.MonkeyPatch, limit: str
 ) -> None:
-    """Checks that a full queue does not refuse it."""
+    """Checks that neither limit of the queue refuses it."""
 
     async def scenario(
         turns: dispatcher.Dispatcher[str], waiting: asyncio.Task[str]
     ) -> None:
-        monkeypatch.setattr(dispatcher, "PLACES", 0)
+        monkeypatch.setattr(dispatcher, limit, 0)
         deadline = asyncio.get_running_loop().time() + 10
-        again = asyncio.create_task(turns.take(_ONE, deadline, again=True))
+        again = asyncio.create_task(
+            turns.take(_ONE, deadline, size=1, again=True)
+        )
         await _settle()
 
         assert not again.done()
@@ -383,6 +386,33 @@ def test_a_request_that_leaves_frees_its_memory(
         assert not following.done()
         following.cancel()
         waiting.cancel()
+
+    _with_a_waiting_request(scenario)
+
+
+def test_a_request_that_gets_a_converter_frees_its_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks that the next large document can wait."""
+
+    async def scenario(
+        turns: dispatcher.Dispatcher[str], waiting: asyncio.Task[str]
+    ) -> None:
+        monkeypatch.setattr(dispatcher, "WAITING_BYTES", 10)
+        deadline = asyncio.get_running_loop().time() + 10
+        turns.offer("converter")
+        await waiting
+        large = asyncio.create_task(turns.take(_ONE, deadline, size=10))
+        await _settle()
+        turns.finished(_ONE)
+        turns.offer("converter")
+        await large
+
+        following = asyncio.create_task(turns.take(_ONE, deadline, size=10))
+        await _settle()
+
+        assert not following.done()
+        following.cancel()
 
     _with_a_waiting_request(scenario)
 
