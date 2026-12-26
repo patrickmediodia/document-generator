@@ -187,9 +187,10 @@ def _arm_upgrade(patch: pytest.MonkeyPatch, step: str) -> None:
         _arm(patch, Kill(template_names, "numbered"))
 
 
-def _first_copy() -> str:
+def _copy(*, newest: bool) -> str:
     copies = pathlib.Path(os.environ["DOCGEN_BACKUP_DIR"], "copies")
-    return min(path.stem for path in copies.glob("*.sqlite3"))
+    names = sorted(path.stem for path in copies.glob("*.sqlite3"))
+    return names[-1 if newest else 0]
 
 
 def _remove(
@@ -218,11 +219,14 @@ def main() -> None:
     directory, action, step = sys.argv[1:]
     store = stores.store(pathlib.Path(directory))
     patch = pytest.MonkeyPatch()
-    if action in ("save", "restore"):
-        steps = SAVING if action == "save" else RESTORING
-        _arm(patch, steps[step])
-        names = ["restore", _first_copy()] if action == "restore" else ["save"]
-        command_line.main(names)
+    if action == "save":
+        _arm(patch, SAVING[step])
+        command_line.main(["save"])
+        return
+    if action.startswith("restore"):
+        _arm(patch, RESTORING[step])
+        copy = _copy(newest=action == "restore newest")
+        command_line.main(["restore", copy])
         return
     if action == "change":
         _tear(pathlib.Path(directory))

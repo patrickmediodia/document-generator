@@ -1,6 +1,6 @@
 """Keeps the files of the library in a folder, each named by its SHA-256."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 import contextlib
 import hashlib
 import os
@@ -99,6 +99,29 @@ def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:
     """
     with staged_copy(source, target) as part:
         put_in_place(part, target)
+
+
+def write_whole(path: pathlib.Path, content: bytes) -> None:
+    """Puts a private file in place, whole or not at all.
+
+    It stays through a power cut only once its folder is flushed.
+
+    Raises:
+        StorageError: The file cannot be written.
+    """
+    part = path.with_name(f"{path.name}{_PART}")
+    with _storage_errors():
+        part.unlink(missing_ok=True)
+        try:
+            with os.fdopen(os.open(part, _CREATE, 0o600), "wb") as file:
+                file.write(content)
+                file.flush()
+                os.fsync(file.fileno())
+            part.replace(path)
+        finally:
+            # Still there only after a failure.
+            with contextlib.suppress(OSError):
+                part.unlink(missing_ok=True)
 
 
 class Found(typing.NamedTuple):
@@ -283,21 +306,17 @@ class FileFolder:
         Raises:
             StorageError: The file cannot be written.
         """
-        path = self._path(sha256)
-        part = self._part(sha256)
-        with _storage_errors():
-            part.unlink(missing_ok=True)
-            try:
-                with os.fdopen(os.open(part, _CREATE, 0o600), "wb") as file:
-                    file.write(content)
-                    file.flush()
-                    os.fsync(file.fileno())
-                part.replace(path)
-            finally:
-                # Still there only after a failure. Nobody else removes it if
-                # the file that it repairs stays in use.
-                with contextlib.suppress(OSError):
-                    part.unlink(missing_ok=True)
+        write_whole(self._path(sha256), content)
+
+    def flush_folders(self, files: Iterable[str]) -> None:
+        """Flushes the folder of each file, each folder once.
+
+        Raises:
+            StorageError: A folder cannot be flushed.
+        """
+        folders = {sha256[:2]: sha256 for sha256 in files}
+        for sha256 in folders.values():
+            self.flush_folder(sha256)
 
     def flush_folder(self, sha256: str) -> None:
         """Puts on the disk that a file is there, or that it is gone.

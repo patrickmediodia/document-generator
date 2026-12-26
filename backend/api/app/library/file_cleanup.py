@@ -25,6 +25,13 @@ def _log_kept(kept: str, error: Exception) -> None:
             error,
         )
         return
+    if isinstance(error, errors.UnreadableMarkerError):
+        _LOGGER.error(
+            "%s kept, because %s. Restore the copy again to clear it up.",
+            kept,
+            error,
+        )
+        return
     _LOGGER.warning("%s kept for now: %s", kept, error)
 
 
@@ -60,22 +67,36 @@ class FileCleanup:
     def _remove_unrecorded(self) -> None:
         # Nobody writes a file while the library is held.
         with self._database.held() as held:
-            restoring = restore_marker.is_there(self._files)
+            marker = restore_marker.read(self._files)
             found = self._files.found()
-            if not (restoring or found.parts):
+            if marker is None and not found.parts:
                 return
             held.require_sound()
             for sha256 in found.parts:
                 self._files.remove_part(sha256)
-            if not restoring:
+            if marker is None:
                 return
-            # Or a power cut could bring the replaced database back, without
-            # its files.
-            self._files.flush()
-            for sha256 in found.files - held.named_files():
-                self._files.remove(sha256)
-                self._files.flush_folder(sha256)
-            restore_marker.remove(self._files)
+            unnamed = found.files - held.named_files()
+            if {file.sha256 for file in held.used_files()} in marker.copies:
+                self._finish_restore(unnamed)
+                return
+            self._finish_restore(unnamed & marker.added)
+            if kept := len(unnamed - marker.added):
+                _LOGGER.warning(
+                    "After an unfinished restore, %d files that no record names"
+                    " are kept, because the backup folder may not have them.",
+                    kept,
+                )
+
+    def _finish_restore(self, files: set[str]) -> None:
+        # First, or a power cut could bring the replaced database back, without
+        # its files.
+        self._files.flush()
+        for sha256 in files:
+            self._files.remove(sha256)
+        self._files.flush_folders(files)
+        # Last, so that the next start goes on with what failed.
+        restore_marker.remove(self._files)
 
     def remove_all(self, stopping: Callable[[], bool] = lambda: False) -> None:
         """Removes what a deletion, a crash or a failure left behind.

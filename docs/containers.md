@@ -223,9 +223,10 @@ enough is deleted or the limit is raised.
 A restore works also over a damaged library or one of a newer version, and
 on a new computer. If it fails or is interrupted, the library is the old one or
 the restored one, never a mix: run it again. If you start the app instead, the
-start removes the files that the library it finds does not name, like a finished
-restore. It needs room for both databases,
-and for the files that the library lacks, until it ends.
+start removes what the restore had put in, or what it had replaced. If you put
+in yet another database by hand first, the start removes only files that the
+restore had put in, which the backup folder still has. A restore needs room for
+both databases, and for the files that the library lacks, until it ends.
 
 ## When restore cannot apply a journal
 
@@ -284,6 +285,10 @@ Stop the app and keep the library as it is, with the
 [copy command above](#restore). Then [restore](#restore) an earlier copy, and
 upload the files that were added since from the folder that you kept.
 
+A damaged library of an older format is not upgraded, and nothing in it is
+changed. Do the same. The version that you used before still opens it, but **it
+may delete good files when it starts**, so keep the library first.
+
 ## A full disk
 
 The app refuses uploads while less than 1 GB is free, and a start then logs "The
@@ -297,7 +302,8 @@ which holds the names and fields of the templates but not their files.
 ## When an update cannot upgrade the library
 
 The new version does not start, and changes nothing, if it cannot read a
-template, or if the disk has no room. For room, free three times the size of
+template, if the disk has no room, or if the database is damaged. For damage, see
+[above](#a-damaged-database). For room, free three times the size of
 `templates.sqlite3` and start again.
 
 For a template, the log names its row and ID. Start the older version again,

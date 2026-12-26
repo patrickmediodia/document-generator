@@ -1,5 +1,6 @@
 """Kills `save` and `restore` at each step, and runs them again."""
 
+from collections.abc import Callable
 import os
 import pathlib
 import signal
@@ -20,6 +21,7 @@ _FIRST = b"first" * 1000
 _SECOND = b"second" * 1000
 _LATER = b"later" * 1000
 _MARKER = "restore.unfinished"
+_DATABASE = "templates.sqlite3"
 
 
 def _kill(folders: backups.Folders, action: str, step: str) -> None:
@@ -159,14 +161,14 @@ def test_the_next_start_goes_on_with_a_removal_that_failed(
 ) -> None:
     """Fails after the first of two files."""
     _interrupt_a_restore(folders)
-    real = file_folder.FileFolder.flush_folder
+    real = file_folder.FileFolder.remove
 
     def fail(files: file_folder.FileFolder, sha256: str) -> None:
         real(files, sha256)
         raise errors.StorageError("disk trouble")
 
     with monkeypatch.context() as patch:
-        patch.setattr(file_folder.FileFolder, "flush_folder", fail)
+        patch.setattr(file_folder.FileFolder, "remove", fail)
         with stores.client(folders.data):
             pass
     assert len(stores.leftovers(folders.data)) == 1
@@ -209,7 +211,8 @@ def test_nothing_is_put_back_if_the_marker_cannot_be_written(
     saved = folders.save()
     backups.delete_all(folders.data)
     backups.add(folders.data, _LATER)
-    (folders.data / _MARKER).symlink_to(folders.data / "missing" / "folder")
+    # Nothing can be renamed to the name of a folder.
+    (folders.data / _MARKER).mkdir()
 
     assert folders.run("restore", saved).code == 1
 
@@ -217,18 +220,178 @@ def test_nothing_is_put_back_if_the_marker_cannot_be_written(
     assert not stores.leftovers(folders.data)
 
 
-def test_a_marker_that_an_older_version_left_costs_no_file(
+def test_an_upload_by_a_version_that_ignores_the_marker_stays(
     folders: backups.Folders,
 ) -> None:
-    """Checks uploads and a finished restore that did not look at it."""
+    """Checks a restore that was stopped once its database was in place."""
     backups.add(folders.data, _FIRST, _SECOND)
-    (folders.data / _MARKER).touch()
+    folders.save()
+    backups.add(folders.data, _LATER)
+    _kill(folders, "restore", "database swapped")
+    marker = (folders.data / _MARKER).read_bytes()
+    with stores.client(folders.data):
+        pass
+    backups.add(folders.data, b"new")
+    (folders.data / _MARKER).write_bytes(marker)
 
     with stores.client(folders.data):
         pass
 
-    assert backups.contents(folders.data) == {_FIRST, _SECOND}
+    assert backups.contents(folders.data) == {_FIRST, _SECOND, b"new"}
     assert not (folders.data / _MARKER).exists()
+
+
+@pytest.mark.parametrize("step", ["files put back", "database swapped"])
+@pytest.mark.parametrize("templates", [0, 1])
+def test_a_database_put_in_by_hand_costs_no_file(
+    folders: backups.Folders,
+    tmp_path: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+    templates: int,
+    step: str,
+) -> None:
+    """Checks an empty and an older one, and then the right one again."""
+    present = (_FIRST, _SECOND, _LATER)
+    backups.add(folders.data, _FIRST)
+    older = (folders.data / _DATABASE).read_bytes()
+    backups.add(folders.data, _SECOND)
+    folders.save()
+    backups.add(folders.data, _LATER)
+    right = (folders.data / _DATABASE).read_bytes()
+    _kill(folders, "restore", step)
+    if not templates:
+        backups.add(tmp_path / "new")
+        older = (tmp_path / "new" / _DATABASE).read_bytes()
+    (folders.data / _DATABASE).write_bytes(older)
+
+    with stores.client(folders.data):
+        pass
+
+    assert "no record names" in caplog.text
+    (folders.data / _DATABASE).write_bytes(right)
+    assert backups.contents(folders.data) == set(present)
+
+
+@pytest.mark.parametrize("first", ["files put back", "database swapped"])
+@pytest.mark.parametrize("second", [*killed.RESTORING])
+def test_another_copy_over_an_unfinished_restore(
+    folders: backups.Folders, first: str, second: str
+) -> None:
+    """Kills two restores, of two copies, and then starts."""
+    backups.add(folders.data, _FIRST)
+    folders.save()
+    backups.delete_all(folders.data)
+    backups.add(folders.data, _SECOND)
+    folders.save()
+    backups.delete_all(folders.data)
+    backups.add(folders.data, _LATER)
+    _kill(folders, "restore", first)
+
+    _kill(folders, "restore newest", second)
+
+    with stores.client(folders.data):
+        pass
+    assert backups.contents(folders.data) in ({_FIRST}, {_SECOND}, {_LATER})
+    assert not stores.leftovers(folders.data)
+    assert not list(folders.data.glob(f"{_MARKER}*"))
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda whole: whole[:0],
+        lambda whole: whole[: len(whole) // 2],
+        lambda whole: whole[:-1],
+        lambda _: b"[]",
+        lambda _: b'{"copies": [[1]], "added": []}',
+        lambda _: b'{"copies": [["x"]], "added": []}',
+        lambda whole: b"\xff" + whole,
+    ],
+    ids=["empty", "half", "last", "shape", "number", "name", "text"],
+)
+def test_a_marker_that_cannot_be_read_costs_no_file(
+    folders: backups.Folders,
+    caplog: pytest.LogCaptureFixture,
+    spoil: Callable[[bytes], bytes],
+) -> None:
+    """Checks that the start says so, and that restoring again helps."""
+    saved = _interrupt_a_restore(folders)
+    marker = folders.data / _MARKER
+    marker.write_bytes(spoil(marker.read_bytes()))
+
+    with stores.client(folders.data):
+        pass
+
+    assert len(list(folders.data.glob("files/??/*"))) == 3
+    assert marker.exists()
+    assert "restore.unfinished cannot be read" in caplog.text
+    assert folders.run("restore", saved).code == 0
+    assert not stores.leftovers(folders.data)
+    assert not marker.exists()
+
+
+def test_a_full_disk_for_the_marker_leaves_the_earlier_one(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that nothing is put back, and the next start still cleans."""
+    saved = _interrupt_a_restore(folders)
+    before = (folders.data / _MARKER).read_bytes()
+    real = file_folder.write_whole
+
+    def no_room(path: pathlib.Path, content: bytes) -> None:
+        if path.name == _MARKER:
+            raise errors.DiskFullError("no room")
+        real(path, content)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(file_folder, "write_whole", no_room)
+        ran = folders.run("restore", saved)
+
+    assert ran.code == 1
+    assert "A disk is full" in ran.output
+    assert (folders.data / _MARKER).read_bytes() == before
+    with stores.client(folders.data):
+        pass
+    assert backups.contents(folders.data) == {_LATER}
+    assert not stores.leftovers(folders.data)
+
+
+def test_a_start_after_a_restore_flushes_each_folder_once(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks 40 files in 2 folders, with the data folder flushed first."""
+    files = [b"%d" % number for number in range(20_000)]
+    chosen = [
+        content
+        for content in files
+        if stores.template(content).sha256[:2] in ("00", "01")
+    ][:40]
+    backups.add(folders.data, *chosen)
+    folders.save()
+    backups.delete_all(folders.data)
+    _kill(folders, "restore", "files put back")
+    flushed: list[str] = []
+    real = file_folder.FileFolder.flush
+    real_folder = file_folder.FileFolder.flush_folder
+
+    def flush(library: file_folder.FileFolder) -> None:
+        assert len(stores.leftovers(folders.data)) == len(chosen)
+        flushed.append("data")
+        real(library)
+
+    def flush_folder(library: file_folder.FileFolder, sha256: str) -> None:
+        assert (folders.data / _MARKER).exists()
+        flushed.append(sha256[:2])
+        real_folder(library, sha256)
+
+    monkeypatch.setattr(file_folder.FileFolder, "flush", flush)
+    monkeypatch.setattr(file_folder.FileFolder, "flush_folder", flush_folder)
+    with stores.client(folders.data):
+        pass
+
+    assert flushed[0] == "data"
+    assert sorted(flushed[1:]) == ["00", "01"]
+    assert not stores.leftovers(folders.data)
 
 
 def test_saves_after_a_crash_without_a_start(

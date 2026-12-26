@@ -123,7 +123,7 @@ upgraded first.
 | `files` is not a folder | Move it away, and put the library's folder there |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
 | A newer version of the app wrote the library | Start that version |
-| The library cannot be upgraded | Make room on its disk, or see [what to do about a template](containers.md#when-an-update-cannot-upgrade-the-library) |
+| The library cannot be upgraded | Make room on its disk, see [a damaged database](containers.md#a-damaged-database), or see [what to do about a template](containers.md#when-an-update-cannot-upgrade-the-library) |
 | A test version of the app made the library | Choose an empty directory and upload the templates again |
 | SQLite cannot flush folders, as in some systems' own Python | Use the Python that uv installs, or the app's container |
 

@@ -6,6 +6,7 @@ import pathlib
 
 from app import errors
 from app.library import folder_lock
+from app.library import restore_marker
 
 # The database of a save, before it moves to the backup folder.
 SAVE_COPY = "save.tmp"
@@ -48,6 +49,8 @@ def remove(data_directory: pathlib.Path) -> None:
     """
     try:
         _remove_database(data_directory / RESTORE_COPY)
+        marker = data_directory / f"{restore_marker.NAME}.part"
+        marker.unlink(missing_ok=True)
         # A new library has no folder to lock yet.
         with (
             contextlib.suppress(errors.LockedError, FileNotFoundError),

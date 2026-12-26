@@ -5,10 +5,18 @@ import sqlite3
 from app import errors
 
 
+def is_whole(connection: sqlite3.Connection) -> bool:
+    """Compares each index with its table. It reads the whole database.
+
+    Returns:
+        False if anything does not agree.
+    """
+    rows = connection.execute("PRAGMA integrity_check").fetchall()
+    return rows == [("ok",)]
+
+
 def is_sound(connection: sqlite3.Connection) -> bool:
     """Compares each index with its table, and follows each reference.
-
-    It reads the whole database.
 
     Returns:
         False if anything does not agree.
@@ -17,7 +25,7 @@ def is_sound(connection: sqlite3.Connection) -> bool:
         DatabaseError: The database is too damaged to compare.
     """
     return (
-        connection.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        is_whole(connection)
         and connection.execute("PRAGMA foreign_key_check").fetchone() is None
     )
 

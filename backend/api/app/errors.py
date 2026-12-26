@@ -33,6 +33,10 @@ class JournalError(StorageError):
         self.journal = journal
 
 
+class UnreadableMarkerError(StorageError):
+    """What an unfinished restore has left to do cannot be read."""
+
+
 class UnflushedError(StorageError):
     """A file is in place, but may not stay through a power cut."""
 
