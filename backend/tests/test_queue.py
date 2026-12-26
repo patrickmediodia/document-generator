@@ -10,6 +10,7 @@ import uuid
 
 from anyio import to_thread
 import apps
+import bins
 import controlled_time
 import fastapi
 from fastapi import testclient
@@ -523,7 +524,7 @@ def test_a_slow_check_holds_up_nobody_else(
         )
         listed = await asyncio.to_thread(store.summaries)
         assert len(listed) == 5
-        assert await asyncio.to_thread(store.delete, listed[0].id)
+        assert await asyncio.to_thread(bins.remove, store, listed[0].id)
         assert not slow.status
         app.programs.finish(b"slow")
         assert await slow.answer() == (201, "")

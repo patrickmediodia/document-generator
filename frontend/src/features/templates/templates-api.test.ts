@@ -145,6 +145,27 @@ test('tells a stored file from a new one by the status', async () => {
   ).resolves.toMatchObject({kind: 'ok', data: {wasStored: true}});
 });
 
+test('reads when a stored template was deleted', async () => {
+  const deleted = {...created, deleted_at: '2026-12-24T12:00:00Z'};
+  answerWith(() => Response.json(deleted, {status: 200}));
+
+  await expect(
+    uploadTemplate(invoiceUpload(), neverAborted()),
+  ).resolves.toMatchObject({
+    kind: 'ok',
+    data: {wasStored: true, deletedAt: '2026-12-24T12:00:00Z'},
+  });
+});
+
+test('does not use an answer whose time of deletion is no time', async () => {
+  const wrong = {...created, deleted_at: 'yesterday'};
+  answerWith(() => Response.json(wrong, {status: 200}));
+
+  await expect(
+    uploadTemplate(invoiceUpload(), neverAborted()),
+  ).resolves.toStrictEqual({kind: 'unanswered'});
+});
+
 test.each([
   {status: 403, code: 'request_not_allowed'},
   {status: 404, code: 'template_not_found'},

@@ -1,10 +1,12 @@
 """Uploads to an application and looks into its database."""
 
+from collections.abc import Callable, Iterator
 import contextlib
 import datetime
 import hashlib
 import os
 import pathlib
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -15,8 +17,10 @@ import documents
 from fastapi import testclient
 import httpx2
 import pytest
+import statements
 
 from app import api_models
+from app import errors
 from app import file_folder
 from app import template_store
 from app.database import sqlite
@@ -278,3 +282,67 @@ def bytes_read_by(directory: pathlib.Path, method: str) -> int:
         text=True,
     )
     return int(counted.stdout)
+
+
+def refuse_to_save(patch: pytest.MonkeyPatch) -> None:
+    """Lets every change of a database fail when it is saved, as a full disk."""
+
+    def before(connection: sqlite3.Connection, sql: str) -> None:
+        del connection
+        if sql == "COMMIT":
+            error = sqlite3.OperationalError("database or disk is full")
+            error.sqlite_errorcode = sqlite3.SQLITE_FULL
+            raise error
+
+    statements.before_each(patch, before)
+
+
+def kill_when_saving(patch: pytest.MonkeyPatch, *, journal: bool) -> None:
+    """Lets the next change of a database be its process's last step.
+
+    Args:
+        patch: Undoes this.
+        journal: True if SQLite has written part of the change into the file.
+    """
+
+    def before(connection: sqlite3.Connection, sql: str) -> None:
+        if sql == "COMMIT":
+            if journal:
+                leave_a_journal(connection)
+            os.kill(os.getpid(), signal.SIGKILL)
+
+    statements.before_each(patch, before)
+
+
+def report_failure_after_writing(patch: pytest.MonkeyPatch) -> None:
+    """Makes each change report a failure although it was saved."""
+    real = sqlite.Database.writing
+
+    @contextlib.contextmanager
+    def reported(database: sqlite.Database) -> Iterator[sqlite3.Connection]:
+        with real(database) as connection:
+            yield connection
+        raise errors.StorageError("reported")
+
+    patch.setattr(sqlite.Database, "writing", reported)
+
+
+def before_the_next_change(
+    patch: pytest.MonkeyPatch, act: Callable[[], None]
+) -> None:
+    """Lets something happen before the next change gets its turn.
+
+    Args:
+        patch: Undoes this.
+        act: What happens. Its own changes are not held up.
+    """
+    real = sqlite.Database.writing
+
+    @contextlib.contextmanager
+    def later(database: sqlite.Database) -> Iterator[sqlite3.Connection]:
+        patch.setattr(sqlite.Database, "writing", real)
+        act()
+        with real(database) as connection:
+            yield connection
+
+    patch.setattr(sqlite.Database, "writing", later)

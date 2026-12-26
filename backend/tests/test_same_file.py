@@ -113,7 +113,8 @@ def test_uploads_and_deletions_of_one_file_at_once(
         while not done.is_set():
             for item in _summaries(client):
                 identifier = item["id"]
-                response = client.delete(f"/api/templates/{identifier}")
+                client.delete(f"/api/templates/{identifier}")
+                response = client.delete(f"/api/recycle-bin/{identifier}")
                 deleted += response.status_code == 204
         return deleted
 
@@ -129,7 +130,7 @@ def test_uploads_and_deletions_of_one_file_at_once(
     assert deleter.result() > 0
     for response in responses:
         assert response.status_code in (200, 201), response.text
-        assert set(_object(response)) == {
+        assert set(_object(response)) - {"deleted_at", "same_name"} == {
             "id",
             "name",
             "uploaded_at",

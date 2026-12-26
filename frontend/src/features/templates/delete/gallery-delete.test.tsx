@@ -157,3 +157,13 @@ test('keeps a card deleted when an older list arrives afterwards', async () => {
     screen.getByRole('heading', {name: 'Add your first template'}),
   ).toBeDefined();
 });
+
+test('says that the template goes to the recycle bin', async () => {
+  await openDialog(deleted);
+
+  expect(
+    screen.getByText(
+      "It goes to the recycle bin, which removes it after 30 days. The Word file you uploaded it from isn't affected.",
+    ),
+  ).toBeDefined();
+});

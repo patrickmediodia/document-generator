@@ -224,7 +224,8 @@ test.describe(() => {
     const dialog = page.getByRole('alertdialog');
     const confirm = dialog.getByRole('button', {name: 'Delete'});
 
-    await confirm.scrollIntoViewIfNeeded();
+    // Scrolls even if only an edge of the button is off the screen.
+    await confirm.evaluate((button) => button.scrollIntoView());
     await expect(confirm).toBeInViewport({ratio: 1});
     await confirm.click();
 

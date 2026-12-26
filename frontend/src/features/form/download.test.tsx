@@ -278,6 +278,23 @@ test('removes an old result when an answer changes', async () => {
   expect(screen.queryByText('Offer.docx downloaded.')).toBeNull();
 });
 
+test('says that a template in the recycle bin was deleted', async () => {
+  await openForm(
+    library(fields, () =>
+      Response.json(
+        {code: 'template_in_recycle_bin', message: 'Binned.'},
+        {status: 404},
+      ),
+    ),
+  );
+  fillIn();
+
+  press('Download Word file');
+
+  await screen.findByText('This template was deleted.');
+  expect(textbox('Client').value).toBe('Ada');
+});
+
 test('keeps the answers when a download fails again after a deletion', async () => {
   let requests = 0;
   await openForm(

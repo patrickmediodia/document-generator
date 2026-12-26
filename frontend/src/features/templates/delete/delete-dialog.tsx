@@ -63,7 +63,7 @@ export function DeleteDialog({
           </DialogTitle>
           <DialogContent>
             {
-              "You can't undo this. The Word file you uploaded it from isn't affected."
+              "It goes to the recycle bin, which removes it after 30 days. The Word file you uploaded it from isn't affected."
             }
             {failure !== undefined && (
               <div ref={bringIntoView} className={styles.failure}>

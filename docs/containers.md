@@ -229,14 +229,16 @@ docker compose run --rm --entrypoint rm backup /data/kept.sqlite3-journal /data/
   can still read it: if you went back from one, run the install command in its
   folder again. If no newer version made it, keep the library as it is, with the
   [copy command above](#restore), then [restore](#restore) an earlier copy that
-  has the template. Without such a copy, delete it by its ID and upload its file
-  again:
+  has the template. Without such a copy, delete it by its ID, also from the
+  recycle bin, and upload its file again:
 
   ```sh
   curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
+  curl -X DELETE http://127.0.0.1:8000/api/recycle-bin/TEMPLATE_ID
   ```
 
-- **A damaged file:** upload the same file again, or delete its template.
+- **A damaged file:** upload the same file again, or delete its template for
+  good.
 - **A damaged database:** keep the library as it is, with the
   [copy command above](#restore), then [restore](#restore) an earlier copy.
 - **A full disk:** make room on the disk that it names.

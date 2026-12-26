@@ -10,6 +10,7 @@ from app import response_headers
 from app.routers import documents
 from app.routers import health
 from app.routers import pdfs
+from app.routers import recycle_bin
 from app.routers import templates
 
 
@@ -54,6 +55,7 @@ def create_app(
     application.include_router(templates.router)
     application.include_router(documents.router)
     application.include_router(pdfs.router)
+    application.include_router(recycle_bin.router)
     if frontend_directory is not None:
         # The page has one address, so any other unknown path stays a 404.
         application.frontend(

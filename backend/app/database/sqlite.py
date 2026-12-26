@@ -22,7 +22,7 @@ from app.database import sqlite_upgrade
 _LOGGER = logging.getLogger("uvicorn.error")
 FILE_NAME = "templates.sqlite3"
 # Each template with its current version.
-_TEMPLATE = (
+TEMPLATE_QUERY = (
     "SELECT templates.id, templates.name, versions.uploaded_at,"
     " versions.sha256, versions.fields, versions.notices FROM templates"
     " JOIN versions ON versions.template_id = templates.id"
@@ -103,6 +103,56 @@ def _summary(
         return None
 
 
+class Binned(typing.NamedTuple):
+    """A template that is in the recycle bin.
+
+    Attributes:
+        same_name: The template in the gallery with the same name, if any.
+    """
+
+    same_name: api_models.TemplateName | None
+
+
+def has_name(connection: sqlite3.Connection, name: str) -> bool:
+    """Looks for a template in the gallery with this name.
+
+    Returns:
+        True if one has it, compared as names are.
+    """
+    return _with_name_key(connection, template_names.name_key(name)) is not None
+
+
+def _with_name_key(
+    connection: sqlite3.Connection, key: str
+) -> api_models.TemplateName | None:
+    row = connection.execute(
+        "SELECT id, name FROM templates"
+        " WHERE name_key = ? AND deleted_at IS NULL",
+        (key,),
+    ).fetchone()
+    if row is None:
+        return None
+    return api_models.TemplateName(id=row[0], name=row[1])
+
+
+def _binned(
+    connection: sqlite3.Connection, identifier: uuid.UUID
+) -> Binned | None:
+    """Looks for a template in the recycle bin. Its details are not read.
+
+    Returns:
+        What is known of it, or None if the recycle bin has no such template.
+    """
+    row = connection.execute(
+        "SELECT name_key FROM templates"
+        " WHERE id = ? AND deleted_at IS NOT NULL",
+        (str(identifier),),
+    ).fetchone()
+    if row is None:
+        return None
+    return Binned(_with_name_key(connection, row[0]))
+
+
 class Change:
     """What one block of `Database.change` can do with its file."""
 
@@ -144,18 +194,36 @@ class Change:
         total: int = self._connection.execute(query).fetchone()[0]
         return total
 
-    def template_with_file(self) -> api_models.Template | None:
-        """Reads the template that has this file.
+    def template_with_file(
+        self,
+    ) -> api_models.Template | api_models.StoredTemplate | None:
+        """Reads the template that has this file, also in the recycle bin.
 
         Returns:
-            The template, or None if no template has the file.
+            The template, with when it was deleted if it is in the recycle bin,
+            or None if no template has the file.
         """
         row = self._connection.execute(
-            f"{_TEMPLATE} JOIN versions AS holding"
+            f"{TEMPLATE_QUERY} JOIN versions AS holding"
             " ON holding.template_id = templates.id WHERE holding.sha256 = ?",
             (self._sha256,),
         ).fetchone()
-        return None if row is None else sqlite_rows.template(row)
+        if row is None:
+            return None
+        template = sqlite_rows.template(row)
+        deleted_at, key = self._connection.execute(
+            "SELECT deleted_at, name_key FROM templates WHERE id = ?",
+            (str(template.id),),
+        ).fetchone()
+        if deleted_at is None:
+            return template
+        return api_models.StoredTemplate.model_validate(
+            {
+                **template.model_dump(),
+                "deleted_at": deleted_at,
+                "same_name": _with_name_key(self._connection, key),
+            }
+        )
 
     def has_name(self, name: str) -> bool:
         """Looks for a template in the gallery with this name.
@@ -163,11 +231,7 @@ class Change:
         Returns:
             True if one has it, compared as names are.
         """
-        row = self._connection.execute(
-            "SELECT 1 FROM templates WHERE name_key = ? AND deleted_at IS NULL",
-            (template_names.name_key(name),),
-        ).fetchone()
-        return row is not None
+        return has_name(self._connection, name)
 
     def add(self, template: api_models.Template) -> None:
         """Adds a template that has this file, which must be announced.
@@ -197,22 +261,6 @@ class Change:
                 self._sha256,
             ),
         )
-
-    def remove(self, identifier: uuid.UUID) -> bool:
-        """Removes a template whose current version has this file.
-
-        All its versions go with it.
-
-        Returns:
-            True if there was one with this ID.
-        """
-        cursor = self._connection.execute(
-            "DELETE FROM templates WHERE id = ? AND EXISTS"
-            " (SELECT 1 FROM versions WHERE template_id = templates.id"
-            " AND number = templates.current_version AND sha256 = ?)",
-            (str(identifier), self._sha256),
-        )
-        return cursor.rowcount == 1
 
     def forget_file(self) -> bool:
         """Removes the record of the file, unless something uses the file.
@@ -292,6 +340,31 @@ class Database:
         self, lock: str = "DEFERRED"
     ) -> contextlib.AbstractContextManager[sqlite3.Connection]:
         return sqlite_connection.transaction(self._path, lock)
+
+    def reading(self) -> contextlib.AbstractContextManager[sqlite3.Connection]:
+        """Runs a block that only reads.
+
+        Returns:
+            The block's context, which gives a connection.
+        """
+        return self._transaction()
+
+    @contextlib.contextmanager
+    def writing(self) -> Iterator[sqlite3.Connection]:
+        """Runs a block while nobody else changes the library.
+
+        Yields:
+            A connection. All that the block does is saved when it ends, or
+            nothing if it raises.
+
+        Raises:
+            StorageError: The database cannot be read or written.
+        """
+        # A block that raises must not be saved, and is not: the transaction
+        # commits only after its yield returns, and closing rolls back.
+        # pylint: disable-next=contextmanager-generator-missing-cleanup
+        with self._changing, self._transaction("IMMEDIATE") as connection:
+            yield connection
 
     @contextlib.contextmanager
     def _starting(self) -> Iterator[None]:
@@ -389,25 +462,31 @@ class Database:
         summaries = (_summary(row) for row in rows)
         return [summary for summary in summaries if summary is not None]
 
-    def get(self, identifier: uuid.UUID) -> api_models.Template | None:
+    def get(self, identifier: uuid.UUID) -> api_models.Template | Binned | None:
         """Reads one template.
 
         Returns:
-            The template, or None if there is none with this ID.
+            The template, that it is in the recycle bin, or None if there is
+            none with this ID.
         """
         with self._transaction() as connection:
+            if binned := _binned(connection, identifier):
+                return binned
             row = connection.execute(
-                f"{_TEMPLATE} WHERE templates.id = ?", (str(identifier),)
+                f"{TEMPLATE_QUERY} WHERE templates.id = ?", (str(identifier),)
             ).fetchone()
             return None if row is None else sqlite_rows.template(row)
 
-    def file_of(self, identifier: uuid.UUID) -> StoredFile | None:
+    def file_of(self, identifier: uuid.UUID) -> StoredFile | Binned | None:
         """Reads which file a template has.
 
         Returns:
-            The file, or None if there is no template with this ID.
+            The file, that the template is in the recycle bin, or None if there
+            is no template with this ID.
         """
         with self._transaction() as connection:
+            if binned := _binned(connection, identifier):
+                return binned
             row = connection.execute(
                 "SELECT files.sha256, files.size FROM templates"
                 " JOIN versions ON versions.template_id = templates.id"
@@ -431,10 +510,9 @@ class Database:
         Raises:
             StorageError: The database cannot be read or written.
         """
-        # A block that raises must not be saved, and is not: the transaction
-        # commits only after its yield returns, and closing rolls back.
+        # A block that raises must not be saved, and `writing` sees to that.
         # pylint: disable-next=contextmanager-generator-missing-cleanup
-        with self._changing, self._transaction("IMMEDIATE") as connection:
+        with self.writing() as connection:
             yield Change(connection, sha256)
 
     def used_files(self) -> list[StoredFile]:

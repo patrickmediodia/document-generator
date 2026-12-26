@@ -6,6 +6,7 @@ import pathlib
 import shutil
 import threading
 
+import bins
 import pytest
 import stores
 
@@ -178,7 +179,7 @@ def test_another_copy_deleting_the_only_template_is_no_loss(
     _library(data_directory)
     other = stores.store(data_directory)
     identifier = other.summaries()[0].id
-    deleting = threading.Thread(target=other.delete, args=(identifier,))
+    deleting = threading.Thread(target=bins.remove, args=(other, identifier))
     real = file_folder.FileFolder.has_files
     looks: list[None] = []
 

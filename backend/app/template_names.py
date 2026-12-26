@@ -1,5 +1,7 @@
 """Says which template names are one name, and how an equal one is numbered."""
 
+from collections.abc import Callable
+import itertools
 import unicodedata
 
 # The longest file name that an upload takes, so the longest name of a template.
@@ -27,3 +29,19 @@ def numbered(name: str, number: int) -> str:
     """
     suffix = f" ({number})"
     return name[: MAX_LENGTH - len(suffix)].rstrip() + suffix
+
+
+def free(name: str, is_taken: Callable[[str], bool]) -> str:
+    """Numbers a name if it is taken.
+
+    Args:
+        name: The wanted name.
+        is_taken: Whether a name is taken.
+
+    Returns:
+        The name, or the first numbered one that is not taken.
+    """
+    if not is_taken(name):
+        return name
+    others = (numbered(name, number) for number in itertools.count(2))
+    return next(other for other in others if not is_taken(other))

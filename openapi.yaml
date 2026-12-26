@@ -65,11 +65,11 @@ paths:
               format: binary
       responses:
         '200':
-          description: The file is already stored
+          description: The file is already stored, in the gallery or in the recycle bin
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Template'
+                $ref: '#/components/schemas/StoredTemplate'
         '201':
           description: Successful Response
           content:
@@ -134,7 +134,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: No template has this ID.
+          description: No template has this ID, or it is in the recycle bin.
           content:
             application/json:
               schema:
@@ -153,7 +153,8 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
       summary: Delete Template
-      description: Deletes one template permanently.
+      description: Moves one template to the recycle bin, which removes it
+        after 30 days. A template that is there already stays as it is.
       operationId: delete_template_api_templates__template_id__delete
       parameters:
       - name: template_id
@@ -224,7 +225,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: No template has this ID.
+          description: No template has this ID, or it is in the recycle bin.
           content:
             application/json:
               schema:
@@ -288,7 +289,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: No template has this ID.
+          description: No template has this ID, or it is in the recycle bin.
           content:
             application/json:
               schema:
@@ -315,6 +316,117 @@ paths:
         '503':
           description: The template store is unavailable, too many documents are
             being made, documents cannot be filled just now, or no converter is connected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/recycle-bin:
+    get:
+      summary: List Recycle Bin
+      description: Returns every readable deleted template, the last deleted first.
+      operationId: list_recycle_bin_api_recycle_bin_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecycleBin'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/recycle-bin/{template_id}:
+    delete:
+      summary: Delete For Good
+      description: Removes one template in the recycle bin, and its file,
+        for good.
+      operationId: delete_for_good_api_recycle_bin__template_id__delete
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The recycle bin has no template with this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, or the disk is full.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/recycle-bin/{template_id}/restore:
+    post:
+      summary: Restore Template
+      description: Brings a template in the recycle bin back to the gallery,
+        with a number behind its name if another one has it by now. A
+        template that is in the gallery stays as it is.
+      operationId: restore_template_api_recycle_bin__template_id__restore_post
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, or the disk is full.
           content:
             application/json:
               schema:
@@ -463,6 +575,11 @@ components:
         message:
           title: Message
           type: string
+        same_name:
+          anyOf:
+          - $ref: '#/components/schemas/TemplateName'
+          - type: 'null'
+          description: The gallery's template of this name, if any.
       required:
       - code
       - message
@@ -473,6 +590,7 @@ components:
       - invalid_request
       - request_not_allowed
       - template_not_found
+      - template_in_recycle_bin
       - file_too_large
       - unsupported_media_type
       - not_word_document
@@ -552,6 +670,113 @@ components:
       - sha256
       - fields
       - notices
+    StoredTemplate:
+      title: StoredTemplate
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        uploaded_at:
+          title: Uploaded At
+          type: string
+          format: date-time
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        fields:
+          title: Fields
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateField'
+        notices:
+          title: Notices
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+        deleted_at:
+          title: Deleted At
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: When it went to the recycle bin, if it is there.
+        same_name:
+          anyOf:
+          - $ref: '#/components/schemas/TemplateName'
+          - type: 'null'
+          description: The gallery's template of this name, if any.
+      required:
+      - id
+      - name
+      - uploaded_at
+      - sha256
+      - fields
+      - notices
+    TemplateName:
+      title: TemplateName
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+      required:
+      - id
+      - name
+    RecycleBin:
+      title: RecycleBin
+      type: object
+      properties:
+        templates:
+          title: Templates
+          type: array
+          items:
+            $ref: '#/components/schemas/DeletedTemplate'
+      required:
+      - templates
+    DeletedTemplate:
+      title: DeletedTemplate
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        deleted_at:
+          title: Deleted At
+          type: string
+          format: date-time
+        days_left:
+          title: Days Left
+          type: integer
+          description: "Days the app still has to run. 0: within a day."
+        size:
+          title: Size
+          type: integer
+          description: The bytes that its files take.
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - id
+      - name
+      - deleted_at
+      - days_left
+      - size
+      - sha256
     TemplateField:
       title: TemplateField
       oneOf:
