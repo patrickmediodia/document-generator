@@ -63,7 +63,8 @@ function zip(files: Record<string, string>): Buffer {
   return Buffer.concat([...entries, listed, end]);
 }
 
-function wordPackage(body: string): Buffer {
+/** Makes a .docx whose document holds this body. */
+export function wordPackage(body: string): Buffer {
   return zip({
     '[Content_Types].xml': `<Types xmlns="${office}/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${mainType}"/></Types>`,
     '_rels/.rels': `<Relationships xmlns="${office}/package/2006/relationships"><Relationship Id="r0" Type="${office}/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
@@ -71,8 +72,10 @@ function wordPackage(body: string): Buffer {
   });
 }
 
-function run(text: string): string {
-  return `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
+/** A run of text, with its formatting if it has any. */
+export function run(text: string, formatting = ''): string {
+  const properties = formatting === '' ? '' : `<w:rPr>${formatting}</w:rPr>`;
+  return `<w:r>${properties}<w:t xml:space="preserve">${text}</w:t></w:r>`;
 }
 
 /** A paragraph with some text and then a content control. */
@@ -80,13 +83,16 @@ function control(title: string, kind: string): string {
   return `<w:p>${run(`${title}: `)}<w:sdt><w:sdtPr><w:alias w:val="${title}"/><w:tag w:val="${title}"/>${kind}</w:sdtPr><w:sdtContent>${run('____')}</w:sdtContent></w:sdt></w:p>`;
 }
 
+/** Marks what a control shows as Word's prompt, which is not a value. */
+const prompt = '<w:showingPlcHdr/>';
+
 function list(element: string, options: readonly string[]): string {
   const items = options
     .map(
       (option) => `<w:listItem w:displayText="${option}" w:value="${option}"/>`,
     )
     .join('');
-  return `<w:${element}>${items}</w:${element}>`;
+  return `${prompt}<w:${element}>${items}</w:${element}>`;
 }
 
 /** The fields of a form to fill in, by kind. Each name is its label. */
@@ -109,7 +115,7 @@ export function formDocument({
   checkbox = [],
   ticked = [],
 }: FormFields): Buffer {
-  const dateKind = '<w:date><w:dateFormat w:val="d MMMM yyyy"/></w:date>';
+  const dateKind = `${prompt}<w:date><w:dateFormat w:val="d MMMM yyyy"/></w:date>`;
   return wordPackage(
     [
       ...text.map((name) => `<w:p>${run(`${name}: {{${name}}}`)}</w:p>`),
@@ -158,6 +164,12 @@ function entryOf(archive: Buffer, path: string): Buffer {
       archive.readUInt16LE(at + 32);
   }
   throw new Error(`No ${path} in the archive.`);
+}
+
+/** What stands in the body of a Word file's document. */
+export function bodyOf(file: Buffer): string {
+  const xml = entryOf(file, 'word/document.xml').toString();
+  return /<w:body>(?<body>.*)<\/w:body>/su.exec(xml)?.groups?.body ?? '';
 }
 
 /** The text that a Word file shows, one line for each paragraph. */

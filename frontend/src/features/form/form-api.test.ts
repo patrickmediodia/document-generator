@@ -7,8 +7,15 @@ const wordType =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const fields = [
-  {id: 'name:a', label: 'A', occurrences: 2, type: 'text'},
-  {id: 'name:b', label: 'B', occurrences: 1, type: 'date', date_format: null},
+  {id: 'name:a', label: 'A', occurrences: 2, type: 'text', start: 'Acme'},
+  {
+    id: 'name:b',
+    label: 'B',
+    occurrences: 1,
+    type: 'date',
+    date_format: null,
+    start: '2026-09-15',
+  },
   {
     id: 'name:c',
     label: 'C',
@@ -16,6 +23,7 @@ const fields = [
     type: 'choice',
     allows_other: true,
     options: [{label: 'Leeds', value: 'LDS'}],
+    start: 'Leeds',
   },
   {
     id: 'name:d',
@@ -23,6 +31,7 @@ const fields = [
     occurrences: 1,
     type: 'checkbox',
     checked: true,
+    differs: false,
   },
 ];
 const template = {
@@ -93,8 +102,20 @@ test('reads a template with every kind of field, in its order', async () => {
     data: {
       name: 'Invoice',
       fields: [
-        {id: 'name:a', label: 'A', occurrences: 2, type: 'text'},
-        {id: 'name:b', label: 'B', occurrences: 1, type: 'date'},
+        {
+          id: 'name:a',
+          label: 'A',
+          occurrences: 2,
+          type: 'text',
+          start: 'Acme',
+        },
+        {
+          id: 'name:b',
+          label: 'B',
+          occurrences: 1,
+          type: 'date',
+          start: '2026-09-15',
+        },
         {
           id: 'name:c',
           label: 'C',
@@ -102,6 +123,7 @@ test('reads a template with every kind of field, in its order', async () => {
           type: 'choice',
           allowsOther: true,
           options: ['Leeds'],
+          start: 'Leeds',
         },
         {
           id: 'name:d',
@@ -109,6 +131,7 @@ test('reads a template with every kind of field, in its order', async () => {
           occurrences: 1,
           type: 'checkbox',
           checked: true,
+          differs: false,
         },
       ],
     },
@@ -132,6 +155,16 @@ test.each([
     'no word on a tick',
     {...template, fields: [{...fields[3], checked: undefined}]},
   ],
+  [
+    'no word on whether boxes differ',
+    {...template, fields: [{...fields[3], differs: undefined}]},
+  ],
+  [
+    'no starting text',
+    {...template, fields: [{...fields[0], start: undefined}]},
+  ],
+  ['no starting date', {...template, fields: [{...fields[1], start: 20}]}],
+  ['no starting choice', {...template, fields: [{...fields[2], start: null}]}],
   [
     'an option without a label',
     {...template, fields: [{...fields[2], options: [{value: 'x'}]}]},

@@ -151,7 +151,9 @@ again. Delete the template for good and upload the file again. A template that
 was already stored gets new notices only that way too.
 
 A template stored by a version without starting values has none: its fields start
-empty. To read them, delete the template for good and upload the file again.
+empty. A template stored by a version without `differs` shows no hint under a box
+that is ticked in only some places. To read either, delete the template for
+good and upload the file again.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose down --volumes` removes it, with every
@@ -244,12 +246,14 @@ kind, is only a wrapper: it is never a field, and its own lock does not count.
 
 A checkbox field's `checked` tells whether the template has the box ticked, read
 from the control's state and not from the symbol that it shows. It is `false` if
-boxes of one name differ, and the `notices` then name the field. Filling does not
-use it: a box without an answer is unticked, so send `true` to keep a tick.
+boxes of one name differ. Its `differs` is then `true`, the `notices` name the
+field, and the form says so under the box. Filling does not use `checked`: a box
+without an answer is unticked, so send `true` to keep a tick.
 
 A text, date, dropdown or combo box field's `start` is what the template's
-control already holds. Send it back as the answer to keep it. It is empty for a
-control that shows its prompt or only spaces, and for a `{{name}}`.
+control already holds. Send it back as the answer to keep it, as the form does
+for every field that is left as it started. It is empty for a control that shows
+its prompt or only spaces, and for a `{{name}}`.
 
 | Control | `start` | Empty, with a `starts_empty` notice |
 | --- | --- | --- |

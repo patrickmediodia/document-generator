@@ -79,13 +79,20 @@ test.describe(() => {
 });
 
 const formFields = [
-  {id: 'name:client', label: 'Client', occurrences: 3, type: 'text'},
+  {
+    id: 'name:client',
+    label: 'Client',
+    occurrences: 3,
+    type: 'text',
+    start: '',
+  },
   {
     id: 'name:start',
     label: 'Start date',
     occurrences: 1,
     type: 'date',
     date_format: null,
+    start: '',
   },
   {
     id: 'name:office',
@@ -94,6 +101,7 @@ const formFields = [
     type: 'choice',
     allows_other: false,
     options: [{label: 'Manila', value: 'Manila'}],
+    start: '',
   },
   {
     id: 'name:city',
@@ -102,6 +110,7 @@ const formFields = [
     type: 'choice',
     allows_other: true,
     options: [{label: 'Leeds', value: 'Leeds'}],
+    start: '',
   },
   {
     id: 'name:remote',
@@ -109,6 +118,7 @@ const formFields = [
     occurrences: 1,
     type: 'checkbox',
     checked: false,
+    differs: false,
   },
 ];
 

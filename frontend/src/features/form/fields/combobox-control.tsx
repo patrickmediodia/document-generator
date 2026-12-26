@@ -1,7 +1,8 @@
 /*
  * A list to choose from that also takes other text. It replaces what a person
  * typed only with an option that they choose by Enter or pointer, or, on
- * leaving, with the one that differs from it only in capitals.
+ * leaving, with the one that differs from it only in capitals. The template's
+ * own text stays as it is spelled.
  */
 import {Combobox, makeStyles, Option} from '@fluentui/react-components';
 import type {ComboboxProps, SelectionEvents} from '@fluentui/react-components';
@@ -24,10 +25,13 @@ function isChoice(event: SelectionEvents): boolean {
 
 interface ComboboxControlProps extends ControlProps<string> {
   options: readonly string[];
+  /** The template's own text. */
+  start: string;
 }
 
 export function ComboboxControl({
   value,
+  start,
   options,
   onAnswer,
   ...field
@@ -76,7 +80,8 @@ export function ComboboxControl({
       }}
       onBlur={() => {
         close();
-        const listed = listSpelling(options, value);
+        const listed =
+          value === start ? undefined : listSpelling(options, value);
         if (listed !== undefined && listed !== value) {
           onAnswer(listed);
         }

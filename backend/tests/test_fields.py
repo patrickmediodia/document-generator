@@ -36,8 +36,9 @@ def _field(
         "type": kind,
         "label": label,
         "occurrences": occurrences,
-        # Every field but a checkbox says what it starts with.
-        **({} if kind == "checkbox" else {"start": ""}),
+        # A checkbox says whether its boxes differ, and the others what they
+        # start with.
+        **({"differs": False} if kind == "checkbox" else {"start": ""}),
         **extra,
     }
 
