@@ -136,7 +136,7 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
 in one terminal.
 
 ```sh
-cd backend
+cd backend/api
 uv python install 3.14
 uv sync --locked
 uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --limit-concurrency 400

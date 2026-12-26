@@ -11,7 +11,7 @@ import killed
 import pytest
 import stores
 
-_BACKEND = pathlib.Path(__file__).resolve().parents[1]
+_BACKEND = pathlib.Path(__file__).resolve().parents[2]
 _FIRST = b"first" * 1000
 _SECOND = b"second" * 1000
 _LATER = b"later" * 1000
@@ -21,14 +21,14 @@ def _kill(folders: backups.Folders, action: str, step: str) -> None:
     ended = subprocess.run(
         [
             sys.executable,
-            str(_BACKEND / "tests" / "killed.py"),
+            str(_BACKEND / "tests/helpers/library/killed.py"),
             str(folders.data),
             action,
             step,
         ],
         env={
             **os.environ,
-            "PYTHONPATH": str(_BACKEND),
+            "PYTHONPATH": os.pathsep.join(sys.path),
             "DOCGEN_DATA_DIR": str(folders.data),
             "DOCGEN_BACKUP_DIR": str(folders.backup),
         },
@@ -100,12 +100,12 @@ def test_saves_after_a_crash_without_a_start(
     subprocess.run(
         [
             sys.executable,
-            str(_BACKEND / "tests" / "killed.py"),
+            str(_BACKEND / "tests/helpers/library/killed.py"),
             str(folders.data),
             "add",
             "while SQLite saves the template",
         ],
-        env={**os.environ, "PYTHONPATH": str(_BACKEND)},
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
         check=False,
     )
     assert (folders.data / "templates.sqlite3-journal").exists()
@@ -124,12 +124,12 @@ def test_a_journal_of_the_old_library_does_not_reach_the_restored_one(
     subprocess.run(
         [
             sys.executable,
-            str(_BACKEND / "tests" / "killed.py"),
+            str(_BACKEND / "tests/helpers/library/killed.py"),
             str(folders.data),
             "add",
             "while SQLite saves the template",
         ],
-        env={**os.environ, "PYTHONPATH": str(_BACKEND)},
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
         check=False,
     )
     assert (folders.data / "templates.sqlite3-journal").exists()

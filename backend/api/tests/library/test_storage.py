@@ -73,8 +73,8 @@ def test_an_unusable_store_is_unavailable_until_it_returns(
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        (None, pathlib.Path(config.__file__).resolve().parents[1] / "data"),
-        ("", pathlib.Path(config.__file__).resolve().parents[1] / "data"),
+        (None, pathlib.Path(config.__file__).resolve().parents[2] / "data"),
+        ("", pathlib.Path(config.__file__).resolve().parents[2] / "data"),
         ("/srv/templates", pathlib.Path("/srv/templates")),
     ],
 )

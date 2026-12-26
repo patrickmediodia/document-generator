@@ -18,7 +18,7 @@ import time
 import types
 from unittest import mock
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 # pylint: disable=wrong-import-position
 import attacks

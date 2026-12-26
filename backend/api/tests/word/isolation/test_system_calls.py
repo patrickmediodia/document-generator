@@ -21,8 +21,8 @@ from app.word.isolation import system_calls
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
 
-ATTACKS = pathlib.Path(__file__).with_name("attacks.py")
-PROBES = pathlib.Path(__file__).with_name("probes.py")
+ATTACKS = pathlib.Path(attacks.__file__)
+PROBES = pathlib.Path(__file__).resolve().parents[2] / "helpers/word/probes.py"
 GOOD = documents.docx(documents.paragraph("{{name}}"))
 # Long enough that a loaded computer still starts a process in time.
 SECONDS = 30.0

@@ -24,7 +24,7 @@ from app.word.filling import order
 from app.word.filling import prepare
 
 Code = api_models.ErrorCode
-PROBES = pathlib.Path(__file__).with_name("probes.py")
+PROBES = pathlib.Path(__file__).resolve().parents[1] / "helpers/word/probes.py"
 GOOD = documents.docx(documents.paragraph("{{name}}"))
 PATH = f"/api/templates/{uuid.uuid4()}/documents"
 NOTHING = order.Order(values={}, kinds={}, dates=[])

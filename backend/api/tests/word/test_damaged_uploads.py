@@ -86,7 +86,7 @@ def test_every_damaged_file_is_accepted_or_refused() -> None:
         except Exception as error:
             error.add_note(
                 f"Repeat with DAMAGE_FIRST={number} DAMAGE_FILES=1 "
-                "uv run pytest tests/test_damaged_uploads.py"
+                "uv run pytest api/tests/word/test_damaged_uploads.py"
             )
             raise
         outcomes[outcome] += 1

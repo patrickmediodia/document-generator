@@ -17,7 +17,7 @@ from app.web import dependencies
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _Send = Callable[[testclient.TestClient, str], httpx2.Response]
 MARK = "marked4711"
-PROBES = pathlib.Path(__file__).with_name("probes.py")
+PROBES = pathlib.Path(__file__).resolve().parents[1] / "helpers/word/probes.py"
 LETTER = documents.docx(
     documents.paragraph("{{name}}")
     + "<w:p>"

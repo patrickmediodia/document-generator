@@ -2,9 +2,9 @@
 *
 !converter_service/*.py
 !fonts.conf
-!tests/app_side.py
-!tests/clutter.py
-!tests/harm.py
-!tests/meddling.py
-!tests/pdf_reading.py
-!tests/stand_in.py
+!tests/inside/app_side.py
+!tests/inside/clutter.py
+!tests/inside/harm.py
+!tests/inside/meddling.py
+!tests/inside/pdf_reading.py
+!tests/inside/stand_in.py

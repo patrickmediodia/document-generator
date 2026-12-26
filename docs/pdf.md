@@ -95,7 +95,7 @@ converter holds none of them.
 ## Updates
 
 LibreOffice has frequent security fixes. The project changes a date each month
-in [`converter/Dockerfile`](../converter/Dockerfile), so that the usual update
+in [`backend/converter/Dockerfile`](../backend/converter/Dockerfile), so that the usual update
 installs the newest one. **Update the app at least monthly**, with the same
 command.
 

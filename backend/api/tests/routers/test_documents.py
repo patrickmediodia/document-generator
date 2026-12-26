@@ -137,7 +137,7 @@ def test_is_busy_when_no_place_is_free(
     assert response.status_code == 503
 
 
-PROBES = pathlib.Path(__file__).with_name("probes.py")
+PROBES = pathlib.Path(__file__).resolve().parents[1] / "helpers/word/probes.py"
 _CRASHES = (sys.executable, "-B", str(PROBES), "crash")
 _MISSING = ("/nonexistent/program",)
 

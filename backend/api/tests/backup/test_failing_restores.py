@@ -14,7 +14,7 @@ import failing_disk
 import pytest
 import stores
 
-_BACKEND = pathlib.Path(__file__).resolve().parents[1]
+_BACKEND = pathlib.Path(__file__).resolve().parents[2]
 # The templates of the copy, and those that the library has at the restore.
 _SAVED = {b"first", b"second"}
 _FEW = {f"present {number}".encode() for number in range(4)}
@@ -34,12 +34,12 @@ def _leave_a_crash_journal(folders: backups.Folders) -> None:
     ended = subprocess.run(
         [
             sys.executable,
-            str(_BACKEND / "tests" / "killed.py"),
+            str(_BACKEND / "tests/helpers/library/killed.py"),
             str(folders.data),
             "change",
             "while SQLite saves a removal",
         ],
-        env={**os.environ, "PYTHONPATH": str(_BACKEND)},
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
         check=False,
     )
     assert ended.returncode == -signal.SIGKILL
@@ -112,7 +112,7 @@ def test_a_crash_journal_stays_while_it_cannot_be_applied(
         [sys.executable, "-c", _LIMITED, str(limit), "restore", name],
         env={
             **os.environ,
-            "PYTHONPATH": str(_BACKEND),
+            "PYTHONPATH": os.pathsep.join(sys.path),
             "DOCGEN_DATA_DIR": str(folders.data),
             "DOCGEN_BACKUP_DIR": str(folders.backup),
         },

@@ -7,7 +7,7 @@ import pathlib
 
 from app import errors
 
-_DEFAULT_DATA_DIRECTORY = pathlib.Path(__file__).resolve().parents[1] / "data"
+_DEFAULT_DATA_DIRECTORY = pathlib.Path(__file__).resolve().parents[2] / "data"
 _DEFAULT_LIMIT_GB = "50"
 _GIGABYTE = 1024**3
 

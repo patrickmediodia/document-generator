@@ -25,7 +25,7 @@ MAX_RESULT_BYTES = 8 * 1024 * 1024
 # A file of 10 MB with 5 million characters added to it, and room to spare.
 MAX_DOCUMENT_BYTES = 48 * 1024 * 1024
 # The child finds the app package here, as it has no environment.
-_APP_PARENT = pathlib.Path(__file__).resolve().parents[1]
+_APP_PARENT = pathlib.Path(__file__).resolve().parents[2]
 _LOGGER = logging.getLogger("uvicorn.error")
 
 _FAILED = (

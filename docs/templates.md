@@ -41,7 +41,7 @@ have made it, so delete nothing yet: see
 
 To save, check or restore the library, see
 [the container's commands](containers.md#save). Run from source, the same
-commands work in `backend/`, with `DOCGEN_BACKUP_DIR` naming the folder:
+commands work in `backend/api/`, with `DOCGEN_BACKUP_DIR` naming the folder:
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
@@ -118,14 +118,14 @@ upgraded first.
 The library has a format number, now 4. The first start of this version upgrades
 a library in format 3, in one change, and an older version cannot open it after
 that. So before you update, stop the app and save a copy. Run from source, in
-`backend/`:
+`backend/api/`:
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
 For a version from before `save`, run that command in the new version's
-`backend/` before its first start, with `DOCGEN_DATA_DIR` naming the library.
+`backend/api/` before its first start, with `DOCGEN_DATA_DIR` naming the library.
 `save` does not upgrade it.
 
 To go back, stop the app, restore that copy with the newer version, and only then
@@ -299,11 +299,11 @@ remove in Word.
 
 | Content | Rule |
 | --- | --- |
-| Parts of the document | Only [listed kinds](../backend/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
+| Parts of the document | Only [listed kinds](../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
 | Linked pictures and other linked content | Refused |
 | Attached template | A path that starts with a drive letter, or `file:///` and a folder. Web and network addresses are refused |
 | Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
-| Word fields | Only [listed codes](../backend/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
+| Word fields | Only [listed codes](../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
 | Online video | Refused, as it holds web page code |
 | Mail merge data source | Refused |
 | Addresses in VML shapes and SVG pictures | Refused unless they point inside the document |
@@ -443,7 +443,7 @@ this.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call
-[is refused](../backend/app/word/system_calls.py), by a filter that Linux calls
+[is refused](../backend/api/app/word/isolation/system_calls.py), by a filter that Linux calls
 seccomp. So it cannot open, delete or change a file, connect, start a program,
 or signal or read another process. It turns the filter on, confirms that it
 works, and only then reads the document. It also has limits on memory and

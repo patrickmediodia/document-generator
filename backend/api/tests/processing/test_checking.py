@@ -28,7 +28,7 @@ from app.word.isolation import limits
 from app.word.package import packages
 
 Code = api_models.ErrorCode
-PROBES = pathlib.Path(__file__).with_name("probes.py")
+PROBES = pathlib.Path(__file__).resolve().parents[1] / "helpers/word/probes.py"
 GOOD = documents.docx(documents.paragraph("{{name}}"))
 # Long enough that a loaded computer still starts a process in time.
 SECONDS = 30.0

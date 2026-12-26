@@ -7,7 +7,7 @@ import re
 import containers
 
 CONVERTER = pathlib.Path(__file__).resolve().parents[1]
-ROOT = CONVERTER.parent
+ROOT = CONVERTER.parents[1]
 SERVICE = "converter_service"
 ENDING = CONVERTER / SERVICE / "ending.py"
 # A call that signals every process, however it is written.
@@ -59,7 +59,7 @@ def _imported(node: ast.AST) -> list[str]:
 
 
 def _programs_outside_the_service() -> list[pathlib.Path]:
-    folders = ("backend", "converter", "scripts")
+    folders = ("backend", "scripts", "tests")
     return [
         path
         for folder in folders
@@ -86,7 +86,7 @@ def test_only_one_file_can_end_all_processes() -> None:
     """The call stands in one function, directly behind its check."""
     files = [
         path
-        for folder in ("backend", "converter", "scripts", ".github")
+        for folder in ("backend", "scripts", "tests", ".github")
         for path in (ROOT / folder).rglob("*")
         if path.suffix in {".py", ".sh", ".yml"} and ".venv" not in path.parts
     ]

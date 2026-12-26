@@ -2,4 +2,4 @@
 
 import pathlib
 
-PATH = pathlib.Path(__file__).resolve().parents[2] / "openapi.yaml"
+PATH = pathlib.Path(__file__).resolve().parents[4] / "openapi.yaml"

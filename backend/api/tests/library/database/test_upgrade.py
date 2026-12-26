@@ -213,9 +213,15 @@ def test_leaves_other_tables_alone(data_directory: pathlib.Path) -> None:
 
 def _killed(directory: pathlib.Path, step: str) -> int:
     return subprocess.run(
-        [sys.executable, "tests/killed.py", str(directory), "upgrade", step],
-        env={**os.environ, "PYTHONPATH": "tests:."},
-        cwd=pathlib.Path(__file__).resolve().parents[1],
+        [
+            sys.executable,
+            "tests/helpers/library/killed.py",
+            str(directory),
+            "upgrade",
+            step,
+        ],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        cwd=pathlib.Path(__file__).resolve().parents[3],
         check=False,
         capture_output=True,
     ).returncode
@@ -345,8 +351,8 @@ def test_four_starts_at_once_upgrade_once(
     starts = [
         subprocess.Popen(
             [sys.executable, "-c", _START, str(disk_directory)],
-            env={**os.environ, "PYTHONPATH": "tests:."},
-            cwd=pathlib.Path(__file__).resolve().parents[1],
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+            cwd=pathlib.Path(__file__).resolve().parents[3],
             stdin=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )

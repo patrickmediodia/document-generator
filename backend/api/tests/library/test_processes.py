@@ -16,16 +16,20 @@ import killed
 import pytest
 import stores
 
-_BACKEND = pathlib.Path(__file__).resolve().parents[1]
+_BACKEND = pathlib.Path(__file__).resolve().parents[2]
 _KEPT = b"kept" * 1000
 
 
 def _command(script: str, *arguments: str) -> list[str]:
-    return [sys.executable, str(_BACKEND / "tests" / script), *arguments]
+    return [
+        sys.executable,
+        str(_BACKEND / "tests/helpers/library" / script),
+        *arguments,
+    ]
 
 
 def _environment() -> dict[str, str]:
-    return {**os.environ, "PYTHONPATH": str(_BACKEND)}
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
 
 
 def _kill(directory: pathlib.Path, action: str, step: str) -> None:

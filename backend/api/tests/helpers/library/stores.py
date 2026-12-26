@@ -275,8 +275,8 @@ def bytes_read_by(directory: pathlib.Path, method: str) -> int:
     """
     counted = subprocess.run(
         [sys.executable, "-c", _COUNT_READS, str(directory), method],
-        env={**os.environ, "PYTHONPATH": "tests:."},
-        cwd=pathlib.Path(__file__).resolve().parents[1],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        cwd=pathlib.Path(__file__).resolve().parents[3],
         check=True,
         capture_output=True,
         text=True,

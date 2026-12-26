@@ -16,7 +16,7 @@ import uuid
 
 import pytest
 
-_ROOT = pathlib.Path(__file__).resolve().parents[2]
+_ROOT = pathlib.Path(__file__).resolve().parents[4]
 _LIMIT_OPTION = "--limit-concurrency"
 # 50 people, with the connections that a browser opens to one address.
 _BROWSER_CONNECTIONS = 50 * 6
@@ -79,7 +79,7 @@ def _server(tmp_path: pathlib.Path) -> Iterator[int]:
     options[options.index("--port") + 1] = str(port)
     with subprocess.Popen(
         [sys.executable, "-m", "uvicorn", *options],
-        cwd=_ROOT / "backend",
+        cwd=_ROOT / "backend/api",
         env={**os.environ, "DOCGEN_DATA_DIR": str(tmp_path / "data")},
     ) as server:
         try:

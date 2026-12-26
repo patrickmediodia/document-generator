@@ -17,7 +17,7 @@ mkdirSync(converterFolder, {recursive: true});
 
 const servers = [
   {
-    cwd: '../backend',
+    cwd: '../backend/api',
     command:
       'uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18000',
     // Browser tests never touch the default data directory.
