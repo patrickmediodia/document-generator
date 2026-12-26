@@ -1,46 +1,27 @@
-"""Checks that Pylint finds the helper modules that tests import."""
+"""Checks that Pylint finds the modules that tests import by bare name."""
 
-import ast
 import os
 import pathlib
 import re
 import subprocess
 import sys
 
-import pytest
-
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 BACKEND = ROOT / "backend"
-# Every folder here holds modules that tests import by their bare name.
-HELPERS = ("api/tests/helpers", "converter/tests")
 
 
-def _folders() -> list[str]:
-    found = [
-        path
-        for top in HELPERS
-        for path in (BACKEND / top, *(BACKEND / top).rglob("*"))
-        if path.is_dir() and any(path.glob("*.py"))
-    ]
-    return sorted(path.relative_to(BACKEND).as_posix() for path in found)
-
-
-def _symbol(folder: str) -> tuple[str, str]:
-    """Picks a module of a folder, and a function or class that it defines.
+def _modules() -> set[str]:
+    """Names every module beside the tests that a test can import.
 
     Returns:
-        The module's name and the symbol's name.
-
-    Raises:
-        AssertionError: The folder has no module with a function or class.
+        The names by which tests import them.
     """
-    for path in sorted((BACKEND / folder).glob("*.py")):
-        if path.name.startswith("test_"):
-            continue
-        for node in ast.parse(path.read_bytes()).body:
-            if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
-                return path.stem, node.name
-    raise AssertionError(f"{folder} has no module to plant an import of")
+    return {
+        path.stem
+        for top in ("api/tests", "converter/tests")
+        for path in (BACKEND / top).rglob("*.py")
+        if not path.name.startswith("test_") and path.name != "conftest.py"
+    }
 
 
 def _search_path() -> str:
@@ -50,13 +31,14 @@ def _search_path() -> str:
         The value, from the script's own lines.
     """
     script = (ROOT / "scripts/check-static.sh").read_text(encoding="utf-8")
-    flags = re.MULTILINE | re.DOTALL
-    setup = re.findall(r'^helpers="\$\(.*?\)"$', script, flags)
-    value = re.findall(r'^PYTHONPATH=("[^"]*")', script, re.MULTILINE)
-    assert len(value) == 1
-    program = "\n".join([*setup, f"printf %s {value[0]}"])
+    lines = re.findall(
+        r'^(test_folders="\$\(.*?\)")$|^PYTHONPATH=("[^"]*")',
+        script,
+        re.MULTILINE | re.DOTALL,
+    )
+    (setup, _), (_, value) = lines
     return subprocess.run(
-        ["sh", "-eu", "-c", program],
+        ["sh", "-eu", "-c", f"{setup}\nprintf %s {value}"],
         cwd=BACKEND,
         capture_output=True,
         text=True,
@@ -64,29 +46,29 @@ def _search_path() -> str:
     ).stdout
 
 
-@pytest.mark.parametrize("folder", _folders())
-def test_refuses_a_direct_import_of_a_helper(
-    tmp_path: pathlib.Path, folder: str
+def test_refuses_a_direct_import_of_every_module(
+    tmp_path: pathlib.Path,
 ) -> None:
-    """A helper that Pylint cannot find would pass without a word."""
-    module, symbol = _symbol(folder)
+    """An import that Pylint cannot resolve would pass without a word."""
+    modules = _modules()
     planted = tmp_path / "planted.py"
     planted.write_text(
-        f'"""Planted."""\n\nfrom {module} import {symbol}\n\n'
-        f"VALUE = {symbol}\n",
+        '"""Planted."""\n\n'
+        + "".join(f"from {name} import __doc__\n" for name in modules),
         encoding="utf-8",
     )
     command = [sys.executable, "-m", "pylint", "--rcfile=pylintrc"]
     command += ["--load-plugins=pylint_plugins", str(planted)]
 
-    result = subprocess.run(
+    output = subprocess.run(
         command,
         cwd=BACKEND,
         env={**os.environ, "PYTHONPATH": _search_path()},
         capture_output=True,
         text=True,
         check=False,
-    )
+    ).stdout
 
-    output = result.stdout + result.stderr
-    assert "direct-symbol-import" in result.stdout, output
+    refused = set(re.findall(r"C9001: Import (\w+) and", output))
+    assert modules
+    assert refused == modules, output

@@ -43,7 +43,6 @@ directory = "../coverage/backend/html"
 output = "../coverage/backend/totals.json"
 
 [tool.pytest.ini_options]
-# check-static.sh gives Pylint the same paths.
 # The converter's tests start containers, so only their own script runs them.
 testpaths = ["api/tests"]
 pythonpath = [
@@ -51,7 +50,6 @@ pythonpath = [
     "api/tests/helpers/server",
     "api/tests/helpers/library",
     "api/tests/helpers/word",
-    "converter/tests",
     "converter/tests/inside",
 ]
 
