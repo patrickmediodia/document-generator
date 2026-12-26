@@ -177,7 +177,9 @@ def _texts(data: bytes) -> str:
 )
 def test_keeps_an_unseen_space_unseen(runs: str, shown: str) -> None:
     """Checks outer spaces of a text that Word does not keep."""
-    data = filled.fill(documents.docx(f"<w:p>{runs}</w:p>"), {"name:name": "Ann"})
+    content = documents.docx(f"<w:p>{runs}</w:p>")
+
+    data = filled.fill(content, {"name:name": "Ann"})
 
     assert _texts(data) == shown
 

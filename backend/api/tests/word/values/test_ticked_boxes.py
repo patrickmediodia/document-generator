@@ -98,9 +98,7 @@ def test_reads_every_state(state: str, ticked: bool) -> None:
         ('<w14:checked w:val="0" w14:val="1"/>', True),
     ],
 )
-def test_reads_a_box_as_libreoffice_writes_it(
-    state: str, ticked: bool
-) -> None:
+def test_reads_a_box_as_libreoffice_writes_it(state: str, ticked: bool) -> None:
     """Checks a state in Word's main namespace, which w14's one overrides."""
     assert _ticks(_scan(_box(state))) == {"name:agreed": ticked}
 

@@ -138,9 +138,7 @@ def test_leaves_one_state_in_a_box_from_libreoffice(
 @pytest.mark.parametrize("space", ["w", "w14"])
 def test_reads_the_symbol_and_font_in_either_namespace(space: str) -> None:
     """Checks a box's own symbol, as Word and as LibreOffice name it."""
-    states = (
-        f'<w14:checkedState {space}:val="00FE" {space}:font="Wingdings"/>'
-    )
+    states = f'<w14:checkedState {space}:val="00FE" {space}:font="Wingdings"/>'
 
     root = _fill(_saved_by_libreoffice("0", "\u2610", states), ticked=True)
 
