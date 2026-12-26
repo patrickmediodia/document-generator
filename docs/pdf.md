@@ -23,7 +23,7 @@ downloads LibreOffice and fonts, so it takes a few minutes and needs an internet
 connection.
 
 ```sh
-docker compose up --build --detach --wait
+docker compose -f docker/compose.yaml up --build --detach --wait
 ```
 
 A converter has no network, sees none of your templates and handles one
@@ -43,19 +43,19 @@ to 6.5 GB.
 Two converters are enough for a few people. Name what to start, each time:
 
 ```sh
-docker compose up --build --detach --wait app converter-1 converter-2
+docker compose -f docker/compose.yaml up --build --detach --wait app converter-1 converter-2
 ```
 
 Converters that an earlier command started keep running. Stop them once:
 
 ```sh
-docker compose stop converter-3 converter-4
+docker compose -f docker/compose.yaml stop converter-3 converter-4
 ```
 
 For more than four, add an entry and its volume in
-[`compose.yaml`](../compose.yaml), add its folder to
-`DOCGEN_CONVERTER_FOLDERS` there, and make that folder in the
-[`Dockerfile`](../Dockerfile).
+[`docker/compose.yaml`](../docker/compose.yaml), add its folder to
+`DOCGEN_CONVERTER_FOLDERS` there, and make that folder in
+[`app.Dockerfile`](../docker/app.Dockerfile).
 
 With three or more, one template uses at most two converters at once. With two,
 it uses one, so another template never waits behind it.
@@ -66,7 +66,7 @@ If the converters cannot be built, for example without a connection to Debian,
 start the app alone. Everything except PDF works.
 
 ```sh
-docker compose up --build --detach --wait app
+docker compose -f docker/compose.yaml up --build --detach --wait app
 ```
 
 The app never waits for a converter. PDFs work as soon as one has connected,
@@ -76,7 +76,7 @@ also after it restarts.
 
 | Answer | Why | What to do |
 | --- | --- | --- |
-| 503 `converter_unavailable` | No converter is connected | See `docker compose ps` and `docker compose logs converter-1` |
+| 503 `converter_unavailable` | No converter is connected | See `docker compose -f docker/compose.yaml ps` and `docker compose -f docker/compose.yaml logs converter-1` |
 | 503 `server_busy` | Too many people are waiting, or the wait was over 10 seconds | Try again in a minute |
 | 422 `conversion_failed` | The document is too slow, too large or made LibreOffice fail | Download the Word file and save it as a PDF in Word |
 
@@ -95,7 +95,7 @@ converter holds none of them.
 ## Updates
 
 LibreOffice has frequent security fixes. The project changes a date each month
-in [`backend/converter/Dockerfile`](../backend/converter/Dockerfile), so that the usual update
+in [`docker/converter.Dockerfile`](../docker/converter.Dockerfile), so that the usual update
 installs the newest one. **Update the app at least monthly**, with the same
 command.
 

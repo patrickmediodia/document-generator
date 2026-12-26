@@ -1,6 +1,8 @@
 """Checks that templates survive updating and stopping the app."""
 
+from collections.abc import Iterator
 import concurrent.futures
+import contextlib
 import http.client
 import io
 import json
@@ -39,13 +41,17 @@ def _previous_folder(app: stack.Stack, revision: str) -> pathlib.Path:
         check=False,
     )
     failures.require(known.returncode == 0, f"unknown revision: {revision}")
-    has_container = subprocess.run(
-        ["git", "cat-file", "-e", f"{revision}:compose.yaml"],
-        cwd=app.source,
-        capture_output=True,
-        check=False,
+    has_container = any(
+        subprocess.run(
+            ["git", "cat-file", "-e", f"{revision}:{name}"],
+            cwd=app.source,
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+        for name in stack.COMPOSE_FILES
     )
-    if has_container.returncode != 0:
+    if not has_container:
         print(
             f"     {revision} has no container, so this revision is started "
             "from a second folder instead.",
@@ -73,10 +79,8 @@ def _keeps_its_name(app: stack.Stack, folder: pathlib.Path) -> None:
     """
     answer = app.docker(
         "compose",
-        "--project-directory",
-        str(folder),
         "-f",
-        str(folder / "compose.yaml"),
+        str(stack.compose_file(folder)),
         "config",
         "--format",
         "json",
@@ -126,19 +130,76 @@ def _refuses_to_start(app: stack.Stack, reason: str) -> None:
     failures.require(after == before, "the data was changed")
 
 
-def _fill_library(app: stack.Stack, revision: str) -> None:
+# A limit that is not the default, set as the installed app's owner sets it.
+_LIMIT_GB = "7"
+_LIMIT_NAME = "DOCGEN_LIBRARY_LIMIT_GB"
+
+
+def _env_file(folder: pathlib.Path) -> pathlib.Path:
+    """Names the `.env` file that Compose reads for a version's folder.
+
+    Returns:
+        The file beside the Compose file.
+    """
+    return stack.compose_file(folder).with_name(".env")
+
+
+@contextlib.contextmanager
+def _copied_env(app: stack.Stack, previous: pathlib.Path) -> Iterator[None]:
+    """Puts the earlier version's `.env` where this version reads it.
+
+    Args:
+        app: The test project.
+        previous: The earlier version's folder.
+
+    Raises:
+        failures.CheckError: This checkout has a `.env` file of its own.
+    """
+    new = _env_file(app.source)
+    try:
+        with new.open("x") as file:
+            file.write(_env_file(previous).read_text())
+    except FileExistsError as error:
+        raise failures.CheckError(
+            f"{new} exists. Move it away while the containers are checked, or"
+            " delete it if a check that was stopped left it there."
+        ) from error
+    try:
+        yield
+    finally:
+        new.unlink()
+
+
+def _library_limit(app: stack.Stack) -> str:
+    """Reads the library's limit in the running app.
+
+    Returns:
+        The number of gigabytes.
+    """
+    command = ("exec", "-T", "app", "printenv", _LIMIT_NAME)
+    return app.compose(*command).stdout.strip()
+
+
+def _fill_library(app: stack.Stack, revision: str) -> pathlib.Path:
     """Starts a revision from a second folder and adds two templates.
+
+    It has a `.env` file that sets the library's limit.
 
     Args:
         app: The test project.
         revision: The version to start.
+
+    Returns:
+        The second folder.
     """
     previous = _previous_folder(app, revision)
     _keeps_its_name(app, previous)
+    _env_file(previous).write_text(f"{_LIMIT_NAME}={_LIMIT_GB}\n")
     app.start(source=previous)
     for number in (1, 2):
         content = documents.letter(f"{{{{field_{number}}}}}")
         api.upload(app.port, f"Kept {number}.docx", content)
+    return previous
 
 
 def keeps_templates(app: stack.Stack, revision: str) -> None:
@@ -151,14 +212,19 @@ def keeps_templates(app: stack.Stack, revision: str) -> None:
         app: The test project.
         revision: The version to update from.
     """
-    _fill_library(app, revision)
+    previous = _fill_library(app, revision)
     if int(app.python("data_version.py")) < _FIRST_KEPT_FORMAT:
         _refuses_to_start(app, "was made by a test version of the app")
         failures.report("AC-009", "a test version's data: refused, unchanged")
         app.compose("down", "--volumes")
-        _fill_library(app, "HEAD")
+        previous = _fill_library(app, "HEAD")
     before = app.python("library_state.py")
-    app.start()
+    failures.require(
+        _library_limit(app) == _LIMIT_GB, "the `.env` file was not read"
+    )
+    with _copied_env(app, previous):
+        app.start()
+        limit = _library_limit(app)
     status, page = api.request(app.port, "GET", "/")
     failures.require(
         status == 200 and "<title>Documents Generator</title>" in page,
@@ -169,6 +235,8 @@ def keeps_templates(app: stack.Stack, revision: str) -> None:
     failures.require(before.startswith("2 "), f"expected 2 templates: {before}")
     failures.require(after == before, f"updating changed: {before} -> {after}")
     failures.report("AC-008", "updating from another folder kept 2 templates")
+    failures.require(limit == _LIMIT_GB, f"updating set the limit to {limit}")
+    failures.report("AC-008", "the copied `.env` file kept the library's limit")
 
 
 # Longer than the 10 seconds after which a runtime kills a container by default.

@@ -121,7 +121,7 @@ With Docker 28 or later, or Podman 5 with `docker-compose`, one command builds
 and starts the app. Then open <http://127.0.0.1:8000>.
 
 ```sh
-docker compose up --build --detach --wait
+docker compose -f docker/compose.yaml up --build --detach --wait
 ```
 
 The same command starts the converters that make [PDFs](docs/pdf.md).

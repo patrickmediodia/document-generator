@@ -25,7 +25,7 @@ _OTHER_FILES = 100
 
 
 def _container_command() -> list[str]:
-    dockerfile = (_ROOT / "Dockerfile").read_text()
+    dockerfile = (_ROOT / "docker/app.Dockerfile").read_text()
     command: object = json.loads(
         dockerfile.rpartition("\nCMD ")[2].splitlines()[0]
     )

@@ -131,7 +131,7 @@ def _inside(app: stack.Stack) -> None:
 
 
 def _bases_pinned(app: stack.Stack) -> None:
-    dockerfile = (app.source / "Dockerfile").read_text()
+    dockerfile = (app.source / "docker/app.Dockerfile").read_text()
     stages = re.findall(r"^FROM\s+\S+\s+AS\s+(\S+)", dockerfile, re.MULTILINE)
     images = re.findall(r"^FROM\s+(\S+)", dockerfile, re.MULTILINE)
     images += re.findall(r"--from=(\S+)", dockerfile)
