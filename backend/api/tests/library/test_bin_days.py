@@ -335,8 +335,7 @@ def test_work_that_runs_is_told_that_the_app_stops() -> None:
         async with hourly.Hourly(work, "Work failed"):
             await asyncio.sleep(0)
             loop.now = hourly.SECONDS
-            while not started.is_set():
-                await asyncio.sleep(0)
+            await asyncio.to_thread(started.wait, 5)
 
     loop.run_until_complete(scenario())
     loop.close()
