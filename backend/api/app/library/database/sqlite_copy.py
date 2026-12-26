@@ -9,6 +9,7 @@ from app.library.database import sqlite
 from app.library.database import sqlite_connection
 from app.library.database import sqlite_format
 from app.library.database import sqlite_rows
+from app.library.database import sqlite_soundness
 
 
 class Listing(typing.NamedTuple):
@@ -37,10 +38,7 @@ def _problem(connection: sqlite3.Connection) -> str:
         return "it is not a library of this version of the app"
     if not sqlite_format.has_only_its_tables(connection):
         return "it is not a library that the app made"
-    if (
-        connection.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
-        or connection.execute("PRAGMA foreign_key_check").fetchall()
-    ):
+    if not sqlite_soundness.is_sound(connection):
         return "its database is damaged"
     return ""
 

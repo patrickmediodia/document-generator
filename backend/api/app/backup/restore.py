@@ -6,11 +6,15 @@ whichever step fails, so that running it again finishes it:
 1. Write the new database beside the old one and flush it. A full disk most
    likely shows here, with nothing changed.
 2. Check that private copy, which is the very file that is renamed later.
-3. Add the files that the library lacks. None is changed or removed.
+3. Leave a marker, then add the files that the library lacks. None is changed or
+   removed.
 4. Settle the old database. Its crash journal stays until SQLite has applied
    it, as it may be the only way back to a whole library.
 5. Rename the new database into place.
-6. Only then remove the files that it does not list.
+6. Only then remove the files that it does not list, and last the marker.
+
+If it stops between 3 and 6, some files have no record in the database that is
+there. The next start finds the marker, which says which of them may go.
 """
 
 import pathlib
@@ -21,6 +25,7 @@ from app.backup import check
 from app.backup import folder
 from app.library import file_folder
 from app.library import library_use
+from app.library import restore_marker
 from app.library.database import sqlite
 from app.library.database import sqlite_copy
 
@@ -52,7 +57,6 @@ def _put_files(
     Raises:
         BackupError: A file of the copy cannot be read.
     """
-    folders: dict[str, str] = {}
     for sha256, size in files:
         if library.read(sha256, size) is None:
             content = source.read(sha256, size)
@@ -61,10 +65,8 @@ def _put_files(
                     f"The file {sha256} of the copy cannot be read."
                 )
             library.write(sha256, content)
-        # Also for a good file: flushing it may have failed before.
-        folders[sha256[:2]] = sha256
-    for sha256 in folders.values():
-        library.flush_folder(sha256)
+    # Also for a good file: flushing it may have failed before.
+    library.flush_folders(file.sha256 for file in files)
 
 
 def _settle(database: pathlib.Path) -> int | None:
@@ -140,13 +142,20 @@ def restore(
                     f" missing or damaged: {names}. The library was not"
                     " changed."
                 )
+            named = {file.sha256 for file in checked.files}
+            restore_marker.write(
+                library,
+                named,
+                {f.sha256 for f in checked.files if not library.has(*f)},
+            )
             _put_files(checked.files, backup.files, library)
             replaced = _settle(database)
             _swap(new, database)
         uncleared = ""
         try:
             # Only now, and only here, is the folder searched.
-            library.remove_others({file.sha256 for file in checked.files})
-        except errors.StorageError as error:
+            library.remove_others(named)
+            restore_marker.remove(library)
+        except (OSError, errors.StorageError) as error:
             uncleared = str(error)
     return Restored(name, checked.templates, replaced, uncleared)

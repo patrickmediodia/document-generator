@@ -8,7 +8,7 @@ gallery have one name, so equal names get a number, as in "Invoice (2)".
 The whole upgrade is one transaction with the rest of the start. So whatever
 stops it, the library is wholly the old one or wholly the new one, and the next
 start finishes the work. No Word file is read or written, and tables that the
-app does not know stay.
+app does not know stay. A damaged library is not upgraded.
 
 A foreign key must not be left referring to `templates` while a step replaces
 it: SQLite makes the key follow the old table as that is renamed, and it breaks
@@ -31,6 +31,7 @@ from app.library import template_names
 from app.library.database import sqlite_connection
 from app.library.database import sqlite_format
 from app.library.database import sqlite_rows
+from app.library.database import sqlite_soundness
 
 _LOGGER = logging.getLogger("uvicorn.error")
 
@@ -141,8 +142,18 @@ def _require_readable(
 
 
 def _upgrade(connection: sqlite3.Connection, directory: pathlib.Path) -> None:
-    """Runs the steps from the library's format to the current one."""
+    """Runs the steps from the library's format to the current one.
+
+    Raises:
+        UnreadableDatabaseError: The library is damaged.
+    """
     old = sqlite_format.read_version(connection)
+    # The damage would not show in the new tables. What it hides would be
+    # missing in them, and then its files would go.
+    if not sqlite_soundness.is_whole(connection):
+        raise errors.UnreadableDatabaseError(
+            "its tables and indexes do not agree"
+        )
     _require_readable(connection, directory)
     for version in range(old, sqlite_format.SCHEMA_VERSION):
         _LOGGER.info(
@@ -158,6 +169,8 @@ def _upgrade(connection: sqlite3.Connection, directory: pathlib.Path) -> None:
 def start(path: pathlib.Path, directory: pathlib.Path) -> None:
     """Creates a blank library, or upgrades an older one.
 
+    Nothing is written to a library that lacks nothing.
+
     Args:
         path: The database, which must exist.
         directory: The data directory, to name it.
@@ -167,6 +180,7 @@ def start(path: pathlib.Path, directory: pathlib.Path) -> None:
             be upgraded. Nothing was changed.
         DiskFullError: There is no room to write to a library that needs no
             upgrade.
+        UnreadableDatabaseError: Such a library is damaged.
         StorageError: The database cannot be read or written.
     """
     older = False
@@ -178,7 +192,20 @@ def start(path: pathlib.Path, directory: pathlib.Path) -> None:
                 older = version < sqlite_format.SCHEMA_VERSION
             if older:
                 _upgrade(connection, directory)
-            sqlite_format.create(connection)
+            # A change needs a journal, and a full disk may not take one more
+            # file.
+            if not sqlite_format.lacks_nothing(connection):
+                sqlite_format.create(connection)
+    except errors.UnreadableDatabaseError as error:
+        if not older:
+            raise
+        raise errors.StartError(
+            f"The library in {directory} cannot be upgraded for this version,"
+            f" because its database is damaged: {error}. Nothing was changed."
+            " Keep the library as it is, then restore a saved copy. See"
+            ' "A damaged database" in docs/containers.md, also before you start'
+            " the version that you used before."
+        ) from error
     except errors.DiskFullError as error:
         if not older:
             raise

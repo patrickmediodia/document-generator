@@ -21,6 +21,7 @@ from app.library import bin_days
 from app.library import file_cleanup
 from app.library import file_folder
 from app.library import recycle_bin
+from app.library import restore_marker
 from app.library import template_names
 from app.library import template_store
 from app.library.database import sqlite
@@ -112,12 +113,14 @@ SAVING = {
 }
 RESTORING = {
     "new database written": Kill(shutil, "copyfileobj", after=True),
+    "marker written": Kill(restore_marker, "write", after=True),
     "a file put back": Kill(_Files, "write", after=True),
     "files put back": Kill(sqlite_copy, "settle"),
     "old database settled": Kill(sqlite_copy, "settle", after=True),
     "database not yet swapped": Kill(file_folder, "put_in_place"),
     "database swapped": Kill(_Files, "remove_others"),
-    "restored": Kill(_Files, "remove_others", after=True),
+    "marker not yet removed": Kill(restore_marker, "remove"),
+    "restored": Kill(restore_marker, "remove", after=True),
 }
 
 
@@ -184,9 +187,10 @@ def _arm_upgrade(patch: pytest.MonkeyPatch, step: str) -> None:
         _arm(patch, Kill(template_names, "numbered"))
 
 
-def _first_copy() -> str:
+def _copy(*, newest: bool) -> str:
     copies = pathlib.Path(os.environ["DOCGEN_BACKUP_DIR"], "copies")
-    return min(path.stem for path in copies.glob("*.sqlite3"))
+    names = sorted(path.stem for path in copies.glob("*.sqlite3"))
+    return names[-1 if newest else 0]
 
 
 def _remove(
@@ -215,11 +219,14 @@ def main() -> None:
     directory, action, step = sys.argv[1:]
     store = stores.store(pathlib.Path(directory))
     patch = pytest.MonkeyPatch()
-    if action in ("save", "restore"):
-        steps = SAVING if action == "save" else RESTORING
-        _arm(patch, steps[step])
-        names = ["restore", _first_copy()] if action == "restore" else ["save"]
-        command_line.main(names)
+    if action == "save":
+        _arm(patch, SAVING[step])
+        command_line.main(["save"])
+        return
+    if action.startswith("restore"):
+        _arm(patch, RESTORING[step])
+        copy = _copy(newest=action == "restore newest")
+        command_line.main(["restore", copy])
         return
     if action == "change":
         _tear(pathlib.Path(directory))

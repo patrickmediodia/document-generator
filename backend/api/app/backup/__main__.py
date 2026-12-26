@@ -75,7 +75,8 @@ def _restore(
     if restored.uncleared:
         write(
             "Some files of the old library could not be removed. They only"
-            f" take room: {restored.uncleared}"
+            " take room, and the next start tries to remove them:"
+            f" {restored.uncleared}"
         )
     return 0
 

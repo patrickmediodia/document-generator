@@ -17,7 +17,7 @@ class DiskFullError(StorageError):
 
 
 class UnreadableDatabaseError(StorageError):
-    """The file of the library is not a database that SQLite can read."""
+    """The library's database is damaged, or not one that SQLite can read."""
 
 
 class JournalError(StorageError):
@@ -31,6 +31,10 @@ class JournalError(StorageError):
         """Names the journal, and what keeps it from being applied."""
         super().__init__(cause)
         self.journal = journal
+
+
+class UnreadableMarkerError(StorageError):
+    """What an unfinished restore has left to do cannot be read."""
 
 
 class UnflushedError(StorageError):

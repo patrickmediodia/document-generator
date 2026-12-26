@@ -7,8 +7,10 @@ disk keeps what it confirms:
   the file is, which `file_cleanup` does.
 - A row for the file is saved before the file is written, and removed only with
   the file. So every file on the disk is known, and nothing else is deleted.
+  Only an interrupted restore leaves files without a row, and a marker.
 - The database refuses to remove that row while anything uses the file, and
   lets nobody else change what uses it meanwhile.
+- No file is removed while the database is damaged.
 """
 
 import logging
@@ -68,11 +70,22 @@ class TemplateStore:
             if not (errors.lacks_room(error) and self._can_list()):
                 message = errors.unopened_message(self._files.directory, error)
                 raise errors.StartError(message) from error
+            is_full = True
+        else:
+            is_full = self._is_almost_full()
+        if is_full:
             _LOGGER.error(
-                "The disk is full. Templates can be listed and filled. Make"
-                " room to add or delete them."
+                "The disk is full, or almost full. Templates can be listed and"
+                " filled. Make room to add or delete them."
             )
-        self.cleanup.remove_all()
+        self.cleanup.run_at_start()
+
+    def _is_almost_full(self) -> bool:
+        try:
+            return self._files.free_bytes() < _RESERVE_BYTES
+        except errors.StorageError:
+            # An upload asks again, and then says so.
+            return False
 
     def _can_list(self) -> bool:
         try:
