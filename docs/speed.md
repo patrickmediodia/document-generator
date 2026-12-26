@@ -98,7 +98,7 @@ and Docker.
 
 ## Measure again
 
-Install the dependencies as in the [README](../README.md#run-locally), and
+Install the dependencies [to run from source](development.md#run-from-source), and
 Chromium as for the [browser tests](development.md#browser-tests). Close other
 programs. The load in `/proc/loadavg` should be under 2.
 

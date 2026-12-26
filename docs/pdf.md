@@ -9,7 +9,7 @@ The page uses `POST /api/templates/{template_id}/pdfs`, which takes the same
 request as [filling](templates.md#filling).
 
 LibreOffice makes each PDF, in containers beside the app. So PDFs need the app
-to [run in a container](../README.md#run-in-a-container). The Word download
+to [run in a container](containers.md). The Word download
 needs none of this.
 
 **Lines and pages can differ from Word.** LibreOffice is another program, and it

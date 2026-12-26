@@ -12,7 +12,7 @@ pages from other origins read its responses. Keep the server bound to
 Run from source, the app keeps the library in `backend/data`, which Git ignores.
 Set `DOCGEN_DATA_DIR` to use another directory. A relative path starts from the
 directory the server is started in. The server creates the directory. A
-[container](../README.md#run-in-a-container) keeps the library in its volume.
+[container](containers.md) keeps the library in its volume.
 
 ```text
 data/

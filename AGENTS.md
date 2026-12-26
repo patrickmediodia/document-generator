@@ -90,7 +90,7 @@ workflow format manually. The [locked uv dependencies](backend/uv.lock)
 include the shell tools and the YAML parser and type stubs.
 
 Stage new files before running checks that use Git's tracked file list.
-Keep tests in the [documented discovery scopes](README.md#check-the-code) so
+Keep tests in the [documented discovery scopes](docs/development.md#check-the-code) so
 the same local and CI jobs run them. Review runner discovery and exclusions
 when adding suites or changing test configuration.
 
@@ -108,10 +108,10 @@ tells you early that a change works. Don't repeat a full suite that CI runs.
 **Before handoff**, run these from the repository root:
 
 - `./scripts/check-static.sh`. For Python alone, use the
-  [checks for one stack](README.md#check-one-stack).
+  [checks for one stack](docs/development.md#check-one-stack).
 - The tests of the code that you changed, and of the code that uses it. For a
   change to the page, that includes its browser tests in Chromium. See the
-  [browser setup](README.md#browser-tests).
+  [browser setup](docs/development.md#browser-tests).
 
 **In CI**, every pull request runs all the static checks, the unit, browser,
 container and converter tests, the proofs and the dependency check. When one
