@@ -23,6 +23,9 @@ from app.word.rules import addresses
         "file:///Applications/Microsoft%20Word.app/a.dotx",
         "file:///Library/Application%20Support/a.dotx",
         "file:///home/a/a.dotx",
+        "file:///root/a.dotx",
+        "file:///run/media/a/Stick/a.dotx",
+        "file:///data/Templates/a.dotx",
     ],
 )
 def test_accepts_a_path_on_a_drive(address: str) -> None:
@@ -61,7 +64,8 @@ _SEPARATOR = st.sampled_from(["/", "\\", "%2F", "%5C", "%5c"])
 _ROOTS = frozenset(
     (
         *("applications", "home", "library", "media", "mnt", "opt"),
-        *("private", "srv", "tmp", "users", "usr", "var", "volumes"),
+        *("private", "root", "run", "data", "srv", "tmp", "users", "usr"),
+        *("var", "volumes"),
     )
 )
 

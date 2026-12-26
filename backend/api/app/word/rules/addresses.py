@@ -13,7 +13,8 @@ _DRIVE = re.compile("[A-Za-z]:")
 _TOP_FOLDERS = frozenset(
     (
         *("applications", "home", "library", "media", "mnt", "opt"),
-        *("private", "srv", "tmp", "users", "usr", "var", "volumes"),
+        *("private", "root", "run", "data", "srv", "tmp", "users", "usr"),
+        *("var", "volumes"),
     )
 )
 
