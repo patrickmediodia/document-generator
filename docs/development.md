@@ -252,7 +252,8 @@ test.use(causesErrors(errorStatus(503), noAnswer));
 gallery, also when empty or not loaded, the form and their dialogs with the
 images in
 `tests/e2e/screenshots/`. Rendering differs between computers, so the
-images come from CI and only CI compares them. No pixel may differ.
+images come from CI and only CI compares them. A color may be off by 1 of 255,
+which nobody can see and which happens between CI's computers.
 
 When the browser tests fail in CI, the job makes new images. If any differs from
 the commit, it uploads them all as `new-screenshots`. It stays failed until the
