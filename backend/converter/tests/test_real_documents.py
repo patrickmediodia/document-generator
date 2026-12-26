@@ -131,6 +131,28 @@ def test_text_pages_and_pictures() -> None:
         assert described["pictures"] == pictures, name
 
 
+def test_equations_and_charts() -> None:
+    """What the writer draws with another part of LibreOffice is there."""
+    equations = samples.document(
+        samples.paragraph("The payment"),
+        samples.equation("P=", "rate", "months"),
+        samples.sentence("In a line: ", "a+b=c", " and words after it."),
+    )
+    chart = samples.document(
+        samples.paragraph("A chart"),
+        samples.chart(),
+        chart_data=(["North", "South"], ["3", "5"]),
+    )
+
+    results = _convert(equations, chart)
+
+    assert [_described(result)["pages"] for result in results] == [
+        ["The payment P= rate months In a line: a+b=c and words after it."],
+        # The names of the columns, then the value axis up to the data.
+        ["A chart North South 0 1 2 3 4 5 6"],
+    ]
+
+
 def test_fonts() -> None:
     """Each font that Word offers is replaced by the one chosen for it."""
     results = _convert(
