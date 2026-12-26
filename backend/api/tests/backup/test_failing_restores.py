@@ -67,6 +67,8 @@ def _require_one_whole_library(
         pass
     assert backups.contents(folders.data) in (present, _SAVED)
     assert not stores.templates_without_their_file(folders.data)
+    assert not stores.leftovers(folders.data)
+    assert not (folders.data / "restore.unfinished").exists()
 
 
 @pytest.mark.parametrize("crashed", [False, True], ids=["clean", "journal"])
