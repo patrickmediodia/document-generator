@@ -46,8 +46,9 @@ export default defineConfig({
   ignoreSnapshots: (process.env.CI ?? '') === '',
   snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
   // CI's computers round some colors differently. This lets a color be off by 1
-  // of 255, and Playwright's own limit would let visible changes through.
-  expect: {toHaveScreenshot: {threshold: 0.005}},
+  // of 255, and blue by up to 3, which is the hardest to see. Playwright's own
+  // limit would let visible changes through.
+  expect: {toHaveScreenshot: {threshold: 0.004}},
   use: {
     baseURL: runningApp ?? 'http://127.0.0.1:18000',
     screenshot: 'only-on-failure',
