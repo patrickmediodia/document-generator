@@ -27,13 +27,31 @@ export interface AlreadyStored {
   upload: Upload;
 }
 
+/** The file's template is in the recycle bin, so nothing was added. */
+export interface InRecycleBin {
+  kind: 'inRecycleBin';
+  template: TemplateSummary;
+  deletedAt: string;
+  notices: Notice[];
+  upload: Upload;
+}
+
+export interface Gone {
+  kind: 'gone';
+  name: string;
+  /** It is in the recycle bin, so uploading the file again adds nothing. */
+  inRecycleBin: boolean;
+  upload: Upload;
+}
+
 export type ResultMessage =
   | {kind: 'uploaded'; name: string; fieldCount: number; notices: Notice[]}
   | AlreadyStored
+  | InRecycleBin
   /** Stored by this attempt or the one that got no answer. */
   | {kind: 'inLibrary'; template: TemplateSummary; notices: Notice[]}
   /** The stored template went away before it could be shown. */
-  | {kind: 'gone'; name: string; upload: Upload}
+  | Gone
   | FailedUpload
   | {kind: 'deleted'; name: string};
 

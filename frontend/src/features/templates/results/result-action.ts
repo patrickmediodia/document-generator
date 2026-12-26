@@ -1,5 +1,10 @@
 /* Which button a message offers, and what it does. */
-import type {AlreadyStored, Recovery, ResultMessage} from './result-message';
+import type {
+  AlreadyStored,
+  Gone,
+  Recovery,
+  ResultMessage,
+} from './result-message';
 import type {Upload} from '../templates-api';
 
 export interface ResultHandlers {
@@ -22,6 +27,15 @@ function recoveryAction(recovery: Recovery): ResultAction {
       };
 }
 
+function goneAction(message: Gone): ResultAction | null {
+  return message.inRecycleBin
+    ? null
+    : {
+        label: 'Upload again',
+        run: ({onUpload}) => onUpload(message.upload, false),
+      };
+}
+
 export function resultAction(message: ResultMessage): ResultAction | null {
   switch (message.kind) {
     case 'uploadFailed':
@@ -32,11 +46,9 @@ export function resultAction(message: ResultMessage): ResultAction | null {
         run: ({onShowTemplate}) => onShowTemplate(message),
       };
     case 'gone':
-      return {
-        label: 'Upload again',
-        run: ({onUpload}) => onUpload(message.upload, false),
-      };
+      return goneAction(message);
     case 'uploaded':
+    case 'inRecycleBin':
     case 'inLibrary':
     case 'deleted':
       break;

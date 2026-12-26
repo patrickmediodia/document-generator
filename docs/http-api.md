@@ -46,14 +46,19 @@ guide, with absolute imports.
 | `pdf/sockets.py` | Each folder's socket, and one connection at a time |
 | `pdf/conversation.py` | One connection: what is sent, and when an answer is taken |
 | `pdf/wire.py` | The lines and lengths, and their limits |
-| `template_library.py` | Adding, finding and deleting templates |
+| `template_library.py` | Adding and finding templates |
 | `template_store.py` | Keeping each template and its file together, by the order of its steps |
+| `recycle_bin.py` | Deleting, listing, restoring and removing templates |
+| `bin_days.py` | Counting the days of the recycle bin |
+| `hourly.py` | Running work every hour, for as long as the app runs |
+| `file_cleanup.py` | Removing the files that no template uses |
 | `file_folder.py` | The files on disk, each named by its fingerprint |
 | `config.py` | Settings read from the environment |
 | `exception_handlers.py` | Errors turned into the contract's error body |
 | `errors.py` | The errors that one part raises for another |
 | `database/` | Keeping templates in a database. Only this package may import `sqlite3`, which lint enforces |
 | `database/sqlite.py` | The operations on templates and the list of files in SQLite |
+| `database/sqlite_bin.py` | The operations of the recycle bin in SQLite |
 | `database/sqlite_connection.py` | Opening SQLite with the settings that keep data safe |
 | `database/sqlite_format.py` | The SQLite tables of each format, and which can be opened |
 | `database/sqlite_upgrade.py` | Creating a new library, or upgrading an older one, at a start |

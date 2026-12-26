@@ -7,12 +7,14 @@ import pathlib
 import threading
 import uuid
 
+import bins
 import pytest
 import stores
 
 from app import api_models
 from app import errors
 from app.database import sqlite
+from app.database import sqlite_bin
 
 # The database that these tests are about.
 _Database = sqlite.Database
@@ -90,8 +92,11 @@ def test_knows_nothing_of_an_unknown_id(database: _Database) -> None:
     with database.change(stores.template(b"file").sha256) as change:
         assert not change.is_announced()
         assert change.template_with_file() is None
-        assert not change.remove(_UNKNOWN)
         assert not change.forget_file()
+    in_the_bin = sqlite_bin.Bin(database)
+    assert not in_the_bin.move(_UNKNOWN, bins.START)
+    assert in_the_bin.restore(_UNKNOWN) is None
+    assert in_the_bin.remove(_UNKNOWN) is None
 
 
 def test_forgets_the_file_of_a_removed_template(
@@ -100,8 +105,9 @@ def test_forgets_the_file_of_a_removed_template(
     """Checks that the same file can then be added again."""
     template = _add(database, b"file")
 
-    with database.change(template.sha256) as change:
-        assert change.remove(template.id)
+    in_the_bin = sqlite_bin.Bin(database)
+    assert in_the_bin.move(template.id, bins.START)
+    assert in_the_bin.remove(template.id) == [template.sha256]
     with database.change(template.sha256) as change:
         assert change.forget_file()
 

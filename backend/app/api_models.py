@@ -60,6 +60,7 @@ class ErrorCode(StrEnum):
     INVALID_REQUEST = "invalid_request"
     REQUEST_NOT_ALLOWED = "request_not_allowed"
     TEMPLATE_NOT_FOUND = "template_not_found"
+    TEMPLATE_IN_RECYCLE_BIN = "template_in_recycle_bin"
     FILE_TOO_LARGE = "file_too_large"
     UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
     NOT_WORD_DOCUMENT = "not_word_document"
@@ -90,6 +91,26 @@ class NoticeCode(StrEnum):
     STARTS_EMPTY = "starts_empty"
     DIFFERING_TITLES = "differing_titles"
     NAME_LEFT = "name_left"
+
+
+class TemplateName(BaseModel):
+    id: UUID = Field(..., title="Id")
+    name: str = Field(..., title="Name")
+
+
+class DeletedTemplate(BaseModel):
+    id: UUID = Field(..., title="Id")
+    name: str = Field(..., title="Name")
+    deleted_at: AwareDatetime = Field(..., title="Deleted At")
+    days_left: int = Field(
+        ...,
+        description="Days the app still has to run. 0: within a day.",
+        title="Days Left",
+    )
+    size: int = Field(
+        ..., description="The bytes that its files take.", title="Size"
+    )
+    sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
 
 
 class TemplateSummary(BaseModel):
@@ -129,11 +150,18 @@ class ChoiceField(BaseModel):
 class ErrorResponse(BaseModel):
     code: ErrorCode
     message: str = Field(..., title="Message")
+    same_name: TemplateName | None = Field(
+        None, description="The gallery's template of this name, if any."
+    )
 
 
 class Notice(BaseModel):
     code: NoticeCode
     message: str = Field(..., title="Message")
+
+
+class RecycleBin(BaseModel):
+    templates: list[DeletedTemplate] = Field(..., title="Templates")
 
 
 class TemplateField(
@@ -155,3 +183,20 @@ class Template(BaseModel):
     sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     fields: list[TemplateField] = Field(..., title="Fields")
     notices: list[Notice] = Field(..., title="Notices")
+
+
+class StoredTemplate(BaseModel):
+    id: UUID = Field(..., title="Id")
+    name: str = Field(..., title="Name")
+    uploaded_at: AwareDatetime = Field(..., title="Uploaded At")
+    sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
+    fields: list[TemplateField] = Field(..., title="Fields")
+    notices: list[Notice] = Field(..., title="Notices")
+    deleted_at: AwareDatetime | None = Field(
+        None,
+        description="When it went to the recycle bin, if it is there.",
+        title="Deleted At",
+    )
+    same_name: TemplateName | None = Field(
+        None, description="The gallery's template of this name, if any."
+    )

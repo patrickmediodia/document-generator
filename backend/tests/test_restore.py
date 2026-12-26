@@ -6,6 +6,7 @@ import pathlib
 import shutil
 
 import backups
+import bins
 import pytest
 import stores
 
@@ -259,6 +260,8 @@ def test_saves_again_once_the_unreadable_template_is_deleted(
 
     with stores.client(folders.data) as client:
         assert client.delete(f"/api/templates/{identifier}").status_code == 204
+        removed = client.delete(f"/api/recycle-bin/{identifier}")
+        assert removed.status_code == 204
 
     assert folders.run("save").code == 0
 
@@ -319,3 +322,31 @@ def test_says_that_the_copy_is_in_place_when_clearing_up_fails(
     assert ran.code == 0, ran.output
     assert f"Restored copy {name}" in ran.output
     assert "could not be removed" in ran.output
+
+
+def test_a_restored_recycle_bin_goes_on_counting(
+    folders: backups.Folders,
+) -> None:
+    """Saves a library with a deleted template, and restores it."""
+    backups.add(folders.data, _FIRST, _SECOND)
+    store = stores.store(folders.data)
+    clock = bins.Clock()
+    deleted = store.summaries()[0].id
+    bins.of(store, clock).move(deleted)
+    count = bins.day_count(folders.data, clock)
+    for _ in range(3):
+        clock.pass_days(1)
+        count.run()
+    name = folders.save()
+    assert folders.run("check", name).code == 0
+    bins.of(store).delete_for_good(deleted)
+
+    ran = folders.run("restore", name)
+
+    assert ran.code == 0, ran.output
+    entries = bins.of(store).entries()
+    assert [(entry.id, entry.days_left) for entry in entries] == [(deleted, 27)]
+    assert not stores.templates_without_their_file(folders.data)
+    clock.pass_days(1)
+    count.run()
+    assert bins.of(store).entries()[0].days_left == 26

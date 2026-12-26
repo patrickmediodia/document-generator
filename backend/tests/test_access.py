@@ -10,12 +10,13 @@ import pytest
 LETTER = documents.docx(documents.paragraph("{{a}}"))
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 ABSENT = "/api/templates/00000000-0000-4000-8000-000000000000"
+ABSENT_DELETED = "/api/recycle-bin/00000000-0000-4000-8000-000000000000"
 
 
 def _statuses(
     client: testclient.TestClient, headers: dict[str, str]
-) -> tuple[int, int, int, int]:
-    """Calls list, upload, get and delete.
+) -> tuple[int, ...]:
+    """Calls list, upload, get and delete, and those of the recycle bin.
 
     Returns:
         Their status codes.
@@ -29,12 +30,15 @@ def _statuses(
         ).status_code,
         client.get(ABSENT, headers=headers).status_code,
         client.delete(ABSENT, headers=headers).status_code,
+        client.get("/api/recycle-bin", headers=headers).status_code,
+        client.post(f"{ABSENT_DELETED}/restore", headers=headers).status_code,
+        client.delete(ABSENT_DELETED, headers=headers).status_code,
     )
 
 
-ALLOWED = (200, 201, 404, 404)
-REFUSED = (403, 403, 403, 403)
-READ_ONLY = (200, 403, 404, 403)
+ALLOWED = (200, 201, 404, 404, 200, 404, 404)
+REFUSED = (403, 403, 403, 403, 403, 403, 403)
+READ_ONLY = (200, 403, 404, 403, 200, 403, 403)
 
 
 @pytest.mark.parametrize(
@@ -75,7 +79,7 @@ READ_ONLY = (200, 403, 404, 403)
 def test_checks_the_host_and_the_origin(
     client: testclient.TestClient,
     headers: dict[str, str],
-    statuses: tuple[int, int, int, int],
+    statuses: tuple[int, ...],
 ) -> None:
     """Checks each header combination on every operation."""
     assert _statuses(client, headers) == statuses
