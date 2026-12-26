@@ -308,3 +308,14 @@ test('moves focus on though a frame comes before the page is drawn', async () =>
   );
   vi.unstubAllGlobals();
 });
+
+test('keeps focus when a second click lands beside the rows', async () => {
+  await openBin();
+  const button = await screen.findByRole('button', {name: 'Restore Invoice'});
+
+  fireEvent.mouseDown(button, {detail: 1});
+
+  expect(fireEvent.mouseDown(screen.getByRole('main'), {detail: 2})).toBe(
+    false,
+  );
+});

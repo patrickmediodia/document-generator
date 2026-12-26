@@ -221,3 +221,25 @@ test('outlines the card that "Undo" has brought back', async () => {
   await screen.findByText('"Invoice" is back.');
   expect(markedCards()).toStrictEqual(['Invoice']);
 });
+
+test('keeps focus when a second click lands between the cards', async () => {
+  await openGallery();
+  const button = screen.getByRole('button', {name: 'Delete Invoice'});
+
+  fireEvent.mouseDown(button, {detail: 1});
+  const movesFocus = fireEvent.mouseDown(screen.getByRole('main'), {detail: 2});
+
+  expect(movesFocus).toBe(false);
+});
+
+test('leaves a double click on text to select a word', async () => {
+  await openGallery();
+  fireEvent.mouseDown(screen.getByRole('button', {name: 'Delete Invoice'}), {
+    detail: 1,
+  });
+  const text = screen.getByRole('heading', {level: 1});
+
+  fireEvent.mouseDown(text, {detail: 1});
+
+  expect(fireEvent.mouseDown(text, {detail: 2})).toBe(true);
+});

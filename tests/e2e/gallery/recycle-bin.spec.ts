@@ -316,3 +316,20 @@ for (const [name, media] of [
     await expectNoViolations(page);
   });
 }
+
+test('selects a word on a double click, also after a button', async ({
+  page,
+  request,
+}) => {
+  await add(request, 'Offer');
+  await add(request, 'Invoice');
+  await page.goto('/');
+  await button(page, 'Delete Invoice').click();
+  await expect(message(page)).toBeFocused();
+
+  await heading(page, 'Templates').dblclick();
+
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+    'Templates',
+  );
+});

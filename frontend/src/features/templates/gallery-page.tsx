@@ -3,6 +3,7 @@ import {useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
+import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 
 import {CardMovement} from './gallery/card-movement';
 import {DropOverlay} from './upload/drop-overlay';
@@ -90,7 +91,7 @@ export function GalleryPage({
   const matches = searchTemplates(templates, search);
 
   return (
-    <main ref={pageRef} className={styles.page}>
+    <main ref={pageRef} className={styles.page} {...keepsFocusThroughSeries}>
       <GalleryToolbar headingRef={headingRef} binLinkRef={binLinkRef}>
         <UploadButton
           ref={uploadButtonRef}

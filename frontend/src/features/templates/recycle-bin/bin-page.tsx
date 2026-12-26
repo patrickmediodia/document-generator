@@ -12,6 +12,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
+import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 import {galleryAddress} from '@/lib/addresses';
 
 import {BinContents} from './bin-contents';
@@ -158,7 +159,7 @@ export function BinPage(): ReactElement {
   }
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} {...keepsFocusThroughSeries}>
       <Button
         as="a"
         className={styles.back}
