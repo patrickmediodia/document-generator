@@ -13,6 +13,36 @@ _LINE_ENDING = re.compile("\r\n|[\r\x0b\x85\u2028\u2029]")
 _NOT_XML = re.compile("[\x00-\x08\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 _ELEMENTS = {"\n": f"{markup.WORD}br", "\t": f"{markup.WORD}tab"}
 _PIECE = re.compile("([\n\t])")
+# What XML counts as space.
+_SPACES = " \t\r\n"
+
+
+def _keeps_spaces(element: etree._Element) -> bool:
+    """Checks the nearest mark on an element or around it.
+
+    Returns:
+        True if it says to keep the outer spaces.
+    """
+    for node in (element, *element.iterancestors()):
+        mark = node.get(_SPACE)
+        if mark is not None:
+            return mark == "preserve"
+    return False
+
+
+def shown(element: etree._Element) -> tuple[str, int]:
+    """Reads what Word shows of a text element.
+
+    Args:
+        element: The text element.
+
+    Returns:
+        The text, and how many characters Word leaves out before it.
+    """
+    text = element.text or ""
+    if text == text.strip(_SPACES) or _keeps_spaces(element):
+        return text, 0
+    return text.strip(_SPACES), len(text) - len(text.lstrip(_SPACES))
 
 
 def clean(text: str) -> str:

@@ -20,7 +20,7 @@ echo "Built the images in $(($(date +%s) - started)) seconds."
 
 # Only programs inside the image are started here, none of the service's.
 "$runtime" run --rm --network=none docgen-converter-real \
-  dpkg-query --show 'libreoffice-writer-nogui' 'fonts-*'
+  dpkg-query --show 'libreoffice-writer-nogui' 'libreoffice-math-nogui' 'fonts-*'
 "$runtime" image inspect --format='Image size: {{.Size}} bytes' \
   docgen-converter-real
 

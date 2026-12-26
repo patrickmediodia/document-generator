@@ -16,6 +16,15 @@ needs none of this.
 draws some fonts with similar ones, above all Aptos. The Word file stays the
 original. If a contract depends on the layout, make its PDF in Word.
 
+**Check equations and charts in a PDF.**
+
+- A word in an equation that LibreOffice takes for one of its own commands is
+  not drawn as typed. `sum`, `int` and `prod` become ∑, ∫ and ∏, and these and
+  `lim` get a red ¿. Words that Word holds as **Normal Text** in the equation
+  stay as typed.
+- A column chart is drawn from the data that Word keeps in the file. Other kinds
+  of chart are not checked, and colors and labels can differ.
+
 ## What runs
 
 The usual command builds and starts the app and four converters. The first build

@@ -257,6 +257,9 @@ from the control's state and not from the symbol that it shows. It is `false` if
 boxes of one name differ. Its `differs` is then `true`, the `notices` name the
 field, and the form says so under the box. Filling does not use `checked`: a box
 without an answer is unticked, so send `true` to keep a tick.
+A box that LibreOffice saved has lost the names of its symbols' fonts, so one with
+symbols of two symbol fonts, such as Wingdings and Wingdings 2, gets the other
+state's symbol in the font of the one that it shows.
 
 A text, date, dropdown or combo box field's `start` is what the template's
 control already holds. Send it back as the answer to keep it, as the form does
