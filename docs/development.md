@@ -351,7 +351,11 @@ uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
   --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers"
 uv run --locked mypy api/app api/tests "$plugins" "$checkers" converter
-PYTHONPATH="$PWD/../scripts" uv run --locked pylint \
+# Pylint finds the tests' helper modules where pytest does.
+helpers="$(uv run --locked python -c 'import tomllib
+settings = tomllib.load(open("pyproject.toml", "rb"))
+print(":".join(settings["tool"]["pytest"]["ini_options"]["pythonpath"]))')"
+PYTHONPATH="$PWD/../scripts:$helpers" uv run --locked pylint \
   --load-plugins=pylint_plugins api/app api/tests "$plugins" "$checkers" \
   converter
 uv run --locked python -m pytest api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
