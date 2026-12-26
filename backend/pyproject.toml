@@ -126,6 +126,9 @@ extend-select = [
 "**/app/word/refusals.py" = ["FBT001"]
 # Command-line checkers start fixed programs and print what they find.
 "../scripts/ci/*.py" = ["S603", "S607", "T20"]
+# The speed measurements start the app's programs, print what they find and need
+# no secret chance.
+"../tests/speed/*.py" = ["S101", "S311", "S603", "T20"]
 # Its YAML loader extends the safe one.
 "../scripts/ci/check_shell.py" = ["S506"]
 # Tests assert, and backend tests pass plain yes-or-no values.

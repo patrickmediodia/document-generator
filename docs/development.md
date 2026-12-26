@@ -114,7 +114,10 @@ CI runs each of these on every pull request.
 | [Lean comparison](verification.md) | `test_field_model.py`, `proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
 | [Browser tests](#browser-tests), with screenshots | `frontend/tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
 | [Container checks](#container-checks) | `scripts/ci/container_checks/` | `test-container.sh` | Run the script |
+| [Growth tests](speed.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
 | [Converter tests](#converter) | `backend/converter/tests/` | `test-converter.sh` | Run the script |
+
+[Speed at the app's real size](speed.md) is measured by hand, before a release.
 
 ### Coverage
 
@@ -340,24 +343,31 @@ well because the API generation checker tests use both generators.
 ```sh
 plugins=../scripts/pylint_plugins
 checkers=../scripts/ci
-uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers"
+speed=../tests/speed
+uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
+  "$speed"
 # What may not import what, for the folders that have rules of their own.
 uv run --locked ruff check --config word-imports.toml --select TID251 \
   api/app/word
 uv run --locked ruff check --config converter-imports.toml --select TID251 \
   converter
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
-  "$checkers"
+  "$checkers" "$speed"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
-  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers"
-uv run --locked mypy api/app api/tests "$plugins" "$checkers" converter
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" \
+  "$speed"
+# The speed scripts use the container checks.
+export MYPYPATH="$checkers"
+uv run --locked mypy api/app api/tests "$plugins" "$checkers" converter \
+  "$speed"
 # Tests import the modules beside them by bare name, so Pylint searches every
 # folder of tests.
 test_folders="$(find api/tests converter/tests -name '*.py' \
   -exec dirname {} \; | sort -u | paste -sd: -)"
-PYTHONPATH="$PWD/../scripts:api:$test_folders" uv run --locked pylint \
+PYTHONPATH="$PWD/../scripts:$PWD/../scripts/ci:api:$test_folders" \
+  uv run --locked pylint \
   --load-plugins=pylint_plugins api/app api/tests "$plugins" "$checkers" \
-  converter
+  converter "$speed"
 uv run --locked python -m pytest api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
 ```
 
