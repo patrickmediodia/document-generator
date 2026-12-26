@@ -56,7 +56,8 @@ interface ResultRefs {
   fallbackRef?: RefObject<HTMLElement | null> | undefined;
 }
 
-interface ResultBarProps extends ResultHandlers {
+/** A page leaves out the handlers of buttons that its messages never offer. */
+interface ResultBarProps extends Partial<ResultHandlers> {
   refs: ResultRefs;
   message: ResultMessage;
   /** The templates that a request is running for. */
@@ -91,7 +92,7 @@ export function ResultBar({
   function upload(file: Upload, unanswered: boolean) {
     // This message goes away, so focus cannot stay in it.
     headingRef.current?.focus();
-    onUpload(file, unanswered);
+    onUpload?.(file, unanswered);
   }
 
   const noticeCount = noticesOf(message).length;

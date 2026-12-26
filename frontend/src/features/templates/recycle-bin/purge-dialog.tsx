@@ -1,3 +1,4 @@
+/* Asks before a template in the recycle bin is deleted for good. */
 import {
   Button,
   Dialog,

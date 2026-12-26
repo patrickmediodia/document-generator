@@ -164,12 +164,6 @@ export function BinPage(): ReactElement {
             pending={restoring.restoring}
             onClear={clear}
             onRestore={restoring.restore}
-            // No message of this page offers these.
-            onChooseFile={clear}
-            onUpload={clear}
-            onShowTemplate={clear}
-            onDelete={clear}
-            onUndo={clear}
           />
         </div>
       )}

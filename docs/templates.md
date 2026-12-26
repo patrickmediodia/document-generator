@@ -152,8 +152,10 @@ start it with the old directory.
 A version that does not know a notice of a template, such as one about
 equations, a field that starts empty, different titles or names that were left,
 answers 503 `storage_unavailable` when that template is opened or uploaded
-again. Delete the template for good and upload the file again. A template that
-was already stored gets new notices only that way too.
+again. A newer version of the app can open it, so delete nothing if you can start
+that version again. If you stay on this one, delete the template for good and
+upload the file again. A stored template also gets the new notices of a newer
+version only that way.
 
 A template stored by a version without starting values has none: its fields start
 empty. A template stored by a version without `differs` shows no hint under a box
@@ -360,18 +362,20 @@ see [PDFs](pdf.md).
 Filling does the following.
 
 - It fills every place of a field, in the body, tables, headers, footers, notes
-  and both saved forms of a text box.
+  and both saved forms of a text box. A second form that holds another kind of
+  control than the first is not filled.
 - A field whose answer is its `start`, when that is not empty, is left as it
   is: text, formatting, chosen list item and stored date. Only its data binding
   is removed, so that stored data cannot replace the text. It does not count
   towards the limit on added text.
 - A changed answer replaces everything that the control holds. Bookmarks and
   the marks of comments stay, and so does a table row that a tracked change
-  removed.
+  removed. But if a control holds only such a row, the answer replaces it.
 - A text, date, list or checkbox answer in a control is not hidden, even where
   the text that it replaces was. A style that hides its text still hides the
   answer, as the answer keeps the style. A `{{name}}` marker that is hidden
-  stays hidden.
+  stays hidden, and so does a hidden checkbox whose answer is the tick that it
+  already shows.
 - A `{{name}}` marker takes the formatting of its first character.
 - A filled control stays a control. It loses its prompt and its data binding.
   Text or a tick that the author left in it is replaced, even by a blank answer.

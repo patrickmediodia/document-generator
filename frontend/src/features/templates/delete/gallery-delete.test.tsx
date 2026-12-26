@@ -11,7 +11,12 @@ import {
   restoredAnswer,
   summary,
 } from '../api-answers.test-helper';
-import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
+import {
+  hasFocus,
+  markedCards,
+  renderGallery,
+  resetPage,
+} from '../gallery.test-helper';
 
 afterEach(resetPage);
 
@@ -205,4 +210,14 @@ test('keeps the second click of a double click from following a link', async () 
   );
 
   expect(isFollowed).toBe(false);
+});
+
+test('outlines the card that "Undo" has brought back', async () => {
+  await openGallery();
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" is back.');
+  expect(markedCards()).toStrictEqual(['Invoice']);
 });

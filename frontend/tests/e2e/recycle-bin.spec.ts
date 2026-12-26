@@ -92,6 +92,25 @@ test('presses nothing twice while Enter is held', async ({page, request}) => {
   await expect(message(page)).toContainText('is in the recycle bin.');
 });
 
+test('keeps focus off the button under a late second click', async ({
+  page,
+  request,
+}) => {
+  await add(request, 'Offer');
+  await add(request, 'Invoice');
+  await page.goto('/');
+  await button(page, 'Delete Invoice').click();
+  await expect(message(page)).toBeFocused();
+
+  // The second click of a double click, on the card that has come up.
+  await button(page, 'Delete Offer').hover();
+  await page.mouse.down({clickCount: 2});
+  await page.mouse.up({clickCount: 2});
+
+  await expect(message(page)).toBeFocused();
+  await expect(button(page, 'Delete Offer')).toBeVisible();
+});
+
 test('asks before deleting for good, and keeps focus', async ({
   page,
   request,

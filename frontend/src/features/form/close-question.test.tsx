@@ -431,7 +431,7 @@ test('describes the questions before a download and a clear', async () => {
   fireEvent.click(await screen.findByRole('button', {name: 'Clear answers'}));
   const clear = await screen.findByRole('dialog', {name: 'Clear all answers?'});
   expect(description(clear)).toBe(
-    "Fields go back to how the template has them. You can't undo this.",
+    "Fields go back to what the template has, or to empty. You can't undo this.",
   );
 });
 

@@ -13,6 +13,7 @@ import {
 import {
   chooseFiles,
   hasFocus,
+  markedCards,
   renderGallery,
   resetPage,
   wordFile,
@@ -59,13 +60,6 @@ function button(name: string) {
 function cardNames() {
   return screen
     .getAllByRole('heading', {level: 2})
-    .map((heading) => heading.textContent);
-}
-
-function markedCards() {
-  return screen
-    .getAllByRole('heading', {level: 2})
-    .filter((heading) => heading.closest('[data-marked]') !== null)
     .map((heading) => heading.textContent);
 }
 

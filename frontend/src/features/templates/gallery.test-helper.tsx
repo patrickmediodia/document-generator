@@ -28,6 +28,14 @@ export function chooseFiles(...files: File[]): void {
  * Not `matches(':focus')`: jsdom keeps its answer until the DOM changes, so a
  * check made before the page moved focus would say no for good.
  */
+/** The names on the cards that a message points to. */
+export function markedCards(): string[] {
+  return screen
+    .getAllByRole('heading', {level: 2})
+    .filter((heading) => heading.closest('[data-marked]') !== null)
+    .map((heading) => heading.textContent);
+}
+
 export function hasFocus(element: Element): boolean {
   return element.ownerDocument.activeElement === element;
 }

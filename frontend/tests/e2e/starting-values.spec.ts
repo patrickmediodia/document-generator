@@ -109,7 +109,7 @@ test('starts differing places and prompts empty, and says so of boxes', async ({
   const parking = page.getByRole('checkbox', {name: 'Parking'});
   await expect(parking).not.toBeChecked();
   await expect(parking).toHaveAccessibleDescription(
-    'Used in 2 places. Ticked in some places in the template',
+    'Used in 2 places. Ticked in only some places in the template. Your answer applies to all',
   );
   await expect(page.getByText('2 blank fields')).toBeVisible();
 });

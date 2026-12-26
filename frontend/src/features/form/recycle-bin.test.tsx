@@ -238,3 +238,17 @@ test('hears the answer to a second try while the person types', async () => {
   await screen.findByText('Your template is back as "Offer (2)".');
   expect(client().value).toBe('Grace');
 });
+
+test('keeps the message of a slow restore until its answer is there', async () => {
+  const restore = later();
+  await downloadTooLate({restore: async () => restore.answer});
+  press('Restore template');
+
+  press('Dismiss');
+  restore.send(templateResponse(fields, 'Offer (2)'));
+
+  await screen.findByText('Your template is back as "Offer (2)".');
+  expect(
+    screen.getByRole('heading', {level: 1, name: 'Offer (2)'}),
+  ).toBeDefined();
+});
