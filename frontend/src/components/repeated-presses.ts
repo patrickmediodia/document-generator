@@ -16,12 +16,12 @@ function stopRepeatedClick(event: MouseEvent): void {
   }
 }
 
-/** A second click would also move focus to a button that has come up. */
+/** A second click would also move focus to what has come up. */
 function keepFocus(event: MouseEvent): void {
   const {target} = event;
   // Elsewhere, a double click still selects a word.
   if (event.detail > 1 && target instanceof Element) {
-    if (target.closest('button')) {
+    if (target.closest('button, a')) {
       event.preventDefault();
     }
   }
