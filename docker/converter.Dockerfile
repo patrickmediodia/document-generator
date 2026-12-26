@@ -27,7 +27,7 @@ COPY backend/converter/fonts.conf /etc/fonts/conf.d/29-docgen.conf
 ENV PACKAGES_UPDATED=2026-12-25
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
-        libreoffice-writer-nogui \
+        libreoffice-writer-nogui libreoffice-math-nogui \
         fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation \
         fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/*
