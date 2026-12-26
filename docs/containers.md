@@ -6,7 +6,8 @@ folder, the one that holds `docker/`.
 
 **An older version has `compose.yaml` in its main folder.** In that folder,
 leave out `-f docker/compose.yaml` from every command:
-`docker compose stop app`, for example.
+`docker compose stop app`, for example. Such a version also reads its `.env`
+file beside its `compose.yaml`, in the main folder.
 
 ## Install
 

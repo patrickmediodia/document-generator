@@ -1,7 +1,7 @@
 """Compares the app's field rules with the Lean model on random documents.
 
 The app can be stricter than the model, and must never be looser. The model is
-a program built from `proofs/`, named by `FIELD_MODEL`. With
+a program built from `tests/proofs/`, named by `FIELD_MODEL`. With
 `FIELD_MODEL_DOCUMENTS`, that many documents of each kind are drawn from a new
 seed. Otherwise every run draws the same ones.
 """

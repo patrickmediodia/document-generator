@@ -118,14 +118,15 @@ extend-select = [
 "**/app/library/database/*.py" = ["TID251"]
 "**/tests/**/test_sqlite.py" = ["TID251"]
 # These look into a test library in its container.
-"../scripts/ci/container_checks/inside/data_version.py" = ["TID251"]
-"../scripts/ci/container_checks/inside/library_state.py" = ["TID251"]
+"../tests/container/container_checks/inside/data_version.py" = ["TID251"]
+"../tests/container/container_checks/inside/library_state.py" = ["TID251"]
 # It looks through the /tmp of the app's container.
-"../scripts/ci/container_checks/inside/search_data.py" = ["S108"]
+"../tests/container/container_checks/inside/search_data.py" = ["S108"]
 # Its one check takes a condition and nothing else.
 "**/app/word/refusals.py" = ["FBT001"]
 # Command-line checkers start fixed programs and print what they find.
 "../scripts/ci/*.py" = ["S603", "S607", "T20"]
+"../tests/container/*.py" = ["S603", "S607", "T20"]
 # The speed measurements start the app's programs, print what they find and need
 # no secret chance.
 "../tests/speed/*.py" = ["S101", "S311", "S603", "T20"]
@@ -140,7 +141,7 @@ extend-select = [
 # The places in a container's memory are what the converter works with.
 "converter/converter_service/*.py" = ["S108", "TID251"]
 # Its package builder takes one argument for each thing a test can change.
-"**/tests/**/documents.py" = ["PLR0913"]
+"api/tests/**/documents.py" = ["PLR0913"]
 # It starts the server as the container does.
 "**/tests/**/test_request_limit.py" = ["S603"]
 # These start fixed programs.

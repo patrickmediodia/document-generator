@@ -30,13 +30,13 @@ Nor does the document have a separator or end with no field open, or
 instruction text outside a field's instruction.
 
 The statement is `accepted_iff_every_version_safe` in
-[`Proof.lean`](../proofs/FieldCodes/Proof.lean). The build fails if the proof is
+[`Proof.lean`](../tests/proofs/FieldCodes/Proof.lean). The build fails if the proof is
 unfinished or uses more than Lean's three standard axioms.
 
 To judge what it is worth, read what a safe version is, and ask whether it
 describes Word fairly:
 
-| File in `proofs/FieldCodes/` | Says |
+| File in `tests/proofs/FieldCodes/` | Says |
 | --- | --- |
 | `Content.lean` | What a document is, and its versions |
 | `Reader.lean` | How one version is read: fields, nesting and at most 20 open |
@@ -91,7 +91,7 @@ describes Word fairly:
 ## Run the checks
 
 The unit tests need no Lean. They skip the comparison and print why. To change
-`proofs/` or compare before pushing, install Lean with
+`tests/proofs/` or compare before pushing, install Lean with
 [elan](https://github.com/leanprover/elan), then run this from the repository
 root:
 
@@ -101,7 +101,7 @@ root:
 ```
 
 The `proofs` job in CI runs the first one, with the Lean version that
-[`lean-toolchain`](../proofs/lean-toolchain) names. To change the version, also
+[`lean-toolchain`](../tests/proofs/lean-toolchain) names. To change the version, also
 change the checksum in [the workflow](../.github/workflows/ci.yml).
 
 ## Replay a failure
@@ -143,5 +143,5 @@ DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest api/tests/word/test_dama
 - **Proof:** a rule where a failure is severe and random inputs cannot reach most
   cases. Each model is a second description to keep in step, so add one rarely.
 
-If the model blocks useful work, delete `proofs/`, its job and the comparison.
+If the model blocks useful work, delete `tests/proofs/`, its job and the comparison.
 Nothing in the app depends on them.

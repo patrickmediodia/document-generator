@@ -37,7 +37,7 @@ only reader.
   Fluent `-preview` or `-compat` package, without an approved plan.
 - ESLint and Knip enforce these conventions, the import rules between folders, and
   unused code. The rules are in `frontend/eslint/`, applied by
-  `frontend/eslint.config.js`. Fix the code rather
+  `frontend/eslint.config.js` and `tests/e2e/eslint.config.js`. Fix the code rather
   than disabling a rule. If a rule is wrong for a line, disable only that rule on
   that line and give the reason after `--`. If it is wrong for correct code in
   general, propose a configuration change. When you add a group of rules, add a
@@ -61,19 +61,20 @@ only reader.
 ### Lean
 
 - Follow the [Mathlib style](https://mathlib.org/contribute/style.html) in
-  `proofs/`: 100 columns and two-space proofs. Lean has no official formatter, so
+  `tests/proofs/`: 100 columns and two-space proofs. Lean has no official formatter, so
   review covers layout.
 - Lean's own linters run in the build, and a warning is an error. Every
   definition needs a description.
 - Each file starts with its job in plain words. No proof uses `sorry` or an added
   axiom. Use no library beyond Lean itself.
 - CI runs `./scripts/check-proofs.sh`. With Lean installed, also run it yourself for
-  changes to `proofs/` or to the field rules. See [Verification](docs/verification.md).
+  changes to `tests/proofs/` or to the field rules. See [Verification](docs/verification.md).
 
 ### Development tooling
 
 Frontend checks use ESLint, Knip, Prettier and strict TypeScript with the
-[locked npm dependencies](frontend/package-lock.json). Python checks use Ruff,
+locked npm dependencies of [the page](frontend/package-lock.json) and
+[the browser tests](tests/e2e/package-lock.json). Python checks use Ruff,
 Pylint and strict mypy with the [locked uv dependencies](backend/uv.lock).
 Limit nesting and document actual returns and raised exceptions. The separate
 Ruff preview lint pass checks these rules (`PLR1702`, `DOC201`, `DOC501`).

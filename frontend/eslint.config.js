@@ -20,18 +20,12 @@ import {
 import {confusingGlobals, everyFile} from './eslint/javascript.js';
 import {components, fastRefresh} from './eslint/react.js';
 import {requestGlobals, requestProperties} from './eslint/requests.js';
-import {
-  browserTests,
-  noBareTest,
-  specNamedUnitTests,
-  unitTests,
-} from './eslint/tests.js';
+import {specNamedUnitTests, unitTests} from './eslint/tests.js';
 import {generatedTypes, notTypeScript, typedCode} from './eslint/typescript.js';
 
 const typescriptFiles = ['**/*.{ts,tsx}'];
 const sourceFiles = ['src/**/*.{ts,tsx}'];
 const testFiles = ['src/**/*.{test,test-helper}.{ts,tsx}'];
-const browserTestFiles = ['tests/e2e/**/*.{ts,tsx}'];
 const otherScriptFiles = ['**/*.{js,cjs,mjs,jsx,cts,mts}'];
 const lintFiles = ['eslint.config.js', 'eslint/*.js'];
 
@@ -42,7 +36,7 @@ function restrictSyntax(...selectors) {
 const applicationSyntax = [...styleSyntax, ...fluentNameSyntax];
 
 export default defineConfig(
-  globalIgnores(['dist/', 'playwright-report/', 'test-results/']),
+  globalIgnores(['dist/']),
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
@@ -131,24 +125,14 @@ export default defineConfig(
     },
   },
   {
-    // Vite and Playwright load their configuration through default exports.
-    files: ['{src,tests}/**/*.{ts,tsx}'],
+    // Vite loads its configuration through a default export.
+    files: sourceFiles,
     ...noDefaultExports,
   },
   {
     files: testFiles,
     ...unitTests,
     rules: {...unitTests.rules, ...restrictImports([fluentOnly], [])},
-  },
-  {files: browserTestFiles, ...browserTests},
-  {
-    // One thing is timed after another.
-    files: ['tests/speed/*.ts'],
-    rules: {'no-await-in-loop': 'off'},
-  },
-  {
-    files: ['tests/e2e/**/*.spec.{ts,tsx}'],
-    rules: restrictImports([], [noBareTest]),
   },
   {
     // Generated from openapi.yaml.
