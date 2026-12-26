@@ -1,6 +1,12 @@
 # Development
 
 Install the dependencies as described in [Run locally](../README.md#run-locally).
+The browser tests have packages of their own, which the static checks need as
+well. They use the page's tools, so install the page's first.
+
+```sh
+(cd tests/e2e && npm ci)
+```
 
 ## Frontend folders
 
@@ -38,7 +44,7 @@ frontend/src/
 - Import files directly, without `index.ts` files that re-export others.
 - Add a folder only when it has something to hold.
 - Tests stay beside the code they cover. Browser tests are in
-  `frontend/tests/e2e/`.
+  [`tests/e2e/`](../tests/e2e/).
 
 ESLint enforces the import rules.
 
@@ -49,8 +55,9 @@ your own computer. Before handoff, run the static checks and the tests of what
 you changed, as the [project instructions](../AGENTS.md#project-implementation-and-checks)
 say. The scripts are there for reproducing a failure from CI.
 
-Run them from the repository root. Repeat `npm ci` in `frontend/`
-or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
+Run them from the repository root. Repeat `npm ci` in `frontend/` or
+`tests/e2e/`, or `uv sync --locked` in `backend/`, when the corresponding
+lockfile changes.
 
 | Command | Coverage | On your own computer |
 | --- | --- | --- |
@@ -59,7 +66,7 @@ or `uv sync --locked` in `backend/` when the corresponding lockfile changes.
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
 | `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` or its image |
-| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `proofs/` or the field rules, if Lean is installed |
+| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `tests/proofs/` or the field rules, if Lean is installed |
 
 In CI, [`download.sh`](../scripts/ci/download.sh) stops a Playwright download
 that takes over 3 minutes and tries it again. After three attempts the job fails
@@ -86,7 +93,7 @@ rules and their exemptions are in
 [`frontend/eslint/`](../frontend/eslint/).
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
-`frontend/src/` and Playwright specs (`*.spec.ts`) in `frontend/tests/e2e/`.
+`frontend/src/` and Playwright specs (`*.spec.ts`) in `tests/e2e/`.
 Keep pytest test files in `backend/api/tests/`, `scripts/pylint_plugins/tests/`,
 `scripts/ci/tests/` or `backend/converter/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
 The test-scope guard rejects recognized test filenames outside these suite
@@ -114,9 +121,9 @@ CI runs each of these on every pull request.
 | [Property tests](verification.md) | `backend/api/tests/**/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
 | [Damaged files](verification.md#damaged-files) | `test_damaged_uploads.py` | `test-unit.sh`, and weekly with new numbers | Name the number that failed |
 | [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | [Run its test function](#random-requests) |
-| [Lean comparison](verification.md) | `test_field_model.py`, `proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
-| [Browser tests](#browser-tests), with screenshots | `frontend/tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
-| [Container checks](#container-checks) | `scripts/ci/container_checks/` | `test-container.sh` | Run the script |
+| [Lean comparison](verification.md) | `test_field_model.py`, `tests/proofs/` | `check-proofs.sh`, in the `proofs` job | See [replay a failure](verification.md#replay-a-failure) |
+| [Browser tests](#browser-tests), with screenshots | `tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
+| [Container checks](#container-checks) | `tests/container/` | `test-container.sh` | Run the script |
 | [Growth tests](speed.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
 | [Converter tests](#converter) | `backend/converter/tests/` | `test-converter.sh` | Run the script |
 
@@ -181,11 +188,11 @@ To try Firefox, install it and pass `--project=firefox`. Playwright's WebKit
 needs Ubuntu's libraries, so it may not start on other systems.
 
 ```sh
-(cd frontend && npx playwright install firefox)
+(cd tests/e2e && npx playwright install firefox)
 ./scripts/test-browser.sh --project=firefox
 ```
 
-For PDFs, [`pdf.spec.ts`](../frontend/tests/e2e/pdf.spec.ts) starts
+For PDFs, [`pdf.spec.ts`](../tests/e2e/form/pdf.spec.ts) starts
 [a stand-in](../backend/api/tests/helpers/server/browser_converter.py) in the converter's place, so
 the tests need neither LibreOffice nor a container.
 
@@ -197,7 +204,7 @@ free where they put temporary files, as the app refuses uploads below that.
 on first use and after Playwright upgrades.
 
 ```sh
-(cd frontend && npx playwright install chromium --only-shell)
+(cd tests/e2e && npx playwright install chromium --only-shell)
 ./scripts/test-browser.sh
 ```
 
@@ -205,7 +212,7 @@ on first use and after Playwright upgrades.
 
 A test fails on any console error or uncaught error that it does not expect,
 and on anything that the page's content security policy blocks.
-Import `test` from `./library`, which lint enforces. When a test causes an error
+Import `test` from `helpers/library`, which lint enforces. When a test causes an error
 on purpose, name it for that test or block. Each named error must also appear.
 
 ```ts
@@ -214,10 +221,10 @@ test.use(causesErrors(errorStatus(503), noAnswer));
 
 #### Screenshots
 
-[`screenshots.spec.ts`](../frontend/tests/e2e/screenshots.spec.ts) compares the
+[`screenshots.spec.ts`](../tests/e2e/app/screenshots.spec.ts) compares the
 gallery, also when empty or not loaded, the form and their dialogs with the
 images in
-`frontend/tests/e2e/screenshots/`. Rendering differs between computers, so the
+`tests/e2e/screenshots/`. Rendering differs between computers, so the
 images come from CI and only CI compares them. No pixel may differ.
 
 When the browser tests fail in CI, the job makes new images. If any differs from
@@ -232,8 +239,8 @@ screenshot:
    ```sh
    new="$(mktemp -d)" &&
      gh run download <run-id> --name new-screenshots --dir "$new/screenshots" &&
-     rm -rf frontend/tests/e2e/screenshots &&
-     mv "$new/screenshots" frontend/tests/e2e/
+     rm -rf tests/e2e/screenshots &&
+     mv "$new/screenshots" tests/e2e/
    ```
 
 2. Look at every changed image, then commit them.
@@ -247,9 +254,9 @@ its fonts. Consider running the job in Playwright's own image.
 Replay failures with the seed from the test title, for example
 `BROWSER_SEED=42 ./scripts/test-browser.sh` (default seed `42`).
 
-Copy screenshots, videos and traces from `frontend/test-results/` before
+Copy screenshots, videos and traces from `tests/e2e/test-results/` before
 rerunning. To view a trace, run `npx playwright show-trace test-results/<case>/trace.zip`
-from `frontend/` with the reported path.
+from `tests/e2e/` with the reported path.
 
 ### Container checks
 
@@ -278,7 +285,8 @@ DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock" DOCKER_BUILDKIT=0 \
 
 ### Check one stack
 
-In `frontend/`, run `npm run check` and `npm test`. Use `npm run build` for
+In `frontend/`, run `npm run check` and `npm test`. In `tests/e2e/`, run
+`npm run check`. Use `npm run build` for
 the production build.
 
 Run only some tests by naming their files:

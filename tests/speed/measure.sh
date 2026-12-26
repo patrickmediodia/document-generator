@@ -7,9 +7,9 @@ readonly root
 name="$1"
 shift
 if [[ "${name}" == page ]]; then
-  # Playwright is among the page's packages.
-  exec node "${root}/frontend/tests/speed/page.ts" "$@"
+  # Playwright is among the browser tests' packages.
+  exec node "${root}/tests/e2e/speed/page.ts" "$@"
 fi
-export PYTHONPATH="${root}/backend/api:${root}/scripts/ci"
+export PYTHONPATH="${root}/backend/api:${root}/tests/container"
 exec uv run --project "${root}/backend" --locked \
   python "${root}/tests/speed/${name}.py" "$@"

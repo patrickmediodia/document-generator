@@ -14,7 +14,7 @@ PYTHON_SCOPES = (
     pathlib.Path("backend/converter/tests"),
 )
 VITEST_SCOPE = pathlib.Path("frontend/src")
-PLAYWRIGHT_SCOPE = pathlib.Path("frontend/tests/e2e")
+PLAYWRIGHT_SCOPE = pathlib.Path("tests/e2e")
 # Defaults from the locked pytest, Vitest and Playwright versions.
 PYTEST_EXCLUDED_DIRS = (
     "*.egg",

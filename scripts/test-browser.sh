@@ -9,4 +9,5 @@ uv run --project ../backend --locked python ../scripts/ci/check_page_size.py dis
 if [ -z "${CI:-}" ] && [ "$#" -eq 0 ]; then
   set -- --project=chromium --project=development
 fi
+cd ../tests/e2e
 exec ./node_modules/.bin/playwright test "$@"

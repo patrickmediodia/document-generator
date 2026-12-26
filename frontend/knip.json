@@ -1,5 +1,5 @@
 {
-  "entry": ["tests/speed/page.ts"],
+  "entry": ["eslint/browser-tests.js"],
   "include": [
     "files",
     "dependencies",
@@ -17,7 +17,6 @@
     "cycles": "error"
   },
   "ignoreDependencies": ["openapi-typescript"],
-  "ignoreBinaries": ["uv"],
   "ignoreIssues": {
     "src/api-types.ts": ["types"]
   }
