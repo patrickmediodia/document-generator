@@ -396,10 +396,11 @@ relative path starts from the folder where you run the command. Developing needs
 
 [`check-static.sh`](../scripts/check-static.sh) holds the command of each static
 check: the repository's own checks, then ESLint and its companions, Ruff, mypy
-and Pylint. To run one of them, copy its lines. Run them from the repository
-root, or from `backend/` those that follow the script's `cd backend`, after the
-variables that they use. [`test-unit.sh`](../scripts/test-unit.sh) holds the
-commands of Vitest and pytest.
+and Pylint. Ruff also checks what the [backend's folders](http-api.md#backend-layout)
+and the converter may not import. To run one of the checks, copy its lines. Run
+them from the repository root, or from `backend/` those that follow the script's
+`cd backend`, after the variables that they use.
+[`test-unit.sh`](../scripts/test-unit.sh) holds the commands of Vitest and pytest.
 
 [Our mypy settings](../backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)
 and bare ignores (`ignore-without-code`). Strict mypy can still infer `Any` from

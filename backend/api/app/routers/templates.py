@@ -7,26 +7,24 @@ import fastapi
 from fastapi import responses
 
 from app import api_models
+from app.routers import error_responses
 from app.web import dependencies
 from app.web import local_source
 from app.word import media_types
 
-
-def _error(description: str) -> dict[str, object]:
-    return {"model": api_models.ErrorResponse, "description": description}
-
-
-_NOT_FOUND = _error("No template has this ID.")
+_NOT_FOUND = error_responses.error("No template has this ID.")
 _UNUSABLE = "No template has this ID, or it is in the recycle bin."
-_INVALID = _error("The request is invalid.")
+_INVALID = error_responses.error("The request is invalid.")
 
 
 router = fastapi.APIRouter(
     prefix="/api/templates",
     dependencies=[fastapi.Depends(local_source.require_local_source)],
     responses={
-        403: _error("The request came from another website or host."),
-        503: _error("The template store is unavailable."),
+        403: error_responses.error(
+            "The request came from another website or host."
+        ),
+        503: error_responses.error("The template store is unavailable."),
     },
 )
 
@@ -53,10 +51,12 @@ def list_templates(
                 " bin"
             ),
         },
-        413: _error("The file is over 10 MB."),
-        415: _error("The content type is not a Word document type."),
-        422: _error("The request or document was rejected."),
-        503: _error(
+        413: error_responses.error("The file is over 10 MB."),
+        415: error_responses.error(
+            "The content type is not a Word document type."
+        ),
+        422: error_responses.error("The request or document was rejected."),
+        503: error_responses.error(
             "The template store is unavailable, too many files are being "
             "checked, or the library or its disk is full."
         ),
@@ -95,7 +95,7 @@ async def upload_template(
 
 @router.get(
     "/{template_id}",
-    responses={404: _error(_UNUSABLE), 422: _INVALID},
+    responses={404: error_responses.error(_UNUSABLE), 422: _INVALID},
 )
 def get_template(
     template_id: uuid.UUID, library: dependencies.LibraryDep

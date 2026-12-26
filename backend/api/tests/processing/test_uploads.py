@@ -12,7 +12,7 @@ import pytest
 from starlette import types
 import stores
 
-from app.web import uploads
+from app.processing import uploads
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 HEADERS = {"host": "localhost", "content-type": DOCX}

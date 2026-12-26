@@ -1,1 +1,1 @@
-"""What surrounds every request: guards, headers, error answers, uploads."""
+"""What surrounds every request: guards, headers, error answers."""

@@ -202,3 +202,16 @@ def test_leaves_the_template_as_it_was(client: testclient.TestClient) -> None:
     second = _fill(client, identifier, {"name:name": "a"})
 
     assert first.content == second.content
+
+
+@pytest.mark.parametrize("number", [1, 0, 1.0, 1.5, 2])
+def test_refuses_a_number_as_an_answer(
+    client: testclient.TestClient, number: float
+) -> None:
+    """Checks that only text, true and false are answers, as published."""
+    response = _fill(client, _upload(client), {"name:ok": number})
+
+    assert response.status_code == 422, response.text
+    payload: object = response.json()
+    assert isinstance(payload, dict)
+    assert payload["code"] == "invalid_request"

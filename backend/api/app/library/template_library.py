@@ -13,7 +13,6 @@ from app import api_models
 from app import errors
 from app.library import template_store
 from app.library.database import sqlite
-from app.processing import checking
 from app.word import results
 from app.word.values import date_starts
 
@@ -31,6 +30,13 @@ def _template_name(filename: str) -> str:
     if dot and extension.lower() in word:
         base = stem.strip()
     return base or "Untitled template"
+
+
+class DocumentChecker(typing.Protocol):
+    """Checks a document before it is added."""
+
+    async def check(self, content: bytes) -> results.Accepted:
+        """Finds the fields of a document that can be used."""
 
 
 def _require_usable[Found](found: Found | sqlite.Binned | None) -> Found:
@@ -72,7 +78,7 @@ class TemplateLibrary:
     def __init__(
         self,
         store: template_store.TemplateStore,
-        programs: checking.DocumentPrograms,
+        programs: DocumentChecker,
         clock: Callable[[], datetime.datetime],
     ) -> None:
         """Sets what the library is made of.

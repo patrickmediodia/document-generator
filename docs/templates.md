@@ -290,6 +290,7 @@ file can show older text than Word, which shows the stored value.
 | XML in all parts together, expanded | 20 MB |
 | One run of XML text, and XML nesting | 10 million bytes, 256 levels |
 | Fields | 500 |
+| List options in all fields together | 20,000 |
 | A chart's workbook, expanded | 10 MB |
 | Ways one document writes its dates | 2,000 |
 
@@ -309,12 +310,14 @@ remove in Word.
 | --- | --- |
 | Parts of the document | Only [listed kinds](../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
 | Linked pictures and other linked content | Refused |
-| Attached template | A path that starts with a drive letter, or `file:///` and a folder. Web and network addresses are refused |
+| Attached template | A path that starts with a drive letter, or `file:///` followed by a drive letter or by one of the folders `Applications`, `Library`, `Users`, `Volumes`, `private`, `data`, `home`, `media`, `mnt`, `opt`, `root`, `run`, `srv`, `tmp`, `usr` or `var`, in any case. Web and network addresses and Windows device paths are refused, as are `file:///` paths with `.` or `..` |
 | Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
 | Word fields | Only [listed codes](../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
 | Online video | Refused, as it holds web page code |
 | Mail merge data source | Refused |
-| Addresses in VML shapes and SVG pictures | Refused unless they point inside the document |
+| Addresses in VML shapes and SVG pictures | Refused unless they point inside the document. In SVG, this covers stylesheets, `url()` in any attribute, attributes that are addresses, and other attributes and animated values that start with one. Names of namespaces, labels, notes of where a picture was exported and metadata are not addresses |
+| HTML inside an SVG picture | Only attributes that cannot fetch or follow anything, such as `style`, `class`, `color`, `width` and `data-*`. `src` and `href` must stay within the picture |
+| Scripts in SVG pictures | `script` elements and event attributes, such as `onclick`, are refused. Inkscape adds a script to a picture with a mesh gradient: export it as a PNG, or remove the script |
 | Chart workbook | An ordinary `.xlsx` without macros, outside links, data connections or embedded objects. Web links in cells are fine |
 
 Each field is judged as Word could show it: in each alternative that Word saves

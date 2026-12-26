@@ -91,6 +91,10 @@ DRAWING = _unsafe(
     "holds a drawing that refers to something outside it",
     "Replace the drawing with a picture in Word",
 )
+SCRIPT = _unsafe(
+    "holds a drawing with a script",
+    "Replace the drawing with a picture in Word",
+)
 WORKBOOK = _unsafe(
     "holds a chart whose workbook has outside links, data connections or "
     "embedded objects",

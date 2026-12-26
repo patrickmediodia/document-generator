@@ -18,6 +18,8 @@ from app.word.values import date_styles
 from app.word.values import starts
 
 MAX_FIELDS = 500
+# The list options of all fields together, so that answers stay small.
+MAX_OPTIONS = 20_000
 MAX_NOTICES = 50
 # Titles that the label of one field shows.
 MAX_TITLES = 3
@@ -28,6 +30,14 @@ _TOO_MANY_FIELDS = (
     (
         f"The document has more than {MAX_FIELDS} fields. Split it into "
         "smaller documents, then upload them."
+    ),
+)
+_TOO_MANY_OPTIONS = (
+    api_models.ErrorCode.CONTENTS_TOO_LARGE,
+    (
+        f"The document's lists have more than {MAX_OPTIONS:,} list options in "
+        "all. Shorten the lists, or split the document into smaller ones, then "
+        "upload it again."
     ),
 )
 
@@ -256,6 +266,29 @@ def arrange(
     return (to_check[:room] + left_out)[:MAX_NOTICES]
 
 
+def _new_field(
+    found_fields: dict[str, _Field],
+    place: places.Place,
+    start: starts.Start | None,
+) -> _Field:
+    """Starts the field of a key that no earlier place had.
+
+    Returns:
+        The field.
+
+    Raises:
+        errors.RefusedError: There are too many fields, or too many options in
+            their lists.
+    """
+    if len(found_fields) == MAX_FIELDS:
+        raise errors.RefusedError(*_TOO_MANY_FIELDS)
+    if place.options:
+        listed = sum(len(f.first.options) for f in found_fields.values())
+        if listed + len(place.options) > MAX_OPTIONS:
+            raise errors.RefusedError(*_TOO_MANY_OPTIONS)
+    return _Field(place, start)
+
+
 def _merge(
     found_fields: dict[str, _Field],
     place: places.Place,
@@ -265,14 +298,12 @@ def _merge(
 
     Raises:
         errors.RefusedError: The place conflicts with its field, or there are
-            too many fields.
+            too many fields or options.
     """
     if place.key in found_fields:
         found_fields[place.key].add(place, start)
-    elif len(found_fields) == MAX_FIELDS:
-        raise errors.RefusedError(*_TOO_MANY_FIELDS)
     else:
-        found_fields[place.key] = _Field(place, start)
+        found_fields[place.key] = _new_field(found_fields, place, start)
 
 
 @dataclasses.dataclass
@@ -305,7 +336,7 @@ def _take(
 
     Raises:
         errors.RefusedError: The place conflicts with its field, or there are
-            too many fields or date styles.
+            too many fields, options or date styles.
     """
     start = _start(place)
     if place.kind is places.Kind.DATE and start is not None:
@@ -392,7 +423,7 @@ def scan(
 
     Raises:
         errors.RefusedError: The fields conflict, are too many or are missing,
-            here or in a filled copy.
+            here or in a filled copy, or their lists have too many options.
     """
     found_fields: dict[str, _Field] = {}
     left = left or left_reading.Reading()

@@ -10,6 +10,9 @@ import threading
 import time
 import types
 from typing import Self
+import uuid
+
+from fastapi import testclient
 
 PDF = b"%PDF-1.7 an invented page"
 # Longer than the app keeps a folder after closing its connection.
@@ -187,3 +190,12 @@ class Folders:
     ) -> None:
         """Removes the folders."""
         self._root.cleanup()
+
+
+def wait_for_converter(client: testclient.TestClient) -> None:
+    """Returns once the app has noticed the converter."""
+    path = f"/api/templates/{uuid.UUID(int=0)}/pdfs"
+    deadline = time.monotonic() + 5
+    while client.post(path, json={"answers": {}}).status_code == 503:
+        assert time.monotonic() < deadline, "No converter is connected."
+        time.sleep(0.01)

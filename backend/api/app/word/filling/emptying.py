@@ -3,6 +3,7 @@
 from lxml import etree
 
 from app.word import markup
+from app.word.rules import elements
 from app.word.rules import tracked_changes
 
 _P = f"{markup.WORD}p"
@@ -35,21 +36,6 @@ _AROUND_A_RUN = {
     _ROW: (_CELL, _P),
     _TABLE: (_ROW, _CELL, _P),
 }
-# They mark where a bookmark, comment or other range starts and ends, and stay.
-_RANGES = frozenset(
-    f"{markup.WORD}{name}"
-    for name in (
-        *("bookmarkStart", "bookmarkEnd", "permStart", "permEnd"),
-        *("commentRangeStart", "commentRangeEnd"),
-        *("moveFromRangeStart", "moveFromRangeEnd"),
-        *("moveToRangeStart", "moveToRangeEnd"),
-        *(
-            f"customXml{change}Range{end}"
-            for change in ("Ins", "Del", "MoveFrom", "MoveTo")
-            for end in ("Start", "End")
-        ),
-    )
-)
 # What can stand around paragraphs, and stays with what is left of them.
 _AROUND_PARAGRAPHS = _WRAPPERS | frozenset(
     [_TABLE, _ROW, _CELL]
@@ -67,7 +53,9 @@ _PROPERTIES = frozenset(
 )
 # Besides the ranges, what can stand between a table and a paragraph without
 # being a paragraph to Word.
-_NOT_AFTER_A_TABLE = _RANGES | frozenset([f"{markup.WORD}proofErr"])
+_NOT_AFTER_A_TABLE = elements.RANGE_MARKS | frozenset(
+    [f"{markup.WORD}proofErr"]
+)
 # A range inside a text box starts and ends there, and goes with it.
 _TEXT_BOX = f"{markup.WORD}txbxContent"
 
@@ -85,7 +73,7 @@ def _holding_ranges(content: etree._Element) -> set[etree._Element]:
         Every element below the content that has such an end inside it.
     """
     holding: set[etree._Element] = set()
-    for mark in content.iter(*_RANGES):
+    for mark in content.iter(*elements.RANGE_MARKS):
         above: list[etree._Element] = []
         node = markup.parent_of(mark)
         while node is not content and node not in holding:
@@ -105,7 +93,7 @@ def _lift(
 ) -> None:
     """Moves the ends of ranges below a node to before a removed one."""
     for child in list(node):
-        if child.tag in _RANGES:
+        if child.tag in elements.RANGE_MARKS:
             removed.addprevious(child)
         elif child in holding:
             _lift(child, holding, removed)
@@ -128,7 +116,10 @@ def _remove(node: etree._Element, holding: set[etree._Element]) -> None:
 
 def _clear(node: etree._Element, holding: set[etree._Element]) -> None:
     for child in list(node):
-        if child.tag not in _RANGES and child.tag != f"{markup.WORD}pPr":
+        if (
+            child.tag not in elements.RANGE_MARKS
+            and child.tag != f"{markup.WORD}pPr"
+        ):
             _remove(child, holding)
 
 
@@ -153,7 +144,10 @@ def _sweep(
             continue
         elif child.tag in _AROUND_PARAGRAPHS:
             _sweep(child, holding, paragraphs)
-        elif child.tag not in _RANGES and child.tag not in _PROPERTIES:
+        elif (
+            child.tag not in elements.RANGE_MARKS
+            and child.tag not in _PROPERTIES
+        ):
             _remove(child, holding)
 
 

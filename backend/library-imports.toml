@@ -1,0 +1,11 @@
+# What the library may not import: the web and what runs it. Pass it to Ruff
+# with `--select TID251`.
+extend = "pyproject.toml"
+
+[lint.per-file-ignores]
+
+[lint.flake8-tidy-imports.banned-api]
+"app.main".msg = "library/ knows nothing of the web."
+"app.processing".msg = "library/ knows nothing of what uses it."
+"app.routers".msg = "library/ knows nothing of the web."
+"app.web".msg = "library/ knows nothing of the web."

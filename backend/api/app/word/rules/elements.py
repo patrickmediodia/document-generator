@@ -79,16 +79,21 @@ CODE_CONTAINERS = (
     )
     | tags(markup.MATH, "oMathPara oMath r")
 )
-MARKERS = tags(
+# Where a bookmark, comment or other range starts and ends.
+RANGE_MARKS = tags(
     markup.WORD,
     """
-    tblGrid gridCol bookmarkStart bookmarkEnd proofErr permStart permEnd
-    commentRangeStart commentRangeEnd commentReference lastRenderedPageBreak
-    moveFromRangeStart moveFromRangeEnd moveToRangeStart moveToRangeEnd
-    customXmlInsRangeStart customXmlInsRangeEnd customXmlDelRangeStart
-    customXmlDelRangeEnd customXmlMoveFromRangeStart customXmlMoveFromRangeEnd
-    customXmlMoveToRangeStart customXmlMoveToRangeEnd
+    bookmarkStart bookmarkEnd permStart permEnd commentRangeStart
+    commentRangeEnd moveFromRangeStart moveFromRangeEnd moveToRangeStart
+    moveToRangeEnd customXmlInsRangeStart customXmlInsRangeEnd
+    customXmlDelRangeStart customXmlDelRangeEnd customXmlMoveFromRangeStart
+    customXmlMoveFromRangeEnd customXmlMoveToRangeStart
+    customXmlMoveToRangeEnd
     """,
+)
+MARKERS = RANGE_MARKS | tags(
+    markup.WORD,
+    "tblGrid gridCol proofErr commentReference lastRenderedPageBreak",
 )
 ALLOWED_IN_CODE = CODE_CONTAINERS | FIELD | TEXT | SPACES | MARKERS
 # The settings of what is allowed in a code, which hold nothing a reader sees.

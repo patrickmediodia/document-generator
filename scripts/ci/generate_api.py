@@ -102,6 +102,9 @@ def _generate_models(models: pathlib.Path) -> None:
             "--field-constraints",
             # A property with a default can still not be null.
             "--strict-nullable",
+            # A number is not true or false.
+            "--strict-types",
+            "bool",
             "--target-python-version",
             "3.14",
             "--disable-timestamp",
