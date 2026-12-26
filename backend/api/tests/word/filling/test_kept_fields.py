@@ -92,6 +92,22 @@ def test_a_changed_answer_takes_the_first_look() -> None:
     assert len(filled.find(root, ".//w:r/w:rPr/w:b")) == 1
 
 
+@pytest.mark.parametrize(
+    ("start", "answer"),
+    [("old", "old "), ("old ", "old"), ("old", " old"), (" old", "old")],
+)
+def test_an_answer_that_differs_by_a_space_at_an_end_is_used(
+    start: str, answer: str
+) -> None:
+    """Checks that such a space is not taken for no change."""
+    run = f'<w:r><w:t xml:space="preserve">{start}</w:t></w:r>'
+    source = documents.docx(built.text(run, tag="name"))
+
+    data = filled.fill(source, {"name:name": answer})
+
+    assert filled.paragraphs(filled.part(data)) == [answer]
+
+
 def test_a_start_is_kept_however_its_line_endings_are_sent() -> None:
     """Checks that a browser's line endings are not a change."""
     source = documents.docx(

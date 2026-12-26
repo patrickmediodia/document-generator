@@ -139,13 +139,24 @@ def test_lets_a_text_control_hold_line_breaks(
 
 
 @pytest.mark.parametrize("kind", ["<w:text/>", "<w14:checkbox/>"])
-def test_removes_the_data_binding(kind: str) -> None:
+@pytest.mark.parametrize("word", ["w", "w15"], ids=["2007", "2013"])
+def test_removes_the_data_binding(word: str, kind: str) -> None:
     """Checks that Word shows the answer and not a stored value."""
-    body = _control(f'<w:dataBinding w:xpath="/a"/>{kind}')
+    body = _control(f'<{word}:dataBinding w:xpath="/a"/>{kind}')
 
     root = _fill(f"<w:p>{body}</w:p>")
 
     assert "dataBinding" not in _properties(root)
+
+
+@pytest.mark.parametrize("answer", [" new", "new "], ids=["before", "after"])
+def test_marks_a_space_at_an_end_to_be_kept(answer: str) -> None:
+    """Checks that Word does not drop it on opening."""
+    root = _fill("<w:p>" + _control("<w:text/>") + "</w:p>", answer)
+
+    (text,) = filled.find(root, ".//w:t")
+    assert text.text == answer
+    assert text.get("{http://www.w3.org/XML/1998/namespace}space") == "preserve"
 
 
 @pytest.mark.parametrize(
