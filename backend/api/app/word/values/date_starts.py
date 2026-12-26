@@ -4,12 +4,12 @@ import datetime
 import re
 
 from app import api_models
-from app.word import date_styles
-from app.word import dates
-from app.word import fields
-from app.word import notices
 from app.word import results
-from app.word import starts
+from app.word.fields import fields
+from app.word.fields import notices
+from app.word.values import date_styles
+from app.word.values import dates
+from app.word.values import starts
 
 # A number, a word or another sign.
 _PIECE = re.compile(r"\d+|[^\W\d_]+|[^\w\s]")

@@ -20,8 +20,8 @@ from starlette import types
 import stores
 
 from app import config
-from app import work_queue
-from app.pdf import making
+from app.processing import work_queue
+from app.processing.pdf import making
 
 _WORD_TYPE = (
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

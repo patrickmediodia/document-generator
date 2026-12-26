@@ -9,7 +9,7 @@ from starlette import requests
 
 from app import api_models
 from app import errors
-from app import uploads
+from app.web import uploads
 
 # Uploads and fillings held at once: arriving, waiting or being worked on.
 PLACES = 16

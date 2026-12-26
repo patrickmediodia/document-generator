@@ -7,9 +7,9 @@ import uuid
 import fastapi
 from starlette import requests
 
-from app import document_maker
 from app import errors
-from app.pdf import converters
+from app.processing import document_maker
+from app.processing.pdf import converters
 
 # A request is answered within a minute, so filling, waiting and converting
 # share this much.

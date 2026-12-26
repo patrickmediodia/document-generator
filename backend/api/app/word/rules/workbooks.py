@@ -8,10 +8,10 @@ import zipfile
 from lxml import etree
 
 from app import errors
-from app.word import archive
-from app.word import parts
 from app.word import refusals
-from app.word import xml_reading
+from app.word.package import archive
+from app.word.package import parts
+from app.word.package import xml_reading
 from app.word.rules import addresses
 from app.word.rules import part_types
 

@@ -7,8 +7,8 @@ import types
 import documents
 from lxml import etree
 
-from app.word import equation_text
-from app.word import place_finder
+from app.word.fields import equation_text
+from app.word.fields import place_finder
 
 _MATH = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 _DEPTH = 200

@@ -10,10 +10,10 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word import equation_text
-from app.word import fields
 from app.word import markup
-from app.word import packages
+from app.word.fields import equation_text
+from app.word.fields import fields
+from app.word.package import packages
 
 _MATH = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 _MESSAGE = (

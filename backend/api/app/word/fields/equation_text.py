@@ -5,10 +5,10 @@ from collections.abc import Iterator
 from lxml import etree
 
 from app import api_models
-from app.word import controls
-from app.word import markers
 from app.word import markup
-from app.word import places
+from app.word.fields import controls
+from app.word.fields import markers
+from app.word.fields import places
 
 _EQUATION = f"{markup.MATH}oMath"
 _RUN = f"{markup.MATH}r"

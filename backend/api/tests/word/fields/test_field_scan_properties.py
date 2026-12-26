@@ -12,9 +12,9 @@ from hypothesis import strategies as st
 from lxml import etree
 
 from app import errors
-from app.word import fields
-from app.word import place_finder
-from app.word import places
+from app.word.fields import fields
+from app.word.fields import place_finder
+from app.word.fields import places
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _SETTINGS = hypothesis.settings(

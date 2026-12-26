@@ -14,9 +14,9 @@ from starlette import requests
 from starlette import types
 
 from app import api_models
-from app import checking
 from app import errors
-from app import work_queue
+from app.processing import checking
+from app.processing import work_queue
 from app.word import check
 from app.word import fill
 from app.word import results

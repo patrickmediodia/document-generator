@@ -15,11 +15,11 @@ import pytest
 from app import api_models
 from app.word import check
 from app.word import fill
-from app.word import packages
-from app.word import place_finder
-from app.word import places
 from app.word import results
+from app.word.fields import place_finder
+from app.word.fields import places
 from app.word.filling import prepare
+from app.word.package import packages
 
 _FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
 _FILES = int(os.environ.get("DAMAGE_FILES", "5000"))

@@ -10,12 +10,12 @@ import zlib
 from lxml import etree
 
 from app import errors
-from app.word import archive
-from app.word import left_reading
 from app.word import markup
-from app.word import parts
 from app.word import refusals
-from app.word import xml_reading
+from app.word.fields import left_reading
+from app.word.package import archive
+from app.word.package import parts
+from app.word.package import xml_reading
 from app.word.rules import part_types
 from app.word.rules import relationships
 from app.word.rules import workbooks

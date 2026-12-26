@@ -3,14 +3,14 @@
 import datetime
 
 from app import api_models
-from app.word import answers
-from app.word import date_starts
-from app.word import date_styles
-from app.word import dates
-from app.word import places
 from app.word import results
-from app.word import run_text
+from app.word.fields import places
 from app.word.filling import order
+from app.word.values import answers
+from app.word.values import date_starts
+from app.word.values import date_styles
+from app.word.values import dates
+from app.word.values import run_text
 
 
 def _written(

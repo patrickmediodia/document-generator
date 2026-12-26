@@ -9,14 +9,14 @@ from typing import Annotated
 from lxml import etree
 import pydantic
 
-from app.word import answers
-from app.word import controls
-from app.word import markers
 from app.word import markup
-from app.word import places
-from app.word import prompts
-from app.word import run_text
+from app.word.fields import controls
+from app.word.fields import markers
+from app.word.fields import places
+from app.word.fields import prompts
 from app.word.rules import tracked_changes
+from app.word.values import answers
+from app.word.values import run_text
 
 MAX_SHOWN_DATE_LENGTH = 200
 _STORED_DATE = re.compile("([0-9]{4}-[0-9]{2}-[0-9]{2})(T[0-9:.+Z-]{0,30})?")

@@ -5,7 +5,7 @@ import contextlib
 import pathlib
 
 from app import errors
-from app import folder_lock
+from app.library import folder_lock
 
 
 @contextlib.contextmanager

@@ -4,7 +4,7 @@ import json
 import sqlite3
 
 from app import api_models
-from app.database import sqlite_format
+from app.library.database import sqlite_format
 
 
 def template(row: tuple[str, str, str, str, str, str]) -> api_models.Template:

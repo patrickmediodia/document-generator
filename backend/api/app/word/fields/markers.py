@@ -12,8 +12,8 @@ from lxml import etree
 
 from app import api_models
 from app.word import markup
-from app.word import names
-from app.word import places
+from app.word.fields import names
+from app.word.fields import places
 
 _MARKER = re.compile(r"(?<!\{)\{\{([^{}\t\n]*)\}\}(?!\})")
 # Text that a marker's name cannot contain.

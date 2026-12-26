@@ -11,8 +11,8 @@ from fastapi import testclient
 import httpx2
 import pytest
 
-from app import checking
-from app import dependencies
+from app.processing import checking
+from app.web import dependencies
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 _Send = Callable[[testclient.TestClient, str], httpx2.Response]

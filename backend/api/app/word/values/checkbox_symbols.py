@@ -6,7 +6,7 @@ import re
 from lxml import etree
 
 from app.word import markup
-from app.word import run_text
+from app.word.values import run_text
 
 _FONT = "MS Gothic"
 _TICKED = 0x2612

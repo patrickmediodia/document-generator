@@ -7,8 +7,8 @@ import fastapi
 from fastapi import responses
 
 from app import api_models
-from app import dependencies
-from app import local_source
+from app.web import dependencies
+from app.web import local_source
 from app.word import media_types
 
 

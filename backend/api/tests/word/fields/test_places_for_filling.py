@@ -5,9 +5,9 @@ import collections
 import documents
 from lxml import etree
 
-from app.word import fields
-from app.word import place_finder
-from app.word import places
+from app.word.fields import fields
+from app.word.fields import place_finder
+from app.word.fields import places
 
 UNNAMED = documents.control(documents.TEXT)
 

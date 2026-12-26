@@ -10,8 +10,8 @@ import pytest
 import stores
 
 from app import api_models
-from app.word import fields
-from app.word import packages
+from app.word.fields import fields
+from app.word.package import packages
 
 _TICKED = ("1", "true", "on")
 # States without a value of their own, which is then true.

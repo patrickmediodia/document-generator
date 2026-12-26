@@ -10,8 +10,8 @@ import pytest
 
 from app import api_models
 from app.word import check
-from app.word import left_reading
 from app.word import results
+from app.word.fields import left_reading
 
 _Code = api_models.NoticeCode
 _HYPERLINK = documents.OFFICE + "hyperlink"

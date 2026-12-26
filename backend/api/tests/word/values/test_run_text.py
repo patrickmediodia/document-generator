@@ -8,7 +8,7 @@ from lxml import etree
 import pytest
 
 from app.word import markup
-from app.word import run_text
+from app.word.values import run_text
 
 ANY_TEXT = strategies.text(strategies.characters())
 _KINDS = {f"{markup.WORD}br": "\n", f"{markup.WORD}tab": "\t"}

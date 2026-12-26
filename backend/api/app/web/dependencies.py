@@ -12,22 +12,22 @@ from typing import Annotated
 
 import fastapi
 
-from app import bin_days
-from app import checking
 from app import config
-from app import document_maker
-from app import file_folder
-from app import hourly
-from app import library_use
-from app import recycle_bin
-from app import template_library
-from app import template_store
-from app import work_queue
 from app.backup import leftovers
-from app.database import sqlite
-from app.database import sqlite_bin
-from app.pdf import converters
-from app.word import limits
+from app.library import bin_days
+from app.library import file_folder
+from app.library import library_use
+from app.library import recycle_bin
+from app.library import template_library
+from app.library import template_store
+from app.library.database import sqlite
+from app.library.database import sqlite_bin
+from app.processing import checking
+from app.processing import document_maker
+from app.processing import hourly
+from app.processing import work_queue
+from app.processing.pdf import converters
+from app.word.isolation import limits
 
 
 def get_settings() -> config.Settings:

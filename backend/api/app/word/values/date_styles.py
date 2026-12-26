@@ -9,12 +9,12 @@ import pydantic
 
 from app import api_models
 from app import errors
-from app.word import archive
 from app.word import markup
-from app.word import parts
-from app.word import places
-from app.word import starts
-from app.word import xml_reading
+from app.word.fields import places
+from app.word.package import archive
+from app.word.package import parts
+from app.word.package import xml_reading
+from app.word.values import starts
 
 MAX_PICTURE_LENGTH = 100
 MAX_LANGUAGE_LENGTH = 35

@@ -7,7 +7,7 @@ import logging
 import pathlib
 import socket
 
-from app.pdf import wire
+from app.processing.pdf import wire
 
 SOCKET_NAME = "converter.sock"
 # How long a folder stays taken after its connection has ended. A converter

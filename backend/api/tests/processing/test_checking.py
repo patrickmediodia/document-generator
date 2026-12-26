@@ -18,14 +18,14 @@ from lxml import etree
 import pytest
 
 from app import api_models
-from app import checking
-from app import dependencies
 from app import errors
+from app.processing import checking
+from app.web import dependencies
 from app.word import check
-from app.word import limits
-from app.word import packages
 from app.word import results
 from app.word import sample
+from app.word.isolation import limits
+from app.word.package import packages
 
 Code = api_models.ErrorCode
 PROBES = pathlib.Path(__file__).with_name("probes.py")

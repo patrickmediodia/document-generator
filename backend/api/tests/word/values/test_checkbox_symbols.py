@@ -5,8 +5,8 @@ from hypothesis import strategies
 from lxml import etree
 import pytest
 
-from app.word import checkbox_symbols
 from app.word import markup
+from app.word.values import checkbox_symbols
 
 
 @pytest.mark.parametrize(

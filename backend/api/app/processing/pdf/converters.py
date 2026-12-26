@@ -11,11 +11,11 @@ import uuid
 
 from app import api_models
 from app import errors
-from app import work_queue
-from app.pdf import conversation
-from app.pdf import dispatcher
-from app.pdf import sockets
-from app.pdf import wire
+from app.processing import work_queue
+from app.processing.pdf import conversation
+from app.processing.pdf import dispatcher
+from app.processing.pdf import sockets
+from app.processing.pdf import wire
 
 WAIT_SECONDS = 10.0
 FAILED = (

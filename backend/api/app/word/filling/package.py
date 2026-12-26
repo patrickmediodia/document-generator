@@ -6,14 +6,14 @@ import zipfile
 
 from lxml import etree
 
-from app.word import archive
-from app.word import date_styles
 from app.word import markup
 from app.word import media_types
-from app.word import parts
-from app.word import xml_reading
 from app.word.filling import document
 from app.word.filling import order as orders
+from app.word.package import archive
+from app.word.package import parts
+from app.word.package import xml_reading
+from app.word.values import date_styles
 
 _TYPES = "[content_types].xml"
 _TEMPLATE_LINK = f"{markup.OFFICE_RELATIONSHIPS}/attachedTemplate"

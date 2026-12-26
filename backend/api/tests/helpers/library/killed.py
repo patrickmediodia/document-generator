@@ -15,17 +15,17 @@ import pytest
 import statements
 import stores
 
-from app import bin_days
-from app import file_cleanup
-from app import file_folder
-from app import recycle_bin
-from app import template_names
-from app import template_store
 from app.backup import __main__ as command_line
 from app.backup import folder as backup_folder
-from app.database import sqlite
-from app.database import sqlite_copy
-from app.database import sqlite_format
+from app.library import bin_days
+from app.library import file_cleanup
+from app.library import file_folder
+from app.library import recycle_bin
+from app.library import template_names
+from app.library import template_store
+from app.library.database import sqlite
+from app.library.database import sqlite_copy
+from app.library.database import sqlite_format
 
 # What the process adds or deletes.
 CONTENT = b"new" * 1000

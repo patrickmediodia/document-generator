@@ -5,8 +5,8 @@ import dataclasses
 import socket
 import uuid
 
-from app.pdf import dispatcher
-from app.pdf import wire
+from app.processing.pdf import dispatcher
+from app.processing.pdf import wire
 
 # For "ready" after connecting and after each answer.
 READY_SECONDS = 5.0

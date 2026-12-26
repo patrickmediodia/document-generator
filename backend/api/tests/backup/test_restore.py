@@ -11,7 +11,7 @@ import pytest
 import stores
 
 from app import errors
-from app import library_use
+from app.library import library_use
 
 _FIRST = b"first"
 _SECOND = b"second"

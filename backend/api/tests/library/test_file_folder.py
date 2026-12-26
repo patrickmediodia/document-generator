@@ -10,7 +10,7 @@ from unittest import mock
 import pytest
 
 from app import errors
-from app import file_folder
+from app.library import file_folder
 
 _CONTENT = bytes(range(256)) * 64
 _SHA256 = hashlib.sha256(_CONTENT).hexdigest()

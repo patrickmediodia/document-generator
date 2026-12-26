@@ -10,8 +10,8 @@ from collections.abc import Callable
 import signal
 import sys
 
-from app.word import limits
-from app.word import system_calls
+from app.word.isolation import limits
+from app.word.isolation import system_calls
 
 SETUP_FAILED_EXIT = 3
 

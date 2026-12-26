@@ -7,7 +7,7 @@ from starlette import requests
 from starlette import types
 
 from app import errors
-from app import work_queue
+from app.processing import work_queue
 from app.word import media_types
 
 

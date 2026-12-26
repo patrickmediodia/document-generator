@@ -18,9 +18,9 @@ import pytest
 import stores
 
 from app import errors
-from app import file_folder
-from app import hourly
-from app.database import sqlite_bin
+from app.library import file_folder
+from app.library.database import sqlite_bin
+from app.processing import hourly
 
 _CONTENT = documents.docx(documents.paragraph("{{a}}"))
 

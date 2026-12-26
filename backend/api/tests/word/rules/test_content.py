@@ -8,7 +8,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word import packages
+from app.word.package import packages
 from app.word.rules import workbooks
 
 Code = api_models.ErrorCode

@@ -5,8 +5,8 @@ import uuid
 import fastapi
 
 from app import api_models
-from app import dependencies
-from app import local_source
+from app.web import dependencies
+from app.web import local_source
 
 
 def _error(description: str) -> dict[str, object]:

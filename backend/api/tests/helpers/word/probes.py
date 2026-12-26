@@ -24,12 +24,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import attacks
 
 from app import api_models
-from app.word import archive
 from app.word import check
 from app.word import fill
-from app.word import limits
 from app.word import results
-from app.word import system_calls
+from app.word.isolation import limits
+from app.word.isolation import system_calls
+from app.word.package import archive
 
 
 def _report(observed: dict[str, object]) -> results.Result:

@@ -19,9 +19,9 @@ from starlette import types
 
 from app import api_models
 from app import config
-from app import dependencies
-from app import uploads
-from app import work_queue
+from app.processing import work_queue
+from app.web import dependencies
+from app.web import uploads
 from app.word import results
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"

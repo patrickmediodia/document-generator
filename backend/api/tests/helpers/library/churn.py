@@ -16,8 +16,8 @@ import bins
 import stores
 
 from app import errors
-from app import template_store
-from app.database import sqlite
+from app.library import template_store
+from app.library.database import sqlite
 
 _FILES = [bytes([number]) * 20_000 for number in range(3)]
 _THREADS = 4

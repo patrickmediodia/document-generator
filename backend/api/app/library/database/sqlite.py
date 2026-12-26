@@ -13,11 +13,11 @@ import uuid
 
 from app import api_models
 from app import errors
-from app import template_names
-from app.database import sqlite_connection
-from app.database import sqlite_format
-from app.database import sqlite_rows
-from app.database import sqlite_upgrade
+from app.library import template_names
+from app.library.database import sqlite_connection
+from app.library.database import sqlite_format
+from app.library.database import sqlite_rows
+from app.library.database import sqlite_upgrade
 
 _LOGGER = logging.getLogger("uvicorn.error")
 FILE_NAME = "templates.sqlite3"

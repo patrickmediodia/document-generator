@@ -21,10 +21,10 @@ import pytest
 import stores
 
 from app import api_models
-from app import checking
 from app import errors
-from app import file_folder
-from app import template_names
+from app.library import file_folder
+from app.library import template_names
+from app.processing import checking
 
 
 def _document(name: str) -> bytes:

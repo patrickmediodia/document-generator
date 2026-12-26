@@ -7,13 +7,13 @@ JSON, then the file. The filled package comes out, or a Refused as JSON.
 import gc
 
 from app import errors
-from app.word import isolated
-from app.word import places
 from app.word import refusals
 from app.word import results
 from app.word import sample
+from app.word.fields import places
 from app.word.filling import order
 from app.word.filling import package
+from app.word.isolation import isolated
 
 # Ends a filling that nobody waits for any more.
 ALARM_SECONDS = 14

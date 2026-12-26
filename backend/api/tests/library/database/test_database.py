@@ -13,8 +13,8 @@ import stores
 
 from app import api_models
 from app import errors
-from app.database import sqlite
-from app.database import sqlite_bin
+from app.library.database import sqlite
+from app.library.database import sqlite_bin
 
 # The database that these tests are about.
 _Database = sqlite.Database

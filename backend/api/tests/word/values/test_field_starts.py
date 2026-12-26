@@ -4,7 +4,7 @@ import documents
 import pytest
 import start_documents as built
 
-from app.word import fields
+from app.word.fields import fields
 
 _UNSHOWABLE = "can't show"
 _DIFFERING = "do not all say the same"

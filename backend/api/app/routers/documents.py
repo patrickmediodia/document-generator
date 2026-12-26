@@ -5,8 +5,8 @@ import uuid
 import fastapi
 
 from app import api_models
-from app import dependencies
-from app import request_guard
+from app.web import dependencies
+from app.web import request_guard
 from app.word import media_types
 
 _DOCX = media_types.FILES[0]

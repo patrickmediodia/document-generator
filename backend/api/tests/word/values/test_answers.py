@@ -8,7 +8,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word import answers
+from app.word.values import answers
 
 _EXTRA: dict[str, dict[str, object]] = {
     "text": {},

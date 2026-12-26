@@ -7,8 +7,8 @@ import pathlib
 import fastapi
 
 from app import config
-from app import dependencies
 from app import main
+from app.web import dependencies
 
 
 def create(

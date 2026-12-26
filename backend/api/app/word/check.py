@@ -7,14 +7,14 @@ object comes out: an Accepted or a Refused.
 from collections.abc import Callable
 
 from app import errors
-from app.word import date_styles
-from app.word import fields
-from app.word import isolated
-from app.word import left_reading
-from app.word import packages
 from app.word import refusals
 from app.word import results
 from app.word import sample
+from app.word.fields import fields
+from app.word.fields import left_reading
+from app.word.isolation import isolated
+from app.word.package import packages
+from app.word.values import date_styles
 
 # Ends a check that nobody waits for any more.
 ALARM_SECONDS = 14

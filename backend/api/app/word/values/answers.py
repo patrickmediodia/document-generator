@@ -6,7 +6,7 @@ import re
 
 from app import api_models
 from app import errors
-from app.word import run_text
+from app.word.values import run_text
 
 MAX_ANSWER_LENGTH = 10_000
 MAX_ADDED_CHARACTERS = 5_000_000

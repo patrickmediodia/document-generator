@@ -3,7 +3,7 @@
 import documents
 import filled
 
-from app.word import packages
+from app.word.package import packages
 
 LINKS = (("settings", "settings.xml"), ("styles", "styles.xml"))
 TEMPLATE_LINK = documents.relationships(

@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 import pydantic
 
 from app import api_models
-from app.word import date_styles
-from app.word import fields as field_scan
+from app.word.fields import fields as field_scan
+from app.word.values import date_styles
 
 MAX_MESSAGE_LENGTH = 1_000
 _Code = api_models.ErrorCode

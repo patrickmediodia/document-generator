@@ -16,7 +16,7 @@ import statements
 import stores
 
 from app import errors
-from app import template_names
+from app.library import template_names
 
 
 def _start(directory: pathlib.Path) -> None:

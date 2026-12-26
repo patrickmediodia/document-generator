@@ -4,7 +4,7 @@ from collections.abc import Iterator
 import enum
 from typing import NamedTuple
 
-from app.word import markers
+from app.word.fields import markers
 
 MAX_QUOTED = 5
 # Names counted of one kind, so that a document cannot make the app keep many.

@@ -5,13 +5,13 @@ import pathlib
 import fastapi
 
 from app import config
-from app import exception_handlers
-from app import response_headers
 from app.routers import documents
 from app.routers import health
 from app.routers import pdfs
 from app.routers import recycle_bin
 from app.routers import templates
+from app.web import exception_handlers
+from app.web import response_headers
 
 
 def create_app(

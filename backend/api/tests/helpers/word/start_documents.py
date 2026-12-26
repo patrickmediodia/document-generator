@@ -5,8 +5,8 @@ from collections.abc import Mapping
 import documents
 
 from app.word import check
-from app.word import date_starts
 from app.word import results
+from app.word.values import date_starts
 
 SHOWING = "<w:showingPlcHdr/>"
 

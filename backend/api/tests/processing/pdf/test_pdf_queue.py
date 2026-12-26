@@ -10,8 +10,8 @@ import converter_stand_in
 
 from app import api_models
 from app import errors
-from app.pdf import converters
-from app.pdf import dispatcher
+from app.processing.pdf import converters
+from app.processing.pdf import dispatcher
 
 _ONE = uuid.UUID(int=1)
 _Stand = converter_stand_in.StandIn

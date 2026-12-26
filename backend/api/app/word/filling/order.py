@@ -2,8 +2,8 @@
 
 import pydantic
 
-from app.word import date_styles
-from app.word import places
+from app.word.fields import places
+from app.word.values import date_styles
 
 
 class WrittenDate(date_styles.DateStyle):

@@ -14,8 +14,8 @@ from hypothesis import stateful
 from hypothesis import strategies as st
 import queue_uploads
 
-from app import uploads
-from app import work_queue
+from app.processing import work_queue
+from app.web import uploads
 
 _PLACES = 16
 _TURNS = 3

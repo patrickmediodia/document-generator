@@ -11,8 +11,8 @@ import pytest
 import stores
 
 from app import errors
-from app import file_folder
-from app.database import sqlite_format
+from app.library import file_folder
+from app.library.database import sqlite_format
 
 _CONTENT = b"content"
 

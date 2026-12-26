@@ -10,8 +10,8 @@ import bins
 import pytest
 import stores
 
-from app import file_folder
 from app.backup import __main__ as command_line
+from app.library import file_folder
 
 _FIRST = b"first"
 _SECOND = b"second"

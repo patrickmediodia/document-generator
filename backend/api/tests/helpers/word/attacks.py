@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from app import api_models
 from app.word import check
 from app.word import results
-from app.word import system_calls
+from app.word.isolation import system_calls
 
 _LIBC = ctypes.CDLL(None, use_errno=True)
 

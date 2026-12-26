@@ -9,8 +9,8 @@ import pytest
 import start_documents as built
 
 from app import errors
-from app.word import answers as answer_rules
 from app.word import markup
+from app.word.values import answers as answer_rules
 
 _BOUND = '<w:dataBinding w:xpath="/a" w:storeItemID="x"/>'
 _MIXED = (

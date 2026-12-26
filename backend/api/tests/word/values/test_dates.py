@@ -6,7 +6,7 @@ from hypothesis import given
 from hypothesis import strategies
 import pytest
 
-from app.word import dates
+from app.word.values import dates
 
 DAY = datetime.date(2026, 4, 4)
 

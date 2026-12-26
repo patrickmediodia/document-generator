@@ -17,11 +17,11 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.pdf import conversation
-from app.pdf import converters
-from app.pdf import dispatcher
-from app.pdf import sockets
-from app.pdf import wire
+from app.processing.pdf import conversation
+from app.processing.pdf import converters
+from app.processing.pdf import dispatcher
+from app.processing.pdf import sockets
+from app.processing.pdf import wire
 
 _TEMPLATE = uuid.UUID(int=1)
 _DOCUMENT = b"PK invented document"

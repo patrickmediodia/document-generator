@@ -5,8 +5,8 @@ import pytest
 
 from app import api_models
 from app.word import check
-from app.word import date_starts
 from app.word import results
+from app.word.values import date_starts
 
 _Code = api_models.NoticeCode
 _MESSAGE = (

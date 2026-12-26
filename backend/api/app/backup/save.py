@@ -9,13 +9,13 @@ import pathlib
 import typing
 
 from app import errors
-from app import file_folder
-from app import folder_lock
-from app import library_use
 from app.backup import folder
 from app.backup import leftovers
-from app.database import sqlite
-from app.database import sqlite_copy
+from app.library import file_folder
+from app.library import folder_lock
+from app.library import library_use
+from app.library.database import sqlite
+from app.library.database import sqlite_copy
 
 _AT_MOST_WHILE_HELD = 4
 

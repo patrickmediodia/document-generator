@@ -17,12 +17,12 @@ import pathlib
 import typing
 
 from app import errors
-from app import file_folder
-from app import library_use
 from app.backup import check
 from app.backup import folder
-from app.database import sqlite
-from app.database import sqlite_copy
+from app.library import file_folder
+from app.library import library_use
+from app.library.database import sqlite
+from app.library.database import sqlite_copy
 
 
 class Restored(typing.NamedTuple):

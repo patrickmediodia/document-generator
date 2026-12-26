@@ -10,13 +10,13 @@ import pydantic
 
 from app import api_models
 from app import errors
-from app import limited_process
+from app.processing import limited_process
 from app.word import fill
-from app.word import isolated
 from app.word import results
 from app.word import sample
-from app.word import system_calls
 from app.word.filling import order
+from app.word.isolation import isolated
+from app.word.isolation import system_calls
 
 CHECK_COMMAND = (sys.executable, "-B", "-m", "app.word.check")
 FILL_COMMAND = (sys.executable, "-B", "-m", "app.word.fill")

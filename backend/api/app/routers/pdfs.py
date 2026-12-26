@@ -5,9 +5,9 @@ import uuid
 import fastapi
 
 from app import api_models
-from app import dependencies
-from app import request_guard
-from app.pdf import making
+from app.processing.pdf import making
+from app.web import dependencies
+from app.web import request_guard
 
 _PDF = "application/pdf"
 

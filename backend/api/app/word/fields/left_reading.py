@@ -5,12 +5,12 @@ import urllib.parse
 
 from lxml import etree
 
-from app.word import controls
-from app.word import left_instructions
-from app.word import left_names
-from app.word import markers
 from app.word import markup
-from app.word import parts
+from app.word.fields import controls
+from app.word.fields import left_instructions
+from app.word.fields import left_names
+from app.word.fields import markers
+from app.word.package import parts
 
 _HYPERLINK = f"{markup.OFFICE_RELATIONSHIPS}/hyperlink"
 _RELATIONSHIP_ID = f"{{{markup.OFFICE_RELATIONSHIPS}}}id"

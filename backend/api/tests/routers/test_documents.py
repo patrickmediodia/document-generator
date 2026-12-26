@@ -11,9 +11,9 @@ import filled
 import httpx2
 import pytest
 
-from app import checking
-from app import dependencies
-from app import work_queue
+from app.processing import checking
+from app.processing import work_queue
+from app.web import dependencies
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 LETTER = documents.docx(

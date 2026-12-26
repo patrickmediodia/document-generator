@@ -5,8 +5,8 @@ from collections.abc import Sequence
 from lxml import etree
 
 from app.word import markup
-from app.word import places
-from app.word import run_text
+from app.word.fields import places
+from app.word.values import run_text
 
 _TEXT = f"{markup.WORD}t"
 

@@ -16,7 +16,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word import packages
+from app.word.package import packages
 
 Code = api_models.ErrorCode
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"

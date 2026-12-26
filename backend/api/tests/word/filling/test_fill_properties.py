@@ -9,7 +9,7 @@ import hypothesis
 from hypothesis import strategies as st
 from lxml import etree
 
-from app.word import run_text
+from app.word.values import run_text
 
 _SETTINGS = hypothesis.settings(
     max_examples=200,

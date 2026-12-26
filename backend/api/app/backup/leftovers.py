@@ -5,7 +5,7 @@ import contextlib
 import pathlib
 
 from app import errors
-from app import folder_lock
+from app.library import folder_lock
 
 # The database of a save, before it moves to the backup folder.
 SAVE_COPY = "save.tmp"

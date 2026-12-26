@@ -16,8 +16,8 @@ import documents
 from fastapi import testclient
 import pytest
 
-from app import dependencies
-from app.word import system_calls
+from app.web import dependencies
+from app.word.isolation import system_calls
 
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
 

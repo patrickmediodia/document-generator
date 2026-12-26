@@ -17,10 +17,10 @@ import stores
 
 from app import api_models
 from app import errors
-from app import file_folder
-from app import template_names
-from app import template_store
-from app.database import sqlite
+from app.library import file_folder
+from app.library import template_names
+from app.library import template_store
+from app.library.database import sqlite
 
 _CONTENT = b"Marker4711" * 100
 

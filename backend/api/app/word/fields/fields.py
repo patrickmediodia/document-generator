@@ -8,14 +8,14 @@ from lxml import etree
 
 from app import api_models
 from app import errors
-from app.word import date_styles
-from app.word import left_names
-from app.word import left_reading
-from app.word import names
-from app.word import notices
-from app.word import place_finder
-from app.word import places
-from app.word import starts
+from app.word.fields import left_names
+from app.word.fields import left_reading
+from app.word.fields import names
+from app.word.fields import notices
+from app.word.fields import place_finder
+from app.word.fields import places
+from app.word.values import date_styles
+from app.word.values import starts
 
 MAX_FIELDS = 500
 MAX_NOTICES = 50

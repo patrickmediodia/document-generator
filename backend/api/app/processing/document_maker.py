@@ -5,9 +5,9 @@ import uuid
 import fastapi
 from fastapi import concurrency
 
-from app import checking
-from app import template_library
-from app import work_queue
+from app.library import template_library
+from app.processing import checking
+from app.processing import work_queue
 from app.word.filling import prepare
 
 

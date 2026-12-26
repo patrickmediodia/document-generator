@@ -3,7 +3,7 @@
 import re
 import urllib.parse
 
-from app.word import left_names
+from app.word.fields import left_names
 
 # A field's code ends at a space, a quote or a switch.
 _CODE_NAME = re.compile(r'\s*([^\s"\\]*)')
