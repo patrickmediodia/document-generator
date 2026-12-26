@@ -121,13 +121,17 @@ function makeRoom(page: Element, message: Element, before: Before): Movement[] {
   });
 }
 
-/** Only what can be seen moves, so that a long gallery stays quick. */
-function isInView({top, bottom}: DOMRect): boolean {
-  return bottom > 0 && top < window.innerHeight;
+/**
+ * Only what is in view moves, and up to a window's height around it, so that a
+ * long gallery stays quick. The page itself also shifts, which brings cards in.
+ */
+function isNearView({top, bottom}: DOMRect): boolean {
+  const height = window.innerHeight;
+  return bottom > -height && top < 2 * height;
 }
 
-function isAnyInView(now: Place, was: Place | undefined): boolean {
-  return isInView(now.rect) || (was !== undefined && isInView(was.rect));
+function isEverNearView(now: Place, was: Place | undefined): boolean {
+  return isNearView(now.rect) || (was !== undefined && isNearView(was.rect));
 }
 
 /** Above the cards that fade in, so that a click goes to the card that moves. */
@@ -163,7 +167,7 @@ function moveCard(
   {delay, isBack}: {delay: number; isBack: boolean},
 ): Movement[] {
   // The page may yet scroll to the card that comes back.
-  if (!isBack && !isAnyInView(now, was)) {
+  if (!isBack && !isEverNearView(now, was)) {
     return [];
   }
   if (!was) {
@@ -272,7 +276,7 @@ export class CardMovement extends Component<CardMovementProps> {
       this.play(movement);
     }
     for (const [card, place] of gone) {
-      if (isInView(place.rect)) {
+      if (isNearView(place.rect)) {
         this.fadeOut(page, pictureOf(card, place, before.page));
       }
     }
