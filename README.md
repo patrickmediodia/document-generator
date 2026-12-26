@@ -49,14 +49,13 @@ A field starts with what the template already holds: the text, date or choice
 in its content control, and a tick. Word's prompt is not a value, and a
 `{{name}}` field starts empty. Downloading such a field unchanged keeps it as it
 is in the template, formatting included. Change it, or empty it, and the
-document gets your answer. A field also starts empty if its places differ or
+document gets your answer. **Clear answers** brings the template's values back. A field also starts empty if its places differ or
 the app cannot show what it holds, and the upload message then names it. A box
 that is ticked in only some places starts unticked and says so in the form.
 
 - **Download** with **Download Word file**. If fields are blank, the app lists
   them first, and you can download anyway or keep editing.
-- **Start again** with **Clear answers**, which asks first. The template's own
-  values come back.
+- **Start again** with **Clear answers**, which asks first.
 - **Close** when you are done. If the form holds changes that you have not
   downloaded, the app asks whether to discard them or to keep editing. Discarded
   answers are gone, and the form opens fresh the next time.
