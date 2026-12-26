@@ -152,3 +152,50 @@ def test_leaves_a_second_form_of_another_kind(other: str) -> None:
 
     texts = filled.find(filled.part(data), ".//w:t")
     assert [text.text for text in texts] == ["Ann", "shown"]
+
+
+def _texts(data: bytes) -> str:
+    """Joins the text of every text element, with the spaces that are kept.
+
+    Returns:
+        The text.
+    """
+    found = filled.find(filled.part(data), ".//w:t")
+    return "".join(text.text or "" for text in found)
+
+
+@pytest.mark.parametrize(
+    ("runs", "shown"),
+    [
+        ("<w:r><w:t>{{name}} </w:t></w:r><w:r><w:t>end</w:t></w:r>", "Annend"),
+        ("<w:r><w:t> {{name}}</w:t></w:r>", "Ann"),
+        ("<w:r><w:t>\n  {{name}}, hi\t </w:t></w:r>", "Ann, hi"),
+        ("<w:r><w:t>{{na</w:t></w:r><w:r><w:t>me}} </w:t></w:r>", "Ann"),
+        ("<w:r><w:t> {{name}} </w:t><w:noBreakHyphen/></w:r>", "Ann"),
+    ],
+    ids=["after", "before", "both", "split", "beside-an-element"],
+)
+def test_keeps_an_unseen_space_unseen(runs: str, shown: str) -> None:
+    """Checks outer spaces of a text that Word does not keep."""
+    data = filled.fill(documents.docx(f"<w:p>{runs}</w:p>"), {"name:name": "Ann"})
+
+    assert _texts(data) == shown
+
+
+@pytest.mark.parametrize("answer", ["Ann", "Ann\nLee"])
+def test_keeps_a_space_that_an_outer_element_preserves(answer: str) -> None:
+    """Checks the mark on an element around the text."""
+    body = '<w:p xml:space="preserve"><w:r><w:t> {{name}} </w:t></w:r></w:p>'
+
+    data = filled.fill(documents.docx(body), {"name:name": answer})
+
+    assert _texts(data) == " " + answer.replace("\n", "") + " "
+
+
+def test_keeps_the_spaces_of_an_answer() -> None:
+    """Checks an answer's own spaces where the template's are unseen."""
+    body = "<w:p><w:r><w:t> {{name}} </w:t></w:r></w:p>"
+
+    data = filled.fill(documents.docx(body), {"name:name": " Ann "})
+
+    assert _texts(data) == " Ann "

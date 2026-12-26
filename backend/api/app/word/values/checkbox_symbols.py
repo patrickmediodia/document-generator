@@ -1,4 +1,4 @@
-"""Chooses the symbol that a checkbox shows and how Word holds it."""
+"""Reads a checkbox's settings and chooses the symbol that it shows."""
 
 import dataclasses
 import re
@@ -51,21 +51,48 @@ class Symbol:
         return element
 
 
+def number(code: str) -> int | None:
+    """Reads the hexadecimal code of a character.
+
+    Returns:
+        The number, or None if it is no such code.
+    """
+    return int(code, 16) if _CODE.fullmatch(code) else None
+
+
 def _own(code: str, font: str) -> Symbol | None:
     """Reads the symbol that a document names.
 
     Returns:
         The symbol, or None if the code is not that of a visible character.
     """
-    if not _CODE.fullmatch(code):
+    value = number(code)
+    if value is None:
         return None
-    number = int(code, 16)
     in_symbol_font = font.casefold() in _SYMBOL_FONTS
-    if in_symbol_font and number < 0x100:
-        number += 0xF000
-    if number < 0x20 or not run_text.clean(chr(number)):
+    if in_symbol_font and value < 0x100:
+        value += 0xF000
+    if value < 0x20 or not run_text.clean(chr(value)):
         return None
-    return Symbol(number, font, in_symbol_font)
+    return Symbol(value, font, in_symbol_font)
+
+
+def setting(node: etree._Element, name: str) -> str | None:
+    """Reads one setting of a checkbox control, for reading and filling.
+
+    LibreOffice names a setting in Word's main namespace, mostly when the box
+    stands alone, and Word in the one of checkboxes, which counts first.
+
+    Args:
+        node: The state, or the symbol of one state.
+        name: The setting, such as `val`.
+
+    Returns:
+        Its value, or None if the node does not name it.
+    """
+    return node.get(
+        f"{markup.WORD_2010}{name}", node.get(f"{markup.WORD}{name}")
+    )
 
 
 def choose(*, ticked: bool, code: str | None, font: str | None) -> Symbol:

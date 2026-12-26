@@ -15,7 +15,62 @@ _SYMBOL = f"{markup.WORD}sym"
 _FONTS = f"{markup.WORD}rFonts"
 
 
-def _symbol(box: etree._Element, *, ticked: bool) -> checkbox_symbols.Symbol:
+def _shown(held: etree._Element) -> tuple[etree._Element, int, str] | None:
+    """Reads the only character that a control shows.
+
+    Returns:
+        The element that holds it, its code and its font, or None if the
+        control shows more or less than one character.
+    """
+    shown = [
+        node
+        for node in held.iter(_TEXT, _SYMBOL)
+        if node.tag == _SYMBOL or node.text
+    ]
+    if len(shown) != 1:
+        return None
+    node = shown[0]
+    if node.tag == _SYMBOL:
+        code = node.get(f"{markup.WORD}char", "")
+        number = checkbox_symbols.number(code)
+        font = node.get(f"{markup.WORD}font")
+    else:
+        text = node.text or ""
+        number = ord(text) if len(text) == 1 else None
+        fonts = markup.parent_of(node).find(f"{markup.WORD}rPr/{_FONTS}")
+        font = None if fonts is None else fonts.get(f"{markup.WORD}ascii")
+    if number is None or font is None:
+        return None
+    return node, number, font
+
+
+def _font_shown(box: etree._Element, held: etree._Element) -> str | None:
+    """Reads the font in which the box shows one of its own symbols.
+
+    LibreOffice names no font with a box's symbols.
+
+    Returns:
+        The font, or None if the content shows neither symbol.
+    """
+    shown = _shown(held)
+    if shown is None:
+        return None
+    _, number, font = shown
+    for name in ("checkedState", "uncheckedState"):
+        state = box.find(f"{markup.WORD_2010}{name}")
+        if state is None:
+            continue
+        code = checkbox_symbols.setting(state, "val")
+        own = checkbox_symbols.choose(ticked=True, code=code, font=font)
+        # A code that names no symbol gives the default one in its own font.
+        if (own.code, own.font) == (number, font):
+            return font
+    return None
+
+
+def _symbol(
+    box: etree._Element, held: etree._Element, *, ticked: bool
+) -> checkbox_symbols.Symbol:
     """Reads the symbol that the box names for a state.
 
     Returns:
@@ -27,8 +82,8 @@ def _symbol(box: etree._Element, *, ticked: bool) -> checkbox_symbols.Symbol:
         return checkbox_symbols.choose(ticked=ticked, code=None, font=None)
     return checkbox_symbols.choose(
         ticked=ticked,
-        code=state.get(_VALUE),
-        font=state.get(f"{markup.WORD_2010}font"),
+        code=checkbox_symbols.setting(state, "val"),
+        font=checkbox_symbols.setting(state, "font") or _font_shown(box, held),
     )
 
 
@@ -38,25 +93,14 @@ def _shows(held: etree._Element, symbol: checkbox_symbols.Symbol) -> bool:
     Returns:
         True if it shows nothing but the symbol, in its font.
     """
-    shown = [
-        node
-        for node in held.iter(_TEXT, _SYMBOL)
-        if node.tag == _SYMBOL or node.text
-    ]
-    if len(shown) != 1:
+    shown = _shown(held)
+    if shown is None:
         return False
+    node, number, font = shown
     wanted = symbol.element()
-    node = shown[0]
-    if symbol.in_symbol_font:
-        return node.tag == wanted.tag and dict(node.attrib) == dict(
-            wanted.attrib
-        )
-    run = markup.parent_of(node)
-    fonts = run.find(f"{markup.WORD}rPr/{_FONTS}")
-    return (
-        node.text == wanted.text
-        and fonts is not None
-        and fonts.get(f"{markup.WORD}ascii") == symbol.font
+    return node.tag == wanted.tag and (number, font) == (
+        symbol.code,
+        symbol.font,
     )
 
 
@@ -112,6 +156,7 @@ def _state(box: etree._Element, *, ticked: bool) -> None:
     if checked is None:
         checked = etree.SubElement(box, f"{markup.WORD_2010}checked")
         box.insert(0, checked)
+    checked.attrib.pop(f"{markup.WORD}val", None)
     checked.set(_VALUE, "1" if ticked else "0")
 
 
@@ -125,6 +170,6 @@ def write(control: etree._Element, *, ticked: bool) -> None:
     properties = markup.child_of(control, f"{markup.WORD}sdtPr")
     held = markup.child_of(control, f"{markup.WORD}sdtContent")
     box = markup.child_of(properties, f"{markup.WORD_2010}checkbox")
-    _show(control, properties, held, _symbol(box, ticked=ticked))
+    _show(control, properties, held, _symbol(box, held, ticked=ticked))
     content.release(properties)
     _state(box, ticked=ticked)

@@ -14,8 +14,8 @@ from app.word.fields import fields
 from app.word.package import packages
 
 _TICKED = ("1", "true", "on")
-# States without a value of their own, which is then true.
-_BARE = ("<w14:checked/>", '<w14:checked w:val="0"/>')
+# A state without a value, which is then true.
+_BARE = ("<w14:checked/>",)
 _NOT_TICKED = ("0", "false", "off", "True", "yes", "")
 # A ticked and an unticked box, as Word writes them.
 _WORD_BOX = (
@@ -86,6 +86,22 @@ def test_reads_a_box_as_word_writes_it(value: str, symbol: str) -> None:
 )
 def test_reads_every_state(state: str, ticked: bool) -> None:
     """Checks each value, a missing one and a missing element."""
+    assert _ticks(_scan(_box(state))) == {"name:agreed": ticked}
+
+
+@pytest.mark.parametrize(
+    ("state", "ticked"),
+    [
+        ('<w14:checked w:val="0"/>', False),
+        ('<w14:checked w:val="1"/>', True),
+        ('<w14:checked w:val="1" w14:val="0"/>', False),
+        ('<w14:checked w:val="0" w14:val="1"/>', True),
+    ],
+)
+def test_reads_a_box_as_libreoffice_writes_it(
+    state: str, ticked: bool
+) -> None:
+    """Checks a state in Word's main namespace, which w14's one overrides."""
     assert _ticks(_scan(_box(state))) == {"name:agreed": ticked}
 
 

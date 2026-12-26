@@ -99,3 +99,101 @@ def test_names_the_font_of_a_run_that_has_no_settings() -> None:
     assert filled.paragraphs(root) == ["\u2612"]
     (fonts,) = filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:rFonts")
     assert fonts.get(filled.qualified("w:eastAsia")) == "MS Gothic"
+
+
+def _saved_by_libreoffice(checked: str, shown: str, states: str = "") -> str:
+    """Builds a box that stands alone, as LibreOffice saves it.
+
+    Returns:
+        The control's XML.
+    """
+    states = states or (
+        '<w14:checkedState w:val="2612"/><w14:uncheckedState w:val="2610"/>'
+    )
+    return (
+        '<w:sdt><w:sdtPr><w:tag w:val="a"/><w14:checkbox>'
+        f'<w14:checked w:val="{checked}"/>{states}</w14:checkbox></w:sdtPr>'
+        f"<w:sdtContent><w:p><w:r>{GOTHIC}<w:t>{shown}</w:t></w:r></w:p>"
+        "</w:sdtContent></w:sdt>"
+    )
+
+
+@pytest.mark.parametrize(
+    ("ticked", "symbol", "value"),
+    [(True, "\u2612", "1"), (False, "\u2610", "0")],
+)
+def test_leaves_one_state_in_a_box_from_libreoffice(
+    ticked: bool, symbol: str, value: str
+) -> None:
+    """Checks that only w14's value is left, and that the symbol fits it."""
+    body = _saved_by_libreoffice("0" if ticked else "1", "\u2610")
+
+    root = _fill(body, ticked)
+
+    (checked,) = filled.find(root, ".//w14:checked")
+    assert dict(checked.attrib) == {filled.qualified("w14:val"): value}
+    assert filled.paragraphs(root) == [symbol]
+
+
+@pytest.mark.parametrize("space", ["w", "w14"])
+def test_reads_the_symbol_and_font_in_either_namespace(space: str) -> None:
+    """Checks a box's own symbol, as Word and as LibreOffice name it."""
+    states = (
+        f'<w14:checkedState {space}:val="00FE" {space}:font="Wingdings"/>'
+    )
+
+    root = _fill(_saved_by_libreoffice("0", "\u2610", states), ticked=True)
+
+    (symbol,) = filled.find(root, ".//w:sdtContent/w:p/w:r/w:sym")
+    assert symbol.get(filled.qualified("w:char")) == "F0FE"
+    assert symbol.get(filled.qualified("w:font")) == "Wingdings"
+
+
+def _wingdings_from_libreoffice(checked: str, code: str) -> str:
+    """Builds a Wingdings box as LibreOffice saves it, without a font's name.
+
+    Returns:
+        The control's XML, showing the symbol of the code.
+    """
+    content = (
+        '<w:p><w:r><w:rPr><w:rFonts w:ascii="Wingdings"/></w:rPr>'
+        f'<w:sym w:font="Wingdings" w:char="{code}"/></w:r></w:p>'
+    )
+    return (
+        '<w:sdt><w:sdtPr><w:tag w:val="a"/><w14:checkbox>'
+        f'<w14:checked w:val="{checked}"/><w14:checkedState w:val="00FE"/>'
+        '<w14:uncheckedState w:val="00A8"/></w14:checkbox></w:sdtPr>'
+        f"<w:sdtContent>{content}</w:sdtContent></w:sdt>"
+    )
+
+
+@pytest.mark.parametrize(
+    ("checked", "shown", "ticked", "wanted"),
+    [
+        ("0", "f0a8", True, "F0FE"),
+        ("1", "f0fe", False, "F0A8"),
+        ("0", "f0a8", False, "f0a8"),
+    ],
+    ids=["tick", "untick", "left-alone"],
+)
+def test_takes_an_unnamed_font_from_the_symbol_shown(
+    checked: str, shown: str, ticked: bool, wanted: str
+) -> None:
+    """Checks that the box's own symbols keep their font."""
+    root = _fill(_wingdings_from_libreoffice(checked, shown), ticked)
+
+    (symbol,) = filled.find(root, ".//w:sdtContent/w:p/w:r/w:sym")
+    assert symbol.get(filled.qualified("w:char")) == wanted
+    assert symbol.get(filled.qualified("w:font")) == "Wingdings"
+
+
+def test_names_the_default_font_for_a_symbol_that_is_not_shown() -> None:
+    """Checks a box without a font that shows neither of its symbols."""
+    states = (
+        '<w14:checkedState w:val="2714"/><w14:uncheckedState w:val="2716"/>'
+    )
+
+    root = _fill(_saved_by_libreoffice("0", "\u2610", states), ticked=True)
+
+    (fonts,) = filled.find(root, ".//w:sdtContent/w:p/w:r/w:rPr/w:rFonts")
+    assert fonts.get(filled.qualified("w:ascii")) == "MS Gothic"
