@@ -14,9 +14,15 @@ import {
   text,
 } from '@/features/form/form.test-helper';
 import {noContent} from '@/features/templates/api-answers.test-helper';
-import {hasFocus} from '@/features/templates/gallery.test-helper';
+import {
+  hasFocus,
+  standInForMovements,
+} from '@/features/templates/gallery.test-helper';
 
-afterEach(resetApp);
+afterEach(() => {
+  resetApp();
+  Reflect.deleteProperty(Element.prototype, 'animate');
+});
 
 const api = library([text('Client')]);
 
@@ -65,6 +71,7 @@ test('goes to the bin from the gallery and back, to the same link', async () => 
 });
 
 test('forgets the message about a deletion once the bin opens', async () => {
+  standInForMovements();
   renderAt('#/');
   fireEvent.click(await screen.findByRole('button', {name: /^Delete /u}));
   await screen.findByText(/is in the recycle bin\.$/u);

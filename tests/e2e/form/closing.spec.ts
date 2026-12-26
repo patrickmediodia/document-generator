@@ -613,16 +613,21 @@ test.describe(() => {
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.setCPUThrottlingRate', {rate: 6});
 
-    await page.keyboard.insertText('Ada');
-    await page.keyboard.press('Escape');
+    // Neither waits for the page to have taken the one before.
+    await Promise.all([
+      page.keyboard.insertText('Ada'),
+      page.keyboard.press('Escape'),
+    ]);
 
     await expect(button(page, 'Keep editing')).toBeFocused();
     await button(page, 'Keep editing').click();
     await expect(first).toBeFocused();
 
     await first.press('ControlOrMeta+a');
-    await page.keyboard.press('Delete');
-    await page.keyboard.press('Escape');
+    await Promise.all([
+      page.keyboard.press('Delete'),
+      page.keyboard.press('Escape'),
+    ]);
 
     await expectGallery(page);
   });

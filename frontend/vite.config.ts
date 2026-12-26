@@ -26,7 +26,6 @@ export default defineConfig({
     alias: {'@': fileURLToPath(new URL('./src', import.meta.url))},
   },
   test: {
-    setupFiles: ['src/animate.test-helper.ts'],
     coverage: {
       // Instruments the page's files only, so no other code runs slower.
       provider: 'istanbul',
