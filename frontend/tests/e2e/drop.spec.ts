@@ -18,10 +18,10 @@ test('shows the drop overlay only while a drop is wanted', async ({
   await page.locator('body').dispatchEvent('dragleave', {dataTransfer});
   await expect(overlay).toBeHidden();
 
-  await page.getByRole('button', {name: 'Delete Invoice'}).click();
+  await page.getByRole('button', {name: /^Fingerprint /u}).click();
   await page.locator('body').dispatchEvent('dragover', {dataTransfer});
   await page.locator('body').dispatchEvent('drop', {dataTransfer});
   await expect(overlay).toBeHidden();
-  await page.getByRole('button', {name: 'Cancel'}).click();
+  await page.getByRole('button', {name: 'Close'}).click();
   await expect(page.getByRole('heading', {level: 2})).toHaveText(['Invoice']);
 });

@@ -95,8 +95,10 @@ test('leaves focus on a card that is still there', async () => {
 
 test('asks for nothing while a dialog is open over the gallery', async () => {
   const {fetch} = await openGallery();
-  fireEvent.click(screen.getByRole('button', {name: 'Delete Invoice'}));
-  await screen.findByRole('alertdialog', {name: 'Delete "Invoice"?'});
+  fireEvent.click(
+    screen.getByRole('button', {name: /^Fingerprint .* of Invoice$/u}),
+  );
+  await screen.findByRole('dialog', {name: 'Fingerprint of "Invoice"'});
 
   await turnTab('visible');
 

@@ -49,6 +49,8 @@ interface DownloadButtonProps {
   format: DocumentFormat;
   /** The kind of file being made. Until it arrives, no other can be asked. */
   preparing: DocumentFormat | undefined;
+  /** A download cannot work just now, so no button stands out. */
+  isBlocked: boolean;
   onDownload: (format: DocumentFormat) => void;
   buttonRef: RefObject<HTMLButtonElement | null>;
 }
@@ -56,6 +58,7 @@ interface DownloadButtonProps {
 export function DownloadButton({
   format,
   preparing,
+  isBlocked,
   onDownload,
   buttonRef,
 }: DownloadButtonProps): ReactElement {
@@ -73,7 +76,7 @@ export function DownloadButton({
       {...restoreFocusTarget}
       ref={ref}
       className={mergeClasses(styles.button, isMaking && styles.making)}
-      appearance={appearance}
+      appearance={isBlocked ? 'secondary' : appearance}
       // Said once by the announcement, so the spinner is not read too.
       icon={
         isMaking ? (

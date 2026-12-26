@@ -278,7 +278,7 @@ test('removes an old result when an answer changes', async () => {
   expect(screen.queryByText('Offer.docx downloaded.')).toBeNull();
 });
 
-test('says that a template in the recycle bin was deleted', async () => {
+test('says that a template is in the recycle bin', async () => {
   await openForm(
     library(fields, () =>
       Response.json(
@@ -291,7 +291,7 @@ test('says that a template in the recycle bin was deleted', async () => {
 
   press('Download Word file');
 
-  await screen.findByText('This template was deleted.');
+  await screen.findByText('This template is in the recycle bin.');
   expect(textbox('Client').value).toBe('Ada');
 });
 

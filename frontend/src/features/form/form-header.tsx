@@ -1,4 +1,6 @@
 /* The top of the form's drawer: what the drawer holds, and Close. */
+import {isolated} from '@/lib/isolate-name';
+
 import {
   Button,
   DialogTrigger,
@@ -55,10 +57,12 @@ export function DrawerTop({title, headingRef}: DrawerTopProps): ReactElement {
 export function FormHeader({name}: {name: string}): ReactElement {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
+  // A restored template can change its name, which moves no focus.
+  useEffect(() => headingRef.current?.focus(), []);
+
   useEffect(() => {
     const before = document.title;
-    document.title = `${name} - Documents Generator`;
-    headingRef.current?.focus();
+    document.title = `${isolated(name)} - Documents Generator`;
     return () => {
       document.title = before;
     };

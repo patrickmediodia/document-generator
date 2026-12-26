@@ -1,6 +1,5 @@
 import {
   Button,
-  makeStyles,
   MessageBar,
   MessageBarActions,
   MessageBarBody,
@@ -8,22 +7,19 @@ import {
 } from '@fluentui/react-components';
 import {DismissRegular} from '@fluentui/react-icons';
 import {useEffect, useState} from 'react';
-import type {ReactElement} from 'react';
+import type {ReactElement, RefObject} from 'react';
 
-import {resultAction} from './result-action';
+import {useMessageStyles} from '@/components/message-styles';
+import {countsOncePerPress} from '@/components/repeated-presses';
+
+import {resultActions} from './result-action';
 import type {ResultHandlers} from './result-action';
 import {noticesOf} from './result-message';
 import type {ResultMessage} from './result-message';
 import {ResultText} from './result-text';
 import type {Upload} from '../templates-api';
-import type {GalleryRefs} from '../use-gallery-refs';
 
 const shownNotices = 3;
-
-const useStyles = makeStyles({
-  // A long file name has no space to wrap at.
-  body: {overflowWrap: 'anywhere'},
-});
 
 const intents = {
   uploaded: 'success',
@@ -32,45 +28,65 @@ const intents = {
   gone: 'warning',
   inRecycleBin: 'info',
   uploadFailed: 'error',
-  deleted: 'success',
+  binned: 'success',
+  restored: 'success',
+  purged: 'warning',
+  removedForGood: 'success',
+  leftBin: 'warning',
+  actionFailed: 'error',
 } as const;
 
+/** The file may have been replaced by the template that has its name. */
+function intentOf(message: ResultMessage) {
+  if (noticesOf(message).length > 0) {
+    return 'warning';
+  }
+  return message.kind === 'inRecycleBin' && message.sameName
+    ? 'warning'
+    : intents[message.kind];
+}
+
+/** Where focus goes from a message and its page. */
+interface ResultRefs {
+  resultRef: RefObject<HTMLDivElement | null>;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  /** Takes focus when the message is dismissed. */
+  dismissRef: RefObject<HTMLElement | null>;
+  /** Takes focus if this kind of message removed the control that had it. */
+  fallbackRef?: RefObject<HTMLElement | null> | undefined;
+}
+
 interface ResultBarProps extends ResultHandlers {
-  refs: GalleryRefs;
+  refs: ResultRefs;
   message: ResultMessage;
+  /** The templates that a request is running for. */
+  pending: ReadonlySet<string>;
   onClear: () => void;
 }
 
 /** Shows the latest result, and does what the person picks to do about it. */
 export function ResultBar({
-  refs: {resultRef, uploadButtonRef, headingRef, searchRef},
+  refs: {resultRef, headingRef, dismissRef, fallbackRef = resultRef},
   message,
+  pending,
   onClear,
   onUpload,
   ...handlers
 }: ResultBarProps): ReactElement {
-  const styles = useStyles();
+  const styles = useMessageStyles();
   const [showsAll, setShowsAll] = useState(false);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
   const barRef = useMergedRefs(resultRef);
-  const action = resultAction(message);
-  const fallbackRef = {
-    uploaded: searchRef,
-    alreadyStored: searchRef,
-    inLibrary: searchRef,
-    uploadFailed: searchRef,
-    gone: resultRef,
-    inRecycleBin: searchRef,
-    deleted: headingRef,
-  }[message.kind];
 
-  // The redraw that shows this message can remove the control that had focus.
+  // A new message answers what the person did, so it is brought into view. The
+  // redraw that shows it can also remove the control that had focus.
   useEffect(() => {
     if (document.activeElement === document.body) {
       fallbackRef.current?.focus();
     }
-  }, [fallbackRef]);
+    resultRef.current?.scrollIntoView({block: 'nearest'});
+  }, [fallbackRef, resultRef]);
 
   function upload(file: Upload, unanswered: boolean) {
     // This message goes away, so focus cannot stay in it.
@@ -79,7 +95,7 @@ export function ResultBar({
   }
 
   const noticeCount = noticesOf(message).length;
-  const intent = noticeCount > 0 ? 'warning' : intents[message.kind];
+  const intent = intentOf(message);
   const hidesNotices = noticeCount > shownNotices && !showsAll;
 
   return (
@@ -89,6 +105,7 @@ export function ResultBar({
       layout="multiline"
       intent={intent}
       politeness={intent === 'error' ? 'assertive' : 'polite'}
+      {...countsOncePerPress}
     >
       <MessageBarBody className={styles.body}>
         <ResultText
@@ -103,17 +120,23 @@ export function ResultBar({
             icon={<DismissRegular />}
             aria-label="Dismiss"
             onClick={() => {
-              uploadButtonRef.current?.focus();
+              dismissRef.current?.focus();
               onClear();
             }}
           />
         }
       >
-        {action && (
-          <Button onClick={() => action.run({...handlers, onUpload: upload})}>
-            {action.label}
+        {resultActions(message).map(({label, templateId, run}) => (
+          <Button
+            key={label}
+            disabledFocusable={
+              templateId !== undefined && pending.has(templateId)
+            }
+            onClick={() => run({...handlers, onUpload: upload})}
+          >
+            {label}
           </Button>
-        )}
+        ))}
         {hidesNotices && (
           <Button
             onClick={() => {

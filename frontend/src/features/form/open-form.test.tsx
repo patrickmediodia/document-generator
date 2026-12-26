@@ -92,7 +92,7 @@ test('an address with an invalid ID is not found, without a request', async () =
   ]);
 });
 
-test('a deleted template is not found', async () => {
+test('says that a deleted template was deleted for good', async () => {
   renderApp(
     () =>
       Response.json(
@@ -103,23 +103,13 @@ test('a deleted template is not found', async () => {
   );
 
   await expect(
-    screen.findByRole('heading', {name: 'Template not found'}),
+    screen.findByRole('heading', {
+      name: 'This template was deleted for good',
+    }),
   ).resolves.toBeDefined();
-});
-
-test('a template in the recycle bin is not found', async () => {
-  renderApp(
-    () =>
-      Response.json(
-        {code: 'template_in_recycle_bin', message: 'Binned.'},
-        {status: 404},
-      ),
-    address,
-  );
-
-  await expect(
-    screen.findByRole('heading', {name: 'Template not found'}),
-  ).resolves.toBeDefined();
+  expect(
+    screen.getByText('If you still have the Word file, upload it again.'),
+  ).toBeDefined();
 });
 
 test('shows that it loads, then why it failed, and tries again', async () => {
@@ -250,15 +240,22 @@ test.each([
   expect(window.location.hash).toBe('#/');
 });
 
-test('a delete dialog that a form covered does not come back', async () => {
+test('a fingerprint dialog that a form covered does not come back', async () => {
   renderApp(library([text('Name')]));
-  fireEvent.click(await screen.findByRole('button', {name: 'Delete Offer'}));
-  await screen.findByRole('alertdialog');
+  fireEvent.click(
+    await screen.findByRole('button', {name: /^Fingerprint .* of Offer$/u}),
+  );
+  await screen.findByRole('dialog', {name: 'Fingerprint of "Offer"'});
   await goTo(address);
   await heading('Offer');
 
   await goTo('#/');
 
   await expectClosed();
-  expect(screen.queryByRole('alertdialog', {hidden: true})).toBeNull();
+  expect(
+    screen.queryByRole('dialog', {
+      name: 'Fingerprint of "Offer"',
+      hidden: true,
+    }),
+  ).toBeNull();
 });

@@ -6,10 +6,18 @@ import {useEffect, useRef} from 'react';
 
 import {useRequestSignal} from '@/components/use-request-signal';
 import {isDeleted} from '@/lib/is-deleted';
+import type {TemplateName} from '@/lib/template-name';
 
-import type {AlreadyStored, ResultMessage} from './result-message';
+import type {ResultMessage} from './result-message';
 import {getTemplate} from '../templates-api';
+import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
+
+/** A template in the gallery that an uploaded file led to. */
+interface Shown {
+  template: TemplateName;
+  upload: Upload;
+}
 
 interface ShowStoredOptions {
   refs: GalleryRefs;
@@ -27,7 +35,7 @@ export function useShowStored({
   onReveal,
   remove,
   replace,
-}: ShowStoredOptions): (stored: AlreadyStored) => void {
+}: ShowStoredOptions): (shown: Shown) => void {
   const {newSignal} = useRequestSignal();
   // What had focus in the gallery when a card was removed, until it leaves the
   // page.
@@ -45,7 +53,7 @@ export function useShowStored({
     }
   });
 
-  async function show({template: {id, name}, upload}: AlreadyStored) {
+  async function show({template: {id, name}, upload}: Shown) {
     onReveal();
     // After the page has drawn a card that a search was hiding.
     requestAnimationFrame(() => {
@@ -69,7 +77,7 @@ export function useShowStored({
     replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
   }
 
-  return (stored) => {
-    void show(stored);
+  return (shown) => {
+    void show(shown);
   };
 }

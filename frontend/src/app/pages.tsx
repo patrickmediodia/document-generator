@@ -1,26 +1,25 @@
 /*
- * Shows the gallery, with the form that the address asks for over it, and keeps
- * a form that holds something from closing unasked.
+ * Shows the gallery or the recycle bin, with the form that the address asks for
+ * over it, and keeps a form that holds something from closing unasked.
  */
-import {memo, useState} from 'react';
+import {useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {useLeaveWarning} from '@/features/form/use-leave-warning';
-import {GalleryPage} from '@/features/templates/gallery-page';
 
 import {FormDrawer} from './form-drawer';
+import {GalleryPlace} from './gallery-place';
+import {LazyBinPage} from './lazy-bin-page';
 import {LazyFormPage} from './lazy-form-page';
 import {usePageAddress} from './use-page-address';
 import {usePageRestore} from './use-page-restore';
 
-// Typing in a form must not draw the gallery again.
-const Gallery = memo(GalleryPage);
-
 export function Pages(): ReactElement {
   // Whether closing the form would lose something, which the form tells.
   const [hasSomethingToLose, setHasSomethingToLose] = useState(false);
-  const {openId, leftId, galleryVisit, isAsking, close, stay, leave} =
+  const {openId, leftId, showsBin, binVisits, galleryVisit, ...address} =
     usePageAddress(hasSomethingToLose);
+  const {isAsking, close, stay, leave} = address;
   useLeaveWarning(hasSomethingToLose && openId !== undefined);
   const [restoreCount, setRestoreCount] = useState(0);
   // A page that comes back must not bring its answers with it.
@@ -39,11 +38,14 @@ export function Pages(): ReactElement {
 
   return (
     <>
-      <Gallery
-        isShown={drawn.id === undefined}
+      <GalleryPlace
+        isHidden={showsBin}
+        isShown={!showsBin && drawn.id === undefined}
         visit={galleryVisit}
         returnedFrom={leftId}
+        binVisits={binVisits}
       />
+      {showsBin && <LazyBinPage />}
       <FormDrawer
         isOpen={openId !== undefined}
         onClose={close}

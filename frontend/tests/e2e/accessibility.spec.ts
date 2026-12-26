@@ -45,7 +45,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
       await page.getByRole('searchbox').fill('');
       await page.getByRole('button', {name: 'Delete Offer'}).click();
-      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
       await expectNoViolations(page);
     });
 

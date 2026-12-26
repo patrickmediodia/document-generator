@@ -2,6 +2,8 @@
 
 export const galleryAddress = '#/';
 
+export const recycleBinAddress = '#/recycle-bin';
+
 export function templateAddress(id: string): string {
   return `#/templates/${encodeURIComponent(id)}`;
 }

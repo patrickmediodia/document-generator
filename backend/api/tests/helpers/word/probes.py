@@ -215,9 +215,17 @@ def _check_under_a_low_limit() -> None:
 
 
 def _fill_with_little_memory() -> None:
-    # Too little to fill 200,000 places with any tested Python.
-    limits.ADDRESS_SPACE_BYTES = 300 * 1024 * 1024
-    fill.main()
+    restrict = limits.restrict
+
+    def leave_little() -> None:
+        # What Python itself takes differs by 200 MB between computers.
+        pages = pathlib.Path("/proc/self/statm").read_text(encoding="utf-8")
+        used = int(pages.split()[0]) * mmap.PAGESIZE
+        limits.ADDRESS_SPACE_BYTES = used + 36 * 1024 * 1024
+        restrict()
+
+    with mock.patch.object(limits, "restrict", leave_little):
+        fill.main()
 
 
 # Programs that do something of their own.

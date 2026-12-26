@@ -72,9 +72,14 @@ repair writes the file, so it still needs the free disk.
 Deleting a template moves it to the recycle bin, where it cannot be opened or
 filled. It can be restored, and comes back with a number behind its name if
 another template has that name by then. The app removes it for good after 30
-days, or at once when someone deletes it from the recycle bin. See
-[openapi.yaml](../openapi.yaml) for `/api/recycle-bin`. The page deletes and,
-for now, can neither show the recycle bin nor restore from it.
+days, or at once when someone selects "Delete for good" there.
+
+In the page, the message after deleting has "Undo". The gallery's "Recycle
+bin" lists what is in it, and restores or deletes for good. Restoring is also
+offered after uploading a file that is in the bin, in an open form of a deleted
+template and at its address. If another template has its name by then, the page
+offers that one first. See [openapi.yaml](../openapi.yaml) for
+`/api/recycle-bin`.
 
 The app counts the days that it runs on: each hour, the first time one hour
 after a start, it looks at the date in UTC. So time while it is switched off does

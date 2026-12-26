@@ -29,3 +29,17 @@ export function useResult(): Result {
     clear: () => setState((last) => ({id: last.id})),
   };
 }
+
+/** The bin can undo what a message says, so none is kept from before it. */
+export function useForgetBehindBin(
+  isBehindBin: boolean | undefined,
+  forget: () => void,
+): void {
+  const [wasBehindBin, setWasBehindBin] = useState(isBehindBin);
+  if (isBehindBin !== wasBehindBin) {
+    setWasBehindBin(isBehindBin);
+    if (isBehindBin === true) {
+      forget();
+    }
+  }
+}

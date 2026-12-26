@@ -59,6 +59,8 @@ interface BottomBarProps {
   message: ReactNode;
   /** The kind of file being made, if one is. */
   preparing: DocumentFormat | undefined;
+  /** A download cannot work just now. */
+  isBlocked: boolean;
   /** Missing when there is nothing to clear. */
   onClear: (() => void) | undefined;
   onDownload: (format: DocumentFormat) => void;
@@ -69,6 +71,7 @@ export function BottomBar({
   blankCount,
   message,
   preparing,
+  isBlocked,
   onClear,
   onDownload,
   downloadRefs,
@@ -93,6 +96,7 @@ export function BottomBar({
               key={format}
               format={format}
               preparing={preparing}
+              isBlocked={isBlocked}
               onDownload={onDownload}
               buttonRef={downloadRefs[format]}
             />

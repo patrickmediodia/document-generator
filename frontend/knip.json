@@ -1,4 +1,5 @@
 {
+  "entry": ["tests/speed/page.ts"],
   "include": [
     "files",
     "dependencies",
