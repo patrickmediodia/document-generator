@@ -1,3 +1,4 @@
+/* Uploads one file, and says how that went. */
 import {useAnnounce} from '@fluentui/react-components';
 import {useRef, useState} from 'react';
 

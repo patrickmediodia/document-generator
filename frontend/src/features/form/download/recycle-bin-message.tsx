@@ -24,6 +24,7 @@ import type {BinOutcome} from '../use-restore-template';
 export interface FormTemplateRef {
   templateId: string;
   name: string;
+  onRestore: () => void;
   onDone: (outcome: BinOutcome) => void;
 }
 
@@ -132,7 +133,7 @@ interface RecycleBinMessageProps {
 
 export function RecycleBinMessage({
   outcome,
-  template: {templateId, name, onDone},
+  template: {templateId, name, onRestore, onDone},
   keepsAnswers,
   onDismiss,
 }: RecycleBinMessageProps): ReactElement {
@@ -148,7 +149,14 @@ export function RecycleBinMessage({
   });
   const {intent, title, text, actions} = toMessage(
     outcome,
-    {name, ...restoring},
+    {
+      name,
+      isRestoring: restoring.isRestoring,
+      restore(oldName) {
+        onRestore();
+        restoring.restore(oldName);
+      },
+    },
     keepsAnswers,
   );
   // Fluent types this ref as never with React 19.3 types, which still allow the
@@ -181,6 +189,8 @@ export function RecycleBinMessage({
         <MessageBarTitle>{title} </MessageBarTitle>
         {text}
       </MessageBarBody>
+      {/* Its own, ahead of "Dismiss", so that Tab reaches these first. */}
+      <MessageBarActions>{actions}</MessageBarActions>
       <MessageBarActions
         containerAction={
           <Button
@@ -192,9 +202,7 @@ export function RecycleBinMessage({
             onClick={onDismiss}
           />
         }
-      >
-        {actions}
-      </MessageBarActions>
+      />
     </MessageBar>
   );
 }

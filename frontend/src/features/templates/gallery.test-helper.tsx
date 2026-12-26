@@ -1,3 +1,4 @@
+/* Draws the gallery for a test, and acts on it as a person does. */
 import {
   AriaLiveAnnouncer,
   FluentProvider,
@@ -85,7 +86,15 @@ export function renderPage(
   };
 }
 
+/** jsdom moves nothing, so this stands in for the start of a movement. */
+export function standInForMovements(): void {
+  Object.assign(Element.prototype, {
+    animate: () => ({cancel: () => undefined}),
+  });
+}
+
 export function renderGallery(api: Api): Gallery {
+  standInForMovements();
   function gallery(visit: number) {
     return <GalleryPage returnedFrom={undefined} isShown visit={visit} />;
   }
@@ -95,6 +104,7 @@ export function renderGallery(api: Api): Gallery {
 
 export function resetPage(): void {
   cleanup();
+  Reflect.deleteProperty(Element.prototype, 'animate');
   vi.useRealTimers();
   vi.unstubAllGlobals();
 }

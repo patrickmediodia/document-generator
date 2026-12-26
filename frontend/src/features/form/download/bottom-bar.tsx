@@ -8,6 +8,7 @@ import {
   DrawerFooter,
   makeStyles,
   tokens,
+  useMergedRefs,
   useRestoreFocusTarget,
 } from '@fluentui/react-components';
 import type {ReactElement, ReactNode, RefObject} from 'react';
@@ -57,14 +58,18 @@ interface BottomBarProps {
   blankCount: number;
   /** A message about the last download. */
   message: ReactNode;
-  /** The kind of file being made, if one is. */
-  preparing: DocumentFormat | undefined;
+  /**
+   * The kind of file being made, if one is, or null while none can be asked
+   * for.
+   */
+  preparing: DocumentFormat | null | undefined;
   /** A download cannot work just now. */
   isBlocked: boolean;
   /** Missing when there is nothing to clear. */
   onClear: (() => void) | undefined;
   onDownload: (format: DocumentFormat) => void;
   downloadRefs: Record<DocumentFormat, RefObject<HTMLButtonElement | null>>;
+  clearRef: RefObject<HTMLButtonElement | null>;
 }
 
 export function BottomBar({
@@ -75,10 +80,13 @@ export function BottomBar({
   onClear,
   onDownload,
   downloadRefs,
+  clearRef,
 }: BottomBarProps): ReactElement {
   const styles = useStyles();
   // Lets each dialog give focus back to the button that opened it.
   const restoreFocusTarget = useRestoreFocusTarget();
+  // Fluent types a ref as never with React 19.3 types.
+  const clearButtonRef = useMergedRefs(clearRef);
 
   return (
     <DrawerFooter className={styles.bar} {...countsOncePerPress}>
@@ -86,7 +94,12 @@ export function BottomBar({
       <div className={styles.row}>
         <Caption1 className={styles.count}>{countText(blankCount)}</Caption1>
         {onClear && (
-          <Button {...restoreFocusTarget} appearance="subtle" onClick={onClear}>
+          <Button
+            {...restoreFocusTarget}
+            ref={clearButtonRef}
+            appearance="subtle"
+            onClick={onClear}
+          >
             Clear answers
           </Button>
         )}

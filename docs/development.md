@@ -88,7 +88,7 @@ lockfile changes.
 
 | Command | Coverage | On your own computer |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, first-line, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
@@ -231,7 +231,8 @@ script. Playwright has these projects:
 | --- | --- | --- | --- |
 | `chromium` | FastAPI, with the build | All | Locally and in CI |
 | `development` | Vite's development server | The main journey and the check on other origins | Locally and in CI |
-| `firefox`, `webkit` | FastAPI, with the build | The main journey | In CI |
+| `firefox` | FastAPI, with the build | The main journey and closing a form | In CI |
+| `webkit` | FastAPI, with the build | The main journey | In CI |
 
 Without arguments, the script runs what the last column says. Arguments go to
 Playwright, and then every project runs unless you name one, for example
@@ -276,8 +277,8 @@ test.use(causesErrors(errorStatus(503), noAnswer));
 #### Screenshots
 
 [`screenshots.spec.ts`](../tests/e2e/app/screenshots.spec.ts) compares the
-gallery, also when empty or not loaded, the form and their dialogs with the
-images in
+gallery, also when empty or not loaded, the recycle bin, the form and their
+dialogs with the images in
 `tests/e2e/screenshots/`. Rendering differs between computers, so the
 images come from CI and only CI compares them. A color may be off
 by 1 of 255, and blue by up to 3. Nobody sees that, and it happens between CI's
@@ -393,54 +394,13 @@ relative path starts from the folder where you run the command. Developing needs
 
 ### Repository checks
 
-From the repository root, run the repository-wide development checks
-individually.
-
-```sh
-uv run --project backend --locked python scripts/ci/check_noqa.py
-uv run --project backend --locked python scripts/ci/check_test_scopes.py
-uv run --project backend --locked python scripts/ci/check_shell.py
-uv run --project backend --locked python scripts/ci/generate_api.py --check
-```
-
-In `backend/`, check FastAPI, the converter, the [Pylint plugin](../scripts/pylint_plugins/README.md),
-the repository checkers and their tests. Install the frontend dependencies as
-well because the API generation checker tests use both generators.
-
-```sh
-plugins=../scripts/pylint_plugins
-checkers=../scripts/ci
-speed=../tests/speed
-uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
-  "$speed"
-# What may not import what, for the folders that have rules of their own.
-uv run --locked ruff check --config word-imports.toml --select TID251 \
-  api/app/word
-uv run --locked ruff check --config converter-imports.toml --select TID251 \
-  converter
-uv run --locked ruff check --config library-imports.toml --select TID251 \
-  api/app/library
-uv run --locked ruff check --config processing-imports.toml --select TID251 \
-  api/app/processing
-uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
-  "$checkers" "$speed"
-uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
-  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" \
-  "$speed"
-# The speed scripts use the container checks.
-export MYPYPATH="$checkers"
-uv run --locked mypy api/app api/tests "$plugins" "$checkers" converter \
-  "$speed"
-# Tests import the modules beside them by bare name, so Pylint searches every
-# folder of tests.
-test_folders="$(find api/tests converter/tests -name '*.py' \
-  -exec dirname {} \; | sort -u | paste -sd: -)"
-PYTHONPATH="$PWD/../scripts:$PWD/../scripts/ci:api:$test_folders" \
-  uv run --locked pylint \
-  --load-plugins=pylint_plugins api/app api/tests "$plugins" "$checkers" \
-  converter "$speed"
-uv run --locked python -m pytest api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
-```
+[`check-static.sh`](../scripts/check-static.sh) holds the command of each static
+check: the repository's own checks, then ESLint and its companions, Ruff, mypy
+and Pylint. Ruff also checks what the [backend's folders](http-api.md#backend-layout)
+and the converter may not import. To run one of the checks, copy its lines. Run
+them from the repository root, or from `backend/` those that follow the script's
+`cd backend`, after the variables that they use.
+[`test-unit.sh`](../scripts/test-unit.sh) holds the commands of Vitest and pytest.
 
 [Our mypy settings](../backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)
 and bare ignores (`ignore-without-code`). Strict mypy can still infer `Any` from

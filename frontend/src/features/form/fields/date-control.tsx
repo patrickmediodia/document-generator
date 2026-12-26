@@ -1,7 +1,7 @@
 /* The browser's date picker in Fluent's input. */
 import {Input, makeStyles} from '@fluentui/react-components';
 import type {InputProps} from '@fluentui/react-components';
-import type {ReactElement} from 'react';
+import type {KeyboardEvent, ReactElement} from 'react';
 
 import type {ControlProps} from './field-control';
 
@@ -29,6 +29,18 @@ export function DateControl({
     onUnfinished(input.validity.badInput);
   }
 
+  // Typing or emptying a part of a date that has no value yet changes nothing
+  // else. On key down too: Escape can come while a digit's key is still held.
+  function checkAtKey(event: KeyboardEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    if (!isUnfinished && input.validity.badInput) {
+      onTyping(true);
+      check(input);
+    } else if (isUnfinished) {
+      check(input);
+    }
+  }
+
   return (
     <Input
       {...field}
@@ -47,17 +59,8 @@ export function DateControl({
         onTyping(false);
         check(event.target);
       }}
-      // Typing or emptying a part of a date that has no value yet changes
-      // nothing else.
-      onKeyUp={(event) => {
-        const input = event.currentTarget;
-        if (!isUnfinished && input.validity.badInput) {
-          onTyping(true);
-          check(input);
-        } else if (isUnfinished) {
-          check(input);
-        }
-      }}
+      onKeyDown={checkAtKey}
+      onKeyUp={checkAtKey}
     />
   );
 }

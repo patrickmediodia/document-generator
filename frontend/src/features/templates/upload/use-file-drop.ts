@@ -1,3 +1,4 @@
+/* Takes the files that are dropped on the window. */
 import {useEffect, useEffectEvent, useState} from 'react';
 
 function carriesFiles(event: DragEvent) {

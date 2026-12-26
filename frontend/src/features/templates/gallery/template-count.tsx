@@ -1,3 +1,4 @@
+/* Says how many templates a search has found. */
 import {Caption1, makeStyles, tokens} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 

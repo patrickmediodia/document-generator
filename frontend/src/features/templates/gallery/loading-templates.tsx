@@ -1,3 +1,4 @@
+/* Placeholder cards while the list of templates loads. */
 import type {ReactElement} from 'react';
 import {
   Card,

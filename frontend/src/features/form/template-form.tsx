@@ -1,15 +1,17 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
-import {useCallback, useEffect, useState} from 'react';
-import type {ReactElement} from 'react';
+import {useCallback, useImperativeHandle, useRef, useState} from 'react';
+import type {ReactElement, RefObject} from 'react';
 
 import {emptyDraft, isUnsaved, withAnswer} from './answers';
+import type {Draft} from './answers';
 import {CloseQuestion} from './close-question';
 import type {Closing} from './close-question';
 import {FormActions} from './download/form-actions';
 import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
 import {useLastField} from './fields/use-last-field';
+import {hasHalfDate} from './fields/has-half-date';
 import {useUnfinishedDates} from './fields/use-unfinished-dates';
 import {FormHeader} from './form-header';
 import type {BinOutcome} from './use-restore-template';
@@ -48,16 +50,27 @@ interface TemplateFormProps {
   restored: BinOutcome | undefined;
 }
 
+/** Whether closing would lose something, looked up when it is asked. */
+function lossCheck(
+  formRef: RefObject<HTMLFormElement | null>,
+  draft: Draft,
+  {isPreparing}: {isPreparing: boolean},
+) {
+  // Closing also cancels a document that is being made.
+  return () => isPreparing || hasHalfDate(formRef) || isUnsaved(draft);
+}
+
 export function TemplateForm({
   templateId,
   template: {name: loadedName, fields},
-  closing: {isAsked, onStay, onDiscard, onHasSomethingToLose},
+  closing: {isAsked, onStay, onDiscard, checkRef},
   restored,
 }: TemplateFormProps): ReactElement {
   const styles = useStyles();
   // Restoring can give the template a number behind its name.
   const [name, setName] = useState(loadedName);
   const [draft, setDraft] = useState(emptyDraft);
+  const formRef = useRef<HTMLFormElement>(null);
   const unfinishedDates = useUnfinishedDates();
   const lastField = useLastField();
   // A new number draws the fields anew, which empties half-typed dates too.
@@ -71,14 +84,8 @@ export function TemplateForm({
   });
   const {dismissStale} = download;
   const hasAnswersToLose = unfinishedDates.ids.size > 0 || isUnsaved(draft);
-  // Closing cancels a document that is being made.
-  const hasSomethingToLose = download.isPreparing || hasAnswersToLose;
-
-  useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- the form keeps its answers, and the app learns only whether there is something to lose
-    onHasSomethingToLose(hasSomethingToLose);
-    return () => onHasSomethingToLose(false);
-  }, [hasSomethingToLose, onHasSomethingToLose]);
+  // What the app asks as it closes, which also cancels a document being made.
+  useImperativeHandle(checkRef, () => lossCheck(formRef, draft, download));
 
   const answer = useCallback(
     (field: Description, value: string | boolean) => {
@@ -89,11 +96,12 @@ export function TemplateForm({
         answers: withAnswer(last.answers, field, value),
       }));
     },
-    [dismissStale],
+    [dismissStale, setDraft],
   );
 
   return (
     <form
+      ref={formRef}
       className={styles.form}
       noValidate
       autoComplete="off"
@@ -126,6 +134,7 @@ export function TemplateForm({
         template={{
           templateId,
           name,
+          onRestore: download.noteRestore,
           onDone: (outcome) => {
             setName(outcome.kind === 'restored' ? outcome.name : name);
             download.report(outcome);

@@ -1,3 +1,4 @@
+/* Sends a request to the API, and tells how it ended. */
 import {isRecord} from './read-json';
 import {readTemplateName} from './template-name';
 import type {TemplateName} from './template-name';

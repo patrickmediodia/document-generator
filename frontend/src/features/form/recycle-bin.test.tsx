@@ -117,6 +117,16 @@ test('offers to restore the template, and keeps the answers', async () => {
   await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
 });
 
+test('puts what to do before "Dismiss" for the keyboard', async () => {
+  await downloadTooLate();
+
+  const names = within(screen.getByRole('group'))
+    .getAllByRole('button')
+    .map((each) => each.getAttribute('aria-label') ?? each.textContent);
+
+  expect(names).toStrictEqual(['Restore template', 'Dismiss']);
+});
+
 test('takes the new name of a restored template', async () => {
   await downloadTooLate({sameName: 'Offer', restoredName: 'Offer (2)'});
 
@@ -252,3 +262,34 @@ test('keeps the message of a slow restore until its answer is there', async () =
     screen.getByRole('heading', {level: 1, name: 'Offer (2)'}),
   ).toBeDefined();
 });
+
+test.each([
+  ['Download Word file'],
+  ['Download PDF'],
+  ['Clear answers', 'Clear'],
+])(
+  'hears the answer to a slow restore after "%s" is pressed',
+  async (...names) => {
+    const restore = later();
+    await downloadTooLate({
+      sameName: 'Offer',
+      restore: async () => restore.answer,
+    });
+    press('Restore old');
+
+    for (const name of names) {
+      press(name);
+    }
+    restore.send(templateResponse(fields, 'Offer (2)'));
+
+    await screen.findByText('Your template is back as "Offer (2)".');
+    expect(
+      screen.getByRole('heading', {level: 1, name: 'Offer (2)', hidden: true}),
+    ).toBeDefined();
+    expect(
+      screen
+        .getByRole('button', {name: 'Download Word file', hidden: true})
+        .hasAttribute('aria-disabled'),
+    ).toBe(false);
+  },
+);

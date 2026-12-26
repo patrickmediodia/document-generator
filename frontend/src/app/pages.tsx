@@ -2,7 +2,7 @@
  * Shows the gallery or the recycle bin, with the form that the address asks for
  * over it, and keeps a form that holds something from closing unasked.
  */
-import {useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {useLeaveWarning} from '@/features/form/use-leave-warning';
@@ -15,12 +15,16 @@ import {usePageAddress} from './use-page-address';
 import {usePageRestore} from './use-page-restore';
 
 export function Pages(): ReactElement {
-  // Whether closing the form would lose something, which the form tells.
-  const [hasSomethingToLose, setHasSomethingToLose] = useState(false);
+  // Whether closing the form would lose something, which the form answers.
+  const checkRef = useRef<() => boolean>(null);
+  const hasSomethingToLose = useCallback(
+    () => checkRef.current?.() === true,
+    [],
+  );
   const {openId, leftId, showsBin, binVisits, galleryVisit, ...address} =
     usePageAddress(hasSomethingToLose);
   const {isAsking, close, stay, leave} = address;
-  useLeaveWarning(hasSomethingToLose && openId !== undefined);
+  useLeaveWarning(openId !== undefined, hasSomethingToLose);
   const [restoreCount, setRestoreCount] = useState(0);
   // A page that comes back must not bring its answers with it.
   usePageRestore(() => {
@@ -60,7 +64,7 @@ export function Pages(): ReactElement {
               isAsked: isAsking,
               onStay: stay,
               onDiscard: leave,
-              onHasSomethingToLose: setHasSomethingToLose,
+              checkRef,
             }}
           />
         )}

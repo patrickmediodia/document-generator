@@ -39,8 +39,6 @@ test('deletes and undoes with the keyboard', async ({page, request}) => {
   );
   await expect(message(page)).toBeFocused();
   await expectNoViolations(page);
-  // "Dismiss" comes first, as in every message.
-  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(button(page, 'Undo')).toBeFocused();
   await page.keyboard.press('Enter');

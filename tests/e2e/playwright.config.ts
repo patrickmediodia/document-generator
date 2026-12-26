@@ -1,3 +1,4 @@
+/* Which servers, browsers and specs the browser tests run. */
 import {mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';

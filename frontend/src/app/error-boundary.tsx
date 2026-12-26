@@ -1,3 +1,4 @@
+/* Shows a page about the failure when the app cannot draw. */
 import {Button, makeStyles, tokens} from '@fluentui/react-components';
 import {ErrorCircleRegular} from '@fluentui/react-icons';
 import {Component} from 'react';

@@ -344,3 +344,15 @@ test.each([wordFile('exactly.docx', limit), wordFile('UPPER.DOTX')])(
     expect(uploads(fetch)).toHaveLength(1);
   },
 );
+
+test.each([
+  ['old.doc', wordFile('\u05d0.doc')],
+  ['a large file', wordFile('\u05d0.docx', limit + 1)],
+])('keeps the name of a refused file apart: %s', async (_case, file) => {
+  await openLibrary(vi.fn());
+
+  chooseFiles(file);
+
+  const title = `Couldn't upload \u2068${file.name}\u2069.`;
+  expect(await screen.findByText(title)).toBeDefined();
+});

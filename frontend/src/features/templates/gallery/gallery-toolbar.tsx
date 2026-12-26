@@ -1,3 +1,4 @@
+/* The gallery's heading, the way to the recycle bin and its controls. */
 import {
   Button,
   makeStyles,

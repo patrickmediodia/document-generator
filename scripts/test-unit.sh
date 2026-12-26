@@ -1,4 +1,5 @@
 #!/bin/sh
+# Runs the tests of the page and the backend, with coverage.
 set -eu
 
 unset CDPATH

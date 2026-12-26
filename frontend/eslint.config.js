@@ -83,7 +83,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/app.tsx', 'src/app/**/*.{ts,tsx}'],
+    files: ['src/app/**/*.{ts,tsx}'],
     ignores: testFiles,
     rules: restrictImports(applicationImports, []),
   },

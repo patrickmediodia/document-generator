@@ -1,3 +1,4 @@
+/* The button that chooses a Word file to upload. */
 import {Button, useMergedRefs} from '@fluentui/react-components';
 import {ArrowUploadRegular} from '@fluentui/react-icons';
 import type {ReactElement, Ref} from 'react';

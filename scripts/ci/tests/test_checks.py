@@ -269,3 +269,45 @@ def test_missing_shell_tools(tmp_path: pathlib.Path) -> None:
     )
     assert result.returncode == 1
     assert "Required shell tool not found" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"page.tsx": "// The page.\nimport 'a';\n"},
+        {"page.ts": "/*\n * The page.\n */\n"},
+        {"page.ts": "/** The page. */\n"},
+        {"run.sh": "#!/bin/sh\n# Runs it.\ntrue\n"},
+        {"run.py": '"""Runs it."""\n'},
+        {"page.test.tsx": "import 'a';\n", "test_run.py": "x = 1\n"},
+    ],
+)
+def test_first_line(tmp_path: pathlib.Path, files: dict[str, str]) -> None:
+    """Accept a described file, and leave tests alone."""
+    result = _run(tmp_path, "check_first_lines.py", files)
+    assert result.returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("page.tsx", "import 'a';\n// The page.\n"),
+        ("page.ts", '/// <reference types="node" />\nimport "a";\n'),
+        ("page.js", "// eslint-disable-next-line x -- why\n"),
+        ("run.sh", "#!/bin/sh\nset -eu\n"),
+        ("run.py", "import os\n"),
+        ("empty.ts", "//\n"),
+        ("type.py", "# type: ignore\n"),
+        ("lint.py", "# pylint: disable=x\n"),
+        ("quiet.py", "# noqa: D100\n"),
+        ("pretty.ts", "// prettier-ignore\n"),
+        ("global.js", "/* global window */\n"),
+        ("block.ts", "/** eslint-disable */\n"),
+        ("lines.ts", "/*\n * eslint-disable\n */\n"),
+    ],
+)
+def test_no_first_line(tmp_path: pathlib.Path, name: str, content: str) -> None:
+    """Reject a file that does not open with its job."""
+    result = _run(tmp_path, "check_first_lines.py", {name: content})
+    assert result.returncode == 1
+    assert name in result.stderr

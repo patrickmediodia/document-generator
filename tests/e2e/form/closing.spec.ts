@@ -307,7 +307,9 @@ test('discards nothing on a double click where the button comes up', async ({
   await page.keyboard.press('Escape');
   await expectKept(page, before);
 
-  await page.mouse.dblclick((box?.x ?? 0) + 5, (box?.y ?? 0) + 5, {delay: 300});
+  await page.mouse.dblclick((box?.x ?? 0) + 5, (box?.y ?? 0) + 5, {
+    delay: 300,
+  });
 
   await expect(question(page)).toBeVisible();
   // Under the question, the form is hidden from screen readers.
@@ -452,6 +454,22 @@ test('asks about a date typed in part', async ({page}) => {
   await expect(button(page, 'Keep editing')).toBeFocused();
 });
 
+test('asks about a first digit of a date before its key is up', async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
+  test.skip(browserName !== 'chromium', 'The others report no such part.');
+  await openFromCard(page);
+  await page.getByLabel('Start date').focus();
+
+  await page.keyboard.down('1');
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('1');
+
+  await expect(button(page, 'Keep editing')).toBeFocused();
+});
+
 test('closes a dialog of the form for the question', async ({page}) => {
   await openFromCard(page);
   const before = await type(page);
@@ -579,5 +597,67 @@ test.describe(() => {
 
     await expect(client(page)).toHaveValue('Ada Lovelace');
     await expect(client(page)).toBeFocused();
+  });
+});
+
+test('has focus on the download button after blank fields by mouse', async ({
+  page,
+}) => {
+  await openFromCard(page);
+  await button(page, 'Download Word file').click();
+  const saved = page.waitForEvent('download');
+  await button(page, 'Download').click();
+  await saved;
+
+  await expect(button(page, 'Download Word file')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expectGallery(page);
+});
+
+test('has focus on "Clear answers" after "Cancel" by mouse', async ({page}) => {
+  await openFromCard(page);
+  await client(page).fill('Ada');
+  await button(page, 'Clear answers').click();
+  await button(page, 'Cancel').click();
+
+  await expect(button(page, 'Clear answers')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Keep editing')).toBeFocused();
+});
+
+test.describe(() => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
+  test.skip(
+    ({browserName}) => browserName !== 'chromium',
+    'Only Chromium can slow its processor.',
+  );
+
+  test('goes by the answers of the very moment on a slow processor', async ({
+    page,
+  }) => {
+    const names = Array.from({length: 500}, (_, index) => `f${index}`);
+    await openForm(page, page.request, {text: names});
+    const first = page.getByRole('textbox', {name: 'F0', exact: true});
+    await first.focus();
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setCPUThrottlingRate', {rate: 6});
+
+    // Neither waits for the page to have taken the one before.
+    await Promise.all([
+      page.keyboard.insertText('Ada'),
+      page.keyboard.press('Escape'),
+    ]);
+
+    await expect(button(page, 'Keep editing')).toBeFocused();
+    await button(page, 'Keep editing').click();
+    await expect(first).toBeFocused();
+
+    await first.press('ControlOrMeta+a');
+    await Promise.all([
+      page.keyboard.press('Delete'),
+      page.keyboard.press('Escape'),
+    ]);
+
+    await expectGallery(page);
   });
 });

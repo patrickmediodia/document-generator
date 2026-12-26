@@ -1,3 +1,4 @@
+/* The box that searches templates by name. */
 import {makeStyles, SearchBox, useMergedRefs} from '@fluentui/react-components';
 import type {ReactElement, KeyboardEvent, Ref} from 'react';
 

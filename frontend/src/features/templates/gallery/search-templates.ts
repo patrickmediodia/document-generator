@@ -1,3 +1,4 @@
+/* Finds the templates whose names hold what is searched for. */
 import type {TemplateSummary} from '../template-answers';
 
 /** Ignores case and whether an accent is part of its letter. */

@@ -1,3 +1,4 @@
+/* One template's card in the gallery. */
 import type {ReactElement, Ref} from 'react';
 import {
   Button,
@@ -9,7 +10,6 @@ import {
   Subtitle2,
   tokens,
   Tooltip,
-  useRestoreFocusTarget,
 } from '@fluentui/react-components';
 import {DeleteRegular, DocumentTextRegular} from '@fluentui/react-icons';
 
@@ -85,7 +85,8 @@ export interface CardActions {
   /** The templates that are on their way to the recycle bin. */
   deleting: ReadonlySet<string>;
   onDelete: (template: TemplateSummary) => void;
-  onShowFingerprint: (template: TemplateSummary) => void;
+  /** The button is where focus returns to once the fingerprint is closed. */
+  onShowFingerprint: (template: TemplateSummary, button: HTMLElement) => void;
 }
 
 interface TemplateCardProps extends CardActions {
@@ -103,8 +104,6 @@ export function TemplateCard({
 }: TemplateCardProps): ReactElement {
   const layout = useCardStyles();
   const styles = useStyles();
-  // Lets each dialog give focus back to the button that opened it.
-  const restoreFocusTarget = useRestoreFocusTarget();
   const {name, field_count: fieldCount, uploaded_at: uploadedAt} = template;
   const fingerprint = shortFingerprint(template.sha256);
   const isMarked = markedRef !== undefined;
@@ -146,12 +145,13 @@ export function TemplateCard({
         <Caption1 className={styles.detail}>
           Fingerprint{' '}
           <Link
-            {...restoreFocusTarget}
             as="button"
             type="button"
             className={styles.hash}
             aria-label={`Fingerprint ${fingerprint} of ${name}`}
-            onClick={() => onShowFingerprint(template)}
+            onClick={(event) =>
+              onShowFingerprint(template, event.currentTarget)
+            }
           >
             {fingerprint}
           </Link>
@@ -159,7 +159,6 @@ export function TemplateCard({
       </div>
       <Tooltip content="Delete" relationship="inaccessible">
         <Button
-          {...restoreFocusTarget}
           className={styles.delete}
           appearance="subtle"
           icon={<DeleteRegular />}

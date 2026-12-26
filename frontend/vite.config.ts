@@ -1,3 +1,4 @@
+/* How Vite builds and serves the page, and how Vitest tests it. */
 /// <reference types="vitest/config" />
 import {fileURLToPath, URL} from 'node:url';
 
@@ -14,8 +15,13 @@ const apiProxy = {
 // Vite loads its configuration from the default export.
 export default defineConfig({
   plugins: [react()],
-  // The page size check reads from this which files load together.
-  build: {manifest: true},
+  build: {
+    // The page size check reads from this which files load together.
+    manifest: true,
+    // A few hundred bytes shared by two later parts go into one that is always
+    // there, and make no file of their own.
+    rollupOptions: {output: {experimentalMinChunkSize: 1000}},
+  },
   resolve: {
     alias: {'@': fileURLToPath(new URL('./src', import.meta.url))},
   },
