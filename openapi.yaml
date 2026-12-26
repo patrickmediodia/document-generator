@@ -394,7 +394,7 @@ components:
           title: Differs
           type: boolean
           default: false
-          description: Whether some boxes of this name are ticked and others not.
+          description: Whether only some boxes of this name are ticked.
       required:
       - id
       - label

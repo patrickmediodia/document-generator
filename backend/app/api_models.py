@@ -29,7 +29,7 @@ class CheckboxField(BaseModel):
     )
     differs: bool = Field(
         False,
-        description="Whether some boxes of this name are ticked and others not.",
+        description="Whether only some boxes of this name are ticked.",
         title="Differs",
     )
 

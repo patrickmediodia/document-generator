@@ -169,7 +169,7 @@ export interface components {
       checked: boolean;
       /**
        * Differs
-       * @description Whether some boxes of this name are ticked and others not.
+       * @description Whether only some boxes of this name are ticked.
        * @default false
        */
       differs: boolean;
