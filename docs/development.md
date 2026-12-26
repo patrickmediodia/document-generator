@@ -64,8 +64,8 @@ lockfile changes.
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
-| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `Dockerfile`, `compose.yaml` or how the app starts and stops |
-| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` |
+| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
+| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` or its image |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `tests/proofs/` or the field rules, if Lean is installed |
 
 In CI, [`download.sh`](../scripts/ci/download.sh) stops a Playwright download
@@ -416,9 +416,20 @@ CONVERTER_RUNTIME=podman ./scripts/test-converter.sh
   that Debian's version is a later redesign that breaks lines elsewhere. Neither
   is checked against Cambria here.
 - To install the newest LibreOffice, set `PACKAGES_UPDATED` in the
-  [Dockerfile](../backend/converter/Dockerfile) to today. Do this monthly and after a
+  [converter's Dockerfile](../docker/converter.Dockerfile) to today. Do this monthly and after a
   Debian advisory. On `main`, a weekly job fails when the date is over 35 days
   old.
+
+## Docker files
+
+Everything for Docker is in [`docker/`](../docker/). Both images are built from
+the main folder, and each takes only what its `.Dockerfile.dockerignore` file
+names. Keep no `.dockerignore` in the main folder: `podman compose` would use it
+instead.
+
+`podman compose` copies the whole main folder before each build, installed
+packages too. In a folder that has them, use `docker compose` with
+[Podman's socket](#container-checks), which sends only what is needed.
 
 ## API contract
 

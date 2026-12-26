@@ -2,7 +2,7 @@
 
 Changing that date makes the next build install the newest packages.
 
-    python3 scripts/ci/check_package_date.py backend/converter/Dockerfile
+    python3 scripts/ci/check_package_date.py docker/converter.Dockerfile
 """
 
 import datetime

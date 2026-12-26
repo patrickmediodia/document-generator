@@ -12,8 +12,10 @@ if ! "$runtime" info >/dev/null 2>&1; then
 fi
 
 started=$(date +%s)
-"$runtime" build --target test --tag docgen-converter-test backend/converter
-"$runtime" build --tag docgen-converter-real backend/converter
+"$runtime" build --file docker/converter.Dockerfile --target test \
+  --tag docgen-converter-test .
+"$runtime" build --file docker/converter.Dockerfile \
+  --tag docgen-converter-real .
 echo "Built the images in $(($(date +%s) - started)) seconds."
 
 # Only programs inside the image are started here, none of the service's.
