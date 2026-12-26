@@ -5,6 +5,8 @@ import {fileURLToPath, URL} from 'node:url';
 import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
 
+import app from './src/app-name.json' with {type: 'json'};
+
 const apiProxy = {
   '/api':
     process.env.DOCGEN_BROWSER_TEST === '1'
@@ -15,6 +17,8 @@ const apiProxy = {
 // Vite loads its configuration from the default export.
 export default defineConfig({
   plugins: [react()],
+  // index.html reads the name from this.
+  define: {'import.meta.env.APP_NAME': JSON.stringify(app.appName)},
   build: {
     // The page size check reads from this which files load together.
     manifest: true,

@@ -1,4 +1,4 @@
-# Documents Generator
+# Document Studio
 
 Turn any Word document into a form. Upload it once, fill in the form whenever you
 need a new copy, and download the result as Word or PDF. Use it for contracts,

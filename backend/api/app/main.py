@@ -1,4 +1,4 @@
-"""Creates the Documents Generator HTTP API."""
+"""Creates the HTTP API of the backend."""
 
 import pathlib
 
@@ -34,7 +34,7 @@ def create_app(
     # where the app's page is.
     serves_page = frontend_directory is not None
     application = fastapi.FastAPI(
-        title="Documents Generator API",
+        title="Backend API",
         docs_url=None if serves_page else "/docs",
         redoc_url=None if serves_page else "/redoc",
     )

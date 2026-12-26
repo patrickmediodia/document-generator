@@ -3,6 +3,8 @@
 import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
+import {appName} from '@/app-name.json';
+
 import {hasFocus} from '../templates/gallery.test-helper';
 import {
   goTo,
@@ -33,7 +35,7 @@ test('a card links to its form, which takes focus and names the tab', async () =
   const title = await heading('Offer');
   // Effects focus the heading and name the tab, just after it appears.
   await waitFor(() => expect(hasFocus(title)).toBe(true));
-  expect(document.title).toBe('Offer - Documents Generator');
+  expect(document.title).toBe(`Offer - ${appName}`);
 });
 
 test('going back focuses the card, and restores the title', async () => {

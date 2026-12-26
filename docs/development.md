@@ -35,6 +35,14 @@ well. They use the page's tools, so install the page's first.
 (cd tests/e2e && npm ci)
 ```
 
+## The app's name
+
+The name is written in [`app-name.json`](../frontend/src/app-name.json), and
+the page and the tests read it from there. To rename the app, change it there
+and in the README's heading, then retake the pictures that show it.
+[`check_app_name.py`](../scripts/ci/check_app_name.py) fails when the name is
+written anywhere else.
+
 ## Frontend folders
 
 The structure follows
@@ -44,6 +52,7 @@ using only the folders the app needs.
 ```text
 frontend/src/
   main.tsx        starts the app
+  app-name.json   the app's name
   app/            theme, app bar, error page, address and form drawer
   features/       one folder for each feature, with its requests
     templates/    the gallery page and what its parts share

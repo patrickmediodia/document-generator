@@ -1,5 +1,6 @@
 # Runs the whole app, locked down, and only for this computer.
 # The fixed name keeps the same data, whichever folder this is run from.
+# It stays when the app is renamed, so that an update finds the same library.
 name: documents-generator
 
 # Turns one document at a time into a PDF. It has no network, and it must be

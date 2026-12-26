@@ -1,6 +1,7 @@
 import {expect} from '@playwright/test';
 import type {Dialog, Page} from '@playwright/test';
 
+import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {download, everyKind, expectForm} from '../helpers/form-template';
 import {test} from '../helpers/library';
@@ -111,7 +112,7 @@ async function uploadAndOpen(page: Page) {
   });
   await page.getByRole('link', {name: 'Offer', exact: true}).click();
   await expectForm(page, 'Offer');
-  await expect(page).toHaveTitle('Offer - Documents Generator');
+  await expect(page).toHaveTitle(`Offer - ${app.appName}`);
 }
 
 /** Back asks, and keeping the form goes forward to it with the answers. */

@@ -2,7 +2,7 @@
 
 import pathlib
 
-PAGE = "<!doctype html><title>Documents Generator</title>"
+PAGE = "<!doctype html><title>The app</title>"
 SCRIPT = "console.log('built');"
 
 

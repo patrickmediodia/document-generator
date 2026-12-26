@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened]
   # A pull request is compared with the last scan of its base.
   push:
-    branches: [main, feature/document-generator]
+    branches: [main]
   # Finds newly known mistakes in code that did not change.
   schedule:
     - cron: '23 4 * * 1'
