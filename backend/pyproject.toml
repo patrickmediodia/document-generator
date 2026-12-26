@@ -19,6 +19,7 @@ dev = [
     "pylint>=4,<5",
     "pytest>=9,<10",
     "pytest-cov>=7.1.0,<8",
+    "pytest-xdist>=3.8,<4",
     "pyyaml>=6,<7",
     "ruff>=0.15,<1",
     "schemathesis>=4.36.5,<5",
