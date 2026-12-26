@@ -63,6 +63,12 @@ class BackupError(Exception):
     """A copy cannot be saved or restored. The message says what to do."""
 
 
+TEMPLATE_NOT_FOUND = (
+    api_models.ErrorCode.TEMPLATE_NOT_FOUND,
+    "No template has this ID. Refresh the list of templates.",
+)
+
+
 class RefusedError(Exception):
     """Carries a published error code and advice for the client."""
 
@@ -72,6 +78,7 @@ class RefusedError(Exception):
         message: str,
         *,
         close: bool = False,
+        same_name: api_models.TemplateName | None = None,
     ) -> None:
         """Stores the refusal.
 
@@ -79,8 +86,11 @@ class RefusedError(Exception):
             code: The published error code.
             message: What went wrong and what to do next.
             close: Whether to give up on what the client is still sending.
+            same_name: The template in the gallery with the name of the one
+                that is in the recycle bin.
         """
         super().__init__(message)
         self.code = code
         self.message = message
         self.close = close
+        self.same_name = same_name

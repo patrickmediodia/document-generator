@@ -11,6 +11,7 @@ import unicodedata
 from unittest import mock
 import uuid
 
+import bins
 import pytest
 import stores
 
@@ -105,9 +106,9 @@ def test_deletes_a_template_and_its_file(
     """Checks that nothing is left, and that the ID is then unknown."""
     template = _add(store)
 
-    assert store.delete(template.id)
+    assert bins.remove(store, template.id)
 
-    assert not store.delete(template.id)
+    assert not bins.remove(store, template.id)
     assert store.content(template.id) is None
     assert not stores.leftovers(data_directory)
 
@@ -120,7 +121,7 @@ def test_knows_nothing_of_an_unknown_id(
 
     assert store.get(unknown) is None
     assert store.content(unknown) is None
-    assert not store.delete(unknown)
+    assert not bins.remove(store, unknown)
 
 
 def test_a_file_used_by_an_unknown_table_stays(
@@ -134,7 +135,7 @@ def test_a_file_used_by_an_unknown_table_stays(
     )
     stores.query(data_directory, "INSERT INTO bin SELECT sha256 FROM versions")
 
-    assert store.delete(template.id)
+    assert bins.remove(store, template.id)
     store.prepare()
 
     path = stores.file_path(data_directory, template.sha256)
@@ -231,14 +232,16 @@ def test_a_failed_removal_can_be_tried_again(
 ) -> None:
     """Checks that everything stays when the template cannot be removed."""
     template = _add(store)
+    bins.of(store).move(template.id)
     _refuse(data_directory, "DELETE ON templates")
 
     with pytest.raises(errors.StorageError):
-        store.delete(template.id)
+        bins.of(store).delete_for_good(template.id)
 
+    assert bins.of(store).restore(template.id) == template
     assert store.content(template.id) == _CONTENT
     _allow(data_directory)
-    assert store.delete(template.id)
+    assert bins.remove(store, template.id)
     assert not stores.leftovers(data_directory)
 
 
@@ -249,12 +252,13 @@ def test_a_removal_that_was_saved_leaves_the_file_for_the_next_start(
 ) -> None:
     """Checks that the file stays while a power cut could undo the removal."""
     template = _add(store)
+    bins.of(store).move(template.id)
     with monkeypatch.context() as patch:
-        _report_failure_after(patch, 1)
+        stores.report_failure_after_writing(patch)
         with pytest.raises(errors.StorageError):
-            store.delete(template.id)
+            bins.of(store).delete_for_good(template.id)
 
-    assert not store.delete(template.id)
+    assert not bins.remove(store, template.id)
     assert stores.file_path(data_directory, template.sha256).exists()
     store.prepare()
     assert not stores.leftovers(data_directory)
@@ -287,7 +291,7 @@ def test_deleted_although_the_file_stays(
                 owner, name, _CANNOT_FLUSH if name == "flush_folder" else _FAILS
             )
 
-        assert store.delete(template.id)
+        assert bins.remove(store, template.id)
         assert store.get(template.id) is None
         # A start with the same fault still starts.
         store.prepare()

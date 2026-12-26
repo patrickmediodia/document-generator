@@ -9,13 +9,16 @@ import shutil
 import signal
 import sys
 import typing
-import uuid
 
+import bins
 import pytest
 import statements
 import stores
 
+from app import bin_days
+from app import file_cleanup
 from app import file_folder
+from app import recycle_bin
 from app import template_names
 from app import template_store
 from app.backup import __main__ as command_line
@@ -67,18 +70,25 @@ ADDING = {
         _Change, "add", after=True, leaving="database"
     ),
 }
-DELETING = {
-    "before saving the removal": Kill(_Change, "remove", after=True),
+# The first statement of this name is the one that saves the removal.
+_COMMIT = "COMMIT"
+_REMOVING = {
+    "before saving the removal": Kill(None, _COMMIT),
     "after saving the removal": Kill(_Change, "forget_file"),
     "file removed": Kill(_Files, "flush_folder"),
     "folder flushed": Kill(_Files, "flush_folder", after=True),
-    "saved": Kill(_Store, "delete", after=True),
-    "while SQLite saves the removal": Kill(
-        _Change, "remove", after=True, leaving="database"
-    ),
+    "while SQLite saves the removal": Kill(None, _COMMIT, leaving="database"),
     "while SQLite saves the clean-up": Kill(
         _Files, "flush_folder", after=True, leaving="database"
     ),
+}
+# Deleting for good, and the removal of what has had its days.
+DELETING = _REMOVING | {
+    "saved": Kill(recycle_bin.RecycleBin, "delete_for_good", after=True),
+}
+EXPIRING = _REMOVING | {
+    "before the clean-up": Kill(file_cleanup.FileCleanup, "remove_all"),
+    "saved": Kill(bin_days.DayCount, "run", after=True),
 }
 STARTING = {
     "files folder made": Kill(pathlib.Path, "mkdir", after=True, call=2),
@@ -128,6 +138,9 @@ def _die(kill: Kill, args: tuple[object, ...]) -> None:
 
 
 def _arm(patch: pytest.MonkeyPatch, kill: Kill) -> None:
+    if kill.name == _COMMIT:
+        stores.kill_when_saving(patch, journal=kill.leaving == "database")
+        return
     connections = stores.record_connections(patch)
     real = getattr(kill.owner, kill.name)
     calls: list[None] = []
@@ -176,6 +189,27 @@ def _first_copy() -> str:
     return min(path.stem for path in copies.glob("*.sqlite3"))
 
 
+def _remove(
+    patch: pytest.MonkeyPatch,
+    directory: pathlib.Path,
+    action: str,
+    step: str,
+) -> None:
+    """Is killed while the template in the recycle bin is removed."""
+    store = stores.store(directory)
+    if action == "delete":
+        doomed = bins.of(store)
+        identifier = doomed.entries()[0].id
+        _arm(patch, DELETING[step])
+        doomed.delete_for_good(identifier)
+    else:
+        # The library's days are counted already, so this is the last one.
+        clock = bins.Clock()
+        clock.pass_days(31)
+        _arm(patch, EXPIRING[step])
+        bins.day_count(directory, clock).run()
+
+
 def main() -> None:
     """Runs the action that the command line names."""
     directory, action, step = sys.argv[1:]
@@ -202,16 +236,7 @@ def main() -> None:
         _arm(patch, ADDING[step])
         store.add(stores.template(CONTENT), CONTENT)
     else:
-        identifier = uuid.UUID(
-            str(
-                stores.query(
-                    pathlib.Path(directory),
-                    "SELECT id FROM templates WHERE name = 'Doomed'",
-                )[0][0]
-            )
-        )
-        _arm(patch, DELETING[step])
-        store.delete(identifier)
+        _remove(patch, pathlib.Path(directory), action, step)
 
 
 if __name__ == "__main__":

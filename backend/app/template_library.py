@@ -13,6 +13,7 @@ from app import api_models
 from app import checking
 from app import errors
 from app import template_store
+from app.database import sqlite
 from app.word import date_starts
 from app.word import results
 
@@ -32,26 +33,41 @@ def _template_name(filename: str) -> str:
     return base or "Untitled template"
 
 
-_NOT_FOUND = (
-    api_models.ErrorCode.TEMPLATE_NOT_FOUND,
-    "No template has this ID. Refresh the list of templates.",
-)
+def _require_usable[Found](found: Found | sqlite.Binned | None) -> Found:
+    """Refuses a template that cannot be opened or filled.
+
+    Returns:
+        What was found of a template in the gallery.
+
+    Raises:
+        errors.RefusedError: There is none, or it is in the recycle bin.
+    """
+    if found is None:
+        raise errors.RefusedError(*errors.TEMPLATE_NOT_FOUND)
+    if isinstance(found, sqlite.Binned):
+        raise errors.RefusedError(
+            api_models.ErrorCode.TEMPLATE_IN_RECYCLE_BIN,
+            "This template is in the recycle bin.",
+            same_name=found.same_name,
+        )
+    return found
 
 
 class Uploaded(typing.NamedTuple):
     """How an upload of an accepted file ended.
 
     Attributes:
-        template: The new template, or the one that already holds the file.
+        template: The new template, or the one that already holds the file,
+            which may be in the recycle bin.
         was_stored: True if the file was already in the library.
     """
 
-    template: api_models.Template
+    template: api_models.Template | api_models.StoredTemplate
     was_stored: bool
 
 
 class TemplateLibrary:
-    """Adds, lists, reads and deletes templates."""
+    """Adds, lists and reads templates."""
 
     def __init__(
         self,
@@ -118,12 +134,10 @@ class TemplateLibrary:
             The template.
 
         Raises:
-            errors.RefusedError: There is no such template.
+            errors.RefusedError: There is no such template, or it is in the
+                recycle bin.
         """
-        template = self._store.get(identifier)
-        if template is None:
-            raise errors.RefusedError(*_NOT_FOUND)
-        return template
+        return _require_usable(self._store.get(identifier))
 
     def content(self, identifier: uuid.UUID) -> bytes:
         """Reads the file of one template.
@@ -132,18 +146,7 @@ class TemplateLibrary:
             The file as it was uploaded.
 
         Raises:
-            errors.RefusedError: There is no such template.
+            errors.RefusedError: There is no such template, or it is in the
+                recycle bin.
         """
-        content = self._store.content(identifier)
-        if content is None:
-            raise errors.RefusedError(*_NOT_FOUND)
-        return content
-
-    def delete(self, identifier: uuid.UUID) -> None:
-        """Deletes one template.
-
-        Raises:
-            errors.RefusedError: There is no such template.
-        """
-        if not self._store.delete(identifier):
-            raise errors.RefusedError(*_NOT_FOUND)
+        return _require_usable(self._store.content(identifier))

@@ -5,6 +5,7 @@
 import {useEffect, useRef} from 'react';
 
 import {useRequestSignal} from '@/components/use-request-signal';
+import {isDeleted} from '@/lib/is-deleted';
 
 import type {AlreadyStored, ResultMessage} from './result-message';
 import {getTemplate} from '../templates-api';
@@ -53,19 +54,19 @@ export function useShowStored({
     });
 
     const answer = await getTemplate(id, newSignal());
-    if (
-      answer.kind !== 'refused' ||
-      answer.code !== 'template_not_found' ||
-      onScreen === undefined
-    ) {
+    if (answer.kind !== 'refused' || onScreen === undefined) {
       return;
     }
+    if (!isDeleted(answer.code)) {
+      return;
+    }
+    const inRecycleBin = answer.code === 'template_in_recycle_bin';
     // Focus in a form that covers the gallery is not the gallery's to move.
     const gallery = headingRef.current?.closest('main');
     const focused = document.activeElement;
     focusedRef.current = gallery?.contains(focused) === true ? focused : null;
     remove(id);
-    replace(onScreen.id, {kind: 'gone', name, upload});
+    replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
   }
 
   return (stored) => {

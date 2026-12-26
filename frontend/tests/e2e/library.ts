@@ -10,12 +10,28 @@ import {wordDocument} from './word-file';
 const wordType =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-async function emptyLibrary(request: APIRequestContext) {
-  const response = await request.get('/api/templates');
+async function listedIds(request: APIRequestContext, path: string) {
+  const response = await request.get(path);
   const body: unknown = await response.json();
   const ids = JSON.stringify(body).matchAll(/"id":"(?<id>[^"]+)"/gu);
-  for (const match of ids) {
-    await request.delete(`/api/templates/${match.groups?.id ?? ''}`);
+  return Array.from(ids, (match) => match.groups?.id ?? '');
+}
+
+/** Moves a template to the recycle bin and deletes it for good. */
+export async function deleteForGood(
+  request: APIRequestContext,
+  id: string,
+): Promise<void> {
+  await request.delete(`/api/templates/${id}`);
+  await request.delete(`/api/recycle-bin/${id}`);
+}
+
+async function emptyLibrary(request: APIRequestContext) {
+  for (const id of await listedIds(request, '/api/templates')) {
+    await request.delete(`/api/templates/${id}`);
+  }
+  for (const id of await listedIds(request, '/api/recycle-bin')) {
+    await request.delete(`/api/recycle-bin/${id}`);
   }
 }
 

@@ -35,7 +35,7 @@ router = fastapi.APIRouter(
             },
         },
         403: _error("The request came from another website or host."),
-        404: _error("No template has this ID."),
+        404: _error("No template has this ID, or it is in the recycle bin."),
         413: _error("The answers are too large."),
         422: _error("The request or an answer was rejected."),
         500: _error("The file of the template is missing or damaged."),

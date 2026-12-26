@@ -3,6 +3,7 @@
 import pathlib
 import typing
 
+import bins
 import pytest
 import stores
 
@@ -77,7 +78,7 @@ def delete_all(directory: pathlib.Path) -> None:
     """Deletes every template of a library."""
     store = stores.store(directory)
     for summary in store.summaries():
-        store.delete(summary.id)
+        bins.remove(store, summary.id)
 
 
 def contents(directory: pathlib.Path) -> set[bytes]:
@@ -90,6 +91,6 @@ def contents(directory: pathlib.Path) -> set[bytes]:
     found = set()
     for summary in store.summaries():
         content = store.content(summary.id)
-        assert content is not None
+        assert isinstance(content, bytes)
         found.add(content)
     return found

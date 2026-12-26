@@ -461,6 +461,35 @@ test('leaves out the download when the template is deleted', async () => {
   expect(asksBeforeLeaving()).toBe(false);
 });
 
+test('offers the download again once a deleted template is restored', async () => {
+  let isBinned = true;
+  await openForm(
+    library(fields, () =>
+      isBinned
+        ? Response.json(
+            {code: 'template_in_recycle_bin', message: 'Binned.'},
+            {status: 404},
+          )
+        : documentResponse(),
+    ),
+  );
+  write('Client', 'Ada');
+  write('Total', '12');
+  fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+  await screen.findByText('This template was deleted.');
+  isBinned = false;
+  fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+  await screen.findByText('Offer.docx downloaded.');
+  write('Client', 'Grace');
+
+  await goTo('#/');
+
+  const dialog = await question();
+  expect(
+    within(dialog).getByText(/Download the document first to keep them\./u),
+  ).toBeDefined();
+});
+
 test('asks on an address for the gallery, and goes back on keep editing', async () => {
   renderApp(library(fields));
   await screen.findByRole('link', {name: 'Offer'});

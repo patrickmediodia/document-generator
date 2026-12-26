@@ -82,6 +82,8 @@ def test_deleted_while_reading_is_not_found(
     ) -> bytes | None:
         monkeypatch.setattr(file_folder.FileFolder, "read", read)
         assert client.delete(f"/api/templates/{identifier}").status_code == 204
+        removed = client.delete(f"/api/recycle-bin/{identifier}")
+        assert removed.status_code == 204
         return read(folder, sha256, size)
 
     monkeypatch.setattr(file_folder.FileFolder, "read", deleted_first)

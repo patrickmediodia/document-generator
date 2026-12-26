@@ -9,6 +9,7 @@ import sys
 import unicodedata
 
 import backups
+import bins
 import format_3
 import pytest
 import statements
@@ -396,7 +397,7 @@ def test_a_deleted_template_leaves_nothing_behind_after_the_upgrade(
     _start(data_directory)
     store = stores.store(data_directory)
 
-    store.delete(store.summaries()[0].id)
+    bins.remove(store, store.summaries()[0].id)
 
     database = (data_directory / "templates.sqlite3").read_bytes()
     assert b"Marker4711" not in database

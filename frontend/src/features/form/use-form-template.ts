@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 
 import {isTemplateId} from '@/lib/addresses';
+import {isDeleted} from '@/lib/is-deleted';
 import type {ApiResult} from '@/lib/request-api';
 
 import {loadFormTemplate} from './form-api';
@@ -18,7 +19,7 @@ function toState(result: ApiResult<FormTemplate>): Loading {
   if (result.kind === 'ok') {
     return {status: 'ready', template: result.data};
   }
-  if (result.kind === 'refused' && result.code === 'template_not_found') {
+  if (result.kind === 'refused' && isDeleted(result.code)) {
     return {status: 'notFound'};
   }
   const reason = result.kind === 'refused' ? result.message : undefined;
