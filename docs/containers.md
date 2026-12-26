@@ -285,6 +285,17 @@ Stop the app and keep the library as it is, with the
 [copy command above](#restore). Then [restore](#restore) an earlier copy, and
 upload the files that were added since from the folder that you kept.
 
+Without an earlier copy, begin an empty library and upload every file again from
+the folder that you kept. With the app still stopped, this puts the damaged
+library aside. Start the app afterwards:
+
+```sh
+docker compose -f docker/compose.yaml run --rm --entrypoint mv backup /data/templates.sqlite3 /data/damaged.sqlite3
+docker compose -f docker/compose.yaml run --rm --entrypoint mv backup /data/files /data/damaged-files
+```
+
+Both take room until you delete them, once every template is back.
+
 A damaged library of an older format is not upgraded, and nothing in it is
 changed. Do the same. The version that you used before still opens it, but **it
 may delete good files when it starts**, so keep the library first.

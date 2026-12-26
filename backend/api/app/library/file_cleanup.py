@@ -27,7 +27,8 @@ def _log_kept(kept: str, error: Exception) -> None:
         return
     if isinstance(error, errors.UnreadableMarkerError):
         _LOGGER.error(
-            "%s kept, because %s. Restore the copy again to clear it up.",
+            "%s kept, because %s. It only takes room. To clear it up, save the"
+            " library, then restore that new copy.",
             kept,
             error,
         )
@@ -76,6 +77,8 @@ class FileCleanup:
                 self._files.remove_part(sha256)
             if marker is None:
                 return
+            # Any record keeps its file. Which copy this is shows only in the
+            # files that something uses, as a copy names no others.
             unnamed = found.files - held.named_files()
             if {file.sha256 for file in held.used_files()} in marker.copies:
                 self._finish_restore(unnamed)
