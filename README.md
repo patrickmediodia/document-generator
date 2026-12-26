@@ -48,11 +48,12 @@ often.
 
 A field starts with what the template already holds: the text, date or choice
 in its content control, and a tick. Word's prompt is not a value, and a
-`{{name}}` field starts empty. Downloading such a field unchanged keeps it as it
-is in the template, formatting included. Change it, or empty it, and the
-document gets your answer. **Clear answers** brings the template's values back. A field also starts empty if its places differ or
-the app cannot show what it holds, and the upload message then names it. A box
-that is ticked in only some places starts unticked and says so in the form.
+`{{name}}` field starts empty. Downloading a field with a value unchanged keeps
+it as it is in the template, formatting included. Change it, or empty it, and
+the document gets your answer. **Clear answers** brings the template's values
+back. A field also starts empty if its places differ or the app cannot show what
+it holds, and the upload message then names it. A box that is ticked in only
+some places starts unticked and says so in the form.
 
 - **Download** with **Download Word file** or **Download PDF**. If fields are
   blank, the app lists them first, and you can download anyway or keep editing.
@@ -100,7 +101,8 @@ refused. Web, email and phone links are fine. See
 ## Your documents stay with you
 
 The app runs on your own computer, and several people can use it with one shared
-library of templates. It keeps uploaded templates until someone deletes them. It does not keep your answers or finished documents.
+library of templates. It keeps uploaded templates until someone deletes them. It
+does not keep your answers or finished documents.
 
 Run from source, the app stores templates in `backend/data`, or in the directory
 named by `DOCGEN_DATA_DIR`. To remove them all, stop the app and delete that

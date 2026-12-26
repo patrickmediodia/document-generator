@@ -72,7 +72,7 @@ function savedText(
   const text = savedTexts[format](hasAnswers(answers));
   return areSame(sent, answers)
     ? text
-    : `${text} It doesn't include your latest changes.`;
+    : `${text} This file doesn't include your latest changes.`;
 }
 
 function toMessage({

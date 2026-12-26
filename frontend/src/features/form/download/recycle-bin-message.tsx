@@ -187,6 +187,8 @@ export function RecycleBinMessage({
             appearance="transparent"
             icon={<DismissRegular />}
             aria-label="Dismiss"
+            // The answer to a restore is heard only while this message stays.
+            disabledFocusable={restoring.isRestoring}
             onClick={onDismiss}
           />
         }

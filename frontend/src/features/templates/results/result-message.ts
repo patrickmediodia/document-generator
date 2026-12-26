@@ -67,7 +67,7 @@ export type ResultMessage =
   | Gone
   | FailedUpload
   | {kind: 'binned'; template: TemplateName}
-  | {kind: 'restored'; oldName: string; name: string}
+  | {kind: 'restored'; templateId: string; oldName: string; name: string}
   /** Removed for good by someone else, or by its days running out. */
   | {kind: 'purged'; name: string}
   | {kind: 'removedForGood'; name: string}
@@ -81,6 +81,9 @@ export function noticesOf(message: ResultMessage): Notice[] {
 }
 
 function cardOf(message: ResultMessage): string | undefined {
+  if (message.kind === 'restored') {
+    return message.templateId;
+  }
   if (message.kind === 'inRecycleBin') {
     return message.sameName?.id;
   }

@@ -235,6 +235,35 @@ test('waits for a PDF, and gives it up when the drawer closes', async ({
   expect(seen).toStrictEqual({requests: 1, saved: 0});
 });
 
+/** How wide each download button is, whatever it says. */
+async function downloadWidths(page: Page) {
+  const buttons = page.getByRole('button', {name: /Download|Preparing/u});
+  await expect(buttons).toHaveCount(2);
+  return buttons.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().width),
+  );
+}
+
+for (const name of ['Download PDF', 'Download Word file']) {
+  test(`keeps the width of the buttons while ${name} prepares`, async ({
+    page,
+    request,
+  }) => {
+    await openFilledForm(page, request);
+    const before = await downloadWidths(page);
+    // Never answered, so the page stays as it is while it waits.
+    await page.route(
+      name === 'Download PDF' ? '**/pdfs' : '**/documents',
+      () => undefined,
+    );
+
+    await button(page, name).click();
+
+    await expect(button(page, 'Preparing…')).toBeVisible();
+    expect(await downloadWidths(page)).toStrictEqual(before);
+  });
+}
+
 // As long as a German label can be, with a word that does not break.
 const longLabel =
   'Ausgefülltes Dokument als Portabledokumentformatdatei herunterladen';

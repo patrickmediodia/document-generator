@@ -31,6 +31,24 @@ class DocumentMaker:
         self._programs = programs
         self._queue = queue
 
+    async def require_fillable(
+        self, identifier: uuid.UUID, request: fastapi.Request
+    ) -> None:
+        """Refuses a template that no document can be made from.
+
+        Args:
+            identifier: The template's ID.
+            request: The request that asks about it.
+
+        Raises:
+            errors.RefusedError: There is no such template, it is in the
+                recycle bin, or its file cannot be read now.
+        """
+        async with self._queue.hold(request):
+            await concurrency.run_in_threadpool(
+                self._library.content, identifier
+            )
+
     async def make(
         self,
         identifier: uuid.UUID,

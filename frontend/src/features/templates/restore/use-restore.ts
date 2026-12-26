@@ -37,7 +37,8 @@ export function useRestore({
     if (result.kind === 'ok') {
       onRestored(result.data, template);
       const {name} = result.data.summary;
-      show({kind: 'restored', oldName: template.name, name});
+      const templateId = template.id;
+      show({kind: 'restored', templateId, oldName: template.name, name});
     } else if (
       result.kind === 'refused' &&
       result.code === 'template_not_found'
