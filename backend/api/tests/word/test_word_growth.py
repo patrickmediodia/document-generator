@@ -25,9 +25,9 @@ _WORD_FOLDER = str(pathlib.Path(word.__file__).parent)
 _FEW = 100
 # Fewer than the fields that a document may have.
 _MANY = 400
-# The larger document has four times as much of everything. Work that grew with
-# the square of the size would take 16 times as long.
-_SIZES = (250, 1_000)
+# The larger document has four times as much. Work that grew with the square of
+# the size would take 16 times as long.
+_TIMES_LARGER = 4
 _MOST_TIMES_LONGER = 8
 _ATTEMPTS = 3
 
@@ -154,24 +154,41 @@ def test_takes_the_same_work_for_each(name: str) -> None:
     assert lines[_FEW] < _REPEATED[name].most_lines
 
 
-def _seconds(count: int) -> float:
-    """Checks and fills a document that has everything.
+def _one_paragraph(names: int) -> bytes:
+    """Builds a document with many names in one paragraph.
+
+    Returns:
+        The file.
+    """
+    return documents.docx(documents.paragraph(*["{{name}}"] * names))
+
+
+def _seconds(content: bytes) -> float:
+    """Checks and fills a document.
 
     Returns:
         The processor time that it took.
     """
-    content = _document(_REPEATED, count)
     started = time.process_time()
     _check_and_fill(content)
     return time.process_time() - started
 
 
-def test_takes_time_in_step_with_the_size() -> None:
+@pytest.mark.parametrize(
+    ("build", "count"),
+    [
+        pytest.param(lambda count: _document(_REPEATED, count), 250, id="all"),
+        pytest.param(_one_paragraph, 500, id="one paragraph"),
+    ],
+)
+def test_takes_time_in_step_with_the_size(
+    build: Callable[[int], bytes], count: int
+) -> None:
     """Checks that no library call slows down with the size.
 
     A busy computer can spoil one attempt, but a real slowdown spoils all.
     """
-    small, large = _SIZES
+    small, large = build(count), build(_TIMES_LARGER * count)
     times_longer = (_seconds(large) / _seconds(small) for _ in range(_ATTEMPTS))
 
     assert any(times < _MOST_TIMES_LONGER for times in times_longer)

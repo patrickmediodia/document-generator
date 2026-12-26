@@ -104,7 +104,7 @@ def _codes(count: int) -> str:
 # Each makes one thing a given number of times. Some are ordinary in a long
 # document, and some are made to be slow.
 REPEATED: dict[str, Callable[[int], bytes]] = {
-    "pages of text": lambda count: ordinary(20, count),
+    "pages of text": lambda count: ordinary(100, count),
     "megabytes of pictures": _with_pictures,
     "one name in many places": lambda count: _with_name(
         _paragraph(_run("{{name}}")) * count

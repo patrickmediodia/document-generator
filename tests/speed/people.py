@@ -22,7 +22,9 @@ _PAUSE_SECONDS = 7
 _LONGEST_PAUSE_SECONDS = 70
 _BUSY_SECONDS = 60
 _TROUBLE_SECONDS = 15
+# Of all clicks. Each round has three: the list, a form, and one of the rest.
 _UPLOAD_SHARE = 0.02
+_CLICKS_IN_A_ROUND = 3
 _WORD = (
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 )
@@ -155,7 +157,7 @@ async def _work(person: Person, until: float) -> None:
         await pause()
         answers = await person.open_form(template)
         await pause()
-        if random.random() < 3 * _UPLOAD_SHARE:
+        if random.random() < _CLICKS_IN_A_ROUND * _UPLOAD_SHARE:
             await person.upload(_new_file())
         elif random.random() < 0.5:
             await person.download_word(template, answers)

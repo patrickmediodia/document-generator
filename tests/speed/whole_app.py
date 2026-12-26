@@ -7,12 +7,14 @@ DOCGEN_TEST_PROJECT or DOCGEN_TEST_PORT to use others.
 
 import asyncio
 import base64
+import contextlib
 import os
 import pathlib
 import tempfile
 import time
 
 from container_checks import api
+from container_checks import failures
 from container_checks import stack
 import memory
 import people
@@ -21,6 +23,7 @@ import word_files
 _FOLDER = pathlib.Path(__file__).resolve().parent
 _TEMPLATES = 1_000
 _UNUSED_FILES = 1_000
+_LONGEST_START_SECONDS = 300
 _SERVICES = ("app", *(f"converter-{number}" for number in range(1, 5)))
 
 
@@ -34,15 +37,20 @@ def _fill_library(app: stack.Stack, templates: int, unused: int) -> None:
 
 
 def _time_start(app: stack.Stack, title: str) -> None:
-    """Starts the stopped app and waits until it answers."""
+    """Starts the stopped app and waits until it answers.
+
+    Raises:
+        failures.CheckError: It does not answer in time.
+    """
     started = time.monotonic()
     app.compose("start", "app")
-    while True:
-        try:
+    while time.monotonic() - started < _LONGEST_START_SECONDS:
+        with contextlib.suppress(OSError):
             if api.request(app.port, "GET", "/api/health")[0] == 200:
                 break
-        except OSError:
-            time.sleep(0.05)
+        time.sleep(0.05)
+    else:
+        raise failures.CheckError(f"No answer in {_LONGEST_START_SECONDS} s")
     print(f"  {title:<45} {time.monotonic() - started:6.2f} s", flush=True)
 
 
