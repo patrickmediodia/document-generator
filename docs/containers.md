@@ -1,7 +1,8 @@
 # Running in a container
 
-[compose.yaml](../compose.yaml) builds and runs the app, locked down and only for
-the computer it runs on. Run the commands below in the app's folder.
+[`docker/compose.yaml`](../docker/compose.yaml) builds and runs the app, locked
+down and only for the computer it runs on. Run the commands below in the app's
+folder, the one that holds `docker/`.
 
 ## Install
 
@@ -10,7 +11,7 @@ and starts the app and the four converters that make [PDFs](pdf.md). Then open
 <http://127.0.0.1:8000>.
 
 ```sh
-docker compose up --build --detach --wait
+docker compose -f docker/compose.yaml up --build --detach --wait
 ```
 
 The first build downloads LibreOffice and fonts. On a smaller computer,
@@ -29,11 +30,13 @@ loginctl enable-linger
 ```
 
 This was not tried with a reboot. If the app is not back after one, start it
-with `podman compose start`.
+with `podman compose -f docker/compose.yaml start`.
 
 The library holds up to 50 GB. To change that, put a line such as
 `DOCGEN_LIBRARY_LIMIT_GB=200`, with a whole number, into a file named `.env`
-beside `compose.yaml`, then run the install command again. A value that is set
+in `docker/`, beside `compose.yaml`, then run the install command again.
+**Compose does not read a `.env` file in the app's main folder, and gives no
+warning:** the limit is then 50 GB. A value that is set
 only in a shell is lost with it: the next `up` from another shell goes back to
 50. See [room for templates](templates.md#room-for-templates).
 
@@ -45,20 +48,35 @@ Podman's `graphroot`.
 
 ## Stop, update and go back
 
-- **Stop** with `docker compose stop`. An upload in progress can finish.
-- **Update** by [saving a copy](#save), downloading the new version and running
-  the install command, from any folder. Templates stay in a volume named
-  `documents-generator_templates`. A version from before `save` cannot save: the
-  first time, run `docker compose build app` in the new version's folder and
-  [save](#save) from there, before the install command. A `.env` file
-  moves to the new folder with you: copy it. A new version may change how the
-  library is stored. Its first start then upgrades the library, and the older
-  version cannot open it any more: to go back, you need the copy that you saved
-  before the update. Since versions can be stored, templates that had one name
-  get a number, as in "Invoice (2)". The oldest keeps its name.
+- **Stop** with `docker compose -f docker/compose.yaml stop`. An upload in
+  progress can finish.
+- **Update** as [described below](#update).
 - **Go back** as [described below](#go-back).
-- **Remove** the app with `docker compose down`. Adding `--volumes` also deletes
-  every template.
+- **Remove** the app with `docker compose -f docker/compose.yaml down`. Adding
+  `--volumes` also deletes every template.
+
+## Update
+
+1. [Save a copy](#save) of the templates. A version from before `save` cannot:
+   the first time, run `docker compose -f docker/compose.yaml build app` in the
+   new version's folder, after steps 2 and 3, and save from there.
+2. Download the new version into a **new, empty folder**. Over the files of an
+   old version, a `.dockerignore` left in the main folder would break the build.
+3. If the old version's folder has a `.env` file, copy it to `docker/.env` in
+   the new one. The file is in `docker/`, or in the main folder of a version
+   that has `compose.yaml` there. Write the backup folder in it as a full path.
+4. Run the install command in the new folder.
+
+If you update a folder in place instead, as with `git pull`, move a `.env` file
+from the main folder into `docker/` before the install command. There it is
+ignored without a warning, and the library's limit goes back to 50 GB.
+
+Templates stay, in a volume named `documents-generator_templates`, whichever
+folder you start from. A new version may change how the library is stored. Its
+first start then upgrades the library, and the older version cannot open it any
+more: to go back, you need the copy that you saved before the update. Since
+versions can be stored, templates that had one name get a number, as in
+"Invoice (2)". The oldest keeps its name.
 
 ## Go back
 
@@ -69,31 +87,33 @@ added since that copy; step 1 saves them in a copy of their own.
 1. In the **newer** version's folder, which has these commands:
 
    ```sh
-   docker compose build app
-   docker compose stop app
-   docker compose run --rm backup save
-   docker compose run --rm backup restore 20261225-090000
+   docker compose -f docker/compose.yaml build app
+   docker compose -f docker/compose.yaml stop app
+   docker compose -f docker/compose.yaml run --rm backup save
+   docker compose -f docker/compose.yaml run --rm backup restore 20261225-090000
    ```
 
    In the last command, put the name of the copy from before the update, not of
    the one that `save` just made. If `DOCGEN_BACKUP_DIR` is in a `.env` file,
-   the folder that you run these in needs that file too.
+   the folder that you run these in needs that file too, in `docker/`.
 
    Both versions give their image the same name, so `build` first makes sure
    that `backup` is the newer one, also if you already started the older one.
 
-2. In the **older** version's folder, run the install command. For a version
-   without converters, add `--remove-orphans`.
+2. In the **older** version's folder, run the install command **of its own
+   guide**. For a version without converters, add `--remove-orphans`. A version
+   with `compose.yaml` in its main folder reads `.env` there, not in `docker/`:
+   move the file back, or the library's limit is 50 GB.
 
 To keep every template instead, run only step 2. The older version opens the
 library as it is, unless the newer one changed what it stores. Then it does not
 start, or cannot open a template, and changes nothing: do both steps.
 
 If `restore` in step 1 refuses the older copy, because the format changed, and
-the older folder's guide has these commands too, run `docker compose build app`
-and the `restore` command in the older folder, before its install command.
+the older folder's guide has these commands too, build the app and `restore` in
+the older folder, as that guide writes the commands, before its install command.
 
-To return to the newer version, run the install command in its folder.
+To return to the newer version, run its install command in its folder.
 
 ## Save
 
@@ -107,12 +127,12 @@ sudo install -d -o 10001 -g 10001 -m 700 /path/to/backup
 podman unshare install -d -o 10001 -g 10001 -m 700 /path/to/backup
 ```
 
-Then name it in `DOCGEN_BACKUP_DIR`, in your shell or in a `.env` file beside
-`compose.yaml`, and save:
+Then name it in `DOCGEN_BACKUP_DIR` with its full path, in your shell or in
+`docker/.env`, and save:
 
 ```sh
 export DOCGEN_BACKUP_DIR=/path/to/backup
-docker compose run --rm backup save
+docker compose -f docker/compose.yaml run --rm backup save
 ```
 
 People can go on using the app. Each save adds a copy named by its time in UTC,
@@ -125,7 +145,7 @@ converter, which may all keep running. It can use up to 256 MB of memory beside
 them.
 
 ```text
-$ docker compose run --rm backup save
+$ docker compose -f docker/compose.yaml run --rm backup save
 Saved copy 20261225-090000: 12 templates, 12 new files.
 ```
 
@@ -136,9 +156,9 @@ one.
 ## Check
 
 ```sh
-docker compose run --rm backup check                  # the newest copy
-docker compose run --rm backup check 20261225-090000  # that copy
-docker compose run --rm backup check library          # the library itself
+docker compose -f docker/compose.yaml run --rm backup check                  # the newest copy
+docker compose -f docker/compose.yaml run --rm backup check 20261225-090000  # that copy
+docker compose -f docker/compose.yaml run --rm backup check library          # the library itself
 ```
 
 `check` compares every file with its fingerprint and names the damaged ones.
@@ -155,17 +175,17 @@ docker compose run --rm backup check library          # the library itself
 Save the present library first, so that the restore can be undone:
 
 ```sh
-docker compose stop app
-docker compose run --rm backup save
-docker compose run --rm backup restore 20261225-090000
-docker compose start app
+docker compose -f docker/compose.yaml stop app
+docker compose -f docker/compose.yaml run --rm backup save
+docker compose -f docker/compose.yaml run --rm backup restore 20261225-090000
+docker compose -f docker/compose.yaml start app
 ```
 
 `restore` says how many templates it replaced. To undo it, restore the copy that
 `save` just made. The converters can keep running throughout.
 
 ```text
-$ docker compose run --rm backup restore 20261225-090000
+$ docker compose -f docker/compose.yaml run --rm backup restore 20261225-090000
 Restored copy 20261225-090000: 12 templates. It replaced 14 templates. Start the app again.
 ```
 
@@ -175,8 +195,8 @@ database and every file into a new folder inside your backup folder, named by
 the time:
 
 ```sh
-docker compose stop app
-docker compose run --rm --entrypoint cp backup -r /data "/backup/library-$(date +%Y%m%d-%H%M%S)"
+docker compose -f docker/compose.yaml stop app
+docker compose -f docker/compose.yaml run --rm --entrypoint cp backup -r /data "/backup/library-$(date +%Y%m%d-%H%M%S)"
 ```
 
 `restore` cannot use that folder, but each uploaded file is in it, under
@@ -209,15 +229,15 @@ again. This is for the journal that ends in `-journal`. If `restore` named one
 that ends in `-wal`, write that in both places.
 
 ```sh
-docker compose run --rm --entrypoint mv backup /data/templates.sqlite3-journal /data/kept.sqlite3-journal
-docker compose run --rm --entrypoint mv backup /data/templates.sqlite3 /data/kept.sqlite3
+docker compose -f docker/compose.yaml run --rm --entrypoint mv backup /data/templates.sqlite3-journal /data/kept.sqlite3-journal
+docker compose -f docker/compose.yaml run --rm --entrypoint mv backup /data/templates.sqlite3 /data/kept.sqlite3
 ```
 
 Both files can hold names and fields of templates. Delete them when you no longer
 need them:
 
 ```sh
-docker compose run --rm --entrypoint rm backup /data/kept.sqlite3-journal /data/kept.sqlite3
+docker compose -f docker/compose.yaml run --rm --entrypoint rm backup /data/kept.sqlite3-journal /data/kept.sqlite3
 ```
 
 ## When save makes no copy
@@ -247,7 +267,7 @@ docker compose run --rm --entrypoint rm backup /data/kept.sqlite3-journal /data/
 
 The app refuses uploads while less than 1 GB is free. It starts on a full disk,
 lists and fills templates, and logs "The disk is full". Deleting may fail there
-until you make room. Read the log with `docker compose logs app`.
+until you make room. Read the log with `docker compose -f docker/compose.yaml logs app`.
 
 `save` needs free room on the library's disk for a second copy of the database,
 which holds the names and fields of the templates but not their files.
@@ -266,13 +286,13 @@ its ID, or [restore](#restore) an earlier copy that has it whole, and update
 again. To delete it, start the older version's app first:
 
 ```sh
-docker compose start app
+docker compose -f docker/compose.yaml start app
 curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
 ```
 
 ## When the app does not start
 
-`docker compose logs app` says why. See
+`docker compose -f docker/compose.yaml logs app` says why. See
 [the messages](templates.md#when-the-app-does-not-start).
 
 ## What is tested

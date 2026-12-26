@@ -56,6 +56,7 @@ def alone(directory: pathlib.Path) -> Iterator[None]:
         directory,
         exclusive=True,
         refusal="The app is running, or the library is being saved or"
-        " checked. Stop the app with `docker compose stop app`, then restore.",
+        " checked. Stop the app with"
+        " `docker compose -f docker/compose.yaml stop app`, then restore.",
     ):
         yield
