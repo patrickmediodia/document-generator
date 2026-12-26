@@ -3,6 +3,8 @@
 Every address uses a reserved name that leads nowhere.
 """
 
+import time
+
 import documents
 import hypothesis
 from hypothesis import strategies as st
@@ -60,7 +62,7 @@ def _refused(data: bytes) -> bool:
         f'<x:object data="{_WEB}"/>',
         f'<x:video poster="{_WEB}"/>',
         f'<x:img srcset="{_WEB} 2x"/>',
-        '<x:body background="a.png"/>',
+        f'<a href="#a" ping="a {_WEB}"/>',
         f'<g anything="{_WEB}"/>',
         '<g anything=" \n//example.invalid/a"/>',
         '<g anything="\\\\example.invalid\\share"/>',
@@ -176,3 +178,183 @@ def test_refuses_an_address_in_a_name_nobody_listed(
 def test_accepts_a_place_in_the_picture_in_any_attribute(name: str) -> None:
     """Checks that a reference inside stays allowed."""
     assert not _refused(_svg(f'<g {name}="url(#a)"/>'))
+
+
+@pytest.mark.parametrize(
+    "line_break",
+    ["\n", "&#13;&#10;", "&#13;", "&#10;", "&#9;", " "],
+)
+@pytest.mark.parametrize(
+    "form",
+    [
+        '<path fill="{0}"/>',
+        '<path style="fill:{0}"/>',
+        '<rect><animate attributeName="fill" values="red;{0}"/></rect>',
+    ],
+)
+def test_refuses_a_spelled_out_url(line_break: str, form: str) -> None:
+    """Checks the one break that CSS drops after an escape."""
+    spelled = f"u\\72{line_break}l({_WEB})"
+
+    assert _refused(_svg(form.format(spelled)))
+
+
+_HTML = 'xmlns:h="http://www.w3.org/1999/xhtml"'
+
+
+def _html(content: str) -> bytes:
+    return _svg(f"<foreignObject {_HTML}>{content}</foreignObject>")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        f'<h:meta http-equiv="refresh" content="0;url={_WEB}"/>',
+        f'<h:a ping="a {_WEB}"/>',
+        f'<h:link rel="preload" as="image" imagesrcset="a 1x, {_WEB} 2x"/>',
+        '<h:img srcset="a.png 2x"/>',
+        '<h:form action="a"/>',
+        '<h:body background="a.png"/>',
+        '<h:img src="a.png"/>',
+        '<h:a href="a.html"/>',
+        '<h:div anything="1"/>',
+        '<h:div x:title="1"/>',
+        f'<h:div style="background:url({_WEB})"/>',
+    ],
+)
+def test_refuses_html_that_could_fetch_or_follow(content: str) -> None:
+    """Checks HTML in a picture, which can have only harmless attributes."""
+    assert _refused(_html(content))
+
+
+_NAMED = (
+    *("align", "alt", "bgcolor", "border", "cellpadding", "cellspacing"),
+    *("class", "color", "colspan", "dir", "face", "height", "id", "lang"),
+    *("rowspan", "size", "start", "style", "title", "type", "valign"),
+    *("value", "width", "xmlns"),
+)
+_UNNAMED = st.from_regex("[a-z]{1,12}", fullmatch=True).filter(
+    lambda name: name not in _NAMED
+)
+
+
+@hypothesis.settings(max_examples=50, deadline=None)
+@hypothesis.given(name=_UNNAMED, value=st.sampled_from(["1", "a.png", _WEB]))
+def test_refuses_an_html_attribute_nobody_listed(name: str, value: str) -> None:
+    """Checks that only named HTML attributes pass."""
+    assert _refused(_html(f'<h:div {name}="{value}"/>'))
+
+
+def _label(inner: str) -> str:
+    """Builds a label as draw.io and similar programs export it.
+
+    Returns:
+        The picture.
+    """
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" '
+        'content="&lt;mxfile host=&quot;app.diagrams.net&quot;&gt;">'
+        '<g><switch><foreignObject pointer-events="none" width="100%" '
+        'height="100%" style="overflow: visible; text-align: left;" '
+        'requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility">'
+        '<div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; '
+        'align-items: unsafe center;"><div data-drawio-colors="color: black;"'
+        f' style="box-sizing: border-box; font-size: 0px;">{inner}</div></div>'
+        '</foreignObject><text x="60" y="64">Text</text></switch></g></svg>'
+    )
+
+
+@pytest.mark.parametrize(
+    "inner",
+    [
+        '<div style="white-space: normal;">Text<br /><b>bold</b></div>',
+        '<font color="#ff0000" face="Arial" size="2" title="a">red</font>',
+        (
+            '<table border="1" cellpadding="2" cellspacing="0" width="10">'
+            '<tbody><tr align="center" valign="top" bgcolor="#fff">'
+            '<td colspan="2" rowspan="1" height="4">a</td></tr></tbody></table>'
+        ),
+        (
+            f'<span class="a" id="b" lang="en" dir="ltr" aria-label="{_WEB}" '
+            f'data-link="{_WEB}" title="{_WEB}" xml:space="preserve">a</span>'
+        ),
+        '<img src="data:image/png;base64,AAAA" alt="a" width="4"/>',
+        '<ol type="a" start="2"><li value="3">a</li></ol>',
+    ],
+    ids=["text", "font", "table", "names", "picture", "list"],
+)
+def test_accepts_an_exported_label(inner: str) -> None:
+    """Checks foreignObject with div and style."""
+    picture = _label(inner)
+
+    assert not _refused(documents.docx(parts={"word/media/a.svg": picture}))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "<script/>",
+        f"<script>fetch('{_WEB}')</script>",
+        "<x:script>a()</x:script>",
+        f"<foreignObject {_HTML}><h:script>a()</h:script></foreignObject>",
+        '<rect onclick="a()"/>',
+        '<rect onLoad="a()"/>',
+        '<rect onanything=""/>',
+        f'<foreignObject {_HTML}><h:div onclick="a()"/></foreignObject>',
+        '<rect><set attributeName="onclick" to="a()"/></rect>',
+    ],
+)
+def test_refuses_scripts(content: str) -> None:
+    """Checks script elements and event attributes."""
+    assert _refused(_svg(content))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "inkscape:export-filename",
+        "xlink:role",
+        "xlink:title",
+        "alt",
+        "label",
+        "title",
+        "inkscape:label",
+    ],
+)
+@pytest.mark.parametrize(
+    "address", [_WEB, "\\\\example.invalid\\share\\logo.png"]
+)
+def test_accepts_an_address_that_only_names(name: str, address: str) -> None:
+    """Checks attributes from which nothing is fetched."""
+    inkscape = 'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"'
+
+    assert not _refused(_svg(f'<g {inkscape} {name}="{address}"/>'))
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        '<g values="{0}{1}"/>',
+        '<a><animate attributeName="href" values="{0}{1}"/></a>',
+    ],
+)
+def test_judges_the_last_of_many_values(form: str) -> None:
+    """Checks a list with a very large number of values."""
+    many = "#a;" * 100_000
+
+    assert not _refused(_svg(form.format(many, "#b")))
+    assert _refused(_svg(form.format(many, f" {_WEB}")))
+
+
+def test_judges_a_million_values_quickly() -> None:
+    """Checks that the time grows with the text, not with every value."""
+    picture = _svg(f'<g values="{"1;" * 1_000_000}"/>')
+    started = time.perf_counter()
+
+    assert not _refused(picture)
+    assert time.perf_counter() - started < 1
+
+
+def test_accepts_a_name_that_no_event_has() -> None:
+    """Checks an editor's own attribute that only begins like an event."""
+    assert not _refused(_svg('<g only_selected="false"/>'))

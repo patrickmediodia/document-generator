@@ -5,6 +5,7 @@ import sys
 
 from lxml import etree
 
+from app import api_models
 from app import errors
 from app.word import refusals
 
@@ -12,21 +13,29 @@ ROOT = "{http://www.w3.org/2000/svg}svg"
 _METADATA = "{http://www.w3.org/2000/svg}metadata"
 _XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
 ADDRESS_ATTRIBUTES = ("href", "src", "althref")
-# HTML's further address attributes, which HTML inside a picture can have.
-_HTML_ADDRESS_ATTRIBUTES = frozenset(
+_HTML = "{http://www.w3.org/1999/xhtml}"
+# The attributes that HTML in a picture can have besides the addresses, which
+# must stay within it, and "style". None of them can fetch or follow anything.
+_HARMLESS_HTML_ATTRIBUTES = frozenset(
     (
-        *("action", "background", "codebase", "data", "formaction"),
-        *("poster", "srcdoc", "srcset"),
+        *("align", "alt", "bgcolor", "border", "cellpadding", "cellspacing"),
+        *("class", "color", "colspan", "dir", "face", "height", "id", "lang"),
+        *("rowspan", "size", "start", "style", "title", "type", "valign"),
+        *("value", "width"),
+        "{http://www.w3.org/XML/1998/namespace}lang",
+        "{http://www.w3.org/XML/1998/namespace}space",
     )
 )
-# They name a namespace or a feature, or label a thing. Nothing is fetched.
+# They name a namespace or a feature, note where something was, or label a
+# thing. Nothing is fetched.
 _NAMING_ATTRIBUTES = frozenset(
     (
-        "id",
-        "class",
+        *("id", "class", "alt", "label", "title"),
         "requiredExtensions",
         "requiredFeatures",
+        "{http://www.inkscape.org/namespaces/inkscape}export-filename",
         "{http://www.inkscape.org/namespaces/inkscape}label",
+        "{http://www.w3.org/1999/xlink}role",
         "{http://www.w3.org/1999/xlink}title",
         "{http://www.w3.org/2001/XMLSchema-instance}schemaLocation",
     )
@@ -37,12 +46,23 @@ _NAMING_STARTS = (
     "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}",
 )
 _ANIMATION_VALUES = ("from", "to", "by", "values")
+_EVENT = re.compile("on[a-z]*", re.IGNORECASE)
 # An address that leaves the picture, as it starts.
-_OUTSIDE = re.compile(
-    r"[a-z][a-z0-9+.-]*://|(https?|wss?|ftp|file|javascript):|[/\\]{2}",
-    re.IGNORECASE,
+_OUTSIDE = (
+    r"(?:[a-z][a-z0-9+.-]*://|(?:https?|wss?|ftp|file|javascript):|[/\\]{2})"
 )
-_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\r\n\f]?|(.))", re.DOTALL)
+_OUTSIDE_VALUE = re.compile(rf"\A\s*{_OUTSIDE}", re.IGNORECASE)
+# One search over a list, however many values it has.
+_OUTSIDE_IN_LIST = re.compile(rf"(?:\A|;)\s*{_OUTSIDE}", re.IGNORECASE)
+# A value that is not a place in the picture, nor a raster picture held in the
+# address, which cannot refer to anything.
+_NOT_WITHIN = r"\s*(?=[^\s;])(?!#|data:image/(?:png|jpeg|gif)[;,])"
+_VALUE_NOT_WITHIN = re.compile(r"\A(?!#|data:image/(?:png|jpeg|gif)[;,])")
+_LIST_NOT_WITHIN = re.compile(rf"(?:\A|;){_NOT_WITHIN}")
+# CSS drops one line break after an escape, and takes CR with LF as one.
+_CSS_ESCAPE = re.compile(
+    r"\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|(.))", re.DOTALL
+)
 
 
 def local_name(name: str) -> str:
@@ -54,14 +74,17 @@ def local_name(name: str) -> str:
     return name.rpartition("}")[2].lower()
 
 
-def refuse_if(leads_outside: object) -> None:
+def refuse_if(
+    holds: object,
+    refusal: tuple[api_models.ErrorCode, str] = refusals.DRAWING,
+) -> None:
     """Refuses the drawing, if a condition holds.
 
     Raises:
         errors.RefusedError: The condition holds.
     """
-    if leads_outside:
-        raise errors.RefusedError(*refusals.DRAWING)
+    if holds:
+        raise errors.RefusedError(*refusal)
 
 
 def _url_leads_outside(after: str) -> bool:
@@ -100,61 +123,80 @@ def _character(escape: re.Match[str]) -> str:
     return chr(number) if number <= sys.maxunicode else "\ufffd"
 
 
-def _is_within(value: str) -> bool:
-    # A raster picture held in the address cannot refer to anything.
-    picture = re.match(r"data:image/(png|jpeg|gif)[;,]", value)
-    return value.startswith("#") or picture is not None
-
-
-def _is_outside_address(value: str) -> bool:
+def _is_outside_address(value: str, *, is_list: bool) -> bool:
     # A browser drops tabs and line breaks, and what comes before an address.
-    address = re.sub(r"[\t\r\n]", "", value).lstrip()
-    return _OUTSIDE.match(address) is not None
+    address = re.sub(r"[\t\r\n]", "", value)
+    pattern = _OUTSIDE_IN_LIST if is_list else _OUTSIDE_VALUE
+    return pattern.search(address) is not None
+
+
+def _leaves(value: str, *, is_list: bool) -> bool:
+    """Judges a value that is used as an address.
+
+    Returns:
+        True if it, or one of the values of a list, leads outside.
+    """
+    pattern = _LIST_NOT_WITHIN if is_list else _VALUE_NOT_WITHIN
+    return pattern.search(value) is not None
 
 
 def _is_naming(key: str) -> bool:
     return key in _NAMING_ATTRIBUTES or key.startswith(_NAMING_STARTS)
 
 
-def _is_address_attribute(key: str) -> bool:
-    name = local_name(key)
-    return name in ADDRESS_ATTRIBUTES or key in _HTML_ADDRESS_ATTRIBUTES
-
-
-def _animates_address(node: etree._Element) -> bool:
+def _animated(node: etree._Element) -> str:
     target = node.get("attributeName", "").strip()
-    return target.rpartition(":")[2].lower() in ADDRESS_ATTRIBUTES
+    return target.rpartition(":")[2].lower()
 
 
-def _check_svg_value(value: str, *, is_address: bool, is_naming: bool) -> None:
-    """Judges one value of an attribute.
+def _is_script(key: str, value: str) -> bool:
+    """Checks for an event attribute, or an animation that would set one.
+
+    Returns:
+        True if it can run a script.
+    """
+    name = value.strip() if key == "attributeName" else key
+    # Event attributes are letters only, and have no namespace.
+    return _EVENT.fullmatch(name) is not None
+
+
+def _check_html(key: str, value: str) -> None:
+    """Refuses what HTML in a picture could use to fetch or follow something.
 
     Args:
-        value: The value.
-        is_address: True if all of it is an address.
-        is_naming: True if an address in it is only a name.
+        key: The attribute's name.
+        value: Its value.
     """
-    # A backslash can spell out "url" or "@import" in another way.
-    refuse_if(_fetches(value) or _fetches(_CSS_ESCAPE.sub(_character, value)))
-    if is_address:
-        refuse_if(not _is_within(value))
-    elif not is_naming:
-        refuse_if(_is_outside_address(value))
+    if key in ADDRESS_ATTRIBUTES:
+        refuse_if(_leaves(value, is_list=False))
+    else:
+        refuse_if(
+            not (
+                key in _HARMLESS_HTML_ATTRIBUTES
+                or key.startswith(("data-", "aria-"))
+            )
+        )
 
 
-def _check_svg_attribute(
+def _check_attribute(
     node: etree._Element, key: str, value: str, *, in_metadata: bool
 ) -> None:
-    refuse_if(key == _XML_BASE)
-    parts = value.split(";") if key == "values" else [value]
-    is_address = _is_address_attribute(key)
+    refuse_if(key in (_XML_BASE, "ping"))
+    refuse_if(_is_script(key, value), refusals.SCRIPT)
+    is_html = str(node.tag).startswith(_HTML)
+    if is_html:
+        _check_html(key, value)
+    # A backslash can spell out "url" or "@import" in another way.
+    refuse_if(_fetches(value) or _fetches(_CSS_ESCAPE.sub(_character, value)))
+    is_list = key == "values"
     # An animation gives each of these to the address that it changes.
-    if key in _ANIMATION_VALUES and _animates_address(node):
-        parts = [part.strip() for part in parts if part.strip()]
-        is_address = True
-    is_naming = in_metadata or _is_naming(key)
-    for part in parts:
-        _check_svg_value(part, is_address=is_address, is_naming=is_naming)
+    if key in _ANIMATION_VALUES and _animated(node) in ADDRESS_ATTRIBUTES:
+        stripped = value.strip()
+        refuse_if(stripped and _leaves(stripped, is_list=is_list))
+    elif local_name(key) in ADDRESS_ATTRIBUTES:
+        refuse_if(_leaves(value, is_list=False))
+    elif not (is_html or in_metadata or _is_naming(key)):
+        refuse_if(_is_outside_address(value, is_list=is_list))
 
 
 def check(root: etree._Element) -> None:
@@ -164,7 +206,7 @@ def check(root: etree._Element) -> None:
         root: The picture's root element.
 
     Raises:
-        errors.RefusedError: It refers to something outside.
+        errors.RefusedError: It refers to something outside, or has a script.
     """
     # A stylesheet instruction stands beside the root element.
     refuse_if(root.xpath("/processing-instruction()"))
@@ -174,11 +216,11 @@ def check(root: etree._Element) -> None:
         for node in metadata.iter(etree.Element)
     }
     for node in root.iter(etree.Element):
-        if local_name(str(node.tag)) == "style":
+        name = local_name(str(node.tag))
+        refuse_if(name == "script", refusals.SCRIPT)
+        if name == "style":
             text = "".join(node.itertext())
             # No ordinary stylesheet has a backslash.
             refuse_if("\\" in text or _fetches(text))
         for key, value in node.items():
-            _check_svg_attribute(
-                node, key, value, in_metadata=node in described
-            )
+            _check_attribute(node, key, value, in_metadata=node in described)
