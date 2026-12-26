@@ -318,6 +318,31 @@ def test_a_failure_is_logged_and_tried_an_hour_later(
     assert "Secret-name" not in caplog.text
 
 
+def test_work_that_runs_is_told_that_the_app_stops() -> None:
+    """Checks that long work can leave the rest for later."""
+    started = threading.Event()
+    told: list[bool] = []
+    loop = controlled_time.Loop()
+
+    def work(stopping: hourly.Stopping) -> None:
+        started.set()
+        deadline = time.monotonic() + 5
+        while not stopping() and time.monotonic() < deadline:
+            time.sleep(0.001)
+        told.append(stopping())
+
+    async def scenario() -> None:
+        async with hourly.Hourly(work, "Work failed"):
+            await asyncio.sleep(0)
+            loop.now = hourly.SECONDS
+            await asyncio.to_thread(started.wait, 5)
+
+    loop.run_until_complete(scenario())
+    loop.close()
+
+    assert told == [True]
+
+
 def test_the_application_counts_every_hour(
     data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -544,6 +544,22 @@ def test_merges_places_that_only_differ_in_detail() -> None:
     ]
 
 
+def test_orders_and_labels_a_field_by_its_first_place() -> None:
+    """Checks a name that a marker and, after another field, a control use."""
+    controls = documents.control(documents.TEXT, tag="b") + documents.control(
+        documents.TEXT, tag="First_Name"
+    )
+
+    found = _fields(
+        "<w:p><w:r><w:t>{{first name}}</w:t></w:r>" + controls + "</w:p>"
+    )
+
+    assert [(f["id"], f["label"]) for f in found] == [
+        ("name:first name", "First name"),
+        ("name:b", "B"),
+    ]
+
+
 def test_refuses_more_than_five_hundred_fields() -> None:
     """Checks the field limit and that it is inclusive."""
     markers = [documents.paragraph(f"{{{{f{n}}}}}") for n in range(501)]

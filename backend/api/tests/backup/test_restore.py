@@ -11,6 +11,7 @@ import pytest
 import stores
 
 from app import errors
+from app.library import file_folder
 from app.library import library_use
 
 _FIRST = b"first"
@@ -350,3 +351,65 @@ def test_a_restored_recycle_bin_goes_on_counting(
     clock.pass_days(1)
     count.run()
     assert bins.of(store).entries()[0].days_left == 26
+
+
+def test_check_without_a_name_checks_the_newest_copy(
+    folders: backups.Folders,
+) -> None:
+    """Checks which of two copies it takes."""
+    _saved(folders)
+    backups.add(folders.data, _LATER)
+    newest = folders.save()
+    sha256 = stores.template(_LATER).sha256
+    stores.file_path(folders.backup, sha256).unlink()
+
+    ran = folders.run("check")
+
+    assert ran.code == 1, ran.output
+    assert newest in ran.output
+
+
+def test_check_passes_a_file_that_is_deleted_while_it_reads(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that a deletion is not reported as damage."""
+    backups.add(folders.data, _FIRST)
+    read = file_folder.FileFolder.read
+    deleted: list[str] = []
+
+    def deleting(
+        folder: file_folder.FileFolder, sha256: str, size: int
+    ) -> bytes | None:
+        if not deleted:
+            deleted.append(sha256)
+            backups.delete_all(folders.data)
+        return read(folder, sha256, size)
+
+    monkeypatch.setattr(file_folder.FileFolder, "read", deleting)
+
+    ran = folders.run("check", "library")
+
+    assert deleted
+    assert ran.code == 0, ran.output
+
+
+def test_restoring_flushes_the_folders_of_files_that_were_there(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks files whose flush may have failed before."""
+    name = _saved(folders)
+    flushed: set[str] = set()
+    real = file_folder.FileFolder.flush_folder
+
+    def recording(stored: file_folder.FileFolder, sha256: str) -> None:
+        if stored.directory == folders.data:
+            flushed.add(sha256[:2])
+        real(stored, sha256)
+
+    monkeypatch.setattr(file_folder.FileFolder, "flush_folder", recording)
+
+    assert folders.run("restore", name).code == 0
+
+    assert flushed >= {
+        stores.template(content).sha256[:2] for content in (_FIRST, _SECOND)
+    }

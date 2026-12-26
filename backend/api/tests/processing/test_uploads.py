@@ -170,3 +170,18 @@ def test_document_text_is_never_logged(
 
     output = capfd.readouterr()
     assert "marked4711" not in (caplog.text + output.out + output.err).lower()
+
+
+def test_takes_a_word_type_in_any_spelling(tmp_path: pathlib.Path) -> None:
+    """Checks capitals, spaces and a parameter in the content type."""
+    content = documents.docx(documents.paragraph("{{a}}"))
+    messages: list[types.Message] = [
+        {"type": "http.request", "body": content, "more_body": False},
+        # For the look at whether the client is still there.
+        {"type": "http.request", "body": b"", "more_body": False},
+    ]
+    headers = {**HEADERS, "content-type": f" {DOCX.upper()} ; charset=x"}
+
+    status, _, _ = asgi.upload(tmp_path, headers, iter(messages))
+
+    assert status == 201
