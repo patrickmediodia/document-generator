@@ -112,15 +112,3 @@ and direct symbol imports. Model docstrings affect the published schema, so
 model descriptions come from OpenAPI. The generator emits direct symbol
 imports. Keep other style and strict type checks enabled and review these
 exceptions whenever generation changes.
-
-## Health schema migration
-
-`GET /api/health` still returns HTTP 200 with `application/json` and exactly
-`{"status":"ok"}`. The previous published response schema permitted an empty
-map with optional arbitrary string keys whose values were `"ok"`. The new
-`HealthResponse` schema requires `status` with literal value `"ok"`.
-Regenerated clients may need to replace map-shaped types and fixtures lacking
-`status` with the named response shape. The operation ID
-`health_api_health_get` remains the same. There is no data migration. Revert
-the contract, generated definitions, integration, tooling and documentation
-together if a rollback is required.

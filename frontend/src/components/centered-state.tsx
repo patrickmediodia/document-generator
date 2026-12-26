@@ -1,3 +1,4 @@
+/* A state that fills the room it has: an icon, words and what to do. */
 import {Body1, makeStyles, Subtitle2, tokens} from '@fluentui/react-components';
 import type {ReactElement, ReactNode} from 'react';
 

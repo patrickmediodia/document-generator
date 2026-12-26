@@ -1,3 +1,4 @@
+/* Holds the message about the last thing done. */
 import {useState} from 'react';
 
 import type {ResultMessage} from './result-message';

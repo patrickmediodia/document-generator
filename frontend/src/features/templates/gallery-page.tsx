@@ -1,3 +1,4 @@
+/* The gallery's page: what it shows, and what connects its parts. */
 import {makeStyles, tokens} from '@fluentui/react-components';
 import {useRef, useState} from 'react';
 import type {ReactElement} from 'react';

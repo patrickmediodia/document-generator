@@ -3,7 +3,7 @@
  * either asks first.
  */
 import {useRef, useState} from 'react';
-import type {ReactElement} from 'react';
+import type {ReactElement, RefObject} from 'react';
 
 import {blankFields, problemOf} from '../answer-checks';
 import {hasAnswers} from '../answers';
@@ -35,6 +35,11 @@ function useDownloadRefs() {
   const wordRef = useRef<HTMLButtonElement>(null);
   const pdfRef = useRef<HTMLButtonElement>(null);
   return {word: wordRef, pdf: pdfRef};
+}
+
+/** Focuses a button once a dialog has let go of focus. */
+function focusLater(ref: RefObject<HTMLButtonElement | null>) {
+  requestAnimationFrame(() => ref.current?.focus());
 }
 
 interface LatestMessageProps {
@@ -99,7 +104,7 @@ export function FormActions({
   const [asked, setAsked] = useState<
     {blanksBefore: DocumentFormat} | 'clear'
   >();
-  const {result, isPreparing, format, send, report, dismiss} = download;
+  const {result, preparing, format, send, report} = download;
   const blanks = blankFields(fields, answers);
   const downloadRefs = useDownloadRefs();
   if (isInterrupted && asked !== undefined) {
@@ -107,7 +112,7 @@ export function FormActions({
   }
 
   function start(chosen: DocumentFormat) {
-    if (isPreparing) {
+    if (preparing !== undefined) {
       return;
     }
     const wrong = fields.filter(
@@ -154,7 +159,7 @@ export function FormActions({
         }
         // It cannot work until the template is restored.
         isBlocked={result?.outcome.kind === 'binned'}
-        preparing={isPreparing ? format : undefined}
+        preparing={preparing}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}
         downloadRefs={downloadRefs}
@@ -166,6 +171,8 @@ export function FormActions({
           onDownload={() => {
             close();
             send(answers, asked.blanksBefore);
+            // Fluent does not do this after a mouse click in Firefox.
+            focusLater(downloadRefs[asked.blanksBefore]);
           }}
           onDismiss={close}
         />
@@ -177,7 +184,8 @@ export function FormActions({
           goOnLabel="Clear"
           onStay={close}
           onGoOn={() => {
-            dismiss();
+            // A running restore's message stays, to hear its answer.
+            download.dismissStale();
             onClear();
             focusAfterClosing(fields[0]);
           }}

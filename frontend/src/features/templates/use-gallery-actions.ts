@@ -44,12 +44,14 @@ export function useGalleryActions(
     ...moves,
     onRestored({summary}, {name}) {
       add(summary);
+      const isRenamed = summary.name !== name;
+      // The template that has its name now may be new to the list.
+      if (isRenamed) {
+        refresh();
+      }
       if (undoneRef.current.delete(summary.id)) {
         onReveal();
-        setRestored({
-          templateId: summary.id,
-          isRenamed: summary.name !== name,
-        });
+        setRestored({templateId: summary.id, isRenamed});
       }
     },
     onPurged: remove,

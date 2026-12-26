@@ -69,7 +69,7 @@ function leaves(shown: string | undefined) {
   return shown !== undefined && templateIdIn(window.location.hash) !== shown;
 }
 
-export function usePageAddress(hasSomethingToLose: boolean): PageAddress {
+export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
   const [page, setPage] = useState(() => nextPage(window.location.hash));
   const [isAsking, setIsAsking] = useState(false);
   const [entries] = useState(createHistoryEntries);
@@ -116,7 +116,7 @@ export function usePageAddress(hasSomethingToLose: boolean): PageAddress {
       return;
     }
     const isHeld =
-      moveRef.current !== 'closing' && leaves(shown) && hasSomethingToLose;
+      moveRef.current !== 'closing' && leaves(shown) && hasSomethingToLose();
     setIsAsking(isHeld);
     if (!isHeld) {
       show();
@@ -156,7 +156,7 @@ export function usePageAddress(hasSomethingToLose: boolean): PageAddress {
       ) {
         return;
       }
-      if (hasSomethingToLose) {
+      if (hasSomethingToLose()) {
         setIsAsking(true);
       } else {
         takeAway();

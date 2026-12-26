@@ -10,6 +10,7 @@ import type {Answers} from '../answers';
 import {createDocument} from '../form-api';
 import type {DocumentFormat} from '../form-api';
 import type {FormField} from '../form-template';
+import {useCurrentState} from '../use-current-state';
 import type {BinOutcome} from '../use-restore-template';
 import {saveFile} from './save-file';
 
@@ -64,6 +65,15 @@ const extensions: Record<DocumentFormat, string> = {word: 'docx', pdf: 'pdf'};
 interface Download {
   result: Result | undefined;
   isPreparing: boolean;
+  /** The same at this moment, also before it is drawn. */
+  readIsPreparing: () => boolean;
+  /**
+   * The kind of file being made. Null while a restore runs, whose answer a
+   * download would replace, so none can be asked for either.
+   */
+  preparing: DocumentFormat | null | undefined;
+  /** A restore has started. Its report ends it. */
+  noteRestore: () => void;
   /** The kind asked for last, which a preparation and its result are about. */
   format: DocumentFormat;
   /** The template turned out to be deleted. */
@@ -76,6 +86,17 @@ interface Download {
   dismissStale: () => void;
   /** Gives up on a document that is being made. */
   cancel: () => void;
+}
+
+function preparingOf(
+  isRestoring: boolean,
+  isPreparing: boolean,
+  format: DocumentFormat,
+) {
+  if (isRestoring) {
+    return null;
+  }
+  return isPreparing ? format : undefined;
 }
 
 interface DownloadTarget {
@@ -99,13 +120,15 @@ export function useDownload({
     ...(restored && {outcome: restored}),
   });
   const {id, outcome} = latest;
-  const [isPreparing, setIsPreparing] = useState(false);
+  const [isPreparing, setPreparing, readIsPreparing] = useCurrentState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
   const {newSignal, abort} = useRequestSignal();
   const {announce} = useAnnounce();
 
   function report(next: Outcome) {
+    setIsRestoring(false);
     // Other outcomes, such as a failed request, say nothing about it.
     setIsGone((last) => showsWhetherGone[next.kind] ?? last);
     setLatest((last) => ({id: last.id + 1, outcome: next}));
@@ -127,7 +150,7 @@ export function useDownload({
   async function send(answers: Answers, asked: DocumentFormat) {
     dismiss();
     setFormat(asked);
-    setIsPreparing(true);
+    setPreparing(() => true);
     announce('Preparing…', {polite: true});
 
     const answer = await createDocument(
@@ -144,13 +167,16 @@ export function useDownload({
       onSaved(answers);
     }
     const next = toOutcome(answer, fileName, answers);
-    setIsPreparing(false);
+    setPreparing(() => false);
     report(next);
   }
 
   return {
     result: outcome && {id, outcome},
     isPreparing,
+    readIsPreparing,
+    preparing: preparingOf(isRestoring, isPreparing, format),
+    noteRestore: () => setIsRestoring(true),
     format,
     isGone,
     send(answers, asked) {

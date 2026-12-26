@@ -1,3 +1,4 @@
+/* Says in words how an upload ended. */
 import {isolated} from '@/lib/isolate-name';
 import type {ApiResult} from '@/lib/request-api';
 

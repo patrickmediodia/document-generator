@@ -1,16 +1,24 @@
 /* Makes the browser ask before closing or reloading would lose answers. */
-import {useEffect} from 'react';
+import {useEffect, useEffectEvent} from 'react';
 
-function ask(event: BeforeUnloadEvent) {
-  event.preventDefault();
-}
+export function useLeaveWarning(
+  isFormOpen: boolean,
+  hasSomethingToLose: () => boolean,
+): void {
+  const ask = useEffectEvent((event: BeforeUnloadEvent) => {
+    if (hasSomethingToLose()) {
+      event.preventDefault();
+    }
+  });
 
-export function useLeaveWarning(hasSomethingToLose: boolean): void {
   useEffect(() => {
-    if (!hasSomethingToLose) {
+    if (!isFormOpen) {
       return undefined;
     }
-    window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
-  }, [hasSomethingToLose]);
+    function listen(event: BeforeUnloadEvent) {
+      ask(event);
+    }
+    window.addEventListener('beforeunload', listen);
+    return () => window.removeEventListener('beforeunload', listen);
+  }, [isFormOpen]);
 }

@@ -51,8 +51,11 @@ const useStyles = makeStyles({
 
 interface DownloadButtonProps {
   format: DocumentFormat;
-  /** The kind of file being made. Until it arrives, no other can be asked. */
-  preparing: DocumentFormat | undefined;
+  /**
+   * The kind of file being made, or null while none can be asked for. Either
+   * way no other can be asked.
+   */
+  preparing: DocumentFormat | null | undefined;
   /** A download cannot work just now, so no button stands out. */
   isBlocked: boolean;
   onDownload: (format: DocumentFormat) => void;

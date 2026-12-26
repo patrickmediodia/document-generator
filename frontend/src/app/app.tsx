@@ -1,3 +1,4 @@
+/* The application root: the theme, the app bar and the pages. */
 import {
   AriaLiveAnnouncer,
   FluentProvider,

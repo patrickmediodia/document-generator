@@ -240,8 +240,7 @@ export class CardMovement extends Component<CardMovementProps> {
     const moves =
       tellsOfMove(next, result) &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // A test's stand-in for a browser may be unable to move anything.
-    return moves && pageRef.current && 'animate' in pageRef.current
+    return moves && pageRef.current
       ? measure(pageRef.current, messageRef.current)
       : null;
   }

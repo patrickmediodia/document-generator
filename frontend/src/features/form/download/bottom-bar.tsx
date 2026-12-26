@@ -57,8 +57,11 @@ interface BottomBarProps {
   blankCount: number;
   /** A message about the last download. */
   message: ReactNode;
-  /** The kind of file being made, if one is. */
-  preparing: DocumentFormat | undefined;
+  /**
+   * The kind of file being made, if one is, or null while none can be asked
+   * for.
+   */
+  preparing: DocumentFormat | null | undefined;
   /** A download cannot work just now. */
   isBlocked: boolean;
   /** Missing when there is nothing to clear. */

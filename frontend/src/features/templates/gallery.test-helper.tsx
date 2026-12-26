@@ -1,3 +1,4 @@
+/* Draws the gallery for a test, and acts on it as a person does. */
 import {
   AriaLiveAnnouncer,
   FluentProvider,

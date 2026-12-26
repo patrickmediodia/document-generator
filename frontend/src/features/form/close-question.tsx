@@ -11,7 +11,11 @@ export interface Closing {
   isAsked: boolean;
   onStay: () => void;
   onDiscard: () => void;
-  onHasSomethingToLose: (hasSomethingToLose: boolean) => void;
+  /**
+   * Takes the form's answer to whether closing would lose something, which is
+   * asked at the moment of closing. A form that goes takes it back.
+   */
+  keepCheck: (hasSomethingToLose: (() => boolean) | undefined) => void;
 }
 
 interface CloseQuestionProps {

@@ -1,3 +1,4 @@
+/* Gives the light or dark theme, as the system prefers. */
 import {webDarkTheme, webLightTheme} from '@fluentui/react-components';
 import type {Theme} from '@fluentui/react-components';
 import {useSyncExternalStore} from 'react';

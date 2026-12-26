@@ -1,3 +1,4 @@
+/* The bar over every page, with the app's name. */
 import type {ReactElement} from 'react';
 import {Body1Strong, makeStyles, tokens} from '@fluentui/react-components';
 import {DocumentTextRegular} from '@fluentui/react-icons';

@@ -1,3 +1,4 @@
+/* The templates, or why none are shown. */
 import type {ReactElement} from 'react';
 import {LoadingTemplates} from './loading-templates';
 import type {TemplateSummary} from '../template-answers';

@@ -1,3 +1,4 @@
+/* Invites a drop while a file is dragged over the page. */
 import {makeStyles, Subtitle2, tokens} from '@fluentui/react-components';
 import {ArrowUploadRegular} from '@fluentui/react-icons';
 import type {ReactElement} from 'react';

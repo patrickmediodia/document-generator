@@ -1,3 +1,4 @@
+/* Lets a test set the color scheme that the system prefers. */
 import {vi} from 'vitest';
 
 type Listener = (query: {media: string; matches: boolean}) => void;

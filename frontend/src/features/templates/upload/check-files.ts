@@ -1,4 +1,6 @@
 /* Refuses, before any request, what the API would refuse for sure. */
+import {isolated} from '@/lib/isolate-name';
+
 import type {FailedUpload} from '../results/result-message';
 import type {Upload, WordContentType} from '../templates-api';
 
@@ -45,15 +47,16 @@ export function checkFiles(
     );
   }
   const contentType = wordContentType(file.name);
+  const name = isolated(file.name);
   if (contentType === undefined) {
     return refused(
-      file.name,
+      name,
       'Only Word files ending in .docx or .dotx can be uploaded. For another Word format, save a copy as .docx first.',
     );
   }
   if (file.size > maxBytes) {
     return refused(
-      file.name,
+      name,
       'The file is over 10 MB. Reduce its size, for example by compressing its pictures in Word.',
     );
   }

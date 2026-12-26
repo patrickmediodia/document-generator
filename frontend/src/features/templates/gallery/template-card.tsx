@@ -1,3 +1,4 @@
+/* One template's card in the gallery. */
 import type {ReactElement, Ref} from 'react';
 import {
   Button,

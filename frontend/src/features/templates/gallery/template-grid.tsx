@@ -1,3 +1,4 @@
+/* Lays out the cards of the templates. */
 import type {ReactElement, RefObject} from 'react';
 import {useCardStyles} from './card-styles';
 import type {TemplateSummary} from '../template-answers';

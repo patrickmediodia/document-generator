@@ -1,3 +1,4 @@
+/* Shows that a file is being uploaded and checked. */
 import {Field, makeStyles, ProgressBar} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 

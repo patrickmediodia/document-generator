@@ -1,6 +1,6 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {emptyDraft, isUnsaved, withAnswer} from './answers';
@@ -12,6 +12,8 @@ import {FormField} from './fields/form-field';
 import {useLastField} from './fields/use-last-field';
 import {useUnfinishedDates} from './fields/use-unfinished-dates';
 import {FormHeader} from './form-header';
+import {useClosingCheck} from './use-closing-check';
+import {useCurrentState} from './use-current-state';
 import type {BinOutcome} from './use-restore-template';
 import type {FormField as Description, FormTemplate} from './form-template';
 
@@ -51,13 +53,13 @@ interface TemplateFormProps {
 export function TemplateForm({
   templateId,
   template: {name: loadedName, fields},
-  closing: {isAsked, onStay, onDiscard, onHasSomethingToLose},
+  closing: {isAsked, onStay, onDiscard, keepCheck},
   restored,
 }: TemplateFormProps): ReactElement {
   const styles = useStyles();
   // Restoring can give the template a number behind its name.
   const [name, setName] = useState(loadedName);
-  const [draft, setDraft] = useState(emptyDraft);
+  const [draft, setDraft, readDraft] = useCurrentState(emptyDraft);
   const unfinishedDates = useUnfinishedDates();
   const lastField = useLastField();
   // A new number draws the fields anew, which empties half-typed dates too.
@@ -71,14 +73,11 @@ export function TemplateForm({
   });
   const {dismissStale} = download;
   const hasAnswersToLose = unfinishedDates.ids.size > 0 || isUnsaved(draft);
-  // Closing cancels a document that is being made.
-  const hasSomethingToLose = download.isPreparing || hasAnswersToLose;
-
-  useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-live-state-to-parent -- the form keeps its answers, and the app learns only whether there is something to lose
-    onHasSomethingToLose(hasSomethingToLose);
-    return () => onHasSomethingToLose(false);
-  }, [hasSomethingToLose, onHasSomethingToLose]);
+  useClosingCheck(
+    keepCheck,
+    download.readIsPreparing,
+    () => unfinishedDates.read().size > 0 || isUnsaved(readDraft()),
+  );
 
   const answer = useCallback(
     (field: Description, value: string | boolean) => {
@@ -89,7 +88,7 @@ export function TemplateForm({
         answers: withAnswer(last.answers, field, value),
       }));
     },
-    [dismissStale],
+    [dismissStale, setDraft],
   );
 
   return (
@@ -126,6 +125,7 @@ export function TemplateForm({
         template={{
           templateId,
           name,
+          onRestore: download.noteRestore,
           onDone: (outcome) => {
             setName(outcome.kind === 'restored' ? outcome.name : name);
             download.report(outcome);
@@ -133,7 +133,7 @@ export function TemplateForm({
         }}
         isInterrupted={isAsked}
         onClear={() => {
-          setDraft(emptyDraft);
+          setDraft(() => emptyDraft);
           unfinishedDates.forgetAll();
           setClearCount((count) => count + 1);
         }}

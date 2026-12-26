@@ -581,3 +581,49 @@ test.describe(() => {
     await expect(client(page)).toBeFocused();
   });
 });
+
+test('has focus on the download button after blank fields by mouse', async ({
+  page,
+}) => {
+  await openFromCard(page);
+  await button(page, 'Download Word file').click();
+  const saved = page.waitForEvent('download');
+  await button(page, 'Download').click();
+  await saved;
+
+  await expect(button(page, 'Download Word file')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expectGallery(page);
+});
+
+test.describe(() => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
+  test.skip(
+    ({browserName}) => browserName !== 'chromium',
+    'Only Chromium can slow its processor.',
+  );
+
+  test('goes by the answers of the very moment on a slow processor', async ({
+    page,
+  }) => {
+    const names = Array.from({length: 500}, (_, index) => `f${index}`);
+    await openForm(page, page.request, {text: names});
+    const first = page.getByRole('textbox', {name: 'F0', exact: true});
+    await first.focus();
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setCPUThrottlingRate', {rate: 6});
+
+    await page.keyboard.insertText('Ada');
+    await page.keyboard.press('Escape');
+
+    await expect(button(page, 'Keep editing')).toBeFocused();
+    await button(page, 'Keep editing').click();
+    await expect(first).toBeFocused();
+
+    await first.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Escape');
+
+    await expectGallery(page);
+  });
+});

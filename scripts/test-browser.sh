@@ -1,4 +1,5 @@
 #!/bin/sh
+# Builds the page, checks its size and runs the browser tests.
 set -eu
 
 unset CDPATH

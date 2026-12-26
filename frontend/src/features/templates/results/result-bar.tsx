@@ -1,3 +1,4 @@
+/* The message bar about the last thing done, with its buttons. */
 import {
   Button,
   MessageBar,
@@ -114,19 +115,8 @@ export function ResultBar({
           noticeLimit={showsAll ? Infinity : shownNotices}
         />
       </MessageBarBody>
-      <MessageBarActions
-        containerAction={
-          <Button
-            appearance="transparent"
-            icon={<DismissRegular />}
-            aria-label="Dismiss"
-            onClick={() => {
-              dismissRef.current?.focus();
-              onClear();
-            }}
-          />
-        }
-      >
+      {/* Its own, ahead of "Dismiss", so that Tab reaches these first. */}
+      <MessageBarActions>
         {resultActions(message).map(({label, templateId, run}) => (
           <Button
             key={label}
@@ -150,6 +140,19 @@ export function ResultBar({
           </Button>
         )}
       </MessageBarActions>
+      <MessageBarActions
+        containerAction={
+          <Button
+            appearance="transparent"
+            icon={<DismissRegular />}
+            aria-label="Dismiss"
+            onClick={() => {
+              dismissRef.current?.focus();
+              onClear();
+            }}
+          />
+        }
+      />
     </MessageBar>
   );
 }

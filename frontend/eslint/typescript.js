@@ -10,10 +10,6 @@ import tseslint from 'typescript-eslint';
 export const typedCode = {
   extends: [tseslint.configs.all, tseslint.configs.strictTypeChecked],
   rules: {
-    '@typescript-eslint/class-methods-use-this': [
-      'error',
-      {exceptMethods: ['componentDidCatch']},
-    ],
     '@typescript-eslint/explicit-member-accessibility': [
       'error',
       {accessibility: 'no-public'},

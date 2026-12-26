@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
@@ -110,6 +110,38 @@ test('says under which name it is back if its name is taken', async () => {
   expect(message().textContent).toContain(
     'Another template is called "Invoice" now.',
   );
+});
+
+test('shows the template that has the name after "Undo" for a taken name', async () => {
+  const renamed = {...summary('Invoice (2)'), id: invoice.id};
+  const other = {...summary('Invoice'), id: summary('Lease').id};
+  let isBack = false;
+  await openGallery({
+    restore: () => {
+      isBack = true;
+      return restoredAnswer(renamed);
+    },
+    list: () => (isBack ? listOf(other, renamed) : listOf(invoice)),
+  });
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  expect(
+    screen.getByRole('heading', {level: 2, name: 'Invoice (2)'}),
+  ).toBeDefined();
+});
+
+test('puts "Undo" before "Dismiss" for the keyboard', async () => {
+  await openGallery();
+  await deleteInvoice();
+
+  const names = within(message())
+    .getAllByRole('button')
+    .map((each) => each.getAttribute('aria-label') ?? each.textContent);
+
+  expect(names).toStrictEqual(['Undo', 'Dismiss']);
 });
 
 test('says that it was deleted for good when "Undo" comes too late', async () => {

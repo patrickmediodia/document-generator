@@ -1,3 +1,4 @@
+/* Signals the end of a request that is no longer wanted. */
 import {useEffect, useRef} from 'react';
 
 /**

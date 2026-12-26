@@ -99,8 +99,9 @@ and Docker.
 ## Measure again
 
 Install the dependencies [to run from source](development.md#run-from-source), and
-Chromium as for the [browser tests](development.md#browser-tests). Close other
-programs. The load in `/proc/loadavg` should be under 2.
+Chromium as for the [browser tests](development.md#browser-tests). The `page`
+measurement needs Node.js 22.18 or later. Close other programs. The load in
+`/proc/loadavg` should be under 2.
 
 ```sh
 ./tests/speed/measure.sh whole_app   # 50 people and starts, in containers, 5 minutes

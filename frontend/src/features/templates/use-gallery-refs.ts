@@ -1,3 +1,4 @@
+/* The gallery's controls that focus moves to. */
 import {useRef} from 'react';
 import type {RefObject} from 'react';
 
