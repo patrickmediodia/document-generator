@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   codeql:
+    name: Security / code scan (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

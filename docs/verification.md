@@ -100,9 +100,9 @@ root:
 ./scripts/check-proofs.sh 20000   # many more, from a new seed
 ```
 
-The `proofs` job in CI runs the first one, with the Lean version that
+The `Tests / proofs` job in CI runs the first one, with the Lean version that
 [`lean-toolchain`](../tests/proofs/lean-toolchain) names. To change the version, also
-change the checksum in [the workflow](../.github/workflows/ci.yml).
+change the checksum in [`install-lean.sh`](../scripts/ci/install-lean.sh).
 
 ## Replay a failure
 
@@ -128,7 +128,9 @@ two exceptions. In both, the finished document is right.
 - It has no fields left, as when its only fields were `{{name}}` text.
 - An answer itself holds `{{` or `}}`, which reads as a field or as part of one.
 
-To repeat a failure, run this in `backend/` with the number it names:
+[`test-damaged-files.sh`](../scripts/test-damaged-files.sh) is what the weekly
+workflow runs. To repeat a failure, run this in `backend/` with the number it
+names:
 
 ```sh
 DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest api/tests/word/test_damaged_uploads.py

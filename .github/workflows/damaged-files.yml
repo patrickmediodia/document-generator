@@ -29,11 +29,4 @@ jobs:
       - working-directory: backend
         run: uv sync --locked
       - name: Try 200,000 new numbers
-        working-directory: backend
-        env:
-          DAMAGE_FILES: '200000'
-        run: |
-          # No other run had these numbers, and no pull request tries them. A
-          # failure says which one repeats it.
-          export DAMAGE_FIRST=$((GITHUB_RUN_NUMBER * DAMAGE_FILES))
-          uv run --locked python -m pytest api/tests/word/test_damaged_uploads.py
+        run: ./scripts/test-damaged-files.sh

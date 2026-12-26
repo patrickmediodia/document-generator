@@ -175,6 +175,34 @@ def test_invalid_workflow(
     assert diagnostic in result.stdout + result.stderr
 
 
+@pytest.mark.parametrize(
+    "run",
+    [
+        "|\n          echo one\n          echo two",
+        "echo one; echo two",
+        "echo one && echo two",
+        "echo one | cat",
+        'echo "$(date)"',
+        "export NAME=value",
+    ],
+)
+def test_workflow_run_of_more_than_one_command(
+    tmp_path: pathlib.Path, run: str
+) -> None:
+    """Reject run steps whose commands belong in a script."""
+    result = _run(
+        tmp_path,
+        "check_shell.py",
+        {
+            ".github/workflows/ci.yml": (
+                f"jobs:\n  check:\n    steps:\n      - run: {run}\n"
+            )
+        },
+    )
+    assert result.returncode == 1
+    assert "step 1: run one command" in result.stderr
+
+
 def test_duplicate_workflow_keys(tmp_path: pathlib.Path) -> None:
     """Reject duplicate mapping keys before any shell checks run."""
     result = _run(
@@ -218,10 +246,9 @@ def test_valid_shell(tmp_path: pathlib.Path) -> None:
         "tool.sh": "#!/bin/sh\nif true; then\n  exit 12\nfi\n",
         "bin/tool": "#!/bin/bash\nexit 12\n",
         ".github/workflows/ci.yml": (
-            "jobs:\n  check:\n    steps:\n      - run: |\n"
-            "          values=(a b)\n"
-            "          printf '%s\\n' \"${values[@]}\"\n"
-            "          exit 12\n"
+            "jobs:\n  check:\n    steps:\n      - run: >-\n"
+            '          printf %s "${GITHUB_SHA}"\n'
+            '          >>"${GITHUB_OUTPUT}"\n'
         ),
     }
     result = _run(tmp_path, "check_shell.py", files)
