@@ -8,7 +8,7 @@ The Word file keeps the template's formatting, and everyone who uses the app sha
 one library of templates. The app is not released yet. A preview of the document
 comes after the first release.
 
-![The form of an employment contract, with a text box, a date, two lists and a check box](tests/e2e/screenshots/form-light.png)
+![Filling in an offer letter: a form with dates, text boxes and lists, beside a library of templates](docs/images/form.png)
 
 ## Start the app
 
