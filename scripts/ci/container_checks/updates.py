@@ -161,7 +161,8 @@ def _copied_env(app: stack.Stack, previous: pathlib.Path) -> Iterator[None]:
             file.write(_env_file(previous).read_text())
     except FileExistsError as error:
         raise failures.CheckError(
-            f"{new} exists. Move it away while the containers are checked."
+            f"{new} exists. Move it away while the containers are checked, or"
+            " delete it if a check that was stopped left it there."
         ) from error
     try:
         yield

@@ -4,6 +4,10 @@
 down and only for the computer it runs on. Run the commands below in the app's
 folder, the one that holds `docker/`.
 
+**An older version has `compose.yaml` in its main folder.** In that folder,
+leave out `-f docker/compose.yaml` from every command:
+`docker compose stop app`, for example.
+
 ## Install
 
 With Docker 28 or later, or Podman 5 with `docker-compose`, one command builds
@@ -36,9 +40,9 @@ The library holds up to 50 GB. To change that, put a line such as
 `DOCGEN_LIBRARY_LIMIT_GB=200`, with a whole number, into a file named `.env`
 in `docker/`, beside `compose.yaml`, then run the install command again.
 **Compose does not read a `.env` file in the app's main folder, and gives no
-warning:** the limit is then 50 GB. A value that is set
-only in a shell is lost with it: the next `up` from another shell goes back to
-50. See [room for templates](templates.md#room-for-templates).
+warning:** every setting in it goes back to its default, and the limit to 50 GB.
+A value that is set only in a shell is lost with it: the next `up` from another
+shell goes back to 50. See [room for templates](templates.md#room-for-templates).
 
 The volume has no size limit of its own: it fills the disk that holds the data
 of Docker or Podman, usually the system disk. To use another disk, move that
@@ -57,9 +61,11 @@ Podman's `graphroot`.
 
 ## Update
 
-1. [Save a copy](#save) of the templates. A version from before `save` cannot:
-   the first time, run `docker compose -f docker/compose.yaml build app` in the
-   new version's folder, after steps 2 and 3, and save from there.
+1. [Save a copy](#save) of the templates, in the old version's folder. If
+   `compose.yaml` is in its main folder, leave out `-f docker/compose.yaml`. A
+   version from before `save` cannot save: the first time, run
+   `docker compose -f docker/compose.yaml build app` in the new version's
+   folder, after steps 2 and 3, and save from there.
 2. Download the new version into a **new, empty folder**. Over the files of an
    old version, a `.dockerignore` left in the main folder would break the build.
 3. If the old version's folder has a `.env` file, copy it to `docker/.env` in
@@ -69,7 +75,8 @@ Podman's `graphroot`.
 
 If you update a folder in place instead, as with `git pull`, move a `.env` file
 from the main folder into `docker/` before the install command. There it is
-ignored without a warning, and the library's limit goes back to 50 GB.
+ignored without a warning: the library's limit, the port and the backup folder
+go back to their defaults.
 
 Templates stay, in a volume named `documents-generator_templates`, whichever
 folder you start from. A new version may change how the library is stored. Its
@@ -103,7 +110,7 @@ added since that copy; step 1 saves them in a copy of their own.
 2. In the **older** version's folder, run the install command **of its own
    guide**. For a version without converters, add `--remove-orphans`. A version
    with `compose.yaml` in its main folder reads `.env` there, not in `docker/`:
-   move the file back, or the library's limit is 50 GB.
+   move the file back, or its settings are lost.
 
 To keep every template instead, run only step 2. The older version opens the
 library as it is, unless the newer one changed what it stores. Then it does not
@@ -283,7 +290,8 @@ which still opens the library. If a newer version made the template, start that
 one instead. Otherwise, save the database and files with the
 [copy command above](#restore), which stops the app. Then delete the template by
 its ID, or [restore](#restore) an earlier copy that has it whole, and update
-again. To delete it, start the older version's app first:
+again. To delete it, start the older version's app first, without
+`-f docker/compose.yaml` if `compose.yaml` is in its main folder:
 
 ```sh
 docker compose -f docker/compose.yaml start app
