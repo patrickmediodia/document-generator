@@ -11,6 +11,9 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {galleryAddress} from '@/lib/addresses';
 
+import {areSame, hasAnswers} from '../answers';
+import type {Answers} from '../answers';
+import type {DocumentFormat} from '../form-api';
 import type {Outcome} from './use-download';
 
 interface Message {
@@ -20,10 +23,20 @@ interface Message {
   action?: ReactNode;
 }
 
-function failed(text: string, onRetry: () => void): Message {
+const failedTitles: Record<DocumentFormat, string> = {
+  word: "Couldn't make the document.",
+  // The Word download may still work.
+  pdf: "Couldn't make the PDF.",
+};
+
+function failed(
+  text: string,
+  format: DocumentFormat,
+  onRetry: () => void,
+): Message {
   return {
     intent: 'error',
-    title: "Couldn't make the document.",
+    title: failedTitles[format],
     text,
     action: <Button onClick={onRetry}>Try again</Button>,
   };
@@ -34,11 +47,35 @@ function about(text: string, answers: string, keepsAnswers: boolean): string {
   return keepsAnswers ? `${text} ${answers}` : text;
 }
 
-function toMessage(
-  outcome: Outcome,
-  onRetry: () => void,
-  keepsAnswers: boolean,
-): Message {
+const savedTexts: Record<DocumentFormat, (keepsAnswers: boolean) => string> = {
+  word: (keepsAnswers) =>
+    about(
+      "Find it in your browser's downloads.",
+      'Your answers are still here if you want to change something.',
+      keepsAnswers,
+    ),
+  pdf: () => 'Lines and pages can differ slightly from Word.',
+};
+
+/** The text for a saved file, which may be behind the form by now. */
+function savedText(
+  format: DocumentFormat,
+  sent: Answers,
+  answers: Answers,
+): string {
+  const text = savedTexts[format](hasAnswers(answers));
+  return areSame(sent, answers)
+    ? text
+    : `${text} It doesn't include your latest changes.`;
+}
+
+function toMessage({
+  outcome,
+  format,
+  answers,
+  onRetry,
+}: Omit<DownloadMessageProps, 'onDismiss'>): Message {
+  const keepsAnswers = hasAnswers(answers);
   switch (outcome.kind) {
     case 'invalid':
       return {
@@ -50,14 +87,10 @@ function toMessage(
       return {
         intent: 'success',
         title: `${outcome.fileName} downloaded.`,
-        text: about(
-          "Find it in your browser's downloads.",
-          'Your answers are still here if you want to change something.',
-          keepsAnswers,
-        ),
+        text: savedText(format, outcome.answers, answers),
       };
     case 'refused':
-      return failed(outcome.reason, onRetry);
+      return failed(outcome.reason, format, onRetry);
     case 'unanswered':
       return failed(
         about(
@@ -65,6 +98,7 @@ function toMessage(
           'Your answers are still here.',
           keepsAnswers,
         ),
+        format,
         onRetry,
       );
     case 'gone':
@@ -84,24 +118,20 @@ function toMessage(
 
 interface DownloadMessageProps {
   outcome: Outcome;
-  /** Whether the form holds answers, which the message can speak of. */
-  keepsAnswers: boolean;
+  /** The kind of file that was asked for. */
+  format: DocumentFormat;
+  /** What the form holds now, which the message can speak of. */
+  answers: Answers;
   onRetry: () => void;
   /** Closes the message of a success, which nothing else needs. */
   onDismiss: () => void;
 }
 
 export function DownloadMessage({
-  outcome,
-  keepsAnswers,
-  onRetry,
   onDismiss,
+  ...download
 }: DownloadMessageProps): ReactElement {
-  const {intent, title, text, action} = toMessage(
-    outcome,
-    onRetry,
-    keepsAnswers,
-  );
+  const {intent, title, text, action} = toMessage(download);
 
   return (
     <MessageBar

@@ -8,8 +8,18 @@ import type {Answers} from './answers';
 import {readFormTemplate} from './form-template';
 import type {FormTemplate} from './form-template';
 
-const wordType =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+/** The kinds of file that a form can be downloaded as. */
+export type DocumentFormat = 'word' | 'pdf';
+
+/** Where each kind is asked for, and what comes back. */
+const documentRequests = {
+  word: {
+    path: 'documents',
+    mediaType:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  },
+  pdf: {path: 'pdfs', mediaType: 'application/pdf'},
+} as const satisfies Record<DocumentFormat, {path: string; mediaType: string}>;
 
 export async function loadFormTemplate(
   id: string,
@@ -25,29 +35,33 @@ export async function loadFormTemplate(
   });
 }
 
-async function readDocument(response: Response): Promise<Blob | undefined> {
-  if (response.headers.get('content-type') !== wordType) {
+async function readDocument(
+  response: Response,
+  mediaType: string,
+): Promise<Blob | undefined> {
+  if (response.headers.get('content-type') !== mediaType) {
     return undefined;
   }
   const bytes = await response.blob();
   return bytes.size > 0 ? bytes : undefined;
 }
 
-/** Asks for the Word document that the answers fill. */
+/** Asks for the document of one kind that the answers fill. */
 export async function createDocument(
-  id: string,
+  {id, format}: {id: string; format: DocumentFormat},
   answers: Answers,
   signal: AbortSignal,
 ): Promise<ApiResult<Blob>> {
   const body: components['schemas']['DocumentRequest'] = {answers};
+  const {path, mediaType} = documentRequests[format];
   return requestApi({
-    url: `${templateUrl(id)}/documents`,
+    url: `${templateUrl(id)}/${path}`,
     method: 'POST',
     body: JSON.stringify(body),
     contentType: 'application/json',
     expectedStatuses: [200],
     timeLimitMs: 60_000,
     signal,
-    readData: readDocument,
+    readData: async (response) => readDocument(response, mediaType),
   });
 }

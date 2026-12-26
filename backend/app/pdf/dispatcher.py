@@ -30,22 +30,22 @@ class Dispatcher[Converter]:
         self._waiting: list[_Request[Converter]] = []
         self._idle: list[Converter] = []
         self._in_use: collections.Counter[uuid.UUID] = collections.Counter()
-        self._joined = 0
+        self._connected: set[Converter] = set()
         self._waiting_bytes = 0
 
     @property
     def available(self) -> bool:
         """Whether any converter is connected."""
-        return self._joined > 0
+        return bool(self._connected)
 
-    def join(self) -> None:
+    def join(self, converter: Converter) -> None:
         """Counts a converter that has connected."""
-        self._joined += 1
+        self._connected.add(converter)
         self._assign()
 
     def leave(self, converter: Converter) -> None:
         """Forgets a converter whose connection ended."""
-        self._joined -= 1
+        self._connected.remove(converter)
         if converter in self._idle:
             self._idle.remove(converter)
 
@@ -63,7 +63,7 @@ class Dispatcher[Converter]:
 
     def _per_template(self) -> int:
         # One template never takes every converter, unless there is only one.
-        return max(1, min(_CONVERTERS_PER_TEMPLATE, self._joined - 1))
+        return max(1, min(_CONVERTERS_PER_TEMPLATE, len(self._connected) - 1))
 
     def _assign(self) -> None:
         """Gives free converters to those who waited longest and may."""
@@ -76,9 +76,14 @@ class Dispatcher[Converter]:
                 request.converter.set_result(self._idle.pop(0))
 
     def _withdraw(self, request: _Request[Converter]) -> None:
-        """Gives up a request, and the converter that it may have got."""
+        """Gives up a request, and the converter that it may have got.
+
+        A converter whose connection has ended is not free for others.
+        """
         if request.converter.done():
-            self._idle.append(request.converter.result())
+            converter = request.converter.result()
+            if converter in self._connected:
+                self._idle.append(converter)
             self.finished(request.template)
         else:
             self._waiting.remove(request)
