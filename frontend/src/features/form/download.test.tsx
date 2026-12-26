@@ -356,6 +356,24 @@ test('clears the answers only once it is confirmed', async () => {
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
+test('forgets a date typed in part on Clear answers', async () => {
+  await openForm(library([text('Client'), date('Start')]));
+  write('Client', 'Ada');
+  const start = screen.getByLabelText<HTMLInputElement>('Start');
+  Object.defineProperty(start, 'validity', {value: {badInput: true}});
+  fireEvent.blur(start);
+  expect(screen.getByText('Enter a real date, or clear it')).toBeDefined();
+
+  press('Clear answers');
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Clear all answers?',
+  });
+  fireEvent.click(await within(dialog).findByRole('button', {name: 'Clear'}));
+
+  await waitFor(() => expect(textbox('Client').value).toBe(''));
+  expect(screen.queryByText('Enter a real date, or clear it')).toBeNull();
+});
+
 test('gives up on a document after 60 seconds', async () => {
   await openForm(
     library(
@@ -398,6 +416,25 @@ test('sends nothing with a year of fewer than four digits', async () => {
   expect(screen.getByText('Check 1 field.')).toBeDefined();
   expect(screen.getByText('Enter the year with four digits')).toBeDefined();
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+/** How often a screen reader was told something with these words. */
+function timesSaid(announce: {mock: {calls: string[][]}}, words: string) {
+  return announce.mock.calls.filter(([said]) => said?.includes(words) === true)
+    .length;
+}
+
+test('announces the same mistake again', async () => {
+  const {announce} = await openForm(library([date('Start')]));
+  const start = screen.getByLabelText<HTMLInputElement>('Start');
+  fireEvent.change(start, {target: {value: '0026-01-05'}});
+  fireEvent.blur(start);
+
+  press('Download Word file');
+  await waitFor(() => expect(timesSaid(announce, 'Check 1 field.')).toBe(1));
+  press('Download Word file');
+
+  await waitFor(() => expect(timesSaid(announce, 'Check 1 field.')).toBe(2));
 });
 
 test('closes the success message, and returns to Download', async () => {

@@ -339,6 +339,7 @@ def test_accepts_an_ordinary_chart_workbook_with_a_web_link() -> None:
         _rels("package", "p.xlsx"),
         _rels("control", "c.bin"),
         _rels("image", _WEB),
+        _rels("image", "a.png", "external"),
         _rels("hyperlink", "file:///a", "External"),
         {"xl/externalLinks/externalLink1.xml": "<a/>"},
         {"xl/connections.xml": "<a/>"},
