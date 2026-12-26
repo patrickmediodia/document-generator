@@ -1,8 +1,11 @@
 """Defines the errors that one part of the app raises for another."""
 
+import errno
 import pathlib
 
 from app import api_models
+
+_NO_ROOM = (errno.ENOSPC, errno.EDQUOT)
 
 
 class StorageError(Exception):
@@ -53,6 +56,18 @@ def unopened_message(directory: pathlib.Path, cause: Exception) -> str:
         " can read and write it and that its disk has room, or restore a saved"
         " copy."
     )
+
+
+def lacks_room(error: Exception) -> bool:
+    """Tells a full disk from other failures.
+
+    Returns:
+        True if only room is missing.
+    """
+    if isinstance(error, DiskFullError):
+        return True
+    cause = error if isinstance(error, OSError) else error.__cause__
+    return isinstance(cause, OSError) and cause.errno in _NO_ROOM
 
 
 class LockedError(Exception):

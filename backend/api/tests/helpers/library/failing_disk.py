@@ -26,12 +26,14 @@ def _opens_a_file(args: tuple[object, ...]) -> bool:
 
 
 def _refusing[**Parameters, Result](
-    real: Callable[Parameters, Result], start: str
+    real: Callable[Parameters, Result],
+    refused: Callable[[str], bool],
+    code: int,
 ) -> Callable[Parameters, Result]:
     def refusing(*args: Parameters.args, **kwargs: Parameters.kwargs) -> Result:
-        if str(args[0]).startswith(start):
-            error = sqlite3.OperationalError("disk I/O error")
-            error.sqlite_errorcode = sqlite3.SQLITE_IOERR
+        if refused(str(args[0])):
+            error = sqlite3.OperationalError("SQLite refuses")
+            error.sqlite_errorcode = code
             raise error
         return real(*args, **kwargs)
 
@@ -41,7 +43,22 @@ def _refusing[**Parameters, Result](
 def fail_to_read(patch: pytest.MonkeyPatch, database: pathlib.Path) -> None:
     """Lets SQLite fail on one database with an input/output error."""
     start = f"{database.as_uri()}?"
-    patch.setattr(sqlite3, "connect", _refusing(sqlite3.connect, start))
+    refusing = _refusing(
+        sqlite3.connect,
+        lambda name: name.startswith(start),
+        sqlite3.SQLITE_IOERR,
+    )
+    patch.setattr(sqlite3, "connect", refusing)
+
+
+def fill_for_database(patch: pytest.MonkeyPatch, name: str) -> None:
+    """Lets SQLite report a full disk for the databases of one file name."""
+    refusing = _refusing(
+        sqlite3.connect,
+        lambda opened: opened.endswith(name),
+        sqlite3.SQLITE_FULL,
+    )
+    patch.setattr(sqlite3, "connect", refusing)
 
 
 class FailingDisk:

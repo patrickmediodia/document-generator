@@ -9,8 +9,8 @@ from starlette import types
 
 from app import api_models
 from app import errors
+from app.processing import uploads
 from app.web import local_source
-from app.web import uploads
 
 MAX_BODY_BYTES = 1024 * 1024
 _TOO_SLOW = "The answers took too long to arrive. Try again."

@@ -4,6 +4,8 @@ Files are copied while anyone can change the library. Only the last few, and
 the database, are copied while nobody can.
 """
 
+from collections.abc import Iterator
+import contextlib
 import datetime
 import pathlib
 import typing
@@ -34,6 +36,26 @@ class Saved(typing.NamedTuple):
     new_files: int
 
 
+@contextlib.contextmanager
+def _disk_of(owner: str, directory: pathlib.Path) -> Iterator[None]:
+    """Says whose disk is full, if writing to it fails for lack of room.
+
+    Raises:
+        BackupError: The disk is full.
+        StorageError: Something else cannot be read or written.
+        OSError: A folder cannot be used.
+    """
+    try:
+        yield
+    except (OSError, errors.StorageError) as error:
+        if not errors.lacks_room(error):
+            raise
+        raise errors.BackupError(
+            f"No copy was made, because the disk of {owner}, {directory}, is"
+            " full. Make room on it, then save again."
+        ) from error
+
+
 class _Copier:
     """Copies files that the backup folder does not have yet.
 
@@ -42,10 +64,11 @@ class _Copier:
     """
 
     def __init__(
-        self, library: file_folder.FileFolder, backup: file_folder.FileFolder
+        self, library: file_folder.FileFolder, backup: folder.BackupFolder
     ) -> None:
         self._library = library
-        self._backup = backup
+        self._backup = backup.files
+        self._backup_disk = backup.directory
         self._present: set[str] = set()
         self._unreadable: set[str] = set()
         # One fingerprint for each folder that holds a file of the copy.
@@ -78,7 +101,8 @@ class _Copier:
                     self._unreadable.add(sha256)
                     missing.append(sha256)
                     continue
-                self._backup.write(sha256, content)
+                with _disk_of("the backup folder", self._backup_disk):
+                    self._backup.write(sha256, content)
                 self.new_files += 1
             # Also for a file that was there: an interrupted save may not have
             # flushed its folder.
@@ -88,8 +112,9 @@ class _Copier:
 
     def flush(self) -> None:
         """Puts on the disk that the files are there."""
-        for sha256 in self._folders.values():
-            self._backup.flush_folder(sha256)
+        with _disk_of("the backup folder", self._backup_disk):
+            for sha256 in self._folders.values():
+                self._backup.flush_folder(sha256)
 
 
 def _require_library(database: sqlite.Database) -> None:
@@ -164,13 +189,16 @@ def _save(
     database = sqlite.Database(data_directory)
     another = "Another save into this folder is running. Wait until it ends."
     with (
+        # What no narrower block names is written to the library's disk.
+        _disk_of("the library", data_directory),
         library_use.shared(data_directory),
         folder_lock.held(backup.directory, exclusive=True, refusal=another),
     ):
         _require_library(database)
         library.create()
-        backup.create()
-        copier = _Copier(library, backup.files)
+        with _disk_of("the backup folder", backup.directory):
+            backup.create()
+        copier = _Copier(library, backup)
         with leftovers.one_save(library.directory):
             # The database waits on the library's own disk, so that nobody has
             # to wait for the backup disk.
@@ -181,7 +209,8 @@ def _save(
                 _copy_database(database, copier, local)
                 templates = _restorable(local).templates
                 copier.flush()
-                name = backup.add(local, time)
+                with _disk_of("the backup folder", backup.directory):
+                    name = backup.add(local, time)
             finally:
                 local.unlink(missing_ok=True)
     return Saved(name, templates, copier.new_files)

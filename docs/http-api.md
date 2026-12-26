@@ -34,14 +34,15 @@ guide, with absolute imports.
 | `errors.py` | The errors that one part raises for another |
 | `api_models.py` | Models generated from the specification |
 | `routers/` | One module-level `APIRouter` for each group of operations |
+| `routers/error_responses.py` | Describing the error answers of operations |
 | `backup/` | The command that saves, checks and restores the library |
 | `web/` | What surrounds every request |
 | `web/dependencies.py` | What operations receive, as `Annotated` aliases |
 | `web/exception_handlers.py` | Errors turned into the contract's error body |
 | `web/local_source.py` | Refusing requests from other hosts and websites |
 | `web/request_guard.py` | Refusing a document request before its body is parsed |
-| `web/uploads.py` | Reading a request's body within its limits |
 | `processing/` | Giving work its turn, and running the programs that do it |
+| `processing/uploads.py` | Reading a request's body within its limits |
 | `processing/work_queue.py` | Giving each upload and filling its place and turn |
 | `processing/checking.py` | Running the check and filling programs and reading their answers |
 | `processing/limited_process.py` | Running a program in a new process, within limits |
@@ -79,7 +80,8 @@ guide, with absolute imports.
 | `word/rules/` | What a document can hold |
 | `word/isolation/` | Locking down the process that works on a document |
 
-Lint also fails when `word/` imports the web, the library or what runs it, and
+Imports go one way: `web/` uses `processing/`, which uses `library/`, which uses
+`word/`. Lint fails when one of the last three imports from a part before it, and
 when the app and the converter import each other.
 
 The store, the work queue and the document programs are

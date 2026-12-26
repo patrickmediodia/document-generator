@@ -4,7 +4,6 @@ import collections
 from collections.abc import Iterator, Mapping
 import copy
 import pathlib
-import time
 import uuid
 
 import apps
@@ -71,15 +70,6 @@ def _serialize_word_file(
     return value if isinstance(value, bytes) else str(value).encode()
 
 
-def _wait_for_converter(client: testclient.TestClient) -> None:
-    """Returns once the app has noticed the converter."""
-    path = f"/api/templates/{uuid.UUID(int=0)}/pdfs"
-    deadline = time.monotonic() + 5
-    while client.post(path, json={"answers": {}}).status_code == 503:
-        assert time.monotonic() < deadline, "No converter is connected."
-        time.sleep(0.01)
-
-
 @pytest.fixture(name="client")
 def _client(data_directory: pathlib.Path) -> Iterator[testclient.TestClient]:
     with converter_stand_in.Folders(1) as folders:
@@ -90,7 +80,7 @@ def _client(data_directory: pathlib.Path) -> Iterator[testclient.TestClient]:
             testclient.TestClient(application, base_url=_BASE_URL) as client,
             converter_stand_in.converting(folders.paths[0]),
         ):
-            _wait_for_converter(client)
+            converter_stand_in.wait_for_converter(client)
             yield client
 
 

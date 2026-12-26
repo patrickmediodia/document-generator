@@ -14,6 +14,7 @@ from app.word.fields import controls
 from app.word.fields import markers
 from app.word.fields import places
 from app.word.fields import prompts
+from app.word.rules import elements
 from app.word.rules import tracked_changes
 from app.word.values import answers
 from app.word.values import run_text
@@ -42,15 +43,15 @@ _CONTAINERS = frozenset(
     )
 )
 # They add nothing to what a reader sees of the text.
-_SILENT = frozenset(controls.REMOVED) | frozenset(
-    f"{markup.WORD}{name}"
-    for name in (
-        *("pPr", "rPr", "sdtPr", "sdtEndPr", "tblPrEx", "trPr", "tcPr"),
-        *("smartTagPr", "customXmlPr", "proofErr", "lastRenderedPageBreak"),
-        *("softHyphen", "bookmarkStart", "bookmarkEnd", "permStart", "permEnd"),
-        *("commentRangeStart", "commentRangeEnd", "commentReference"),
-        *("moveFromRangeStart", "moveFromRangeEnd"),
-        *("moveToRangeStart", "moveToRangeEnd"),
+_SILENT = (
+    frozenset(controls.REMOVED)
+    | elements.RANGE_MARKS
+    | elements.tags(
+        markup.WORD,
+        """
+        pPr rPr sdtPr sdtEndPr tblPrEx trPr tcPr smartTagPr customXmlPr
+        proofErr lastRenderedPageBreak softHyphen commentReference
+        """,
     )
 )
 

@@ -20,20 +20,22 @@ def shared(directory: pathlib.Path) -> Iterator[None]:
 
     Raises:
         LockedError: It is being restored.
-        StartError: The directory cannot be created.
-        OSError: The directory cannot be opened.
+        StartError: The directory cannot be created or opened.
     """
-    try:
-        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    except OSError as error:
-        message = errors.unopened_message(directory, error)
-        raise errors.StartError(message) from error
-    with folder_lock.held(
-        directory,
-        exclusive=False,
-        refusal=f"The library in {directory} is being restored. Start again"
-        " when that has ended.",
-    ):
+    with contextlib.ExitStack() as held:
+        try:
+            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+            held.enter_context(
+                folder_lock.held(
+                    directory,
+                    exclusive=False,
+                    refusal=f"The library in {directory} is being restored."
+                    " Start again when that has ended.",
+                )
+            )
+        except OSError as error:
+            message = errors.unopened_message(directory, error)
+            raise errors.StartError(message) from error
         yield
 
 

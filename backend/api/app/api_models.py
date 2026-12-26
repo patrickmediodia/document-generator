@@ -11,6 +11,7 @@ from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import RootModel
+from pydantic import StrictBool
 
 
 class HealthResponse(BaseModel):
@@ -22,12 +23,12 @@ class CheckboxField(BaseModel):
     label: str = Field(..., title="Label")
     occurrences: int = Field(..., title="Occurrences")
     type: Literal["checkbox"] = Field(..., title="Type")
-    checked: bool = Field(
+    checked: StrictBool = Field(
         False,
         description="Whether the template has every box of this name ticked.",
         title="Checked",
     )
-    differs: bool = Field(
+    differs: StrictBool = Field(
         False,
         description="Whether only some boxes of this name are ticked.",
         title="Differs",
@@ -53,7 +54,7 @@ class DateField(BaseModel):
 
 
 class DocumentRequest(BaseModel):
-    answers: dict[str, str | bool] = Field(..., title="Answers")
+    answers: dict[str, str | StrictBool] = Field(..., title="Answers")
 
 
 class ErrorCode(StrEnum):
@@ -138,7 +139,7 @@ class ChoiceField(BaseModel):
     label: str = Field(..., title="Label")
     occurrences: int = Field(..., title="Occurrences")
     type: Literal["choice"] = Field(..., title="Type")
-    allows_other: bool = Field(..., title="Allows Other")
+    allows_other: StrictBool = Field(..., title="Allows Other")
     options: list[ChoiceOption] = Field(..., title="Options")
     start: str = Field(
         "",

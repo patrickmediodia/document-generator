@@ -70,6 +70,12 @@ def _describe(error: Exception) -> str:
     return kind
 
 
+def _kind(error: Exception) -> type[errors.StorageError]:
+    # The low byte is the kind of an extended result code.
+    code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+    return _KINDS.get(code, errors.StorageError)
+
+
 @contextlib.contextmanager
 def transaction(
     path: pathlib.Path, lock: str = "DEFERRED", *, writable: bool = True
@@ -106,9 +112,7 @@ def transaction(
             yield connection
             connection.execute("COMMIT")
     except (sqlite3.Error, ValueError) as error:
-        # The low byte is the kind of an extended result code.
-        code = getattr(error, "sqlite_errorcode", 0) & 0xFF
-        kind = _KINDS.get(code, errors.StorageError)
+        kind = _kind(error)
         raise kind(_describe(error)) from error
 
 
@@ -119,6 +123,7 @@ def copy_database(source: pathlib.Path, target: pathlib.Path) -> None:
     cannot copy what it holds.
 
     Raises:
+        DiskFullError: There is no room for the copy.
         StorageError: The copy cannot be written.
     """
     try:
@@ -130,4 +135,5 @@ def copy_database(source: pathlib.Path, target: pathlib.Path) -> None:
         ):
             original.backup(copy)
     except sqlite3.Error as error:
-        raise errors.StorageError(_describe(error)) from error
+        kind = _kind(error)
+        raise kind(_describe(error)) from error

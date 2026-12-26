@@ -94,3 +94,19 @@ def test_nothing_shown_is_missing_without_a_notice(
     if not notices:
         assert all(word in start for word in words), content
         assert "altChunk" not in content
+
+
+@pytest.mark.parametrize(
+    "mark",
+    [
+        f"customXml{change}Range{end}"
+        for change in ("Ins", "Del", "MoveFrom", "MoveTo")
+        for end in ("Start", "End")
+    ],
+)
+def test_custom_xml_range_marks_leave_the_text(mark: str) -> None:
+    """Checks marks that show nothing, in a paragraph and in a line."""
+    marked = f'<w:{mark} w:id="1"/>' + built.run("Hello")
+
+    assert _scan(marked) == ("Hello", 0)
+    assert _scan(f"<w:p>{marked}</w:p>") == ("Hello", 0)

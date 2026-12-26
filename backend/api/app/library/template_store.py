@@ -11,7 +11,6 @@ disk keeps what it confirms:
   lets nobody else change what uses it meanwhile.
 """
 
-import errno
 import logging
 import uuid
 
@@ -23,25 +22,12 @@ from app.library import template_names
 from app.library.database import sqlite
 
 _LOGGER = logging.getLogger("uvicorn.error")
-_NO_ROOM = (errno.ENOSPC, errno.EDQUOT)
 # SQLite needs a little room even to delete, so uploads leave this much free.
 _RESERVE_BYTES = 1024**3
 _LIBRARY_FULL = (
     "The library is full. Open the recycle bin and delete templates for good,"
     " then try again. If it is empty, first delete templates that nobody needs."
 )
-
-
-def _lacks_room(error: Exception) -> bool:
-    """Tells a full disk from other failures.
-
-    Returns:
-        True if only room is missing.
-    """
-    if isinstance(error, errors.DiskFullError):
-        return True
-    cause = error if isinstance(error, OSError) else error.__cause__
-    return isinstance(cause, OSError) and cause.errno in _NO_ROOM
 
 
 class TemplateStore:
@@ -79,7 +65,7 @@ class TemplateStore:
         except errors.StartError:
             raise
         except (OSError, errors.StorageError) as error:
-            if not (_lacks_room(error) and self._can_list()):
+            if not (errors.lacks_room(error) and self._can_list()):
                 message = errors.unopened_message(self._files.directory, error)
                 raise errors.StartError(message) from error
             _LOGGER.error(
@@ -147,7 +133,7 @@ class TemplateStore:
             return self._add(template, content)
         except errors.StorageError as error:
             self.cleanup.remove(template.sha256)
-            if _lacks_room(error):
+            if errors.lacks_room(error):
                 raise errors.DiskFullError(str(error)) from error
             raise
 
