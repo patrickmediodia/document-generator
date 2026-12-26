@@ -3,18 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-/** A dialog or message that still fades in has less contrast than it will. */
-async function waitForMotion(page: Page) {
-  await page.evaluate(async () => {
-    const ending = document
-      .getAnimations()
-      // A spinner's never ends.
-      .filter((one) => one.effect?.getTiming().iterations !== Infinity)
-      // One that is called off has nothing left to wait for.
-      .map(async (one) => one.finished.catch(() => undefined));
-    await Promise.all(ending);
-  });
-}
+import {waitForMotion} from './motion';
 
 export async function expectNoViolations(page: Page): Promise<void> {
   await waitForMotion(page);

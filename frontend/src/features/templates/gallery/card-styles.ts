@@ -14,6 +14,8 @@ export const useCardStyles = makeStyles({
     [belowSmall]: {gridTemplateColumns: '1fr', gap: tokens.spacingVerticalS},
   },
   card: {
+    // Its buttons lie above its link, and never above another card.
+    isolation: 'isolate',
     height: '100%',
     boxSizing: 'border-box',
     padding: 0,

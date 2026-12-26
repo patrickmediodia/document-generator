@@ -3,6 +3,7 @@ import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
 import {addDocument, addTemplates, test} from '../helpers/library';
+import {waitForMotion} from '../helpers/motion';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
 
@@ -55,6 +56,7 @@ test('opens no form on the second click of a double click', async ({
   await page.mouse.click(x, y);
   // The message has moved the cards under the pointer.
   await expect(message(page)).toBeVisible();
+  await waitForMotion(page);
   await page.mouse.down({clickCount: 2});
   await page.mouse.up({clickCount: 2});
 

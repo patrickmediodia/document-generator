@@ -27,12 +27,34 @@ function keepFocus(event: MouseEvent): void {
   }
 }
 
+/** Whether the latest series of clicks began on a button or a link. */
+let beganOnButton = false;
+
+/**
+ * The later clicks of such a series move focus nowhere, also where the page has
+ * moved and left nothing under the pointer.
+ */
+function keepFocusInSeries(event: MouseEvent): void {
+  const {detail, target} = event;
+  if (detail === 1) {
+    beganOnButton =
+      target instanceof Element && target.closest('button, a') !== null;
+  } else if (beganOnButton) {
+    event.preventDefault();
+  }
+}
+
 /** A held Enter would otherwise also press what comes up under the focus. */
 function stopHeldKey(event: KeyboardEvent): void {
   if (event.repeat && event.key === 'Enter') {
     event.preventDefault();
   }
 }
+
+/** For a page whose content moves after a click. */
+export const keepsFocusThroughSeries = {
+  onMouseDownCapture: keepFocusInSeries,
+};
 
 /** For the element that holds the buttons. */
 export const countsOncePerPress = {
