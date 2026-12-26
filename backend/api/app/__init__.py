@@ -1,1 +1,1 @@
-"""Documents Generator API package."""
+"""The API package of the backend."""

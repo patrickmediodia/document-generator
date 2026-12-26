@@ -88,7 +88,7 @@ def test_repeat_and_detect_stale_outputs(api_project: pathlib.Path) -> None:
     ("old", "invalid", "diagnostic"),
     [
         (
-            "title: Documents Generator API",
+            "title: Backend API",
             "title: 42",
             "Expected type `string`",
         ),

@@ -11,6 +11,7 @@ import {ArrowLeftRegular} from '@fluentui/react-icons';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
+import {appName} from '@/app-name.json';
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 import {galleryAddress} from '@/lib/addresses';
@@ -141,7 +142,7 @@ export function BinPage(): ReactElement {
 
   useEffect(() => {
     const before = document.title;
-    document.title = 'Recycle bin - Documents Generator';
+    document.title = `Recycle bin - ${appName}`;
     window.scrollTo({top: 0});
     headingRef.current?.focus();
     return () => {

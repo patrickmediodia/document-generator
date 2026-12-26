@@ -7,6 +7,7 @@ import {
   SearchRegular,
 } from '@fluentui/react-icons';
 
+import {appName} from '@/app-name.json';
 import {CenteredState} from '@/components/centered-state';
 
 export function EmptyLibrary(): ReactElement {
@@ -15,8 +16,8 @@ export function EmptyLibrary(): ReactElement {
       icon={<DocumentAddRegular />}
       title="Add your first template"
     >
-      Select Upload, or drag a Word file (.docx or .dotx) onto this page.
-      Documents Generator finds the fields for you.
+      Select Upload, or drag a Word file (.docx or .dotx) onto this page.{' '}
+      {appName} finds the fields for you.
     </CenteredState>
   );
 }

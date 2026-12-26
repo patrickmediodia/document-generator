@@ -3,6 +3,7 @@ import type {ReactElement} from 'react';
 import {Body1Strong, makeStyles, tokens} from '@fluentui/react-components';
 import {DocumentTextRegular} from '@fluentui/react-icons';
 
+import {appName} from '@/app-name.json';
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 
 const useStyles = makeStyles({
@@ -30,7 +31,7 @@ export function AppBar(): ReactElement {
   return (
     <header className={styles.bar}>
       <DocumentTextRegular className={styles.icon} />
-      <Body1Strong>Documents Generator</Body1Strong>
+      <Body1Strong>{appName}</Body1Strong>
     </header>
   );
 }

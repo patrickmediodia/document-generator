@@ -202,6 +202,17 @@ def _fill_library(app: stack.Stack, revision: str) -> pathlib.Path:
     return previous
 
 
+def _title(app: stack.Stack) -> str:
+    """Says what the page of the tested version has as its title.
+
+    Returns:
+        The element, with the name from the one file that holds it.
+    """
+    named = app.source / "frontend/src/app-name.json"
+    name = json.loads(named.read_text("utf-8"))["appName"]
+    return f"<title>{name}</title>"
+
+
 def keeps_templates(app: stack.Stack, revision: str) -> None:
     """Adds templates to an earlier version and reads them in this one.
 
@@ -227,7 +238,7 @@ def keeps_templates(app: stack.Stack, revision: str) -> None:
         limit = _library_limit(app)
     status, page = api.request(app.port, "GET", "/")
     failures.require(
-        status == 200 and "<title>Documents Generator</title>" in page,
+        status == 200 and _title(app) in page,
         f"the page is not there when the start returns: {status}",
     )
     failures.report("AC-004", "one command built the app and served its page")

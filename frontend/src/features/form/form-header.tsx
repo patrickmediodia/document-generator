@@ -11,6 +11,7 @@ import {DismissRegular} from '@fluentui/react-icons';
 import {useEffect, useRef} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
+import {appName} from '@/app-name.json';
 import {isolated} from '@/lib/isolate-name';
 
 const useStyles = makeStyles({
@@ -62,7 +63,7 @@ export function FormHeader({name}: {name: string}): ReactElement {
 
   useEffect(() => {
     const before = document.title;
-    document.title = `${isolated(name)} - Documents Generator`;
+    document.title = `${isolated(name)} - ${appName}`;
     return () => {
       document.title = before;
     };

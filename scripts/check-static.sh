@@ -4,6 +4,7 @@ set -eu
 
 unset CDPATH
 cd "$(dirname "$0")/.."
+uv run --project backend --locked python scripts/ci/check_app_name.py
 uv run --project backend --locked python scripts/ci/check_first_lines.py
 uv run --project backend --locked python scripts/ci/check_noqa.py
 uv run --project backend --locked python scripts/ci/check_test_scopes.py
