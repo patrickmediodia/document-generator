@@ -4,9 +4,9 @@ import {Buffer} from 'node:buffer';
 import {expect} from '@playwright/test';
 import type {Response} from '@playwright/test';
 
-import {chooseFile, wordUpload} from './files';
-import {test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {chooseFile, wordUpload} from '../helpers/files';
+import {test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 function expectPolicy(response: Response | null) {
   expect(response?.headers()['content-security-policy']).toContain(

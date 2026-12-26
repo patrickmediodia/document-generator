@@ -5,10 +5,10 @@ import {readFile} from 'node:fs/promises';
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
-import {expectForm} from './form-template';
-import {addDocument, test} from './library';
-import {differingDocument, valuedDocument} from './starting-template';
-import {bodyOf, textOf} from './word-file';
+import {expectForm} from '../helpers/form-template';
+import {addDocument, test} from '../helpers/library';
+import {differingDocument, valuedDocument} from '../helpers/starting-template';
+import {bodyOf, textOf} from '../helpers/word-file';
 
 async function openTemplate(
   page: Page,

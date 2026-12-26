@@ -1,10 +1,10 @@
 import {expect} from '@playwright/test';
 import type {Dialog, Page} from '@playwright/test';
 
-import {chooseFile, draggedFile, wordUpload} from './files';
-import {download, everyKind, expectForm} from './form-template';
-import {test} from './library';
-import {formDocument} from './word-file';
+import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
+import {download, everyKind, expectForm} from '../helpers/form-template';
+import {test} from '../helpers/library';
+import {formDocument} from '../helpers/word-file';
 
 /** Collects every host the page asks. */
 function watchHosts(page: Page) {

@@ -2,9 +2,9 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
-import {addDocument, addTemplates, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
-import {wordDocument} from './word-file';
+import {addDocument, addTemplates, test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
+import {wordDocument} from '../helpers/word-file';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});

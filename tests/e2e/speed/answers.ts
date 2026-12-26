@@ -1,5 +1,5 @@
 /* Made-up answers of the API, of any size. */
-import type {components} from '../../src/api-types.ts';
+import type {components} from '../../../frontend/src/api-types.ts';
 
 type Schemas = components['schemas'];
 type Field = Schemas['TemplateField'];

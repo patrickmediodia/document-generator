@@ -1,9 +1,9 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page, Route} from '@playwright/test';
 
-import {wordUpload} from './files';
-import {addTemplates, test} from './library';
-import {causesErrors, errorStatus, noAnswer} from './page-errors';
+import {wordUpload} from '../helpers/files';
+import {addTemplates, test} from '../helpers/library';
+import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 // 250 characters and ".docx" make the longest file name the API takes.
 const longestName = 'Supercalifragilistic_agreement_'.repeat(9).slice(0, 250);

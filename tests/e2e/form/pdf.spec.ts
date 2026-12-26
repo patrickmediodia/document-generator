@@ -4,11 +4,11 @@ import {readFile} from 'node:fs/promises';
 import {expect} from '@playwright/test';
 import type {Locator, Page} from '@playwright/test';
 
-import {recordAnnouncements} from './announced';
-import {expectNoViolations} from './axe';
-import {test} from './converter';
-import {download, openForm} from './form-template';
-import {causesErrors, errorStatus, noAnswer} from './page-errors';
+import {recordAnnouncements} from '../helpers/announced';
+import {expectNoViolations} from '../helpers/axe';
+import {test} from '../helpers/converter';
+import {download, openForm} from '../helpers/form-template';
+import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 const unavailable =
   "PDFs can't be made just now. The Word download still works.";

@@ -2,11 +2,11 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
-import {expectNoViolations} from './axe';
-import {storedUpload, addDocument, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
-import {chooseFile} from './files';
-import {wordDocument} from './word-file';
+import {expectNoViolations} from '../helpers/axe';
+import {storedUpload, addDocument, test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
+import {chooseFile} from '../helpers/files';
+import {wordDocument} from '../helpers/word-file';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});

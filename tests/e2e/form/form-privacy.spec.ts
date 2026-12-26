@@ -2,8 +2,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {download, openForm} from './form-template';
-import {test} from './library';
+import {download, openForm} from '../helpers/form-template';
+import {test} from '../helpers/library';
 
 const marked = 'marked-answer-4217';
 

@@ -2,8 +2,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 function template(id: number, name: string, fields: number) {
   return {

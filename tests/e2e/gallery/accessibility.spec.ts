@@ -1,9 +1,9 @@
 import {expect} from '@playwright/test';
 
-import {expectNoViolations} from './axe';
-import {chooseFile, wordUpload} from './files';
-import {addTemplates, storedUpload, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {expectNoViolations} from '../helpers/axe';
+import {chooseFile, wordUpload} from '../helpers/files';
+import {addTemplates, storedUpload, test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 /** A request that is never answered. */
 function hold() {

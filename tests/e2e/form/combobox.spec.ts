@@ -5,8 +5,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {cities, openForm} from './form-template';
-import {test} from './library';
+import {cities, openForm} from '../helpers/form-template';
+import {test} from '../helpers/library';
 
 const leavings = {
   Tab: async (page: Page) => page.keyboard.press('Tab'),

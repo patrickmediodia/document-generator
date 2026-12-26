@@ -5,8 +5,8 @@ import {join} from 'node:path';
 
 import {expect} from '@playwright/test';
 
-import {addTemplates, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {addTemplates, test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 /** The library of the app that the tests start. */
 const files = join(tmpdir(), 'docgen-browser-tests', 'files');

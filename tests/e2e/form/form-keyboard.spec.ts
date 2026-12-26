@@ -2,9 +2,9 @@
 import {expect} from '@playwright/test';
 import type {Locator, Page} from '@playwright/test';
 
-import {recordAnnouncements} from './announced';
-import {download, openForm} from './form-template';
-import {test} from './library';
+import {recordAnnouncements} from '../helpers/announced';
+import {download, openForm} from '../helpers/form-template';
+import {test} from '../helpers/library';
 
 /** Tabs to the next control, which must be this one and must look focused. */
 async function expectNextStop(page: Page, control: Locator) {

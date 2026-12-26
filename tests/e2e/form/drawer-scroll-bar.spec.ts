@@ -2,8 +2,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {openForm} from './form-template';
-import {addTemplates, test} from './library';
+import {openForm} from '../helpers/form-template';
+import {addTemplates, test} from '../helpers/library';
 
 // Headless Chromium hides scroll bars, as a phone does.
 test.use({launchOptions: {ignoreDefaultArgs: ['--hide-scrollbars']}});

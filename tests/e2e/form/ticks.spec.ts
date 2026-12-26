@@ -1,8 +1,8 @@
 /* A template's ticked boxes, from the form to the downloaded document. */
 import {expect} from '@playwright/test';
 
-import {download, openForm} from './form-template';
-import {test} from './library';
+import {download, openForm} from '../helpers/form-template';
+import {test} from '../helpers/library';
 
 test('keeps the template’s ticks, and what is changed about them', async ({
   page,

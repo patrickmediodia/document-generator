@@ -1,10 +1,10 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {expectNoViolations} from './axe';
-import {download, openForm} from './form-template';
-import {test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {expectNoViolations} from '../helpers/axe';
+import {download, openForm} from '../helpers/form-template';
+import {test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});

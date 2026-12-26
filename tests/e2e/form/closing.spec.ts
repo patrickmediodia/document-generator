@@ -5,11 +5,16 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {chooseFile} from './files';
-import {expectForm, openForm} from './form-template';
-import {addDocument, addTemplates, storedUpload, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
-import {formDocument} from './word-file';
+import {chooseFile} from '../helpers/files';
+import {expectForm, openForm} from '../helpers/form-template';
+import {
+  addDocument,
+  addTemplates,
+  storedUpload,
+  test,
+} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
+import {formDocument} from '../helpers/word-file';
 
 function question(page: Page) {
   return page.getByRole('dialog', {name: 'Close without saving?'});

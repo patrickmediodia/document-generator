@@ -1,7 +1,7 @@
 import {expect} from '@playwright/test';
 
-import {draggedFile} from './files';
-import {addTemplates, test} from './library';
+import {draggedFile} from '../helpers/files';
+import {addTemplates, test} from '../helpers/library';
 
 test('shows the drop overlay only while a drop is wanted', async ({
   page,

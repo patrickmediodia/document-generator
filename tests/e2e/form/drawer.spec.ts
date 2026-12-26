@@ -2,9 +2,9 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {expectForm, openForm} from './form-template';
-import {addTemplates, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {expectForm, openForm} from '../helpers/form-template';
+import {addTemplates, test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 function drawer(page: Page) {
   return page.getByRole('dialog');

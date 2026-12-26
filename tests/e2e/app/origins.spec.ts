@@ -1,6 +1,6 @@
 import {expect} from '@playwright/test';
 
-import {test} from './library';
+import {test} from '../helpers/library';
 
 test('lets no other local origin read the API', async ({request}) => {
   const response = await request.get('/api/templates', {

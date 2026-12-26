@@ -2,10 +2,15 @@
 import {expect} from '@playwright/test';
 import type {Locator, Page} from '@playwright/test';
 
-import {download, everyKind, expectForm, openForm} from './form-template';
-import {addDocument, addTemplates, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
-import {formDocument} from './word-file';
+import {
+  download,
+  everyKind,
+  expectForm,
+  openForm,
+} from '../helpers/form-template';
+import {addDocument, addTemplates, test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
+import {formDocument} from '../helpers/word-file';
 
 // The longest labels that a template can give are near 100 characters.
 const long =

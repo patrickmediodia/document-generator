@@ -1,9 +1,9 @@
 import {expect} from '@playwright/test';
 
-import {recordAnnouncements} from './announced';
-import {chooseFile, wordUpload} from './files';
-import {test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {recordAnnouncements} from '../helpers/announced';
+import {chooseFile, wordUpload} from '../helpers/files';
+import {test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 // The file without fields is refused.
 test.use(causesErrors(errorStatus(422)));

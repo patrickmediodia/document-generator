@@ -4,7 +4,7 @@ import {join} from 'node:path';
 
 import {defineConfig} from '@playwright/test';
 
-import {converterFolder} from './tests/e2e/converter';
+import {converterFolder} from './helpers/converter';
 
 /**
  * An app that already runs, such as a container's, to test instead of starting

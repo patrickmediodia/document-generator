@@ -2,8 +2,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {openForm} from './form-template';
-import {test} from './library';
+import {openForm} from '../helpers/form-template';
+import {test} from '../helpers/library';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});

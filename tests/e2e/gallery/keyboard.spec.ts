@@ -1,9 +1,9 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
-import {wordUpload} from './files';
-import {addTemplates, test} from './library';
-import {causesErrors, errorStatus, noAnswer} from './page-errors';
+import {wordUpload} from '../helpers/files';
+import {addTemplates, test} from '../helpers/library';
+import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 /** Tabs to the next control, which must be this one and must look focused. */
 async function expectNextStop(page: Page, control: Locator) {

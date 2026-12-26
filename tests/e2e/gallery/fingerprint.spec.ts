@@ -4,9 +4,14 @@ import {createHash} from 'node:crypto';
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {chooseFile} from './files';
-import {addTemplates, deleteForGood, storedUpload, test} from './library';
-import {causesErrors, errorStatus, noAnswer} from './page-errors';
+import {chooseFile} from '../helpers/files';
+import {
+  addTemplates,
+  deleteForGood,
+  storedUpload,
+  test,
+} from '../helpers/library';
+import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 function hashOf(content: Uint8Array) {
   return createHash('sha256').update(content).digest('hex');

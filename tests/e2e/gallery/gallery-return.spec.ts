@@ -5,10 +5,10 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {recordAnnouncements} from './announced';
-import {chooseFile, draggedFile, wordUpload} from './files';
-import {addTemplates, storedUpload, test} from './library';
-import {causesErrors, errorStatus} from './page-errors';
+import {recordAnnouncements} from '../helpers/announced';
+import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
+import {addTemplates, storedUpload, test} from '../helpers/library';
+import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 /** Keeps every upload from reaching the API until it is let go. */
 async function holdUploads(page: Page) {

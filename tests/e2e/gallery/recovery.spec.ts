@@ -3,8 +3,8 @@ import {createHash} from 'node:crypto';
 import {expect} from '@playwright/test';
 import type {Route} from '@playwright/test';
 
-import {addTemplates, test} from './library';
-import {causesErrors, errorStatus, noAnswer} from './page-errors';
+import {addTemplates, test} from '../helpers/library';
+import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 const seed = process.env.BROWSER_SEED ?? '42';
 
