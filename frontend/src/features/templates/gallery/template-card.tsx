@@ -1,6 +1,5 @@
 import type {ReactElement, Ref} from 'react';
 import {
-  Badge,
   Button,
   Caption1,
   Card,
@@ -61,7 +60,6 @@ const useStyles = makeStyles({
       outlineOffset: `calc(-1 * ${tokens.strokeWidthThick})`,
     },
   },
-  badge: {alignSelf: 'start'},
   detail: {color: tokens.colorNeutralForeground3},
   marked: {
     outline: `${tokens.strokeWidthThick} solid ${tokens.colorBrandStroke1}`,
@@ -91,14 +89,11 @@ interface TemplateCardProps extends CardActions {
   template: TemplateSummary;
   /** Set on the card that a message points to, for moving focus to it. */
   markedRef: Ref<HTMLHeadingElement> | undefined;
-  /** The template's form has answers that have not been downloaded. */
-  isUnfinished: boolean;
 }
 
 export function TemplateCard({
   template,
   markedRef,
-  isUnfinished,
   onDelete,
   onShowFingerprint,
 }: TemplateCardProps): ReactElement {
@@ -137,11 +132,6 @@ export function TemplateCard({
             {name}
           </Link>
         </Subtitle2>
-        {isUnfinished && (
-          <Badge className={styles.badge} appearance="tint" color="brand">
-            Unfinished
-          </Badge>
-        )}
         <Caption1 className={styles.detail}>
           {fieldCount === 1 ? '1 field' : `${fieldCount} fields`}
         </Caption1>

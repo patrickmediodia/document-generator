@@ -88,7 +88,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(page.getByText('Try again soon.')).toBeVisible();
         await expectNoViolations(page);
 
+        // The form holds an answer, so another template's address asks.
         await page.goto('/#/templates/00000000-0000-4000-8000-000000000000');
+        await expect(button(page, 'Discard answers')).toBeVisible();
+        await expectNoViolations(page);
+        await button(page, 'Discard answers').click();
         await expect(
           page.getByRole('heading', {name: 'Template not found'}),
         ).toBeVisible();

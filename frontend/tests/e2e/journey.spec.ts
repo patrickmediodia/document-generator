@@ -113,17 +113,12 @@ async function uploadAndOpen(page: Page) {
   await expect(page).toHaveTitle('Offer - Documents Generator');
 }
 
-/** Back to the gallery and forward again, with the answers kept. */
-async function expectKeptThroughHistory(page: Page) {
+/** Back asks, and keeping the form goes forward to it with the answers. */
+async function expectAskedOnBack(page: Page) {
+  const address = page.url();
   await page.goBack();
-  await expect(
-    page.getByRole('link', {name: 'Offer', exact: true}),
-  ).toBeFocused();
-  await expect(page.getByText('Unfinished', {exact: true})).toBeVisible();
-  await expect(page).toHaveTitle('Documents Generator');
-
-  await page.goForward();
-  await expectForm(page, 'Offer');
+  await page.getByRole('button', {name: 'Keep editing'}).click();
+  await expect(page).toHaveURL(address);
   await expectAnswers(page);
 }
 
@@ -151,7 +146,7 @@ test('uploads a template, fills it in and downloads the document', async ({
 }) => {
   await uploadAndOpen(page);
   await fillIn(page);
-  await expectKeptThroughHistory(page);
+  await expectAskedOnBack(page);
   await expectAnswersInDocument(page);
 
   // Downloaded answers are not lost work, and a reload empties the form.

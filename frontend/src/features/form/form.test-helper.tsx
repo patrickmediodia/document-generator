@@ -110,9 +110,11 @@ interface Page {
 /** Goes to an address, as a link or the Back button does. */
 export async function goTo(address: string): Promise<void> {
   await act(async () => {
+    const moved = new Promise((resolve) => {
+      window.addEventListener('popstate', resolve, {once: true});
+    });
     window.location.hash = address;
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    await Promise.resolve();
+    await moved;
   });
 }
 

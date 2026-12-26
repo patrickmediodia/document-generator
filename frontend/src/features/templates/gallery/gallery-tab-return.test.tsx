@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {act, fireEvent, screen} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {listOf, refusal, summary} from '../api-answers.test-helper';
@@ -76,7 +76,9 @@ test('moves to the heading when the focused card has gone', async () => {
   await turnTab('visible');
 
   await screen.findByRole('link', {name: 'Offer'});
-  expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
+  );
 });
 
 test('leaves focus on a card that is still there', async () => {

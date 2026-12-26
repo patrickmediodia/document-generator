@@ -172,7 +172,7 @@ test('keeps focus on the page when the next frame comes before the redraw', asyn
   fireEvent.click(button('Show template'));
 
   await screen.findByText('"Invoice" has just been deleted.');
-  expect(hasFocus(screen.getByRole('group'))).toBe(true);
+  await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
 });
 
 test('leaves a newer message alone when a late answer says deleted', async () => {
@@ -192,7 +192,9 @@ test('leaves a newer message alone when a late answer says deleted', async () =>
 
   await waitFor(() => expect(cardNames()).toStrictEqual(['New', 'Old']));
   // The card took the focused button with it.
-  expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
+  );
   expect(screen.queryByText(/has just been deleted/u)).toBeNull();
 });
 

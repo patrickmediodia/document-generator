@@ -28,8 +28,9 @@ export function useShowStored({
   remove,
   replace,
 }: ShowStoredOptions): (stored: AlreadyStored) => void {
-  const newSignal = useRequestSignal();
-  // What had focus when a card was removed, until it leaves the page.
+  const {newSignal} = useRequestSignal();
+  // What had focus in the gallery when a card was removed, until it leaves the
+  // page.
   const focusedRef = useRef<Element>(null);
 
   // A redraw that comes before the removal must not end the wait. The message
@@ -60,7 +61,10 @@ export function useShowStored({
       return;
     }
     const inRecycleBin = answer.code === 'template_in_recycle_bin';
-    focusedRef.current = document.activeElement;
+    // Focus in a form that covers the gallery is not the gallery's to move.
+    const gallery = headingRef.current?.closest('main');
+    const focused = document.activeElement;
+    focusedRef.current = gallery?.contains(focused) === true ? focused : null;
     remove(id);
     replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
   }

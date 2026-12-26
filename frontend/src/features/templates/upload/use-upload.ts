@@ -36,7 +36,7 @@ export function useUpload({
   const [fileName, setFileName] = useState<string>();
   // State alone would let a second file in before the page renders again.
   const sendingRef = useRef(false);
-  const newSignal = useRequestSignal();
+  const {newSignal} = useRequestSignal();
   const {announce} = useAnnounce();
 
   function begin() {
