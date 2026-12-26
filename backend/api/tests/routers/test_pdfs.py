@@ -297,6 +297,22 @@ def test_without_a_converter_says_that_a_template_is_in_the_bin(
     _run(data_directory, scenario)
 
 
+def test_without_a_converter_a_full_queue_is_busy(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that looking up the template waits in the queue too."""
+
+    async def scenario(app: _App) -> None:
+        identifier = await app.upload()
+        monkeypatch.setattr(work_queue, "PLACES", 0)
+
+        pdf = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+
+        assert (pdf.status, pdf.code()) == (503, "server_busy")
+
+    _run(data_directory, scenario)
+
+
 def test_starts_when_the_sockets_cannot_be_made(
     data_directory: pathlib.Path, tmp_path: pathlib.Path
 ) -> None:

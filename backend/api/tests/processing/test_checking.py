@@ -106,6 +106,15 @@ def test_the_process_gets_an_empty_environment() -> None:
     assert _observed("environment") == {"environment": ""}
 
 
+def test_the_process_writes_nothing_to_the_log(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """Checks that an error of a check, which can quote it, goes nowhere."""
+    _check(b"0", _probe("complain"))
+
+    assert "Secret" not in capfd.readouterr().err
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux limits")
 def test_the_process_cannot_reach_anything(
     data_directory: pathlib.Path,

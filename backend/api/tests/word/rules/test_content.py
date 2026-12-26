@@ -112,9 +112,12 @@ def test_refuses_other_relationship_kinds(kind: str) -> None:
     _refuses(_link(kind, "a.xml", "Internal"), "add-in")
 
 
-def test_refuses_linked_pictures() -> None:
-    """Checks a listed kind that points outside."""
-    _refuses(_link("image", _WEB), "linked picture")
+@pytest.mark.parametrize(
+    ("target", "mode"), [(_WEB, "External"), ("../a.png", "external")]
+)
+def test_refuses_linked_pictures(target: str, mode: str) -> None:
+    """Checks a listed kind that points outside, however that is spelled."""
+    _refuses(_link("image", target, mode), "linked picture")
 
 
 @pytest.mark.parametrize(
@@ -278,6 +281,7 @@ def test_accepts_drawings_that_point_inside_the_document(data: bytes) -> None:
         _svg(f'<rect fill="url({_WEB}#g)"/>'),
         _svg(f"<rect style=\"fill: URL( '{_WEB}' )\"/>"),
         _svg(f'<style>@import "{_WEB}";</style>'),
+        _svg(f'<style>@IMPORT "{_WEB}";</style>'),
         _svg("<style>a { fill: u\\72l(a); }</style>"),
         _svg(f'<g xml:base="{_WEB}"><use href="#a"/></g>'),
         _svg('<image href="data:image/svg+xml;base64,AAAA"/>'),

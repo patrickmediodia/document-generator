@@ -111,6 +111,24 @@ def test_the_socket_is_open_to_the_app_only() -> None:
     asyncio.run(run())
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux backlog")
+def test_few_connections_can_wait_to_be_accepted() -> None:
+    """Checks that leftovers of a document cannot queue up."""
+    with converter_stand_in.Folders(1) as folders:
+        listener = sockets.listen(folders.paths[0])
+        clients = [socket.socket(socket.AF_UNIX) for _ in range(10)]
+        try:
+            address = str(folders.paths[0] / "converter.sock")
+            for client in clients:
+                client.setblocking(False)
+            refused = [client.connect_ex(address) for client in clients]
+
+            assert refused.count(0) <= 2
+        finally:
+            for client in (*clients, listener):
+                client.close()
+
+
 def test_replaces_the_socket_of_an_earlier_run() -> None:
     """Checks that a leftover does not stop the next start."""
 

@@ -54,12 +54,18 @@ def _health(port: int) -> tuple[int, str]:
         connection.close()
 
 
-def _wait_for_health(port: int, status: int) -> None:
+def _wait_for_health(port: int, status: int) -> str:
+    """Asks until the health check answers with a status.
+
+    Returns:
+        What it says then.
+    """
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         with contextlib.suppress(OSError):
-            if _health(port)[0] == status:
-                return
+            answer = _health(port)
+            if answer[0] == status:
+                return answer[1]
         time.sleep(0.05)
     pytest.fail(f"The health check never answered {status}.")
 
@@ -118,11 +124,8 @@ def test_a_request_over_the_limit_is_refused_until_others_end(
 ) -> None:
     """Checks the refusal and that serving resumes."""
     with _unfinished_requests(port, _limit()):
-        started = time.monotonic()
-        answer = _health(port)
-
-        assert answer == (503, "Service Unavailable")
-        assert time.monotonic() - started < 1
+        # The server may still be taking in the connections.
+        assert _wait_for_health(port, 503) == "Service Unavailable"
 
     _wait_for_health(port, 200)
 

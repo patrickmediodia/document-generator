@@ -7,6 +7,7 @@ import uuid
 
 import controlled_time
 import converter_stand_in
+import pytest
 
 from app import api_models
 from app import errors
@@ -320,6 +321,107 @@ def test_a_converter_that_ended_is_not_given_back() -> None:
         assert await _next_gets(turns) == "next"
 
     _with_a_waiting_request(scenario)
+
+
+def test_a_request_that_had_a_converter_goes_first() -> None:
+    """Checks one whose document did not reach the converter."""
+
+    async def scenario(
+        turns: dispatcher.Dispatcher[str], waiting: asyncio.Task[str]
+    ) -> None:
+        deadline = asyncio.get_running_loop().time() + 10
+        again = asyncio.create_task(turns.take(_ONE, deadline, again=True))
+        await _settle()
+        turns.offer("converter")
+        await _settle()
+
+        assert again.done()
+        assert not waiting.done()
+        waiting.cancel()
+
+    _with_a_waiting_request(scenario)
+
+
+def test_a_request_that_had_a_converter_waits_without_a_place(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks that a full queue does not refuse it."""
+
+    async def scenario(
+        turns: dispatcher.Dispatcher[str], waiting: asyncio.Task[str]
+    ) -> None:
+        monkeypatch.setattr(dispatcher, "PLACES", 0)
+        deadline = asyncio.get_running_loop().time() + 10
+        again = asyncio.create_task(turns.take(_ONE, deadline, again=True))
+        await _settle()
+
+        assert not again.done()
+        again.cancel()
+        waiting.cancel()
+
+    _with_a_waiting_request(scenario)
+
+
+def test_a_request_that_leaves_frees_its_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks that the next large document can wait."""
+
+    async def scenario(
+        turns: dispatcher.Dispatcher[str], waiting: asyncio.Task[str]
+    ) -> None:
+        monkeypatch.setattr(dispatcher, "WAITING_BYTES", 10)
+        deadline = asyncio.get_running_loop().time() + 10
+        leaving = asyncio.create_task(turns.take(_ONE, deadline, size=10))
+        await _settle()
+        leaving.cancel()
+        await _settle()
+
+        following = asyncio.create_task(turns.take(_ONE, deadline, size=10))
+        await _settle()
+
+        assert not following.done()
+        following.cancel()
+        waiting.cancel()
+
+    _with_a_waiting_request(scenario)
+
+
+def test_says_that_there_is_no_converter_once_the_last_one_has_left() -> None:
+    """Checks a request that was waiting for it."""
+
+    async def scenario(
+        running: converters.Converters, stand_ins: list[_Stand]
+    ) -> None:
+        busy = _convert(running, 1, "busy")
+        waiting = _convert(running, 1, "waiting")
+        await _settle()
+        stand_ins[0].close()
+        await _pass(10.1)
+
+        assert _code(busy) == api_models.ErrorCode.CONVERSION_FAILED
+        assert _code(waiting) == api_models.ErrorCode.CONVERTER_UNAVAILABLE
+
+    _run(1, scenario)
+
+
+def test_closes_a_converter_that_does_not_take_the_document() -> None:
+    """Checks the five seconds of sending."""
+
+    async def scenario(
+        running: converters.Converters, stand_ins: list[_Stand]
+    ) -> None:
+        del stand_ins  # It reads nothing.
+        large = b"x" * (20 * 1024 * 1024)
+        task = asyncio.create_task(running.convert(_ONE, large))
+        await _pass(4.9)
+        assert running.available
+        await _pass(0.2)
+
+        assert not running.available
+        task.cancel()
+
+    _run(1, scenario)
 
 
 def test_closes_a_converter_that_never_says_ready() -> None:
