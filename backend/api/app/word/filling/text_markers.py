@@ -20,6 +20,26 @@ def _kept(text: str) -> list[etree._Element]:
     return [run_text.text_element(text)] if text else []
 
 
+def _shown(
+    element: etree._Element, edits: Sequence[tuple[int, int, str]]
+) -> tuple[str, list[tuple[int, int, str]]]:
+    """Leaves out the spaces that Word does not show, so they stay unseen.
+
+    Returns:
+        The text, and the parts to replace, counted within it.
+    """
+    text, hidden = run_text.shown(element)
+    moved = [
+        (
+            min(max(start - hidden, 0), len(text)),
+            min(max(end - hidden, 0), len(text)),
+            new,
+        )
+        for start, end, new in edits
+    ]
+    return text, moved
+
+
 def _edit_in_place(
     element: etree._Element, edits: Sequence[tuple[int, int, str]]
 ) -> None:
@@ -28,10 +48,10 @@ def _edit_in_place(
     This takes far less memory and time than new elements, which answers need
     only for line breaks and tabs.
     """
-    original = element.text or ""
+    original, moved = _shown(element, edits)
     pieces: list[str] = []
     done = 0
-    for start, end, text in edits:
+    for start, end, text in moved:
         pieces += (original[done:start], run_text.clean(text))
         done = end
     pieces.append(original[done:])
@@ -53,10 +73,12 @@ def _rewrite(
         _edit_in_place(element, edits)
         return
     # A character saved as an element is always covered as a whole.
-    original = element.text or "" if element.tag == _TEXT else "-"
+    original, moved = "-", list(edits)
+    if element.tag == _TEXT:
+        original, moved = _shown(element, edits)
     written: list[etree._Element] = []
     done = 0
-    for start, end, text in edits:
+    for start, end, text in moved:
         written += _kept(original[done:start])
         written += run_text.elements(text)
         done = end

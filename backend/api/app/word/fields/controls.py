@@ -11,6 +11,7 @@ from app.word import markup
 from app.word.fields import names
 from app.word.fields import places
 from app.word.fields import prompts
+from app.word.values import checkbox_symbols
 
 REMOVED = (f"{markup.WORD}del", f"{markup.WORD}moveFrom")
 
@@ -102,9 +103,9 @@ def _holds_part_of_a_field(content: etree._Element) -> bool:
 
 
 def _is_ticked(checkbox: etree._Element) -> bool:
-    """Reads the state of a checkbox control, as Word does.
+    """Reads the state of a checkbox control.
 
-    The symbol that the control shows does not count, as Word ignores it too.
+    The symbol that the control shows does not count.
 
     Returns:
         True if the box is ticked. A missing or unknown state is unticked, and
@@ -113,7 +114,8 @@ def _is_ticked(checkbox: etree._Element) -> bool:
     state = checkbox.find(f"{markup.WORD_2010}checked")
     if state is None:
         return False
-    return state.get(f"{markup.WORD_2010}val", "true") in ("1", "true", "on")
+    value = checkbox_symbols.setting(state, "val")
+    return value is None or value in ("1", "true", "on")
 
 
 def _date_format(kind: etree._Element) -> str | None:
