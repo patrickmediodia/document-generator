@@ -195,3 +195,64 @@ def test_names_the_default_font_for_a_symbol_that_is_not_shown() -> None:
 
     (fonts,) = filled.find(root, ".//w:sdtContent/w:p/w:r/w:rPr/w:rFonts")
     assert fonts.get(filled.qualified("w:ascii")) == "MS Gothic"
+
+
+def _two_fonts_from_libreoffice(*, alone: bool, ticked: bool) -> str:
+    """Builds a box with a Wingdings tick and the usual empty box, as saved.
+
+    LibreOffice names neither font. A box alone in its paragraph shows a
+    symbol, and one inside a line shows text.
+
+    Returns:
+        The paragraph or control's XML.
+    """
+    font = "Wingdings" if ticked else "MS Gothic"
+    shown = "<w:t>\u2610</w:t>"
+    if ticked and alone:
+        shown = '<w:sym w:font="Wingdings" w:char="f0fc"/>'
+    elif ticked:
+        shown = "<w:t>\uf0fc</w:t>"
+    run = f'<w:r><w:rPr><w:rFonts w:ascii="{font}"/></w:rPr>{shown}</w:r>'
+    space, code = ("w", "00FC") if alone else ("w14", "fc")
+    control = (
+        '<w:sdt><w:sdtPr><w:tag w:val="a"/><w14:checkbox>'
+        f'<w14:checked {space}:val="{int(ticked)}"/>'
+        f'<w14:checkedState {space}:val="{code}"/>'
+        f'<w14:uncheckedState {space}:val="2610"/></w14:checkbox></w:sdtPr>'
+        "<w:sdtContent>{}</w:sdtContent></w:sdt>"
+    )
+    if alone:
+        return control.format(f"<w:p>{run}</w:p>")
+    return f"<w:p>{control.format(run)}</w:p>"
+
+
+@pytest.mark.parametrize("alone", [True, False], ids=["alone", "in-a-line"])
+@pytest.mark.parametrize(
+    ("ticked", "wanted"),
+    [(True, "\u2612"), (False, "\u2610")],
+    ids=["tick", "untick"],
+)
+def test_never_takes_a_font_for_a_symbol_of_the_other_kind(
+    alone: bool, ticked: bool, wanted: str
+) -> None:
+    """Checks that the box shows a box, and no letter or nothing."""
+    body = _two_fonts_from_libreoffice(alone=alone, ticked=not ticked)
+
+    root = _fill(body, ticked)
+
+    assert not filled.find(root, ".//w:sym")
+    assert filled.paragraphs(root) == [wanted]
+    fonts = filled.find(root, ".//w:sdtContent//w:r/w:rPr/w:rFonts")[-1]
+    assert fonts.get(filled.qualified("w:ascii")) == "MS Gothic"
+
+
+@pytest.mark.parametrize("code", ["00FE", "F0FE"])
+def test_shows_the_usual_box_for_a_symbol_of_an_unknown_font(
+    code: str,
+) -> None:
+    """Checks a symbol font's code where no font can be known."""
+    states = f'<w14:checkedState w:val="{code}"/>'
+
+    root = _fill(_saved_by_libreoffice("0", "\u2610", states), ticked=True)
+
+    assert filled.paragraphs(root) == ["\u2612"]

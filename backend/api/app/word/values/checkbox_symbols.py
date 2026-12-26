@@ -60,6 +60,18 @@ def number(code: str) -> int | None:
     return int(code, 16) if _CODE.fullmatch(code) else None
 
 
+def is_symbol_font_code(code: str | None) -> bool:
+    """Checks for a code that a symbol font would use.
+
+    Without its font, such a code would show a letter or nothing.
+
+    Returns:
+        True if it is below 0100 or in the private range from F000 to F0FF.
+    """
+    value = number(code or "")
+    return value is not None and (value < 0x100 or 0xF000 <= value <= 0xF0FF)
+
+
 def _own(code: str, font: str) -> Symbol | None:
     """Reads the symbol that a document names.
 

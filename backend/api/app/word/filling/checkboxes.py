@@ -44,26 +44,46 @@ def _shown(held: etree._Element) -> tuple[etree._Element, int, str] | None:
     return node, number, font
 
 
-def _font_shown(box: etree._Element, held: etree._Element) -> str | None:
-    """Reads the font in which the box shows one of its own symbols.
-
-    LibreOffice names no font with a box's symbols.
+def _gives(code: str | None, font: str, shown: int) -> bool:
+    """Checks whether a code in a font is the character shown.
 
     Returns:
-        The font, or None if the content shows neither symbol.
+        True if it is.
+    """
+    symbol = checkbox_symbols.choose(ticked=True, code=code, font=font)
+    # A code that names no symbol gives the default one in its own font.
+    return (symbol.code, symbol.font) == (shown, font)
+
+
+def _font_shown(
+    box: etree._Element, held: etree._Element, code: str | None
+) -> str | None:
+    """Finds the font of a symbol for which the box names none.
+
+    LibreOffice names no font with a box's symbols. The content's font is that
+    of the symbol it shows, and serves the other one only if both codes are of
+    a symbol font, or neither is.
+
+    Returns:
+        The font, or None if nothing tells it.
     """
     shown = _shown(held)
     if shown is None:
         return None
     _, number, font = shown
+    if _gives(code, font, number):
+        return font
+    symbolic = checkbox_symbols.is_symbol_font_code(code)
+    wanted = checkbox_symbols.choose(ticked=True, code=code, font=font)
+    if symbolic and not wanted.in_symbol_font:
+        return None
     for name in ("checkedState", "uncheckedState"):
         state = box.find(f"{markup.WORD_2010}{name}")
         if state is None:
             continue
-        code = checkbox_symbols.setting(state, "val")
-        own = checkbox_symbols.choose(ticked=True, code=code, font=font)
-        # A code that names no symbol gives the default one in its own font.
-        if (own.code, own.font) == (number, font):
+        other = checkbox_symbols.setting(state, "val")
+        same = checkbox_symbols.is_symbol_font_code(other) == symbolic
+        if same and _gives(other, font, number):
             return font
     return None
 
@@ -80,11 +100,13 @@ def _symbol(
     state = box.find(f"{markup.WORD_2010}{name}")
     if state is None:
         return checkbox_symbols.choose(ticked=ticked, code=None, font=None)
-    return checkbox_symbols.choose(
-        ticked=ticked,
-        code=checkbox_symbols.setting(state, "val"),
-        font=checkbox_symbols.setting(state, "font") or _font_shown(box, held),
-    )
+    code = checkbox_symbols.setting(state, "val")
+    font = checkbox_symbols.setting(state, "font")
+    if font is None:
+        font = _font_shown(box, held, code)
+        if font is None and checkbox_symbols.is_symbol_font_code(code):
+            code = None
+    return checkbox_symbols.choose(ticked=ticked, code=code, font=font)
 
 
 def _shows(held: etree._Element, symbol: checkbox_symbols.Symbol) -> bool:
