@@ -8,11 +8,19 @@ import sys
 import pytest
 
 BACKEND = pathlib.Path(__file__).resolve().parents[3] / "backend"
-SETTINGS = ("pyproject.toml", "word-imports.toml", "converter-imports.toml")
+SETTINGS = (
+    "pyproject.toml",
+    "word-imports.toml",
+    "converter-imports.toml",
+    "library-imports.toml",
+    "processing-imports.toml",
+)
 # The settings and the folder of each of Ruff's runs in check-static.sh.
 EVERYTHING = ("pyproject.toml", ".")
 WORD = ("word-imports.toml", "api/app/word")
 CONVERTER = ("converter-imports.toml", "converter")
+LIBRARY = ("library-imports.toml", "api/app/library")
+PROCESSING = ("processing-imports.toml", "api/app/processing")
 
 
 def _lint(
@@ -52,6 +60,9 @@ def _lint(
         (WORD, "api/app/word/planted.py", "import starlette"),
         (WORD, "api/app/word/planted.py", "import sqlite3"),
         (WORD, "api/app/word/planted.py", "import converter_service"),
+        (LIBRARY, "api/app/library/planted.py", "from app.web import guard"),
+        (LIBRARY, "api/app/library/planted.py", "from app.processing import x"),
+        (PROCESSING, "api/app/processing/planted.py", "from app.web import x"),
         (CONVERTER, "converter/tests/planted.py", "from app import errors"),
         (CONVERTER, "converter/converter_service/planted.py", "import app"),
         (CONVERTER, "converter/converter_service/planted.py", "import sqlite3"),
@@ -78,6 +89,12 @@ def test_refuses_a_wrong_import(
         (WORD, "api/app/word/planted.py", "from app import api_models"),
         (WORD, "api/app/word/planted.py", "from app import errors"),
         (CONVERTER, "converter/tests/planted.py", "import json"),
+        (LIBRARY, "api/app/library/planted.py", "from app.word import results"),
+        (
+            PROCESSING,
+            "api/app/processing/planted.py",
+            "from app.library import template_library",
+        ),
     ],
 )
 def test_accepts_a_right_import(

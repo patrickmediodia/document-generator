@@ -35,11 +35,18 @@ def remove(data_directory: pathlib.Path) -> None:
     """Removes the leftovers, when the app starts.
 
     The caller shares the library, so no restore is running. A save may be.
+
+    Raises:
+        StartError: The library's folders cannot be opened or changed.
     """
-    (data_directory / RESTORE_COPY).unlink(missing_ok=True)
-    # A new library has no folder to lock yet.
-    with (
-        contextlib.suppress(errors.LockedError, FileNotFoundError),
-        one_save(data_directory),
-    ):
-        (data_directory / SAVE_COPY).unlink(missing_ok=True)
+    try:
+        (data_directory / RESTORE_COPY).unlink(missing_ok=True)
+        # A new library has no folder to lock yet.
+        with (
+            contextlib.suppress(errors.LockedError, FileNotFoundError),
+            one_save(data_directory),
+        ):
+            (data_directory / SAVE_COPY).unlink(missing_ok=True)
+    except OSError as error:
+        message = errors.unopened_message(data_directory, error)
+        raise errors.StartError(message) from error

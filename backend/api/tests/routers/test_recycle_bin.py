@@ -8,7 +8,6 @@ import datetime
 import logging
 import pathlib
 import threading
-import time
 import uuid
 
 import apps
@@ -323,14 +322,6 @@ def test_uploading_repairs_the_file_of_a_template_in_the_bin(
     assert not stores.templates_without_their_file(data_directory)
 
 
-def _wait_for_converter(client: testclient.TestClient) -> None:
-    path = f"/api/templates/{uuid.UUID(int=0)}/pdfs"
-    deadline = time.monotonic() + 5
-    while client.post(path, json={"answers": {}}).status_code == 503:
-        assert time.monotonic() < deadline, "No converter is connected."
-        time.sleep(0.01)
-
-
 @pytest.mark.parametrize("taken", [False, True], ids=["free", "taken"])
 def test_cannot_be_opened_or_filled(
     data_directory: pathlib.Path, taken: bool
@@ -346,7 +337,7 @@ def test_cannot_be_opened_or_filled(
             ) as client,
             converter_stand_in.converting(folders.paths[0]),
         ):
-            _wait_for_converter(client)
+            converter_stand_in.wait_for_converter(client)
             template = _add(client)
             _delete(client, template.id)
             present = _add(client, _SECOND) if taken else None

@@ -21,6 +21,10 @@ uv run --locked ruff check --config word-imports.toml --select TID251 \
   api/app/word
 uv run --locked ruff check --config converter-imports.toml --select TID251 \
   converter
+uv run --locked ruff check --config library-imports.toml --select TID251 \
+  api/app/library
+uv run --locked ruff check --config processing-imports.toml --select TID251 \
+  api/app/processing
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
   "$checkers" "$container" "$speed"
 uv run --locked ruff check --config pyproject.toml --config lint.preview=true \

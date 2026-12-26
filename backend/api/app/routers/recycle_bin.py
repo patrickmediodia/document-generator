@@ -5,26 +5,33 @@ import uuid
 import fastapi
 
 from app import api_models
+from app.routers import error_responses
 from app.web import dependencies
 from app.web import local_source
 
-
-def _error(description: str) -> dict[str, object]:
-    return {"model": api_models.ErrorResponse, "description": description}
-
-
-_INVALID = _error("The request is invalid.")
-_NOT_SAVED = _error("The template store is unavailable, or the disk is full.")
+_INVALID = error_responses.error("The request is invalid.")
+_NOT_SAVED = error_responses.error(
+    "The template store is unavailable, or the disk is full."
+)
 
 
 router = fastapi.APIRouter(
     prefix="/api/recycle-bin",
     dependencies=[fastapi.Depends(local_source.require_local_source)],
-    responses={403: _error("The request came from another website or host.")},
+    responses={
+        403: error_responses.error(
+            "The request came from another website or host."
+        )
+    },
 )
 
 
-@router.get("", responses={503: _error("The template store is unavailable.")})
+@router.get(
+    "",
+    responses={
+        503: error_responses.error("The template store is unavailable.")
+    },
+)
 def list_recycle_bin(
     recycle_bin: dependencies.RecycleBinDep,
 ) -> api_models.RecycleBin:
@@ -36,7 +43,9 @@ def list_recycle_bin(
     "/{template_id}",
     status_code=204,
     responses={
-        404: _error("The recycle bin has no template with this ID."),
+        404: error_responses.error(
+            "The recycle bin has no template with this ID."
+        ),
         422: _INVALID,
         503: _NOT_SAVED,
     },
@@ -54,7 +63,7 @@ def delete_for_good(
     " a number behind its name if another one has it by now. A template that"
     " is in the gallery stays as it is.",
     responses={
-        404: _error("No template has this ID."),
+        404: error_responses.error("No template has this ID."),
         422: _INVALID,
         503: _NOT_SAVED,
     },

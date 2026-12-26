@@ -309,12 +309,12 @@ remove in Word.
 | --- | --- |
 | Parts of the document | Only [listed kinds](../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
 | Linked pictures and other linked content | Refused |
-| Attached template | A path that starts with a drive letter, or `file:///` and a folder. Web and network addresses are refused |
+| Attached template | A path that starts with a drive letter, or `file:///` with a drive letter or a top folder of macOS or Linux, such as `file:///Users/`. Web and network addresses and Windows device paths are refused, as are `file:///` paths with `.` or `..` |
 | Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
 | Word fields | Only [listed codes](../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
 | Online video | Refused, as it holds web page code |
 | Mail merge data source | Refused |
-| Addresses in VML shapes and SVG pictures | Refused unless they point inside the document |
+| Addresses in VML shapes and SVG pictures | Refused unless they point inside the document. In SVG, this covers every attribute, stylesheet and animated value. Names of namespaces, labels and metadata are not addresses |
 | Chart workbook | An ordinary `.xlsx` without macros, outside links, data connections or embedded objects. Web links in cells are fine |
 
 Each field is judged as Word could show it: in each alternative that Word saves

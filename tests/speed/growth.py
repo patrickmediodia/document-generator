@@ -18,7 +18,7 @@ import word_files
 
 from app import errors
 from app.processing import checking
-from app.web import uploads
+from app.processing import uploads
 from app.word import fill
 from app.word import results
 from app.word.filling import prepare
