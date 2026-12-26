@@ -1,0 +1,18 @@
+# What the code for Word documents may not import: the web, the library and
+# whatever runs it. Pass it to Ruff with `--select TID251`.
+extend = "pyproject.toml"
+
+[lint.per-file-ignores]
+
+[lint.flake8-tidy-imports.banned-api]
+"app.backup".msg = "word/ knows nothing of the library."
+"app.config".msg = "word/ knows nothing of the settings."
+"app.library".msg = "word/ knows nothing of the library."
+"app.main".msg = "word/ knows nothing of the web."
+"app.processing".msg = "word/ knows nothing of what runs it."
+"app.routers".msg = "word/ knows nothing of the web."
+"app.web".msg = "word/ knows nothing of the web."
+fastapi.msg = "word/ knows nothing of the web."
+starlette.msg = "word/ knows nothing of the web."
+sqlite3.msg = "word/ knows nothing of the library."
+converter_service.msg = "The app and the converter never import each other."

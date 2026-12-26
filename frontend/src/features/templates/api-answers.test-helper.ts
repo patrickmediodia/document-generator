@@ -1,0 +1,105 @@
+/* The answers that a fake API gives in tests. */
+interface Summary {
+  id: string;
+  name: string;
+  uploaded_at: string;
+  sha256: string;
+  field_count: number;
+}
+
+/** 64 hex characters that differ from one name to the next. */
+export function hashOf(name: string): string {
+  const codes = Array.from(name, (letter) => letter.charCodeAt(0).toString(16));
+  return codes.join('').padEnd(64, '0').slice(0, 64);
+}
+
+export function summary(name: string, fieldCount = 2): Summary {
+  return {
+    id: `id of ${name}`,
+    name,
+    uploaded_at: '2026-12-20T12:00:00Z',
+    sha256: hashOf(name),
+    field_count: fieldCount,
+  };
+}
+
+export function listOf(...templates: Summary[]): Response {
+  return Response.json({templates});
+}
+
+export function refusal(
+  status: number,
+  message: string,
+  code = 'some_code',
+): Response {
+  return Response.json({code, message}, {status});
+}
+
+/** A notice about an item left out, or one with a code of its own. */
+type SentNotice = string | {code: string; message: string};
+
+function toNotice(notice: SentNotice) {
+  return typeof notice === 'string'
+    ? {code: 'locked_content', message: notice}
+    : notice;
+}
+
+function templateBody(
+  {name, uploaded_at: uploadedAt, sha256, field_count: fieldCount}: Summary,
+  notices: SentNotice[],
+) {
+  return {
+    id: `id of ${name}`,
+    name,
+    uploaded_at: uploadedAt,
+    sha256,
+    fields: Array.from({length: fieldCount}, () => ({})),
+    notices: notices.map(toNotice),
+  };
+}
+
+/** One template as the API sends it, with the status that it comes with. */
+export function templateAnswer(
+  status: 200 | 201,
+  template: Summary,
+  notices: SentNotice[] = [],
+): Response {
+  return Response.json(templateBody(template, notices), {status});
+}
+
+/** The answer to an upload of a file whose template is in the recycle bin. */
+export function binnedAnswer(
+  template: Summary,
+  deletedAt: string,
+  sameName: Summary | null = null,
+): Response {
+  const same = sameName && {id: sameName.id, name: sameName.name};
+  const deletion = {deleted_at: deletedAt, same_name: same};
+  return Response.json({...templateBody(template, []), ...deletion});
+}
+
+export function createdTemplate(
+  name: string,
+  fieldCount: number,
+  notices: SentNotice[] = [],
+): Response {
+  return templateAnswer(201, summary(name, fieldCount), notices);
+}
+
+/** A request that no answer arrives for. It ends when it is aborted. */
+export async function noAnswer(init: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    init.signal?.addEventListener('abort', () =>
+      reject(new DOMException('Aborted', 'AbortError')),
+    );
+  });
+}
+
+/** The answer to a restore: the template as it is in the gallery again. */
+export function restoredAnswer(template: Summary): Response {
+  return Response.json({...templateBody(template, []), id: template.id});
+}
+
+export function noContent(): Response {
+  return new Response(null, {status: 204});
+}

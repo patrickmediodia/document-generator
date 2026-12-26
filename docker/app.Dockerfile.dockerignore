@@ -1,0 +1,31 @@
+# Only what is named here can enter the image. Each Python folder has its own
+# line, because Podman does not look into folders for a `**` pattern.
+**
+
+!backend/api/app/*.py
+!backend/api/app/backup/*.py
+!backend/api/app/library/*.py
+!backend/api/app/library/database/*.py
+!backend/api/app/processing/*.py
+!backend/api/app/processing/pdf/*.py
+!backend/api/app/routers/*.py
+!backend/api/app/web/*.py
+!backend/api/app/word/*.py
+!backend/api/app/word/fields/*.py
+!backend/api/app/word/filling/*.py
+!backend/api/app/word/isolation/*.py
+!backend/api/app/word/package/*.py
+!backend/api/app/word/rules/*.py
+!backend/api/app/word/values/*.py
+!backend/pyproject.toml
+!backend/uv.lock
+!frontend/index.html
+!frontend/package.json
+!frontend/package-lock.json
+# The build takes only what the page imports.
+!frontend/src
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+
+**/*.test.ts
+**/*.test.tsx

@@ -58,13 +58,13 @@ def test_noqa_string(tmp_path: pathlib.Path) -> None:
         "backend/test_missed.py",
         "scripts/other/missed_test.py",
         "frontend/app.test.tsx",
-        "frontend/tests/missed.spec.ts",
+        "tests/missed.spec.ts",
+        "frontend/tests/e2e/missed.spec.ts",
         "other/example.test.js",
         "other/example.spec.mts",
-        "backend/tests/build/test_missed.py",
-        "frontend/src/cypress/missed.test.ts",
-        "frontend/src/vitest.config.test.ts",
-        "frontend/tests/e2e/node_modules/missed.spec.ts",
+        "backend/api/tests/build/test_missed.py",
+        "frontend/src/node_modules/missed.test.ts",
+        "tests/e2e/node_modules/missed.spec.ts",
     ],
 )
 def test_misplaced_test(tmp_path: pathlib.Path, name: str) -> None:
@@ -80,20 +80,20 @@ def test_misplaced_test(tmp_path: pathlib.Path, name: str) -> None:
 )
 def test_pytest_exclusions(tmp_path: pathlib.Path, directory: str) -> None:
     """Reject tracked tests in pytest-excluded directories."""
-    missed = f"backend/tests/{directory}/test_missed.py"
+    missed = f"backend/api/tests/{directory}/test_missed.py"
     result = _run(
         tmp_path,
         "check_test_scopes.py",
         {
             missed: "def test_missed(): pass\n",
-            "backend/tests/test_visible.py": "def test_visible(): pass\n",
-            "backend/tests/virtualenv/pyvenv.cfg": "",
-            "backend/tests/conda/conda-meta/history": "",
+            "backend/api/tests/test_visible.py": "def test_visible(): pass\n",
+            "backend/api/tests/virtualenv/pyvenv.cfg": "",
+            "backend/api/tests/conda/conda-meta/history": "",
         },
     )
     collected = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", "tests"],
-        cwd=tmp_path / "backend",
+        cwd=tmp_path / "backend/api",
         capture_output=True,
         text=True,
         check=False,
@@ -108,13 +108,18 @@ def test_pytest_exclusions(tmp_path: pathlib.Path, directory: str) -> None:
 def test_valid_test_scopes(tmp_path: pathlib.Path) -> None:
     """Accept test files in the existing and new test suites."""
     names = (
-        "backend/tests/unit/test_example.py",
+        "backend/api/tests/unit/test_example.py",
         "scripts/pylint_plugins/tests/example_test.py",
         "scripts/ci/tests/test_checks.py",
+        "backend/converter/tests/test_safety.py",
         "frontend/src/example.test.tsx",
-        "frontend/tests/e2e/example.spec.ts",
+        "tests/e2e/example.spec.ts",
         "frontend/src/example.spec.cts",
-        "frontend/tests/e2e/example.test.mjs",
+        "tests/e2e/example.test.mjs",
+        "frontend/src/cypress/example.test.ts",
+        "frontend/src/dist/example.test.ts",
+        "frontend/src/.cache/example.test.ts",
+        "frontend/src/vitest.config.test.ts",
     )
     result = _run(tmp_path, "check_test_scopes.py", dict.fromkeys(names, ""))
     assert result.returncode == 0
@@ -170,6 +175,34 @@ def test_invalid_workflow(
     assert diagnostic in result.stdout + result.stderr
 
 
+@pytest.mark.parametrize(
+    "run",
+    [
+        "|\n          echo one\n          echo two",
+        "echo one; echo two",
+        "echo one && echo two",
+        "echo one | cat",
+        'echo "$(date)"',
+        "export NAME=value",
+    ],
+)
+def test_workflow_run_of_more_than_one_command(
+    tmp_path: pathlib.Path, run: str
+) -> None:
+    """Reject run steps whose commands belong in a script."""
+    result = _run(
+        tmp_path,
+        "check_shell.py",
+        {
+            ".github/workflows/ci.yml": (
+                f"jobs:\n  check:\n    steps:\n      - run: {run}\n"
+            )
+        },
+    )
+    assert result.returncode == 1
+    assert "step 1: run one command" in result.stderr
+
+
 def test_duplicate_workflow_keys(tmp_path: pathlib.Path) -> None:
     """Reject duplicate mapping keys before any shell checks run."""
     result = _run(
@@ -213,10 +246,9 @@ def test_valid_shell(tmp_path: pathlib.Path) -> None:
         "tool.sh": "#!/bin/sh\nif true; then\n  exit 12\nfi\n",
         "bin/tool": "#!/bin/bash\nexit 12\n",
         ".github/workflows/ci.yml": (
-            "jobs:\n  check:\n    steps:\n      - run: |\n"
-            "          values=(a b)\n"
-            "          printf '%s\\n' \"${values[@]}\"\n"
-            "          exit 12\n"
+            "jobs:\n  check:\n    steps:\n      - run: >-\n"
+            '          printf %s "${GITHUB_SHA}"\n'
+            '          >>"${GITHUB_OUTPUT}"\n'
         ),
     }
     result = _run(tmp_path, "check_shell.py", files)

@@ -15,6 +15,422 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+  /api/templates:
+    get:
+      summary: List Templates
+      description: Returns every template that can be read, newest first.
+      operationId: list_templates_api_templates_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateList'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Upload Template
+      description: Checks, scans and stores a Word document.
+      operationId: upload_template_api_templates_post
+      parameters:
+      - name: filename
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          title: Filename
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+            schema:
+              type: string
+              format: binary
+          application/vnd.openxmlformats-officedocument.wordprocessingml.template:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The file is already stored, in the gallery or in the recycle bin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoredTemplate'
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The file is over 10 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: The content type is not a Word document type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request or document was rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, too many files are
+            being checked, or the library or its disk is full.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}:
+    get:
+      summary: Get Template
+      description: Returns one template with its fields.
+      operationId: get_template_api_templates__template_id__get
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID, or it is in the recycle bin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete Template
+      description: Moves one template to the recycle bin, which removes it
+        after 30 days. A template that is there already stays as it is.
+      operationId: delete_template_api_templates__template_id__delete
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}/documents:
+    post:
+      summary: Create Document
+      description: Fills a template and returns the Word document. Stores nothing.
+      operationId: create_document_api_templates__template_id__documents_post
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentRequest'
+      responses:
+        '200':
+          description: The finished document.
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID, or it is in the recycle bin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The answers are too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request or an answer was rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The file of the template is missing or damaged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, too many documents are
+            being made, or documents cannot be filled just now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}/pdfs:
+    post:
+      summary: Create Pdf
+      description: Fills a template and returns it as a PDF. Stores nothing.
+      operationId: create_pdf_api_templates__template_id__pdfs_post
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentRequest'
+      responses:
+        '200':
+          description: The finished document as a PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID, or it is in the recycle bin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The answers are too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request or an answer was rejected, or the document cannot
+            be made into a PDF.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The file of the template is missing or damaged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, too many documents are
+            being made, documents cannot be filled just now, or no converter is connected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/recycle-bin:
+    get:
+      summary: List Recycle Bin
+      description: Returns every readable deleted template, the last deleted first.
+      operationId: list_recycle_bin_api_recycle_bin_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecycleBin'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/recycle-bin/{template_id}:
+    delete:
+      summary: Delete For Good
+      description: Removes one template in the recycle bin, and its file,
+        for good.
+      operationId: delete_for_good_api_recycle_bin__template_id__delete
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The recycle bin has no template with this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, or the disk is full.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/recycle-bin/{template_id}/restore:
+    post:
+      summary: Restore Template
+      description: Brings a template in the recycle bin back to the gallery,
+        with a number behind its name if another one has it by now. A
+        template that is in the gallery stays as it is.
+      operationId: restore_template_api_recycle_bin__template_id__restore_post
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Template'
+        '403':
+          description: The request came from another website or host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, or the disk is full.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     HealthResponse:
@@ -27,3 +443,422 @@ components:
           const: ok
       required:
         - status
+    ChoiceField:
+      title: ChoiceField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: choice
+        allows_other:
+          title: Allows Other
+          type: boolean
+        options:
+          title: Options
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoiceOption'
+        start:
+          title: Start
+          type: string
+          default: ''
+          description: What the template's list control shows, or empty.
+      required:
+      - id
+      - label
+      - occurrences
+      - type
+      - allows_other
+      - options
+    CheckboxField:
+      title: CheckboxField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: checkbox
+        checked:
+          title: Checked
+          type: boolean
+          default: false
+          description: Whether the template has every box of this name ticked.
+        differs:
+          title: Differs
+          type: boolean
+          default: false
+          description: Whether only some boxes of this name are ticked.
+      required:
+      - id
+      - label
+      - occurrences
+      - type
+    ChoiceOption:
+      title: ChoiceOption
+      type: object
+      properties:
+        label:
+          title: Label
+          type: string
+        value:
+          title: Value
+          type: string
+      required:
+      - label
+      - value
+    DateField:
+      title: DateField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: date
+        date_format:
+          title: Date Format
+          anyOf:
+          - type: string
+          - type: 'null'
+        start:
+          title: Start
+          type: string
+          default: ''
+          description: The template's date as YYYY-MM-DD, or empty.
+      required:
+      - id
+      - label
+      - occurrences
+      - type
+      - date_format
+    DocumentRequest:
+      title: DocumentRequest
+      type: object
+      properties:
+        answers:
+          title: Answers
+          type: object
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: boolean
+      required:
+      - answers
+    ErrorResponse:
+      title: ErrorResponse
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          title: Message
+          type: string
+        same_name:
+          anyOf:
+          - $ref: '#/components/schemas/TemplateName'
+          - type: 'null'
+          description: The gallery's template of this name, if any.
+      required:
+      - code
+      - message
+    ErrorCode:
+      title: ErrorCode
+      type: string
+      enum:
+      - invalid_request
+      - request_not_allowed
+      - template_not_found
+      - template_in_recycle_bin
+      - file_too_large
+      - unsupported_media_type
+      - not_word_document
+      - damaged_file
+      - contents_too_large
+      - contains_macros
+      - unsafe_content
+      - no_fields
+      - field_conflict
+      - storage_unavailable
+      - template_file_damaged
+      - library_full
+      - disk_full
+      - check_failed
+      - server_busy
+      - answers_too_large
+      - invalid_answers
+      - conversion_failed
+      - converter_unavailable
+    Notice:
+      title: Notice
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/NoticeCode'
+        message:
+          title: Message
+          type: string
+      required:
+      - code
+      - message
+    NoticeCode:
+      title: NoticeCode
+      type: string
+      enum:
+      - malformed_marker
+      - unsupported_control
+      - locked_content
+      - differing_checkboxes
+      - marker_in_equation
+      - starts_empty
+      - differing_titles
+      - name_left
+    Template:
+      title: Template
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        uploaded_at:
+          title: Uploaded At
+          type: string
+          format: date-time
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        fields:
+          title: Fields
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateField'
+        notices:
+          title: Notices
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+      required:
+      - id
+      - name
+      - uploaded_at
+      - sha256
+      - fields
+      - notices
+    StoredTemplate:
+      title: StoredTemplate
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        uploaded_at:
+          title: Uploaded At
+          type: string
+          format: date-time
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        fields:
+          title: Fields
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateField'
+        notices:
+          title: Notices
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+        deleted_at:
+          title: Deleted At
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: When it went to the recycle bin, if it is there.
+        same_name:
+          anyOf:
+          - $ref: '#/components/schemas/TemplateName'
+          - type: 'null'
+          description: The gallery's template of this name, if any.
+      required:
+      - id
+      - name
+      - uploaded_at
+      - sha256
+      - fields
+      - notices
+    TemplateName:
+      title: TemplateName
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+      required:
+      - id
+      - name
+    RecycleBin:
+      title: RecycleBin
+      type: object
+      properties:
+        templates:
+          title: Templates
+          type: array
+          items:
+            $ref: '#/components/schemas/DeletedTemplate'
+      required:
+      - templates
+    DeletedTemplate:
+      title: DeletedTemplate
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        deleted_at:
+          title: Deleted At
+          type: string
+          format: date-time
+        days_left:
+          title: Days Left
+          type: integer
+          description: "Days the app still has to run. 0: within a day."
+        size:
+          title: Size
+          type: integer
+          description: The bytes that its files take.
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - id
+      - name
+      - deleted_at
+      - days_left
+      - size
+      - sha256
+    TemplateField:
+      title: TemplateField
+      oneOf:
+      - $ref: '#/components/schemas/TextField'
+      - $ref: '#/components/schemas/DateField'
+      - $ref: '#/components/schemas/ChoiceField'
+      - $ref: '#/components/schemas/CheckboxField'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/TextField'
+          date: '#/components/schemas/DateField'
+          choice: '#/components/schemas/ChoiceField'
+          checkbox: '#/components/schemas/CheckboxField'
+    TemplateList:
+      title: TemplateList
+      type: object
+      properties:
+        templates:
+          title: Templates
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSummary'
+      required:
+      - templates
+    TemplateSummary:
+      title: TemplateSummary
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+          format: uuid
+        name:
+          title: Name
+          type: string
+        uploaded_at:
+          title: Uploaded At
+          type: string
+          format: date-time
+        sha256:
+          title: Sha256
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        field_count:
+          title: Field Count
+          type: integer
+      required:
+      - id
+      - name
+      - uploaded_at
+      - sha256
+      - field_count
+    TextField:
+      title: TextField
+      type: object
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+        occurrences:
+          title: Occurrences
+          type: integer
+        type:
+          title: Type
+          type: string
+          const: text
+        start:
+          title: Start
+          type: string
+          default: ''
+          description: The text that the template's control holds, or empty.
+      required:
+      - id
+      - label
+      - occurrences
+      - type

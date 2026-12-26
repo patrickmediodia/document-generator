@@ -1,0 +1,10 @@
+# Only what is listed here reaches the build.
+**
+!backend/converter/converter_service/*.py
+!backend/converter/fonts.conf
+!backend/converter/tests/inside/app_side.py
+!backend/converter/tests/inside/clutter.py
+!backend/converter/tests/inside/harm.py
+!backend/converter/tests/inside/meddling.py
+!backend/converter/tests/inside/pdf_reading.py
+!backend/converter/tests/inside/stand_in.py

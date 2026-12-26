@@ -1,0 +1,81 @@
+/*
+ * The stand-in converter of the browser tests, and the folder it connects in.
+ * A test that uses it gets it from here, so that it is stopped however the test
+ * ends.
+ */
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+import {expect} from '@playwright/test';
+
+import {test as base} from './library';
+
+/** Shared by the app and the stand-in, as the two share a volume. */
+export const converterFolder = join(tmpdir(), 'docgen-browser-converter');
+
+interface Converter {
+  /** Waits until it has written this line. */
+  says: (line: 'connected' | 'received' | 'stopped') => Promise<void>;
+  stop: () => Promise<void>;
+}
+
+type Mode = 'convert' | 'fail' | 'hold';
+
+/** Starts a converter's process, which is not yet connected. */
+function spawnConverter(mode: Mode): Converter {
+  const process = spawn(
+    'uv',
+    [
+      'run',
+      '--locked',
+      'python',
+      'tests/helpers/server/browser_converter.py',
+      converterFolder,
+      mode,
+    ],
+    {
+      cwd: join(import.meta.dirname, '../../../backend/api'),
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
+  let written = '';
+  process.stdout.setEncoding('utf8');
+  process.stdout.on('data', (text: string) => {
+    written += text;
+  });
+  return {
+    async says(line) {
+      await expect.poll(() => written.split('\n')).toContain(line);
+    },
+    async stop() {
+      // One that has ended by itself sends no second "exit".
+      if (process.exitCode === null && process.signalCode === null) {
+        const ended = once(process, 'exit');
+        process.kill();
+        await ended;
+      }
+    },
+  };
+}
+
+interface ConverterFixtures {
+  /** Starts a converter, and returns once the app holds its connection. */
+  startConverter: (mode: Mode) => Promise<Converter>;
+}
+
+export const test = base.extend<ConverterFixtures>({
+  // eslint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern: here, nothing.
+  startConverter: async ({}, use) => {
+    const started: Converter[] = [];
+    await use(async (mode) => {
+      const converter = spawnConverter(mode);
+      // Before the wait, so that one that never connects is stopped too.
+      started.push(converter);
+      await converter.says('connected');
+      return converter;
+    });
+    await Promise.all(started.map(async (converter) => converter.stop()));
+  },
+});

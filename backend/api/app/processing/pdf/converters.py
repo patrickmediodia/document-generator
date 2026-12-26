@@ -1,0 +1,148 @@
+"""Turns a finished document into a PDF with whichever converter is free."""
+
+import asyncio
+from collections.abc import Sequence
+import logging
+import pathlib
+import socket
+import types
+from typing import Self
+import uuid
+
+from app import api_models
+from app import errors
+from app.processing import work_queue
+from app.processing.pdf import conversation
+from app.processing.pdf import dispatcher
+from app.processing.pdf import sockets
+from app.processing.pdf import wire
+
+WAIT_SECONDS = 10.0
+FAILED = (
+    api_models.ErrorCode.CONVERSION_FAILED,
+    (
+        "This document can't be made into a PDF here. Download the Word file "
+        "and save it as a PDF in Word."
+    ),
+)
+UNAVAILABLE = (
+    api_models.ErrorCode.CONVERTER_UNAVAILABLE,
+    "PDFs can't be made just now. The Word download still works.",
+)
+_LOGGER = logging.getLogger("uvicorn.error")
+
+
+class Converters:
+    """The converters that connect to the app, one in each folder."""
+
+    def __init__(self, folders: Sequence[pathlib.Path]) -> None:
+        """Sets the folders that are shared with converters."""
+        self._folders = tuple(folders)
+        self._turns = dispatcher.Dispatcher[conversation.Conversation]()
+        self._listeners: list[socket.socket] = []
+        self._tasks: list[asyncio.Task[None]] = []
+
+    @property
+    def available(self) -> bool:
+        """Whether any converter is connected."""
+        return self._turns.available
+
+    async def _hold(self, connection: socket.socket) -> None:
+        await conversation.Conversation(connection, self._turns).hold()
+
+    async def __aenter__(self) -> Self:
+        """Starts to listen, without waiting for any converter.
+
+        A folder whose socket cannot be made is left out, with one line in the
+        log.
+
+        Returns:
+            Itself.
+        """
+        for folder in self._folders:
+            try:
+                listener = sockets.listen(folder)
+            except OSError as error:
+                _LOGGER.warning(
+                    "No converter can connect in %s: %s", folder, error.strerror
+                )
+                continue
+            self._listeners.append(listener)
+            self._tasks.append(
+                asyncio.create_task(sockets.serve(listener, self._hold))
+            )
+        return self
+
+    async def __aexit__(
+        self,
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: types.TracebackType | None,
+    ) -> None:
+        """Hangs up on every converter and stops listening."""
+        for task in self._tasks:
+            task.cancel()
+        if self._tasks:
+            await asyncio.wait(self._tasks)
+        for listener in self._listeners:
+            listener.close()
+
+    async def _take(
+        self,
+        template: uuid.UUID,
+        deadline: float,
+        size: int,
+        *,
+        again: bool,
+    ) -> conversation.Conversation:
+        """Waits for a converter.
+
+        Returns:
+            The one to use.
+
+        Raises:
+            errors.RefusedError: None became free, or none is connected.
+        """
+        try:
+            return await self._turns.take(
+                template, deadline, size=size, again=again
+            )
+        except dispatcher.FullError as error:
+            raise errors.RefusedError(*work_queue.FILLING_BUSY) from error
+        except TimeoutError as error:
+            refusal = work_queue.FILLING_BUSY if self.available else UNAVAILABLE
+            raise errors.RefusedError(*refusal) from error
+
+    async def convert(self, template: uuid.UUID, document: bytes) -> bytes:
+        """Makes a PDF of a filled document.
+
+        Cancelling it stops the conversion.
+
+        Args:
+            template: The document's template, which can use only some of the
+                converters at once.
+            document: The filled document.
+
+        Returns:
+            The PDF.
+
+        Raises:
+            errors.RefusedError: There is no converter or no free one, or the
+                document cannot be converted.
+        """
+        if not self.available:
+            raise errors.RefusedError(*UNAVAILABLE)
+        if len(document) > wire.MAX_DOCUMENT_BYTES:
+            raise errors.RefusedError(*FAILED)
+        deadline = asyncio.get_running_loop().time() + WAIT_SECONDS
+        again = False
+        while True:
+            converter = await self._take(
+                template, deadline, len(document), again=again
+            )
+            try:
+                return await converter.convert(template, document)
+            except conversation.NotSentError:
+                again = True
+            except conversation.FailedError as error:
+                raise errors.RefusedError(*FAILED) from error

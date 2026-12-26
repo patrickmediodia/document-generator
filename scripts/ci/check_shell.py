@@ -1,6 +1,10 @@
-"""Check tracked shell files and inline workflow Bash without executing them."""
+"""Check tracked shell files and inline workflow Bash without executing them.
+
+A workflow's run step is one command, so that what it does is in a script.
+"""
 
 from collections.abc import Hashable, Iterator
+import json
 import os
 import pathlib
 import re
@@ -186,6 +190,44 @@ def workflow_scripts(path: pathlib.Path) -> Iterator[tuple[str, str]]:
                 yield label, run if run.endswith("\n") else run + "\n"
 
 
+def commands_inside(node: object) -> bool:
+    """Look for a command substitution anywhere in a parsed command.
+
+    Returns:
+        True if the node or anything below it runs commands of its own.
+    """
+    if isinstance(node, dict):
+        if node.get("Type") in {"CmdSubst", "ProcSubst"}:
+            return True
+        return any(map(commands_inside, node.values()))
+    return isinstance(node, list) and any(map(commands_inside, node))
+
+
+def one_command(source: str) -> bool:
+    """Check that a snippet is one line that runs one program.
+
+    Returns:
+        True for a simple command without command substitutions.
+    """
+    if len(source.strip().splitlines()) != 1:
+        return False
+    result = subprocess.run(
+        ["shfmt", "-ln=bash", "--to-json"],
+        input=source,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return False
+    statements = json.loads(result.stdout).get("Stmts", [])
+    return (
+        len(statements) == 1
+        and statements[0].get("Cmd", {}).get("Type") == "CallExpr"
+        and not commands_inside(statements)
+    )
+
+
 def check_source(
     label: str, *, arguments: tuple[str, ...], source: str | None = None
 ) -> bool:
@@ -200,7 +242,9 @@ def check_source(
         checker_options = ("--shell=bash",)
         formatter_options += ("-ln=bash",)
     failed = False
-    for tool, options in zip(TOOLS, (checker_options, formatter_options)):
+    for tool, options in zip(
+        TOOLS, (checker_options, formatter_options), strict=True
+    ):
         print(f"{tool}: {label}", flush=True)
         result = subprocess.run(
             [tool, *options, *arguments],
@@ -232,6 +276,12 @@ def main() -> int:
             location = str(workflow)
             for label, source in workflow_scripts(workflow):
                 passed &= check_source(label, arguments=("-",), source=source)
+                if not one_command(source):
+                    print(
+                        f"{label}: run one command, and put more in a script",
+                        file=sys.stderr,
+                    )
+                    passed = False
     except (
         OSError,
         ValueError,

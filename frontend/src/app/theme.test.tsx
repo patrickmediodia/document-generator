@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+
+import {webDarkTheme, webLightTheme} from '@fluentui/react-components';
+import {act, cleanup, render, screen} from '@testing-library/react';
+import {afterEach, expect, test, vi} from 'vitest';
+
+import {App} from './app';
+import {stubColorScheme} from '@/components/color-scheme.test-helper';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+// FluentProvider publishes its theme as CSS variables on its own element.
+function appliedToken(name: string): string | undefined {
+  const main = screen.getByRole('main');
+  return [...document.styleSheets]
+    .flatMap((sheet) => [...sheet.cssRules])
+    .filter((rule) => rule instanceof CSSStyleRule)
+    .filter((rule) => main.matches(`:is(${rule.selectorText}) *`))
+    .map((rule) => rule.style.getPropertyValue(`--${name}`).trim())
+    .find((value) => value !== '');
+}
+
+function renderApp() {
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({templates: []})));
+  render(<App />);
+}
+
+test.each([
+  {scheme: 'light', dark: false, theme: webLightTheme},
+  {scheme: 'dark', dark: true, theme: webDarkTheme},
+])('uses the $scheme theme on first render', ({dark, theme}) => {
+  stubColorScheme(dark);
+
+  renderApp();
+
+  expect(appliedToken('colorNeutralBackground2')).toBe(
+    theme.colorNeutralBackground2,
+  );
+});
+
+test('follows a change of the system color preference', () => {
+  const colorScheme = stubColorScheme(false);
+  renderApp();
+
+  act(() => colorScheme.set(true));
+  expect(appliedToken('colorNeutralBackground2')).toBe(
+    webDarkTheme.colorNeutralBackground2,
+  );
+
+  act(() => colorScheme.set(false));
+  expect(appliedToken('colorNeutralBackground2')).toBe(
+    webLightTheme.colorNeutralBackground2,
+  );
+});
+
+test('stops listening for preference changes when unmounted', () => {
+  const colorScheme = stubColorScheme(false);
+  renderApp();
+  expect(colorScheme.listenerCount()).toBeGreaterThan(0);
+
+  cleanup();
+
+  expect(colorScheme.listenerCount()).toBe(0);
+});

@@ -18,6 +18,9 @@ types, and regenerate them from the specification whenever they need to change.
 
 ## Coding conventions
 
+Give each file one job, and say it in its first line. Keep a constant beside its
+only reader.
+
 ### Frontend
 
 - Follow Google's TypeScript conventions when editing `.ts` or `.tsx` files. Use
@@ -32,9 +35,19 @@ types, and regenerate them from the specification whenever they need to change.
   not hard-coded colors or theme CSS variables. Keep one `FluentProvider` at the
   application root. Do not add another component library or CSS framework, or a
   Fluent `-preview` or `-compat` package, without an approved plan.
+- ESLint and Knip enforce these conventions, the import rules between folders, and
+  unused code. The rules are in `frontend/eslint/`, applied by
+  `frontend/eslint.config.js` and `tests/e2e/eslint.config.js`. Fix the code rather
+  than disabling a rule. If a rule is wrong for a line, disable only that rule on
+  that line and give the reason after `--`. If it is wrong for correct code in
+  general, propose a configuration change. When you add a group of rules, add a
+  planted fault to `frontend/src/eslint-*.test.ts`. Lint cannot see what
+  Fluent components render, so also check names, focus and keyboard use in the
+  browser.
 
 ### Backend
 
+- Routers declare operations and call code elsewhere.
 - Follow Google's Python conventions when editing `.py` files. Use four-space
   indentation, type annotations and Google-style docstrings. Review changes
   against the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).
@@ -45,10 +58,23 @@ types, and regenerate them from the specification whenever they need to change.
   Even with [strict mypy](backend/pyproject.toml) (`disallow_any_explicit`,
   `ignore-without-code`), `response.json()` can still yield an inferred `Any`.
 
+### Lean
+
+- Follow the [Mathlib style](https://mathlib.org/contribute/style.html) in
+  `tests/proofs/`: 100 columns and two-space proofs. Lean has no official formatter, so
+  review covers layout.
+- Lean's own linters run in the build, and a warning is an error. Every
+  definition needs a description.
+- Each file starts with its job in plain words. No proof uses `sorry` or an added
+  axiom. Use no library beyond Lean itself.
+- CI runs `./scripts/check-proofs.sh`. With Lean installed, also run it yourself for
+  changes to `tests/proofs/` or to the field rules. See [Verification](docs/verification.md).
+
 ### Development tooling
 
-Frontend checks use ESLint, Prettier and strict TypeScript with the
-[locked npm dependencies](frontend/package-lock.json). Python checks use Ruff,
+Frontend checks use ESLint, Knip, Prettier and strict TypeScript with the
+locked npm dependencies of [the page](frontend/package-lock.json) and
+[the browser tests](tests/e2e/package-lock.json). Python checks use Ruff,
 Pylint and strict mypy with the [locked uv dependencies](backend/uv.lock).
 Limit nesting and document actual returns and raised exceptions. The separate
 Ruff preview lint pass checks these rules (`PLR1702`, `DOC201`, `DOC501`).
@@ -64,7 +90,7 @@ workflow format manually. The [locked uv dependencies](backend/uv.lock)
 include the shell tools and the YAML parser and type stubs.
 
 Stage new files before running checks that use Git's tracked file list.
-Keep tests in the [documented discovery scopes](README.md#check-the-code) so
+Keep tests in the [documented discovery scopes](docs/development.md#check-the-code) so
 the same local and CI jobs run them. Review runner discovery and exclusions
 when adding suites or changing test configuration.
 
@@ -76,22 +102,40 @@ Make the smallest change that passes the test, then refactor with tests green.
 Repeat for each behavior. Keep tests deterministic and independent. Record
 the failing and passing results in the issue or explain any exception there.
 
-Before handoff, run the required checks from the repository root.
+CI runs everything it can. Run on your own computer what CI cannot, and what
+tells you early that a change works. Don't repeat a full suite that CI runs.
 
-- Run `./scripts/check-static.sh` for ESLint, Prettier, strict TypeScript,
-  Ruff lint and formatting, strict mypy, Pylint, ShellCheck, shfmt,
-  Python directive, test-scope and API contract generation checks.
-  For Python alone, follow the
-  [checker, Ruff, mypy and plugin-enabled Pylint commands](README.md#check-one-stack).
-- Run `./scripts/test-unit.sh` for Vitest and pytest, including the Pylint
-  plugin's CLI tests and the tooling checker tests.
-- For changes affecting the browser, API integration or browser tests, also
-  run `./scripts/test-browser.sh`. See the [browser setup](README.md#browser-tests)
-  and record the seed for any failure.
+**Before handoff**, run these from the repository root:
 
-Rerun affected checks after edits. Record commands, results and the reviewed
-revision in the pull request or work record. Keep work pending if any required
-check fails or has not run.
+- `./scripts/check-static.sh`. For Python alone, use the
+  [checks for one stack](docs/development.md#check-one-stack).
+- The tests of the code that you changed, and of the code that uses it. For a
+  change to the page, that includes its browser tests in Chromium. See the
+  [browser setup](docs/development.md#browser-tests).
+
+**In CI**, every pull request runs all the static checks, the unit, browser,
+container and converter tests, the proofs and the dependency check. When one
+fails, reproduce it with that job's script, fix it and record the seed of a
+browser failure.
+
+**Only on a computer**, when the change needs it and you have the means:
+
+- Podman, because CI uses Docker.
+- Speed and memory, with numbers before and after.
+- Microsoft Word, Google Docs, Safari, a phone and a screen reader.
+
+Rerun affected checks after edits. In the pull request, record the commands,
+results and revision. Write "CI" for what you leave to it and "not tried" for
+what nobody ran, never "pass" for a check that you did not see pass. Don't merge
+while a check in CI fails or has not run on the final revision.
+
+When a change affects something people can see, show it working in the pull
+request with screenshots or video of the app at the reviewed commit. For other
+changes in behavior, show the request and response or the command output as text.
+Follow the `pr-media` skill when planning, capturing and attaching this evidence,
+in [Claude Code](.claude/skills/pr-media/SKILL.md) or
+[Codex](.agents/skills/pr-media/SKILL.md). Only the orchestrator, or a publisher it
+dispatches, attaches media.
 
 ## Project review standard
 
@@ -105,7 +149,9 @@ approval. Accept the author's choice among equally sound designs.
 2. [Check behavior and maintainability](https://google.github.io/eng-practices/review/reviewer/looking-for.html).
    Look for regressions, unnecessary complexity and speculative abstractions.
    Check whether tests would catch the relevant failures. Assess naming,
-   comments, style and documentation for clarity and accuracy.
+   comments, style and documentation for clarity and accuracy. State the job of
+   each new or heavily changed file in one sentence. A file with several jobs
+   must be split before approval.
 3. [Give respectful feedback](https://google.github.io/eng-practices/review/reviewer/comments.html)
    about the code. Explain the impact and suggest a remedy. Mark minor
    suggestions as advisory nits. Resolve disagreements using evidence,

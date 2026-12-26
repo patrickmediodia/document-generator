@@ -1,0 +1,245 @@
+// @vitest-environment jsdom
+
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
+import {afterEach, expect, test, vi} from 'vitest';
+
+import {
+  listOf,
+  noAnswer,
+  noContent,
+  refusal,
+  restoredAnswer,
+  summary,
+} from '../api-answers.test-helper';
+import {
+  hasFocus,
+  markedCards,
+  renderGallery,
+  resetPage,
+} from '../gallery.test-helper';
+
+afterEach(resetPage);
+
+const invoice = summary('Invoice');
+
+type Answer = (init: RequestInit) => Response | Promise<Response>;
+
+interface Library {
+  deletion?: Answer;
+  restore?: Answer;
+  list?: () => Response;
+}
+
+/** A gallery with "Invoice" in it, ready to be deleted. */
+async function openGallery({
+  deletion = noContent,
+  restore = () => restoredAnswer(invoice),
+  list = () => listOf(invoice),
+}: Library = {}) {
+  const gallery = renderGallery((request, init) => {
+    if (request.startsWith('DELETE')) {
+      return deletion(init);
+    }
+    return request.startsWith('POST') ? restore(init) : list();
+  });
+  await screen.findByRole('button', {name: 'Delete Invoice'});
+  return gallery;
+}
+
+/** As in a browser, where a button that is pressed has focus. */
+function press(name: string, detail = 1) {
+  const button = screen.getByRole('button', {name});
+  button.focus();
+  fireEvent.click(button, {detail});
+}
+
+function card() {
+  return screen.queryByRole('heading', {level: 2, name: 'Invoice'});
+}
+
+function message() {
+  return screen.getByRole('group');
+}
+
+async function deleteInvoice() {
+  press('Delete Invoice');
+  await screen.findByText('"Invoice" is in the recycle bin.');
+}
+
+test('moves the template to the recycle bin without asking', async () => {
+  const {fetch, announce} = await openGallery();
+
+  await deleteInvoice();
+
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(message().textContent).toContain('You can restore it for 30 days.');
+  expect(card()).toBeNull();
+  expect(fetch.mock.calls.at(-1)?.[0]).toBe('/api/templates/id%20of%20Invoice');
+  await waitFor(() => expect(hasFocus(message())).toBe(true));
+  await waitFor(() =>
+    expect(announce.mock.calls.at(-1)?.[0]).toContain(
+      '"Invoice" is in the recycle bin.',
+    ),
+  );
+});
+
+test('brings the card back with "Undo"', async () => {
+  const {fetch} = await openGallery();
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" is back.');
+  expect(card()).not.toBeNull();
+  expect(fetch.mock.calls.at(-1)?.[0]).toBe(
+    '/api/recycle-bin/id%20of%20Invoice/restore',
+  );
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('link', {name: 'Invoice'}))).toBe(true),
+  );
+});
+
+test('says under which name it is back if its name is taken', async () => {
+  const renamed = {...summary('Invoice (2)'), id: invoice.id};
+  await openGallery({restore: () => restoredAnswer(renamed)});
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('Your template is back as "Invoice (2)".');
+  expect(message().textContent).toContain(
+    'Another template is called "Invoice" now.',
+  );
+});
+
+test('says that it was deleted for good when "Undo" comes too late', async () => {
+  await openGallery({
+    restore: () => refusal(404, 'Gone.', 'template_not_found'),
+  });
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" was deleted for good.');
+  expect(message().textContent).toContain(
+    'If you still have the Word file, upload it again.',
+  );
+  expect(screen.queryByRole('button', {name: 'Undo'})).toBeNull();
+});
+
+test('says that it was deleted for good when it was gone before', async () => {
+  await openGallery({
+    deletion: () => refusal(404, 'Gone.', 'template_not_found'),
+  });
+
+  press('Delete Invoice');
+
+  await screen.findByText('"Invoice" was deleted for good.');
+  expect(card()).toBeNull();
+});
+
+test('keeps the card and offers to try again when the API refuses', async () => {
+  let failing = true;
+  await openGallery({
+    deletion: () =>
+      failing ? refusal(503, 'The store is busy.') : noContent(),
+  });
+  press('Delete Invoice');
+  await screen.findByText('Couldn\'t delete "Invoice".');
+  expect(screen.getByText('The store is busy.')).toBeDefined();
+  expect(card()).not.toBeNull();
+
+  failing = false;
+  press('Try again');
+
+  await screen.findByText('"Invoice" is in the recycle bin.');
+});
+
+test('does not claim to know what an unanswered deletion did', async () => {
+  let isThere = true;
+  const {fetch} = await openGallery({
+    deletion: noAnswer,
+    list: () => (isThere ? listOf(invoice) : listOf()),
+  });
+  vi.useFakeTimers();
+  press('Delete Invoice');
+  isThere = false;
+
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  vi.useRealTimers();
+
+  await screen.findByText('Couldn\'t confirm that "Invoice" was deleted.');
+  // The list is asked for again, so that it shows what happened.
+  await waitFor(() => expect(card()).toBeNull());
+  expect(fetch).toHaveBeenCalledTimes(3);
+  // The card that had focus is gone with that answer.
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
+  );
+});
+
+test('sends one request for a button pressed again', async () => {
+  const {fetch} = await openGallery({deletion: noAnswer});
+
+  press('Delete Invoice');
+  press('Delete Invoice');
+
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(
+    screen
+      .getByRole('button', {name: 'Delete Invoice'})
+      .getAttribute('aria-disabled'),
+  ).toBe('true');
+});
+
+test('takes no notice of the second click of a double click', async () => {
+  const {fetch} = await openGallery();
+
+  press('Delete Invoice', 2);
+
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('keeps the second click of a double click from following a link', async () => {
+  await openGallery();
+
+  // The cards move under the pointer, so it can land on a card's name.
+  const isFollowed = fireEvent.click(
+    screen.getByRole('link', {name: 'Invoice'}),
+    {detail: 2},
+  );
+
+  expect(isFollowed).toBe(false);
+});
+
+test('outlines the card that "Undo" has brought back', async () => {
+  await openGallery();
+  await deleteInvoice();
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" is back.');
+  expect(markedCards()).toStrictEqual(['Invoice']);
+});
+
+test('keeps focus when a second click lands between the cards', async () => {
+  await openGallery();
+  const button = screen.getByRole('button', {name: 'Delete Invoice'});
+
+  fireEvent.mouseDown(button, {detail: 1});
+  const movesFocus = fireEvent.mouseDown(screen.getByRole('main'), {detail: 2});
+
+  expect(movesFocus).toBe(false);
+});
+
+test('leaves a double click on text to select a word', async () => {
+  await openGallery();
+  fireEvent.mouseDown(screen.getByRole('button', {name: 'Delete Invoice'}), {
+    detail: 1,
+  });
+  const text = screen.getByRole('heading', {level: 1});
+
+  fireEvent.mouseDown(text, {detail: 1});
+
+  expect(fireEvent.mouseDown(text, {detail: 2})).toBe(true);
+});

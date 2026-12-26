@@ -1,0 +1,83 @@
+"""Makes a filled document from a stored template."""
+
+import uuid
+
+import fastapi
+from fastapi import concurrency
+
+from app.library import template_library
+from app.processing import checking
+from app.processing import work_queue
+from app.word.filling import prepare
+
+
+class DocumentMaker:
+    """Fills templates, and keeps neither answers nor documents."""
+
+    def __init__(
+        self,
+        library: template_library.TemplateLibrary,
+        programs: checking.DocumentPrograms,
+        queue: work_queue.WorkQueue,
+    ) -> None:
+        """Sets what documents are made with.
+
+        Args:
+            library: Holds the templates.
+            programs: Check and fill documents.
+            queue: Limits how much is done at once.
+        """
+        self._library = library
+        self._programs = programs
+        self._queue = queue
+
+    async def require_fillable(
+        self, identifier: uuid.UUID, request: fastapi.Request
+    ) -> None:
+        """Refuses a template that no document can be made from.
+
+        Args:
+            identifier: The template's ID.
+            request: The request that asks about it.
+
+        Raises:
+            errors.RefusedError: There is no such template, it is in the
+                recycle bin, or its file cannot be read now.
+        """
+        async with self._queue.hold(request):
+            await concurrency.run_in_threadpool(
+                self._library.content, identifier
+            )
+
+    async def make(
+        self,
+        identifier: uuid.UUID,
+        answers: dict[str, str | bool],
+        request: fastapi.Request,
+    ) -> bytes:
+        """Fills a template in two isolated runs.
+
+        The first finds the fields, so that the answers can be checked and the
+        dates written here. The second fills them. Both have one turn.
+
+        Args:
+            identifier: The template's ID.
+            answers: The answers, by field ID.
+            request: The request that asks for the document.
+
+        Returns:
+            The document.
+
+        Raises:
+            errors.RefusedError: There is no such template, an answer is not
+                accepted, or the document cannot be filled now.
+        """
+        async with self._queue.hold(request):
+            content = await concurrency.run_in_threadpool(
+                self._library.content, identifier
+            )
+            scan = await self._programs.find_fields(content)
+            written = await concurrency.run_in_threadpool(
+                prepare.make, scan, answers
+            )
+            return await self._programs.fill(content, written)

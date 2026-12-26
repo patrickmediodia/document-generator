@@ -6,4 +6,11 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-/frontend/test-results/
+test-results/
+/coverage/
+
+/backend/data/
+.lake/
+
+# Settings of one computer, read by Compose.
+.env

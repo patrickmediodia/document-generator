@@ -24,6 +24,154 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/templates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Templates
+     * @description Returns every template that can be read, newest first.
+     */
+    get: operations['list_templates_api_templates_get'];
+    put?: never;
+    /**
+     * Upload Template
+     * @description Checks, scans and stores a Word document.
+     */
+    post: operations['upload_template_api_templates_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/templates/{template_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Template
+     * @description Returns one template with its fields.
+     */
+    get: operations['get_template_api_templates__template_id__get'];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Template
+     * @description Moves one template to the recycle bin, which removes it after 30 days. A template that is there already stays as it is.
+     */
+    delete: operations['delete_template_api_templates__template_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/templates/{template_id}/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Document
+     * @description Fills a template and returns the Word document. Stores nothing.
+     */
+    post: operations['create_document_api_templates__template_id__documents_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/templates/{template_id}/pdfs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Pdf
+     * @description Fills a template and returns it as a PDF. Stores nothing.
+     */
+    post: operations['create_pdf_api_templates__template_id__pdfs_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recycle-bin': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Recycle Bin
+     * @description Returns every readable deleted template, the last deleted first.
+     */
+    get: operations['list_recycle_bin_api_recycle_bin_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recycle-bin/{template_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete For Good
+     * @description Removes one template in the recycle bin, and its file, for good.
+     */
+    delete: operations['delete_for_good_api_recycle_bin__template_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/recycle-bin/{template_id}/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore Template
+     * @description Brings a template in the recycle bin back to the gallery, with a number behind its name if another one has it by now. A template that is in the gallery stays as it is.
+     */
+    post: operations['restore_template_api_recycle_bin__template_id__restore_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -35,6 +183,288 @@ export interface components {
        * @constant
        */
       status: 'ok';
+    };
+    /** ChoiceField */
+    ChoiceField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'choice';
+      /** Allows Other */
+      allows_other: boolean;
+      /** Options */
+      options: components['schemas']['ChoiceOption'][];
+      /**
+       * Start
+       * @description What the template's list control shows, or empty.
+       * @default
+       */
+      start: string;
+    };
+    /** CheckboxField */
+    CheckboxField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'checkbox';
+      /**
+       * Checked
+       * @description Whether the template has every box of this name ticked.
+       * @default false
+       */
+      checked: boolean;
+      /**
+       * Differs
+       * @description Whether only some boxes of this name are ticked.
+       * @default false
+       */
+      differs: boolean;
+    };
+    /** ChoiceOption */
+    ChoiceOption: {
+      /** Label */
+      label: string;
+      /** Value */
+      value: string;
+    };
+    /** DateField */
+    DateField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'date';
+      /** Date Format */
+      date_format: string | null;
+      /**
+       * Start
+       * @description The template's date as YYYY-MM-DD, or empty.
+       * @default
+       */
+      start: string;
+    };
+    /** DocumentRequest */
+    DocumentRequest: {
+      /** Answers */
+      answers: {
+        [key: string]: string | boolean;
+      };
+    };
+    /** ErrorResponse */
+    ErrorResponse: {
+      code: components['schemas']['ErrorCode'];
+      /** Message */
+      message: string;
+      /** @description The gallery's template of this name, if any. */
+      same_name?: components['schemas']['TemplateName'] | null;
+    };
+    /**
+     * ErrorCode
+     * @enum {string}
+     */
+    ErrorCode:
+      | 'invalid_request'
+      | 'request_not_allowed'
+      | 'template_not_found'
+      | 'template_in_recycle_bin'
+      | 'file_too_large'
+      | 'unsupported_media_type'
+      | 'not_word_document'
+      | 'damaged_file'
+      | 'contents_too_large'
+      | 'contains_macros'
+      | 'unsafe_content'
+      | 'no_fields'
+      | 'field_conflict'
+      | 'storage_unavailable'
+      | 'template_file_damaged'
+      | 'library_full'
+      | 'disk_full'
+      | 'check_failed'
+      | 'server_busy'
+      | 'answers_too_large'
+      | 'invalid_answers'
+      | 'conversion_failed'
+      | 'converter_unavailable';
+    /** Notice */
+    Notice: {
+      code: components['schemas']['NoticeCode'];
+      /** Message */
+      message: string;
+    };
+    /**
+     * NoticeCode
+     * @enum {string}
+     */
+    NoticeCode:
+      | 'malformed_marker'
+      | 'unsupported_control'
+      | 'locked_content'
+      | 'differing_checkboxes'
+      | 'marker_in_equation'
+      | 'starts_empty'
+      | 'differing_titles'
+      | 'name_left';
+    /** Template */
+    Template: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Uploaded At
+       * Format: date-time
+       */
+      uploaded_at: string;
+      /** Sha256 */
+      sha256: string;
+      /** Fields */
+      fields: components['schemas']['TemplateField'][];
+      /** Notices */
+      notices: components['schemas']['Notice'][];
+    };
+    /** StoredTemplate */
+    StoredTemplate: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Uploaded At
+       * Format: date-time
+       */
+      uploaded_at: string;
+      /** Sha256 */
+      sha256: string;
+      /** Fields */
+      fields: components['schemas']['TemplateField'][];
+      /** Notices */
+      notices: components['schemas']['Notice'][];
+      /**
+       * Deleted At
+       * @description When it went to the recycle bin, if it is there.
+       */
+      deleted_at?: string | null;
+      /** @description The gallery's template of this name, if any. */
+      same_name?: components['schemas']['TemplateName'] | null;
+    };
+    /** TemplateName */
+    TemplateName: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+    };
+    /** RecycleBin */
+    RecycleBin: {
+      /** Templates */
+      templates: components['schemas']['DeletedTemplate'][];
+    };
+    /** DeletedTemplate */
+    DeletedTemplate: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Deleted At
+       * Format: date-time
+       */
+      deleted_at: string;
+      /**
+       * Days Left
+       * @description Days the app still has to run. 0: within a day.
+       */
+      days_left: number;
+      /**
+       * Size
+       * @description The bytes that its files take.
+       */
+      size: number;
+      /** Sha256 */
+      sha256: string;
+    };
+    /** TemplateField */
+    TemplateField:
+      | components['schemas']['TextField']
+      | components['schemas']['DateField']
+      | components['schemas']['ChoiceField']
+      | components['schemas']['CheckboxField'];
+    /** TemplateList */
+    TemplateList: {
+      /** Templates */
+      templates: components['schemas']['TemplateSummary'][];
+    };
+    /** TemplateSummary */
+    TemplateSummary: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Uploaded At
+       * Format: date-time
+       */
+      uploaded_at: string;
+      /** Sha256 */
+      sha256: string;
+      /** Field Count */
+      field_count: number;
+    };
+    /** TextField */
+    TextField: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Occurrences */
+      occurrences: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'text';
+      /**
+       * Start
+       * @description The text that the template's control holds, or empty.
+       * @default
+       */
+      start: string;
     };
   };
   responses: never;
@@ -61,6 +491,551 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HealthResponse'];
+        };
+      };
+    };
+  };
+  list_templates_api_templates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TemplateList'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  upload_template_api_templates_post: {
+    parameters: {
+      query: {
+        filename: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': string;
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.template': string;
+      };
+    };
+    responses: {
+      /** @description The file is already stored, in the gallery or in the recycle bin */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoredTemplate'];
+        };
+      };
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Template'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The file is over 10 MB. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The content type is not a Word document type. */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request or document was rejected. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, too many files are being checked, or the library or its disk is full. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  get_template_api_templates__template_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Template'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID, or it is in the recycle bin. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_template_api_templates__template_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_document_api_templates__template_id__documents_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentRequest'];
+      };
+    };
+    responses: {
+      /** @description The finished document. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document': string;
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID, or it is in the recycle bin. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The answers are too large. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request or an answer was rejected. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The file of the template is missing or damaged. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, too many documents are being made, or documents cannot be filled just now. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_pdf_api_templates__template_id__pdfs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentRequest'];
+      };
+    };
+    responses: {
+      /** @description The finished document as a PDF. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': string;
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID, or it is in the recycle bin. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The answers are too large. */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request or an answer was rejected, or the document cannot be made into a PDF. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The file of the template is missing or damaged. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  list_recycle_bin_api_recycle_bin_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecycleBin'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  delete_for_good_api_recycle_bin__template_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The recycle bin has no template with this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, or the disk is full. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  restore_template_api_recycle_bin__template_id__restore_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Template'];
+        };
+      };
+      /** @description The request came from another website or host. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description No template has this ID. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The request is invalid. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description The template store is unavailable, or the disk is full. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
         };
       };
     };

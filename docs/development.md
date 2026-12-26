@@ -1,0 +1,525 @@
+# Development
+
+The app uses React with [Fluent UI](https://storybooks.fluentui.dev/react/) and a
+Python API built with [FastAPI](https://fastapi.tiangolo.com/).
+
+## Run from source
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
+[Node.js](https://nodejs.org/) 22.12 or later (20.19+ also works). Start the API
+in one terminal.
+
+```sh
+cd backend/api
+uv python install 3.14
+uv sync --locked
+uv run --locked uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --limit-concurrency 400
+```
+
+Start the app in a second terminal, then open <http://localhost:5173>.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Templates are then kept in `backend/data`, or in the folder that `DOCGEN_DATA_DIR`
+names. To remove them all, stop the app and delete that folder. See
+[the data directory](templates.md#data-directory).
+
+The browser tests have packages of their own, which the static checks need as
+well. They use the page's tools, so install the page's first.
+
+```sh
+(cd tests/e2e && npm ci)
+```
+
+## Frontend folders
+
+The structure follows
+[Bulletproof React](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md),
+using only the folders the app needs.
+
+```text
+frontend/src/
+  main.tsx        starts the app
+  app/            theme, app bar, error page, address and form drawer
+  features/       one folder for each feature, with its requests
+    templates/    the gallery page and what its parts share
+      gallery/    toolbar, search, cards, loading and empty states
+      upload/     button, drag and drop, file checks, progress
+      delete/     moving a template to the recycle bin
+      restore/    bringing one back
+      recycle-bin/ the recycle bin's page, loaded when first opened
+      results/    success and error messages
+    form/         one template's form and the answers put in it
+      fields/     the control for each kind of field
+      download/   drawer footer, its messages and dialogs, saving the file
+  components/     what more than one part of the app uses
+  lib/            shared code without React, such as requests and addresses
+  api-types.ts    generated from openapi.yaml
+```
+
+- Inside a large feature, group files by what the user does, not by kind.
+- Features do not import from each other. `app/` connects them.
+- `app/` also shows the page that the address asks for, and loads the form's
+  code when the first form opens, the recycle bin's when it is first opened,
+  and what the form says about the bin when it first says it.
+- `components/` and `lib/` never import from a feature or from `app/`.
+- Requests are sent through `lib/`.
+- Import files directly, without `index.ts` files that re-export others.
+- Add a folder only when it has something to hold.
+- Tests stay beside the code they cover. Browser tests are in
+  [`tests/e2e/`](../tests/e2e/).
+
+ESLint enforces the import rules.
+
+## Check the code
+
+CI runs each script in the first table for each pull request, so don't repeat a
+full suite on your own computer. Before handoff, run the static checks and the tests of what
+you changed, as the [project instructions](../AGENTS.md#project-implementation-and-checks)
+say. The scripts are there for reproducing a failure from CI.
+
+Run them from the repository root. Repeat `npm ci` in `frontend/` or
+`tests/e2e/`, or `uv sync --locked` in `backend/`, when the corresponding
+lockfile changes.
+
+| Command | Coverage | On your own computer |
+| --- | --- | --- |
+| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, Python directive, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
+| `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
+| `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
+| `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` or its image |
+| `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `tests/proofs/` or the field rules, if Lean is installed |
+
+CI's other steps are scripts too:
+
+| Command | Coverage | On your own computer |
+| --- | --- | --- |
+| `./scripts/test-arm.sh` | The tests whose results depend on the processor, which CI runs on ARM | Runs on any processor, but checks only that one |
+| `./scripts/test-damaged-files.sh` | 200,000 new [damaged files](verification.md#damaged-files), weekly | Set `DAMAGE_FILES` for fewer |
+| `./scripts/ci/install-browsers.sh` | Downloads Playwright's browsers. `--system-packages` also installs what they need, with `sudo` | Name the browsers, such as `chromium` |
+| `./scripts/ci/install-lean.sh` | Downloads and checks Lean | Name a folder, on Linux with an x86-64 processor |
+| `./scripts/ci/find-changed-screenshots.sh` | Lists reference screenshots that differ from the commit | Runs as it is |
+
+A `run:` step in a workflow is one command. Put more in a script. The shell
+checker enforces this.
+
+`install-browsers.sh` uses [`download.sh`](../scripts/ci/download.sh), which
+stops a download that takes over 3 minutes and tries it again. After three
+attempts the job fails and names the download.
+
+CI runs these scripts with locked dependencies. Stage
+new files before running the static checks because the shell, Python directive
+and test-scope checks use the Git-tracked file list.
+
+CI's checks are named in groups:
+
+| Check | What it runs |
+| --- | --- |
+| `Code / static` | `check-static.sh` |
+| `Containers / app` | `test-container.sh` |
+| `Containers / converter` | `test-converter.sh` |
+| `Security / code scan (actions)`, `(javascript-typescript)` and `(python)` | CodeQL |
+| `Security / packages` | GitHub's dependency review |
+| `Tests / arm` | `test-arm.sh` |
+| `Tests / browser` | `test-browser.sh` |
+| `Tests / proofs` | `check-proofs.sh` |
+| `Tests / unit` | `test-unit.sh` |
+
+Two of them run only on GitHub, for every pull request:
+
+- **`Security / packages`** fails when a pull request adds a package with a known
+  vulnerability rated high or critical, development tools included. The run's
+  summary page lists them all, and its log only the first. Choose a fixed
+  version. If there is none, ask the maintainer before allowing it.
+- **`Security / code scan`** scans the code for security mistakes. It also runs
+  after each merge, and weekly on `main`. Fix a finding, or dismiss a false alarm on GitHub with a
+  written reason.
+
+Lint fails on a function with a complexity over 8. In Python it also fails on
+more than 30 statements, 12 branches, 6 returns or 5 arguments. The Python
+rules and their exemptions are in
+[`pyproject.toml`](../backend/pyproject.toml), and the page's rules are in
+[`frontend/eslint/`](../frontend/eslint/).
+
+Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
+`frontend/src/` and Playwright specs (`*.spec.ts`) in `tests/e2e/`.
+Keep pytest test files in `backend/api/tests/`, `scripts/pylint_plugins/tests/`,
+`scripts/ci/tests/` or `backend/converter/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
+The test-scope guard rejects recognized test filenames outside these suite
+directories or inside their default excluded directories.
+Check actual test collection when changing runner settings or
+adding new suites and keep this guard aligned with those changes.
+
+The gate adopts the [Workflow Kit v0.4.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/b147e2b490ab84888e368e445827f9d5422060e9/docs/contributing.md#development-checks)
+for ShellCheck, shfmt, prohibited Python `noqa` directives and selected Ruff
+preview rules. The shell checker lints and compares formatting without
+running the scripts or workflow snippets. It checks tracked shell files and
+Bash run steps in tracked GitHub Actions workflows. Follow the
+[project coding conventions](../AGENTS.md#development-tooling) for manual review.
+ShellCheck, shfmt, PyYAML and its typing stubs are development dependencies
+pinned in `backend/uv.lock`.
+
+### Kinds of tests
+
+CI runs each of these on every pull request.
+
+| Kind | Where | When else it runs | To repeat a failure |
+| --- | --- | --- | --- |
+| Example tests of the page | `frontend/src/`, beside the code | `test-unit.sh` | Run the named file |
+| Example tests of the backend, the Pylint plugin and the checkers | `backend/api/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `Tests / arm` job repeats the checking and filling tests on ARM | Run the named test |
+| [Property tests](verification.md) | `backend/api/tests/**/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
+| [Damaged files](verification.md#damaged-files) | `test_damaged_uploads.py` | `test-unit.sh`, and weekly with new numbers | Name the number that failed |
+| [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | [Run its test function](#random-requests) |
+| [Lean comparison](verification.md) | `test_field_model.py`, `tests/proofs/` | `check-proofs.sh`, in the `Tests / proofs` job | See [replay a failure](verification.md#replay-a-failure) |
+| [Browser tests](#browser-tests), with screenshots | `tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
+| [Container checks](#container-checks) | `tests/container/` | `test-container.sh` | Run the script |
+| [Growth tests](speed.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
+| [Converter tests](#converter) | `backend/converter/tests/` | `test-converter.sh` | Run the script |
+
+[Speed at the app's real size](speed.md) is measured by hand, before a release.
+
+### Coverage
+
+`test-unit.sh` also measures which lines and branches of the backend and the
+page the tests run, including files that no test loads. It writes the reports
+to `coverage/`: open `coverage/backend/html/index.html` or
+`coverage/page/index.html`. Nothing fails on a percentage.
+
+In CI, the `Tests / unit` job puts both totals on the run's summary page and uploads
+the reports as `coverage`.
+
+**Code that only a child process runs is not counted.** The app checks and
+fills each document in a process of its own, so a line that only that path
+reaches shows as not run. Browser, container and converter tests are not
+counted either.
+
+### Random requests
+
+[`test_random_requests.py`](../backend/api/tests/routers/test_random_requests.py) uses
+[Schemathesis](https://schemathesis.readthedocs.io/) to make valid and invalid
+requests from [`openapi.yaml`](../openapi.yaml). It fails on a server error, or
+on a status, content type or body that the contract does not have. A
+[stand-in](../backend/api/tests/helpers/server/converter_stand_in.py) takes the converter's place.
+One template is stored, and each operation on it must succeed at least once.
+No random upload is a valid Word file, so accepted uploads are covered by
+[`test_api.py`](../backend/api/tests/routers/test_api.py).
+
+The requests are the same on every run of one commit. To repeat a failure, run
+the test function that it names, in `backend/`. A function runs all of its
+operations. The part in brackets cannot be given to pytest.
+
+```sh
+uv run --locked python -m pytest api/tests/routers/test_random_requests.py::test_random_request
+uv run --locked python -m pytest api/tests/routers/test_random_requests.py::test_random_request_about_a_stored_template
+```
+
+A change to the contract, to the app's code or to a locked package may draw
+other requests.
+
+### Browser tests
+
+The script builds the app and checks the [page size](#page-size), so a failed
+build or a page over the limit stops it before any test. CI runs the same
+script. Playwright has these projects:
+
+| Project | What serves the page | Tests | Runs |
+| --- | --- | --- | --- |
+| `chromium` | FastAPI, with the build | All | Locally and in CI |
+| `development` | Vite's development server | The main journey and the check on other origins | Locally and in CI |
+| `firefox`, `webkit` | FastAPI, with the build | The main journey | In CI |
+
+Without arguments, the script runs what the last column says. Arguments go to
+Playwright, and then every project runs unless you name one, for example
+`./scripts/test-browser.sh journey --project=chromium`. Run the script rather
+than Playwright itself, which would test whatever was built last.
+
+To try Firefox, install it and pass `--project=firefox`. Playwright's WebKit
+needs Ubuntu's libraries, so it may not start on other systems.
+
+```sh
+(cd tests/e2e && npx playwright install firefox)
+./scripts/test-browser.sh --project=firefox
+```
+
+For PDFs, [`pdf.spec.ts`](../tests/e2e/form/pdf.spec.ts) starts
+[a stand-in](../backend/api/tests/helpers/server/browser_converter.py) in the converter's place, so
+the tests need neither LibreOffice nor a container.
+
+Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
+template in their own data directory, `docgen-browser-tests` in the system's
+temporary directory. They build their Word files in code. The tests need 1 GB
+free where they put temporary files, as the app refuses uploads below that.
+`TMPDIR` names another place. Install Chromium
+on first use and after Playwright upgrades.
+
+```sh
+(cd tests/e2e && npx playwright install chromium --only-shell)
+./scripts/test-browser.sh
+```
+
+#### Page errors
+
+A test fails on any console error or uncaught error that it does not expect,
+and on anything that the page's content security policy blocks.
+Import `test` from `helpers/library`, which lint enforces. When a test causes an error
+on purpose, name it for that test or block. Each named error must also appear.
+
+```ts
+test.use(causesErrors(errorStatus(503), noAnswer));
+```
+
+#### Screenshots
+
+[`screenshots.spec.ts`](../tests/e2e/app/screenshots.spec.ts) compares the
+gallery, also when empty or not loaded, the form and their dialogs with the
+images in
+`tests/e2e/screenshots/`. Rendering differs between computers, so the
+images come from CI and only CI compares them. A color may be off
+by 1 of 255, and blue by up to 3. Nobody sees that, and it happens between CI's
+computers.
+
+When the browser tests fail in CI, the job makes new images. If any differs from
+the commit, it uploads them all as `new-screenshots`. It stays failed until the
+right images are committed. After an intended visual change, or for a new
+screenshot:
+
+1. Replace the images with the ones from the failed run. The run's number is the
+   one after `/runs/` in its address. The old images are removed only once the
+   new ones have arrived.
+
+   ```sh
+   new="$(mktemp -d)" &&
+     gh run download <run-id> --name new-screenshots --dir "$new/screenshots" &&
+     rm -rf tests/e2e/screenshots &&
+     mv "$new/screenshots" tests/e2e/
+   ```
+
+2. Look at every changed image, then commit them.
+3. In the pull request, name each changed image and why it changed.
+
+If images change twice without a code change, CI's computer has probably changed
+its fonts. Consider running the job in Playwright's own image.
+
+#### Failures
+
+Replay failures with the seed from the test title, for example
+`BROWSER_SEED=42 ./scripts/test-browser.sh` (default seed `42`).
+
+Copy screenshots, videos and traces from `tests/e2e/test-results/` before
+rerunning. To view a trace, run `npx playwright show-trace test-results/<case>/trace.zip`
+from `tests/e2e/` with the reported path.
+
+### Container checks
+
+The script needs Docker with Compose, or Podman with `docker-compose`, and the
+dependencies of the browser tests. It works on a Compose project of its own,
+`documents-generator-test` on port 18080, and removes its containers, images and
+data when it ends. It makes a PDF through the app and its converters, so the
+first run also downloads LibreOffice. It does not start if that project already has data. Set
+`DOCGEN_TEST_PROJECT` or `DOCGEN_TEST_PORT` to use others.
+
+For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
+CI uses the pull request's base. Without it, or if that revision has no
+container, the current commit is started from a second folder. An unknown
+revision fails the check.
+
+The script runs the browser journey with `DOCGEN_TEST_URL`. **A browser test
+run with it deletes every template of the app that it names**, so never set it to
+an app whose templates you want to keep.
+
+On Podman, point the `docker` command at its socket:
+
+```sh
+DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock" DOCKER_BUILDKIT=0 \
+  ./scripts/test-container.sh
+```
+
+### Check one stack
+
+In `frontend/`, run `npm run check` and `npm test`. In `tests/e2e/`, run
+`npm run check`. Use `npm run build` for
+the production build.
+
+Run only some tests by naming their files:
+
+```sh
+(cd frontend && npm test -- src/app)
+(cd backend && uv run --locked python -m pytest api/tests/word/rules/test_field_rules.py)
+./scripts/test-browser.sh journey --project=chromium
+```
+
+`test-unit.sh` runs pytest in 4 processes side by side. The pytest command above
+runs one test after the other, which is easier to debug.
+
+#### Page size
+
+The browser test script fails when the build's JavaScript and CSS, compressed,
+are over a limit in
+[`check_page_size.py`](../scripts/ci/check_page_size.py):
+
+- 185 kB for what the browser loads when the app first opens.
+- 30 kB for each part that loads later, such as the form.
+
+The limits are separate so that opening the app stays quick, while code that
+only some visits need loads when it is needed. A part's size is everything it
+adds to the first load. Raise a limit only with a reason in the pull request.
+
+After `npm run build`, run it alone from the repository root:
+
+```sh
+uv run --project backend --locked python scripts/ci/check_page_size.py frontend/dist
+```
+
+### Try the build
+
+The API serves a build only when `DOCGEN_FRONTEND_DIR` names its folder. To try
+one, run this in `backend/api/`, then open <http://127.0.0.1:8000>.
+
+```sh
+DOCGEN_FRONTEND_DIR=../../frontend/dist uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --limit-concurrency 400
+```
+
+The API's own pages, `/docs` and `/redoc`, are there only when the app serves no
+build, as while developing.
+
+The app does not start if the folder is missing or has no `index.html`. A
+relative path starts from the folder where you run the command. Developing needs no build: use
+[the two servers](#run-from-source).
+
+### Repository checks
+
+From the repository root, run the repository-wide development checks
+individually.
+
+```sh
+uv run --project backend --locked python scripts/ci/check_noqa.py
+uv run --project backend --locked python scripts/ci/check_test_scopes.py
+uv run --project backend --locked python scripts/ci/check_shell.py
+uv run --project backend --locked python scripts/ci/generate_api.py --check
+```
+
+In `backend/`, check FastAPI, the converter, the [Pylint plugin](../scripts/pylint_plugins/README.md),
+the repository checkers and their tests. Install the frontend dependencies as
+well because the API generation checker tests use both generators.
+
+```sh
+plugins=../scripts/pylint_plugins
+checkers=../scripts/ci
+speed=../tests/speed
+uv run --locked ruff check --config pyproject.toml . "$plugins" "$checkers" \
+  "$speed"
+# What may not import what, for the folders that have rules of their own.
+uv run --locked ruff check --config word-imports.toml --select TID251 \
+  api/app/word
+uv run --locked ruff check --config converter-imports.toml --select TID251 \
+  converter
+uv run --locked ruff check --config library-imports.toml --select TID251 \
+  api/app/library
+uv run --locked ruff check --config processing-imports.toml --select TID251 \
+  api/app/processing
+uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
+  "$checkers" "$speed"
+uv run --locked ruff check --config pyproject.toml --config lint.preview=true \
+  --select PLR1702,DOC201,DOC501 . "$plugins" "$checkers" \
+  "$speed"
+# The speed scripts use the container checks.
+export MYPYPATH="$checkers"
+uv run --locked mypy api/app api/tests "$plugins" "$checkers" converter \
+  "$speed"
+# Tests import the modules beside them by bare name, so Pylint searches every
+# folder of tests.
+test_folders="$(find api/tests converter/tests -name '*.py' \
+  -exec dirname {} \; | sort -u | paste -sd: -)"
+PYTHONPATH="$PWD/../scripts:$PWD/../scripts/ci:api:$test_folders" \
+  uv run --locked pylint \
+  --load-plugins=pylint_plugins api/app api/tests "$plugins" "$checkers" \
+  converter "$speed"
+uv run --locked python -m pytest api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
+```
+
+[Our mypy settings](../backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)
+and bare ignores (`ignore-without-code`). Strict mypy can still infer `Any` from
+`response.json()`. Treat JSON as `object` and validate it before use.
+Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend) manually.
+
+## Converter
+
+`backend/converter/` turns a Word document into a PDF with LibreOffice, inside a
+container without a network. `backend/api/app/processing/pdf/` is the app's side. Developing
+the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
+their tests play the converter with
+[a stand-in](../backend/api/tests/helpers/server/converter_stand_in.py). Without converters, the
+PDF operation answers `converter_unavailable`.
+
+**Never run the service outside a container,** also not to see it fail. It ends
+every process it can reach, which on your computer is your whole session. It
+refuses unless it is process 1, and no test imports it.
+
+```sh
+./scripts/test-converter.sh
+CONVERTER_RUNTIME=podman ./scripts/test-converter.sh
+```
+
+- The first build downloads LibreOffice and fonts.
+- The tests run the service in one container and play the app in a second one.
+- In the `test` image, [a stand-in](../backend/converter/tests/inside/stand_in.py) takes
+  LibreOffice's place and does what each document asks, also harmful things.
+- Cambria is drawn with Caladea. Debian
+  [describes it](https://packages.debian.org/trixie/fonts-crosextra-caladea) as
+  having the same widths. Gotenberg
+  [notes](https://github.com/gotenberg/gotenberg/blob/main/build/Dockerfile)
+  that Debian's version is a later redesign that breaks lines elsewhere. Neither
+  is checked against Cambria here.
+- To install the newest LibreOffice, set `PACKAGES_UPDATED` in the
+  [converter's Dockerfile](../docker/converter.Dockerfile) to today. Do this monthly and after a
+  Debian advisory. On `main`, a weekly job fails when the date is over 35 days
+  old.
+
+## Docker files
+
+Everything for Docker is in [`docker/`](../docker/). Both images are built from
+the main folder, and each takes only what its `.Dockerfile.dockerignore` file
+names. Keep no `.dockerignore` in the main folder: `podman compose` would use it
+instead.
+
+`podman compose` copies the whole main folder before each build, installed
+packages too. In a folder that has them, use `docker compose` with
+[Podman's socket](#container-checks), which sends only what is needed.
+
+## API contract
+
+The root [openapi.yaml](../openapi.yaml) defines the HTTP API using OpenAPI 3.1.
+Follow the [spec-first implementation workflow](http-api.md)
+for contract review before implementation and explicit review of breaking
+changes. FastAPI generates its own `/openapi.json` from the implemented routes
+and models. Tests compare that document structurally with the specification
+and exercise the actual API and its consumers.
+
+Install the locked backend and frontend dependencies as described in
+[Run from source](#run-from-source), then run this command from the repository root.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py
+```
+
+The command validates the contract through Redocly's integration in
+[openapi-typescript](https://openapi-ts.dev/), generates
+[Pydantic v2 models](../backend/api/app/api_models.py) using
+[datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
+and generates [TypeScript types](../frontend/src/api-types.ts). It formats both
+outputs with the project's locked formatters. Commit both generated files
+with contract changes. The following command checks for invalid specifications
+and missing or stale outputs without rewriting tracked files.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py --check
+```
+
+The same check runs in `./scripts/check-static.sh` locally and in CI. Keep the
+backend route and frontend validation aligned with the generated types and
+retain runtime checks for unvalidated JSON.

@@ -1,0 +1,49 @@
+/* The layout that a card and its loading placeholder share. */
+import {makeStyles, tokens} from '@fluentui/react-components';
+
+import {belowSmall} from '@/components/breakpoints';
+
+export const useCardStyles = makeStyles({
+  grid: {
+    listStyleType: 'none',
+    margin: 0,
+    padding: 0,
+    display: 'grid',
+    gap: tokens.spacingHorizontalL,
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 232px), 1fr))',
+    [belowSmall]: {gridTemplateColumns: '1fr', gap: tokens.spacingVerticalS},
+  },
+  card: {
+    // Its buttons lie above its link, and never above another card.
+    isolation: 'isolate',
+    height: '100%',
+    boxSizing: 'border-box',
+    padding: 0,
+    display: 'grid',
+    gap: 0,
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    gridTemplateRows: 'auto 1fr',
+    [belowSmall]: {
+      gridTemplateColumns: '64px minmax(0, 1fr) auto',
+      gridTemplateRows: 'auto',
+    },
+  },
+  preview: {
+    gridColumn: '1 / -1',
+    height: '120px',
+    display: 'grid',
+    placeItems: 'center',
+    backgroundColor: tokens.colorNeutralBackground3,
+    color: tokens.colorBrandForeground1,
+    fontSize: '48px',
+    [belowSmall]: {gridColumn: 'auto', height: 'auto', fontSize: '32px'},
+  },
+  text: {
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: tokens.spacingVerticalXS,
+    paddingBlock: tokens.spacingVerticalM,
+    paddingInlineStart: tokens.spacingHorizontalM,
+  },
+});

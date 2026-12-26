@@ -1,0 +1,60 @@
+# Using the app
+
+How to keep templates and fill them in. The [README](../README.md) shows how to
+start the app and make a template.
+
+## Your templates
+
+The page shows each template as a card with its name, how many fields the app
+found and when you uploaded it.
+
+- **Find** one by typing part of its name in the search box.
+- **Add** one with **Upload**, or by dropping a `.docx` or `.dotx` file anywhere
+  on the page. Upload one file at a time. If the app left anything in the
+  document as it was, it lists it once, after the upload.
+- **Delete** one with the button on its card. It goes to the recycle bin, and
+  the message has "Undo". For 30 days, everyone can restore it from "Recycle
+  bin" or delete it there for good.
+
+When something fails, the page says why and what to do next. It follows your
+system's light or dark setting, and everything works by keyboard.
+
+## Fill in a template
+
+Select a card to open its form beside the templates. Close it with **Close**,
+Escape, a click beside it or your browser's Back button. The form has its own
+address, so you can bookmark it or open it in a new tab. Each field appears
+once, in the order of the document, and one used in several places says how
+often.
+
+A field starts with what the template already holds: the text, date or choice
+in its content control, and a tick. Word's prompt is not a value, and a
+`{{name}}` field starts empty. Downloading a field with a value unchanged keeps
+it as it is in the template, formatting included. Change it, or empty it, and
+the document gets your answer. **Clear answers** brings the template's values
+back. A field also starts empty if its places differ or the app cannot show what
+it holds, and the upload message then names it. A box that is ticked in only
+some places starts unticked and says so in the form.
+
+- **Download** with **Download Word file** or **Download PDF**. If fields are
+  blank, the app lists them first, and you can download anyway or keep editing.
+  A PDF needs the app to [run in a container](containers.md), and its
+  lines and pages [can differ from Word](pdf.md).
+- **Start again** with **Clear answers**, which asks first.
+- **Close** when you are done. If the form holds changes that you have not
+  downloaded, the app asks whether to discard them or to keep editing. Discarded
+  answers are gone, and the form opens fresh the next time.
+
+Answers are only kept while the form is open. Reloading or closing the tab loses
+them, so the browser asks first in the same cases. Some phone browsers do not
+ask.
+
+## Files that the app accepts
+
+Templates can be `.docx` or `.dotx` files up to 10 MB, with up to 500 fields and
+20,000 list options in all their fields together. Unpacked, a file can hold up to
+100 MB, of which 20 MB can be text markup (XML). Files with macros, password
+protection, embedded objects or content that reaches outside the document, such
+as linked pictures or links to shared folders, are refused. Web, email and phone
+links are fine. See
+[templates](templates.md) for every limit and refusal.

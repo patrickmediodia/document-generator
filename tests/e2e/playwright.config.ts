@@ -1,0 +1,82 @@
+import {mkdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+import {defineConfig} from '@playwright/test';
+
+import {converterFolder} from './helpers/converter';
+
+/**
+ * An app that already runs, such as a container's, to test instead of starting
+ * one. The tests delete every template in it.
+ */
+const runningApp = process.env.DOCGEN_TEST_URL;
+
+// The app makes its socket there as it starts.
+mkdirSync(converterFolder, {recursive: true});
+
+const servers = [
+  {
+    cwd: '../../backend/api',
+    command:
+      'uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 18000',
+    // Browser tests never touch the default data directory.
+    env: {
+      DOCGEN_DATA_DIR: join(tmpdir(), 'docgen-browser-tests'),
+      DOCGEN_FRONTEND_DIR: join(import.meta.dirname, '../../frontend/dist'),
+      DOCGEN_CONVERTER_FOLDERS: converterFolder,
+    },
+    port: 18000,
+    timeout: 30_000,
+  },
+  {
+    cwd: '../../frontend',
+    command: 'npm run dev -- --host 127.0.0.1 --port 15173',
+    env: {DOCGEN_BROWSER_TEST: '1'},
+    port: 15173,
+    timeout: 30_000,
+  },
+];
+
+export default defineConfig({
+  testDir: '.',
+  workers: 1,
+  // Rendering differs between computers, so only CI compares screenshots, and
+  // it also makes the references.
+  ignoreSnapshots: (process.env.CI ?? '') === '',
+  snapshotPathTemplate: '{testDir}/screenshots/{arg}{ext}',
+  // CI's computers round some colors differently. This lets a color be off by 1
+  // of 255, and blue by up to 3, which is the hardest to see. Playwright's own
+  // limit would let visible changes through.
+  expect: {toHaveScreenshot: {threshold: 0.004}},
+  use: {
+    baseURL: runningApp ?? 'http://127.0.0.1:18000',
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+    video: 'retain-on-failure',
+  },
+  projects: [
+    // The API serves the built frontend, as the app is meant to run.
+    {name: 'chromium'},
+    {
+      name: 'development',
+      // The journey covers the development proxy, and only the development
+      // server has its own setting against other origins.
+      testMatch: ['journey.spec.ts', 'origins.spec.ts'],
+      use: {baseURL: 'http://127.0.0.1:15173'},
+    },
+    // The journey is enough to find where browser engines differ, apart from
+    // closing, where Firefox keeps the history in its own way.
+    {
+      name: 'firefox',
+      testMatch: ['journey.spec.ts', 'closing.spec.ts'],
+      use: {browserName: 'firefox'},
+    },
+    {
+      name: 'webkit',
+      testMatch: 'journey.spec.ts',
+      use: {browserName: 'webkit'},
+    },
+  ],
+  webServer: runningApp === undefined ? servers : [],
+});

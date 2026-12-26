@@ -1,0 +1,132 @@
+# Runs the whole app, locked down, and only for this computer.
+# The fixed name keeps the same data, whichever folder this is run from.
+name: documents-generator
+
+# Turns one document at a time into a PDF. It has no network, and it must be
+# process 1 of its container, so it has no `init`.
+x-converter: &converter
+  build:
+    context: ..
+    dockerfile: docker/converter.Dockerfile
+  pull_policy: build
+  init: false
+  network_mode: none
+  read_only: true
+  tmpfs:
+    - /tmp:size=1g,mode=1777
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 1g
+  memswap_limit: 1g
+  cpus: 2
+  # Less than the app's, so that the page stays quick while all are busy.
+  cpu_shares: 256
+  pids_limit: 64
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/app.Dockerfile
+    # Named, so that `backup` can use the same image.
+    image: ${COMPOSE_PROJECT_NAME}-app
+    # A missing image is built here, and its name is never looked up elsewhere.
+    pull_policy: build
+    ports:
+      - "127.0.0.1:${DOCGEN_PORT:-8000}:8000"
+    environment:
+      # One folder for each converter. The app makes a socket in each.
+      DOCGEN_CONVERTER_FOLDERS: >-
+        /run/converter-1:/run/converter-2:/run/converter-3:/run/converter-4
+      # The most that the library's files may take together, in gigabytes.
+      DOCGEN_LIBRARY_LIMIT_GB: ${DOCGEN_LIBRARY_LIMIT_GB:-50}
+    volumes:
+      - templates:/data
+      - converter-1:/run/converter-1
+      - converter-2:/run/converter-2
+      - converter-3:/run/converter-3
+      - converter-4:/run/converter-4
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Room for three heavy document checks at once.
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    pids_limit: 64
+    restart: unless-stopped
+    # Longer than an upload and its check can take.
+    stop_grace_period: 70s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+    logging:
+      # Both Docker and Podman know this driver and can limit its size.
+      driver: json-file
+      options:
+        max-size: 10m
+
+  # A converter can only read its folder, and no converter sees another's.
+  converter-1:
+    <<: *converter
+    volumes: ["converter-1:/run/converter:ro"]
+  converter-2:
+    <<: *converter
+    volumes: ["converter-2:/run/converter:ro"]
+  converter-3:
+    <<: *converter
+    volumes: ["converter-3:/run/converter:ro"]
+  converter-4:
+    <<: *converter
+    volumes: ["converter-4:/run/converter:ro"]
+
+  # Saves, checks and restores copies of the library. It runs only when asked,
+  # as in
+  # `docker compose -f docker/compose.yaml run --rm backup save`.
+  backup:
+    image: ${COMPOSE_PROJECT_NAME}-app
+    # It gets the image that the app's start built, and never downloads one.
+    pull_policy: never
+    profiles: [backup]
+    entrypoint: ["python", "-m", "app.backup"]
+    environment:
+      DOCGEN_BACKUP_DIR: /backup
+    volumes:
+      - templates:/data
+      - type: bind
+        # A folder that is not there may be a disk that is not connected.
+        # Docker refuses it. Podman makes it, but the app's user cannot write
+        # there, so nothing is saved to it. Unset, the error names the variable.
+        source: ${DOCGEN_BACKUP_DIR:-/set-DOCGEN_BACKUP_DIR-to-your-backup-folder}
+        target: /backup
+        bind:
+          create_host_path: false
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    # Without `label=disable`, SELinux keeps the folder out, and the other way,
+    # relabeling it, would change the owner's disk.
+    security_opt: ["no-new-privileges:true", "label=disable"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    logging:
+      # What it prints names files, and belongs in the terminal only.
+      driver: none
+
+volumes:
+  templates:
+  converter-1:
+  converter-2:
+  converter-3:
+  converter-4:
