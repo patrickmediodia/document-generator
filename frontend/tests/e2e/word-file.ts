@@ -83,13 +83,16 @@ function control(title: string, kind: string): string {
   return `<w:p>${run(`${title}: `)}<w:sdt><w:sdtPr><w:alias w:val="${title}"/><w:tag w:val="${title}"/>${kind}</w:sdtPr><w:sdtContent>${run('____')}</w:sdtContent></w:sdt></w:p>`;
 }
 
+/** Marks what a control shows as Word's prompt, which is not a value. */
+const prompt = '<w:showingPlcHdr/>';
+
 function list(element: string, options: readonly string[]): string {
   const items = options
     .map(
       (option) => `<w:listItem w:displayText="${option}" w:value="${option}"/>`,
     )
     .join('');
-  return `<w:${element}>${items}</w:${element}>`;
+  return `${prompt}<w:${element}>${items}</w:${element}>`;
 }
 
 /** The fields of a form to fill in, by kind. Each name is its label. */
@@ -112,7 +115,7 @@ export function formDocument({
   checkbox = [],
   ticked = [],
 }: FormFields): Buffer {
-  const dateKind = '<w:date><w:dateFormat w:val="d MMMM yyyy"/></w:date>';
+  const dateKind = `${prompt}<w:date><w:dateFormat w:val="d MMMM yyyy"/></w:date>`;
   return wordPackage(
     [
       ...text.map((name) => `<w:p>${run(`${name}: {{${name}}}`)}</w:p>`),

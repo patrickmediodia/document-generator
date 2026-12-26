@@ -33,9 +33,13 @@ function list(element: string): string {
   return `<w:${element}>${listed}</w:${element}>`;
 }
 
+/** The font that Word gives the symbol of a box. */
+const symbolLook =
+  '<w:rFonts w:ascii="MS Gothic" w:eastAsia="MS Gothic" w:hAnsi="MS Gothic" w:cs="MS Gothic" w:hint="eastAsia"/>';
+
 function box(title: string, isTicked: boolean): string {
   const kind = `<w14:checkbox><w14:checked w14:val="${isTicked ? 1 : 0}"/></w14:checkbox>`;
-  return control(title, kind, run(isTicked ? '☒' : '☐', bold));
+  return control(title, kind, run(isTicked ? '☒' : '☐', symbolLook + bold));
 }
 
 /** Two lines in two looks, as one value. */

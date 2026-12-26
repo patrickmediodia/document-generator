@@ -85,7 +85,7 @@ test('changes or empties only what the person did, and clears back', async ({
   await page.getByRole('button', {name: 'Download Word file'}).click();
   await page
     .getByRole('dialog')
-    .getByRole('button', {name: 'Download'})
+    .getByRole('button', {name: 'Download', exact: true})
     .click();
   const changed = textOf(await readFile(await (await saving).path()));
   expect(changed).toContain('Terms: Sixty days.');
