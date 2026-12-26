@@ -16,6 +16,17 @@ function stopRepeatedClick(event: MouseEvent): void {
   }
 }
 
+/** A second click would also move focus to what has come up. */
+function keepFocus(event: MouseEvent): void {
+  const {target} = event;
+  // Elsewhere, a double click still selects a word.
+  if (event.detail > 1 && target instanceof Element) {
+    if (target.closest('button, a')) {
+      event.preventDefault();
+    }
+  }
+}
+
 /** A held Enter would otherwise also press what comes up under the focus. */
 function stopHeldKey(event: KeyboardEvent): void {
   if (event.repeat && event.key === 'Enter') {
@@ -25,6 +36,7 @@ function stopHeldKey(event: KeyboardEvent): void {
 
 /** For the element that holds the buttons. */
 export const countsOncePerPress = {
+  onMouseDownCapture: keepFocus,
   onClickCapture: stopRepeatedClick,
   onKeyDownCapture: stopHeldKey,
 };

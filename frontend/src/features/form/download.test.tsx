@@ -335,7 +335,7 @@ test('clears the answers only once it is confirmed', async () => {
   });
   expect(
     within(dialog).getByText(
-      "Fields go back to how the template has them. You can't undo this.",
+      "Fields go back to what the template has, or to empty. You can't undo this.",
     ),
   ).toBeDefined();
   const cancel = await within(dialog).findByRole('button', {name: 'Cancel'});

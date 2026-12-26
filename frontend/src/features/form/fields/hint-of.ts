@@ -1,5 +1,6 @@
 /* The small print under a field. */
 import type {FormField} from '../form-template';
+import {startOf} from '../answers';
 import {listSpelling} from './list-spelling';
 
 /** Text of one's own in a list that takes it, which no option matches. */
@@ -21,10 +22,11 @@ export function hintOf(
     field.occurrences > 1 && `Used in ${field.occurrences} places`,
     field.type === 'checkbox' &&
       field.differs &&
-      'Ticked in some places in the template',
+      'Ticked in only some places in the template. Your answer applies to all',
     typeof value === 'string' &&
       isOtherText(field, value) &&
-      'Not in the list. It will be used as typed',
+      // The template's own text was typed by nobody.
+      `Not in the list. It will be used as ${value === startOf(field) ? 'it is' : 'typed'}`,
   ].filter((note) => note !== false);
   return notes.length > 0 ? notes.join('. ') : undefined;
 }

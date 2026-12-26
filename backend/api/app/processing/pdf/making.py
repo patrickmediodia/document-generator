@@ -73,6 +73,8 @@ async def make(
     """
     # Filling would be wasted.
     if not running.available:
+        # The refusal speaks of the Word download, which needs the template.
+        await maker.require_fillable(template, request)
         raise errors.RefusedError(*converters.UNAVAILABLE)
     try:
         async with asyncio.timeout(ANSWER_SECONDS):

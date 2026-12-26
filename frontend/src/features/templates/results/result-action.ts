@@ -27,15 +27,15 @@ interface ResultAction {
   label: string;
   /** The template that a request of this button is about. */
   templateId?: string;
-  run: (handlers: ResultHandlers) => void;
+  run: (handlers: Partial<ResultHandlers>) => void;
 }
 
 function recoveryAction(recovery: Recovery): ResultAction {
   return recovery.action === 'choose'
-    ? {label: recovery.label, run: ({onChooseFile}) => onChooseFile()}
+    ? {label: recovery.label, run: ({onChooseFile}) => onChooseFile?.()}
     : {
         label: 'Try again',
-        run: ({onUpload}) => onUpload(recovery.upload, recovery.unanswered),
+        run: ({onUpload}) => onUpload?.(recovery.upload, recovery.unanswered),
       };
 }
 
@@ -45,7 +45,7 @@ function goneActions(message: Gone): ResultAction[] {
     : [
         {
           label: 'Upload again',
-          run: ({onUpload}) => onUpload(message.upload, false),
+          run: ({onUpload}) => onUpload?.(message.upload, false),
         },
       ];
 }
@@ -54,7 +54,7 @@ function restoreAction(label: string, template: TemplateName): ResultAction {
   return {
     label,
     templateId: template.id,
-    run: ({onRestore}) => onRestore(template),
+    run: ({onRestore}) => onRestore?.(template),
   };
 }
 
@@ -70,7 +70,7 @@ function binActions({
   return [
     {
       label: 'Show current',
-      run: ({onShowTemplate}) => onShowTemplate({template: sameName, upload}),
+      run: ({onShowTemplate}) => onShowTemplate?.({template: sameName, upload}),
     },
     restoreAction('Restore old', template),
   ];
@@ -81,7 +81,7 @@ function retryAction({action, template}: ActionFailed): ResultAction {
     label: 'Try again',
     templateId: template.id,
     run: ({onDelete, onRestore}) =>
-      (action === 'delete' ? onDelete : onRestore)(template),
+      (action === 'delete' ? onDelete : onRestore)?.(template),
   };
 }
 
@@ -95,7 +95,7 @@ function uploadActions(
       return [
         {
           label: 'Show template',
-          run: ({onShowTemplate}) => onShowTemplate(message),
+          run: ({onShowTemplate}) => onShowTemplate?.(message),
         },
       ];
     case 'gone':
@@ -116,7 +116,7 @@ function movedActions(message: BinResult): ResultAction[] {
       {
         label: 'Undo',
         templateId: template.id,
-        run: ({onUndo}) => onUndo(template),
+        run: ({onUndo}) => onUndo?.(template),
       },
     ];
   }

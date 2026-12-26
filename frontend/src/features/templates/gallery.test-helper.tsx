@@ -32,6 +32,14 @@ export function hasFocus(element: Element): boolean {
   return element.ownerDocument.activeElement === element;
 }
 
+/** The names on the cards that a message points to. */
+export function markedCards(): string[] {
+  return screen
+    .getAllByRole('heading', {level: 2})
+    .filter((heading) => heading.closest('[data-marked]') !== null)
+    .map((heading) => heading.textContent);
+}
+
 interface RenderedPage {
   /** What a screen reader was told to say. */
   announce: Mock<(message: string) => void>;

@@ -54,31 +54,53 @@ const useStyles = makeStyles({
   },
 });
 
+/** A row that is gone from the page, and the one that took its place. */
+interface Removal {
+  nextId: string | undefined;
+}
+
+/** Focuses that row's name or the heading, unless the person has moved on. */
+function focusInPlace(
+  {nextId}: Removal,
+  message: HTMLDivElement | null,
+  heading: HTMLHeadingElement | null,
+): void {
+  const {activeElement, body} = document;
+  // The new message has taken focus if the row's button had it.
+  if (activeElement !== body && activeElement !== message) {
+    return;
+  }
+  const name =
+    nextId === undefined ? null : document.getElementById(nameId(nextId));
+  (name ?? heading)?.focus();
+  // Where the message does not stay in view, it keeps focus.
+  if (message && message.getBoundingClientRect().bottom < 0) {
+    message.focus();
+  }
+}
+
 /** Sends focus to the name that took the place of a removed row's. */
 function useRemoval(
   remove: (templateId: string) => void,
   resultRef: RefObject<HTMLDivElement | null>,
 ) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [removal, setRemoval] = useState<Removal>();
+
+  // An effect, so that the page has let go of the row, and of a question about
+  // it. A frame can come before that. A new object each time.
+  useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- only an effect runs after the page is drawn
+    if (removal) {
+      focusInPlace(removal, resultRef.current, headingRef.current);
+    }
+  }, [removal, resultRef]);
 
   function removeRow(templates: DeletedTemplate[], templateId: string) {
     const at = templates.findIndex(({id}) => id === templateId);
     const next = templates[at + 1] ?? templates[at - 1];
     remove(templateId);
-    // After the page has let go of the row, and of a question about it.
-    requestAnimationFrame(() => {
-      const {activeElement, body} = document;
-      // The new message has taken focus if the row's button had it.
-      if (activeElement === body || activeElement === resultRef.current) {
-        const name = next && document.getElementById(nameId(next.id));
-        (name ?? headingRef.current)?.focus();
-        // Where the message does not stay in view, it keeps focus.
-        const message = resultRef.current;
-        if (message && message.getBoundingClientRect().bottom < 0) {
-          message.focus();
-        }
-      }
-    });
+    setRemoval({nextId: next?.id});
   }
 
   return {headingRef, removeRow};
@@ -164,12 +186,6 @@ export function BinPage(): ReactElement {
             pending={restoring.restoring}
             onClear={clear}
             onRestore={restoring.restore}
-            // No message of this page offers these.
-            onChooseFile={clear}
-            onUpload={clear}
-            onShowTemplate={clear}
-            onDelete={clear}
-            onUndo={clear}
           />
         </div>
       )}
