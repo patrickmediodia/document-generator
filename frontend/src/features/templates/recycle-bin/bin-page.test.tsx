@@ -236,3 +236,52 @@ test('takes no notice of the second click of a double click', async () => {
 
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+function title() {
+  return screen.getByRole('heading', {level: 1});
+}
+
+test('keeps focus when "Cancel" finds the template restored elsewhere', async () => {
+  let isRestored = false;
+  await openBin({
+    list: () =>
+      isRestored
+        ? binOf(deleted('Offer'))
+        : binOf(deleted('Invoice'), deleted('Offer')),
+  });
+  await askToPurge();
+  isRestored = true;
+
+  fireEvent.click(screen.getByText('Cancel'));
+
+  await waitFor(() => expect(names()).toStrictEqual(['Offer']));
+  await waitFor(() => expect(hasFocus(title())).toBe(true));
+});
+
+test('keeps focus when the answer to a restore is lost', async () => {
+  let isRestored = false;
+  await openBin({
+    list: () => (isRestored ? binOf() : binOf(deleted('Invoice'))),
+    restore: noAnswer,
+  });
+  vi.useFakeTimers();
+  press('Restore Invoice');
+  isRestored = true;
+
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  vi.useRealTimers();
+
+  await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
+  await waitFor(() => expect(hasFocus(title())).toBe(true));
+});
+
+test('keeps a name from reordering the words of the question', async () => {
+  const name = 'Invoice\u202Eexe';
+  await openBin({list: () => binOf(deleted(name))});
+
+  press(`Delete for good: ${name}`);
+
+  expect(
+    await screen.findByText(`Delete "\u2068${name}\u2069" for good?`),
+  ).toBeDefined();
+});

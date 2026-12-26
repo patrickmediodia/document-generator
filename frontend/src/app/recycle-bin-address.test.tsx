@@ -3,7 +3,7 @@
 // Loaded up front, so that no test spends its waiting time on the lazy import.
 import '@/features/templates/recycle-bin/bin-page';
 
-import {screen, waitFor} from '@testing-library/react';
+import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
 import {
@@ -13,6 +13,7 @@ import {
   resetApp,
   text,
 } from '@/features/form/form.test-helper';
+import {noContent} from '@/features/templates/api-answers.test-helper';
 import {hasFocus} from '@/features/templates/gallery.test-helper';
 
 afterEach(resetApp);
@@ -20,13 +21,12 @@ afterEach(resetApp);
 const api = library([text('Client')]);
 
 function renderAt(address: string) {
-  return renderApp(
-    (request, init) =>
-      request === 'GET /api/recycle-bin'
-        ? Response.json({templates: []})
-        : api(request, init),
-    address,
-  );
+  return renderApp((request, init) => {
+    if (request === 'GET /api/recycle-bin') {
+      return Response.json({templates: []});
+    }
+    return request.startsWith('DELETE') ? noContent() : api(request, init);
+  }, address);
 }
 
 test('asks only for the bin at its address', async () => {
@@ -61,5 +61,20 @@ test('goes to the bin from the gallery and back, to the same link', async () => 
     expect(
       fetch.mock.calls.filter(([url]) => url === '/api/templates'),
     ).toHaveLength(2),
+  );
+});
+
+test('forgets the message about a deletion once the bin opens', async () => {
+  renderAt('#/');
+  fireEvent.click(await screen.findByRole('button', {name: /^Delete /u}));
+  await screen.findByText(/is in the recycle bin\.$/u);
+
+  // By the browser's "Forward", which presses no link of the page.
+  await goTo('#/recycle-bin');
+  await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
+  await goTo('#/');
+
+  await waitFor(() =>
+    expect(screen.queryByText(/is in the recycle bin\.$/u)).toBeNull(),
   );
 });

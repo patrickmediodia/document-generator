@@ -11,6 +11,8 @@ import {DismissRegular} from '@fluentui/react-icons';
 import {useEffect, useRef} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 
+import {isolated} from '@/lib/isolate-name';
+import {useMessageStyles} from '@/components/message-styles';
 import {templateAddress} from '@/lib/addresses';
 import {backWords, deletedForGoodWords} from '@/lib/restore-words';
 import type {TemplateName} from '@/lib/template-name';
@@ -67,7 +69,7 @@ function binned(
   keepsAnswers: boolean,
 ): Message {
   const why = sameName
-    ? `Another template is called "${sameName.name}" now, and may have replaced this one.`
+    ? `Another template is called "${isolated(sameName.name)}" now, and may have replaced this one.`
     : "The document can't be made.";
   return {
     intent: 'warning',
@@ -134,30 +136,38 @@ export function RecycleBinMessage({
   keepsAnswers,
   onDismiss,
 }: RecycleBinMessageProps): ReactElement {
-  const restoring = useRestoreTemplate(templateId, onDone);
+  const styles = useMessageStyles();
+  const barRef = useRef<HTMLDivElement>(null);
+  const restoring = useRestoreTemplate(templateId, (next) => {
+    // Whether the person is still here, and not on to something else.
+    const {activeElement, body} = document;
+    const takesFocus =
+      activeElement === body ||
+      barRef.current?.contains(activeElement) === true;
+    onDone({...next, takesFocus});
+  });
   const {intent, title, text, actions} = toMessage(
     outcome,
     {name, ...restoring},
     keepsAnswers,
   );
-  const barRef = useRef<HTMLDivElement>(null);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
   const ref = useMergedRefs(barRef);
 
   // What follows a restore takes focus from the button that asked for it. By
   // now that button is gone, and the drawer has given focus to another one.
-  const isAfterRestore = outcome.kind !== 'binned';
+  const {takesFocus} = outcome;
   useEffect(() => {
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- only the message that a restore leads to can take focus, once it is drawn
-    if (!isAfterRestore) {
+    if (takesFocus !== true) {
       return;
     }
     const {activeElement, body} = document;
     if (activeElement === body || activeElement instanceof HTMLButtonElement) {
       barRef.current?.focus();
     }
-  }, [isAfterRestore]);
+  }, [takesFocus]);
 
   return (
     <MessageBar
@@ -167,7 +177,7 @@ export function RecycleBinMessage({
       intent={intent}
       politeness={intent === 'error' ? 'assertive' : 'polite'}
     >
-      <MessageBarBody>
+      <MessageBarBody className={styles.body}>
         <MessageBarTitle>{title} </MessageBarTitle>
         {text}
       </MessageBarBody>

@@ -41,8 +41,11 @@ async function openGallery({
   return gallery;
 }
 
+/** As in a browser, where a button that is pressed has focus. */
 function press(name: string, detail = 1) {
-  fireEvent.click(screen.getByRole('button', {name}), {detail});
+  const button = screen.getByRole('button', {name});
+  button.focus();
+  fireEvent.click(button, {detail});
 }
 
 function card() {
@@ -86,7 +89,9 @@ test('brings the card back with "Undo"', async () => {
   expect(fetch.mock.calls.at(-1)?.[0]).toBe(
     '/api/recycle-bin/id%20of%20Invoice/restore',
   );
-  await waitFor(() => expect(hasFocus(message())).toBe(true));
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('link', {name: 'Invoice'}))).toBe(true),
+  );
 });
 
 test('says under which name it is back if its name is taken', async () => {
@@ -162,6 +167,10 @@ test('does not claim to know what an unanswered deletion did', async () => {
   // The list is asked for again, so that it shows what happened.
   await waitFor(() => expect(card()).toBeNull());
   expect(fetch).toHaveBeenCalledTimes(3);
+  // The card that had focus is gone with that answer.
+  await waitFor(() =>
+    expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
+  );
 });
 
 test('sends one request for a button pressed again', async () => {
@@ -184,4 +193,16 @@ test('takes no notice of the second click of a double click', async () => {
   press('Delete Invoice', 2);
 
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('keeps the second click of a double click from following a link', async () => {
+  await openGallery();
+
+  // The cards move under the pointer, so it can land on a card's name.
+  const isFollowed = fireEvent.click(
+    screen.getByRole('link', {name: 'Invoice'}),
+    {detail: 2},
+  );
+
+  expect(isFollowed).toBe(false);
 });

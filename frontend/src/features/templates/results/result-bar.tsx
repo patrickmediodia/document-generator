@@ -1,6 +1,5 @@
 import {
   Button,
-  makeStyles,
   MessageBar,
   MessageBarActions,
   MessageBarBody,
@@ -10,6 +9,7 @@ import {DismissRegular} from '@fluentui/react-icons';
 import {useEffect, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
+import {useMessageStyles} from '@/components/message-styles';
 import {countsOncePerPress} from '@/components/repeated-presses';
 
 import {resultActions} from './result-action';
@@ -20,11 +20,6 @@ import {ResultText} from './result-text';
 import type {Upload} from '../templates-api';
 
 const shownNotices = 3;
-
-const useStyles = makeStyles({
-  // A long file name has no space to wrap at.
-  body: {overflowWrap: 'anywhere'},
-});
 
 const intents = {
   uploaded: 'success',
@@ -78,18 +73,20 @@ export function ResultBar({
   onUpload,
   ...handlers
 }: ResultBarProps): ReactElement {
-  const styles = useStyles();
+  const styles = useMessageStyles();
   const [showsAll, setShowsAll] = useState(false);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
   const barRef = useMergedRefs(resultRef);
 
-  // The redraw that shows this message can remove the control that had focus.
+  // A new message answers what the person did, so it is brought into view. The
+  // redraw that shows it can also remove the control that had focus.
   useEffect(() => {
     if (document.activeElement === document.body) {
       fallbackRef.current?.focus();
     }
-  }, [fallbackRef]);
+    resultRef.current?.scrollIntoView({block: 'nearest'});
+  }, [fallbackRef, resultRef]);
 
   function upload(file: Upload, unanswered: boolean) {
     // This message goes away, so focus cannot stay in it.

@@ -19,6 +19,8 @@ export interface ResultHandlers {
   onShowTemplate: (shown: {template: TemplateName; upload: Upload}) => void;
   onDelete: (template: TemplateName) => void;
   onRestore: (template: TemplateName) => void;
+  /** Restores what has just been deleted. */
+  onUndo: (template: TemplateName) => void;
 }
 
 interface ResultAction {
@@ -109,7 +111,14 @@ function uploadActions(
 
 function movedActions(message: BinResult): ResultAction[] {
   if (message.kind === 'binned') {
-    return [restoreAction('Undo', message.template)];
+    const {template} = message;
+    return [
+      {
+        label: 'Undo',
+        templateId: template.id,
+        run: ({onUndo}) => onUndo(template),
+      },
+    ];
   }
   return message.kind === 'actionFailed' ? [retryAction(message)] : [];
 }

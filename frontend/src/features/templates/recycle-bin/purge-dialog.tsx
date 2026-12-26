@@ -14,6 +14,7 @@ import {
 } from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
+import {isolated} from '@/lib/isolate-name';
 import {useDialogStyles} from '@/components/dialog-styles';
 
 import {countsOncePerPress} from '@/components/repeated-presses';
@@ -65,7 +66,7 @@ export function PurgeDialog({
       <DialogSurface className={layout.surface} {...countsOncePerPress}>
         <DialogBody className={layout.body}>
           <DialogTitle className={layout.title}>
-            {`Delete "${template.name}" for good?`}
+            {`Delete "${isolated(template.name)}" for good?`}
           </DialogTitle>
           <DialogContent>
             {

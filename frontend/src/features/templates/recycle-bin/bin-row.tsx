@@ -27,6 +27,8 @@ const useStyles = makeStyles({
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: tokens.shadow4,
+    // Seen only in forced colors, which drop the shadow.
+    outline: `${tokens.strokeWidthThin} solid ${tokens.colorTransparentStroke}`,
     // Rows out of sight are not drawn, so a long list scrolls smoothly.
     contentVisibility: 'auto',
     containIntrinsicSize: 'auto 96px',

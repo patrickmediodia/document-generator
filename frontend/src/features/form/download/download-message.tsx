@@ -9,6 +9,8 @@ import {
 import {DismissRegular} from '@fluentui/react-icons';
 import type {ReactElement, ReactNode} from 'react';
 
+import {useMessageStyles} from '@/components/message-styles';
+import {isolated} from '@/lib/isolate-name';
 import {galleryAddress} from '@/lib/addresses';
 
 import {areSame, hasAnswers} from '../answers';
@@ -90,7 +92,7 @@ function toMessage({
     case 'saved':
       return {
         intent: 'success',
-        title: `${outcome.fileName} downloaded.`,
+        title: `${isolated(outcome.fileName)} downloaded.`,
         text: savedText(format, outcome.answers, answers),
       };
     case 'refused':
@@ -135,6 +137,7 @@ export function DownloadMessage({
   onDismiss,
   ...download
 }: DownloadMessageProps): ReactElement {
+  const styles = useMessageStyles();
   const {intent, title, text, action} = toMessage(download);
 
   return (
@@ -143,7 +146,7 @@ export function DownloadMessage({
       intent={intent}
       politeness={intent === 'error' ? 'assertive' : 'polite'}
     >
-      <MessageBarBody>
+      <MessageBarBody className={styles.body}>
         <MessageBarTitle>{title} </MessageBarTitle>
         {text}
       </MessageBarBody>

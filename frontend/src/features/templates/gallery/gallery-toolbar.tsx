@@ -30,8 +30,6 @@ const useStyles = makeStyles({
 interface GalleryToolbarProps {
   headingRef: Ref<HTMLHeadingElement>;
   binLinkRef: Ref<HTMLAnchorElement>;
-  /** The way to the recycle bin was taken. */
-  onOpenBin: () => void;
   /** The upload button, and the search box when there is something to search. */
   children: ReactNode;
 }
@@ -39,7 +37,6 @@ interface GalleryToolbarProps {
 export function GalleryToolbar({
   headingRef,
   binLinkRef,
-  onOpenBin,
   children,
 }: GalleryToolbarProps): ReactElement {
   const styles = useStyles();
@@ -58,7 +55,6 @@ export function GalleryToolbar({
         appearance="subtle"
         icon={<BinRecycleRegular />}
         href={recycleBinAddress}
-        onClick={onOpenBin}
       >
         Recycle bin
       </Button>

@@ -1,4 +1,6 @@
 /* The top of the form's drawer: what the drawer holds, and Close. */
+import {isolated} from '@/lib/isolate-name';
+
 import {
   Button,
   DialogTrigger,
@@ -60,7 +62,7 @@ export function FormHeader({name}: {name: string}): ReactElement {
 
   useEffect(() => {
     const before = document.title;
-    document.title = `${name} - Documents Generator`;
+    document.title = `${isolated(name)} - Documents Generator`;
     return () => {
       document.title = before;
     };

@@ -1,6 +1,7 @@
 import {useAnnounce} from '@fluentui/react-components';
 import {useRef, useState} from 'react';
 
+import {isolated} from '@/lib/isolate-name';
 import {useRequestSignal} from '@/components/use-request-signal';
 
 import {checkFiles} from './check-files';
@@ -52,7 +53,9 @@ export function useUpload({
   async function send(upload: Upload, afterNoAnswer: boolean) {
     sendingRef.current = true;
     setFileName(upload.file.name);
-    announce(`Uploading ${upload.file.name}. ${progressText}`, {polite: true});
+    announce(`Uploading ${isolated(upload.file.name)}. ${progressText}`, {
+      polite: true,
+    });
 
     const result = await uploadTemplate(upload, newSignal());
     if (result.kind === 'cancelled') {

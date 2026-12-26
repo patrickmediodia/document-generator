@@ -2,7 +2,11 @@
  * What the gallery does with files and templates, and the message about how the
  * latest of it went.
  */
+import {useRef, useState} from 'react';
+
 import {useDelete} from './delete/use-delete';
+import {useFocusRestoredCard} from './focus-returned-card';
+import type {RestoredCard} from './focus-returned-card';
 import type {useTemplateList} from './gallery/use-template-list';
 import {useRestore} from './restore/use-restore';
 import type {ResultHandlers} from './results/result-action';
@@ -32,9 +36,22 @@ export function useGalleryActions(
   const {result, show, replace, clear} = useResult();
   const moves = {onFailed: refresh, show};
   const deletion = useDelete({...moves, onDeleted: remove});
+  /** Those that "Undo" was pressed for, until they are back. */
+  const undoneRef = useRef(new Set<string>());
+  const [restored, setRestored] = useState<RestoredCard>();
+  useFocusRestoredCard(restored, refs.resultRef);
   const restoring = useRestore({
     ...moves,
-    onRestored: ({summary}) => add(summary),
+    onRestored({summary}, {name}) {
+      add(summary);
+      if (undoneRef.current.delete(summary.id)) {
+        onReveal();
+        setRestored({
+          templateId: summary.id,
+          isRenamed: summary.name !== name,
+        });
+      }
+    },
     onPurged: remove,
   });
   const upload = useUpload({
@@ -70,6 +87,10 @@ export function useGalleryActions(
       onShowTemplate: showStored,
       onDelete: deletion.delete,
       onRestore: restoring.restore,
+      onUndo(template) {
+        undoneRef.current.add(template.id);
+        restoring.restore(template);
+      },
     },
     deleting: deletion.deleting,
     pending: new Set([...deletion.deleting, ...restoring.restoring]),

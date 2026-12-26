@@ -72,6 +72,11 @@ function useRemoval(
       if (activeElement === body || activeElement === resultRef.current) {
         const name = next && document.getElementById(nameId(next.id));
         (name ?? headingRef.current)?.focus();
+        // Where the message does not stay in view, it keeps focus.
+        const message = resultRef.current;
+        if (message && message.getBoundingClientRect().bottom < 0) {
+          message.focus();
+        }
       }
     });
   }
@@ -164,6 +169,7 @@ export function BinPage(): ReactElement {
             onUpload={clear}
             onShowTemplate={clear}
             onDelete={clear}
+            onUndo={clear}
           />
         </div>
       )}

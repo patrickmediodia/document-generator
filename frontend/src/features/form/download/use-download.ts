@@ -72,7 +72,7 @@ interface Download {
   report: (outcome: Outcome) => void;
   /** Takes the result off the screen. */
   dismiss: () => void;
-  /** Takes it off unless it says that the template is in the recycle bin. */
+  /** Takes it off unless the template is still in the recycle bin. */
   dismissStale: () => void;
   /** Gives up on a document that is being made. */
   cancel: () => void;
@@ -115,7 +115,11 @@ export function useDownload({
   const dismissStale = useCallback(
     () =>
       setLatest((last) =>
-        last.outcome?.kind === 'binned' ? last : {id: last.id},
+        last.outcome?.kind === 'binned' ||
+        // A second try may be running, and its answer is heard here.
+        last.outcome?.kind === 'restoreFailed'
+          ? last
+          : {id: last.id},
       ),
     [],
   );

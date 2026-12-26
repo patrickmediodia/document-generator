@@ -2,6 +2,7 @@
 import {makeStyles, MessageBarTitle, tokens} from '@fluentui/react-components';
 import type {ReactElement, ReactNode} from 'react';
 
+import {isolated} from '@/lib/isolate-name';
 import {binWords, isBinResult} from './bin-words';
 import {noticesOf} from './result-message';
 import type {
@@ -80,7 +81,7 @@ function uploadedTitle(name: string, notices: Notice[]) {
   const items = notices.length === 1 ? 'item' : 'items';
   const toCheck =
     notices.length > 0 ? `, with ${notices.length} ${items} to check` : '';
-  return `${name} uploaded${toCheck}.`;
+  return `${isolated(name)} uploaded${toCheck}.`;
 }
 
 function AlreadyStoredText({
@@ -92,7 +93,7 @@ function AlreadyStoredText({
 
   return (
     <Titled title="This template is already here.">
-      {`It is called "${template.name}" and was uploaded on ${formatDate(template.uploaded_at)}. Your file "${upload.file.name}" has the same fingerprint, `}
+      {`It is called "${isolated(template.name)}" and was uploaded on ${formatDate(template.uploaded_at)}. Your file "${isolated(upload.file.name)}" has the same fingerprint, `}
       <code className={styles.hash}>{shortFingerprint(template.sha256)}</code>
       {', so nothing was added.'}
     </Titled>
@@ -104,17 +105,17 @@ function InRecycleBinText({
 }: {
   result: InRecycleBin;
 }) {
-  const deleted = `It is called "${template.name}" and was deleted on ${formatDate(deletedAt)}.`;
+  const deleted = `It is called "${isolated(template.name)}" and was deleted on ${formatDate(deletedAt)}.`;
   if (sameName) {
     return (
       <Titled title="This file is in the recycle bin.">
-        {`Nothing was added. ${deleted} Another template is called "${sameName.name}" now, and may have replaced it.`}
+        {`Nothing was added. ${deleted} Another template is called "${isolated(sameName.name)}" now, and may have replaced it.`}
       </Titled>
     );
   }
   return (
     <Titled title="This template is in the recycle bin.">
-      {`${deleted} Your file "${upload.file.name}" is exactly the same, so nothing was added.`}
+      {`${deleted} Your file "${isolated(upload.file.name)}" is exactly the same, so nothing was added.`}
     </Titled>
   );
 }
@@ -122,11 +123,11 @@ function InRecycleBinText({
 function GoneText({result: {name, inRecycleBin}}: {result: Gone}) {
   if (inRecycleBin) {
     return (
-      <MessageBarTitle>{`"${name}" has just been moved to the recycle bin.`}</MessageBarTitle>
+      <MessageBarTitle>{`"${isolated(name)}" has just been moved to the recycle bin.`}</MessageBarTitle>
     );
   }
   return (
-    <Titled title={`"${name}" has just been deleted.`}>
+    <Titled title={`"${isolated(name)}" has just been deleted.`}>
       You can upload your file again.
     </Titled>
   );
@@ -152,7 +153,7 @@ function ResultSummary({result}: {result: ResultMessage}): ReactElement {
     case 'inLibrary':
       return (
         <Titled title="Your file is in the library.">
-          {`It is called "${result.template.name}". ${fieldsFound(result.template.field_count)}`}
+          {`It is called "${isolated(result.template.name)}". ${fieldsFound(result.template.field_count)}`}
         </Titled>
       );
     case 'gone':

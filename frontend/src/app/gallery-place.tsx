@@ -34,7 +34,7 @@ export function GalleryPlace({
 
   return hasGallery ? (
     <div className={mergeClasses(styles.gallery, isHidden && styles.hidden)}>
-      <Gallery {...gallery} />
+      <Gallery {...gallery} isBehindBin={isHidden} />
     </div>
   ) : null;
 }

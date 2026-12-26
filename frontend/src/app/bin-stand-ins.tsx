@@ -8,7 +8,8 @@ export function NoMessage(): ReactElement {
   return (
     <MessageBar intent="warning" layout="multiline">
       <MessageBarBody>
-        This template was deleted. Copy any answers you need before you leave.
+        This template has changed, and the message about it didn't load. Copy
+        any answers you need, then reload the page.
       </MessageBarBody>
     </MessageBar>
   );

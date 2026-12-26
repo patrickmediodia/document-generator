@@ -17,6 +17,15 @@ import {
 
 afterEach(resetApp);
 
+/** An answer that arrives when the test sends it. */
+function later() {
+  let send: (answer: Response) => void = () => undefined;
+  const answer = new Promise<Response>((resolve) => {
+    send = resolve;
+  });
+  return {answer, send: (response: Response) => send(response)};
+}
+
 const fields = [text('Client')];
 const currentId = '6f2b7c1e-0000-4000-8000-000000000002';
 
@@ -30,7 +39,7 @@ interface Story {
   sameName?: string;
   /** The name that the restored template gets. */
   restoredName?: string;
-  restore?: () => Response;
+  restore?: () => Response | Promise<Response>;
   /** Whether the template is in the bin when the form loads. */
   binnedAtStart?: boolean;
 }
@@ -188,4 +197,44 @@ test('offers the current template first at the address too', async () => {
       'Another template is called "Offer" now, and may have replaced this one.',
     ),
   ).toBeDefined();
+});
+
+function diskIsFull() {
+  return Response.json(
+    {code: 'disk_full', message: 'The disk is full.'},
+    {status: 503},
+  );
+}
+
+test('leaves focus where the person moved during a slow restore', async () => {
+  const restore = later();
+  await downloadTooLate({restore: async () => restore.answer});
+  press('Restore template');
+  const clear = screen.getByRole('button', {name: 'Clear answers'});
+  clear.focus();
+
+  restore.send(templateResponse(fields, 'Offer'));
+
+  await screen.findByText('"Offer" is back.');
+  expect(hasFocus(clear)).toBe(true);
+});
+
+test('hears the answer to a second try while the person types', async () => {
+  const second = later();
+  let tries = 0;
+  await downloadTooLate({
+    restore: () => {
+      tries += 1;
+      return tries === 1 ? diskIsFull() : second.answer;
+    },
+  });
+  press('Restore template');
+  await screen.findByText("Couldn't restore the template.");
+  press('Try again');
+
+  fireEvent.change(client(), {target: {value: 'Grace'}});
+  second.send(templateResponse(fields, 'Offer (2)'));
+
+  await screen.findByText('Your template is back as "Offer (2)".');
+  expect(client().value).toBe('Grace');
 });

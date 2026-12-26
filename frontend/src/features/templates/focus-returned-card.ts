@@ -1,4 +1,7 @@
-/* Puts focus back where the person was before they opened a form. */
+/*
+ * Puts focus on the card or link that the person comes back to: after a form,
+ * the recycle bin, or "Undo".
+ */
 import {useEffect} from 'react';
 import type {RefObject} from 'react';
 
@@ -39,4 +42,41 @@ export function useFocusFromBin(
       binLinkRef.current?.focus();
     }
   }, [binVisits, binLinkRef]);
+}
+
+/** A card that "Undo" has just brought back. */
+export interface RestoredCard {
+  templateId: string;
+  isRenamed: boolean;
+}
+
+/**
+ * Focuses the card's link, unless the person has moved on. A message that tells
+ * of a new name keeps focus if that would hide it.
+ */
+function focusCard(
+  {templateId, isRenamed}: RestoredCard,
+  message: HTMLDivElement | null,
+): void {
+  const {activeElement, body} = document;
+  if (activeElement !== body && message?.contains(activeElement) !== true) {
+    return;
+  }
+  document.getElementById(cardLinkId(templateId))?.focus();
+  if (isRenamed && message && message.getBoundingClientRect().bottom < 0) {
+    message.focus();
+  }
+}
+
+export function useFocusRestoredCard(
+  restored: RestoredCard | undefined,
+  resultRef: RefObject<HTMLDivElement | null>,
+): void {
+  // An effect, as the card is surely drawn by then. A new object each time.
+  useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- only an effect runs after the card is drawn
+    if (restored) {
+      focusCard(restored, resultRef.current);
+    }
+  }, [restored, resultRef]);
 }

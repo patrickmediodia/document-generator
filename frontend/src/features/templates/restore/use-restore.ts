@@ -8,7 +8,7 @@ import {restoreTemplate} from '../templates-api';
 import {usePending} from '../use-pending';
 
 interface RestoreOptions {
-  onRestored: (details: TemplateDetails) => void;
+  onRestored: (details: TemplateDetails, asked: TemplateName) => void;
   /** It was deleted for good meanwhile. */
   onPurged: (templateId: string) => void;
   /** What became of the template is not known. */
@@ -35,7 +35,7 @@ export function useRestore({
       return;
     }
     if (result.kind === 'ok') {
-      onRestored(result.data);
+      onRestored(result.data, template);
       const {name} = result.data.summary;
       show({kind: 'restored', oldName: template.name, name});
     } else if (

@@ -5,12 +5,14 @@
 import type {KeyboardEvent, MouseEvent} from 'react';
 
 /**
- * A second click lands wherever a button has come up meanwhile, or on one whose
- * answer has already arrived.
+ * A second click lands wherever a button or a link has come up meanwhile, or on
+ * a button whose answer has already arrived.
  */
 function stopRepeatedClick(event: MouseEvent): void {
   if (event.detail > 1) {
     event.stopPropagation();
+    // Stopping the event alone still lets a link be followed.
+    event.preventDefault();
   }
 }
 

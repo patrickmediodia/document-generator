@@ -1,4 +1,5 @@
 /* The words about a template that was moved to or from the recycle bin. */
+import {isolated} from '@/lib/isolate-name';
 import {backWords, deletedForGoodWords} from '@/lib/restore-words';
 
 import type {ResultMessage} from './result-message';
@@ -27,7 +28,7 @@ export function binWords(result: BinResult): Words {
   switch (result.kind) {
     case 'binned':
       return {
-        title: `"${result.template.name}" is in the recycle bin.`,
+        title: `"${isolated(result.template.name)}" is in the recycle bin.`,
         text: 'You can restore it for 30 days.',
       };
     case 'restored':
@@ -35,10 +36,10 @@ export function binWords(result: BinResult): Words {
     case 'purged':
       return deletedForGoodWords(result.name);
     case 'removedForGood':
-      return {title: `"${result.name}" was deleted for good.`};
+      return {title: `"${isolated(result.name)}" was deleted for good.`};
     case 'leftBin':
       return {
-        title: `"${result.name}" is no longer in the recycle bin.`,
+        title: `"${isolated(result.name)}" is no longer in the recycle bin.`,
         text: 'The list is up to date now.',
       };
     case 'actionFailed':

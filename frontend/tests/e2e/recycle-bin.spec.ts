@@ -45,7 +45,9 @@ test('deletes and undoes with the keyboard', async ({page, request}) => {
   await expect(button(page, 'Undo')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(message(page)).toContainText('"Invoice" is back.');
-  await expect(message(page)).toBeFocused();
+  await expect(
+    page.getByRole('link', {name: 'Invoice', exact: true}),
+  ).toBeFocused();
 });
 
 test('restores from the bin and returns, with the keyboard', async ({

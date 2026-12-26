@@ -12,6 +12,8 @@ export type BinList =
 
 interface BinListControl {
   list: BinList;
+  /** How many requests for the list have been answered. */
+  answers: number;
   reload: () => void;
   /** Asks for the list again, and keeps the rows until it arrives. */
   refresh: () => void;
@@ -21,6 +23,7 @@ interface BinListControl {
 export function useBinList(): BinListControl {
   const [list, setList] = useState<BinList>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
+  const [answers, setAnswers] = useState(0);
   const isAskingRef = useRef(false);
 
   useEffect(() => {
@@ -33,6 +36,7 @@ export function useBinList(): BinListControl {
         return;
       }
       isAskingRef.current = false;
+      setAnswers((count) => count + 1);
       if (result.kind === 'ok') {
         setList({status: 'ready', templates: result.data});
         return;
@@ -52,6 +56,7 @@ export function useBinList(): BinListControl {
 
   return {
     list,
+    answers,
     reload() {
       setList({status: 'loading'});
       refresh();

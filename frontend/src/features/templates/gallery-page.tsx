@@ -15,6 +15,7 @@ import {TemplateDialogs} from './template-dialogs';
 import {TemplateSearch} from './gallery/template-search';
 import {UploadButton} from './upload/upload-button';
 import {useFocusFromBin, useReturnedFocus} from './focus-returned-card';
+import {useForgetBehindBin} from './results/use-result';
 import {useGalleryActions} from './use-gallery-actions';
 import {useGalleryRefs} from './use-gallery-refs';
 import {useRefreshOnReturn} from './gallery/use-refresh-on-return';
@@ -52,6 +53,8 @@ interface GalleryPageProps {
   returnedFrom: string | undefined;
   /** A new number above 0 each time the person leaves the recycle bin. */
   binVisits?: number;
+  /** True while the recycle bin shows in the gallery's place. */
+  isBehindBin?: boolean;
 }
 
 export function GalleryPage({
@@ -59,6 +62,7 @@ export function GalleryPage({
   visit,
   returnedFrom,
   binVisits = 0,
+  isBehindBin,
 }: GalleryPageProps): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
@@ -75,6 +79,7 @@ export function GalleryPage({
   useRefreshOnReturn(templateList, isCovered, headingRef);
   const {result, clear, upload, deleting, handlers, pending} =
     useGalleryActions(refs, templateList, () => setSearch(''));
+  useForgetBehindBin(isBehindBin, clear);
   const takesDrops =
     !isCovered && list.status === 'ready' && upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);
@@ -82,11 +87,7 @@ export function GalleryPage({
 
   return (
     <main className={styles.page}>
-      <GalleryToolbar
-        headingRef={headingRef}
-        binLinkRef={binLinkRef}
-        onOpenBin={clear}
-      >
+      <GalleryToolbar headingRef={headingRef} binLinkRef={binLinkRef}>
         <UploadButton
           ref={uploadButtonRef}
           inputRef={fileInputRef}

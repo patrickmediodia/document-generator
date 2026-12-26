@@ -4,6 +4,7 @@ import {DocumentDismissRegular} from '@fluentui/react-icons';
 import {useState} from 'react';
 import type {ReactElement} from 'react';
 
+import {isolated} from '@/lib/isolate-name';
 import {CenteredState} from '@/components/centered-state';
 import {countsOncePerPress} from '@/components/repeated-presses';
 import {galleryAddress, templateAddress} from '@/lib/addresses';
@@ -96,7 +97,7 @@ function explain(
   outcome: BinOutcome | undefined,
 ) {
   const why = sameName
-    ? `Another template is called "${sameName.name}" now, and may have replaced this one.`
+    ? `Another template is called "${isolated(sameName.name)}" now, and may have replaced this one.`
     : 'Restore it to use it.';
   return outcome?.kind === 'restoreFailed'
     ? `${why} Couldn't restore it. ${outcome.reason ?? "The app didn't respond."}`

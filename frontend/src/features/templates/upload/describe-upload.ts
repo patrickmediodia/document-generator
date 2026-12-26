@@ -1,3 +1,4 @@
+import {isolated} from '@/lib/isolate-name';
 import type {ApiResult} from '@/lib/request-api';
 
 import type {
@@ -64,7 +65,7 @@ export function describeUpload(
   }
   if (result.kind === 'refused') {
     return failed(
-      `Couldn't upload ${name}.`,
+      `Couldn't upload ${isolated(name)}.`,
       result.message,
       fileStatuses.has(result.status)
         ? {action: 'choose', label: 'Choose another file'}
@@ -73,7 +74,7 @@ export function describeUpload(
     );
   }
   return failed(
-    `Couldn't confirm the upload of ${name}.`,
+    `Couldn't confirm the upload of ${isolated(name)}.`,
     'The template may have been saved. You can try again: the same file is never stored twice.',
     {action: 'retry', upload, unanswered: true},
   );
