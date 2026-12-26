@@ -19,7 +19,7 @@ export function hasAnswers(answers: Answers): boolean {
   return Object.keys(answers).length > 0;
 }
 
-function areSame(answers: Answers, others: Answers): boolean {
+export function areSame(answers: Answers, others: Answers): boolean {
   const ids = Object.keys(answers);
   return (
     ids.length === Object.keys(others).length &&

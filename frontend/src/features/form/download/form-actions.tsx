@@ -8,6 +8,7 @@ import type {ReactElement} from 'react';
 import {blankFields, problemOf} from '../answer-checks';
 import {hasAnswers} from '../answers';
 import type {Answers} from '../answers';
+import type {DocumentFormat} from '../form-api';
 import {focusField} from '../fields/focus-field';
 import type {FormField} from '../form-template';
 import {BlankFieldsDialog} from './blank-fields-dialog';
@@ -26,22 +27,68 @@ interface FormActionsProps {
   onClear: () => void;
 }
 
+/** The download buttons, where focus goes back to. */
+function useDownloadRefs() {
+  const wordRef = useRef<HTMLButtonElement>(null);
+  const pdfRef = useRef<HTMLButtonElement>(null);
+  return {word: wordRef, pdf: pdfRef};
+}
+
+interface LatestMessageProps {
+  download: ReturnType<typeof useDownload>;
+  answers: Answers;
+  buttonRefs: ReturnType<typeof useDownloadRefs>;
+  onRetry: () => void;
+}
+
+/** How the last download went, if there is something to say. */
+function LatestMessage({
+  download: {result, format, dismiss},
+  answers,
+  buttonRefs,
+  onRetry,
+}: LatestMessageProps) {
+  /** The message goes away, so focus cannot stay in it. */
+  function leave(next: () => void) {
+    buttonRefs[format].current?.focus();
+    next();
+  }
+
+  return (
+    result && (
+      // A new element for every result, so that each one is announced.
+      <DownloadMessage
+        key={result.id}
+        outcome={result.outcome}
+        format={format}
+        answers={answers}
+        onRetry={() => leave(onRetry)}
+        onDismiss={() => leave(dismiss)}
+      />
+    )
+  );
+}
+
 export function FormActions({
   fields,
   answers,
   unfinishedDates,
-  download: {result, isPreparing, send, report, dismiss},
+  download,
   isInterrupted,
   onClear,
 }: FormActionsProps): ReactElement {
-  const [asked, setAsked] = useState<'blank' | 'clear'>();
+  // A question about blank fields keeps the kind of file that it is asked for.
+  const [asked, setAsked] = useState<
+    {blanksBefore: DocumentFormat} | 'clear'
+  >();
+  const {isPreparing, format, send, report, dismiss} = download;
   const blanks = blankFields(fields, answers);
-  const downloadRef = useRef<HTMLButtonElement>(null);
+  const downloadRefs = useDownloadRefs();
   if (isInterrupted && asked !== undefined) {
     setAsked(undefined);
   }
 
-  function start() {
+  function start(chosen: DocumentFormat) {
     if (isPreparing) {
       return;
     }
@@ -54,9 +101,9 @@ export function FormActions({
       report({kind: 'invalid', count: wrong.length});
       focusField(first.id);
     } else if (blanks.length > 0) {
-      setAsked('blank');
+      setAsked({blanksBefore: chosen});
     } else {
-      send(answers);
+      send(answers, chosen);
     }
   }
 
@@ -79,33 +126,25 @@ export function FormActions({
       <BottomBar
         blankCount={blanks.length}
         message={
-          result && (
-            // A new element for every result, so that each one is announced.
-            <DownloadMessage
-              key={result.id}
-              outcome={result.outcome}
-              keepsAnswers={hasAnswers(answers)}
-              onRetry={start}
-              onDismiss={() => {
-                // This message goes away, so focus cannot stay in it.
-                downloadRef.current?.focus();
-                dismiss();
-              }}
-            />
-          )
+          <LatestMessage
+            download={download}
+            answers={answers}
+            buttonRefs={downloadRefs}
+            onRetry={() => start(format)}
+          />
         }
-        isPreparing={isPreparing}
+        preparing={isPreparing ? format : undefined}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}
-        downloadRef={downloadRef}
+        downloadRefs={downloadRefs}
       />
-      {asked === 'blank' && (
+      {typeof asked === 'object' && (
         <BlankFieldsDialog
           fields={blanks}
           onKeepEditing={() => focusAfterClosing(blanks[0])}
           onDownload={() => {
             close();
-            send(answers);
+            send(answers, asked.blanksBefore);
           }}
           onDismiss={close}
         />

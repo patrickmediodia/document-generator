@@ -98,6 +98,7 @@ test('fills in and downloads a form without a mouse', async ({
   await expectNextStop(page, page.getByRole('checkbox', {name: 'Remote'}));
   await page.keyboard.press('Space');
   await expectNextStop(page, button(page, 'Clear answers'));
+  await expectNextStop(page, button(page, 'Download PDF'));
   await expectNextStop(page, button(page, 'Download Word file'));
 
   await expectDownloadByKeyboard(page);

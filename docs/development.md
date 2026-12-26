@@ -179,6 +179,10 @@ needs Ubuntu's libraries, so it may not start on other systems.
 ./scripts/test-browser.sh --project=firefox
 ```
 
+For PDFs, [`pdf.spec.ts`](../frontend/tests/e2e/pdf.spec.ts) starts
+[a stand-in](../backend/tests/browser_converter.py) in the converter's place, so
+the tests need neither LibreOffice nor a container.
+
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
 template in their own data directory, `docgen-browser-tests` in the system's
 temporary directory. They build their Word files in code. The tests need 1 GB
@@ -278,6 +282,9 @@ Run only some tests by naming their files:
 (cd backend && uv run --locked python -m pytest tests/test_field_rules.py)
 ./scripts/test-browser.sh journey --project=chromium
 ```
+
+`test-unit.sh` runs pytest in 4 processes side by side. The pytest command above
+runs one test after the other, which is easier to debug.
 
 #### Page size
 
