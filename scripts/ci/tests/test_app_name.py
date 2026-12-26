@@ -99,7 +99,7 @@ def test_second_heading(tmp_path: pathlib.Path) -> None:
         "volume documents-generator_templates",
         "`documents-generator-test`",
         "project documents-generator-speed on",
-        "gh --repo patrickmediodia/document-generator",
+        "gh --repo patrickmediodia/document-studio",
         "https://github.com/patrickmediodia/quux-ledger/pull/1",
         "DOCGEN_DATA_DIR=/data",
     ],

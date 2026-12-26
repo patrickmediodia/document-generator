@@ -87,7 +87,7 @@ upload. Images can be 10 MB, and so can videos on a free plan.
    replaces the names with uploaded links.
 
    ```sh
-   gh pr edit <number> --repo patrickmediodia/document-generator \
+   gh pr edit <number> --repo patrickmediodia/document-studio \
      --body-file body.md \
      --attach status-dark-320.png --attach recovery.webm
    ```
@@ -106,10 +106,10 @@ another host, a media branch or an unofficial upload tool.
   fail: `curl -sL -o /dev/null -w '%{http_code} %{content_type}\n' <url>` should
   print `200` and an image or video type.
 - No local file name is left in the body that
-  `gh pr view <number> --repo patrickmediodia/document-generator --json body`
+  `gh pr view <number> --repo patrickmediodia/document-studio --json body`
   returns.
 - Everything renders. Fetch the rendered body with
-  `gh api repos/patrickmediodia/document-generator/pulls/<number> -H 'Accept: application/vnd.github.html+json' --jq .body_html`
+  `gh api repos/patrickmediodia/document-studio/pulls/<number> -H 'Accept: application/vnd.github.html+json' --jq .body_html`
   and count one `<img` or `<video` for each file. A video player shows its file
   name, which is expected. Do not post this output, because it contains signed
   links.
