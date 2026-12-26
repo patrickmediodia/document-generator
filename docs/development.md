@@ -283,6 +283,9 @@ Run only some tests by naming their files:
 ./scripts/test-browser.sh journey --project=chromium
 ```
 
+`test-unit.sh` runs pytest in 4 processes side by side. The pytest command above
+runs one test after the other, which is easier to debug.
+
 #### Page size
 
 The browser test script fails when the build's JavaScript and CSS, compressed,
