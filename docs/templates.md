@@ -317,7 +317,7 @@ remove in Word.
 | Mail merge data source | Refused |
 | Addresses in VML shapes and SVG pictures | Refused unless they point inside the document. In SVG, this covers stylesheets, `url()` in any attribute, attributes that are addresses, and other attributes and animated values that start with one. Names of namespaces, labels, notes of where a picture was exported and metadata are not addresses |
 | HTML inside an SVG picture | Only attributes that cannot fetch or follow anything, such as `style`, `class`, `color`, `width` and `data-*`. `src` and `href` must stay within the picture |
-| Scripts in SVG pictures | `script` elements and event attributes, such as `onclick`, are refused |
+| Scripts in SVG pictures | `script` elements and event attributes, such as `onclick`, are refused. Inkscape adds a script to a picture with a mesh gradient: export it as a PNG, or remove the script |
 | Chart workbook | An ordinary `.xlsx` without macros, outside links, data connections or embedded objects. Web links in cells are fine |
 
 Each field is judged as Word could show it: in each alternative that Word saves

@@ -1,4 +1,4 @@
-"""Judges the addresses inside SVG pictures."""
+"""Judges the addresses and scripts inside SVG pictures."""
 
 import re
 import sys
@@ -21,7 +21,7 @@ _HARMLESS_HTML_ATTRIBUTES = frozenset(
         *("align", "alt", "bgcolor", "border", "cellpadding", "cellspacing"),
         *("class", "color", "colspan", "dir", "face", "height", "id", "lang"),
         *("rowspan", "size", "start", "style", "title", "type", "valign"),
-        *("value", "width"),
+        *("value", "width", "role", "tabindex", "nowrap", "span"),
         "{http://www.w3.org/XML/1998/namespace}lang",
         "{http://www.w3.org/XML/1998/namespace}space",
     )
@@ -94,10 +94,11 @@ def _url_leads_outside(after: str) -> bool:
         True if an address starts there that is not a place in the picture.
     """
     address = after.lstrip()
-    if address.startswith(("'", '"')):
-        address = address[1:].lstrip()
-    # A quote or bracket here means that the address is empty.
-    return address[:1] not in ("", "#", "'", '"', ")")
+    quote = address[:1]
+    if quote in ("'", '"'):
+        # Only the same quote ends an empty address.
+        return address[1:].lstrip()[:1] not in ("", "#", quote)
+    return quote not in ("", "#", ")")
 
 
 def _fetches(text: str) -> bool:
@@ -219,6 +220,9 @@ def check(root: etree._Element) -> None:
         name = local_name(str(node.tag))
         refuse_if(name == "script", refusals.SCRIPT)
         if name == "style":
+            # A browser reads only the stylesheet's own text, so an element
+            # inside can split a word that it then reads whole.
+            refuse_if(next(node.iterchildren(etree.Element), None) is not None)
             text = "".join(node.itertext())
             # No ordinary stylesheet has a backslash.
             refuse_if("\\" in text or _fetches(text))

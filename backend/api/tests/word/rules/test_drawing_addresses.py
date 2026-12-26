@@ -232,6 +232,7 @@ _NAMED = (
     *("class", "color", "colspan", "dir", "face", "height", "id", "lang"),
     *("rowspan", "size", "start", "style", "title", "type", "valign"),
     *("value", "width", "xmlns"),
+    *("role", "tabindex", "nowrap", "span"),
 )
 _UNNAMED = st.from_regex("[a-z]{1,12}", fullmatch=True).filter(
     lambda name: name not in _NAMED
@@ -349,12 +350,57 @@ def test_judges_the_last_of_many_values(form: str) -> None:
 def test_judges_a_million_values_quickly() -> None:
     """Checks that the time grows with the text, not with every value."""
     picture = _svg(f'<g values="{"1;" * 1_000_000}"/>')
-    started = time.perf_counter()
+    started = time.process_time()
 
     assert not _refused(picture)
-    assert time.perf_counter() - started < 1
+    assert time.process_time() - started < 1
 
 
 def test_accepts_a_name_that_no_event_has() -> None:
     """Checks an editor's own attribute that only begins like an event."""
     assert not _refused(_svg('<g only_selected="false"/>'))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        f"<style>.a{{fill:u<x:a>z</x:a>rl({_WEB})}}</style>",
+        f'<style>@im<x:a>z</x:a>port "{_WEB}";</style>',
+        "<style><g/></style>",
+        (
+            f"<foreignObject {_HTML}><h:style>u<h:b>z</h:b>rl({_WEB})"
+            "</h:style></foreignObject>"
+        ),
+    ],
+)
+def test_refuses_a_stylesheet_with_an_element_inside(content: str) -> None:
+    """Checks what a browser leaves out of a stylesheet's text."""
+    assert _refused(_svg(content))
+
+
+@pytest.mark.parametrize("split", ["<!--z-->", "<?z z?>"])
+def test_joins_a_stylesheet_around_what_is_not_text(split: str) -> None:
+    """Checks comments and instructions, which a browser leaves out."""
+    assert _refused(_svg(f"<style>a{{fill:u{split}rl({_WEB})}}</style>"))
+    assert not _refused(_svg(f"<style>a{{fill:u{split}rl(#a)}}</style>"))
+
+
+@pytest.mark.parametrize(
+    "address",
+    ['")/../x.png"', "')/../x.png'", '"\'x.png"', "'\"x.png'", '" )a"'],
+)
+def test_refuses_a_quoted_address_that_starts_oddly(address: str) -> None:
+    """Checks that only the same quote ends an empty address."""
+    assert _refused(_svg(f"<style>a{{fill:url({address})}}</style>"))
+
+
+@pytest.mark.parametrize("address", ['""', "''", '" "', "", '"#a"'])
+def test_accepts_an_empty_quoted_address(address: str) -> None:
+    """Checks the addresses that name nothing outside."""
+    assert not _refused(_svg(f"<style>a{{fill:url({address})}}</style>"))
+
+
+@pytest.mark.parametrize("name", ["role", "tabindex", "nowrap", "span"])
+def test_accepts_more_harmless_html_attributes(name: str) -> None:
+    """Checks names that exported labels can have."""
+    assert not _refused(_html(f'<h:div {name}="1"/>'))
