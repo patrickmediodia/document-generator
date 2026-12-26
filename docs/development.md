@@ -24,8 +24,9 @@ npm ci
 npm run dev
 ```
 
-Templates are then kept in `backend/data`. To remove them all, stop the app and
-delete that folder. See [the data directory](templates.md#data-directory).
+Templates are then kept in `backend/data`, or in the folder that `DOCGEN_DATA_DIR`
+names. To remove them all, stop the app and delete that folder. See
+[the data directory](templates.md#data-directory).
 
 The browser tests have packages of their own, which the static checks need as
 well. They use the page's tools, so install the page's first.

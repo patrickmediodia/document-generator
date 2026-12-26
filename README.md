@@ -4,6 +4,10 @@ Turn any Word document into a form. Upload it once, fill in the form whenever yo
 need a new copy, and download the result as Word or PDF. Use it for contracts,
 invoices, offer letters and anything else that you write again and again.
 
+The Word file keeps the template's formatting, and everyone who uses the app shares
+one library of templates. The app is not released yet. A preview of the document
+comes after the first release.
+
 ![The form of an employment contract, with a text box, a date, two lists and a check box](tests/e2e/screenshots/form-light.png)
 
 ## Start the app
@@ -48,7 +52,8 @@ password are refused. [Using the app](docs/using.md) covers the rest.
   not your answers or finished documents.
 - **There is no login.** Anyone who can reach the app can see, use and delete every
   template, so do not open it to a network or the internet.
-- A deleted template can leave traces on the disk. Encrypt the disk if your
+- A deleted template stays in the recycle bin for 30 days, and everyone can restore
+  it. After that it can still leave traces on the disk, so encrypt the disk if your
   documents are private. See [deleting](docs/templates.md#deleting).
 
 ## Guides
