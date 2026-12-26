@@ -6,11 +6,15 @@ whichever step fails, so that running it again finishes it:
 1. Write the new database beside the old one and flush it. A full disk most
    likely shows here, with nothing changed.
 2. Check that private copy, which is the very file that is renamed later.
-3. Add the files that the library lacks. None is changed or removed.
+3. Leave a marker, then add the files that the library lacks. None is changed or
+   removed.
 4. Settle the old database. Its crash journal stays until SQLite has applied
    it, as it may be the only way back to a whole library.
 5. Rename the new database into place.
-6. Only then remove the files that it does not list.
+6. Only then remove the files that it does not list, and last the marker.
+
+If it stops between 3 and 6, some files have no record in the database that is
+there. The next start finds the marker and removes them.
 """
 
 import pathlib
@@ -21,6 +25,7 @@ from app.backup import check
 from app.backup import folder
 from app.library import file_folder
 from app.library import library_use
+from app.library import restore_marker
 from app.library.database import sqlite
 from app.library.database import sqlite_copy
 
@@ -140,6 +145,7 @@ def restore(
                     f" missing or damaged: {names}. The library was not"
                     " changed."
                 )
+            restore_marker.write(library)
             _put_files(checked.files, backup.files, library)
             replaced = _settle(database)
             _swap(new, database)
@@ -147,6 +153,7 @@ def restore(
         try:
             # Only now, and only here, is the folder searched.
             library.remove_others({file.sha256 for file in checked.files})
-        except errors.StorageError as error:
+            restore_marker.remove(library)
+        except (OSError, errors.StorageError) as error:
             uncleared = str(error)
     return Restored(name, checked.templates, replaced, uncleared)

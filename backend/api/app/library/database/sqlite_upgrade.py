@@ -158,6 +158,8 @@ def _upgrade(connection: sqlite3.Connection, directory: pathlib.Path) -> None:
 def start(path: pathlib.Path, directory: pathlib.Path) -> None:
     """Creates a blank library, or upgrades an older one.
 
+    Nothing is written to a library that lacks nothing.
+
     Args:
         path: The database, which must exist.
         directory: The data directory, to name it.
@@ -178,7 +180,10 @@ def start(path: pathlib.Path, directory: pathlib.Path) -> None:
                 older = version < sqlite_format.SCHEMA_VERSION
             if older:
                 _upgrade(connection, directory)
-            sqlite_format.create(connection)
+            # A change needs a journal, and a full disk may not take one more
+            # file.
+            if not sqlite_format.lacks_nothing(connection):
+                sqlite_format.create(connection)
     except errors.DiskFullError as error:
         if not older:
             raise

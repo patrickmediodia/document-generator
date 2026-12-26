@@ -5,13 +5,18 @@ import contextlib
 import hashlib
 import os
 import pathlib
+import re
 import shutil
 import stat
+import typing
 
 from app import errors
 
 # Two characters of a fingerprint name the folder that holds its file.
 _FOLDERS = tuple(f"{number:02x}" for number in range(256))
+_FINGERPRINT = re.compile(r"[0-9a-f]{64}")
+# The ending of a file that is being written.
+_PART = ".part"
 # Never follow a link, and never wait for a pipe.
 _READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 _CREATE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
@@ -96,6 +101,18 @@ def put_copy(source: pathlib.Path, target: pathlib.Path) -> None:
         put_in_place(part, target)
 
 
+class Found(typing.NamedTuple):
+    """What a search of the folders found.
+
+    Attributes:
+        files: The fingerprints of the files.
+        parts: Those of the files that were being written.
+    """
+
+    files: set[str]
+    parts: set[str]
+
+
 class FileFolder:
     """The `files` folder of one data directory.
 
@@ -115,6 +132,9 @@ class FileFolder:
     def _path(self, sha256: str) -> pathlib.Path:
         return self._root / sha256[:2] / sha256
 
+    def _part(self, sha256: str) -> pathlib.Path:
+        return self._path(f"{sha256}{_PART}")
+
     def has_files(self) -> bool:
         """Looks for a file, without creating anything.
 
@@ -132,6 +152,47 @@ class FileFolder:
             except FileNotFoundError:
                 continue
         return False
+
+    def flush(self) -> None:
+        """Puts on the disk which database the data directory holds.
+
+        Raises:
+            StorageError: The directory cannot be flushed.
+        """
+        with _storage_errors():
+            _flush(self.directory)
+
+    def found(self) -> Found:
+        """Searches the 256 folders for what the app writes there.
+
+        Anything else is left out: other names, folders, and a file in the
+        folder of another fingerprint.
+
+        Returns:
+            What is there.
+
+        Raises:
+            StorageError: A folder cannot be read.
+        """
+        files: set[str] = set()
+        parts: set[str] = set()
+        with _storage_errors():
+            for name in _FOLDERS:
+                # A full disk may have kept a start from making it.
+                with (
+                    contextlib.suppress(FileNotFoundError),
+                    os.scandir(self._root / name) as entries,
+                ):
+                    for entry in entries:
+                        sha256 = entry.name.removesuffix(_PART)
+                        if (
+                            _FINGERPRINT.fullmatch(sha256)
+                            and sha256.startswith(name)
+                            and not entry.is_dir(follow_symlinks=False)
+                        ):
+                            whole = sha256 == entry.name
+                            (files if whole else parts).add(sha256)
+        return Found(files, parts)
 
     def free_bytes(self) -> int:
         """Reads how much room the library has on its disks.
@@ -223,7 +284,7 @@ class FileFolder:
             StorageError: The file cannot be written.
         """
         path = self._path(sha256)
-        part = path.with_name(f"{sha256}.part")
+        part = self._part(sha256)
         with _storage_errors():
             part.unlink(missing_ok=True)
             try:
@@ -255,7 +316,15 @@ class FileFolder:
         Raises:
             StorageError: Something cannot be removed.
         """
-        path = self._path(sha256)
+        self.remove_part(sha256)
         with _storage_errors():
-            path.with_name(f"{sha256}.part").unlink(missing_ok=True)
-            path.unlink(missing_ok=True)
+            self._path(sha256).unlink(missing_ok=True)
+
+    def remove_part(self, sha256: str) -> None:
+        """Removes what was left of writing a file. The file itself stays.
+
+        Raises:
+            StorageError: It cannot be removed.
+        """
+        with _storage_errors():
+            self._part(sha256).unlink(missing_ok=True)
