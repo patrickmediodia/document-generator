@@ -33,7 +33,7 @@ function binOf(...templates: ReturnType<typeof deleted>[]) {
 type Answer = (init: RequestInit) => Response | Promise<Response>;
 
 interface Bin {
-  list?: () => Response;
+  list?: () => Response | Promise<Response>;
   restore?: Answer;
   purge?: Answer;
 }
@@ -150,6 +150,58 @@ test('takes a restored template out of the list', async () => {
       hasFocus(screen.getByRole('heading', {level: 2, name: 'Offer'})),
     ).toBe(true),
   );
+});
+
+test('keeps a restored template out of a list that arrives late', async () => {
+  const both = () => binOf(deleted('Invoice'), deleted('Offer'));
+  let send: (list: Response) => void = () => undefined;
+  const late = new Promise<Response>((resolve) => {
+    send = resolve;
+  });
+  let asked = 0;
+  let isRestored = false;
+  const {fetch} = await openBin({
+    list: () => {
+      asked += 1;
+      if (asked === 2) {
+        return late;
+      }
+      return isRestored ? binOf(deleted('Offer')) : both();
+    },
+    restore: () => {
+      isRestored = true;
+      return restoredAnswer(summary('Invoice'));
+    },
+  });
+  // Coming back to the tab asks for the list again.
+  document.dispatchEvent(new Event('visibilitychange'));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  press('Restore Invoice');
+  await screen.findByText('"Invoice" is back.');
+
+  await act(async () => {
+    send(both());
+    // Lets the answer be read.
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+  });
+
+  expect(names()).toStrictEqual(['Offer']);
+});
+
+test('announces the second of two restores too', async () => {
+  const {announce} = await openBin({
+    restore: () => restoredAnswer(summary('Invoice')),
+  });
+  const times = () =>
+    announce.mock.calls.filter(([said]) => said.includes('is back')).length;
+  press('Restore Invoice');
+  await waitFor(() => expect(times()).toBe(1));
+
+  press('Restore Offer');
+
+  await waitFor(() => expect(times()).toBe(2));
 });
 
 test('says that a template was deleted for good before the restore', async () => {

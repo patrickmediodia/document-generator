@@ -91,11 +91,19 @@ function client() {
 
 /** Fills the form, and asks for a document of a template just deleted. */
 async function downloadTooLate(story: Story = {}) {
-  openStory(story);
+  const page = openStory(story);
   await screen.findByRole('textbox', {name: 'Client'});
   fireEvent.change(client(), {target: {value: 'Ada'}});
   press('Download Word file');
   await screen.findByText('This template is in the recycle bin.');
+  return page;
+}
+
+function diskIsFull() {
+  return Response.json(
+    {code: 'disk_full', message: 'The disk is full.'},
+    {status: 503},
+  );
 }
 
 function messageText() {
@@ -168,19 +176,26 @@ test('says that it was deleted for good when the restore is too late', async () 
 });
 
 test('can try a failed restore again', async () => {
-  await downloadTooLate({
-    restore: () =>
-      Response.json(
-        {code: 'disk_full', message: 'The disk is full.'},
-        {status: 503},
-      ),
-  });
+  await downloadTooLate({restore: diskIsFull});
 
   press('Restore template');
 
   await screen.findByText("Couldn't restore the template.");
   expect(messageText()).toContain('The disk is full.');
   expect(screen.getByRole('button', {name: 'Try again'})).toBeDefined();
+});
+
+test('announces a failed restore ahead of other speech', async () => {
+  const {announce} = await downloadTooLate({restore: diskIsFull});
+
+  press('Restore template');
+
+  await waitFor(() =>
+    expect(announce).toHaveBeenCalledWith(
+      expect.stringContaining("Couldn't restore the template."),
+      {priority: 'high'},
+    ),
+  );
 });
 
 test('offers to restore at the address of a template in the bin', async () => {
@@ -208,13 +223,6 @@ test('offers the current template first at the address too', async () => {
     ),
   ).toBeDefined();
 });
-
-function diskIsFull() {
-  return Response.json(
-    {code: 'disk_full', message: 'The disk is full.'},
-    {status: 503},
-  );
-}
 
 test('leaves focus where the person moved during a slow restore', async () => {
   const restore = later();

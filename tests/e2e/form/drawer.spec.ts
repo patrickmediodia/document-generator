@@ -4,6 +4,7 @@ import type {Page} from '@playwright/test';
 
 import {expectForm, openForm} from '../helpers/form-template';
 import {addTemplates, test} from '../helpers/library';
+import {waitForMotion} from '../helpers/motion';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 function drawer(page: Page) {
@@ -74,6 +75,10 @@ test('stays open through a double click on a card', async ({page}) => {
   // The first card is beside the drawer, where the second click lands.
   await card(page, 'Offer').dblclick({delay: 100});
 
+  await expectForm(page, 'Offer');
+  // A drawer that took the second click as a close has slid away by now.
+  await waitForMotion(page);
+  await expect(page).toHaveURL(/#\/templates\//u);
   await expectForm(page, 'Offer');
 });
 

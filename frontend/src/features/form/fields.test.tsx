@@ -166,6 +166,12 @@ test('asks for a four-digit year once the date field is left', async () => {
   expect(screen.queryByText(error)).toBeNull();
 });
 
+test('offers no year of more than four digits', async () => {
+  await openForm(date('Start'));
+
+  expect(screen.getByLabelText('Start').getAttribute('max')).toBe('9999-12-31');
+});
+
 test('says that other text in a combo box is used as typed', async () => {
   await openForm(
     choice('City', true, ...cities),

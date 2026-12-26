@@ -76,6 +76,20 @@ test('takes the highlighted option on Enter after "Lon"', async ({
   await expect(cityBox(page)).toHaveValue('London');
 });
 
+// Fluent also "selects" the highlighted option on Space after an arrow key.
+test('keeps "Lo" on Space after moving through the list', async ({
+  page,
+  request,
+}) => {
+  await typeCity(page, request, 'Lo');
+  await page.keyboard.press('ArrowDown');
+
+  await page.keyboard.press('Space');
+  await page.getByRole('textbox', {name: 'Client'}).click();
+
+  await expect(cityBox(page)).toHaveValue('Lo');
+});
+
 test('keeps "Xyz" on Enter, with no empty list', async ({page, request}) => {
   await typeCity(page, request, 'Xyz');
   await expect(page.getByRole('listbox')).toBeHidden();

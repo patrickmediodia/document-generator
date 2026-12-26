@@ -99,6 +99,17 @@ test('brings the card back with "Undo"', async () => {
   );
 });
 
+test('shows the card that "Undo" brings back, though a search hid it', async () => {
+  await openGallery({list: () => listOf(invoice, summary('Offer'))});
+  await deleteInvoice();
+  fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'off'}});
+
+  press('Undo');
+
+  await screen.findByText('"Invoice" is back.');
+  expect(card()).not.toBeNull();
+});
+
 test('says under which name it is back if its name is taken', async () => {
   const renamed = {...summary('Invoice (2)'), id: invoice.id};
   await openGallery({restore: () => restoredAnswer(renamed)});
@@ -185,6 +196,21 @@ test('keeps the card and offers to try again when the API refuses', async () => 
   press('Try again');
 
   await screen.findByText('"Invoice" is in the recycle bin.');
+});
+
+test('announces a failed deletion ahead of other speech', async () => {
+  const {announce} = await openGallery({
+    deletion: () => refusal(503, 'The store is busy.'),
+  });
+
+  press('Delete Invoice');
+
+  await waitFor(() =>
+    expect(announce).toHaveBeenCalledWith(
+      expect.stringContaining('Couldn\'t delete "Invoice".'),
+      {priority: 'high'},
+    ),
+  );
 });
 
 test('does not claim to know what an unanswered deletion did', async () => {

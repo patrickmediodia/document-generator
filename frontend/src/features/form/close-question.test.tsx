@@ -210,6 +210,18 @@ test('closes freely after a download, and asks again after a change', async () =
   await expectClosed();
 });
 
+test('asks when an answer is taken back after a download', async () => {
+  await openForm();
+  write('Client', 'Ada');
+  write('Total', '12');
+  await download();
+  write('Total', '');
+
+  close();
+
+  await expect(question()).resolves.toBeDefined();
+});
+
 test('asks about a date typed in part', async () => {
   await openForm(library([date('Start')]));
   const start = screen.getByLabelText<HTMLInputElement>('Start');
@@ -373,6 +385,20 @@ test('goes back to the form when the document arrives after a move', async () =>
 
   await waitFor(() => expect(window.location.hash).toBe(address));
   await waitFor(expectNoQuestion);
+});
+
+test('asks about what was typed while the document was made', async () => {
+  const made = await startDownload();
+  write('Client', 'Ada');
+  write('Total', '12');
+  await made.send();
+  write('Client', 'Grace');
+  await made.end('arrives');
+  await screen.findByText('Offer.docx downloaded.');
+
+  close();
+
+  await expect(question()).resolves.toBeDefined();
 });
 
 test.each(['is refused', 'gets no answer'] as const)(
