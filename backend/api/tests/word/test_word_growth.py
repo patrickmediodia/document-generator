@@ -114,7 +114,6 @@ def _check_and_fill(content: bytes) -> None:
         for field in found.fields
         if field.root.type == "checkbox"
     }
-    # The copy for a PDF takes every step of the Word file, and one more.
     filled.fill(content, ticks, for_pdf=True)
 
 
@@ -168,11 +167,6 @@ def _one_paragraph(names: int) -> bytes:
 
 
 def _one_run(symbols: int) -> bytes:
-    """Builds a document with many symbols in one run.
-
-    Returns:
-        The file.
-    """
     return documents.docx(
         documents.paragraph("{{name}}")
         + documents.paragraph("\u2610\u2611" * symbols)

@@ -1,12 +1,6 @@
-"""Changes how a document holds its symbols, so that LibreOffice draws them.
+"""Gives each symbol a run of its own in the copy that becomes a PDF.
 
-In a run that needs three fonts, such as one each for Hindi, a box and an
-emoji, LibreOffice draws letters on top of each other. It also loses letters
-when a sign that the fonts of two languages hold follows both. So each symbol
-gets a run of its own.
-
-LibreOffice also draws a symbol of Wingdings with another font when the run is
-marked as East Asian. Only the copy that becomes a PDF is changed.
+LibreOffice loses or overlaps letters in a run that needs several fonts.
 """
 
 import collections
@@ -27,37 +21,26 @@ _PARAGRAPH = f"{markup.WORD}p"
 _SYMBOL_ELEMENT = f"{markup.WORD}sym"
 _FONTS = f"{_PROPERTIES}/{markup.WORD}rFonts"
 _HINT = f"{markup.WORD}hint"
-# LibreOffice joins neighbors that look the same. These two, in turn, keep them
-# apart and change nothing that is seen: letters of the usual width, and no
-# emphasis mark. Another font or language would make LibreOffice look for the
-# fonts of the whole paragraph again, which takes long.
+# LibreOffice joins equal neighbors. These invisible marks, in turn, prevent it.
 _MARKS = (("w", "100"), ("em", "none"))
-# Arrows, boxes, stars and the like, without braille, which is writing. Also
-# what the fonts of several languages of India share: the rupee and full stops.
+# Symbols without braille, and what several fonts of India share: । ॥ ₹
 _SIGN = "[\u0964\u0965\u20b9\u2100-\u27ff\u2900-\u2bff\U0001f000-\U0001faff]"
-# What changes the look of the sign before it, such as its color.
-_CHANGES = "[\ufe0e\ufe0f\u20e3\U0001f3fb-\U0001f3ff\U000e0020-\U000e007f]*"
+_VARIATIONS = "[\ufe0e\ufe0f\u20e3\U0001f3fb-\U0001f3ff\U000e0020-\U000e007f]*"
 _SYMBOL = re.compile(
-    # A digit on a key, a flag, or a sign that can repeat or join others.
     "[0-9#*]\ufe0f?\u20e3"
     "|[\U0001f1e6-\U0001f1ff]{2}"
-    f"|({_SIGN})\\1*{_CHANGES}(?:\u200d{_SIGN}{_CHANGES})*"
+    f"|({_SIGN})\\1*{_VARIATIONS}(?:\u200d{_SIGN}{_VARIATIONS})*"
 )
-# What the new runs of one document take, in characters. An ordinary one has
-# about 300 with its properties. Further symbols stay where they are.
-_MOST_ADDED = 8_000_000
+# Symbols beyond a limit stay in their run. This one protects the memory.
+_MOST_ADDED_CHARACTERS = 8_000_000
 _BARE_RUN = 100
-# The symbols of one paragraph that get a run. LibreOffice reads the whole
-# paragraph for each.
+# LibreOffice reads the whole paragraph again for each run.
 _MOST_IN_PARAGRAPH = 500
+# Each run takes LibreOffice about 2 ms, and a PDF has 20 seconds.
+_MOST_IN_DOCUMENT = 3_000
 
 
 def _pieces(text: str) -> Iterator[tuple[str, bool]]:
-    """Cuts text before and after each symbol.
-
-    Yields:
-        Each piece, and whether it is a symbol.
-    """
     end = 0
     for found in _SYMBOL.finditer(text):
         if found.start() > end:
@@ -69,24 +52,26 @@ def _pieces(text: str) -> Iterator[tuple[str, bool]]:
 
 
 def _size(properties: etree._Element | None) -> int:
-    """Estimates what one run with these properties takes, without its text.
-
-    Returns:
-        About the length of its XML, in characters.
-    """
     if properties is None:
         return _BARE_RUN
     return _BARE_RUN + sum(
-        len(str(node.tag)) + sum(map(len, itertools.chain(*node.items())))
+        len(text or "")
         for node in properties.iter()
+        for text in (
+            str(node.tag),
+            node.text,
+            node.tail,
+            *itertools.chain(*node.items()),
+        )
     )
 
 
 class _Separator:
-    """Rebuilds runs, until it has added as much as it may."""
+    """Splits runs, within the limits of one document."""
 
     def __init__(self) -> None:
-        self._left = _MOST_ADDED
+        self._left = _MOST_ADDED_CHARACTERS
+        self._symbols_left = _MOST_IN_DOCUMENT
         self._marks = itertools.cycle(_MARKS)
         self._in_paragraph: collections.Counter[etree._Element | None] = (
             collections.Counter()
@@ -99,11 +84,6 @@ class _Separator:
         *,
         symbol: bool,
     ) -> etree._Element:
-        """Adds a run that looks like the one it is made from.
-
-        Returns:
-            The run, without content.
-        """
         run = etree.Element(_R)
         before.addnext(run)
         if properties is not None:
@@ -119,7 +99,7 @@ class _Separator:
         return run
 
     def split(self, run: etree._Element) -> bool:
-        """Splits a run at its symbols, if there is room for the copies.
+        """Splits a run at its symbols.
 
         Returns:
             True if it was split.
@@ -137,10 +117,12 @@ class _Separator:
         if (
             not symbols
             or cost > self._left
+            or symbols > self._symbols_left
             or in_paragraph > _MOST_IN_PARAGRAPH
         ):
             return False
         self._left -= cost
+        self._symbols_left -= symbols
         self._in_paragraph[paragraph] = in_paragraph
         last, plain = run, None
         for node, cut in zip(held, pieces, strict=True):
@@ -154,11 +136,7 @@ class _Separator:
 
 
 def _unmark(root: etree._Element) -> bool:
-    """Takes the East Asian mark from the symbols that name their own font.
-
-    Returns:
-        True if there was one.
-    """
+    # LibreOffice draws a marked symbol with another font.
     marked = [
         fonts
         for symbol in root.iter(_SYMBOL_ELEMENT)
@@ -189,7 +167,6 @@ def prepare(roots: Mapping[str, etree._Element]) -> set[str]:
             for text in root.iter(_T)
             if text.text and _SYMBOL.search(text.text)
         ]
-        # A run comes up once for each of its texts.
         for run in dict.fromkeys(runs):
             if run.tag == _R and separator.split(run):
                 changed.add(name)

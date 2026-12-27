@@ -185,7 +185,6 @@ def test_returns_the_converted_filled_document(
 
         main = filled.part(document)
         assert filled.paragraphs(main) == ["Dear Marmalade, \u2611"]
-        # LibreOffice gets each symbol in a run of its own.
         assert "\u2611" in [node.text for node in filled.find(main, ".//w:t")]
         assert (answer.status, answer.body) == (200, converter_stand_in.PDF)
         assert answer.headers["content-type"] == "application/pdf"

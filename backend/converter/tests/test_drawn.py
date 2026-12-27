@@ -13,8 +13,7 @@ import steps
 from app.word.filling import order
 from app.word.filling import package
 
-# The codes of the ticked and the unticked box, as Word offers them.
-BOXES = {
+TICKED_AND_UNTICKED = {
     "Wingdings": ("00FE", "00A8"),
     "Wingdings 2": ("0052", "00A3"),
     "MS Gothic": ("2612", "2610"),
@@ -37,7 +36,6 @@ LINES = [
     *(f"{word} {mark}" for word in WORDS.values() for mark in "👍☎"),
 ]
 HINDI = WORDS["Hindi"]
-# Pages whose lines took each other's letters.
 PAGES = {
     "Hindi": [
         LINES[0],
@@ -49,7 +47,6 @@ PAGES = {
     "English": ["\u2611 Rental agreement", LINES[0]],
     "Korean": ["임차인은 매월 임대료를 지불합니다.", "\u2714 감사합니다"],
     "Chinese": ["\u2610 是  \u2611 否", "\u2612 是"],
-    # Both sentences end in the same sign.
     "Hindi and Punjabi": [
         "किरायेदार किराया देता है।",
         "ਕਿਰਾਏਦਾਰ ਕਿਰਾਇਆ ਦਿੰਦਾ ਹੈ।",
@@ -63,18 +60,7 @@ CALIBRI = (
 
 
 def _box(font: str, *, ticked: bool, marked: bool = False) -> bytes:
-    """Builds a template with one check box, written as Word writes it.
-
-    Args:
-        font: The font of its symbols.
-        ticked: Whether it is ticked.
-        marked: Whether a symbol of Wingdings is marked as East Asian, as in a
-            document that the app has filled.
-
-    Returns:
-        The file.
-    """
-    codes = BOXES[font]
+    codes = TICKED_AND_UNTICKED[font]
     code = codes[0] if ticked else codes[1]
     if font in SYMBOL_FONTS:
         fonts = f'w:ascii="{font}" w:hAnsi="{font}"'
@@ -102,21 +88,11 @@ def _box(font: str, *, ticked: bool, marked: bool = False) -> bytes:
 
 
 def _copy(template: bytes) -> bytes:
-    """Makes the copy for a PDF of a template without fields.
-
-    Returns:
-        The file.
-    """
     nothing = order.Order(values={}, kinds={}, dates=[], for_pdf=True)
     return package.fill(template, nothing)
 
 
 def _answered(answer: str) -> bytes:
-    """Fills a text field with an answer, as the app does.
-
-    Returns:
-        The filled file.
-    """
     control = documents.control(
         documents.TEXT, content=f"<w:r>{CALIBRI}<w:t>x</w:t></w:r>", tag="a"
     )
@@ -125,11 +101,6 @@ def _answered(answer: str) -> bytes:
 
 
 def _look(files: list[bytes]) -> list[dict[str, object]]:
-    """Converts files on one real converter, and looks at their PDFs.
-
-    Returns:
-        The only page of each.
-    """
     with containers.Converter(containers.REAL_IMAGE) as converter:
         results = converter.results(
             [steps.accept(), *map(steps.looked_at, files)], seconds=300
@@ -148,7 +119,7 @@ def _look(files: list[bytes]) -> list[dict[str, object]]:
 def test_boxes_are_drawn() -> None:
     """Each box shows its state, whether or not the answer changed it."""
     states = (False, True)
-    cases = list(itertools.product(BOXES, states, states))
+    cases = list(itertools.product(TICKED_AND_UNTICKED, states, states))
     marked = list(itertools.product(SYMBOL_FONTS, states))
 
     pages = _look(
@@ -167,13 +138,13 @@ def test_boxes_are_drawn() -> None:
     seen = dict(zip(cases, pages[: len(cases)], strict=True))
     assert all(page["inked"] for page in seen.values())
     picture = {case: page["digest"] for case, page in seen.items()}
-    # A box that the answer leaves alone is drawn from the template as it is.
     untouched = {
         (font, state): picture[font, state, state]
-        for font, state in itertools.product(BOXES, (False, True))
+        for font, state in itertools.product(TICKED_AND_UNTICKED, (False, True))
     }
     assert all(
-        untouched[font, False] != untouched[font, True] for font in BOXES
+        untouched[font, False] != untouched[font, True]
+        for font in TICKED_AND_UNTICKED
     )
     wrong = [
         (font, before, answer)
@@ -186,26 +157,14 @@ def test_boxes_are_drawn() -> None:
 
 
 def _overlap(first: list[float], second: list[float]) -> bool:
-    """Tells whether two words lie on each other, and not only touch.
-
-    Returns:
-        True if they do.
-    """
-    # The box of an emoji reaches into the line above, but not below its own.
+    # The box of an emoji reaches into the line above.
     height = min(first[3] - first[1], second[3] - second[1])
     if abs(first[3] - second[3]) > height / 2:
         return False
-    # With room for the rounding of the words' places.
     return min(first[2], second[2]) - max(first[0], second[0]) > 1
 
 
 def _faults(line: str, page: dict[str, object]) -> list[str]:
-    """Lists what keeps a line from being drawn whole.
-
-    Returns:
-        A word for each fault: missing letters, a word of which nothing is
-        drawn, or words that lie on each other.
-    """
     words = page["words"]
     assert isinstance(words, list)
     faults = [word["text"] for word in words if not word["inked"]]

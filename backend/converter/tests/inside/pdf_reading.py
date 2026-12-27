@@ -6,11 +6,9 @@ import subprocess
 import tempfile
 import unicodedata
 
-# Dots for each inch of a rendered page, two for each of the PDF's points.
-_DOTS = 144
-_SCALE = _DOTS / 72
-# A dot darker than this is ink, on a scale up to 255 for white.
-_INK = 200
+_DOTS_PER_INCH = 144
+_DOTS_PER_POINT = _DOTS_PER_INCH / 72
+_LIGHTEST_INK = 200
 
 
 def _output(*command: str) -> str:
@@ -70,28 +68,16 @@ def letters(text: str) -> list[str]:
 
 
 def _dots(path: pathlib.Path) -> tuple[int, bytes]:
-    """Reads a gray picture that pdftoppm wrote.
-
-    Returns:
-        Its width, and one byte for each dot, row by row.
-    """
     _, size, _, dots = path.read_bytes().split(b"\n", 3)
     return int(size.split()[0]), dots
 
 
 def _inked(dots: bytes) -> bool:
-    return any(dot < _INK for dot in dots)
+    return any(dot < _LIGHTEST_INK for dot in dots)
 
 
 def _words(listing: str) -> list[list[tuple[str, list[float]]]]:
-    """Reads the words that pdftotext lists, with their places.
-
-    Returns:
-        For each page, each word and its box in points: left, top, right and
-        bottom.
-    """
     pages: list[list[tuple[str, list[float]]]] = []
-    # A row holds its level, five numbers, a box, a confidence and the text.
     for row in listing.splitlines()[1:]:
         level, *_, left, top, width, height, _, text = row.split("\t", 11)
         if level == "1":
@@ -106,12 +92,7 @@ def _words(listing: str) -> list[list[tuple[str, list[float]]]]:
 def _word(
     text: str, box: list[float], width: int, dots: bytes
 ) -> dict[str, object]:
-    """Looks at the place of one word on its page.
-
-    Returns:
-        The word, its place and whether anything is drawn there.
-    """
-    left, top, right, bottom = (round(side * _SCALE) for side in box)
+    left, top, right, bottom = (round(side * _DOTS_PER_POINT) for side in box)
     inked = any(
         _inked(dots[row * width + left : row * width + right])
         for row in range(top, bottom)
@@ -131,7 +112,12 @@ def look(pdf: bytes) -> list[dict[str, object]]:
         path.write_bytes(pdf)
         listing = _output("pdftotext", "-tsv", str(path), "-")
         _output(
-            "pdftoppm", "-gray", "-r", str(_DOTS), str(path), f"{folder}/page"
+            "pdftoppm",
+            "-gray",
+            "-r",
+            str(_DOTS_PER_INCH),
+            str(path),
+            f"{folder}/page",
         )
         pages = []
         for words, picture in zip(

@@ -13,21 +13,11 @@ _BOLD = "<w:rPr><w:b/></w:rPr>"
 
 
 def _copied(data: bytes, *, for_pdf: bool = True) -> bytes:
-    """Fills a document that has no fields.
-
-    Returns:
-        The copy.
-    """
     nothing = order.Order(values={}, kinds={}, dates=[], for_pdf=for_pdf)
     return package.fill(data, nothing)
 
 
 def _runs(body: str) -> list[tuple[str, str | None]]:
-    """Fills a document for a PDF.
-
-    Returns:
-        The text of each run, and the mark that keeps it apart.
-    """
     data = _copied(documents.docx(body))
     runs = filled.find(filled.part(data), ".//w:r")
     return [
@@ -146,10 +136,21 @@ def test_the_word_document_stays_as_it_is() -> None:
     assert filled.entries(_copied(data, for_pdf=False)) == before
 
 
-def test_copies_no_more_than_it_may(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "large",
+    [
+        '<w:rPr><w:rStyle w:val="{}"/></w:rPr>',
+        "<w:rPr><w:b>{}</w:b></w:rPr>",
+        "<w:rPr><w:b/>{}</w:rPr>",
+    ],
+    ids=["attribute", "text", "tail"],
+)
+def test_copies_no_more_than_it_may(
+    monkeypatch: pytest.MonkeyPatch, large: str
+) -> None:
     """Large properties beside many symbols would fill the memory."""
-    monkeypatch.setattr(pdf_symbols, "_MOST_ADDED", 3_000)
-    large = f'<w:rPr><w:rStyle w:val="{"a" * 300}"/></w:rPr>'
+    monkeypatch.setattr(pdf_symbols, "_MOST_ADDED_CHARACTERS", 3_000)
+    large = large.format("a" * 300)
     few = _run(_text("\u2610"), large)
     many = _run(_text("\u2610 \u2611 " * 10), large)
 
@@ -166,3 +167,14 @@ def test_splits_no_more_than_it_may_in_a_paragraph() -> None:
     runs = _runs(_run(many) + _run(_text("\u2610")))
 
     assert [mark for _, mark in runs] == [None, "w"]
+
+
+def test_splits_no_more_than_it_may_in_a_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each run takes LibreOffice time, and it has 20 seconds."""
+    monkeypatch.setattr(pdf_symbols, "_MOST_IN_DOCUMENT", 3)
+
+    runs = _runs(_run(_text("\u2610")) * 5)
+
+    assert [mark for _, mark in runs] == ["w", "em", "w", None, None]
