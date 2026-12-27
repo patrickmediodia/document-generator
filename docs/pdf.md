@@ -49,6 +49,9 @@ connection.
 docker compose -f docker/compose.yaml up --build --detach --wait
 ```
 
+Compose's warning about a `bind` option is
+[harmless](containers.md#install).
+
 A converter has no network, sees none of your templates and handles one
 document at a time. After each, it ends every process that the document could
 have left and empties its temporary files. The app keeps no PDF.
@@ -76,7 +79,8 @@ docker compose -f docker/compose.yaml stop converter-3 converter-4
 ```
 
 For more than four, add an entry and its volume in
-[`docker/compose.yaml`](../docker/compose.yaml), add its folder to
+[`docker/compose.yaml`](../docker/compose.yaml), with `z` on both of its mounts
+as on the other four, add its folder to
 `DOCGEN_CONVERTER_FOLDERS` there, and make that folder in
 [`app.Dockerfile`](../docker/app.Dockerfile).
 
