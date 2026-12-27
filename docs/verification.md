@@ -133,8 +133,8 @@ four exceptions. In each, the finished document is right.
   kind of field has its name, the copy is refused for the clash. The first
   upload normally refuses such a clash. It passes only when damaged markup in
   the control hides that the control can become a field.
-- Braces that were left over, as in `{{ti{{who}}ck}}`, can join into a name when
-  the answer between them is empty. The copy is refused if a field of another
+- Braces that were left over, as in `{{ti{{who}}ck}}`, can join into a name once
+  the marker between them is filled. The copy is refused if a field of another
   kind has that name.
 
 [`test-damaged-files.sh`](../scripts/test-damaged-files.sh) is what the weekly

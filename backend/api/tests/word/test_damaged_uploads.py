@@ -84,8 +84,8 @@ def _may_clash(
 
     Returns:
         True if a control around {{name}} text can have become the other field,
-        or if braces were left over: an empty answer between them can join them
-        into a name, as in {{ti{{who}}ck}}.
+        or if braces were left over: filling the marker between them can join
+        them into a name, as in {{ti{{who}}ck}}.
     """
     boxes = _boxes_with_markers(content)
     has_leftovers = any(
