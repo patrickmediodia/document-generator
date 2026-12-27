@@ -72,6 +72,9 @@ _REPEATED = {
     "paragraph": _Repeated(
         lambda _: documents.paragraph("Rent is due monthly."), 350
     ),
+    "symbol": _Repeated(
+        lambda _: documents.paragraph("\u2610 Yes  \u2611 No"), 600
+    ),
     "locked": _Repeated(
         lambda _: documents.control(documents.TEXT, lock="contentLocked"), 600
     ),
@@ -111,7 +114,7 @@ def _check_and_fill(content: bytes) -> None:
         for field in found.fields
         if field.root.type == "checkbox"
     }
-    filled.fill(content, ticks)
+    filled.fill(content, ticks, for_pdf=True)
 
 
 @contextlib.contextmanager
@@ -163,6 +166,13 @@ def _one_paragraph(names: int) -> bytes:
     return documents.docx(documents.paragraph(*["{{name}}"] * names))
 
 
+def _one_run(symbols: int) -> bytes:
+    return documents.docx(
+        documents.paragraph("{{name}}")
+        + documents.paragraph("\u2610\u2611" * symbols)
+    )
+
+
 def _seconds(content: bytes) -> float:
     """Checks and fills a document.
 
@@ -179,6 +189,7 @@ def _seconds(content: bytes) -> float:
     [
         pytest.param(lambda count: _document(_REPEATED, count), 250, id="all"),
         pytest.param(_one_paragraph, 500, id="one paragraph"),
+        pytest.param(_one_run, 2_000, id="one run"),
     ],
 )
 def test_takes_time_in_step_with_the_size(

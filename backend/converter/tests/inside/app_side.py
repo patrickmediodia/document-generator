@@ -143,6 +143,8 @@ def _answer(door: Doorway, step: dict[str, object]) -> dict[str, object]:
         result["text"] = pdf[:KEPT_CHARACTERS].decode("latin-1")
         if step.get("describe"):
             result["described"] = pdf_reading.describe(pdf)
+        if step.get("look"):
+            result["looked"] = pdf_reading.look(pdf)
     result["ready"] = door.line() == "ready"
     return result
 

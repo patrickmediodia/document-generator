@@ -1,8 +1,14 @@
 """Describes a PDF by what Poppler's tools find in it."""
 
+import hashlib
 import pathlib
 import subprocess
 import tempfile
+import unicodedata
+
+_DOTS_PER_INCH = 144
+_DOTS_PER_POINT = _DOTS_PER_INCH / 72
+_LIGHTEST_INK = 200
 
 
 def _output(*command: str) -> str:
@@ -44,3 +50,87 @@ def describe(pdf: bytes) -> dict[str, object]:
             [int(row[3]), int(row[4])] for row in images if row[2] == "image"
         ],
     }
+
+
+def letters(text: str) -> list[str]:
+    """Lists the visible characters, in no order.
+
+    A PDF's text can order them as drawn and mark the direction of writing.
+
+    Returns:
+        The characters.
+    """
+    return sorted(
+        character
+        for character in "".join(text.split())
+        if unicodedata.category(character) != "Cf"
+    )
+
+
+def _dots(path: pathlib.Path) -> tuple[int, bytes]:
+    _, size, _, dots = path.read_bytes().split(b"\n", 3)
+    return int(size.split()[0]), dots
+
+
+def _inked(dots: bytes) -> bool:
+    return any(dot < _LIGHTEST_INK for dot in dots)
+
+
+def _words(listing: str) -> list[list[tuple[str, list[float]]]]:
+    pages: list[list[tuple[str, list[float]]]] = []
+    for row in listing.splitlines()[1:]:
+        level, *_, left, top, width, height, _, text = row.split("\t", 11)
+        if level == "1":
+            pages.append([])
+        elif level == "5":
+            x, y = float(left), float(top)
+            box = [x, y, x + float(width), y + float(height)]
+            pages[-1].append((text, box))
+    return pages
+
+
+def _word(
+    text: str, box: list[float], width: int, dots: bytes
+) -> dict[str, object]:
+    left, top, right, bottom = (round(side * _DOTS_PER_POINT) for side in box)
+    inked = any(
+        _inked(dots[row * width + left : row * width + right])
+        for row in range(top, bottom)
+    )
+    return {"text": text, "box": box, "inked": inked}
+
+
+def look(pdf: bytes) -> list[dict[str, object]]:
+    """Renders each page and looks at what is drawn.
+
+    Returns:
+        For each page, whether anything is drawn, a digest of the picture and
+        its words.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        path = pathlib.Path(folder, "result.pdf")
+        path.write_bytes(pdf)
+        listing = _output("pdftotext", "-tsv", str(path), "-")
+        _output(
+            "pdftoppm",
+            "-gray",
+            "-r",
+            str(_DOTS_PER_INCH),
+            str(path),
+            f"{folder}/page",
+        )
+        pages = []
+        for words, picture in zip(
+            _words(listing),
+            sorted(pathlib.Path(folder).glob("page-*.pgm")),
+            strict=True,
+        ):
+            width, dots = _dots(picture)
+            pages.append(
+                {
+                    "inked": _inked(dots),
+                    "digest": hashlib.sha256(dots).hexdigest(),
+                    "words": [_word(*word, width, dots) for word in words],
+                }
+            )
+    return pages

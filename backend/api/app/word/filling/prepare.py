@@ -53,12 +53,18 @@ def _kept(
     }
 
 
-def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
+def make(
+    scan: results.Accepted,
+    sent: dict[str, str | bool],
+    *,
+    for_pdf: bool = False,
+) -> order.Order:
     """Checks the answers and writes the dates.
 
     Args:
         scan: What the first run found.
         sent: The answers, by field ID.
+        for_pdf: Whether LibreOffice is to make a PDF of the copy.
 
     Returns:
         What the second run is to write.
@@ -89,4 +95,5 @@ def make(scan: results.Accepted, sent: dict[str, str | bool]) -> order.Order:
         },
         dates=written,
         kept=kept,
+        for_pdf=for_pdf,
     )

@@ -10,6 +10,7 @@ from app.word import markup
 from app.word import media_types
 from app.word.filling import document
 from app.word.filling import order as orders
+from app.word.filling import pdf_symbols
 from app.word.package import archive
 from app.word.package import parts
 from app.word.package import xml_reading
@@ -85,6 +86,8 @@ def _changed_parts(
     }
     language = date_styles.document_language(content)
     filled = document.fill(roots, order, language)
+    if order.for_pdf:
+        filled |= pdf_symbols.prepare(roots)
     changed = {name: roots[name] for name in filled}
     changed |= _detach_templates(package)
     if types[main] == media_types.MAIN_PARTS[1]:

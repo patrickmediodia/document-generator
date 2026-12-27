@@ -2,3 +2,7 @@
 [lint.flake8-tidy-imports.banned-api]
 app.msg = "The app and the converter never import each other."
 sqlite3.msg = "Only library/database/ knows SQLite."
+
+[lint.per-file-ignores]
+# It fills a template as the app does, to look at its PDF.
+"converter/tests/test_drawn.py" = ["TID251"]

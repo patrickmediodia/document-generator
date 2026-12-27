@@ -16,6 +16,16 @@ needs none of this.
 draws some fonts with similar ones, above all Aptos. The Word file stays the
 original. If a contract depends on the layout, make its PDF in Word.
 
+**Burmese and Khmer lose letters in a PDF.** Some vowel signs and letters are
+missing, also on a page with nothing else. Use the Word file for these two.
+
+**Letters can overlap in two rare cases.** Check the PDF, or use the Word file,
+when:
+
+- one line has three or more scripts that Calibri lacks, such as Hindi, Thai and
+  Chinese. Latin, Greek and Cyrillic don't count.
+- an emoji follows a Hebrew or Arabic word without a space.
+
 **Check equations and charts in a PDF.**
 
 - A word in an equation that LibreOffice takes for one of its own commands is
