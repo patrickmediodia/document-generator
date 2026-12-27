@@ -10,6 +10,9 @@ import pytest
 import samples
 import steps
 
+from app.word.filling import order
+from app.word.filling import package
+
 # The codes of the ticked and the unticked box, as Word offers them.
 BOXES = {
     "Wingdings": ("00FE", "00A8"),
@@ -33,14 +36,40 @@ LINES = [
     "\u2611 yes \u2610 no",
     *(f"{word} {mark}" for word in WORDS.values() for mark in "👍☎"),
 ]
+HINDI = WORDS["Hindi"]
+# Pages whose lines took each other's letters.
+PAGES = {
+    "Hindi": [
+        LINES[0],
+        f"{HINDI} 👍",
+        HINDI,
+        LINES[1],
+        f"{HINDI} ☎",
+    ],
+    "English": ["\u2611 Rental agreement", LINES[0]],
+    "Korean": ["임차인은 매월 임대료를 지불합니다.", "\u2714 감사합니다"],
+    "Chinese": ["\u2610 是  \u2611 否", "\u2612 是"],
+    # Both sentences end in the same sign.
+    "Hindi and Punjabi": [
+        "किरायेदार किराया देता है।",
+        "ਕਿਰਾਏਦਾਰ ਕਿਰਾਇਆ ਦਿੰਦਾ ਹੈ।",
+    ],
+    "three fonts": [f"😀 {HINDI}   \u2610 {HINDI}"],
+}
 CALIBRI = (
     '<w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="Calibri" '
     'w:hAnsi="Calibri" w:cs="Calibri"/></w:rPr>'
 )
 
 
-def _box(font: str, *, ticked: bool) -> bytes:
+def _box(font: str, *, ticked: bool, marked: bool = False) -> bytes:
     """Builds a template with one check box, written as Word writes it.
+
+    Args:
+        font: The font of its symbols.
+        ticked: Whether it is ticked.
+        marked: Whether a symbol of Wingdings is marked as East Asian, as in a
+            document that the app has filled.
 
     Returns:
         The file.
@@ -49,6 +78,7 @@ def _box(font: str, *, ticked: bool) -> bytes:
     code = codes[0] if ticked else codes[1]
     if font in SYMBOL_FONTS:
         fonts = f'w:ascii="{font}" w:hAnsi="{font}"'
+        fonts += ' w:hint="eastAsia"' if marked else ""
         shown = f'<w:sym w:font="{font}" w:char="F0{code[2:]}"/>'
     else:
         fonts = (
@@ -71,6 +101,16 @@ def _box(font: str, *, ticked: bool) -> bytes:
     return documents.docx(f"<w:p>{control}</w:p>")
 
 
+def _copy(template: bytes) -> bytes:
+    """Makes the copy for a PDF of a template without fields.
+
+    Returns:
+        The file.
+    """
+    nothing = order.Order(values={}, kinds={}, dates=[], for_pdf=True)
+    return package.fill(template, nothing)
+
+
 def _answered(answer: str) -> bytes:
     """Fills a text field with an answer, as the app does.
 
@@ -81,7 +121,7 @@ def _answered(answer: str) -> bytes:
         documents.TEXT, content=f"<w:r>{CALIBRI}<w:t>x</w:t></w:r>", tag="a"
     )
     template = documents.docx(f"<w:p>{control}</w:p>")
-    return filled.fill(template, {"name:a": answer})
+    return filled.fill(template, {"name:a": answer}, for_pdf=True)
 
 
 def _look(files: list[bytes]) -> list[dict[str, object]]:
@@ -107,16 +147,24 @@ def _look(files: list[bytes]) -> list[dict[str, object]]:
 
 def test_boxes_are_drawn() -> None:
     """Each box shows its state, whether or not the answer changed it."""
-    cases = list(itertools.product(BOXES, (False, True), (False, True)))
+    states = (False, True)
+    cases = list(itertools.product(BOXES, states, states))
+    marked = list(itertools.product(SYMBOL_FONTS, states))
 
     pages = _look(
         [
-            filled.fill(_box(font, ticked=before), {"name:a": answer})
+            filled.fill(
+                _box(font, ticked=before), {"name:a": answer}, for_pdf=True
+            )
             for font, before, answer in cases
+        ]
+        + [
+            _copy(_box(font, ticked=ticked, marked=True))
+            for font, ticked in marked
         ]
     )
 
-    seen = dict(zip(cases, pages, strict=True))
+    seen = dict(zip(cases, pages[: len(cases)], strict=True))
     assert all(page["inked"] for page in seen.values())
     picture = {case: page["digest"] for case, page in seen.items()}
     # A box that the answer leaves alone is drawn from the template as it is.
@@ -133,6 +181,22 @@ def test_boxes_are_drawn() -> None:
         if picture[font, before, answer] != untouched[font, answer]
     ]
     assert not wrong
+    again = [page["digest"] for page in pages[len(cases) :]]
+    assert again == [untouched[case] for case in marked]
+
+
+def _overlap(first: list[float], second: list[float]) -> bool:
+    """Tells whether two words lie on each other, and not only touch.
+
+    Returns:
+        True if they do.
+    """
+    # The box of an emoji reaches into the line above, but not below its own.
+    height = min(first[3] - first[1], second[3] - second[1])
+    if abs(first[3] - second[3]) > height / 2:
+        return False
+    # With room for the rounding of the words' places.
+    return min(first[2], second[2]) - max(first[0], second[0]) > 1
 
 
 def _faults(line: str, page: dict[str, object]) -> list[str]:
@@ -148,12 +212,10 @@ def _faults(line: str, page: dict[str, object]) -> list[str]:
     text = "".join(word["text"] for word in words)
     if pdf_reading.letters(text) != pdf_reading.letters(line):
         faults.append(f"text {text!r}")
-    boxes = sorted(word["box"] for word in words)
     faults.extend(
-        f"overlap at {second[0]}"
-        for first, second in itertools.pairwise(boxes)
-        # With room for the rounding of the words' places.
-        if second[0] < first[2] - 1
+        "overlap of {text!r}".format_map(first)
+        for first, second in itertools.combinations(words, 2)
+        if _overlap(first["box"], second["box"])
     )
     return faults
 
@@ -162,7 +224,7 @@ def _faults(line: str, page: dict[str, object]) -> list[str]:
 def test_lines_with_emoji_are_drawn_whole(source: str) -> None:
     """Every character is there, in a place of its own."""
     files = [
-        samples.document(samples.paragraph(line, font="Calibri"))
+        _copy(samples.document(samples.paragraph(line, font="Calibri")))
         if source == "template"
         else _answered(line)
         for line in LINES
@@ -177,16 +239,21 @@ def test_lines_with_emoji_are_drawn_whole(source: str) -> None:
     assert not {line: found for line, found in faults.items() if found}
 
 
-def test_a_page_in_one_language_with_emoji_is_drawn_whole() -> None:
-    """Lines of one document do not take each other's letters."""
-    word = WORDS["Hindi"]
-    lines = [LINES[0], f"{word} 👍", word, LINES[1], f"{word} ☎"]
-    paragraphs = (samples.paragraph(line, "Calibri") for line in lines)
+def test_lines_leave_each_other_whole() -> None:
+    """The lines of one page do not take each other's letters."""
+    files = [
+        _copy(
+            samples.document(
+                *(samples.paragraph(line, font="Calibri") for line in lines)
+            )
+        )
+        for lines in PAGES.values()
+    ]
 
-    page = _look([samples.document(*paragraphs)])[0]
+    pages = _look(files)
 
-    words = page["words"]
-    assert isinstance(words, list)
-    assert all(word["inked"] for word in words)
-    text = "".join(word["text"] for word in words)
-    assert pdf_reading.letters(text) == pdf_reading.letters("".join(lines))
+    faults = {
+        name: _faults("".join(lines), page)
+        for (name, lines), page in zip(PAGES.items(), pages, strict=True)
+    }
+    assert not {name: found for name, found in faults.items() if found}

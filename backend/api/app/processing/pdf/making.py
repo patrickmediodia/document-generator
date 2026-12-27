@@ -78,7 +78,9 @@ async def make(
         raise errors.RefusedError(*converters.UNAVAILABLE)
     try:
         async with asyncio.timeout(ANSWER_SECONDS):
-            document = await maker.make(template, answers, request)
+            document = await maker.make(
+                template, answers, request, for_pdf=True
+            )
             return await _while_waited_for(
                 request, running.convert(template, document)
             )

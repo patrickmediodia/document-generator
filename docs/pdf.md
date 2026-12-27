@@ -16,13 +16,15 @@ needs none of this.
 draws some fonts with similar ones, above all Aptos. The Word file stays the
 original. If a contract depends on the layout, make its PDF in Word.
 
-**Words can be lost in a PDF that mixes scripts.** This concerns scripts that
-Calibri lacks, such as Hindi, Thai and Khmer. Latin, Greek and Cyrillic don't
-count. Check the PDF, or download the Word file, when:
+**Burmese and Khmer lose letters in a PDF.** Some vowel signs and letters are
+missing, also on a page with nothing else. Use the Word file for these two.
 
-- words in two such scripts each have an emoji or a symbol such as ☐ or ✓ after
-  them, also on separate lines. One of the words can be missing.
-- one line has three or more such scripts. Letters can lie on top of each other.
+**Letters can overlap in two rare cases.** Check the PDF, or use the Word file,
+when:
+
+- one line has three or more scripts that Calibri lacks, such as Hindi, Thai and
+  Chinese. Latin, Greek and Cyrillic don't count.
+- an emoji follows a Hebrew or Arabic word without a space.
 
 **Check equations and charts in a PDF.**
 

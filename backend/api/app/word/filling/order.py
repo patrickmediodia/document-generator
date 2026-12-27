@@ -22,3 +22,5 @@ class Order(pydantic.BaseModel, extra="forbid"):
     dates: list[WrittenDate]
     # The IDs of the fields whose answer is what they start with.
     kept: set[str] = pydantic.Field(default_factory=set)
+    # Whether LibreOffice is to make a PDF of the copy.
+    for_pdf: bool = False

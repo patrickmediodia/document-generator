@@ -1,5 +1,6 @@
 """Makes a filled document from a stored template."""
 
+import functools
 import uuid
 
 import fastapi
@@ -54,6 +55,8 @@ class DocumentMaker:
         identifier: uuid.UUID,
         answers: dict[str, str | bool],
         request: fastapi.Request,
+        *,
+        for_pdf: bool = False,
     ) -> bytes:
         """Fills a template in two isolated runs.
 
@@ -64,6 +67,7 @@ class DocumentMaker:
             identifier: The template's ID.
             answers: The answers, by field ID.
             request: The request that asks for the document.
+            for_pdf: Whether LibreOffice is to make a PDF of it.
 
         Returns:
             The document.
@@ -78,6 +82,6 @@ class DocumentMaker:
             )
             scan = await self._programs.find_fields(content)
             written = await concurrency.run_in_threadpool(
-                prepare.make, scan, answers
+                functools.partial(prepare.make, scan, answers, for_pdf=for_pdf)
             )
             return await self._programs.fill(content, written)

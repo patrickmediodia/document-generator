@@ -27,7 +27,7 @@ from app.processing.pdf import making
 _WORD_TYPE = (
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 )
-_LETTER = documents.docx(documents.paragraph("Dear {{name}},"))
+_LETTER = documents.docx(documents.paragraph("Dear {{name}}, \u2611"))
 _ANSWERS = json.dumps({"answers": {"name:name": "Marmalade"}}).encode()
 
 
@@ -183,7 +183,10 @@ def test_returns_the_converted_filled_document(
         await app.converter.answer()
         answer = await request
 
-        assert filled.paragraphs(filled.part(document)) == ["Dear Marmalade,"]
+        main = filled.part(document)
+        assert filled.paragraphs(main) == ["Dear Marmalade, \u2611"]
+        # LibreOffice gets each symbol in a run of its own.
+        assert "\u2611" in [node.text for node in filled.find(main, ".//w:t")]
         assert (answer.status, answer.body) == (200, converter_stand_in.PDF)
         assert answer.headers["content-type"] == "application/pdf"
         assert answer.headers["cache-control"] == "no-store"

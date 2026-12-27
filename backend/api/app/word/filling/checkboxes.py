@@ -126,10 +126,8 @@ def _shows(held: etree._Element, symbol: checkbox_symbols.Symbol) -> bool:
     )
 
 
-def _name_font(
-    properties: etree._Element, symbol: checkbox_symbols.Symbol
-) -> None:
-    """Names the symbol's font for every kind of character, in its place."""
+def _name_font(properties: etree._Element, font: str) -> None:
+    """Names a font for every kind of character, in its place in the order."""
     fonts = properties.find(_FONTS)
     if fonts is None:
         # Made within the document, it takes far less memory than made apart.
@@ -138,11 +136,8 @@ def _name_font(
         properties.insert(1 if styled else 0, fonts)
     fonts.attrib.clear()
     for name in ("ascii", "eastAsia", "hAnsi", "cs"):
-        fonts.set(f"{markup.WORD}{name}", symbol.font)
-    # Word needs the hint to draw a typed box in this font. A symbol element
-    # names its own font, and LibreOffice loses it beside the hint.
-    if not symbol.in_symbol_font:
-        fonts.set(f"{markup.WORD}hint", "eastAsia")
+        fonts.set(f"{markup.WORD}{name}", font)
+    fonts.set(f"{markup.WORD}hint", "eastAsia")
 
 
 def _retype(text: etree._Element, symbol: checkbox_symbols.Symbol) -> None:
@@ -153,7 +148,7 @@ def _retype(text: etree._Element, symbol: checkbox_symbols.Symbol) -> None:
         properties = etree.SubElement(run, f"{markup.WORD}rPr")
         run.insert(0, properties)
     content.reveal(properties)
-    _name_font(properties, symbol)
+    _name_font(properties, symbol.font)
     run_text.retype(text, chr(symbol.code))
 
 
@@ -174,7 +169,7 @@ def _show(
     look = content.formatting(properties, held)
     if look is None:
         look = etree.Element(f"{markup.WORD}rPr")
-    _name_font(look, symbol)
+    _name_font(look, symbol.font)
     emptying.replace_content(control, content.run(look, [symbol.element()]))
 
 

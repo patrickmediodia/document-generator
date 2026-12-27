@@ -27,15 +27,22 @@ def qualified(name: str) -> str:
     return f"{{{NAMESPACES[prefix]}}}{local}"
 
 
-def fill(content: bytes, answers: dict[str, str | bool]) -> bytes:
+def fill(
+    content: bytes, answers: dict[str, str | bool], *, for_pdf: bool = False
+) -> bytes:
     """Fills a document as the two runs and the app do, in this process.
+
+    Args:
+        content: The document.
+        answers: The answers, by field ID.
+        for_pdf: Whether LibreOffice is to make a PDF of it.
 
     Returns:
         The filled file.
     """
     scan = check.examine(content)
     assert isinstance(scan, results.Accepted), scan
-    return package.fill(content, prepare.make(scan, answers))
+    return package.fill(content, prepare.make(scan, answers, for_pdf=for_pdf))
 
 
 def entries(data: bytes) -> dict[str, bytes]:
