@@ -48,10 +48,11 @@ services:
       DOCGEN_LIBRARY_LIMIT_GB: ${DOCGEN_LIBRARY_LIMIT_GB:-50}
     volumes:
       - templates:/data
-      - converter-1:/run/converter-1
-      - converter-2:/run/converter-2
-      - converter-3:/run/converter-3
-      - converter-4:/run/converter-4
+      # `z` lets SELinux share a folder between the app and its converter.
+      - converter-1:/run/converter-1:z
+      - converter-2:/run/converter-2:z
+      - converter-3:/run/converter-3:z
+      - converter-4:/run/converter-4:z
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -80,16 +81,16 @@ services:
   # A converter can only read its folder, and no converter sees another's.
   converter-1:
     <<: *converter
-    volumes: ["converter-1:/run/converter:ro"]
+    volumes: ["converter-1:/run/converter:ro,z"]
   converter-2:
     <<: *converter
-    volumes: ["converter-2:/run/converter:ro"]
+    volumes: ["converter-2:/run/converter:ro,z"]
   converter-3:
     <<: *converter
-    volumes: ["converter-3:/run/converter:ro"]
+    volumes: ["converter-3:/run/converter:ro,z"]
   converter-4:
     <<: *converter
-    volumes: ["converter-4:/run/converter:ro"]
+    volumes: ["converter-4:/run/converter:ro,z"]
 
   # Saves, checks and restores copies of the library. It runs only when asked,
   # as in

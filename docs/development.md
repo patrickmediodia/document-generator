@@ -333,6 +333,13 @@ data when it ends. It makes a PDF through the app and its converters, so the
 first run also downloads LibreOffice. It does not start if that project already has data. Set
 `DOCGEN_TEST_PROJECT` or `DOCGEN_TEST_PORT` to use others.
 
+The first PDF is made right after a start on new volumes, before any other
+start, because a later one can hide a fault of the first. The script also checks
+that both sides of each converter's folder have `z`, which lets SELinux share
+it. CI has no SELinux, so for a change to the volumes or mounts, run the script
+also on a computer with SELinux enforcing. Compose's warning that a volume
+"should not define `bind` option" is [harmless](containers.md#install).
+
 For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
 CI uses the pull request's base. Without it, or if that revision has no
 container, the current commit is started from a second folder. An unknown
