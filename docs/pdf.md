@@ -19,6 +19,10 @@ original. If a contract depends on the layout, make its PDF in Word.
 **Burmese and Khmer lose letters in a PDF.** Some vowel signs and letters are
 missing, also on a page with nothing else. Use the Word file for these two.
 
+**Some signs in Wingdings are missing beside a word that is not in Latin
+letters.** Boxes, ticks, crosses, telephones, envelopes and simple arrows are
+drawn. For another sign, or one in Webdings or Wingdings 3, use the Word file.
+
 **Letters can overlap in two rare cases.** Check the PDF, or use the Word file,
 when:
 

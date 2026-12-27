@@ -1,4 +1,4 @@
-"""Gives each symbol a run of its own in the copy that becomes a PDF.
+"""Prepares the symbols in the copy that becomes a PDF.
 
 LibreOffice loses or overlaps letters in a run that needs several fonts.
 """
@@ -12,6 +12,7 @@ import re
 from lxml import etree
 
 from app.word import markup
+from app.word.values import checkbox_symbols
 from app.word.values import run_text
 
 _R = f"{markup.WORD}r"
@@ -21,6 +22,25 @@ _PARAGRAPH = f"{markup.WORD}p"
 _SYMBOL_ELEMENT = f"{markup.WORD}sym"
 _FONTS = f"{_PROPERTIES}/{markup.WORD}rFonts"
 _HINT = f"{markup.WORD}hint"
+_ASCII = f"{markup.WORD}ascii"
+# LibreOffice draws these beside a word in another script with that word's font.
+_LOOKALIKES = {
+    "wingdings": dict(
+        zip(
+            "\uf028\uf029\uf02a\uf06f\uf071\uf072\uf0a8\uf0df"
+            "\uf0e0\uf0fb\uf0fc\uf0fd\uf0fe",
+            "🕿✆🖂☐❑❒☐←→🗶✓🗷🗹",
+            strict=True,
+        )
+    ),
+    "wingdings 2": dict(
+        zip(
+            "\uf04f\uf050\uf051\uf052\uf053\uf054\uf0a3",
+            "🗴✓🗵☑☒☒☐",
+            strict=True,
+        )
+    ),
+}
 # LibreOffice joins equal neighbors. These invisible marks, in turn, prevent it.
 _MARKS = (("w", "100"), ("em", "none"))
 # Symbols without braille, and what several fonts of India share: । ॥ ₹
@@ -135,6 +155,30 @@ class _Separator:
         return True
 
 
+def _replace(root: etree._Element) -> bool:
+    replaced = False
+    for node in list(root.iter(_SYMBOL_ELEMENT, _T)):
+        run = markup.parent_of(node)
+        fonts = run.find(_FONTS)
+        run_font = "" if fonts is None else fonts.get(_ASCII, "").casefold()
+        if node.tag == _T:
+            font, text = run_font, node.text or ""
+        else:
+            font = node.get(f"{markup.WORD}font", "").casefold()
+            code = checkbox_symbols.number(node.get(f"{markup.WORD}char", ""))
+            text = chr(0xF000 | (code or 0))
+        known = _LOOKALIKES.get(font, {})
+        if not text or not all(character in known for character in text):
+            continue
+        shown = "".join(known[character] for character in text)
+        run.replace(node, run_text.text_element(shown))
+        # Anything else in the run may need the font.
+        if fonts is not None and run_font in _LOOKALIKES and len(run) == 2:
+            markup.parent_of(fonts).remove(fonts)
+        replaced = True
+    return replaced
+
+
 def _unmark(root: etree._Element) -> bool:
     # LibreOffice draws a marked symbol with another font.
     marked = [
@@ -160,7 +204,8 @@ def prepare(roots: Mapping[str, etree._Element]) -> set[str]:
     separator = _Separator()
     changed: set[str] = set()
     for name, root in roots.items():
-        if _unmark(root):
+        replaced = _replace(root)
+        if _unmark(root) or replaced:
             changed.add(name)
         runs = [
             markup.parent_of(text)
