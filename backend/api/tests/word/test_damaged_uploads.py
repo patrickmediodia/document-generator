@@ -15,7 +15,11 @@ import pytest
 from app import api_models
 from app.word import check
 from app.word import fill
+from app.word import markup
 from app.word import results
+from app.word.fields import controls
+from app.word.fields import names
+from app.word.fields import notices
 from app.word.fields import place_finder
 from app.word.fields import places
 from app.word.filling import prepare
@@ -49,6 +53,37 @@ def _has_a_field_in_a_control(content: bytes) -> bool:
     )
 
 
+def _clashes_with_a_box(
+    content: bytes, scan: results.Accepted, refused: results.Refused
+) -> bool:
+    """Checks for a clash with a control around {{name}} text.
+
+    Such a control is a text field once nothing is left in it, so it can have
+    the name of a field of another kind.
+
+    Returns:
+        True if the refusal names such a field of the first upload.
+    """
+    boxes = set()
+    for part in packages.open_package(content):
+        for node in part.iter(f"{markup.WORD}sdt"):
+            box = controls.read(node)
+            if box is None or not box.is_rich:
+                continue
+            # A box that can already be a field must clash at the first upload.
+            if box.box_with_markers() is not None:
+                continue
+            texts = box.content.iter(f"{markup.WORD}t")
+            if "{{" in "".join(text.text or "" for text in texts):
+                boxes.add(f"name:{names.key(box.name)}")
+    return any(
+        field.root.id in boxes
+        and field.root.type != "text"
+        and refused.message == notices.conflict(field.root.label)
+        for field in scan.fields
+    )
+
+
 def _try(content: bytes, chooser: random.Random) -> str:
     """Uploads a file, fills it and uploads the filled copy.
 
@@ -65,6 +100,9 @@ def _try(content: bytes, chooser: random.Random) -> str:
         return results.Refused.model_validate_json(made).code
     again = check.examine(made)
     if isinstance(again, results.Refused):
+        if again.code == api_models.ErrorCode.FIELD_CONFLICT:
+            assert _clashes_with_a_box(content, scan, again), again
+            return "filled"
         assert again.code == api_models.ErrorCode.NO_FIELDS, again
         # Only markers are written over, so no field may have been a control.
         assert not _has_a_field_in_a_control(content), again

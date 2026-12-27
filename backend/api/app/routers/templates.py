@@ -95,13 +95,26 @@ async def upload_template(
 
 @router.get(
     "/{template_id}",
+    response_model=api_models.Template,
+    description="Returns one template with its fields.",
     responses={404: error_responses.error(_UNUSABLE), 422: _INVALID},
 )
 def get_template(
     template_id: uuid.UUID, library: dependencies.LibraryDep
-) -> api_models.Template:
-    """Returns one template with its fields."""
-    return library.get(template_id)
+) -> responses.Response:
+    """Returns one template with its fields.
+
+    The JSON is written here, in the thread that read the template, so that the
+    fields are freed at once. Many readers of thousands of list options would
+    otherwise hold them all in memory while each waits to be answered.
+
+    Returns:
+        The template as JSON.
+    """
+    return responses.Response(
+        library.get(template_id).model_dump_json(),
+        media_type="application/json",
+    )
 
 
 @router.delete(

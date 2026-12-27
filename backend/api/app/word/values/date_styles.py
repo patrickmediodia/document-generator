@@ -60,6 +60,17 @@ def _language(control: etree._Element, default: str | None) -> str | None:
     return default
 
 
+def usable(picture: str | None) -> str | None:
+    """Leaves out a date picture that is too long to use or to publish.
+
+    Returns:
+        The picture, or None.
+    """
+    if picture is None or len(picture) > MAX_PICTURE_LENGTH:
+        return None
+    return picture
+
+
 def style(place: places.Place, default: str | None) -> DateStyle:
     """Describes how one date place is written.
 
@@ -68,14 +79,11 @@ def style(place: places.Place, default: str | None) -> DateStyle:
         default: The language of the document, if it names one.
 
     Returns:
-        The style. A picture that is too long is left out.
+        The style.
     """
-    picture = place.date_format
-    if picture is not None and len(picture) > MAX_PICTURE_LENGTH:
-        picture = None
     return DateStyle(
         field=place.key,
-        picture=picture,
+        picture=usable(place.date_format),
         language=_language(place.element, default),
     )
 

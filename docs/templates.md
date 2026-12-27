@@ -169,7 +169,10 @@ version only that way.
 A template stored by a version without starting values has none: its fields start
 empty. A template stored by a version without `differs` shows no hint under a box
 that is ticked in only some places. To read either, delete the template for
-good and upload the file again.
+good and upload the file again. The same applies to a stored check box that
+holds more than its symbol: it can no longer be filled, and the template's
+documents answer 422 `invalid_answers` until then. Keep the Word file first: the
+app doesn't give it back.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose -f docker/compose.yaml down --volumes` removes it, with every
@@ -257,6 +260,10 @@ offers it, unless the control still shows it as its prompt. In a list that also
 has other entries without display text, the filled copy, uploaded again, may offer
 fewer options.
 
+A check box control is a field only if it holds no more than its symbol. One that
+also holds words, a table, a picture or a note reference is left as it is, and an
+`unsupported_control` notice names it.
+
 In Google Docs files, a control tagged `goog_rdk_` and a number, with no title or
 kind, is only a wrapper: it is never a field, and its own lock does not count.
 
@@ -302,8 +309,13 @@ file can show older text than Word, which shows the stored value.
 | One run of XML text, and XML nesting | 10 million bytes, 256 levels |
 | Fields | 500 |
 | List options in all fields together | 20,000 |
+| Text of those options: what each shows and what it stores | 1 million characters |
 | A chart's workbook, expanded | 10 MB |
 | Ways one document writes its dates | 2,000 |
+
+The limit on the text of list options is checked on upload only, so a template
+stored by an earlier version still opens and fills. All countries in 80 fields,
+as many as the limit on options allows, take under half of it.
 
 These files are refused. Nothing is removed from a file: the message says what to
 remove in Word.
@@ -397,6 +409,8 @@ Filling does the following.
 - A date without a format gets the short format of its language. Its language is
   the control's, else that of its text, else the document's, else US English.
   Dates use the Gregorian calendar, and time parts show midnight.
+- A weekday is written as the language's full date has it: Finnish has
+  "maanantai", not "maanantaina", which means "on Monday".
 - A date format with a part that the app cannot write, such as an era or a year
   of another calendar, gives the language's short format instead, so that no
   part of the date is lost.
@@ -464,6 +478,13 @@ uploads up to 320 MB for a moment.
 The app's process also keeps the date data of each language that it has written,
 about 278 MB in all after templates with many date formats. The 2.5 GB covers
 this.
+
+Reading a template takes more memory the longer its lists are. The largest answer
+that an accepted template gives is about 6 MB, when every limit is full of
+characters of 4 bytes, and about 2 MB in Latin letters. With no other work, 390
+readers of such a template at once took the app to 2.2 GB, and 0.7 GB in Latin
+letters. A template with all countries in 80 lists answers 1.3 MB, and 150
+readers of it took 0.8 GB.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call

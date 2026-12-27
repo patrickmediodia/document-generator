@@ -24,7 +24,8 @@ def _paragraph(content: str) -> str:
 
 
 def _control(kind: str, tag: str, content: str = "") -> str:
-    held = content or _run("Shown")
+    # A check box that holds more than its symbol is no field.
+    held = content or _run("\u2610" if kind == _CHECKBOX else "Shown")
     return (
         f'<w:sdt><w:sdtPr><w:tag w:val="{tag}"/>{kind}</w:sdtPr>'
         f"<w:sdtContent>{held}</w:sdtContent></w:sdt>"

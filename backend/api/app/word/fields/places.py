@@ -74,3 +74,5 @@ class Skipped:
 
     code: api_models.NoticeCode
     text: str
+    # A check box that holds more than its symbol, which filling would delete.
+    holds_words: bool = False

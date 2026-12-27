@@ -38,7 +38,22 @@ def _locale(language: str) -> babel.Locale:
     return _US_ENGLISH
 
 
-def _pattern(letter: str, count: int, *, names_day: bool) -> str:
+def _weekday(count: int, locale: babel.Locale) -> str:
+    """Picks the form of a weekday's name that a full date of a language has.
+
+    Finnish, for one, writes a name on its own there, and has another form for
+    "on Monday".
+
+    Returns:
+        Babel's pattern for the abbreviated or the full name.
+    """
+    letter = "c" if "cccc" in locale.date_formats["full"].pattern else "E"
+    return letter * max(count, 3)
+
+
+def _pattern(
+    letter: str, count: int, locale: babel.Locale, *, names_day: bool
+) -> str:
     """Turns a run of date letters into Babel's pattern.
 
     Returns:
@@ -46,7 +61,8 @@ def _pattern(letter: str, count: int, *, names_day: bool) -> str:
     """
     match letter:
         case "d" | "D":
-            return ("d", "dd", "EEE", "EEEE")[min(count, 4) - 1]
+            count = min(count, 4)
+            return "d" * count if count < 3 else _weekday(count, locale)
         case "y" | "Y":
             return "yy" if count <= 2 else "yyyy"
         case _:
@@ -61,7 +77,7 @@ def _letters(
     letter = run[0]
     if letter in "hHms":
         return _MIDNIGHT[letter].zfill(min(len(run), 2))
-    pattern = _pattern(letter, len(run), names_day=names_day)
+    pattern = _pattern(letter, len(run), locale, names_day=names_day)
     return babel_dates.format_date(day, pattern, locale=locale)
 
 

@@ -14,6 +14,7 @@ from app import errors
 from app.library import template_store
 from app.library.database import sqlite
 from app.word import results
+from app.word.fields import list_text
 from app.word.values import date_starts
 
 
@@ -121,6 +122,8 @@ class TemplateLibrary:
             errors.RefusedError: The document cannot be used or checked.
         """
         scan = await self._programs.check(content)
+        # Only here, so that a template stored before still fills.
+        list_text.require_room(scan.fields)
         return await concurrency.run_in_threadpool(
             self._keep, filename, content, scan
         )

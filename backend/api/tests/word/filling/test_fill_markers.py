@@ -129,14 +129,14 @@ def test_leaves_locked_markers_as_they_are() -> None:
 
 
 @pytest.mark.parametrize(
-    "other",
+    ("other", "kept"),
     [
-        documents.control(documents.DATE, tag="a"),
-        documents.control(documents.CHECKBOX, tag="a"),
+        (documents.control(documents.DATE, tag="a"), "shown"),
+        (documents.control(documents.CHECKBOX, tag="a"), "\u2610"),
     ],
     ids=["date", "checkbox"],
 )
-def test_leaves_a_second_form_of_another_kind(other: str) -> None:
+def test_leaves_a_second_form_of_another_kind(other: str, kept: str) -> None:
     """Checks a text box whose forms do not say the same."""
     first = documents.control(documents.TEXT, tag="a")
     body = (
@@ -151,7 +151,7 @@ def test_leaves_a_second_form_of_another_kind(other: str) -> None:
     data = filled.fill(documents.docx(body), {"name:a": "Ann"})
 
     texts = filled.find(filled.part(data), ".//w:t")
-    assert [text.text for text in texts] == ["Ann", "shown"]
+    assert [text.text for text in texts] == ["Ann", kept]
 
 
 def _texts(data: bytes) -> str:

@@ -56,6 +56,10 @@ _NOTICES = {
         "and upload the document again."
     ),
 }
+_BOX_WITH_WORDS = (
+    "A check box that holds more than its symbol was left as it is: {0}. In "
+    "Word, move the rest out of the box, then upload the document again."
+)
 
 
 def _quote(text: str) -> str:
@@ -73,9 +77,9 @@ def notice(skipped: places.Skipped) -> api_models.Notice:
     Returns:
         The published notice.
     """
+    message = _BOX_WITH_WORDS if skipped.holds_words else _NOTICES[skipped.code]
     return api_models.Notice(
-        code=skipped.code,
-        message=_NOTICES[skipped.code].format(_quote(skipped.text)),
+        code=skipped.code, message=message.format(_quote(skipped.text))
     )
 
 

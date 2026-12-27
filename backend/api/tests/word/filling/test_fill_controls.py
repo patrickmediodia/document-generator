@@ -142,7 +142,8 @@ def test_lets_a_text_control_hold_line_breaks(
 @pytest.mark.parametrize("word", ["w", "w15"], ids=["2007", "2013"])
 def test_removes_the_data_binding(word: str, kind: str) -> None:
     """Checks that Word shows the answer and not a stored value."""
-    body = _control(f'<{word}:dataBinding w:xpath="/a"/>{kind}')
+    held = documents.paragraph_run("\u2610" if "checkbox" in kind else "old")
+    body = _control(f'<{word}:dataBinding w:xpath="/a"/>{kind}', held)
 
     root = _fill(f"<w:p>{body}</w:p>")
 

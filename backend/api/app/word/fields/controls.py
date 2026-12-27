@@ -3,6 +3,7 @@
 import dataclasses
 import functools
 import re
+import unicodedata
 
 from lxml import etree
 
@@ -27,8 +28,37 @@ def _holds_controls(content: etree._Element) -> bool:
     )
 
 
+def _symbol_count(content: etree._Element) -> int:
+    """Counts the characters that some content shows, leaving out spaces.
+
+    Marks and formatting characters, such as a variation selector or a
+    zero-width space, show nothing of their own.
+
+    Returns:
+        The number, without what was removed.
+    """
+    count = 0
+    walker = etree.iterwalk(
+        content, events=("start",), tag=(*REMOVED, *_CHARACTERS)
+    )
+    for _, node in walker:
+        if node.tag in REMOVED:
+            walker.skip_subtree()
+        elif node.tag == f"{markup.WORD}sym":
+            count += 1
+        else:
+            count += sum(
+                unicodedata.category(character) not in _UNSEEN
+                for character in "".join((node.text or "").split())
+            )
+    return count
+
+
 def _is_removed(content: etree._Element) -> bool:
-    """Checks whether tracked changes removed every run of some content.
+    """Checks whether tracked changes removed all that some content holds.
+
+    What is removed is a run or a paragraph. An answer put in a removed
+    paragraph would not be seen.
 
     Content with controls of its own is judged control by control.
 
@@ -46,9 +76,8 @@ def _is_removed(content: etree._Element) -> bool:
             return False
         # Skipping what it holds counts each removed run once.
         walker.skip_subtree()
-        removed = (
-            removed or next(node.iter(f"{markup.WORD}r"), None) is not None
-        )
+        held = node.iter(f"{markup.WORD}r", f"{markup.WORD}p")
+        removed = removed or next(held, None) is not None
     return removed
 
 
@@ -174,6 +203,12 @@ _WRAPPERS = (
     f"{markup.WORD_2012}repeatingSectionItem",
 )
 _GOOGLE_TAG = re.compile(r"goog_rdk_[0-9]+")
+# What shows one character or more.
+_CHARACTERS = (f"{markup.WORD}t", f"{markup.WORD}sym", f"{markup.MATH}t")
+# Unicode's nonspacing marks and formatting characters.
+_UNSEEN = ("Mn", "Cf")
+# References to notes, which are lost with the run that holds them.
+_NOTES = (f"{markup.WORD}footnoteReference", f"{markup.WORD}endnoteReference")
 # Content that a plain text value cannot replace.
 _OBJECTS = (
     f"{markup.WORD}tbl",
@@ -316,6 +351,8 @@ class Control:
         nothing_to_choose = not place.options and not place.allows_other
         if place.kind is places.Kind.CHOICE and nothing_to_choose:
             return self._unsupported()
+        if place.kind is places.Kind.CHECKBOX and self._holds_more():
+            return self._unsupported(holds_words=True)
         return place
 
     def _is_fillable(self) -> bool:
@@ -338,9 +375,18 @@ class Control:
             and next(self.content.iter(*_OBJECTS), None) is None
         )
 
-    def _unsupported(self) -> places.Skipped:
+    def _holds_more(self) -> bool:
+        """Checks whether it holds more than the symbol of a check box.
+
+        Returns:
+            True if it does.
+        """
+        others = self.content.iter(*_OBJECTS, *_NOTES)
+        return next(others, None) is not None or _symbol_count(self.content) > 1
+
+    def _unsupported(self, *, holds_words: bool = False) -> places.Skipped:
         code = api_models.NoticeCode.UNSUPPORTED_CONTROL
-        return places.Skipped(code, self.label)
+        return places.Skipped(code, self.label, holds_words)
 
     def _describe(self, properties: etree._Element) -> places.Place:
         node = next(

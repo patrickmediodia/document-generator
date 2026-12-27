@@ -112,6 +112,7 @@ def test_refuses_an_unknown_field_without_repeating_its_id() -> None:
     assert refusal.value.code == api_models.ErrorCode.INVALID_ANSWERS
     assert "secret" not in refusal.value.message
     assert "Reload the form" in refusal.value.message
+    assert "delete the template for good" in refusal.value.message
 
 
 @pytest.mark.parametrize("kind", ["text", "choice"])
