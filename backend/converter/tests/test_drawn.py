@@ -36,6 +36,7 @@ LINES = [
     *(f"{word} {mark}" for word in WORDS.values() for mark in "👍☎"),
 ]
 HINDI = WORDS["Hindi"]
+BESIDE_A_BOX = {"Arabic": "نعم", "Hindi": HINDI, "Chinese": "同意"}
 PAGES = {
     "Hindi": [
         LINES[0],
@@ -59,7 +60,9 @@ CALIBRI = (
 )
 
 
-def _box(font: str, *, ticked: bool, marked: bool = False) -> bytes:
+def _box(
+    font: str, *, ticked: bool, marked: bool = False, beside: str = ""
+) -> bytes:
     codes = TICKED_AND_UNTICKED[font]
     code = codes[0] if ticked else codes[1]
     if font in SYMBOL_FONTS:
@@ -84,6 +87,8 @@ def _box(font: str, *, ticked: bool, marked: bool = False) -> bytes:
         content=f"<w:r><w:rPr><w:rFonts {fonts}/></w:rPr>{shown}</w:r>",
         tag="a",
     )
+    if beside:
+        control += f'<w:r><w:t xml:space="preserve"> {beside}</w:t></w:r>'
     return documents.docx(f"<w:p>{control}</w:p>")
 
 
@@ -114,6 +119,12 @@ def _look(files: list[bytes]) -> list[dict[str, object]]:
         (page,) = looked
         pages.append(page)
     return pages
+
+
+def _all_inked(page: dict[str, object]) -> bool:
+    words = page["words"]
+    assert isinstance(words, list)
+    return len(words) == 2 and all(word["inked"] for word in words)
 
 
 def test_boxes_are_drawn() -> None:
@@ -154,6 +165,28 @@ def test_boxes_are_drawn() -> None:
     assert not wrong
     again = [page["digest"] for page in pages[len(cases) :]]
     assert again == [untouched[case] for case in marked]
+
+
+def test_boxes_beside_words_are_drawn() -> None:
+    """The font of a word in another script lacks the boxes."""
+    boxes = list(itertools.product(SYMBOL_FONTS, BESIDE_A_BOX))
+    cases = list(itertools.product(boxes, (False, True)))
+
+    pages = _look(
+        [
+            _copy(_box(font, ticked=ticked, beside=BESIDE_A_BOX[script]))
+            for (font, script), ticked in cases
+        ]
+    )
+
+    seen = dict(zip(cases, pages, strict=True))
+    wrong = [
+        box
+        for box in boxes
+        if not (_all_inked(seen[box, False]) and _all_inked(seen[box, True]))
+        or seen[box, False]["digest"] == seen[box, True]["digest"]
+    ]
+    assert not wrong
 
 
 def _overlap(first: list[float], second: list[float]) -> bool:

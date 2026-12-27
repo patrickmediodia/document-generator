@@ -118,7 +118,7 @@ def test_changes_an_answer_and_a_header() -> None:
 def test_a_symbol_element_is_not_east_asian() -> None:
     """LibreOffice would draw it with a font that lacks it."""
     fonts = '<w:rPr><w:rFonts w:ascii="Wingdings" w:hint="eastAsia"/></w:rPr>'
-    symbol = '<w:sym w:font="Wingdings" w:char="F0FE"/>'
+    symbol = '<w:sym w:font="Wingdings" w:char="F04A"/>'
     data = documents.docx(_run(symbol, fonts) + _run(_text("a"), fonts))
 
     root = filled.part(_copied(data))
@@ -128,9 +128,70 @@ def test_a_symbol_element_is_not_east_asian() -> None:
     assert [node.get(hint) for node in found] == [None, "eastAsia"]
 
 
+def _in_font(font: str) -> str:
+    fonts = f'<w:rFonts w:ascii="{font}" w:hAnsi="{font}"/>'
+    return f"<w:rPr>{fonts}<w:b/></w:rPr>"
+
+
+def _symbol(font: str, code: str) -> str:
+    return f'<w:sym w:font="{font}" w:char="{code}"/>'
+
+
+@pytest.mark.parametrize(
+    ("font", "content", "shown"),
+    [
+        ("Wingdings", _symbol("Wingdings", "F0A8"), "\u2610"),
+        ("Wingdings", _symbol("Wingdings", "00FE"), "\U0001f5f9"),
+        ("Wingdings 2", _symbol("Wingdings 2", "F052"), "\u2611"),
+        ("Wingdings", _text("\uf0a8"), "\u2610"),
+    ],
+    ids=["unticked", "short code", "second font", "typed"],
+)
+def test_a_known_symbol_becomes_an_ordinary_character(
+    font: str, content: str, shown: str
+) -> None:
+    """LibreOffice would draw it with the font of the word beside it."""
+    root = filled.part(_copied(documents.docx(_run(content, _in_font(font)))))
+
+    assert filled.paragraphs(root) == [shown]
+    assert not filled.find(root, ".//w:sym")
+    assert not filled.find(root, ".//w:rFonts")
+    assert filled.find(root, ".//w:b")
+
+
+def test_keeps_the_font_for_what_else_a_run_holds() -> None:
+    """A letter in Wingdings is a symbol too."""
+    content = _symbol("Wingdings", "F0FE") + _text("J")
+
+    root = filled.part(
+        _copied(documents.docx(_run(content, _in_font("Wingdings"))))
+    )
+
+    assert filled.paragraphs(root) == ["\U0001f5f9J"]
+    assert all(
+        filled.find(run, "w:rPr/w:rFonts")
+        for run in filled.find(root, ".//w:r")
+    )
+
+
+@pytest.mark.parametrize(
+    ("font", "code"),
+    [("Wingdings", "F04A"), ("Webdings", "F0FE"), ("Wingdings", "")],
+    ids=["code", "font", "no code"],
+)
+def test_an_unknown_symbol_stays(font: str, code: str) -> None:
+    """Checks what has no certain character."""
+    data = documents.docx(_run(_symbol(font, code), _in_font(font)))
+
+    assert filled.entries(_copied(data)) == filled.entries(data)
+
+
 def test_the_word_document_stays_as_it_is() -> None:
     """Checks that only the copy for a PDF is changed."""
-    data = documents.docx(_run(_text("\u2610 a \u2611")))
+    data = documents.docx(
+        _run(_text("\u2610 a \u2611"))
+        + _run(_symbol("Wingdings", "F0FE"), _in_font("Wingdings"))
+    )
 
     before = filled.entries(data)
     assert filled.entries(_copied(data, for_pdf=False)) == before
