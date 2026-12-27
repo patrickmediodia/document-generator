@@ -171,7 +171,8 @@ empty. A template stored by a version without `differs` shows no hint under a bo
 that is ticked in only some places. To read either, delete the template for
 good and upload the file again. The same applies to a stored check box that
 holds more than its symbol: it can no longer be filled, and the template's
-documents answer 422 `invalid_answers` until then.
+documents answer 422 `invalid_answers` until then. Keep the Word file first: the
+app doesn't give it back.
 
 A container keeps its library in a volume. The app does not start on a volume
 that a test version made. `docker compose -f docker/compose.yaml down --volumes` removes it, with every
