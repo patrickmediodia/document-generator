@@ -326,8 +326,8 @@ from `tests/e2e/` with the reported path.
 
 ### Container checks
 
-The script needs Docker with Compose, or Podman with `docker-compose`, and the
-dependencies of the browser tests. It works on a Compose project of its own,
+The script needs Docker with Compose, or Podman with `docker-compose`, in both
+cases Compose 2.35.0 or later, and the dependencies of the browser tests. It works on a Compose project of its own,
 `documents-generator-test` on port 18080, and removes its containers, images and
 data when it ends. It makes a PDF through the app and its converters, so the
 first run also downloads LibreOffice. It does not start if that project already has data. Set
