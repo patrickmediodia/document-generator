@@ -99,6 +99,47 @@ def _locked_down(app: stack.Stack) -> None:
     failures.report("AC-014", "converters: no network, read-only, no init")
 
 
+def _shares_folders(app: stack.Stack) -> None:
+    """Checks that both sides of each converter's folder have `z`.
+
+    Without it, SELinux can keep one side out. A computer without SELinux shows
+    no such fault, so the setting itself is checked.
+
+    Raises:
+        failures.CheckError: One side lacks it.
+    """
+    sides = [("app", f"/run/{service}") for service in _CONVERTERS]
+    sides += [(service, "/run/converter") for service in _CONVERTERS]
+    for service, folder in sides:
+        host = app.inspect(service).get("HostConfig")
+        binds = host.get("Binds") if isinstance(host, dict) else None
+        if not isinstance(binds, list):
+            raise failures.CheckError(f"{service}: docker inspect has no Binds")
+        # Each is `source:destination:options`.
+        shared = [
+            str(bind).split(":")[1]
+            for bind in binds
+            if "z" in str(bind).rpartition(":")[2].split(",")
+        ]
+        failures.require(
+            folder in shared, f"{service}: {folder} lacks `z`: {binds}"
+        )
+    failures.report("AC-004", "both sides of each converter's folder have `z`")
+
+
+def makes_a_pdf_on_a_first_start(app: stack.Stack) -> None:
+    """Makes a PDF right after a start on new volumes, then removes them.
+
+    Only the start that creates a volume copies the image's folder into it, so a
+    fault of that copy can be gone after the next start.
+    """
+    app.start()
+    identifier, field = _template(app)
+    _becomes_a_pdf(app, identifier, field, "Somebody")
+    failures.report("AC-003", "a PDF right after the first start")
+    app.compose("down", "--volumes")
+
+
 def makes_a_pdf(app: stack.Stack) -> None:
     """Makes PDFs without converters, with them and after they restart."""
     app.compose("down")
@@ -116,6 +157,7 @@ def makes_a_pdf(app: stack.Stack) -> None:
     _becomes_a_pdf(app, identifier, field, answer)
     failures.report("AC-014", "the whole app made a PDF")
     _locked_down(app)
+    _shares_folders(app)
 
     app.compose("restart", *_CONVERTERS)
     _becomes_a_pdf(app, identifier, field, answer)

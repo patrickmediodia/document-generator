@@ -46,6 +46,7 @@ def _check(app: stack.Stack, base: str) -> None:
         app: The test project.
         base: The revision to update from.
     """
+    pdfs.makes_a_pdf_on_a_first_start(app)
     with privacy.marked_files(app.source) as marker:
         updates.keeps_templates(app, base)
         isolation.check(app)
