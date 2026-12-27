@@ -23,8 +23,8 @@ When the command makes the containers, Compose warns that a "mount of type
 `volume` should not define `bind` option", several times. The warning is
 harmless. It is about the option `z`, which lets
 [SELinux](https://docs.docker.com/engine/storage/bind-mounts/#configure-the-selinux-label)
-share each converter's folder with the app, and which Compose
-[applies all the same](https://github.com/docker/compose/issues/14435).
+share each converter's folder with the app. Compose has it as
+[an open fault](https://github.com/docker/compose/issues/14435).
 
 The first build downloads LibreOffice and fonts. On a smaller computer,
 [start fewer converters](pdf.md#on-a-smaller-computer).
@@ -348,7 +348,7 @@ curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
 | --- | --- |
 | Linux with Docker, without SELinux | Every pull request, on Intel |
 | Linux with Docker and SELinux enforcing | By hand, on x86-64: Fedora 42, Docker 29.4.2, Compose 5.1.2 |
-| Linux with Podman 5 and `docker-compose` | By hand, when the container changes. With SELinux enforcing: Fedora 42, Podman 5.8.2, on x86-64 |
+| Linux with Podman 5 and `docker-compose` | By hand, when the container changes. With SELinux enforcing: Fedora 42, rootless Podman 5.8.2, on x86-64 |
 | Windows and macOS with Docker Desktop | Not tested |
 
 CI has no SELinux, so only a computer with it shows what SELinux keeps out.

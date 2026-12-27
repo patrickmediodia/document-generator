@@ -5,8 +5,7 @@ need a new copy, and download the result as Word or PDF. Use it for contracts,
 invoices, offer letters and anything else that you write again and again.
 
 The Word file keeps the template's formatting, and everyone who uses the app shares
-one library of templates. The app is not released yet. A preview of the document
-comes after the first release.
+one library of templates. A preview of the document is planned.
 
 ![Filling in an offer letter: a form with dates, text boxes and lists, beside a library of templates](docs/images/form.png)
 
