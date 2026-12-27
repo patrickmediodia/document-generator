@@ -152,8 +152,8 @@ def _faults(line: str, page: dict[str, object]) -> list[str]:
     faults.extend(
         f"overlap at {second[0]}"
         for first, second in itertools.pairwise(boxes)
-        # Words of one line, with room for the rounding of their places.
-        if second[0] < first[2] - 1 and second[1] < first[3]
+        # With room for the rounding of the words' places.
+        if second[0] < first[2] - 1
     )
     return faults
 
@@ -175,3 +175,18 @@ def test_lines_with_emoji_are_drawn_whole(source: str) -> None:
         for line, page in zip(LINES, pages, strict=True)
     }
     assert not {line: found for line, found in faults.items() if found}
+
+
+def test_a_page_in_one_language_with_emoji_is_drawn_whole() -> None:
+    """Lines of one document do not take each other's letters."""
+    word = WORDS["Hindi"]
+    lines = [LINES[0], f"{word} 👍", word, LINES[1], f"{word} ☎"]
+    paragraphs = (samples.paragraph(line, "Calibri") for line in lines)
+
+    page = _look([samples.document(*paragraphs)])[0]
+
+    words = page["words"]
+    assert isinstance(words, list)
+    assert all(word["inked"] for word in words)
+    text = "".join(word["text"] for word in words)
+    assert pdf_reading.letters(text) == pdf_reading.letters("".join(lines))
