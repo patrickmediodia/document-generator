@@ -16,6 +16,11 @@ needs none of this.
 draws some fonts with similar ones, above all Aptos. The Word file stays the
 original. If a contract depends on the layout, make its PDF in Word.
 
+**A line in three or more scripts can be drawn wrong.** When one line holds, for
+example, Thai, Bengali and Hindi, letters can lie on top of each other. Scripts
+such as Latin, Greek and Cyrillic, which Calibri itself has, do not count. Put
+each on a line of its own, or download the Word file.
+
 **Check equations and charts in a PDF.**
 
 - A word in an equation that LibreOffice takes for one of its own commands is

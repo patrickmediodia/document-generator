@@ -4,9 +4,9 @@ from collections.abc import Iterator, Sequence
 from concurrent import futures
 import itertools
 import time
-import unicodedata
 
 import containers
+import pdf_reading
 import samples
 import steps
 
@@ -168,21 +168,6 @@ def test_fonts() -> None:
     assert used == {font: [stand_in] for font, stand_in in FONTS.items()}
 
 
-def _letters(text: str) -> list[str]:
-    """Lists the visible characters, in no order.
-
-    A PDF's text can order them as drawn and mark the direction of writing.
-
-    Returns:
-        The characters.
-    """
-    return sorted(
-        character
-        for character in "".join(text.split())
-        if unicodedata.category(character) != "Cf"
-    )
-
-
 def test_languages() -> None:
     """Each language is drawn with a font that has its letters."""
     results = _convert(
@@ -199,7 +184,9 @@ def test_languages() -> None:
             language,
             described,
         )
-        assert _letters(str(described["pages"][0])) == _letters(text), (
+        assert pdf_reading.letters(
+            str(described["pages"][0])
+        ) == pdf_reading.letters(text), (
             language,
             described,
         )

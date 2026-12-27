@@ -256,3 +256,23 @@ def test_shows_the_usual_box_for_a_symbol_of_an_unknown_font(
     root = _fill(_saved_by_libreoffice("0", "\u2610", states), ticked=True)
 
     assert filled.paragraphs(root) == ["\u2612"]
+
+
+@pytest.mark.parametrize(
+    ("states", "hint"),
+    [
+        (_states("00FE", "Wingdings"), None),
+        (_states("0052", "Wingdings 2"), None),
+        (_states("2612", "MS Gothic"), "eastAsia"),
+        (_states("2714", "Segoe UI Symbol"), "eastAsia"),
+    ],
+    ids=["wingdings", "wingdings-2", "ms-gothic", "segoe-ui-symbol"],
+)
+def test_marks_only_a_text_symbol_as_east_asian(
+    states: str, hint: str | None
+) -> None:
+    """Checks the hint, which only tells Word the font of a typed character."""
+    root = _fill(_box(states=states), ticked=True)
+
+    (fonts,) = filled.find(root, ".//w:sdtContent/w:r/w:rPr/w:rFonts")
+    assert fonts.get(filled.qualified("w:hint")) == hint

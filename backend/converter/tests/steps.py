@@ -47,6 +47,16 @@ def document(data: bytes) -> dict[str, object]:
     return {"op": "convert", "base64": encoded, "describe": True}
 
 
+def looked_at(data: bytes) -> dict[str, object]:
+    """Sends a Word document, and looks at what is drawn in its PDF.
+
+    Returns:
+        The step, which also reads the answer.
+    """
+    encoded = base64.b64encode(data).decode()
+    return {"op": "convert", "base64": encoded, "look": True}
+
+
 def start(act: str = "ok", **details: object) -> dict[str, object]:
     """Sends a document without waiting for the answer.
 
