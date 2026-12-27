@@ -70,6 +70,9 @@ def _clashes_with_a_box(
             box = controls.read(node)
             if box is None or not box.is_rich:
                 continue
+            # A box that can already be a field must clash at the first upload.
+            if box.box_with_markers() is not None:
+                continue
             texts = box.content.iter(f"{markup.WORD}t")
             if "{{" in "".join(text.text or "" for text in texts):
                 boxes.add(f"name:{names.key(box.name)}")

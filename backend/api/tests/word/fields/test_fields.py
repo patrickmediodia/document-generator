@@ -462,8 +462,18 @@ def test_reports_check_boxes_that_hold_more_than_their_symbol(
         "",
         _BOX + "<w:del><w:r><w:delText>old words</w:delText></w:r></w:del>",
         _BOX + "<w:del><w:r><w:t>old words</w:t></w:r></w:del>",
+        # A variation selector, a zero-width space and a direction mark.
+        "<w:r><w:t>\u2611\ufe0f\u200b\u200f</w:t></w:r>",
     ],
-    ids=["space", "block", "cell", "empty", "deleted-text", "deleted-run"],
+    ids=[
+        "space",
+        "block",
+        "cell",
+        "empty",
+        "deleted-text",
+        "deleted-run",
+        "invisible",
+    ],
 )
 def test_a_check_box_that_holds_only_its_symbol_is_a_field(
     content: str,

@@ -130,7 +130,9 @@ three exceptions. In each, the finished document is right.
 - It has no fields left, as when its only fields were `{{name}}` text.
 - An answer itself holds `{{` or `}}`, which reads as a field or as part of one.
 - A control around `{{name}}` text is a field once the text is gone. If another
-  kind of field has its name, the copy is refused for the clash.
+  kind of field has its name, the copy is refused for the clash. The first
+  upload normally refuses such a clash. It passes only when damaged markup in
+  the control hides that the control can become a field.
 
 [`test-damaged-files.sh`](../scripts/test-damaged-files.sh) is what the weekly
 workflow runs. To repeat a failure, run this in `backend/` with the number it

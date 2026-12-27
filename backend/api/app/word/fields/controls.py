@@ -3,6 +3,7 @@
 import dataclasses
 import functools
 import re
+import unicodedata
 
 from lxml import etree
 
@@ -30,6 +31,9 @@ def _holds_controls(content: etree._Element) -> bool:
 def _symbol_count(content: etree._Element) -> int:
     """Counts the characters that some content shows, leaving out spaces.
 
+    Marks and formatting characters, such as a variation selector or a
+    zero-width space, show nothing of their own.
+
     Returns:
         The number, without what was removed.
     """
@@ -43,7 +47,10 @@ def _symbol_count(content: etree._Element) -> int:
         elif node.tag == f"{markup.WORD}sym":
             count += 1
         else:
-            count += len("".join((node.text or "").split()))
+            count += sum(
+                unicodedata.category(character) not in _UNSEEN
+                for character in "".join((node.text or "").split())
+            )
     return count
 
 
@@ -198,6 +205,8 @@ _WRAPPERS = (
 _GOOGLE_TAG = re.compile(r"goog_rdk_[0-9]+")
 # What shows one character or more.
 _CHARACTERS = (f"{markup.WORD}t", f"{markup.WORD}sym", f"{markup.MATH}t")
+# Unicode's nonspacing marks and formatting characters.
+_UNSEEN = ("Mn", "Cf")
 # References to notes, which are lost with the run that holds them.
 _NOTES = (f"{markup.WORD}footnoteReference", f"{markup.WORD}endnoteReference")
 # Content that a plain text value cannot replace.

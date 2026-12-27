@@ -80,7 +80,9 @@ export function run(text: string, formatting = ''): string {
 
 /** A paragraph with some text and then a content control. */
 function control(title: string, kind: string): string {
-  return `<w:p>${run(`${title}: `)}<w:sdt><w:sdtPr><w:alias w:val="${title}"/><w:tag w:val="${title}"/>${kind}</w:sdtPr><w:sdtContent>${run('____')}</w:sdtContent></w:sdt></w:p>`;
+  // A check box that holds more than its symbol is no field.
+  const shown = kind.includes('<w14:checkbox') ? '☐' : '____';
+  return `<w:p>${run(`${title}: `)}<w:sdt><w:sdtPr><w:alias w:val="${title}"/><w:tag w:val="${title}"/>${kind}</w:sdtPr><w:sdtContent>${run(shown)}</w:sdtContent></w:sdt></w:p>`;
 }
 
 /** Marks what a control shows as Word's prompt, which is not a value. */

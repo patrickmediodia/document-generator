@@ -134,7 +134,8 @@ def read(
         raise errors.RefusedError(
             api_models.ErrorCode.INVALID_ANSWERS,
             "An answer is for a field that this template does not have. "
-            "Reload the form, then try again.",
+            "Reload the form, then try again. If that does not help, delete "
+            "the template for good and upload its file again.",
         )
     return {
         field.root.id: _value(field, answer=answers.get(field.root.id))
