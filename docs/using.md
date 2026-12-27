@@ -52,7 +52,8 @@ ask.
 ## Files that the app accepts
 
 Templates can be `.docx` or `.dotx` files up to 10 MB, with up to 500 fields and
-20,000 list options in all their fields together. Unpacked, a file can hold up to
+20,000 list options in all their fields together, holding up to 1 million
+characters. Unpacked, a file can hold up to
 100 MB, of which 20 MB can be text markup (XML). Files with macros, password
 protection, embedded objects or content that reaches outside the document, such
 as linked pictures or links to shared folders, are refused. Web, email and phone
