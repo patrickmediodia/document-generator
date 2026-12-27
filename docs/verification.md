@@ -125,7 +125,7 @@ new ones. It does not test the memory and time limits, which have their own
 tests.
 
 A filled copy of an accepted document can be uploaded as a new template, with
-three exceptions. In each, the finished document is right.
+four exceptions. In each, the finished document is right.
 
 - It has no fields left, as when its only fields were `{{name}}` text.
 - An answer itself holds `{{` or `}}`, which reads as a field or as part of one.
@@ -133,6 +133,9 @@ three exceptions. In each, the finished document is right.
   kind of field has its name, the copy is refused for the clash. The first
   upload normally refuses such a clash. It passes only when damaged markup in
   the control hides that the control can become a field.
+- Braces that were left over, as in `{{ti{{who}}ck}}`, can join into a name once
+  the marker between them is filled. The copy is refused if a field of another
+  kind has that name.
 
 [`test-damaged-files.sh`](../scripts/test-damaged-files.sh) is what the weekly
 workflow runs. To repeat a failure, run this in `backend/` with the number it

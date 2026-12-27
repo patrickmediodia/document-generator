@@ -53,16 +53,14 @@ def _has_a_field_in_a_control(content: bytes) -> bool:
     )
 
 
-def _clashes_with_a_box(
-    content: bytes, scan: results.Accepted, refused: results.Refused
-) -> bool:
-    """Checks for a clash with a control around {{name}} text.
+def _boxes_with_markers(content: bytes) -> set[str]:
+    """Finds the controls around {{name}} text that are no field yet.
 
     Such a control is a text field once nothing is left in it, so it can have
     the name of a field of another kind.
 
     Returns:
-        True if the refusal names such a field of the first upload.
+        The ids that they can have as fields.
     """
     boxes = set()
     for part in packages.open_package(content):
@@ -76,8 +74,26 @@ def _clashes_with_a_box(
             texts = box.content.iter(f"{markup.WORD}t")
             if "{{" in "".join(text.text or "" for text in texts):
                 boxes.add(f"name:{names.key(box.name)}")
+    return boxes
+
+
+def _may_clash(
+    content: bytes, scan: results.Accepted, refused: results.Refused
+) -> bool:
+    """Checks whether filling can have made the clash that was refused.
+
+    Returns:
+        True if a control around {{name}} text can have become the other field,
+        or if braces were left over: filling the marker between them can join
+        them into a name, as in {{ti{{who}}ck}}.
+    """
+    boxes = _boxes_with_markers(content)
+    has_leftovers = any(
+        notice.code == api_models.NoticeCode.MALFORMED_MARKER
+        for notice in scan.notices
+    )
     return any(
-        field.root.id in boxes
+        (has_leftovers or field.root.id in boxes)
         and field.root.type != "text"
         and refused.message == notices.conflict(field.root.label)
         for field in scan.fields
@@ -101,7 +117,7 @@ def _try(content: bytes, chooser: random.Random) -> str:
     again = check.examine(made)
     if isinstance(again, results.Refused):
         if again.code == api_models.ErrorCode.FIELD_CONFLICT:
-            assert _clashes_with_a_box(content, scan, again), again
+            assert _may_clash(content, scan, again), again
             return "filled"
         assert again.code == api_models.ErrorCode.NO_FIELDS, again
         # Only markers are written over, so no field may have been a control.
