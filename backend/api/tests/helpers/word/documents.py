@@ -165,7 +165,7 @@ def control(
         if value
     )
     if content is None:
-        content = paragraph_run("shown")
+        content = paragraph_run("\u2610" if "w14:checkbox" in kind else "shown")
     return (
         f"<w:sdt><w:sdtPr>{properties}{kind}</w:sdtPr>"
         f"<w:sdtContent>{content}</w:sdtContent></w:sdt>"

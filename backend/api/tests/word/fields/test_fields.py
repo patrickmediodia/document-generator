@@ -411,6 +411,101 @@ def test_reports_controls_that_cannot_be_filled(body: str) -> None:
     assert "Logo" in notices[0][1]
 
 
+_BOX = '<w:r><w:t xml:space="preserve">\u2610 </w:t></w:r>'
+_WORDS = "<w:r><w:t>I agree</w:t></w:r>"
+_MATH = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "<w:r><w:t>\u2610 I agree to the terms</w:t></w:r>",
+        _BOX + _WORDS,
+        '<w:r><w:sym w:font="Wingdings" w:char="F06F"/></w:r>' + _WORDS,
+        f"<w:p>{_BOX}</w:p><w:p>{_WORDS}</w:p>",
+        f"<w:p>{_BOX}</w:p><w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>",
+        _BOX + "<w:r><w:drawing/></w:r>",
+        _BOX + '<w:r><w:footnoteReference w:id="1"/></w:r>',
+        _BOX + f"<m:oMath {_MATH}><m:r><m:t>x</m:t></m:r></m:oMath>",
+    ],
+    ids=[
+        "one-run",
+        "two-runs",
+        "symbol-element",
+        "second-paragraph",
+        "table",
+        "picture",
+        "footnote",
+        "equation",
+    ],
+)
+def test_reports_check_boxes_that_hold_more_than_their_symbol(
+    content: str,
+) -> None:
+    """Checks that no box is offered whose filling would delete something."""
+    box = documents.control(documents.CHECKBOX, content, tag="Terms")
+
+    ids, notices = _result(box + documents.paragraph("{{ok}}"))
+
+    assert ids == ["name:ok"]
+    assert [code for code, _ in notices] == [Notice.UNSUPPORTED_CONTROL]
+    assert "check box" in notices[0][1]
+    assert "Terms" in notices[0][1]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        _BOX,
+        f"<w:p>{_BOX}</w:p>",
+        f"<w:tc><w:p>{_BOX}</w:p></w:tc>",
+        "",
+        _BOX + "<w:del><w:r><w:delText>old words</w:delText></w:r></w:del>",
+        _BOX + "<w:del><w:r><w:t>old words</w:t></w:r></w:del>",
+    ],
+    ids=["space", "block", "cell", "empty", "deleted-text", "deleted-run"],
+)
+def test_a_check_box_that_holds_only_its_symbol_is_a_field(
+    content: str,
+) -> None:
+    """Checks the boxes that lose no words."""
+    box = documents.control(documents.CHECKBOX, content, tag="Terms")
+
+    assert _codes(box) == (["name:terms"], [])
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "<w:tc><w:del><w:p/></w:del></w:tc>",
+        "<w:tc><w:del><w:p/></w:del><w:p/></w:tc>",
+    ],
+    ids=["only", "before-another"],
+)
+def test_a_cell_control_with_a_deleted_paragraph_is_no_field(
+    content: str,
+) -> None:
+    """Checks that no answer goes where it would not be seen."""
+    cell = documents.control(documents.TEXT, content, tag="cell")
+    body = f"<w:tbl><w:tr>{cell}</w:tr></w:tbl>"
+
+    assert _codes(body) == ([], [])
+
+
+def test_a_date_format_that_is_too_long_is_not_published() -> None:
+    """Checks that a format cannot make the answer large."""
+    date = f'<w:date><w:dateFormat w:val="{"d" * 101}"/></w:date>'
+    scan = fields.scan(
+        packages.open_package(
+            documents.docx(documents.control(date, tag="day"))
+        )
+    )
+
+    [field] = scan.fields
+    assert isinstance(field.root, api_models.DateField)
+    assert field.root.date_format is None
+
+
 def test_rich_text_of_one_plain_paragraph_is_a_text_field() -> None:
     """Checks rich text controls, inline and around a paragraph."""
     body = documents.control(tag="inline") + documents.control(

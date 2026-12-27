@@ -256,3 +256,15 @@ def test_shows_the_usual_box_for_a_symbol_of_an_unknown_font(
     root = _fill(_saved_by_libreoffice("0", "\u2610", states), ticked=True)
 
     assert filled.paragraphs(root) == ["\u2612"]
+
+
+def test_leaves_a_box_with_words_as_it_is() -> None:
+    """Checks that filling a document deletes no words from a box."""
+    words = documents.paragraph_run("\u2610 I agree to the terms")
+    box = documents.control(documents.CHECKBOX, words, tag="terms")
+    source = documents.docx(f"<w:p>{box}</w:p>" + documents.paragraph("{{a}}"))
+
+    data = filled.fill(source, {"name:a": "x"})
+
+    first, _ = filled.paragraphs(filled.part(data))
+    assert first == "\u2610 I agree to the terms"

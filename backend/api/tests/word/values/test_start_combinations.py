@@ -52,6 +52,8 @@ _PROPERTIES = {
 
 
 class _Form(NamedTuple):
+    """One saved form of a field: what it is and what is around it."""
+
     kind: str
     beside: str
     around: str
@@ -59,8 +61,10 @@ class _Form(NamedTuple):
     def write(self, tag: str) -> str:
         if self.kind == "marker":
             return documents.paragraph(f"{{{{{tag}}}}}")
-        shown = documents.paragraph(_SHOWN.get(self.kind, "x"))
-        content = _AROUND[self.around].format(shown + _BESIDE[self.beside])
+        shown = documents.paragraph(_SHOWN.get(self.kind, "\u2610"))
+        # A check box with words beside its symbol is no field.
+        beside = "" if self.kind == "checkbox" else _BESIDE[self.beside]
+        content = _AROUND[self.around].format(shown + beside)
         return documents.control(_PROPERTIES[self.kind], content, tag=tag)
 
 

@@ -28,6 +28,7 @@ def _start(*controls: str) -> tuple[str, list[str]]:
         ("9/15/2026", "M/d/yyyy", "en-US"),
         ("15 września 2026", "d MMMM yyyy", "pl-PL"),
         ("15 wrz 2026", "d MMMM yyyy", "pl-PL"),
+        ("tiistai 15. syyskuuta 2026", "dddd d. MMMM yyyy", "fi-FI"),
     ],
 )
 def test_starts_with_the_stored_date_that_the_text_says(

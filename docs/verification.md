@@ -125,10 +125,12 @@ new ones. It does not test the memory and time limits, which have their own
 tests.
 
 A filled copy of an accepted document can be uploaded as a new template, with
-two exceptions. In both, the finished document is right.
+three exceptions. In each, the finished document is right.
 
 - It has no fields left, as when its only fields were `{{name}}` text.
 - An answer itself holds `{{` or `}}`, which reads as a field or as part of one.
+- A control around `{{name}}` text is a field once the text is gone. If another
+  kind of field has its name, the copy is refused for the clash.
 
 [`test-damaged-files.sh`](../scripts/test-damaged-files.sh) is what the weekly
 workflow runs. To repeat a failure, run this in `backend/` with the number it
