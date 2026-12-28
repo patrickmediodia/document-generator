@@ -23,7 +23,6 @@ def upload(
     directory: pathlib.Path,
     headers: dict[str, str],
     messages: Iterator[types.Message],
-    method: str = "POST",
     path: str = "/api/templates",
     answer: Answer | None = None,
 ) -> tuple[int, object, int]:
@@ -33,7 +32,6 @@ def upload(
         directory: The data directory, which is prepared first.
         headers: The request headers.
         messages: What the client sends, one message for each read.
-        method: The request method.
         path: The request path.
         answer: Filled in with what was seen at the answer.
 
@@ -45,7 +43,7 @@ def upload(
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
-        "method": method,
+        "method": "POST",
         "scheme": "http",
         "path": path,
         "raw_path": path.encode(),

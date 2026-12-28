@@ -60,10 +60,11 @@ class _Exchange:
 
     async def _application(
         self,
-        unused_scope: types.Scope,
+        scope: types.Scope,
         receive: types.Receive,
         send: types.Send,
     ) -> None:
+        del scope
         for _ in range(self._reads):
             await receive()
         if self._delay:

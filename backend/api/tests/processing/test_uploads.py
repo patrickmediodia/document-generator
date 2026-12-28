@@ -52,8 +52,9 @@ def test_refuses_an_oversized_body_before_its_end(
 
 
 @pytest.mark.parametrize(
-    ("content_type", "status", "read_before"),
-    [(DOCX, 413, 11), ("text/plain", 415, 0)],
+    ("content_type", "refusal"),
+    # The status, and how much is read before it is sent.
+    [(DOCX, (413, 11)), ("text/plain", (415, 0))],
 )
 @pytest.mark.parametrize(
     "length",
@@ -68,10 +69,10 @@ def test_limits_how_much_of_a_refused_body_is_taken_in(
     monkeypatch: pytest.MonkeyPatch,
     length: dict[str, str],
     content_type: str,
-    status: int,
-    read_before: int,
+    refusal: tuple[int, int],
 ) -> None:
     """Checks that taking in the rest has its own limit."""
+    status, read_before = refusal
     # A low limit keeps the test small even if the body were kept.
     monkeypatch.setattr(
         early_answers, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE)
