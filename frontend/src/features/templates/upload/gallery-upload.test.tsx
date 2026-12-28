@@ -42,14 +42,19 @@ async function uploads(requests: Requests) {
 /** What each upload sent: the address with the file's name, and the content. */
 async function sentFiles(requests: Requests) {
   return Promise.all(
-    (await uploads(requests)).map(async ({path, text}) => [path, await text()]),
+    (await uploads(requests)).map(async ({path, bytes}) => [
+      path,
+      await bytes(),
+    ]),
   );
 }
 
 /** A file whose content no other file has, and what sending it looks like. */
 function leaseFile() {
-  const file = new File(['lease bytes'], 'Lease.docx');
-  const sent = ['/api/templates?filename=Lease.docx', 'lease bytes'];
+  // A ZIP file's start, which no text holds, and then a byte of its own.
+  const content = new Uint8Array([0x50, 0x4b, 3, 4, 0xff, 0xfe, 0, 0x80, 7]);
+  const file = new File([content], 'Lease.docx');
+  const sent = ['/api/templates?filename=Lease.docx', content];
   return {file, sent};
 }
 

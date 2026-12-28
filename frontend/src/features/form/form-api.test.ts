@@ -2,7 +2,7 @@
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import {later} from '@/features/templates/api-answers.test-helper';
-import {closeApi, sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
 
 import {createDocument, loadFormTemplate} from './form-api';
 
@@ -51,8 +51,7 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 
-afterEach(async () => {
-  await closeApi();
+afterEach(() => {
   vi.useRealTimers();
 });
 

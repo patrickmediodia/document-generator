@@ -10,7 +10,11 @@ import type {Mock} from 'vitest';
 import type {ReactElement} from 'react';
 
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
-import {closeApi, sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {
+  sentRequests,
+  serveApi,
+  unmountPage,
+} from '@/lib/api-server.test-helper';
 import type {Api} from '@/lib/api-server.test-helper';
 
 import {GalleryPage} from './gallery-page';
@@ -99,7 +103,7 @@ export function renderGallery(api: Api): Gallery {
 }
 
 export async function resetPage(): Promise<void> {
-  await closeApi(cleanup);
+  await unmountPage(cleanup);
   Reflect.deleteProperty(Element.prototype, 'animate');
   vi.useRealTimers();
   vi.unstubAllGlobals();

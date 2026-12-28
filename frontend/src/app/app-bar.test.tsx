@@ -5,12 +5,12 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {appName} from '@/app-name.json';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
-import {closeApi, serveApi} from '@/lib/api-server.test-helper';
+import {serveApi, unmountPage} from '@/lib/api-server.test-helper';
 
 import {App} from './app';
 
 afterEach(async () => {
-  await closeApi(cleanup);
+  await unmountPage(cleanup);
   vi.unstubAllGlobals();
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
-import {closeApi, sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
 
 import {later} from './api-answers.test-helper';
 import {
@@ -28,13 +28,14 @@ const created = {
 };
 const contentType =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+/** The start of a ZIP file, as a Word file is. No text holds these bytes. */
+const wordBytes = new Uint8Array([0x50, 0x4b, 3, 4, 0xff, 0xfe, 0, 0x80]);
 
 beforeEach(() => {
   vi.useFakeTimers();
 });
 
-afterEach(async () => {
-  await closeApi();
+afterEach(() => {
   vi.useRealTimers();
 });
 
@@ -47,7 +48,7 @@ function answerLater() {
 
 function invoiceUpload() {
   return {
-    file: new File(['word'], 'Invoice & co.docx', {type: ''}),
+    file: new File([wordBytes], 'Invoice & co.docx', {type: ''}),
     contentType,
   } as const;
 }
@@ -109,7 +110,7 @@ test('sends the file unchanged, with its name and content type', async () => {
   const [sent] = await sentRequests();
   expect(sent?.path).toBe('/api/templates?filename=Invoice+%26+co.docx');
   expect(sent?.method).toBe('POST');
-  await expect(sent?.text()).resolves.toBe('word');
+  await expect(sent?.bytes()).resolves.toStrictEqual(wordBytes);
   expect(Object.fromEntries(sent?.headers ?? [])).toStrictEqual({
     'content-type': contentType,
   });

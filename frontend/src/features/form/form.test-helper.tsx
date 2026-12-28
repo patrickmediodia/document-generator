@@ -8,7 +8,11 @@ import type {Mock} from 'vitest';
 
 import {App} from '@/app/app';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
-import {closeApi, sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {
+  sentRequests,
+  serveApi,
+  unmountPage,
+} from '@/lib/api-server.test-helper';
 import type {Api} from '@/lib/api-server.test-helper';
 
 export const templateId = '6f2b7c1e-0000-4000-8000-000000000001';
@@ -153,7 +157,7 @@ export function renderApp(api: Api, address = ''): Page {
 }
 
 export async function resetApp(): Promise<void> {
-  await closeApi(cleanup);
+  await unmountPage(cleanup);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 }

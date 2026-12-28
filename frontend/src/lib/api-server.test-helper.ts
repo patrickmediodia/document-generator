@@ -3,6 +3,7 @@ import {act} from '@testing-library/react';
 import {http, HttpResponse} from 'msw';
 import {setupServer} from 'msw/node';
 import type {SetupServer} from 'msw/node';
+import {onTestFinished} from 'vitest';
 
 import type {paths} from '@/api-types';
 
@@ -19,6 +20,7 @@ export interface SentRequest {
   path: string;
   headers: Headers;
   signal: AbortSignal;
+  bytes: () => Promise<Uint8Array>;
   text: () => Promise<string>;
 }
 
@@ -56,17 +58,60 @@ function record(request: Request): void {
     return;
   }
   const copy = request.clone();
+  async function bytes() {
+    return new Uint8Array(await copy.clone().arrayBuffer());
+  }
   received.push({
     method: request.method,
     path,
     headers: request.headers,
     signal: request.signal,
-    text: async () => copy.clone().text(),
+    bytes,
+    // A byte order mark is part of what was sent.
+    text: async () =>
+      new TextDecoder('utf-8', {ignoreBOM: true}).decode(await bytes()),
   });
 }
 
-/** Starts the server, which answers the API's operations through `api`. */
+/**
+ * Gives the requests sent so far, in order. It first waits until the server has
+ * them all and the page has had the answers that were ready, so that a check of
+ * what was not sent cannot pass early.
+ */
+export async function sentRequests(): Promise<SentRequest[]> {
+  await act(async () => {
+    await fetch(markerPath);
+    await new Promise((resolve) => {
+      nextTurn(resolve);
+    });
+  });
+  return [...received];
+}
+
+/** Stops the server, and fails the test if a request came unexpected. */
+async function closeApi(): Promise<void> {
+  try {
+    // For a request that unmounting sends.
+    await sentRequests();
+  } finally {
+    server?.close();
+    server = undefined;
+  }
+  if (unexpected.length > 0) {
+    throw new Error(`Unexpected requests:\n${unexpected.join('\n')}`);
+  }
+}
+
+/**
+ * Starts the server, which answers the API's operations through `api`. It stops
+ * when the test has finished, and fails the test if a request came that the test
+ * did not expect. A test can start it once.
+ */
 export function serveApi(api: Api): void {
+  if (server) {
+    throw new Error('This test serves the API already.');
+  }
+
   async function answer({request}: {request: Request}): Promise<Response> {
     const name = `${request.method} ${pathOf(request)}`;
     try {
@@ -96,45 +141,16 @@ export function serveApi(api: Api): void {
       print.error();
     },
   });
+  onTestFinished(closeApi);
 }
 
 /**
- * Gives the requests sent so far, in order. It first waits until the server has
- * them all and the page has had the answers that were ready, so that a check of
- * what was not sent cannot pass early.
+ * Unmounts the page, once the server has the requests that are on their way, as
+ * unmounting ends them.
  */
-export async function sentRequests(): Promise<SentRequest[]> {
-  await act(async () => {
-    await fetch(markerPath);
-    await new Promise((resolve) => {
-      nextTurn(resolve);
-    });
-  });
-  return [...received];
-}
-
-/**
- * Unmounts the page and stops the server. It fails the test if a request came
- * that the test did not expect.
- */
-export async function closeApi(
-  unmount: () => void = () => undefined,
-): Promise<void> {
-  if (!server) {
-    unmount();
-    return;
-  }
-  try {
-    // Before, as unmounting ends the requests that are on their way.
+export async function unmountPage(unmount: () => void): Promise<void> {
+  if (server) {
     await sentRequests();
-    unmount();
-    // After, for a request that unmounting sends.
-    await sentRequests();
-  } finally {
-    server.close();
-    server = undefined;
   }
-  if (unexpected.length > 0) {
-    throw new Error(`Unexpected requests:\n${unexpected.join('\n')}`);
-  }
+  unmount();
 }
