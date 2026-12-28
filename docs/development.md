@@ -97,7 +97,7 @@ lockfile changes.
 
 | Command | Coverage | On your own computer |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, first-line, Python directive, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, first-line, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
@@ -122,8 +122,8 @@ stops a download that takes over 3 minutes and tries it again. After three
 attempts the job fails and names the download.
 
 CI runs these scripts with locked dependencies. Stage
-new files before running the static checks because the shell, Python directive
-and test-scope checks use the Git-tracked file list.
+new files before running the static checks because the shell and test-scope
+checks use the Git-tracked file list.
 
 CI's checks are named in groups:
 
@@ -165,13 +165,17 @@ Check actual test collection when changing runner settings or
 adding new suites and keep this guard aligned with those changes.
 
 The gate adopts the [Workflow Kit v0.4.0 contributor checks](https://github.com/patrickmediodia/workflow-kit/blob/b147e2b490ab84888e368e445827f9d5422060e9/docs/contributing.md#development-checks)
-for ShellCheck, shfmt, prohibited Python `noqa` directives and selected Ruff
-preview rules. The shell checker lints and compares formatting without
-running the scripts or workflow snippets. It checks tracked shell files and
-Bash run steps in tracked GitHub Actions workflows. Follow the
+for ShellCheck, shfmt and selected Ruff preview rules. The shell checker lints
+and compares formatting without running the scripts or workflow snippets. It
+checks tracked shell files and Bash run steps in tracked GitHub Actions
+workflows. Follow the
 [project coding conventions](../AGENTS.md#development-tooling) for manual review.
 ShellCheck, shfmt, PyYAML and its typing stubs are development dependencies
 pinned in `backend/uv.lock`.
+
+Each `ruff check` run of the static checks has `--ignore-noqa`, so a `noqa` or
+`ruff:` comment cannot hide a fault. [A test](../scripts/ci/tests/test_ruff_noqa.py)
+keeps it that way. Give a new run the option and a planted fault there.
 
 ### Kinds of tests
 

@@ -33,25 +33,6 @@ def _run(
     )
 
 
-@pytest.mark.parametrize("extension", [".py", ".pyi"])
-def test_noqa_comment(tmp_path: pathlib.Path, extension: str) -> None:
-    """Reject directives in source and stubs."""
-    result = _run(
-        tmp_path,
-        "check_noqa.py",
-        {f"nested/example{extension}": "x = 1  # noqa: E501\n"},
-    )
-    assert result.returncode == 1
-    assert "nested/example" in result.stderr
-    assert "remove the noqa directive" in result.stderr
-
-
-def test_noqa_string(tmp_path: pathlib.Path) -> None:
-    """Accept directive-like text in a string."""
-    result = _run(tmp_path, "check_noqa.py", {"example.py": "x = '# noqa'\n"})
-    assert result.returncode == 0
-
-
 @pytest.mark.parametrize(
     "name",
     [
