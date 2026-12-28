@@ -63,8 +63,8 @@ processors are busy.
 ### On a smaller computer
 
 Choose the number of converters by your free memory. At most, the app takes
-2.5 GB and each converter 1 GB, so two converters need up to 4.5 GB and four up
-to 6.5 GB.
+5 GB and each converter 1 GB, so two converters need up to 7 GB and four up to
+9 GB. These are ceilings, not what the app and converters normally use.
 
 Two converters are enough for a few people. Name what to start, each time:
 

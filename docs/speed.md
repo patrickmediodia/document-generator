@@ -24,14 +24,15 @@ and 0.2 seconds to answer a key.
 Four targets come from the app itself:
 
 - **55 seconds for a PDF:** the app gives up then.
-- **2 GB:** 80% of what the app's container may use.
+- **4 GB:** 80% of what the app's container may use.
 - **2.5 times as long for twice the size:** in step with the size, with room for
   noise.
 - **30 seconds for a start that clears up:** what `compose.yaml` gives a start.
 
 ## Results
 
-Measured on 26 December 2026 on a laptop with a Ryzen 5 7535U (6 cores), 14 GB of
+Measured on 26 December 2026, when uploads and documents shared 16 places and 3
+turns, on a laptop with a Ryzen 5 7535U (6 cores), 14 GB of
 memory, Linux 6.19 and Podman 5.8, with 1,000 templates of 20 fields and 5 pages.
 Other programs ran beside it. Where two numbers stand, they are the lowest and
 highest of up to three runs. The slowest 5% of fewer than 20 answers is the slowest
@@ -74,7 +75,7 @@ of three rounds. Scrolling never paused for over 0.02 seconds, or 0.07 on a phon
 
 | | Result | Target | |
 | --- | --- | --- | --- |
-| Most memory of the app | 0.4 GB. Three of the heaviest documents at once would add 1.4 GB (calculated) | 2 GB | Met |
+| Most memory of the app | 3.0 GB with two of the heaviest uploads and four of the heaviest fillings at once (29 December 2026) | 4 GB | Met |
 | Most memory of a converter | 84 MB, with short documents | 1 GB | Met |
 | Check or fill 100 fields and 50 pages | 0.2 to 0.3 s | 1 s | Met |
 | A document of twice the size | At most 2.4 times as long, and twice the memory | 2.5 times | Met |

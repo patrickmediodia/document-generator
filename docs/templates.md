@@ -443,18 +443,23 @@ runs out first.
 ## Checking uploads and filling
 
 Each uploaded file is checked in a new process, and is kept in memory only until
-it is accepted. Filling takes one turn of the queue for two such processes: one
-finds the fields again, and one fills them. In between, the app checks the
-answers and writes the dates. An upload whose client has left before its check
-starts is dropped. One whose client leaves during the check is stored if it
-passes. Stopping the server waits for the uploads it has already accepted, which
-can take up to about a minute.
+it is accepted. Uploads and documents each have a queue of their own, so neither
+waits for the other. Filling takes one turn of the documents queue for two such
+processes: one finds the fields again, and one fills them. In between, the app
+checks the answers and writes the dates.
+
+A client that leaves while it waits frees its place at once. An upload whose
+client has left before its check starts is dropped. One whose client leaves
+during the check is stored if it passes. Stopping the server waits for the
+uploads it has already accepted, which can take up to about a minute.
 
 | Limit | Value | Refusal |
 | --- | --- | --- |
 | Open connections, idle ones included | 400 | 503, plain text |
-| Uploads and fillings received, waiting or running | 16 | 503 `server_busy` |
-| Checks and fillings at once | 3 | Others wait, first come, first served |
+| Uploads received, waiting or being checked | 16 | 503 `server_busy` |
+| Uploads checked at once | 2 | Others wait, first come, first served |
+| Documents waiting or being filled | 54 | 503 `server_busy` |
+| Documents filled at once | 4 | Others wait, first come, first served |
 | Time for a body to arrive | 30 seconds | 503 `server_busy` |
 | Of a refused body, taken in and thrown away | 1 GB | The connection closes |
 | Wait for a turn | 10 seconds | 503 `server_busy` |
@@ -479,13 +484,12 @@ not end it: whoever holds 400 of those keeps everyone out for as long as they
 are held.
 
 Run one server process. The limits apply to each process, so more processes allow
-more uploads and need more memory. Allow about 2.5 GB of free memory, which the
-container's limit of 2,560 MB gives. Three such processes can use about 1.6 GB
-together, the app with 400 connections sending answers about 600 MB, and waiting
-uploads up to 320 MB for a moment.
-The app's process also keeps the date data of each language that it has written,
-about 278 MB in all after templates with many date formats. The 2.5 GB covers
-this.
+more uploads and need more memory. The container may use up to 5 GB. This is a
+ceiling, not memory that is set aside. Two heavy uploads and four heavy fillings
+at once took the app to 3.0 GB. The app with 400 connections sending answers
+takes about 600 MB, and waiting uploads up to 320 MB for a moment. The app's
+process also keeps the date data of each language that it has written, about
+278 MB in all after templates with many date formats. The 5 GB covers all this.
 
 Reading a template takes more memory the longer its lists are. The largest answer
 that an accepted template gives is about 6 MB, when every limit is full of
