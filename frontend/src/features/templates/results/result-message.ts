@@ -1,5 +1,5 @@
 /* What a message bar says about the last upload, deletion or restore. */
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import type {Notice, TemplateSummary} from '../template-answers';
 import type {Upload} from '../templates-api';

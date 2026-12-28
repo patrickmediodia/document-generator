@@ -1,0 +1,263 @@
+// Generated from openapi.yaml. Do not edit.
+// @ts-nocheck
+
+import * as v from 'valibot';
+
+/**
+ * HealthResponse
+ */
+export const vHealthResponse = v.object({
+  status: v.literal('ok'),
+});
+
+/**
+ * CheckboxField
+ */
+export const vCheckboxField = v.object({
+  id: v.string(),
+  label: v.string(),
+  occurrences: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  type: v.literal('checkbox'),
+  checked: v.boolean(),
+  differs: v.boolean(),
+});
+
+/**
+ * ChoiceOption
+ */
+export const vChoiceOption = v.object({
+  label: v.string(),
+  value: v.string(),
+});
+
+/**
+ * ChoiceField
+ */
+export const vChoiceField = v.object({
+  id: v.string(),
+  label: v.string(),
+  occurrences: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  type: v.literal('choice'),
+  allows_other: v.boolean(),
+  options: v.array(vChoiceOption),
+  start: v.string(),
+});
+
+/**
+ * DateField
+ */
+export const vDateField = v.object({
+  id: v.string(),
+  label: v.string(),
+  occurrences: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  type: v.literal('date'),
+  date_format: v.nullable(v.string()),
+  start: v.string(),
+});
+
+/**
+ * DocumentRequest
+ */
+export const vDocumentRequest = v.object({
+  answers: v.object({}),
+});
+
+/**
+ * ErrorCode
+ */
+export const vErrorCode = v.string();
+
+/**
+ * NoticeCode
+ */
+export const vNoticeCode = v.string();
+
+/**
+ * Notice
+ */
+export const vNotice = v.object({
+  code: vNoticeCode,
+  message: v.string(),
+});
+
+/**
+ * TemplateName
+ */
+export const vTemplateName = v.object({
+  id: v.pipe(v.string(), v.uuid()),
+  name: v.string(),
+});
+
+/**
+ * ErrorResponse
+ */
+export const vErrorResponse = v.object({
+  code: vErrorCode,
+  message: v.string(),
+  same_name: v.nullish(vTemplateName),
+});
+
+/**
+ * DeletedTemplate
+ */
+export const vDeletedTemplate = v.object({
+  id: v.pipe(v.string(), v.uuid()),
+  name: v.string(),
+  deleted_at: v.pipe(v.string(), v.isoTimestamp()),
+  days_left: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  size: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+});
+
+/**
+ * RecycleBin
+ */
+export const vRecycleBin = v.object({
+  templates: v.array(vDeletedTemplate),
+});
+
+/**
+ * TemplateSummary
+ */
+export const vTemplateSummary = v.object({
+  id: v.pipe(v.string(), v.uuid()),
+  name: v.string(),
+  uploaded_at: v.pipe(v.string(), v.isoTimestamp()),
+  sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  field_count: v.pipe(v.number(), v.integer(), v.minValue(0)),
+});
+
+/**
+ * TemplateList
+ */
+export const vTemplateList = v.object({
+  templates: v.array(vTemplateSummary),
+});
+
+/**
+ * TextField
+ */
+export const vTextField = v.object({
+  id: v.string(),
+  label: v.string(),
+  occurrences: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  type: v.literal('text'),
+  start: v.string(),
+});
+
+/**
+ * TemplateField
+ */
+export const vTemplateField = v.variant('type', [
+  vTextField,
+  vDateField,
+  vChoiceField,
+  vCheckboxField,
+]);
+
+/**
+ * Template
+ */
+export const vTemplate = v.object({
+  id: v.pipe(v.string(), v.uuid()),
+  name: v.string(),
+  uploaded_at: v.pipe(v.string(), v.isoTimestamp()),
+  sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  fields: v.array(vTemplateField),
+  notices: v.array(vNotice),
+});
+
+/**
+ * StoredTemplate
+ */
+export const vStoredTemplate = v.object({
+  id: v.pipe(v.string(), v.uuid()),
+  name: v.string(),
+  uploaded_at: v.pipe(v.string(), v.isoTimestamp()),
+  sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  fields: v.array(vTemplateField),
+  notices: v.array(vNotice),
+  deleted_at: v.nullish(v.pipe(v.string(), v.isoTimestamp())),
+  same_name: v.nullish(vTemplateName),
+});
+
+/**
+ * Successful Response
+ */
+export const vHealthResponse2 = vHealthResponse;
+
+/**
+ * Successful Response
+ */
+export const vListTemplatesResponse = vTemplateList;
+
+export const vUploadTemplateBody = v.string();
+
+export const vUploadTemplateQuery = v.object({
+  filename: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
+});
+
+export const vUploadTemplateResponse = v.union([vStoredTemplate, vTemplate]);
+
+export const vDeleteTemplatePath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * Successful Response
+ */
+export const vDeleteTemplateResponse = v.void();
+
+export const vGetTemplatePath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * Successful Response
+ */
+export const vGetTemplateResponse = vTemplate;
+
+export const vCreateDocumentBody = vDocumentRequest;
+
+export const vCreateDocumentPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * The finished document.
+ */
+export const vCreateDocumentResponse = v.string();
+
+export const vCreatePdfBody = vDocumentRequest;
+
+export const vCreatePdfPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * The finished document as a PDF.
+ */
+export const vCreatePdfResponse = v.string();
+
+/**
+ * Successful Response
+ */
+export const vListRecycleBinResponse = vRecycleBin;
+
+export const vDeleteForGoodPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * Successful Response
+ */
+export const vDeleteForGoodResponse = v.void();
+
+export const vRestoreTemplatePath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * Successful Response
+ */
+export const vRestoreTemplateResponse = vTemplate;

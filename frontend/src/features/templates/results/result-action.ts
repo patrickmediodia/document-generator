@@ -1,5 +1,5 @@
 /* Which buttons a message offers, and what they do. */
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import {isBinResult} from './bin-words';
 import type {BinResult} from './bin-words';

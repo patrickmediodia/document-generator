@@ -8,7 +8,7 @@ import {isolated} from '@/lib/isolate-name';
 import {CenteredState} from '@/components/centered-state';
 import {countsOncePerPress} from '@/components/repeated-presses';
 import {galleryAddress, templateAddress} from '@/lib/addresses';
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import {StateFrame} from './form-states';
 import {useRestoreTemplate} from './use-restore-template';

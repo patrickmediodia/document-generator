@@ -1,8 +1,8 @@
 /* Made-up answers of the API, of any size. */
-import type {components} from '../../../frontend/src/api-types.ts';
-
-type Schemas = components['schemas'];
-type Field = Schemas['TemplateField'];
+import type {
+  TemplateField,
+  TemplateSummary,
+} from '../../../frontend/src/api/types.gen.ts';
 
 const kinds = ['Lease', 'Offer', 'Invoice', 'Notice', 'Renewal'];
 
@@ -10,7 +10,7 @@ export function templateId(number: number): string {
   return `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 }
 
-export function templatesOf(count: number): Schemas['TemplateSummary'][] {
+export function templatesOf(count: number): TemplateSummary[] {
   return Array.from({length: count}, (_, number) => ({
     id: templateId(number),
     name: `${kinds[number % kinds.length] ?? ''} agreement ${number}`,
@@ -21,8 +21,8 @@ export function templatesOf(count: number): Schemas['TemplateSummary'][] {
 }
 
 /** Fields of every kind, in turn. */
-export function fieldsOf(count: number): Field[] {
-  return Array.from({length: count}, (_, number): Field => {
+export function fieldsOf(count: number): TemplateField[] {
+  return Array.from({length: count}, (_, number): TemplateField => {
     const base = {
       id: `name:${number}`,
       label: `Field ${number}`,

@@ -6,6 +6,7 @@ import {afterEach, expect, test, vi} from 'vitest';
 import {appName} from '@/app-name.json';
 
 import {
+  idOf,
   noAnswer,
   noContent,
   refusal,
@@ -19,7 +20,7 @@ afterEach(resetPage);
 
 function deleted(name: string, daysLeft = 7, size = 700_000) {
   return {
-    id: `id/of ${name}`,
+    id: idOf(name),
     name,
     deleted_at: '2026-12-02T12:00:00Z',
     days_left: daysLeft,
@@ -145,7 +146,7 @@ test('takes a restored template out of the list', async () => {
   await screen.findByText('"Invoice" is back.');
   expect(names()).toStrictEqual(['Offer']);
   expect((await requests()).at(-1)?.path).toBe(
-    '/api/recycle-bin/id%2Fof%20Invoice/restore',
+    `/api/recycle-bin/${idOf('Invoice')}/restore`,
   );
   await waitFor(() =>
     expect(
@@ -247,7 +248,7 @@ test('deletes for good after a question', async () => {
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(names()).toStrictEqual(['Offer']);
   expect((await requests()).at(-1)?.path).toBe(
-    '/api/recycle-bin/id%2Fof%20Invoice',
+    `/api/recycle-bin/${idOf('Invoice')}`,
   );
 });
 

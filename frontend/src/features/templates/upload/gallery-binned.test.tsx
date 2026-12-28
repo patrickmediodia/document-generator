@@ -5,6 +5,7 @@ import {afterEach, expect, test} from 'vitest';
 
 import {
   binnedAnswer,
+  idOf,
   listOf,
   refusal,
   restoredAnswer,
@@ -105,7 +106,7 @@ test('offers to restore the uploaded file', async () => {
 });
 
 test('offers the template that has the name now first', async () => {
-  const current = {...summary('Invoice'), id: 'the newer one'};
+  const current = {...summary('Invoice'), id: idOf('the newer one')};
   const renamed = {...summary('Invoice (2)'), id: invoice.id};
   await uploadBinned(current, renamed);
 
@@ -127,7 +128,7 @@ test('offers the template that has the name now first', async () => {
 });
 
 test('moves to the card of the template that has the name now', async () => {
-  const current = {...summary('Invoice'), id: 'the newer one'};
+  const current = {...summary('Invoice'), id: idOf('the newer one')};
   await uploadBinned(current);
 
   fireEvent.click(screen.getByRole('button', {name: 'Show current'}));

@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
 /*
- * Checks that an answer which `fetch` gives despite an abort does not count. No
- * server can bring that about, so these tests stand in for `fetch` itself.
+ * Checks what counts as an answer. No server can give one despite an abort, so
+ * those tests stand in for `fetch` itself.
  */
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
+import {serveApi} from './api-server.test-helper';
 import {requestApi} from './request-api';
 
 beforeEach(() => {
@@ -23,14 +25,13 @@ function sendIgnoringAbort(signal: AbortSignal) {
   });
   vi.stubGlobal('fetch', () => held);
   const result = requestApi({
-    url: '/api/templates',
-    method: 'GET',
+    send: async (api, options) => api.listTemplates(options),
     expectedStatuses: [200],
     timeLimitMs: 10_000,
     signal,
-    readData: () => Promise.resolve(null),
+    read: () => null,
   });
-  return {result, answer: () => answer(new Response())};
+  return {result, answer: () => answer(Response.json({templates: []}))};
 }
 
 test('drops an answer that comes after the time limit', async () => {
@@ -50,4 +51,43 @@ test('drops an answer that comes after the caller has left', async () => {
   answer();
 
   await expect(result).resolves.toStrictEqual({kind: 'cancelled'});
+});
+
+/** Asks with a reader that takes anything it is given. */
+async function sendTakingAnything() {
+  return requestApi({
+    send: async (api, options) => api.listTemplates(options),
+    expectedStatuses: [200],
+    timeLimitMs: 10_000,
+    signal: new AbortController().signal,
+    read: () => 'read',
+  });
+}
+
+test.each([
+  ['HTML', () => new Response('<p>', {headers: {'content-type': 'text/html'}})],
+  ['text', () => new Response('ok', {headers: {'content-type': 'text/plain'}})],
+  ['bytes of no kind', () => new Response(new Uint8Array([1]))],
+  ['nothing', () => new Response('', {headers: {'content-length': '0'}})],
+  ['JSON of the wrong shape', () => Response.json({})],
+])('never reads a success that is %s', async (_name, answer) => {
+  vi.useRealTimers();
+  serveApi(answer);
+
+  await expect(sendTakingAnything()).resolves.toStrictEqual({
+    kind: 'unanswered',
+  });
+});
+
+test('keeps a refusal whose other name is not one', async () => {
+  vi.useRealTimers();
+  const body = {code: 'x', message: 'Why.', same_name: {id: 'no UUID'}};
+  serveApi(() => Response.json(body, {status: 409}));
+
+  await expect(sendTakingAnything()).resolves.toStrictEqual({
+    kind: 'refused',
+    status: 409,
+    code: 'x',
+    message: 'Why.',
+  });
 });

@@ -1,6 +1,7 @@
 """Regenerate committed API definitions or check for drift."""
 
 import argparse
+import os
 import pathlib
 import shutil
 import subprocess
@@ -12,7 +13,8 @@ from yaml import nodes
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODELS = pathlib.Path("backend/api/app/api_models.py")
-TYPES = pathlib.Path("frontend/src/api-types.ts")
+# The frontend's types, client and answer checks.
+CLIENT = pathlib.Path("frontend/src/api")
 
 
 def _validate_references(node: nodes.Node, seen: set[int]) -> None:
@@ -55,30 +57,43 @@ def _validate_specification() -> None:
     _validate_references(document, set())
 
 
-def _generate_types(types: pathlib.Path) -> None:
-    """Generate the frontend's types, which also validates the specification."""
+def _generate_client(client: pathlib.Path) -> None:
+    """Validate the specification and generate the frontend's client."""
     frontend = ROOT / "frontend"
-    frontend_tools = frontend / "node_modules/.bin"
-    # The TypeScript generator validates using the configured Redocly rules.
+    tools = frontend / "node_modules/.bin"
     subprocess.run(
         [
-            str(frontend_tools / "openapi-typescript"),
+            str(tools / "redocly"),
+            "lint",
             "openapi.yaml",
-            "--redocly",
+            "--config",
             str(frontend / "redocly.yaml"),
-            "--output",
-            str(types),
         ],
         cwd=ROOT,
+        # Redocly reports its use unless it is told not to.
+        env={**os.environ, "REDOCLY_TELEMETRY": "off"},
+        # It prints what is wrong with the specification to its output.
+        stdout=sys.stderr,
         check=True,
     )
     subprocess.run(
         [
-            str(frontend_tools / "prettier"),
+            str(tools / "openapi-ts"),
+            "--file",
+            str(frontend / "openapi-ts.config.ts"),
+            "--no-log-file",
+        ],
+        cwd=ROOT,
+        env={**os.environ, "API_CLIENT_OUTPUT": str(client)},
+        check=True,
+    )
+    subprocess.run(
+        [
+            str(tools / "prettier"),
             "--config",
             str(frontend / ".prettierrc.json"),
             "--write",
-            str(types),
+            str(client),
         ],
         cwd=ROOT,
         check=True,
@@ -152,32 +167,49 @@ def _generate_models(models: pathlib.Path) -> None:
 def _generate(temporary: pathlib.Path) -> None:
     """Validate the specification and generate both definitions in isolation."""
     _validate_specification()
-    _generate_types(temporary / TYPES.name)
+    _generate_client(temporary / CLIENT.name)
     _generate_models(temporary / MODELS.name)
+
+
+def _contents(path: pathlib.Path) -> dict[str, bytes]:
+    """Read a generated file, or every file of a generated folder.
+
+    Returns:
+        The bytes of each file by its place in the output, or nothing if the
+        output is missing.
+    """
+    files = path.rglob("*") if path.is_dir() else [path]
+    return {
+        file.relative_to(path).as_posix(): file.read_bytes()
+        for file in files
+        if file.is_file()
+    }
 
 
 def _publish(temporary: pathlib.Path, *, check: bool) -> int:
     """Publish generated definitions or compare with their saved counterparts.
 
     Returns:
-        Zero on success and one when a generated file is missing or stale.
+        Zero on success and one when a generated file is missing, stale or not
+        generated any more.
     """
     status = 0
-    for output in (MODELS, TYPES):
+    for output in (MODELS, CLIENT):
         destination = ROOT / output
         generated = temporary / output.name
-        if not check:
+        if check:
+            if _contents(destination) != _contents(generated):
+                print(
+                    f"{output} is missing or stale. "
+                    "Regenerate the API definitions.",
+                    file=sys.stderr,
+                )
+                status = 1
+        elif generated.is_dir():
+            shutil.rmtree(destination, ignore_errors=True)
+            shutil.copytree(generated, destination)
+        else:
             shutil.copyfile(generated, destination)
-        elif (
-            not destination.is_file()
-            or destination.read_bytes() != generated.read_bytes()
-        ):
-            print(
-                f"{output} is missing or stale. "
-                "Regenerate the API definitions.",
-                file=sys.stderr,
-            )
-            status = 1
     return status
 
 

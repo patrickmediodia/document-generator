@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 
 import {isTemplateId} from '@/lib/addresses';
 import type {ApiResult} from '@/lib/request-api';
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import {loadFormTemplate} from './form-api';
 import type {FormTemplate} from './form-template';

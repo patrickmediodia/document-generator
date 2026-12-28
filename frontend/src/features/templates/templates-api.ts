@@ -1,15 +1,11 @@
 /* The requests the gallery makes. */
-import type {paths} from '@/api-types';
+import type {Template} from '@/api/types.gen';
+import {vStoredTemplate} from '@/api/valibot.gen';
 import {requestApi} from '@/lib/request-api';
 import type {ApiResult} from '@/lib/request-api';
 import {requestRestore} from '@/lib/restore-template';
-import {templatesPath, templateUrl} from '@/lib/template-url';
 
-import {
-  readTemplate,
-  readTemplateList,
-  readUploadedTemplate,
-} from './template-answers';
+import {readTemplate, readUploadedTemplate} from './template-answers';
 import type {
   TemplateDetails,
   TemplateSummary,
@@ -17,7 +13,8 @@ import type {
 } from './template-answers';
 
 export type WordContentType =
-  keyof paths['/api/templates']['post']['requestBody']['content'];
+  | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  | 'application/vnd.openxmlformats-officedocument.wordprocessingml.template';
 
 /** A file that passed the checks, with the type to send it as. */
 export interface Upload {
@@ -29,12 +26,11 @@ export async function listTemplates(
   signal: AbortSignal,
 ): Promise<ApiResult<TemplateSummary[]>> {
   return requestApi({
-    url: templatesPath,
-    method: 'GET',
+    send: async (api, options) => api.listTemplates(options),
     expectedStatuses: [200],
     timeLimitMs: 10_000,
     signal,
-    readData: readTemplateList,
+    read: ({templates}) => templates,
   });
 }
 
@@ -43,30 +39,47 @@ export async function getTemplate(
   signal: AbortSignal,
 ): Promise<ApiResult<TemplateDetails>> {
   return requestApi({
-    url: templateUrl(id),
-    method: 'GET',
+    send: async (api, options) =>
+      api.getTemplate({...options, path: {template_id: id}}),
     expectedStatuses: [200],
     timeLimitMs: 10_000,
     signal,
-    readData: readTemplate,
+    read: readTemplate,
   });
+}
+
+/*
+ * The client's check passes an answer that is either kind of template, so one
+ * that was stored already is checked as a stored one.
+ */
+async function readUpload(
+  answer: Template,
+  {status}: Response,
+): Promise<UploadedTemplate | undefined> {
+  if (status !== 200) {
+    return readUploadedTemplate(answer, false);
+  }
+  const stored = await vStoredTemplate['~standard'].validate(answer);
+  return stored.issues ? undefined : readUploadedTemplate(answer, true);
 }
 
 export async function uploadTemplate(
   {file, contentType}: Upload,
   signal: AbortSignal,
 ): Promise<ApiResult<UploadedTemplate>> {
-  const query = new URLSearchParams({filename: file.name});
   return requestApi({
-    url: `${templatesPath}?${query.toString()}`,
-    method: 'POST',
-    body: file,
-    contentType,
+    send: async (api, options) =>
+      api.uploadTemplate({
+        ...options,
+        body: file,
+        headers: {'Content-Type': contentType},
+        query: {filename: file.name},
+      }),
     // 200: the file was stored already.
     expectedStatuses: [201, 200],
     timeLimitMs: 60_000,
     signal,
-    readData: readUploadedTemplate,
+    read: readUpload,
   });
 }
 
@@ -75,13 +88,13 @@ export async function deleteTemplate(
   signal: AbortSignal,
 ): Promise<ApiResult<null>> {
   return requestApi({
-    url: templateUrl(id),
-    method: 'DELETE',
+    send: async (api, options) =>
+      api.deleteTemplate({...options, path: {template_id: id}}),
     expectedStatuses: [204],
     timeLimitMs: 10_000,
     signal,
     // The status is the whole answer.
-    readData: () => Promise.resolve(null),
+    read: () => null,
   });
 }
 

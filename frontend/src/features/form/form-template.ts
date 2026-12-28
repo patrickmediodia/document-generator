@@ -1,8 +1,5 @@
-/* What the form knows of a template, read from the API's answer. */
-import type {components} from '@/api-types';
-import {isCount, isRecord, readEach} from '@/lib/read-json';
-
-type ApiField = components['schemas']['TemplateField'];
+/* Turns the API's checked template into what the form knows of it. */
+import type {Template, TemplateField} from '@/api/types.gen';
 
 interface FieldBase {
   id: string;
@@ -28,7 +25,7 @@ interface ValuedBase extends FieldBase {
 }
 
 interface TypedField extends ValuedBase {
-  type: Exclude<ApiField['type'], 'checkbox' | 'choice'>;
+  type: Exclude<TemplateField['type'], 'checkbox' | 'choice'>;
 }
 
 interface ChoiceField extends ValuedBase {
@@ -47,82 +44,22 @@ export interface FormTemplate {
   fields: FormField[];
 }
 
-function readOption(value: unknown): string | undefined {
-  return isRecord(value) && typeof value.label === 'string'
-    ? value.label
-    : undefined;
-}
-
-function readValuedBase(
-  base: FieldBase,
-  {start}: Record<string, unknown>,
-): ValuedBase | undefined {
-  return typeof start === 'string' ? {...base, start} : undefined;
-}
-
-function readChoice(
-  base: ValuedBase,
-  value: Record<string, unknown>,
-): ChoiceField | undefined {
-  const options = readEach(value.options, readOption);
-  const {allows_other: allowsOther} = value;
-  return options && typeof allowsOther === 'boolean'
-    ? {...base, type: 'choice', allowsOther, options}
-    : undefined;
-}
-
-function readCheckbox(
-  base: FieldBase,
-  {checked, differs}: Record<string, unknown>,
-): CheckboxField | undefined {
-  return typeof checked === 'boolean' && typeof differs === 'boolean'
-    ? {...base, type: 'checkbox', checked, differs}
-    : undefined;
-}
-
-function readBase(value: Record<string, unknown>): FieldBase | undefined {
-  const {id, label, occurrences} = value;
-  return typeof id === 'string' &&
-    typeof label === 'string' &&
-    isCount(occurrences)
-    ? {id, label, occurrences}
-    : undefined;
-}
-
-/** A field that starts with text: all but a checkbox. */
-function readValued(
-  base: ValuedBase,
-  value: Record<string, unknown>,
-): FormField | undefined {
-  const {type} = value;
-  if (type === 'choice') {
-    return readChoice(base, value);
+function toFormField(field: TemplateField): FormField {
+  const {id, label, occurrences} = field;
+  const base = {id, label, occurrences};
+  if (field.type === 'checkbox') {
+    const {type, checked, differs} = field;
+    return {...base, type, checked, differs};
   }
-  return type === 'text' || type === 'date' ? {...base, type} : undefined;
+  const {type, start} = field;
+  if (type !== 'choice') {
+    return {...base, type, start};
+  }
+  const {allows_other: allowsOther, options} = field;
+  const labels = options.map((option) => option.label);
+  return {...base, type, start, allowsOther, options: labels};
 }
 
-function readField(value: unknown): FormField | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-  const base = readBase(value);
-  if (!base) {
-    return undefined;
-  }
-  if (value.type === 'checkbox') {
-    return readCheckbox(base, value);
-  }
-  const valued = readValuedBase(base, value);
-  return valued && readValued(valued, value);
-}
-
-export async function readFormTemplate(
-  response: Response,
-): Promise<FormTemplate | undefined> {
-  const body: unknown = await response.json();
-  if (!isRecord(body) || typeof body.name !== 'string') {
-    return undefined;
-  }
-  const fields = readEach(body.fields, readField);
-  return fields && {name: body.name, fields};
+export function readFormTemplate({name, fields}: Template): FormTemplate {
+  return {name, fields: fields.map(toFormField)};
 }

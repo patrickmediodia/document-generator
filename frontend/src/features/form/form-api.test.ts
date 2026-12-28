@@ -133,6 +133,35 @@ test('reads a template with every kind of field, in its order', async () => {
   ).toStrictEqual([['GET', `/api/templates/${id}`]]);
 });
 
+/** An ID that would change the address if it went in as it is. */
+const oddId = 'a/b c?d#e';
+const encoded = 'a%2Fb%20c%3Fd%23e';
+
+test.each([
+  {
+    send: (signal: AbortSignal) => loadFormTemplate(oddId, signal),
+    sent: `GET /api/templates/${encoded}`,
+  },
+  {
+    send: (signal: AbortSignal) =>
+      createDocument({id: oddId, format: 'word'}, {}, signal),
+    sent: `POST /api/templates/${encoded}/documents`,
+  },
+  {
+    send: (signal: AbortSignal) =>
+      createDocument({id: oddId, format: 'pdf'}, {}, signal),
+    sent: `POST /api/templates/${encoded}/pdfs`,
+  },
+])('encodes the ID in $sent', async ({send, sent}) => {
+  serveApi(() => Response.error());
+
+  await send(neverAborted());
+
+  expect(
+    (await sentRequests()).map(({method, path}) => `${method} ${path}`),
+  ).toStrictEqual([sent]);
+});
+
 test.each([
   ['no name', {...template, name: 1}],
   ['no list of fields', {...template, fields: {}}],

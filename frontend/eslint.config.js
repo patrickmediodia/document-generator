@@ -21,7 +21,7 @@ import {confusingGlobals, everyFile} from './eslint/javascript.js';
 import {components, fastRefresh} from './eslint/react.js';
 import {requestGlobals, requestProperties} from './eslint/requests.js';
 import {specNamedUnitTests, unitTests} from './eslint/tests.js';
-import {generatedTypes, notTypeScript, typedCode} from './eslint/typescript.js';
+import {notTypeScript, typedCode} from './eslint/typescript.js';
 
 const typescriptFiles = ['**/*.{ts,tsx}'];
 const sourceFiles = ['src/**/*.{ts,tsx}'];
@@ -36,7 +36,8 @@ function restrictSyntax(...selectors) {
 const applicationSyntax = [...styleSyntax, ...fluentNameSyntax];
 
 export default defineConfig(
-  globalIgnores(['dist/']),
+  // src/api/ is generated from openapi.yaml.
+  globalIgnores(['dist/', 'src/api/']),
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
@@ -133,11 +134,6 @@ export default defineConfig(
     files: testFiles,
     ...unitTests,
     rules: {...unitTests.rules, ...restrictImports([fluentOnly], [])},
-  },
-  {
-    // Generated from openapi.yaml.
-    files: ['src/api-types.ts'],
-    ...generatedTypes,
   },
   {files: ['src/**/*.spec.{ts,tsx}'], ...specNamedUnitTests},
   {

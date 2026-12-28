@@ -5,6 +5,7 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {
   hashOf,
+  idOf,
   later,
   listOf,
   refusal,
@@ -118,7 +119,7 @@ test('moves to the card, after clearing a search that hides it', async () => {
     ).toBe(true),
   );
   expect((await requests()).at(-1)?.path).toBe(
-    '/api/templates/id%2Fof%20Invoice',
+    `/api/templates/${idOf('Invoice')}`,
   );
   expect(markedCards()).toStrictEqual(['Invoice']);
 });

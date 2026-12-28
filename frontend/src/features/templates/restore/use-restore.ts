@@ -1,5 +1,5 @@
 /* Brings templates back from the recycle bin, and says how that went. */
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import {failureMessage} from '../results/failure-message';
 import type {ResultMessage} from '../results/result-message';

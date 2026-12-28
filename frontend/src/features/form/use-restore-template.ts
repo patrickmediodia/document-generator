@@ -2,9 +2,8 @@
 import {useState} from 'react';
 
 import {useRequestSignal} from '@/components/use-request-signal';
-import {isRecord} from '@/lib/read-json';
 import {requestRestore} from '@/lib/restore-template';
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 /** What the form says about a template that is, or was, in the bin. */
 export type BinOutcome = (
@@ -19,14 +18,6 @@ export type BinOutcome = (
   takesFocus?: boolean;
 };
 
-/** The name is all that can differ from the template that the form has. */
-async function readName(response: Response): Promise<string | undefined> {
-  const body: unknown = await response.json();
-  return isRecord(body) && typeof body.name === 'string'
-    ? body.name
-    : undefined;
-}
-
 export function useRestoreTemplate(
   templateId: string,
   onDone: (outcome: BinOutcome) => void,
@@ -36,7 +27,12 @@ export function useRestoreTemplate(
 
   async function send(oldName: string | undefined) {
     setIsRestoring(true);
-    const result = await requestRestore(templateId, newSignal(), readName);
+    const result = await requestRestore(
+      templateId,
+      newSignal(),
+      // The name is all that can differ from the template that the form has.
+      ({name}) => name,
+    );
     if (result.kind === 'cancelled') {
       return;
     }

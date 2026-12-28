@@ -4,10 +4,12 @@ import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
 
 import {later} from './api-answers.test-helper';
+import {purgeTemplate} from './recycle-bin/bin-api';
 import {
   deleteTemplate,
   getTemplate,
   listTemplates,
+  restoreTemplate,
   uploadTemplate,
 } from './templates-api';
 
@@ -23,7 +25,10 @@ const created = {
   name: summary.name,
   uploaded_at: summary.uploaded_at,
   sha256: summary.sha256,
-  fields: [{}, {}],
+  fields: [
+    {id: 'name:a', label: 'A', occurrences: 1, type: 'text', start: ''},
+    {id: 'name:b', label: 'B', occurrences: 1, type: 'text', start: ''},
+  ],
   notices: [{code: 'locked_content', message: 'Terms is locked.'}],
 };
 const contentType =
@@ -114,6 +119,25 @@ test('sends the file unchanged, with its name and content type', async () => {
   expect(Object.fromEntries(sent?.headers ?? [])).toStrictEqual({
     'content-type': contentType,
   });
+});
+
+/** An ID that would change the address if it went in as it is. */
+const oddId = 'a/b c?d#e';
+const encoded = 'a%2Fb%20c%3Fd%23e';
+
+test.each([
+  {send: getTemplate, sent: `GET /api/templates/${encoded}`},
+  {send: deleteTemplate, sent: `DELETE /api/templates/${encoded}`},
+  {send: restoreTemplate, sent: `POST /api/recycle-bin/${encoded}/restore`},
+  {send: purgeTemplate, sent: `DELETE /api/recycle-bin/${encoded}`},
+])('encodes the ID in $sent', async ({send, sent}) => {
+  serveApi(() => Response.error());
+
+  await send(oddId, neverAborted());
+
+  expect(
+    (await sentRequests()).map(({method, path}) => `${method} ${path}`),
+  ).toStrictEqual([sent]);
 });
 
 test('tells a stored file from a new one by the status', async () => {

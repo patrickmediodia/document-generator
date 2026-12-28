@@ -1,15 +1,20 @@
-/* Checks what the API answers before the page uses it. */
-import type {components} from '@/api-types';
-import {isCount, isRecord, readEach} from '@/lib/read-json';
-import {readTemplateName} from '@/lib/template-name';
-import type {TemplateName} from '@/lib/template-name';
+/* Turns the API's checked answers about templates into what the page shows. */
+import type {
+  NoticeCode,
+  StoredTemplate,
+  Template,
+  TemplateName,
+  TemplateSummary as ApiSummary,
+} from '@/api/types.gen';
 
-export type TemplateSummary = components['schemas']['TemplateSummary'];
+export type TemplateSummary = ApiSummary;
 
 /** The notices about something that was taken in but may need a change. */
-const toCheckCodes: ReadonlySet<string> = new Set<
-  components['schemas']['NoticeCode']
->(['differing_checkboxes', 'differing_titles', 'starts_empty']);
+const toCheckCodes: ReadonlySet<string> = new Set<NoticeCode>([
+  'differing_checkboxes',
+  'differing_titles',
+  'starts_empty',
+]);
 
 export interface Notice {
   /** In the API's own words. */
@@ -33,93 +38,39 @@ export interface UploadedTemplate extends TemplateDetails {
   sameName?: TemplateName;
 }
 
-function isSha256(value: unknown): value is string {
-  return typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
-}
-
-function isTime(value: unknown): value is string {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
-}
-
-function readIdentity(value: unknown) {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-  const {id, name, uploaded_at: uploadedAt, sha256} = value;
-  if (
-    typeof id !== 'string' ||
-    typeof name !== 'string' ||
-    !isTime(uploadedAt) ||
-    !isSha256(sha256)
-  ) {
-    return undefined;
-  }
-  return {id, name, uploaded_at: uploadedAt, sha256};
-}
-
-function readSummary(value: unknown): TemplateSummary | undefined {
-  const identity = readIdentity(value);
-  if (!identity || !isRecord(value) || !isCount(value.field_count)) {
-    return undefined;
-  }
-  return {...identity, field_count: value.field_count};
-}
-
-function readNotice(value: unknown): Notice | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-  const {code, message} = value;
-  return typeof code === 'string' && typeof message === 'string'
-    ? {message, isToCheck: toCheckCodes.has(code)}
-    : undefined;
-}
-
-export async function readTemplateList(
-  response: Response,
-): Promise<TemplateSummary[] | undefined> {
-  const body: unknown = await response.json();
-  return isRecord(body) ? readEach(body.templates, readSummary) : undefined;
-}
-
-function readDetails(body: unknown): TemplateDetails | undefined {
-  const identity = readIdentity(body);
-  if (!identity || !isRecord(body) || !Array.isArray(body.fields)) {
-    return undefined;
-  }
-  const notices = readEach(body.notices, readNotice);
-  if (!notices) {
-    return undefined;
-  }
+export function readTemplate({
+  id,
+  name,
+  uploaded_at: uploadedAt,
+  sha256,
+  fields,
+  notices,
+}: Template): TemplateDetails {
   return {
-    summary: {...identity, field_count: body.fields.length},
-    notices,
+    summary: {
+      id,
+      name,
+      uploaded_at: uploadedAt,
+      sha256,
+      field_count: fields.length,
+    },
+    notices: notices.map(({code, message}) => ({
+      message,
+      isToCheck: toCheckCodes.has(code),
+    })),
   };
 }
 
-export async function readTemplate(
-  response: Response,
-): Promise<TemplateDetails | undefined> {
-  return readDetails(await response.json());
-}
-
-export async function readUploadedTemplate(
-  response: Response,
-): Promise<UploadedTemplate | undefined> {
-  const body: unknown = await response.json();
-  const details = readDetails(body);
-  if (!details || !isRecord(body)) {
-    return undefined;
-  }
+export function readUploadedTemplate(
+  answer: StoredTemplate,
+  wasStored: boolean,
+): UploadedTemplate {
   // Missing or null for a template in the gallery.
-  const deletedAt = body.deleted_at ?? undefined;
-  if (deletedAt !== undefined && !isTime(deletedAt)) {
-    return undefined;
-  }
-  const sameName = readTemplateName(body.same_name);
+  const deletedAt = answer.deleted_at ?? undefined;
+  const sameName = answer.same_name ?? undefined;
   return {
-    ...details,
-    wasStored: response.status === 200,
+    ...readTemplate(answer),
+    wasStored,
     ...(deletedAt !== undefined && {deletedAt}),
     ...(sameName && {sameName}),
   };

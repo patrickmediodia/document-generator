@@ -5,7 +5,17 @@ import {setupServer} from 'msw/node';
 import type {SetupServer} from 'msw/node';
 import {onTestFinished} from 'vitest';
 
-import type {paths} from '@/api-types';
+import type {
+  CreateDocumentData,
+  CreatePdfData,
+  DeleteForGoodData,
+  DeleteTemplateData,
+  GetTemplateData,
+  ListRecycleBinData,
+  ListTemplatesData,
+  RestoreTemplateData,
+  UploadTemplateData,
+} from '@/api/types.gen';
 
 /** Answers a request, named like "GET /api/templates". */
 export type Api = (
@@ -24,6 +34,18 @@ export interface SentRequest {
   text: () => Promise<string>;
 }
 
+type ApiPath = (
+  | CreateDocumentData
+  | CreatePdfData
+  | DeleteForGoodData
+  | DeleteTemplateData
+  | GetTemplateData
+  | ListRecycleBinData
+  | ListTemplatesData
+  | RestoreTemplateData
+  | UploadTemplateData
+)['url'];
+
 /** What the page may ask for. */
 const operations = [
   ['get', '/api/templates'],
@@ -35,7 +57,7 @@ const operations = [
   ['get', '/api/recycle-bin'],
   ['delete', '/api/recycle-bin/{template_id}'],
   ['post', '/api/recycle-bin/{template_id}/restore'],
-] as const satisfies readonly (readonly [string, keyof paths])[];
+] as const satisfies readonly (readonly [string, ApiPath])[];
 
 /** Asked by this file alone, to learn what has arrived before it. */
 const markerPath = '/test-marker';

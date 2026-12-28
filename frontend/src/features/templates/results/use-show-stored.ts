@@ -6,7 +6,7 @@ import {useEffect, useRef} from 'react';
 
 import {useRequestSignal} from '@/components/use-request-signal';
 import {isDeleted} from '@/lib/is-deleted';
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import type {ResultMessage} from './result-message';
 import {getTemplate} from '../templates-api';

@@ -15,7 +15,7 @@ import {isolated} from '@/lib/isolate-name';
 import {useMessageStyles} from '@/components/message-styles';
 import {templateAddress} from '@/lib/addresses';
 import {backWords, deletedForGoodWords} from '@/lib/restore-words';
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import {useRestoreTemplate} from '../use-restore-template';
 import type {BinOutcome} from '../use-restore-template';
