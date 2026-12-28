@@ -120,9 +120,12 @@ def _check_outside(kind: str, target: str) -> None:
 def _check_inside(kind: str, target: str) -> None:
     if kind not in _LISTED:
         raise errors.RefusedError(*refusals.EXTRA_PART)
-    if addresses.is_address(target):
-        if kind == _HYPERLINK:
+    if kind == _HYPERLINK:
+        # A relative address leads to a file beside the document.
+        place = target.strip()
+        if place and not place.startswith("#"):
             raise errors.RefusedError(*refusals.LINK)
+    elif addresses.is_address(target):
         raise errors.RefusedError(*refusals.LINKED_CONTENT)
 
 

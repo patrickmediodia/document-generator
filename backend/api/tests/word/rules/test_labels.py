@@ -60,7 +60,8 @@ def test_refuses_imported_files_and_controls(body: str) -> None:
 @pytest.mark.parametrize("kind", ["image", "customXml", "hyperlink", "chart"])
 def test_refuses_an_imported_file_under_any_label(kind: str) -> None:
     """Checks that the relationship's type does not decide."""
-    data = documents.docx(_CHUNK, links=((kind, "a.html"),))
+    # A place, so that the rule about links does not refuse it first.
+    data = documents.docx(_CHUNK, links=((kind, "#a.html"),))
 
     _refuses(data, "imported file")
 
@@ -311,3 +312,23 @@ def test_counts_such_a_part_toward_the_xml_limit() -> None:
     with pytest.raises(errors.RefusedError) as caught:
         packages.open_package(data)
     assert caught.value.code == Code.CONTENTS_TOO_LARGE
+
+
+@pytest.mark.parametrize(
+    "target", ["a.docx", "../../a", "/word/a.xml", "%23top", "\\a"]
+)
+def test_refuses_a_link_that_is_not_a_place_in_the_document(
+    target: str,
+) -> None:
+    """Checks links marked as inside the file."""
+    data = documents.docx(links=(("hyperlink", target),))
+
+    _refuses(data, "place in the document")
+
+
+@pytest.mark.parametrize("target", ["#top", " #_Toc1", ""])
+def test_accepts_a_link_to_a_place_in_the_document(target: str) -> None:
+    """Checks the links that stay inside."""
+    assert packages.open_package(
+        documents.docx(links=(("hyperlink", target),))
+    )
