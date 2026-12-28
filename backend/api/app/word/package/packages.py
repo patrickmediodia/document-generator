@@ -40,8 +40,10 @@ def _checked_workbook_targets(
     Raises:
         errors.RefusedError: A relationship is not allowed.
     """
+    # Worked out once, because the source's name can be long.
+    depth = relationships.folder_depth(source)
     for node in parts.relationship_elements(root):
-        relationships.check(node, source)
+        relationships.check(node, depth)
         if workbooks.checked_embedding(node, source_type):
             yield node.get("Target", "")
 

@@ -179,6 +179,31 @@ def test_judges_every_relationship_of_one_id() -> None:
     _refuses(data, "labelled")
 
 
+@pytest.mark.parametrize(
+    "entries",
+    [
+        (("image", "a.xml"), ("header", "b.xml")),
+        (("header", "b.xml"), ("image", "a.xml")),
+    ],
+    ids=["picture-first", "header-first"],
+)
+def test_judges_a_repeated_id_whichever_type_comes_first(
+    entries: tuple[tuple[str, str], tuple[str, str]],
+) -> None:
+    """Checks that neither entry of one ID stands for both."""
+    listed = documents.relationships(*entries)
+    data = documents.docx(
+        _section("headerReference"),
+        parts={
+            "word/a.xml": documents.part("hdr", "<w:p/>"),
+            "word/b.xml": documents.part("hdr", "<w:p/>"),
+            "word/_rels/document.xml.rels": listed.replace('"r1"', '"r0"'),
+        },
+    )
+
+    _refuses(data, "labelled")
+
+
 def test_judges_the_uses_in_a_header() -> None:
     """Checks that each part is judged by its own relationships."""
     data = documents.docx(
@@ -358,9 +383,13 @@ def test_leaves_a_part_that_its_label_says_is_binary(kind: str) -> None:
 
 
 def test_counts_such_a_part_toward_the_xml_limit() -> None:
-    """Checks that the size is limited before the part is parsed."""
+    """Checks the size of a part that only its label marks as XML."""
+    # Short texts and few elements, so that only the limit on size refuses it.
+    pieces = xml_reading.MAX_XML_BYTES // 1_000_000 + 1
     data = documents.docx(
-        parts={_UNNAMED: b"<a>" + b" " * xml_reading.MAX_XML_BYTES + b"</a>"},
+        parts={
+            _UNNAMED: b"<a>" + (b" " * 1_000_000 + b"<b/>") * pieces + b"</a>"
+        },
         links=(("numbering", "a.bin"),),
         types={_UNNAMED: "application/octet-stream"},
     )

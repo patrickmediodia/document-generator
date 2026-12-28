@@ -111,7 +111,17 @@ def leads_to_xml(node: etree._Element) -> bool:
     return node.get("Type", "") not in _NOT_XML
 
 
-def _is_plain(target: str, source: str, *, xml: bool) -> bool:
+def folder_depth(source: str) -> int:
+    """Counts the folders that a part is in.
+
+    Returns:
+        The number of them.
+    """
+    folder = posixpath.dirname(source)
+    return len(folder.split("/")) if folder else 0
+
+
+def _is_plain(target: str, depth: int, *, xml: bool) -> bool:
     """Checks that a path to a part can be read in one way only.
 
     Programs differ on empty steps, "." and ".." among the names, backslashes,
@@ -121,7 +131,7 @@ def _is_plain(target: str, source: str, *, xml: bool) -> bool:
     Args:
         target: The path, from the top if it starts with "/", otherwise from
             the folder of its source.
-        source: The name of the part that the relationship belongs to.
+        depth: The folders that the source is in.
         xml: Whether the path leads to an XML part.
 
     Returns:
@@ -129,8 +139,7 @@ def _is_plain(target: str, source: str, *, xml: bool) -> bool:
     """
     if any(character in target for character in "\\?#"):
         return False
-    folder = posixpath.dirname(source)
-    above = len(folder.split("/")) if folder else 0
+    above = depth
     steps = target.split("/")
     if target.startswith("/"):
         del steps[0]
@@ -160,7 +169,7 @@ def _check_outside(kind: str, target: str) -> None:
         raise errors.RefusedError(*refusals.LINKED_CONTENT)
 
 
-def _check_inside(kind: str, target: str, source: str) -> None:
+def _check_inside(kind: str, target: str, depth: int) -> None:
     if kind not in _LISTED:
         raise errors.RefusedError(*refusals.EXTRA_PART)
     if kind == _HYPERLINK:
@@ -170,16 +179,16 @@ def _check_inside(kind: str, target: str, source: str) -> None:
             raise errors.RefusedError(*refusals.LINK)
     elif addresses.is_address(target):
         raise errors.RefusedError(*refusals.LINKED_CONTENT)
-    elif not _is_plain(target, source, xml=kind not in _NOT_XML):
+    elif not _is_plain(target, depth, xml=kind not in _NOT_XML):
         raise errors.RefusedError(*refusals.MISLABELLED)
 
 
-def check(node: etree._Element, source: str) -> None:
+def check(node: etree._Element, depth: int) -> None:
     """Refuses a relationship that is not listed or reaches outside.
 
     Args:
         node: One Relationship element.
-        source: The name of the part it belongs to.
+        depth: The folders that the part it belongs to is in.
 
     Raises:
         errors.RefusedError: The relationship is not allowed.
@@ -193,4 +202,4 @@ def check(node: etree._Element, source: str) -> None:
     if node.get("TargetMode", "").lower() == "external":
         _check_outside(kind, target)
     else:
-        _check_inside(kind, target, source)
+        _check_inside(kind, target, depth)

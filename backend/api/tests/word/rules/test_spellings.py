@@ -101,6 +101,18 @@ def test_names_an_unplain_target_as_the_reason(kind: str, target: str) -> None:
     _refuses(data, "labelled")
 
 
+@pytest.mark.parametrize(
+    "target",
+    ["media\\a.png", "a?b", "media//a.png", "..", "/../a.png"],
+    ids=["backslash", "query", "empty-step", "no-name", "above-the-top"],
+)
+def test_refuses_an_unplain_path_to_a_part_that_is_not_xml(
+    target: str,
+) -> None:
+    """Checks the rules that hold whatever the part is."""
+    _refuses(documents.docx(links=(("image", target),)), "labelled")
+
+
 @pytest.mark.parametrize("kind", ["comments", "numbering"])
 def test_names_a_folder_for_relationships_as_the_reason(kind: str) -> None:
     """Checks a name that LibreOffice reads no part through."""
