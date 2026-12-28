@@ -25,13 +25,14 @@ from app.word.rules import xml_parts
 
 
 def _checked_workbook_targets(
-    root: etree._Element, source_type: str | None
+    root: etree._Element, source: str, source_type: str | None
 ) -> Iterator[str]:
     """Checks each relationship of a part.
 
     Args:
         root: The relationships part.
-        source_type: The content type of the part they belong to.
+        source: The name of the part they belong to.
+        source_type: That part's content type.
 
     Yields:
         The target of each embedded package.
@@ -40,7 +41,7 @@ def _checked_workbook_targets(
         errors.RefusedError: A relationship is not allowed.
     """
     for node in parts.relationship_elements(root):
-        relationships.check(node)
+        relationships.check(node, source)
         if workbooks.checked_embedding(node, source_type):
             yield node.get("Target", "")
 
@@ -146,13 +147,13 @@ def _check_relationship_parts(
             continue
         root = xml_reading.parse(package.read(name))
         source = parts.source_of(name)
-        targets = _checked_workbook_targets(root, types.get(source))
+        targets = _checked_workbook_targets(root, source, types.get(source))
         linked = parts.linked_names(source, targets)
         _check_workbooks(package, linked, checked)
         # Only the list in the _rels folder beside a part is that part's.
         if name == parts.rels_name(source):
             found.used[source] = _types_by_id(root, shared)
-        found.xml.update(parts.readable_names(source, _xml_targets(root)))
+        found.xml.update(parts.linked_names(source, _xml_targets(root)))
         left.read(name, root, has_fields=False)
     return found
 

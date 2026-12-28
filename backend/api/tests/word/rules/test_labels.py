@@ -59,11 +59,10 @@ def test_refuses_imported_files_and_controls(body: str) -> None:
     _refuses(data, "imported file")
 
 
-@pytest.mark.parametrize("kind", ["image", "customXml", "hyperlink", "chart"])
+@pytest.mark.parametrize("kind", ["image", "customXml", "chart"])
 def test_refuses_an_imported_file_under_any_label(kind: str) -> None:
     """Checks that the relationship's type does not decide."""
-    # A place, so that the rule about links does not refuse it first.
-    data = documents.docx(_CHUNK, links=((kind, "#a.html"),))
+    data = documents.docx(_CHUNK, links=((kind, "a.html"),))
 
     _refuses(data, "imported file")
 
@@ -195,6 +194,13 @@ def test_judges_the_uses_in_a_header() -> None:
     _refuses(data, "labelled")
 
 
+def test_refuses_an_imported_file_under_a_link_label() -> None:
+    """Checks the type that the rule about links sees first."""
+    data = documents.docx(_CHUNK, links=(("hyperlink", "#a.html"),))
+
+    _refuses(data, "imported file")
+
+
 def test_accepts_each_element_with_its_own_label() -> None:
     """Checks headers, footers, links and the attached template."""
     body = (
@@ -239,7 +245,7 @@ def test_is_not_misled_by_relationships_that_no_part_has() -> None:
     ("kind", "target"),
     [
         ("header", "a.rels"),
-        ("comments", "a.rels#x"),
+        ("comments", "a.rels"),
         ("image", "a.rels"),
         ("image", "b.rels"),
     ],
@@ -256,8 +262,8 @@ def test_checks_a_relationships_part_as_content_too(
     _refuses(data, "imported file")
 
 
-def test_opens_a_part_that_is_also_the_folder_of_the_main_part() -> None:
-    """Checks a layout that puts a relationships part among the field parts."""
+def test_refuses_a_target_that_names_its_own_folder() -> None:
+    """Checks a layout that would put a relationships part among fields."""
     data = documents.archive(
         {
             "[Content_Types].xml": documents.content_types(
@@ -272,7 +278,7 @@ def test_opens_a_part_that_is_also_the_folder_of_the_main_part() -> None:
         }
     )
 
-    assert len(packages.open_package(data)) == 2
+    _refuses(data, "labelled")
 
 
 _UNNAMED = "word/a.bin"
@@ -376,53 +382,154 @@ def test_refuses_a_link_that_is_not_a_place_in_the_document(
     _refuses(data, "place in the document")
 
 
-@pytest.mark.parametrize("target", ["#top", " #_Toc1", ""])
-def test_accepts_a_link_to_a_place_in_the_document(target: str) -> None:
-    """Checks the links that stay inside."""
-    assert packages.open_package(documents.docx(links=(("hyperlink", target),)))
-
-
-@pytest.mark.parametrize(
-    ("target", "name"),
-    [
-        ("a.bin#x", "word/a.bin"),
-        ("a.bin?x", "word/a.bin"),
-        ("a.bin#/../x", "word/a.bin"),
-        ("a%41.bin", "word/a%41.bin"),
-        ("a%23.bin?x", "word/a%23.bin"),
-    ],
-)
-def test_checks_the_part_that_libreoffice_reads(target: str, name: str) -> None:
-    """Checks a target that LibreOffice reads as written, up to "#" or "?"."""
-    data = documents.docx(
-        parts={name: documents.part("numbering", _CHUNK)},
-        links=(("numbering", target),),
-        types={name: "application/octet-stream"},
-    )
-
-    _refuses(data, "imported file")
-
-
 @pytest.mark.parametrize("namespace", ["urn:x", ""], ids=["other", "none"])
 @pytest.mark.parametrize(
-    ("kind", "body", "named"),
+    ("entry", "body", "named"),
     [
-        ("hyperlink", "<w:p/>", "link"),
-        ("image", _section("headerReference"), "labelled"),
+        (("hyperlink", "file:///a", "External"), "<w:p/>", "link"),
+        (("image", "a.xml"), _section("headerReference"), "labelled"),
     ],
+    ids=["outside-link", "header-picture"],
 )
 def test_judges_a_relationship_in_any_namespace(
-    namespace: str, kind: str, body: str, named: str
+    namespace: str,
+    entry: tuple[str, str] | tuple[str, str, str],
+    body: str,
+    named: str,
 ) -> None:
     """Checks entries that LibreOffice reads whatever their namespace."""
-    listed = documents.relationships((kind, "file:///a", "External"))
+    listed = documents.relationships(entry)
     data = documents.docx(
         body,
         parts={
+            "word/a.xml": "<a/>",
             "word/_rels/document.xml.rels": listed.replace(
                 "<Relationship Id", f'<Relationship xmlns="{namespace}" Id'
-            )
+            ),
         },
     )
 
-    _refuses(data, "linked" if kind == "image" else named)
+    _refuses(data, named)
+
+
+# Each leads one reader or another to a different part, or can.
+_UNPLAIN = [
+    "x//../h.bin",
+    "x/.//../h.bin",
+    "x//./../h.bin",
+    "x/y//../../h.bin",
+    "x//y/../../h.bin",
+    "x/y/..//../h.bin",
+    "x/../h.bin",
+    "./h.bin",
+    ".//h.bin",
+    "h.bin/",
+    "h.bin/.",
+    "../../h.bin",
+    "/word/x/../h.bin",
+    "..\\word\\h.bin",
+    "h.bin#x",
+    "h.bin?x",
+    "h%2Ebin",
+    "h%41.bin",
+    "h .bin",
+    "h.bin&#9;",
+    "h\u00e9.bin",
+    "h.bin;x",
+    "",
+    "_rels/h.bin",
+    "x/_RELS/h.bin",
+    "x/_rels",
+]
+
+
+def _found_by(way: str, target: str) -> bytes:
+    """Builds a document that reaches a part by one of the ways there are.
+
+    Returns:
+        The package's bytes.
+    """
+    if way == "main":
+        return documents.archive(
+            {
+                "[Content_Types].xml": documents.content_types(
+                    {"word/h.bin": documents.MAIN}
+                ),
+                "_rels/.rels": documents.relationships(
+                    ("officeDocument", f"word/{target}")
+                ),
+                "word/h.bin": documents.part("document", "<w:body/>"),
+            }
+        )
+    kind = {"header": "header", "footnotes": "footnotes", "type": "numbering"}
+    return documents.docx(
+        parts={"word/h.bin": documents.part("hdr", "<w:p/>")},
+        links=((kind[way], target),),
+    )
+
+
+@pytest.mark.parametrize("way", ["header", "main", "footnotes", "type"])
+@pytest.mark.parametrize("target", _UNPLAIN)
+def test_refuses_a_target_that_is_not_written_plainly(
+    way: str, target: str
+) -> None:
+    """Checks that only a target read alike by every program is followed."""
+    with pytest.raises(errors.RefusedError):
+        packages.open_package(_found_by(way, target))
+
+
+@pytest.mark.parametrize("kind", ["image", "comments", "numbering"])
+@pytest.mark.parametrize(
+    "target",
+    [
+        "x//../h.bin",
+        "x/../h.bin",
+        "./h.bin",
+        "../../h.bin",
+        "h.bin#x",
+    ],
+)
+def test_names_an_unplain_target_as_the_reason(kind: str, target: str) -> None:
+    """Checks the message, with a part that nothing else refuses."""
+    data = documents.docx(links=((kind, target),))
+
+    _refuses(data, "labelled")
+
+
+@pytest.mark.parametrize("kind", ["comments", "numbering"])
+def test_names_a_folder_for_relationships_as_the_reason(kind: str) -> None:
+    """Checks a name that LibreOffice reads no part through."""
+    data = documents.docx(links=((kind, "x/_rels/h.bin"),))
+
+    _refuses(data, "labelled")
+
+
+@pytest.mark.parametrize(
+    ("kind", "target"),
+    [
+        ("numbering", "/word/a_b-1.xml"),
+        ("customXml", "../customXml/item1.xml"),
+        ("image", "media/%C3%BC%201.png"),
+        ("image", "/word/media/a.png"),
+        ("image", "../NULL"),
+    ],
+)
+def test_accepts_a_plainly_written_target(kind: str, target: str) -> None:
+    """Checks the spellings that documents use."""
+    assert packages.open_package(documents.docx(links=((kind, target),)))
+
+
+@pytest.mark.parametrize(
+    "target", ["", "\u3000#x", "\u00a0#x", "\u2003", "a#x"]
+)
+def test_refuses_a_link_inside_the_file_without_a_place(target: str) -> None:
+    """Checks that only XML white space is dropped from such a link."""
+    data = documents.docx(links=(("hyperlink", target),))
+
+    _refuses(data, "place in the document")
+
+
+@pytest.mark.parametrize("target", ["#top", " &#9;&#10;&#13;#_Toc1 "])
+def test_accepts_a_place_with_xml_white_space_around_it(target: str) -> None:
+    """Checks the four characters that XML takes for white space."""
+    assert packages.open_package(documents.docx(links=(("hyperlink", target),)))

@@ -63,9 +63,15 @@ def check(root: etree._Element, kinds: Mapping[str, Collection[str]]) -> None:
     """
     if not kinds:
         return
+    # A part can use one relationship a great many times.
+    judged: set[tuple[str, str]] = set()
     for node in root.iter(etree.Element):
         for attribute, key in node.items():
             if str(attribute).startswith(_RELATIONSHIP_ATTRIBUTES):
                 element = etree.QName(node).localname
-                if not all(_fits(element, k) for k in kinds.get(str(key), ())):
-                    raise errors.RefusedError(*refusals.MISLABELLED)
+                use = (element, str(key))
+                if use not in judged:
+                    types = kinds.get(use[1], ())
+                    if not all(_fits(element, kind) for kind in types):
+                        raise errors.RefusedError(*refusals.MISLABELLED)
+                    judged.add(use)

@@ -660,7 +660,7 @@ def test_checks_a_workbook_once_however_often_it_is_linked(
     targets = documents.relationships(
         ("package", "../embeddings/a.xlsx"),
         ("package", "../embeddings/a.xlsx"),
-        ("package", "./../embeddings/A.xlsx"),
+        ("package", "/word/embeddings/A.xlsx"),
     )
     data = documents.docx(
         parts={

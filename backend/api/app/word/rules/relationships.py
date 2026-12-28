@@ -4,6 +4,9 @@ The kinds are relationship types of ECMA-376 and of Microsoft's extensions to
 it, as the Open XML SDK lists them.
 """
 
+import posixpath
+import re
+
 from lxml import etree
 
 from app import errors
@@ -14,6 +17,8 @@ from app.word.rules import addresses
 _OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
 _HYPERLINK = f"{_OFFICE}hyperlink"
 _TEMPLATE = f"{_OFFICE}attachedTemplate"
+# Every program reads a name made of these alike.
+_PLAIN_NAME = re.compile(r"[A-Za-z0-9_.-]+")
 _EMBEDDED = ("/oleobject", "/control", "/activexcontrolbinary", "/afchunk")
 
 
@@ -106,6 +111,44 @@ def leads_to_xml(node: etree._Element) -> bool:
     return node.get("Type", "") not in _NOT_XML
 
 
+def _is_plain(target: str, source: str, *, xml: bool) -> bool:
+    """Checks that a path to a part can be read in one way only.
+
+    Programs differ on empty steps, "." and ".." among the names, backslashes,
+    "#" and "?". They also differ on how a name is spelled, which matters for
+    the parts that are XML, as only those are read.
+
+    Args:
+        target: The path, from the top if it starts with "/", otherwise from
+            the folder of its source.
+        source: The name of the part that the relationship belongs to.
+        xml: Whether the path leads to an XML part.
+
+    Returns:
+        True if it is written plainly.
+    """
+    if any(character in target for character in "\\?#"):
+        return False
+    folder = posixpath.dirname(source)
+    above = len(folder.split("/")) if folder else 0
+    steps = target.split("/")
+    if target.startswith("/"):
+        del steps[0]
+        above = 0
+    # ".." only leads, and never out of the package.
+    ups = 0
+    while ups < len(steps) and steps[ups] == "..":
+        ups += 1
+    names = steps[ups:]
+    if ups > above or not names or any(n in ("", ".", "..") for n in names):
+        return False
+    # LibreOffice keeps the name _rels for relationships, and reads no part
+    # through it.
+    return not xml or all(
+        _PLAIN_NAME.fullmatch(n) and n.lower() != "_rels" for n in names
+    )
+
+
 def _check_outside(kind: str, target: str) -> None:
     if kind == _HYPERLINK:
         if not addresses.is_allowed_link(target):
@@ -117,23 +160,26 @@ def _check_outside(kind: str, target: str) -> None:
         raise errors.RefusedError(*refusals.LINKED_CONTENT)
 
 
-def _check_inside(kind: str, target: str) -> None:
+def _check_inside(kind: str, target: str, source: str) -> None:
     if kind not in _LISTED:
         raise errors.RefusedError(*refusals.EXTRA_PART)
     if kind == _HYPERLINK:
         # A relative address leads to a file beside the document.
-        place = target.strip()
-        if place and not place.startswith("#"):
+        place = target.strip(" \t\r\n")
+        if not place.startswith("#"):
             raise errors.RefusedError(*refusals.LINK)
     elif addresses.is_address(target):
         raise errors.RefusedError(*refusals.LINKED_CONTENT)
+    elif not _is_plain(target, source, xml=kind not in _NOT_XML):
+        raise errors.RefusedError(*refusals.MISLABELLED)
 
 
-def check(node: etree._Element) -> None:
+def check(node: etree._Element, source: str) -> None:
     """Refuses a relationship that is not listed or reaches outside.
 
     Args:
         node: One Relationship element.
+        source: The name of the part it belongs to.
 
     Raises:
         errors.RefusedError: The relationship is not allowed.
@@ -147,4 +193,4 @@ def check(node: etree._Element) -> None:
     if node.get("TargetMode", "").lower() == "external":
         _check_outside(kind, target)
     else:
-        _check_inside(kind, target)
+        _check_inside(kind, target, source)
