@@ -382,3 +382,28 @@ def test_refuses_a_link_to_a_relationships_part_with_a_fragment() -> None:
     )
 
     _refuses(data, "labelled")
+
+
+@pytest.mark.parametrize("namespace", ["urn:x", ""], ids=["other", "none"])
+@pytest.mark.parametrize(
+    ("kind", "body", "named"),
+    [
+        ("hyperlink", "<w:p/>", "link"),
+        ("image", _section("headerReference"), "labelled"),
+    ],
+)
+def test_judges_a_relationship_in_any_namespace(
+    namespace: str, kind: str, body: str, named: str
+) -> None:
+    """Checks entries that LibreOffice reads whatever their namespace."""
+    listed = documents.relationships((kind, "file:///a", "External"))
+    data = documents.docx(
+        body,
+        parts={
+            "word/_rels/document.xml.rels": listed.replace(
+                "<Relationship Id", f'<Relationship xmlns="{namespace}" Id'
+            )
+        },
+    )
+
+    _refuses(data, "linked" if kind == "image" else named)

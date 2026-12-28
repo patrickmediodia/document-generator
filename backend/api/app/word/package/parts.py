@@ -13,7 +13,6 @@ from app.word import refusals
 from app.word.package import archive
 from app.word.package import xml_reading
 
-_RELS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 _OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
 _TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 # The relationship types that hold fields, in the order they are read.
@@ -120,10 +119,12 @@ def is_xml(name: str, content_type: str) -> bool:
 def relationship_elements(root: etree._Element) -> Iterator[etree._Element]:
     """Finds the relationships that a relationships part lists.
 
+    LibreOffice reads an entry whatever its namespace, so all of them count.
+
     Returns:
         Each Relationship element.
     """
-    return root.iter(f"{_RELS}Relationship")
+    return root.iter("{*}Relationship")
 
 
 def content_types(package: archive.Archive) -> dict[str, str]:
