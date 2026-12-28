@@ -1,23 +1,14 @@
 # Requirements and correctness
 
-Challenge whether the change delivers the approved outcome, observes every
-applicable invariant and stays within the approved scope.
+Does the change deliver the approved outcome, keep every invariant and stay in
+scope?
 
-## Investigate
+- Trace each criterion from entry point to observable result, including
+  boundaries, errors and assumptions about inputs.
+- Try unusual, missing and ambiguous inputs, empty collections and state changes
+  in unexpected order.
+- Look for changes outside scope, and requirements met in letter while their
+  purpose fails.
 
-- Trace the acceptance criteria through entry points, decisions, state changes
-  and observable results. Check preconditions, postconditions, boundaries,
-  error behavior and assumptions about inputs.
-- Consider valid but unusual inputs, missing or ambiguous inputs, empty
-  collections, state transitions in unexpected order and other domain-specific
-  edge cases.
-- Compare the implementation and actual behavior with requirements. Look for
-  unintended changes outside scope and requirements that could be satisfied
-  superficially while their intended outcome fails.
-
-## Evidence
-
-Identify the criterion or invariant, the affected location and a concrete
-scenario with expected and actual behavior. Explain why the evidence
-establishes a pass, failure or gap. Identify ambiguity that requires a
-designated human decision.
+For each finding, give the criterion or invariant, the location and a scenario
+with expected and actual behavior. Name any ambiguity that needs a human.

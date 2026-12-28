@@ -1,22 +1,19 @@
 # Reliability and resilience
 
-Challenge whether the system can preserve consistent state and recover from
-interruption, partial failures, repeated execution and concurrent operations.
+Does state stay consistent, and can it be recovered, after interruption, partial
+failure, repeated execution and concurrent operations?
 
-## Investigate
+- Trace side effects and state changes across persistence and dependency
+  boundaries. Consider a timeout with an unknown outcome and partial writes.
+- Check whether a retried, repeated or overlapping operation can leave
+  inconsistent state or lose work. Check ordering and stale state.
+- Check cleanup, error propagation, rollback and recovery instructions.
+- Check that an operator can tell the current state and resume safely.
 
-- Trace side effects and state transitions across dependency and persistence
-  boundaries. Consider interrupted execution, timeout with an uncertain
-  outcome, partial writes and downstream failures.
-- Check retries, duplicate execution, ordering, concurrency, stale state and
-  recovery. Examine whether a repeated or overlapping operation could produce
-  an inconsistent result or lose work.
-- Assess cleanup, error propagation, rollback, recovery instructions and
-  observability. Consider how operators determine the current state and resume
-  safely.
+For each finding, give:
 
-## Evidence
-
-Describe the starting state, relevant sequence of events, required invariant
-and observed or plausible failure outcome. Point to the supporting code or
-checks and explain what recovery or control is needed.
+- the starting state and the sequence of events
+- the rule that should hold
+- the failure that you observed or think plausible
+- the code or check that supports it
+- the recovery or control needed

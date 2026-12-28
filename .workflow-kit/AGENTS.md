@@ -1,39 +1,62 @@
 # Working on this project
 
-Follow project instructions, conventions and host requirements. Inspect existing
-work and, when resuming, check the latest handoff against the current revision.
-Answer questions directly when no change is requested.
+Inspect existing work and, when you resume, check the latest handoff against the
+current revision. If no change is requested, answer directly.
 
-For changes, the main agent orchestrates. It does small changes and publication
-steps itself, and gives other work to fresh workers. The orchestrator reads the
-[workflow index](workflow/README.md) before acting, uses its routes for new
-changes and resumed pull requests, checks gates and presents decisions to
-designated humans for approval.
+For a change, the main agent is the orchestrator:
 
-If you were dispatched as a worker, follow your brief and role, plus these
-project instructions. Read the workflow guides they name. You do not need the
-workflow index.
+- Read the [workflow index](workflow/README.md) before acting, and follow it.
+- Do Lightweight changes and publication steps yourself. Above Lightweight, give
+  other work, including fixes, to fresh workers.
+- Check each gate, and bring approval decisions to the designated human.
 
-## Engineering principles
+A worker follows its brief, its role and this file, and reads the guides they
+name. Workers do not need the workflow index.
 
-Apply the
-[engineering principles](workflow/implementation.md#engineering-principles)
-to design and code. Workers read them when their brief says so.
+## Start of a session
 
-## Coding conventions
+If `components` in `.workflow-kit/manifest.json` includes `local`, the main
+agent starts each session by running `workflow-kit roles --apply` from the
+project root, without asking. Workers skip this.
 
-Apply the
-[coding conventions](workflow/implementation.md#coding-conventions) and
-applicable language guidance to code. Workers read them when their brief says
-so. Run required project checks before handoff. When contributing to Workflow
-Kit itself, use the contributor-only development checks in
-`docs/contributing.md`.
+- Say in one line what it fetched, if anything.
+- If it fails, say why in one line and continue.
+  - For `Invalid component selection.`, say that the command is too old and link
+    [the update steps](https://github.com/patrickmediodia/workflow-kit/blob/main/docs/setup/README.md#update-the-command).
+  - If the command is missing or cannot read the project, link
+    [the setup guide](https://github.com/patrickmediodia/workflow-kit/blob/main/docs/setup/README.md#set-up-a-cloned-project).
+- Do not install software, change permissions, run recovery or change an edited
+  file.
 
-Never write comments about history or backwards compatibility. Describe what the
-code does now.
+## When to read more
 
-## Reflect at ticket completion
+Apply each when its case fits.
 
-The host follows the [reflection procedure](workflow/publication.md#reflection)
-once per ticket after merge and any applicable deployment verification, or
-immediately on an explicit "remember this" request.
+- Designing or writing code:
+  [engineering principles](workflow/implementation.md#engineering-principles)
+  and [coding conventions](workflow/implementation.md#coding-conventions).
+  Workers read these when their brief or role says so.
+- Adding a rule, repeating a manual step or correcting a mistake again:
+  [enforce rules](workflow/implementation.md#enforce-rules). Prefer a check to
+  an instruction.
+- Saying whether acceptance criteria are met, even with no change to make:
+  [judge each result](workflow/verification.md#judge-each-result).
+- Writing, editing or shortening documentation, guides, agent instructions,
+  issues, pull requests, comments on them, briefs or handoffs: start the
+  `write-docs-and-issues` skill before you change the text. Without the skill,
+  read [Writing](workflow/artifacts.md#writing).
+- A ticket has merged, or the user says "remember this":
+  [reflection](workflow/publication.md#reflection).
+- Changing Workflow Kit itself: also follow `docs/contributing.md`.
+
+## Save context
+
+- Search first, then read only the lines you need. Read a whole file if it is
+  short, or if your task, brief or role needs all of it.
+- Do not read a file again unless it changed or you no longer have what you need
+  from it.
+- Save long command output outside the repository. Show the exit status,
+  failures, warnings, skipped checks and a short summary.
+
+Never skip evidence, required reading or a check to save context. If a shortened
+result leaves doubt, read the rest.

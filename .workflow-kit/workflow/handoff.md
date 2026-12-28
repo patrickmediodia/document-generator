@@ -1,21 +1,24 @@
 # Worker handoff
 
-Do only the step in your brief. Read everything your brief and role require
-before acting.
+Every worker follows these rules, including a read-only or manual one.
 
-If required reading or input is missing, cannot be opened or conflicts, stop
-and report it as a blocker. Name what is missing and why you need it. If you
-had to open another guide to finish, say which one and why.
+Do only the step in your brief. Before you act, read everything your brief and
+role require.
 
-You may send ordinary questions, discoveries and progress messages. Say when
-you are blocked and when you resume. Finish with a clear handoff in natural
-language, with optional Markdown. Give:
+If required reading or input is missing, cannot be opened or conflicts, stop and
+report it as a blocker. Say which input is missing or conflicting, and why you
+need it. If you had to open another guide to finish, say which guide and why.
 
-- **Outcome.** Completed, Blocked or Needs decision. Completed means the
-  assigned step meets its criteria.
-- **Results and evidence.** Include the revision, links and any material
+Say when you are blocked and when you resume.
+
+End with a handoff in natural language or Markdown:
+
+- **Outcome.** Completed, Blocked or Needs decision. Completed means that your
+  step meets its criteria. A finished review is Completed even when its verdict
+  requests changes.
+- **Results and evidence.** The revision, links and any material decision or
   deviation.
-- **Outstanding work.** Explain each blocker, gap or decision needed.
+- **Outstanding work.** Each blocker, gap or decision needed.
 
-This applies to every worker, including those with read-only access or a manual
-assignment.
+Keep it short. Point to commits, files and lines. Paste only what the reader
+must decide on or cannot open.

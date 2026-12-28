@@ -14,3 +14,8 @@ test-results/
 
 # Settings of one computer, read by Compose.
 .env
+# workflow-kit:start
+/.claude/
+/.codex/
+/.agents/
+# workflow-kit:end
