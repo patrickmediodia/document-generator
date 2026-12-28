@@ -33,8 +33,10 @@ def _refuses(data: bytes, named: str) -> None:
     [
         _CHUNK,
         f"<w:tbl><w:tr><w:tc>{_CHUNK}<w:p/></w:tc></w:tr></w:tbl>",
-        f"<mc:AlternateContent><mc:Fallback>{_CHUNK}</mc:Fallback>"
-        "</mc:AlternateContent>",
+        (
+            f"<mc:AlternateContent><mc:Fallback>{_CHUNK}</mc:Fallback>"
+            "</mc:AlternateContent>"
+        ),
         f'<s:altChunk {_STRICT} {_R} r:id="r0"/>',
         f'<w:subDoc {_R} r:id="r0"/>',
         f'<w:r><w:object><w:control {_R} r:id="r0"/></w:object></w:r>',
@@ -286,8 +288,10 @@ def test_checks_such_a_part_that_another_part_links_to() -> None:
         "printerSettings",
         "http://schemas.microsoft.com/office/2007/relationships/hdphoto",
         "http://schemas.microsoft.com/office/2007/relationships/customData",
-        "http://schemas.openxmlformats.org/package/2006/relationships/"
-        "metadata/thumbnail",
+        (
+            "http://schemas.openxmlformats.org/package/2006/relationships/"
+            "metadata/thumbnail"
+        ),
     ],
 )
 def test_leaves_a_part_that_its_label_says_is_binary(kind: str) -> None:
@@ -329,6 +333,4 @@ def test_refuses_a_link_that_is_not_a_place_in_the_document(
 @pytest.mark.parametrize("target", ["#top", " #_Toc1", ""])
 def test_accepts_a_link_to_a_place_in_the_document(target: str) -> None:
     """Checks the links that stay inside."""
-    assert packages.open_package(
-        documents.docx(links=(("hyperlink", target),))
-    )
+    assert packages.open_package(documents.docx(links=(("hyperlink", target),)))

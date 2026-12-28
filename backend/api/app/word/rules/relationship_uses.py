@@ -5,6 +5,7 @@ alone, so the type says what a part is only if the element agrees.
 """
 
 from collections.abc import Collection, Mapping
+from typing import cast
 
 from lxml import etree
 
@@ -24,15 +25,16 @@ _NEEDED = {
     "headerReference": f"{_OFFICE}header",
     "footerReference": f"{_OFFICE}footer",
 }
+_STRICT = "http://purl.oclc.org/ooxml/officeDocument/relationships"
 # The namespaces of the attributes that name a relationship.
 _NAMESPACES = {
     "r": markup.OFFICE_RELATIONSHIPS,
-    "s": "http://purl.oclc.org/ooxml/officeDocument/relationships",
+    "s": _STRICT,
     "o": markup.OFFICE_VML.strip("{}"),
 }
 _RELATIONSHIP_ATTRIBUTES = (
-    f"{{{_NAMESPACES['r']}}}",
-    f"{{{_NAMESPACES['s']}}}",
+    f"{{{markup.OFFICE_RELATIONSHIPS}}}",
+    f"{{{_STRICT}}}",
     f"{markup.OFFICE_VML}relid",
 )
 _USERS = etree.XPath("//*[@r:* or @s:* or @o:relid]", namespaces=_NAMESPACES)
@@ -69,10 +71,8 @@ def check(root: etree._Element, kinds: Mapping[str, Collection[str]]) -> None:
     """
     if not kinds:
         return
-    users = _USERS(root)
-    assert isinstance(users, list)
-    for node in users:
-        assert isinstance(node, etree._Element)
+    # The path selects elements, so it returns a list of them.
+    for node in cast("list[etree._Element]", _USERS(root)):
         element = etree.QName(node).localname
         for attribute, key in node.attrib.items():
             if str(attribute).startswith(_RELATIONSHIP_ATTRIBUTES) and not all(
