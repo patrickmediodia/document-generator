@@ -334,8 +334,9 @@ remove in Word.
 | Parts of the document | Only [listed kinds](../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
 | Linked pictures and other linked content | Refused |
 | Labels of parts | A header, footer or link must use a relationship of its own type, and only a link can use a link's type. The same holds for the attached template. A part whose type means XML is checked as XML, whatever its name |
+| Paths between parts | Written plainly: no empty or `.` step, `..` only at the start and never above the package, and no backslash, `#` or `?`. A path to an XML part uses only the letters A to Z, digits, `.`, `_` and `-`, with no step named `_rels`. A file that stores a part under a name with a backslash or an empty, `.` or `..` step counts as damaged |
 | Attached template | A path that starts with a drive letter, or `file:///` followed by a drive letter or by one of the folders `Applications`, `Library`, `Users`, `Volumes`, `private`, `data`, `home`, `media`, `mnt`, `opt`, `root`, `run`, `srv`, `tmp`, `usr` or `var`, in any case. Web and network addresses and Windows device paths are refused, as are `file:///` paths with `.` or `..` |
-| Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
+| Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative and empty links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
 | Word fields | Only [listed codes](../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
 | Online video | Refused, as it holds web page code |
 | Mail merge data source | Refused |
