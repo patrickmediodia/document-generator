@@ -10,6 +10,7 @@ from app.routers import health
 from app.routers import pdfs
 from app.routers import recycle_bin
 from app.routers import templates
+from app.web import early_answers
 from app.web import exception_handlers
 from app.web import response_headers
 
@@ -50,6 +51,8 @@ def create_app(
             path for path in api_pages if path and not serves_page
         ),
     )
+    # Added last, so that it is outside every other answer.
+    application.add_middleware(early_answers.EarlyAnswers)
     exception_handlers.register(application)
     application.include_router(health.router)
     application.include_router(templates.router)

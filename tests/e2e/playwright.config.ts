@@ -67,10 +67,15 @@ export default defineConfig({
       use: {baseURL: 'http://127.0.0.1:15173'},
     },
     // The journey is enough to find where browser engines differ, apart from
-    // closing, where Firefox keeps the history in its own way.
+    // closing, where Firefox keeps the history in its own way, and a refusal
+    // that comes while the file is still being sent.
     {
       name: 'firefox',
-      testMatch: ['journey.spec.ts', 'closing.spec.ts'],
+      testMatch: [
+        'journey.spec.ts',
+        'closing.spec.ts',
+        'early-refusal.spec.ts',
+      ],
       use: {browserName: 'firefox'},
     },
     {
