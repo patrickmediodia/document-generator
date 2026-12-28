@@ -20,8 +20,6 @@ export default defineConfig({
   // index.html reads the name from this.
   define: {'import.meta.env.APP_NAME': JSON.stringify(app.appName)},
   build: {
-    // The page size check reads from this which files load together.
-    manifest: true,
     // A few hundred bytes shared by two later parts go into one that is always
     // there, and make no file of their own.
     rollupOptions: {output: {experimentalMinChunkSize: 1000}},

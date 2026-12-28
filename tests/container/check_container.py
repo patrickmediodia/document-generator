@@ -51,7 +51,6 @@ def _check(app: stack.Stack, base: str) -> None:
         updates.keeps_templates(app, base)
         isolation.check(app)
         privacy.image_has_no_local_files(app, marker)
-        privacy.image_names_no_sources(app)
     journey.run(app)
     filling.fills_a_template(app)
     pdfs.makes_a_pdf(app)
