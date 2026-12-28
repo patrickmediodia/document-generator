@@ -212,3 +212,40 @@ test('moves nothing for a search', async () => {
   expect(screen.queryByRole('link', {name: 'Invoice'})).toBeNull();
   expect(movements).toStrictEqual([]);
 });
+
+/** Notes, at every redraw, whether a message shows and the card is there. */
+function watchRedraws(message: string) {
+  const redraws: {isTold: boolean; isThere: boolean}[] = [];
+  const observer = new MutationObserver(() => {
+    redraws.push({
+      isTold: screen.queryByText(message) !== null,
+      isThere: screen.queryByRole('button', {name: 'Delete Invoice'}) !== null,
+    });
+  });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+  return redraws;
+}
+
+test('takes the card away in the redraw that says so', async () => {
+  await openGallery();
+  const redraws = watchRedraws('"Invoice" is in the recycle bin.');
+
+  await remove('Invoice');
+
+  expect(redraws.filter((now) => now.isTold === now.isThere)).toStrictEqual([]);
+});
+
+test('brings the card back in the redraw that says so', async () => {
+  await openGallery();
+  await remove('Invoice');
+  const redraws = watchRedraws('"Invoice" is back.');
+
+  press('Undo');
+  await screen.findByText('"Invoice" is back.');
+
+  expect(redraws.filter((now) => now.isTold !== now.isThere)).toStrictEqual([]);
+});

@@ -1,8 +1,8 @@
 /* Makes the client that keeps the server's data, with the app's defaults. */
 import {notifyManager, QueryClient} from '@tanstack/react-query';
 
-// A change to a list and the message about it then reach the page in one
-// redraw, which the cards' movement needs.
+// By default, Query's news waits for a timer and can reach the page a redraw
+// after the app's own state. Tests with fake timers need no timer for it either.
 notifyManager.setScheduler(queueMicrotask);
 
 export function createQueryClient(): QueryClient {
