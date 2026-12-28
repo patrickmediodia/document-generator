@@ -14,6 +14,7 @@ Status: Completed / Blocked / Needs decision
 
 - Revision (commit SHA):
 - Results and links:
+- File with the details:
 
 ## Outstanding
 

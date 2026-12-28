@@ -10,7 +10,7 @@ import start_documents as built
 
 _MATH = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 _EQUATION = f"<m:oMath {_MATH}><m:r><m:t>{{0}}</m:t></m:r></m:oMath>"
-_EMBEDDED = "<w:altChunk/>"
+_EMBEDDED = "<w:contentPart/>"
 _SPLIT = "<w:r><w:t>Ac<!--x-->me</w:t></w:r>"
 
 
@@ -74,7 +74,7 @@ _SHOWN = (
         "</w:sdtContent></w:sdt>"
     ),
     f"<w:p><w:r><w:t>{{0}}</w:t></w:r>{_EQUATION}</w:p>",
-    "<w:altChunk/><w:p><w:r><w:t>{0}</w:t></w:r></w:p>",
+    "<w:contentPart/><w:p><w:r><w:t>{0}</w:t></w:r></w:p>",
 )
 
 
@@ -93,7 +93,7 @@ def test_nothing_shown_is_missing_without_a_notice(
 
     if not notices:
         assert all(word in start for word in words), content
-        assert "altChunk" not in content
+        assert "contentPart" not in content
 
 
 @pytest.mark.parametrize(
