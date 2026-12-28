@@ -9,6 +9,16 @@ from starlette import requests
 
 from app import api_models
 from app import errors
+from app.processing import departure
+
+
+async def _end_wait_on_departure(
+    request: fastapi.Request, limit: asyncio.Timeout
+) -> None:
+    await departure.wait(request)
+    # A wait that has run out is ending already.
+    if not limit.expired():
+        limit.reschedule(asyncio.get_running_loop().time())
 
 
 class WorkQueue:
@@ -52,6 +62,36 @@ class WorkQueue:
         finally:
             self._taken -= 1
 
+    async def _take_turn(self, request: fastapi.Request) -> bool:
+        """Takes a turn, ending the wait as soon as the client leaves.
+
+        Nothing may be awaited after the turn is taken: the end of the wait
+        would then cancel a request that holds it.
+
+        Returns:
+            True if the client left, but the turn had come already.
+
+        Raises:
+            errors.RefusedError: The wait was too long.
+            requests.ClientDisconnect: The client left, and no turn was taken.
+        """
+        left = False
+        try:
+            async with asyncio.timeout(self._wait_seconds) as limit:
+                watcher = asyncio.create_task(
+                    _end_wait_on_departure(request, limit)
+                )
+                try:
+                    await self._turns.acquire()
+                finally:
+                    left = watcher.done()
+                    watcher.cancel()
+        except TimeoutError as error:
+            if left:
+                raise requests.ClientDisconnect from error
+            raise errors.RefusedError(*self._busy) from error
+        return left
+
     @contextlib.asynccontextmanager
     async def turn(self, request: fastapi.Request) -> AsyncIterator[None]:
         """Waits for a turn for a client that is still there.
@@ -63,15 +103,11 @@ class WorkQueue:
             errors.RefusedError: The wait was too long.
             requests.ClientDisconnect: The client left before its turn.
         """
-        try:
-            async with asyncio.timeout(self._wait_seconds):
-                await self._turns.acquire()
-        except TimeoutError as error:
-            raise errors.RefusedError(*self._busy) from error
+        left = await self._take_turn(request)
         try:
             # Nobody would see the result, and a retry would repeat the work
             # or store a file twice.
-            if await request.is_disconnected():
+            if left or await request.is_disconnected():
                 raise requests.ClientDisconnect
             yield
         finally:

@@ -126,6 +126,18 @@ class _Queue(stateful.RuleBasedStateMachine):
 
             self._do(both)
 
+    @stateful.rule(data=st.data())
+    def sender_disconnects_as_a_check_ends(self, data: st.DataObject) -> None:
+        checked = self._pick(data, "checking")
+        waiter = self._pick(data, "waiting")
+        if checked and waiter:
+
+            def both() -> None:
+                checked.end_check()
+                waiter.disconnect()
+
+            self._do(both)
+
     @stateful.rule(seconds=st.sampled_from([1.0, 5.0, 10.0, 30.0]))
     def time_passes(self, seconds: float) -> None:
         self.loop.now += seconds
@@ -140,6 +152,12 @@ class _Queue(stateful.RuleBasedStateMachine):
     def leaves_no_turn_free(self) -> None:
         assert (
             not self._count("waiting") or self._count("checking") == self.turns
+        )
+
+    @stateful.invariant()
+    def keeps_no_place_for_one_who_left(self) -> None:
+        assert not any(
+            upload.gone and upload.stage == "waiting" for upload in self.uploads
         )
 
     @stateful.invariant()

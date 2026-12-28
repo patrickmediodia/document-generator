@@ -742,6 +742,60 @@ def test_a_full_document_queue_holds_up_no_upload(
     _run(data_directory, test)
 
 
+def test_an_upload_whose_sender_leaves_frees_its_place_at_once(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the place of one who left, while every turn stays taken."""
+
+    async def test(app: _App) -> None:
+        held = [bytes([number]) for number in range(16)]
+        app.programs.held.update(held)
+        sent = [await app.send(content) for content in held]
+
+        sent[2].disconnect()
+        await _settle()
+
+        assert sent[2].task.done()
+        next_upload = await app.send(b"next")
+        assert not next_upload.status
+        # From now on, every check ends as soon as it starts.
+        app.programs.held.clear()
+        for content in held[:2]:
+            app.programs.finish(content)
+        for upload in [*sent, next_upload]:
+            await upload.answer()
+        assert next_upload.status == 201
+        assert held[2] not in app.programs.started
+
+    _run(data_directory, test)
+
+
+def test_one_who_stops_waiting_for_a_document_frees_the_place_at_once(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the place of one who left, while every turn stays taken."""
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        app.programs.hold_fillings = True
+        sent = [await app.fill(template) for _ in range(54)]
+
+        sent[4].disconnect()
+        await _settle()
+
+        assert sent[4].task.done()
+        next_request = await app.fill(template)
+        assert not next_request.status
+        app.programs.hold_fillings = False
+        for gate in app.programs.fillings:
+            gate.set()
+        assert await next_request.answer() == (200, "")
+        # One made no document: that of the one who left.
+        assert len(app.programs.fillings) == 54
+
+    _run(data_directory, test)
+
+
 def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
     client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
