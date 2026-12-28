@@ -5,7 +5,6 @@ alone, so the type says what a part is only if the element agrees.
 """
 
 from collections.abc import Collection, Mapping
-from typing import cast
 
 from lxml import etree
 
@@ -25,19 +24,12 @@ _NEEDED = {
     "headerReference": f"{_OFFICE}header",
     "footerReference": f"{_OFFICE}footer",
 }
-_STRICT = "http://purl.oclc.org/ooxml/officeDocument/relationships"
-# The namespaces of the attributes that name a relationship.
-_NAMESPACES = {
-    "r": markup.OFFICE_RELATIONSHIPS,
-    "s": _STRICT,
-    "o": markup.OFFICE_VML.strip("{}"),
-}
+# How the attributes that name a relationship start.
 _RELATIONSHIP_ATTRIBUTES = (
     f"{{{markup.OFFICE_RELATIONSHIPS}}}",
-    f"{{{_STRICT}}}",
+    "{http://purl.oclc.org/ooxml/officeDocument/relationships}",
     f"{markup.OFFICE_VML}relid",
 )
-_USERS = etree.XPath("//*[@r:* or @s:* or @o:relid]", namespaces=_NAMESPACES)
 
 
 def _fits(element: str, kind: str) -> bool:
@@ -71,11 +63,9 @@ def check(root: etree._Element, kinds: Mapping[str, Collection[str]]) -> None:
     """
     if not kinds:
         return
-    # The path selects elements, so it returns a list of them.
-    for node in cast("list[etree._Element]", _USERS(root)):
-        element = etree.QName(node).localname
-        for attribute, key in node.attrib.items():
-            if str(attribute).startswith(_RELATIONSHIP_ATTRIBUTES) and not all(
-                _fits(element, kind) for kind in kinds.get(str(key), ())
-            ):
-                raise errors.RefusedError(*refusals.MISLABELLED)
+    for node in root.iter(etree.Element):
+        for attribute, key in node.items():
+            if str(attribute).startswith(_RELATIONSHIP_ATTRIBUTES):
+                element = etree.QName(node).localname
+                if not all(_fits(element, k) for k in kinds.get(str(key), ())):
+                    raise errors.RefusedError(*refusals.MISLABELLED)
