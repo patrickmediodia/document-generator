@@ -328,6 +328,32 @@ def test_numbers_a_name_that_a_template_has(
     ]
 
 
+def test_compares_names_without_capitals_spaces_or_ways_of_writing(
+    store: template_store.TemplateStore,
+) -> None:
+    """Checks two ways of writing an accent, and other kinds of spaces."""
+    decomposed = unicodedata.normalize("NFD", "r\u00e9sum\u00e9")
+    given = [
+        "R\u00e9sum\u00e9",
+        "R\u00c9SUM\u00c9",
+        "  r\u00e9sum\u00e9 ",
+        decomposed,
+        "R\u00e9sum\u00e9\N{NO-BREAK SPACE}",
+        "Resume",
+    ]
+
+    names = [_upload(store, name, number) for number, name in enumerate(given)]
+
+    assert names == [
+        "R\u00e9sum\u00e9",
+        "R\u00c9SUM\u00c9 (2)",
+        "  r\u00e9sum\u00e9 (3)",
+        f"{decomposed} (4)",
+        "R\u00e9sum\u00e9 (5)",
+        "Resume",
+    ]
+
+
 def test_a_numbered_name_is_shortened_to_fit(
     store: template_store.TemplateStore,
 ) -> None:
