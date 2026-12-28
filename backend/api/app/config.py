@@ -1,9 +1,12 @@
 """Reads the application's settings from the environment."""
 
 import contextlib
-import dataclasses
 import os
 import pathlib
+from typing import Annotated
+
+import pydantic
+import pydantic_settings
 
 from app import errors
 
@@ -12,17 +15,61 @@ _DEFAULT_LIMIT_GB = "50"
 _GIGABYTE = 1024**3
 
 
-@dataclasses.dataclass(frozen=True)
-class Settings:
+class _Environment(pydantic_settings.BaseSettings):
+    """Values that environment variables of exactly these names set."""
+
+    # An empty variable means the default, like one that is unset. Code may
+    # build by field name, but a variable of that name would then be read too.
+    # The prefix applies to field names only, and no variable's name holds "=".
+    model_config = pydantic_settings.SettingsConfigDict(
+        case_sensitive=True,
+        env_ignore_empty=True,
+        env_prefix="=",
+        frozen=True,
+        validate_by_name=True,
+    )
+
+
+def _parted_as_path(value: object) -> object:
+    if isinstance(value, str):
+        return tuple(filter(None, value.split(os.pathsep)))
+    return value
+
+
+class Settings(_Environment):
     """What can be configured.
 
     Attributes:
         data_directory: Where templates are kept.
         converter_folders: The folders that converters connect in, one each.
+        frontend_directory: The built frontend, or None to leave it unserved.
+        backup_directory: Where copies of the library are saved, or None when
+            no folder is named.
     """
 
-    data_directory: pathlib.Path
-    converter_folders: tuple[pathlib.Path, ...] = ()
+    data_directory: pathlib.Path = pydantic.Field(
+        _DEFAULT_DATA_DIRECTORY, validation_alias="DOCGEN_DATA_DIR"
+    )
+    # `NoDecode` keeps the variable from being read as JSON.
+    converter_folders: Annotated[
+        tuple[pathlib.Path, ...],
+        pydantic_settings.NoDecode,
+        pydantic.BeforeValidator(_parted_as_path),
+    ] = pydantic.Field((), validation_alias="DOCGEN_CONVERTER_FOLDERS")
+    frontend_directory: pathlib.Path | None = pydantic.Field(
+        None, validation_alias="DOCGEN_FRONTEND_DIR"
+    )
+    backup_directory: pathlib.Path | None = pydantic.Field(
+        None, validation_alias="DOCGEN_BACKUP_DIR"
+    )
+
+
+class _LibraryLimit(_Environment):
+    """The limit, apart from `Settings` so that only its reader refuses it."""
+
+    gigabytes: str = pydantic.Field(
+        _DEFAULT_LIMIT_GB, validation_alias="DOCGEN_LIBRARY_LIMIT_GB"
+    )
 
 
 def read_settings() -> Settings:
@@ -31,14 +78,10 @@ def read_settings() -> Settings:
     Returns:
         DOCGEN_DATA_DIR as the data directory, or backend/data when it is unset
         or empty. The converter folders are those that
-        DOCGEN_CONVERTER_FOLDERS lists, parted as in PATH.
+        DOCGEN_CONVERTER_FOLDERS lists, parted as in PATH. DOCGEN_FRONTEND_DIR
+        and DOCGEN_BACKUP_DIR are None when unset or empty.
     """
-    directory = os.environ.get("DOCGEN_DATA_DIR") or _DEFAULT_DATA_DIRECTORY
-    folders = os.environ.get("DOCGEN_CONVERTER_FOLDERS", "").split(os.pathsep)
-    return Settings(
-        data_directory=pathlib.Path(directory),
-        converter_folders=tuple(map(pathlib.Path, filter(None, folders))),
-    )
+    return Settings()
 
 
 def read_frontend_directory() -> pathlib.Path | None:
@@ -48,8 +91,7 @@ def read_frontend_directory() -> pathlib.Path | None:
         DOCGEN_FRONTEND_DIR, or None when it is unset or empty, which leaves
         the frontend unserved.
     """
-    directory = os.environ.get("DOCGEN_FRONTEND_DIR")
-    return pathlib.Path(directory) if directory else None
+    return read_settings().frontend_directory
 
 
 def read_library_limit() -> int:
@@ -61,7 +103,7 @@ def read_library_limit() -> int:
     Raises:
         StartError: It is not a whole number above 0.
     """
-    value = os.environ.get("DOCGEN_LIBRARY_LIMIT_GB") or _DEFAULT_LIMIT_GB
+    value = _LibraryLimit().gigabytes
     # `int` alone would also take signs, spaces, underscores and other digits.
     gigabytes = 0
     if value.isascii() and value.isdigit():
@@ -83,5 +125,4 @@ def read_backup_directory() -> pathlib.Path | None:
     Returns:
         DOCGEN_BACKUP_DIR, or None when it is unset or empty.
     """
-    directory = os.environ.get("DOCGEN_BACKUP_DIR")
-    return pathlib.Path(directory) if directory else None
+    return read_settings().backup_directory

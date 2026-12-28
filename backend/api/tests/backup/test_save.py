@@ -180,6 +180,18 @@ def test_refuses_to_save_to_an_unnamed_folder(
     assert "DOCGEN_BACKUP_DIR" in printed[0]
 
 
+def test_saves_despite_a_wrong_library_limit(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that the limit of the app does not stop a backup."""
+    backups.add(folders.data, _FIRST)
+    monkeypatch.setenv("DOCGEN_LIBRARY_LIMIT_GB", "abc")
+
+    ran = folders.run("save")
+
+    assert ran.code == 0, ran.output
+
+
 def test_saves_nothing_without_a_library(folders: backups.Folders) -> None:
     """Checks a data directory that has no database."""
     ran = folders.run("save")
