@@ -101,7 +101,7 @@ async function expectUploadStatesToFit(page: Page, name: string) {
   await first.fulfill({
     status: 201,
     json: {
-      id: 'uploaded',
+      id: '00000000-0000-4000-8000-000000000001',
       name,
       uploaded_at: '2026-12-20T12:00:00Z',
       sha256: 'b832002d'.repeat(8),
@@ -131,7 +131,7 @@ async function expectUploadStatesToFit(page: Page, name: string) {
 /** The message about a stored file, and the dialog with the whole hash. */
 async function expectStoredStatesToFit(page: Page, name: string) {
   const stored = {
-    id: 'stored',
+    id: '00000000-0000-4000-8000-000000000002',
     name,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: 'feedc0de'.repeat(8),
