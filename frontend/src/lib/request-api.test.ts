@@ -79,6 +79,21 @@ test.each([
   });
 });
 
+test('has no usable answer when reading it fails', async () => {
+  vi.useRealTimers();
+  serveApi(() => Response.json({templates: []}));
+
+  await expect(
+    requestApi({
+      send: async (api, options) => api.listTemplates(options),
+      expectedStatuses: [200],
+      timeLimitMs: 10_000,
+      signal: new AbortController().signal,
+      read: () => Promise.reject(new Error('The file did not all arrive.')),
+    }),
+  ).resolves.toStrictEqual({kind: 'unanswered'});
+});
+
 test('keeps a refusal whose other name is not one', async () => {
   vi.useRealTimers();
   const body = {code: 'x', message: 'Why.', same_name: {id: 'no UUID'}};
