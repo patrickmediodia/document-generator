@@ -2,72 +2,46 @@
 
 ## Where to start
 
-Read only the sections relevant to the failure you want to catch. Keep the
-project's required checks, [risk minimums](risk.md#risk-levels) and
-[approval gates](approvals.md). No fixed test mix, coverage target or framework
-is required.
+1. Start with a concrete failure that a user or another component would see.
+2. Reuse a test that already catches the failure. Otherwise, write the simplest
+   check that reliably exposes it, at the boundary where it happens.
 
-### Test examples
+For a reported slowdown or a speed target, a test is not enough. Measure before
+and after under the same conditions.
 
-To choose a test:
+## Interface changes
 
-1. Start with a concrete failure that a user or another component would observe.
-2. Check the architecture, test conventions, existing coverage and constraints
-   such as available services and CI time.
-3. Reuse an existing test if it already catches the problem. Otherwise, prefer
-   the simplest check that reliably exposes it.
+For a change that affects how people use an interface, check that:
 
-A rounding bug might need only a unit test. A rollback bug needs a test that
-exercises the database boundary. If a new fixture, service or tool would help,
-explain what it would catch and what it would cost to run and maintain.
+- people can finish the task and recover from errors without help
+- keyboard users can reach each control and see where focus is
+- screen reader users can identify controls and hear errors
+- nothing is clipped or broken, including on a narrow screen
+
+Automated checks alone do not show that an interface is usable or accessible.
+Say what still needs a person to try it.
 
 ## Show that a test can fail
 
 When a test covers a behavior change or bug fix, or closes a gap, show that it
-fails without the correct code and passes with it.
+fails without the correct code and passes with it. Changes that keep behavior,
+such as refactors, documentation and formatting, need no such proof.
 
-- **Before the change.** Run the new test first.
-- **After the change.** In a throwaway copy, undo the change and keep the test.
+Get the failure in one of these ways:
+
+- **Before the change.** Run the new test.
+- **After the change.** Undo the change in a throwaway copy, and keep the test.
   One run can cover several tests.
 - **New code, or nothing to undo.** In a throwaway copy, plant a small bug in
-  the behavior the test covers.
+  the behavior that the test covers.
 
-Then check and record the result.
+Then check and record the result:
 
 - **Right reason.** The test must fail because the behavior is wrong. Import,
   setup and collection errors and unrelated failures do not count.
 - **Safe copy.** Never plant a bug in the working tree or a shared branch, or
-  run one against shared services or data. Confirm that the test loads its code
-  from the copy and passes there before you break anything.
-- **Record.** In the handoff and work record, give the revision, what you undid
-  or planted, the test and how it failed.
-- **Not feasible.** Say why, such as a service you cannot reach, and what you
-  checked instead.
-
-Changes that keep behavior the same, such as refactors, documentation and
-formatting, need no such proof. Writing tests first, mutation tools and mutation
-scores are optional.
-
-## User interfaces
-
-When a change affects how people interact with a product, consider:
-
-- **Usability.** Can representative users complete the task and recover from
-  errors without help?
-- **Accessibility.** Can keyboard users reach each control and see where focus
-  lands? Can screen reader users identify controls and hear errors?
-- **Visual regression.** Do screenshots taken under consistent conditions,
-  including a narrow screen, show clipped or broken layout?
-
-Automated checks alone cannot establish usability or accessibility. Flag
-questions that need human evaluation and distinguish them from observed results.
-
-## Performance
-
-For a reported slowdown, an agreed target or a likely change in latency,
-throughput, memory use or responsiveness, measure the affected operation under a
-representative workload. Compare it with the previous revision, using the same
-data, concurrency and environment, and with any agreed budget.
-
-Report the conditions, results and uncertainty. Flag missing measurements and
-limit conclusions to the workload you tested.
+  run one against shared services or data. Before you break anything, confirm
+  that the test loads its code from the copy and passes there.
+- **Record.** Put the revision, what you undid or planted, the test and how it
+  failed in the handoff and the work record.
+- **Not feasible.** Say why, and what you checked instead.

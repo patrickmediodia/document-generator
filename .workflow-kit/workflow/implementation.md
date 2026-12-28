@@ -2,64 +2,86 @@
 
 ## Worktrees and branches
 
-The first implementer on a ticket creates the worktree, or reuses the group's
-existing one, and reports its absolute path and branch. Later workers get that
-path from the orchestrator and skip this section.
+The first implementer on a ticket sets up the worktree and reports its absolute
+path and branch. Later workers get the path from the orchestrator and skip this
+section.
 
-Use one dedicated worktree per group of related changes. To set one up:
+Use one worktree per group of related changes. On a feature branch, each ticket
+pull request needs its own worktree and branch.
 
-1. Inspect existing worktrees and their branches. If the group has one, reuse it
-   and skip the remaining steps.
-2. Name the branch `<issue-id>-<issue-slug>` for a numbered issue: unpadded
-   number, lowercase kebab-case slug, no provider prefix (for example,
-   `12-document-cli-help`).
-3. Confirm the branch name and worktree path are unused.
-4. Identify the authoritative remote and fetch its latest `main`. If the
-   repository is genuinely local-only, confirm and use its local `main`.
-5. Create the branch in a separate worktree from that revision (for example,
-   `git worktree add -b <branch> <path> origin/main` after updating
-   `origin/main`).
+1. Inspect existing worktrees and branches. If a worktree already belongs to
+   this work or its group, reuse it and skip the other steps. On a feature
+   branch, reuse only the worktree of this ticket pull request.
+2. For a numbered issue, name the branch `<issue-id>-<issue-slug>`, with the
+   unpadded number, a kebab-case slug and no provider prefix:
+   `12-document-cli-help`.
+3. Fetch the latest base branch from the authoritative remote. It is `main`
+   unless your brief names another. In a repository that is genuinely
+   local-only, use the local base.
+4. Confirm that the branch name is unused, both locally and on the remote.
+5. Create the branch in a separate worktree from that revision, for example
+   with `git worktree add -b <branch> <path> origin/<base>`. In a local-only
+   repository, use `<base>` alone.
 
-Throughout:
-
-- Keep work pending if the fetch fails or the remote authority or base cannot be
-  confirmed.
-- Leave unrelated staged, modified or untracked files where they are.
-- Resolve branch or path conflicts within project rules. Never force a checkout,
-  reset a branch or move unrelated changes.
-- Follow the project's process and existing work record if there is no Git.
+Keep the work pending if the fetch fails or you cannot confirm the remote or
+base. Never force a checkout, reset a branch, or move or discard unrelated
+files and changes. Without Git, follow the project's process and work record.
 
 ## Implement and update the plan
 
-- Make only the approved change. Preserve behavior outside scope.
-- Consult a library's official documentation for the version in use, as needed,
-  when using or changing its integration. Reuse research from planning.
-- See [Choosing tests](testing.md#where-to-start) when adding or adapting tests,
-  and [show that they can fail](testing.md#show-that-a-test-can-fail).
+- Make only the approved change, and preserve behavior outside its scope.
+- As needed, check official documentation for the version of any library that
+  you use or change. Reuse the research from planning.
+- To add or adapt tests, see [choosing tests](testing.md#where-to-start), and
+  [show that they can fail](testing.md#show-that-a-test-can-fail).
+- For a change to how people use an interface, check
+  [interface changes](testing.md#interface-changes).
+- Check changed documentation for stale text and broken references.
 - Self-review under [check the change](verification.md#check-the-change).
-- Commit locally. Do not push.
-- Stop and report why if the approved plan or its
-  [reuse decision](planning.md#reuse-or-implement-locally) no longer works. Do
-  not redesign it.
-- Report material decisions and deviations in your handoff.
-- Include pull request text if your brief asks for it. Say whether the real app
-  was run, and mark where links and later results go.
+- Commit locally after each finished part and before every handoff. Do not push.
+- If the approved plan or its [reuse decision](planning.md#research) no longer
+  works, stop and report why. Do not redesign it.
+- If your brief asks for pull request text, include it, say whether the real
+  app was run, and mark where links and later results go.
 
 ## Engineering principles
 
-Apply these in design, code and review, balanced against requirements and
-project conventions:
+Apply these to design, code and review, within the requirements and project
+conventions:
 
-- SOLID, single source of truth, separation of concerns, principle of least
-  astonishment and composition over inheritance.
-- **DRY.** Extract shared behavior only when its uses have the same meaning.
-- **KISS and YAGNI.** Add abstractions only for present requirements.
-- **Dependency injection.** Pass in clients, configuration and clocks
-  explicitly. Assemble them at entry points.
-- **Fail fast.** Validate inputs and preconditions before side effects. Give
-  actionable errors and keep state consistent.
-- **Boy Scout rule.** Make only small, relevant cleanups within the approved
-  scope that preserve behavior. Propose wider ones separately.
+- Single source of truth and separation of concerns.
+- KISS, YAGNI and fail fast.
+- Dependency injection: pass in clients, configuration and clocks, and assemble
+  them at entry points.
+- DRY, only for uses with the same meaning.
+- The Boy Scout rule, only for small cleanups within the approved scope that
+  keep behavior. Propose wider ones.
+
+## Enforce rules
+
+Agents miss instructions. In the project's code and agent instructions, when a
+mistake happens twice or one failure would be costly, use the first of these
+that works:
+
+1. A design with one source of truth, or one supported way to do the task
+2. A type, schema or generated file
+3. A lint, script or test that runs locally and as a blocking CI job
+4. An instruction, for what needs judgment
+
+For an action that must never happen, use a setting or permission where it
+happens, such as in the repository or cloud account. Changing one needs the
+owner's approval. Use a host hook only if neither works, and name the hosts it
+misses.
+
+- Show that the check fails on the mistake. Its error says how to fix it.
+- Treat a check that cannot run as failed.
+- A check never replaces a required approval or independent review.
+- Remove an instruction once a check fully covers it. Keep style guide links.
+- Script a step that should give the same result every time, even if it has
+  never gone wrong.
+- Change the project's own files, never installed Workflow Kit files.
+- Keep a table of rules and their checks in the contributor guide. Include an
+  unenforced rule in that table only if breaking it would be costly.
 
 ## Coding conventions
 
@@ -69,41 +91,46 @@ documented and in place from its introduction:
 - A named, linked style guide
 - A linter and any available formatter, configured to match the guide and
   project conventions
-- How review covers any gap left by the formatter
+- Lint limits on function complexity and the number of arguments, where the
+  linter supports them
+- How review covers what these tools miss
 - Compatible tool versions or locked dependencies
 - Reproducible local check commands, also run as blocking CI jobs
 
-When changing code:
+Each project chooses its own limits. Prefer stricter ones than the linter's
+defaults, so that each function has a small responsibility, and check that the
+rules are on, because many linters leave them off.
 
-- Preserve stricter project requirements.
-- Run required checks before handoff with the project's configured tools and any
-  locked dependencies.
-- Include human review of exceptions and rules the tools cannot enforce.
+When you add a limit to existing code, suppress it for each function already
+over it, or use the linter's baseline, so that new functions must still meet it.
+Do not rewrite working code only to meet it.
+
+When you change code:
+
+- Keep stricter project requirements.
+- Include human review of exceptions and rules that the tools cannot enforce.
 - Explain targeted suppressions.
 - Never write comments or docstrings about history or backwards compatibility.
-  Describe what the code does now. History belongs in Git and the work record.
+  Describe what the code does now.
 
 ### Python
 
-Follow the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html).
+Follow the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html),
+with strict typing. Keep lines within 80 columns, unless the project's own
+standard sets another limit. Validate JSON shapes and values before use.
 
-- Use four spaces, an 80-column target, type annotations, Google-style
-  docstrings and absolute module imports with qualified member references.
-- Keep typing strict.
-- Validate JSON shapes and values before use.
-- Review permitted exceptions and ambiguous or unresolved imports manually, even
-  when lint passes.
-- Check that aliases aid readability, and that exemptions for `typing`,
-  `typing_extensions` and `collections.abc` serve type checking.
+Even when lint passes, check these by hand:
+
+- imports that use a permitted exception to the style guide, or are ambiguous or
+  unresolved
+- that each alias helps readers
+- that each exemption for `typing`, `typing_extensions` and `collections.abc`
+  serves type checking
 
 ### Bash
 
 Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html).
-
-- Use two-space indentation, descriptive names, quoted expansions and explicit
-  error handling.
-- Lint tracked scripts and Bash in CI workflows with
-  [ShellCheck](https://www.shellcheck.net/).
-- Check formatting without rewriting files, using
-  [shfmt](https://github.com/mvdan/sh): `shfmt -d -i 2 -ci -bn`.
-- Review shell semantics, quoting and failure handling.
+Lint tracked scripts and Bash in CI workflows with
+[ShellCheck](https://www.shellcheck.net/), and check formatting with
+[shfmt](https://github.com/mvdan/sh): `shfmt -d -i 2 -ci -bn`. Review shell
+semantics, quoting and failure handling.

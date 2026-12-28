@@ -1,24 +1,24 @@
 # Security and authority
 
-Assess whether the change preserves permissions, trust boundaries, approval
-requirements and confidentiality of protected information.
+Does the change keep permissions, trust boundaries, approval requirements and
+confidentiality?
 
-## Investigate
+- Trace where authority is granted and checked. Confirm that it is limited to
+  the intended actor, resource and operation, and that restrictions hold on
+  failure.
+- Check that untrusted input is validated, that unexpected values are handled
+  safely and that unauthorized requests are rejected. Run any test of input
+  handling or rejected requests only in an approved test environment.
+- Check how credentials and sensitive data are stored and handled.
+- Check that logs, responses and records do not show information to anyone it is
+  not meant for.
+- Confirm that approvals cover the action and the current revision, and were
+  renewed if authority changed.
 
-- Trace where authority is granted and verified before sensitive operations.
-  Confirm that permissions are scoped to intended actors, resources and
-  operations and that failures preserve required restrictions.
-- Examine how external inputs and data cross trust boundaries. Verify
-  validation, safe handling of unexpected values and rejection of unauthorized
-  requests in an approved test environment.
-- Review storage, handling and reporting of credentials and sensitive data.
-  Check whether logs, user-visible responses or artifacts disclose information
-  beyond their intended audience.
-- Confirm that approval records and required decisions apply to the authorized
-  action and current revision, including renewal when authority changes.
+For each finding, give:
 
-## Evidence
+- the boundary or policy and the intended restriction
+- the observed behavior and its impact
+- the control needed, and how to verify it
 
-Identify the affected boundary or policy, the intended restriction, the
-observed behavior and potential impact. Recommend the necessary defensive
-control and verification. Keep sensitive values out of review records.
+Keep sensitive values out of review records.

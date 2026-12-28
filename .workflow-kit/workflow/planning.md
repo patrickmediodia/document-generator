@@ -2,65 +2,76 @@
 
 ## Research
 
-Before proposing a plan, research best practices in relevant industry leaders'
-official documentation:
-
-- Choose sources with authority over the technology or practice, such as
-  maintainers or standards bodies, and guidance for the versions in use.
-- Supplement official sources as needed.
-- Scale the research to complexity, risk and uncertainty. One authoritative
-  official source may be enough for a routine change.
+Before you propose a plan, research official guidance from maintainers or
+standards bodies, for the versions in use. Scale it to complexity, risk and
+uncertainty. One source may be enough for a routine change.
 
 In your handoff and the draft [Change 1](publication.md#new-issues):
 
-- Link the guidance, give applicable versions and explain how it applies.
-- Record decisions and rationale, including why you adopted, adapted or declined
-  guidance, including guidance for incompatible versions.
-- Distinguish documented findings, local evidence and recommendations.
-- If research is blocked or finds nothing relevant, record what you tried and
-  any gaps. Mark unsupported assumptions as unverified.
+- Link the guidance, with versions, and say how it applies.
+- If research is blocked or finds nothing, record what you tried and the gaps,
+  and mark unsupported assumptions as unverified.
 
-Propose the design that best fits the requirements, constraints and known future
-needs, which are approved or measured, not speculative:
+Design for the requirements, constraints and future needs that are approved or
+measured, not guessed:
 
 - For material decisions, compare viable alternatives on risk, failure handling,
-  reversibility and maintenance cost.
-- Prefer the simpler option unless a concrete need justifies added complexity.
-- Explain material trade-offs and compatibility constraints.
-
-### Reuse or implement locally
-
-Before adding a dependency or writing new code, check whether project code, the
-standard library or existing dependencies already meet the need. Prefer a
-trusted, established library when it fits the requirements and reduces risk or
-upkeep. Choose a small local implementation when it fits better or is simpler to
-maintain.
-
-For a new library, weigh its provenance, maintenance, license, compatibility,
-security and transitive dependencies in proportion to the risk. Popularity alone
-cannot establish trust. Explain material trade-offs in the
-[change comment](publication.md#issue-body-and-comments).
+  reversibility and maintenance cost. Explain the trade-offs and compatibility
+  constraints.
+- Prefer the simpler option unless a concrete need justifies more.
+- Check project code, the standard library and existing dependencies before new
+  code or a new dependency. Give the reason for a new dependency, weighing its
+  maintenance, license and security.
 
 ## Draft the plan
 
-Draft the issue and plan using `.github/ISSUE_TEMPLATE/task.md` when available,
-together with [Change 1](publication.md#new-issues). Include:
+Draft the issue and [Change 1](publication.md#new-issues). For the issue, use
+`.github/ISSUE_TEMPLATE/task.md` if available. Include:
 
-- Scope, stories (US), testable criteria (AC), relevant failure cases and
-  applicable invariants (INV)
-- Stable IDs
+- Scope, user stories (US), testable criteria (AC) with failure cases, and
+  invariants (INV), with stable IDs
+- For each new rule, [what enforces it](implementation.md#enforce-rules), or why
+  it stays an instruction
 - Steps, checks, reviews and human decisions
-- For each task, its objective, role, dependencies and expected evidence. Tasks
-  set outcomes, not steps
+- Tasks, each with its objective, role, dependencies and expected evidence. Set
+  outcomes, not steps
+- The [risk level](risk.md#risk-levels), why, and why the next level up does not
+  apply
+- The [review lenses and assignments](risk.md#select-review-lenses). At
+  Critical, who assesses migration and rollback
 
-Propose a [risk level](risk.md#risk-levels) with its rationale and say why the
-next level up does not apply. Identify the
-[review lenses and assignments](risk.md#select-review-lenses). At Critical, name
-who assesses migration and rollback.
+## Split large work into milestones
+
+Use milestones when the work needs several tickets and part of it would be
+useful alone. Each milestone leaves something usable, even if the rest is never
+built: "Users can export one report", not "Backend done".
+
+1. List them in the [parent issue](publication.md#parent-issues), most valuable
+   or uncertain first.
+2. Plan tickets for the current milestone only. Give each later one a one-line
+   goal.
+3. When its work is merged and its tickets closed, show the designated human
+   what now works. Ask whether to continue, change the later milestones or stop.
+   Do not plan or start the next one until they choose. Choosing to continue
+   does not approve the next milestone's ticket plans or merges.
+
+If they stop:
+
+- Partway through a milestone, first ask whether to finish, merge or drop the
+  work under way. Merge only if what is done works without the rest, and close
+  the pull requests that will not be merged before any final merge.
+- For each ticket that has not reached the default branch, and each remaining
+  milestone, ask whether to drop or defer it, and record that. Unlink those
+  tickets, leave deferred ones open and close dropped ones as not planned.
+- Close the [parent issue](publication.md#parent-issues).
 
 ## Check the plan
 
-Before seeking approval, the orchestrator checks the research evidence and
-decisions and returns incomplete plans to the planner. Keep work pending while
-required evidence or decisions are unresolved. Reporting a gap does not verify
-an unsupported claim.
+Before asking for approval, the orchestrator checks the research and decisions,
+and returns an incomplete plan to the planner. Keep the work pending while
+required evidence or decisions are open.
+
+Then read the visible part of the issue as the approver. Can they understand and
+approve the change from it alone, and does everything there help them? Fix the
+text before you ask, without dropping a
+[decision, cost, risk or irreversible step](publication.md#what-goes-where).

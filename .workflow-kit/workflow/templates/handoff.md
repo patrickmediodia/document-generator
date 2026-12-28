@@ -1,32 +1,20 @@
 # Handoff
 
-Use this template if helpful, or reply in natural language (Markdown optional).
-Omit fields and sections that do not apply to your assignment.
+Optional format. Remove fields that do not apply.
+
+<!-- What each status means: .workflow-kit/workflow/handoff.md. -->
 
 Status: Completed / Blocked / Needs decision
 
-<!-- Status describes the assigned step. Use Completed only when its completion
-criteria are met. Record review verdicts and human approvals separately.
-The orchestrator owns assignment identity, settings and acceptance. -->
-
 ## Summary
 
-<!-- Describe work performed, changes and deviations. Link material decisions
-or records. -->
+<!-- Work done, changes, and any material decision or deviation. -->
 
 ## Evidence
 
-- Revision (commit SHA where applicable):
+- Revision (commit SHA):
 - Results and links:
-
-<!-- Link applicable checks, results by AC/INV, review reports and decisions.
-Include research findings, rationale and audit results as applicable for the
-issue or existing work record. For publication, link the confirmed result and
-applicable approval record. Flag missing or stale evidence as unverified. -->
 
 ## Outstanding
 
-- Outstanding work, blocker or decision needed:
-
-<!-- Report pending evidence, checks, reviews and unresolved findings as
-applicable, with the required next step. Omit inapplicable details. -->
+- Work, blocker or decision needed, with the next step:
