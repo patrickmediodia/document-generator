@@ -75,7 +75,7 @@ test('moves the template to the recycle bin without asking', async () => {
   expect(message().textContent).toContain('You can restore it for 30 days.');
   expect(card()).toBeNull();
   expect((await requests()).at(-1)?.path).toBe(
-    '/api/templates/id%20of%20Invoice',
+    '/api/templates/id%2Fof%20Invoice',
   );
   await waitFor(() => expect(hasFocus(message())).toBe(true));
   await waitFor(() =>
@@ -94,7 +94,7 @@ test('brings the card back with "Undo"', async () => {
   await screen.findByText('"Invoice" is back.');
   expect(card()).not.toBeNull();
   expect((await requests()).at(-1)?.path).toBe(
-    '/api/recycle-bin/id%20of%20Invoice/restore',
+    '/api/recycle-bin/id%2Fof%20Invoice/restore',
   );
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('link', {name: 'Invoice'}))).toBe(true),

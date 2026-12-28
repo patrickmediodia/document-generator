@@ -13,9 +13,10 @@ export function hashOf(name: string): string {
   return codes.join('').padEnd(64, '0').slice(0, 64);
 }
 
+// The slash in an ID shows whether an address has it encoded.
 export function summary(name: string, fieldCount = 2): Summary {
   return {
-    id: `id of ${name}`,
+    id: `id/of ${name}`,
     name,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: hashOf(name),
@@ -49,7 +50,7 @@ function templateBody(
   notices: SentNotice[],
 ) {
   return {
-    id: `id of ${name}`,
+    id: `id/of ${name}`,
     name,
     uploaded_at: uploadedAt,
     sha256,

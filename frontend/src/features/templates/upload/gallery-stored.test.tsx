@@ -118,7 +118,7 @@ test('moves to the card, after clearing a search that hides it', async () => {
     ).toBe(true),
   );
   expect((await requests()).at(-1)?.path).toBe(
-    '/api/templates/id%20of%20Invoice',
+    '/api/templates/id%2Fof%20Invoice',
   );
   expect(markedCards()).toStrictEqual(['Invoice']);
 });
