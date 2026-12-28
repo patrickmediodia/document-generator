@@ -49,7 +49,7 @@ test('shows why an upload was refused before it had arrived', async ({
   page,
   request,
   baseURL,
-}) => {
+}, testInfo) => {
   const address = baseURL ?? '';
   const held = await Promise.all(
     Array.from({length: places}, () => holdPlace(address)),
@@ -67,8 +67,11 @@ test('shows why an upload was refused before it had arrived', async ({
       buffer: Buffer.alloc(9 * 1024 * 1024),
     });
 
-    // The app closes a connection whose answer came before its body.
-    expect((await refusal).headers().connection).toBe('close');
+    // The app closes a connection whose answer came before its body. The
+    // development server keeps the browser's open, and takes the rest itself.
+    expect((await refusal).headers().connection).toBe(
+      testInfo.project.name.startsWith('development') ? 'keep-alive' : 'close',
+    );
     await expect(
       page.getByRole('group', {name: "Couldn't upload Notes.docx."}),
     ).toContainText(

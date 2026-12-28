@@ -79,6 +79,13 @@ export default defineConfig({
       use: {browserName: 'firefox'},
     },
     {
+      // Firefox loses an early answer that the development proxy does not
+      // take the rest of the file for.
+      name: 'development-firefox',
+      testMatch: 'early-refusal.spec.ts',
+      use: {browserName: 'firefox', baseURL: 'http://127.0.0.1:15173'},
+    },
+    {
       name: 'webkit',
       testMatch: 'journey.spec.ts',
       use: {browserName: 'webkit'},

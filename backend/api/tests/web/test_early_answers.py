@@ -36,6 +36,7 @@ class _Exchange:
         delay: float = 0,
         reads: int = 0,
         kind: str = "http",
+        parts: tuple[bytes, ...] = (_ANSWER,),
     ) -> None:
         """Starts a request to an application that answers on its own.
 
@@ -44,11 +45,13 @@ class _Exchange:
             delay: How long the application takes to answer.
             reads: How many messages the application reads first.
             kind: The type of the connection.
+            parts: What the application sends the answer's content in.
         """
         self.sent: list[types.Message] = []
         self.read = 0
         self._delay = delay
         self._reads = reads
+        self._parts = parts
         self._messages: asyncio.Queue[types.Message] = asyncio.Queue()
         scope: types.Scope = {"type": kind, "headers": headers}
         middleware = early_answers.EarlyAnswers(self._application)
@@ -76,7 +79,14 @@ class _Exchange:
                 "headers": [_LENGTH],
             }
         )
-        await send({"type": "http.response.body", "body": _ANSWER})
+        for number, part in enumerate(self._parts, start=1):
+            await send(
+                {
+                    "type": "http.response.body",
+                    "body": part,
+                    "more_body": number < len(self._parts),
+                }
+            )
 
     async def _receive(self) -> types.Message:
         message = await self._messages.get()
@@ -153,6 +163,24 @@ def test_answers_at_once_and_ends_after_the_body(
         assert exchange.task.done()
         assert not exchange.sent[-1].get("more_body", False)
         assert exchange.read == 2
+
+    _run(test)
+
+
+def test_sends_every_part_of_an_answer_before_reading_the_body() -> None:
+    """Checks an answer that the application sends in two parts."""
+
+    async def test() -> None:
+        exchange = _Exchange(_CHUNKED, parts=(_ANSWER[:3], _ANSWER[3:]))
+        await _settle()
+
+        assert exchange.content() == _ANSWER
+        assert exchange.read == 0
+        exchange.send(more=False)
+        await _settle()
+
+        assert exchange.task.done()
+        assert not exchange.sent[-1].get("more_body", False)
 
     _run(test)
 

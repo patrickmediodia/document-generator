@@ -4,14 +4,29 @@ import {fileURLToPath, URL} from 'node:url';
 
 import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
+import type {ProxyOptions} from 'vite';
 
 import app from './src/app-name.json' with {type: 'json'};
 
-const apiProxy = {
-  '/api':
-    process.env.DOCGEN_BROWSER_TEST === '1'
-      ? 'http://127.0.0.1:18000'
-      : 'http://127.0.0.1:8000',
+const apiProxy: Record<string, ProxyOptions> = {
+  '/api': {
+    target:
+      process.env.DOCGEN_BROWSER_TEST === '1'
+        ? 'http://127.0.0.1:18000'
+        : 'http://127.0.0.1:8000',
+    // The app answers only to its own address.
+    changeOrigin: true,
+    configure: (proxy) => {
+      // The app may answer before a file has arrived. The browser can lose
+      // that answer if its connection closes while it is still sending, so
+      // keep the connection and throw the rest of the file away.
+      proxy.on('proxyRes', (answer, request) => {
+        delete answer.headers.connection;
+        request.unpipe();
+        request.resume();
+      });
+    },
+  },
 };
 
 // Vite loads its configuration from the default export.

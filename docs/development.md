@@ -247,6 +247,7 @@ script. Playwright has these projects:
 | `chromium` | FastAPI, with the build | All | Locally and in CI |
 | `development` | Vite's development server | The main journey and the check on other origins | Locally and in CI |
 | `firefox` | FastAPI, with the build | The main journey, closing a form and an early refusal | In CI |
+| `development-firefox` | Vite's development server | An early refusal | In CI |
 | `webkit` | FastAPI, with the build | The main journey | In CI |
 
 Without arguments, the script runs what the last column says. Arguments go to
