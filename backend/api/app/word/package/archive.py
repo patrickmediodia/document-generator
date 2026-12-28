@@ -12,6 +12,17 @@ MAX_EXPANDED_BYTES = 100 * 1024 * 1024
 _CHUNK_BYTES = 64 * 1024
 
 
+def _is_plain(name: str) -> bool:
+    """Tells whether an entry's name can be read in one way only.
+
+    Returns:
+        True if it has no backslash and no empty, "." or ".." step. A folder's
+        name ends in "/".
+    """
+    steps = name.removesuffix("/").split("/")
+    return "\\" not in name and not any(s in ("", ".", "..") for s in steps)
+
+
 class Archive:
     """The entries of one zip file, by their case-insensitive names."""
 
@@ -28,6 +39,10 @@ class Archive:
             or sum(entry.file_size for entry in entries) > MAX_EXPANDED_BYTES
         ):
             raise errors.RefusedError(*refusals.TOO_LARGE)
+        # LibreOffice takes some other spellings for the plain name, and no
+        # rule would see such an entry.
+        if not all(_is_plain(entry.filename) for entry in entries):
+            raise errors.RefusedError(*refusals.DAMAGED)
         self._entries = {entry.filename.lower(): entry for entry in entries}
         if len(self._entries) != len(entries):
             raise errors.RefusedError(*refusals.DAMAGED)

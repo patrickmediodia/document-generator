@@ -533,3 +533,26 @@ def test_refuses_a_link_inside_the_file_without_a_place(target: str) -> None:
 def test_accepts_a_place_with_xml_white_space_around_it(target: str) -> None:
     """Checks the four characters that XML takes for white space."""
     assert packages.open_package(documents.docx(links=(("hyperlink", target),)))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "word//h.bin",
+        "word///h.bin",
+        "/word/h.bin",
+        "./word/h.bin",
+        "word/x/../h.bin",
+        "word\\h.bin",
+    ],
+)
+def test_refuses_an_entry_whose_name_is_not_plain(name: str) -> None:
+    """Checks names that a program could take for another part's."""
+    with pytest.raises(errors.RefusedError) as caught:
+        packages.open_package(documents.docx(parts={name: "<a/>"}))
+    assert caught.value.code == Code.DAMAGED_FILE
+
+
+def test_accepts_an_entry_for_a_folder() -> None:
+    """Checks the entries that some programs add for folders."""
+    assert packages.open_package(documents.docx(parts={"word/": b""}))
