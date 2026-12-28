@@ -13,7 +13,8 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 import {BinRow} from './bin-row';
 import type {RowActions} from './bin-row';
 import {formatSize} from '../format-size';
-import type {BinList} from './use-bin-list';
+import type {DeletedTemplate} from './bin-api';
+import type {ListState} from '../use-server-list';
 
 const useStyles = makeStyles({
   list: {
@@ -28,7 +29,7 @@ const useStyles = makeStyles({
 });
 
 interface BinContentsProps extends RowActions {
-  list: BinList;
+  list: ListState<DeletedTemplate>;
   restoring: ReadonlySet<string>;
   onRetry: () => void;
 }

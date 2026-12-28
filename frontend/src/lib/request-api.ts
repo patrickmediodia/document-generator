@@ -18,6 +18,9 @@ export type ApiResult<Data> =
   | {kind: 'unanswered'}
   | {kind: 'cancelled'};
 
+/** Every ending but data. */
+export type Failure = Exclude<ApiResult<never>, {kind: 'ok'}>;
+
 /** What every operation is called with. */
 interface CallOptions {
   baseUrl: string;
@@ -53,7 +56,7 @@ export interface ApiRequest<Answer, Data> {
   ) => Data | undefined | Promise<Data | undefined>;
 }
 
-type Refusal = Extract<ApiResult<never>, {kind: 'refused'}>;
+type Refusal = Extract<Failure, {kind: 'refused'}>;
 
 /** A name that is not one is left out, and the refusal still counts. */
 async function readSameName(value: unknown): Promise<TemplateName | undefined> {
@@ -147,4 +150,31 @@ export async function requestApi<Answer, Data>(
   }
   // An answer that arrives after the time limit does not count.
   return limit.signal.aborted ? {kind: 'unanswered'} : result;
+}
+
+/** A request that ended without data, thrown for whoever expects data. */
+class ApiFailure extends Error {
+  readonly failure: Failure;
+
+  constructor(failure: Failure) {
+    super(failure.kind);
+    this.failure = failure;
+  }
+}
+
+/**
+ * The data of a request that ended well.
+ *
+ * @throws ApiFailure for any other ending.
+ */
+export function dataOf<Data>(result: ApiResult<Data>): Data {
+  if (result.kind !== 'ok') {
+    throw new ApiFailure(result);
+  }
+  return result.data;
+}
+
+/** How the request behind a thrown error ended. Unknown errors say nothing. */
+export function failureOf(error: unknown): Failure {
+  return error instanceof ApiFailure ? error.failure : {kind: 'unanswered'};
 }

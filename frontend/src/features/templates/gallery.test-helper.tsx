@@ -4,11 +4,14 @@ import {
   FluentProvider,
   webLightTheme,
 } from '@fluentui/react-components';
-import {cleanup, fireEvent, render, screen} from '@testing-library/react';
+import {QueryClientProvider} from '@tanstack/react-query';
+import type {QueryClient} from '@tanstack/react-query';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {vi} from 'vitest';
 import type {Mock} from 'vitest';
 import type {ReactElement} from 'react';
 
+import {createQueryClient} from '@/app/query-client';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
 import {
   sentRequests,
@@ -18,6 +21,7 @@ import {
 import type {Api} from '@/lib/api-server.test-helper';
 
 import {GalleryPage} from './gallery-page';
+import {templateListKey} from './template-cache';
 
 /** A file as a browser might give it, without a type. */
 export function wordFile(name: string, size = 4): File {
@@ -52,7 +56,7 @@ interface RenderedPage {
 }
 
 interface Gallery extends RenderedPage {
-  /** Shows the gallery once more, as on the way back from a form. */
+  /** Does to the list what the way back from a form does. */
   comeBack: () => void;
 }
 
@@ -60,7 +64,7 @@ interface Gallery extends RenderedPage {
 export function renderPage(
   api: Api,
   element: ReactElement,
-): RenderedPage & {draw: (element: ReactElement) => void} {
+): RenderedPage & {client: QueryClient} {
   stubColorScheme(false);
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
@@ -70,20 +74,15 @@ export function renderPage(
   });
   serveApi(api);
 
-  function inProvider(page: ReactElement) {
-    return (
-      <FluentProvider theme={webLightTheme}>
-        <AriaLiveAnnouncer>{page}</AriaLiveAnnouncer>
-      </FluentProvider>
-    );
-  }
-  const view = render(inProvider(element));
-  return {
-    announce,
-    requests: sentRequests,
-    unmount: view.unmount,
-    draw: (next) => view.rerender(inProvider(next)),
-  };
+  const client = createQueryClient();
+  const view = render(
+    <FluentProvider theme={webLightTheme}>
+      <AriaLiveAnnouncer>
+        <QueryClientProvider client={client}>{element}</QueryClientProvider>
+      </AriaLiveAnnouncer>
+    </FluentProvider>,
+  );
+  return {announce, requests: sentRequests, unmount: view.unmount, client};
 }
 
 /** jsdom moves nothing, so this stands in for the start of a movement. */
@@ -95,11 +94,18 @@ export function standInForMovements(): void {
 
 export function renderGallery(api: Api): Gallery {
   standInForMovements();
-  function gallery(visit: number) {
-    return <GalleryPage returnedFrom={undefined} isShown visit={visit} />;
-  }
-  const {draw, ...page} = renderPage(api, gallery(1));
-  return {...page, comeBack: () => draw(gallery(2))};
+  const {client, ...page} = renderPage(
+    api,
+    <GalleryPage returnedFrom={undefined} isShown />,
+  );
+  return {
+    ...page,
+    comeBack: () => {
+      act(() => {
+        void client.invalidateQueries({queryKey: templateListKey, exact: true});
+      });
+    },
+  };
 }
 
 export async function resetPage(): Promise<void> {

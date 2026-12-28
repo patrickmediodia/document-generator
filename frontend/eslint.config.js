@@ -5,6 +5,7 @@ import {styleSyntax} from './eslint/colors.js';
 import {fluentNameSyntax, htmlProperties} from './eslint/components.js';
 import {
   applicationImports,
+  dataImports,
   fluentOnly,
   lazyImport,
   moduleSyntax,
@@ -86,13 +87,13 @@ export default defineConfig(
   {
     files: ['src/app/**/*.{ts,tsx}'],
     ignores: testFiles,
-    rules: restrictImports(applicationImports, []),
+    rules: restrictImports(dataImports, []),
   },
   {
     files: ['src/features/**/*.{ts,tsx}'],
     ignores: testFiles,
     rules: {
-      ...restrictImports([...applicationImports, noApp, noOtherFeatures]),
+      ...restrictImports([...dataImports, noApp, noOtherFeatures]),
       ...restrictSyntax(...applicationSyntax, lazyImport),
     },
   },
@@ -101,7 +102,7 @@ export default defineConfig(
     files: [`src/features/${'*/'.repeat(depth)}*.{ts,tsx}`],
     ignores: testFiles,
     rules: restrictImports([
-      ...applicationImports,
+      ...dataImports,
       noApp,
       noOtherFeatures,
       {regex: `^(\\.\\./){${depth}}`, message: noOtherFeatures.message},
@@ -111,7 +112,7 @@ export default defineConfig(
     files: ['src/components/**/*.{ts,tsx}'],
     ignores: testFiles,
     rules: {
-      ...restrictImports([...applicationImports, noApp, noFeatures]),
+      ...restrictImports([...dataImports, noApp, noFeatures]),
       ...restrictSyntax(...applicationSyntax, lazyImport),
     },
   },

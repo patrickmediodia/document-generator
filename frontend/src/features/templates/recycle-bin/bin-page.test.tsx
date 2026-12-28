@@ -180,7 +180,7 @@ test('keeps a restored template out of a list that arrives late', async () => {
   });
   // Coming back to the tab asks for the list again.
   act(() => {
-    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
   });
   expect(await requests()).toHaveLength(2);
   press('Restore Invoice');

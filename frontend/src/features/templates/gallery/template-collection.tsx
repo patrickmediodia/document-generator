@@ -6,10 +6,10 @@ import type {CardActions} from './template-card';
 import {TemplateGrid} from './template-grid';
 import type {MarkedCard} from './template-grid';
 import {EmptyLibrary, LoadFailed, NoMatches} from './template-states';
-import type {TemplateList} from './use-template-list';
+import type {ListState} from '../use-server-list';
 
 interface TemplateCollectionProps extends CardActions {
-  list: TemplateList;
+  list: ListState<TemplateSummary>;
   /** The templates that match the search. */
   matches: TemplateSummary[];
   search: string;

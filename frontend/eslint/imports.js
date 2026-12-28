@@ -14,9 +14,16 @@ export const fluentOnly = {
   message:
     'Import Fluent UI v9 from @fluentui/react-components or @fluentui/react-icons.',
 };
-const approvedPackages = {
-  regex: String.raw`^(?!\.|@/|react$|react-dom(/client)?$|@fluentui/)`,
-  message: 'A new package in the application needs an approved plan.',
+/** Forbids every package but these and those that the pattern adds. */
+function approvedPackages(more = '') {
+  return {
+    regex: String.raw`^(?!\.|@/|react$|react-dom(/client)?$|@fluentui/${more})`,
+    message: 'A new package in the application needs an approved plan.',
+  };
+}
+const noApiClient = {
+  regex: '(^|/)api/(client|core|sdk)',
+  message: 'Only lib/ imports the generated client. Send requests through it.',
 };
 export const noPackages = {
   regex: String.raw`^(?!\.|@/)`,
@@ -52,11 +59,12 @@ const oneProvider = {
   importNames: ['FluentProvider'],
   message: 'Keep one FluentProvider, in app/.',
 };
-export const applicationImports = [
-  fluentOnly,
-  approvedPackages,
-  noStylesheets,
-  noTestCode,
+const everywhere = [fluentOnly, noStylesheets, noTestCode, noApiClient];
+export const applicationImports = [...everywhere, approvedPackages()];
+/** For app/, components/ and features/, which also load the server's data. */
+export const dataImports = [
+  ...everywhere,
+  approvedPackages(String.raw`|@tanstack/react-query$`),
 ];
 
 export function restrictImports(patterns, paths = [oneProvider]) {

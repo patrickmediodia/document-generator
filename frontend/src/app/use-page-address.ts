@@ -24,7 +24,7 @@ interface Page {
   binVisits: number;
   /**
    * A new number each time the address leaves a form or the recycle bin, so
-   * that the gallery can bring its list up to date.
+   * that a form that is opened again is a new one.
    */
   galleryVisit: number;
 }
@@ -69,12 +69,35 @@ function leaves(shown: string | undefined) {
   return shown !== undefined && templateIdIn(window.location.hash) !== shown;
 }
 
-export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
+/**
+ * Keeps the page that is on screen, and calls onReturn for an address that
+ * leaves a form or the recycle bin, before the page is drawn anew.
+ */
+function useShownPage(onReturn: () => void) {
   const [page, setPage] = useState(() => nextPage(window.location.hash));
-  const [isAsking, setIsAsking] = useState(false);
-  const [entries] = useState(createHistoryEntries);
   // Read by listeners, which can run again before the page is drawn anew.
   const shownRef = useRef(page.openId);
+  const addressRef = useRef(window.location.hash);
+  function showPage(address: string) {
+    shownRef.current = templateIdIn(address);
+    setPage((before) => nextPage(address, before));
+    const last = nextPage(addressRef.current);
+    addressRef.current = address;
+    if (nextPage(address, last).galleryVisit > last.galleryVisit) {
+      onReturn();
+    }
+  }
+  return {page, shownRef, showPage};
+}
+
+export function usePageAddress(
+  hasSomethingToLose: () => boolean,
+  /** The address has left a form or the recycle bin. */
+  onReturn: () => void,
+): PageAddress {
+  const {page, shownRef, showPage} = useShownPage(onReturn);
+  const [isAsking, setIsAsking] = useState(false);
+  const [entries] = useState(createHistoryEntries);
   const formEntryRef = useRef(0);
   /** A move that the app itself has started, which nothing is asked about. */
   const moveRef = useRef<'closing' | 'returning'>(undefined);
@@ -83,9 +106,8 @@ export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
   function show() {
     const address = window.location.hash;
     moveRef.current = undefined;
-    shownRef.current = templateIdIn(address);
     formEntryRef.current = entries.present();
-    setPage((before) => nextPage(address, before));
+    showPage(address);
   }
 
   /** Gives the present entry another address. */

@@ -7,12 +7,12 @@ import {useRef, useState} from 'react';
 import {useDelete} from './delete/use-delete';
 import {useFocusRestoredCard} from './focus-returned-card';
 import type {RestoredCard} from './focus-returned-card';
-import type {useTemplateList} from './gallery/use-template-list';
 import {useRestore} from './restore/use-restore';
 import type {ResultHandlers} from './results/result-action';
 import {useResult} from './results/use-result';
 import {useShowStored} from './results/use-show-stored';
 import {useUpload} from './upload/use-upload';
+import type {TemplateCache} from './template-cache';
 import type {GalleryRefs} from './use-gallery-refs';
 
 interface GalleryActions {
@@ -29,7 +29,7 @@ interface GalleryActions {
 
 export function useGalleryActions(
   refs: GalleryRefs,
-  {add, remove, refresh}: ReturnType<typeof useTemplateList>,
+  {add, remove, refresh}: TemplateCache,
   /** Makes sure that no search hides a card. */
   onReveal: () => void,
 ): GalleryActions {
