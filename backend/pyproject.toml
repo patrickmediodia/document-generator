@@ -165,7 +165,6 @@ extend-select = [
 "**/tests/**/test_checking.py" = ["ASYNC110", "S603"]
 # It prints how many documents it compared.
 "**/tests/**/test_field_model.py" = ["T20"]
-# It draws repeatable random data.
 # These draw repeatable random damage and answers.
 "**/tests/**/damage.py" = ["S311"]
 "**/tests/**/test_damaged_uploads.py" = ["S311"]
