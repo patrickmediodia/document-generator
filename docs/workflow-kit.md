@@ -6,9 +6,7 @@ Follow [AGENTS.md](../AGENTS.md). Orchestrators also follow the
 [workflow index](../.workflow-kit/workflow/README.md), and workers follow their brief and role.
 
 - [Set up a clone or worktree](#set-up-a-clone-or-worktree)
-- [Update an existing checkout](#update-an-existing-checkout)
 - [Manage Workflow Kit](#manage-workflow-kit)
-- [Return to v0.4.0](#return-to-v040)
 
 ## How changes are made
 
@@ -97,37 +95,6 @@ for worktrees, CI and cloud sessions, and
 [what you trust](https://github.com/patrickmediodia/workflow-kit/blob/9a978a2317c753732eed1a09f82fdc5bbce6c6fa/docs/setup/manager.md#what-you-trust)
 when a session fetches files.
 
-## Update an existing checkout
-
-A checkout from before `--local` has tracked files in the three folders. Git
-deletes them when you update it, including `.codex/config.toml`, which is no
-longer shared. Update each clone and worktree this way, from its root.
-
-1. Install the command, as in step 1 of
-   [setup](#set-up-a-clone-or-worktree).
-2. Back up your Codex settings, and discard the changes to the tracked copy so
-   that Git can delete it.
-
-   ```sh
-   cp .codex/config.toml "$HOME/codex-config.backup.toml"
-   git restore .codex/config.toml
-   ```
-
-3. Run `git pull`, or merge `main` into your branch.
-4. Restore your settings. Git now ignores the file.
-
-   ```sh
-   mkdir -p .codex
-   cp "$HOME/codex-config.backup.toml" .codex/config.toml
-   ```
-
-5. Follow steps 2 to 4 of [setup](#set-up-a-clone-or-worktree).
-
-A branch from before this change still tracks files in these folders. Git
-overwrites your ignored files without warning when you switch to it, and deletes
-them when you switch back. Back up `.codex/config.toml` before you switch. After
-you switch back, restore it and follow steps 2 to 4 of setup.
-
 ## Manage Workflow Kit
 
 The `workflow-kit` command manages `.workflow-kit/`, the issue and pull request
@@ -148,9 +115,8 @@ so that upgrades and removal stay clean.
 
 Review a preview, then repeat the command with `--apply` as described in the
 [setup guide](https://github.com/patrickmediodia/workflow-kit/blob/9a978a2317c753732eed1a09f82fdc5bbce6c6fa/docs/setup/README.md#switch-releases-or-roll-back).
-Do not edit the installed roles or skills. Because Git ignores the three folders,
-add a file of your own there with `git add -f` only if the project should share
-it.
+Do not edit the installed roles or skills. Nothing in `.claude/`, `.codex/` or
+`.agents/` belongs in Git.
 
 Codex and Claude Code have the same eight roles. The Claude Code roles need
 version 2.1.354 or later. See the
@@ -200,48 +166,3 @@ ignored roles and skills, so follow the
 The [MIT license](../.workflow-kit/LICENSE) also covers the check scripts adapted
 from Workflow Kit. Keep a copy of that notice if those files stay after an
 uninstall.
-
-## Return to v0.4.0
-
-Revert the pull request that upgraded to v0.5.0, through a new pull request. That
-restores the tracked roles setup, skills, Codex settings and project text
-together. Do not use `workflow-kit rollback` or `use` instead. First reconcile
-pending state publication, following "Recovery and rollback" in the
-[state publication guide](https://github.com/patrickmediodia/workflow-kit/blob/9a978a2317c753732eed1a09f82fdc5bbce6c6fa/docs/monitor/README.md#recovery-and-rollback).
-
-After the revert merges, do this in each clone and worktree that was set up for
-v0.5.0, from its root.
-
-1. Back up your Codex settings. Git overwrites them without warning in the next
-   step.
-
-   ```sh
-   cp .codex/config.toml "$HOME/codex-config.backup.toml"
-   ```
-
-2. Run `git pull`, or merge `main` into your branch.
-3. Save any edits you made to installed roles or skills. Then delete the files
-   that the kit created, and restore the tracked files of the same names.
-
-   ```sh
-   for dir in .claude/agents .claude/skills .codex/agents .agents/skills; do
-     if [ -f "$dir/.gitignore" ]; then
-       sed -n "s|^/|$dir/|p" "$dir/.gitignore" | xargs rm -f --
-     fi
-   done
-   find .claude .agents -type d -empty -delete
-   git restore .claude .agents .codex
-   ```
-
-4. Install the v0.4.0 command and create its roles.
-
-   ```sh
-   uv tool install --reinstall --python 3.14 \
-     "git+https://github.com/patrickmediodia/workflow-kit@b147e2b490ab84888e368e445827f9d5422060e9"
-   workflow-kit roles --apply
-   workflow-kit status
-   ```
-
-5. If your Codex settings differ from the restored file, compare them with your
-   backup and merge what you need.
-6. Restart your agent.
