@@ -6,12 +6,14 @@ import uuid
 
 import apps
 import documents
+import fastapi
 from fastapi import testclient
 import filled
 import httpx2
 import pytest
 
 from app.processing import checking
+from app.processing import document_maker
 from app.processing import work_queue
 from app.web import dependencies
 
@@ -125,14 +127,29 @@ def test_does_not_know_other_templates(client: testclient.TestClient) -> None:
     assert response.status_code == 404
 
 
-def test_is_busy_when_no_place_is_free(
-    client: testclient.TestClient, monkeypatch: pytest.MonkeyPatch
+def _without_room(
+    application: fastapi.FastAPI, *, at_once: int = 1, places: int = 1
 ) -> None:
-    """Checks the 503 response."""
-    identifier = _upload(client)
-    monkeypatch.setattr(work_queue, "PLACES", 0)
+    queue = work_queue.WorkQueue(
+        at_once=at_once,
+        places=places,
+        wait_seconds=0.1,
+        busy=document_maker.BUSY,
+    )
+    application.dependency_overrides[dependencies.get_document_queue] = (
+        lambda: queue
+    )
 
-    response = _fill(client, identifier, {})
+
+def test_is_busy_when_no_place_is_free(data_directory: pathlib.Path) -> None:
+    """Checks the 503 response."""
+    application = apps.create(data_directory)
+    _without_room(application, places=0)
+
+    with testclient.TestClient(
+        application, base_url="http://localhost"
+    ) as client:
+        response = _fill(client, _upload(client), {})
 
     assert response.status_code == 503
 
@@ -145,8 +162,8 @@ _MISSING = ("/nonexistent/program",)
 @pytest.mark.parametrize(
     ("limit", "programs"),
     [
-        ("PLACES", None),
-        ("TURNS", None),
+        ("places", None),
+        ("at_once", None),
         ("", checking.DocumentPrograms(check_command=_CRASHES, seconds=30)),
         ("", checking.DocumentPrograms(check_command=_MISSING)),
         ("", checking.DocumentPrograms(fill_command=_CRASHES, seconds=30)),
@@ -163,7 +180,6 @@ _MISSING = ("/nonexistent/program",)
 )
 def test_speaks_of_filling_when_it_cannot_fill(
     data_directory: pathlib.Path,
-    monkeypatch: pytest.MonkeyPatch,
     limit: str,
     programs: checking.DocumentPrograms | None,
 ) -> None:
@@ -172,10 +188,11 @@ def test_speaks_of_filling_when_it_cannot_fill(
         apps.create(data_directory), base_url="http://localhost"
     ) as client:
         identifier = _upload(client)
-    monkeypatch.setattr(work_queue, "WAIT_SECONDS", 0.1)
-    if limit:
-        monkeypatch.setattr(work_queue, limit, 0)
     application = apps.create(data_directory)
+    if limit == "places":
+        _without_room(application, places=0)
+    elif limit == "at_once":
+        _without_room(application, at_once=0)
     if programs is not None:
         application.dependency_overrides[dependencies.get_document_programs] = (
             lambda: programs

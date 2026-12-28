@@ -6,10 +6,28 @@ import uuid
 import fastapi
 from fastapi import concurrency
 
+from app import api_models
 from app.library import template_library
 from app.processing import checking
 from app.processing import work_queue
 from app.word.filling import prepare
+
+# The refusal of a document that has no place or turn, also for its PDF.
+BUSY = (
+    api_models.ErrorCode.SERVER_BUSY,
+    "Many documents are being made just now. Try again in a minute.",
+)
+
+
+def create_queue() -> work_queue.WorkQueue:
+    """Creates the queue of documents to fill.
+
+    Returns:
+        The queue, with every place and turn free.
+    """
+    return work_queue.WorkQueue(
+        at_once=4, places=54, wait_seconds=10.0, busy=BUSY
+    )
 
 
 class DocumentMaker:

@@ -14,20 +14,34 @@ from hypothesis import stateful
 from hypothesis import strategies as st
 import queue_uploads
 
+from app import api_models
+from app.processing import upload_queue
 from app.processing import uploads
 from app.processing import work_queue
 
-_PLACES = 16
-_TURNS = 3
+_WAIT_SECONDS = 10.0
 
 
 class _Queue(stateful.RuleBasedStateMachine):
     """A queue, its uploads and what can happen to them."""
 
+    # Set for each pair of numbers.
+    places: int
+    turns: int
+
     def __init__(self) -> None:
         super().__init__()
         self.loop = controlled_time.Loop()
-        self.queue = self._do(work_queue.WorkQueue)
+        self.queue = self._do(
+            lambda: upload_queue.UploadQueue(
+                work_queue.WorkQueue(
+                    at_once=self.turns,
+                    places=self.places,
+                    wait_seconds=_WAIT_SECONDS,
+                    busy=(api_models.ErrorCode.SERVER_BUSY, "Busy."),
+                )
+            )
+        )
         self.uploads: list[queue_uploads.Upload] = []
         # In the order their bodies arrived, and in the order checks started.
         self.sent: list[queue_uploads.Upload] = []
@@ -56,7 +70,7 @@ class _Queue(stateful.RuleBasedStateMachine):
         self._do(upload.send)
 
     def _arrive(self, *, send: bool) -> None:
-        full = sum(upload.holds_place() for upload in self.uploads) == _PLACES
+        full = sum(upload.holds_place() for upload in self.uploads) == self.places
         upload = self._do(
             lambda: queue_uploads.Upload(self.queue, self.entered)
         )
@@ -119,12 +133,14 @@ class _Queue(stateful.RuleBasedStateMachine):
 
     @stateful.invariant()
     def keeps_its_limits(self) -> None:
-        assert self._count("checking") <= _TURNS
-        assert self._count("sending", "waiting", "checking") <= _PLACES
+        assert self._count("checking") <= self.turns
+        assert self._count("sending", "waiting", "checking") <= self.places
 
     @stateful.invariant()
     def leaves_no_turn_free(self) -> None:
-        assert not self._count("waiting") or self._count("checking") == _TURNS
+        assert (
+            not self._count("waiting") or self._count("checking") == self.turns
+        )
 
     @stateful.invariant()
     def keeps_the_order_of_arrival(self) -> None:
@@ -137,7 +153,7 @@ class _Queue(stateful.RuleBasedStateMachine):
         for upload in self.uploads:
             if upload.stage == "waiting":
                 waited = self.loop.now - upload.sent_at
-                assert waited < work_queue.WAIT_SECONDS
+                assert waited < _WAIT_SECONDS
             if upload.stage == "sending":
                 assert self.loop.now - upload.started_at < uploads.BODY_SECONDS
 
@@ -149,12 +165,12 @@ class _Queue(stateful.RuleBasedStateMachine):
         try:
             self._cancel_all()
             first = len(self.uploads)
-            for _ in range(_PLACES + 1):
+            for _ in range(self.places + 1):
                 self._arrive(send=True)
             stages = [upload.stage for upload in self.uploads[first:]]
             assert stages == [
-                *["checking"] * _TURNS,
-                *["waiting"] * (_PLACES - _TURNS),
+                *["checking"] * self.turns,
+                *["waiting"] * (self.places - self.turns),
                 "refused",
             ], "a place or turn was not given back"
         finally:
@@ -162,11 +178,28 @@ class _Queue(stateful.RuleBasedStateMachine):
             self.loop.close()
 
 
-TestQueue = _Queue.TestCase
-TestQueue.settings = hypothesis.settings(
+class _Uploads(_Queue):
+    """The numbers of the queue of uploads."""
+
+    places = 16
+    turns = 2
+
+
+class _Documents(_Queue):
+    """The numbers of the queue of documents."""
+
+    places = 54
+    turns = 4
+
+
+_SETTINGS = hypothesis.settings(
     max_examples=100,
     stateful_step_count=40,
     derandomize=True,
     deadline=None,
     suppress_health_check=[hypothesis.HealthCheck.too_slow],
 )
+TestUploads = _Uploads.TestCase
+TestUploads.settings = _SETTINGS
+TestDocuments = _Documents.TestCase
+TestDocuments.settings = _SETTINGS
