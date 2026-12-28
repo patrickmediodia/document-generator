@@ -15,8 +15,23 @@ _DEFAULT_LIMIT_GB = "50"
 _GIGABYTE = 1024**3
 
 
-class _Environment(pydantic_settings.BaseSettings):
-    """Values that environment variables of exactly these names set."""
+def _parted_as_path(value: object) -> object:
+    if isinstance(value, str):
+        return tuple(filter(None, value.split(os.pathsep)))
+    return value
+
+
+class Settings(pydantic_settings.BaseSettings):
+    """What can be configured.
+
+    Attributes:
+        data_directory: Where templates are kept.
+        converter_folders: The folders that converters connect in, one each.
+        frontend_directory: The built frontend, or None to leave it unserved.
+        backup_directory: Where copies of the library are saved, or None when
+            no folder is named.
+        library_limit_gigabytes: How much the library may hold, as written.
+    """
 
     # `validate_by_name`, for code, also has variables read under field names.
     # The prefix hides those: no variable's name holds "=".
@@ -27,24 +42,6 @@ class _Environment(pydantic_settings.BaseSettings):
         frozen=True,
         validate_by_name=True,
     )
-
-
-def _parted_as_path(value: object) -> object:
-    if isinstance(value, str):
-        return tuple(filter(None, value.split(os.pathsep)))
-    return value
-
-
-class Settings(_Environment):
-    """What can be configured.
-
-    Attributes:
-        data_directory: Where templates are kept.
-        converter_folders: The folders that converters connect in, one each.
-        frontend_directory: The built frontend, or None to leave it unserved.
-        backup_directory: Where copies of the library are saved, or None when
-            no folder is named.
-    """
 
     data_directory: pathlib.Path = pydantic.Field(
         _DEFAULT_DATA_DIRECTORY, validation_alias="DOCGEN_DATA_DIR"
@@ -61,12 +58,8 @@ class Settings(_Environment):
     backup_directory: pathlib.Path | None = pydantic.Field(
         None, validation_alias="DOCGEN_BACKUP_DIR"
     )
-
-
-class _LibraryLimit(_Environment):
-    """The limit, apart from `Settings` so that only its reader refuses it."""
-
-    gigabytes: str = pydantic.Field(
+    # Text, so that a wrong limit does not stop what reads other settings.
+    library_limit_gigabytes: str = pydantic.Field(
         _DEFAULT_LIMIT_GB, validation_alias="DOCGEN_LIBRARY_LIMIT_GB"
     )
 
@@ -102,7 +95,7 @@ def read_library_limit() -> int:
     Raises:
         StartError: It is not a whole number above 0.
     """
-    value = _LibraryLimit().gigabytes
+    value = read_settings().library_limit_gigabytes
     # `int` alone would also take signs, spaces, underscores and other digits.
     gigabytes = 0
     if value.isascii() and value.isdigit():
