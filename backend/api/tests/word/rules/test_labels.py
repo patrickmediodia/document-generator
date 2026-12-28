@@ -124,7 +124,7 @@ def test_refuses_a_header_footer_or_link_with_another_label(
 ) -> None:
     """Checks the elements that need one type of relationship."""
     data = documents.docx(
-        body, parts={"word/a.bin": b"x"}, links=((kind, "a.bin"),)
+        body, parts={"word/a.bin": "<a/>"}, links=((kind, "a.bin"),)
     )
 
     _refuses(data, "labelled")
