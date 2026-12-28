@@ -5,6 +5,7 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {
   hashOf,
+  later,
   listOf,
   refusal,
   summary,
@@ -105,7 +106,7 @@ test('lists the items left out, as after an upload', async () => {
 });
 
 test('moves to the card, after clearing a search that hides it', async () => {
-  const {fetch} = await openLibrary();
+  const {requests} = await openLibrary();
   await uploadCopy();
   fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zz'}});
 
@@ -116,13 +117,15 @@ test('moves to the card, after clearing a search that hides it', async () => {
       hasFocus(screen.getByRole('heading', {level: 2, name: 'Invoice'})),
     ).toBe(true),
   );
-  expect(fetch.mock.calls.at(-1)?.[0]).toBe('/api/templates/id%20of%20Invoice');
+  expect((await requests()).at(-1)?.path).toBe(
+    '/api/templates/id%20of%20Invoice',
+  );
   expect(markedCards()).toStrictEqual(['Invoice']);
 });
 
 test('says so if the template has just been deleted', async () => {
   let uploads = 0;
-  const {fetch} = await openLibrary({
+  const {requests} = await openLibrary({
     upload: () => {
       uploads += 1;
       return templateAnswer(uploads === 1 ? 200 : 201, invoice);
@@ -149,7 +152,7 @@ test('says so if the template has just been deleted', async () => {
   await screen.findByText('Invoice uploaded.');
   expect(cardNames()).toStrictEqual(['New', 'Invoice', 'Old']);
   expect(
-    fetch.mock.calls.filter(([, init]) => init.method === 'POST'),
+    (await requests()).filter(({method}) => method === 'POST'),
   ).toHaveLength(2);
 });
 
@@ -170,19 +173,14 @@ test('keeps focus on the page when the next frame comes before the redraw', asyn
 });
 
 test('leaves a newer message alone when a late answer says deleted', async () => {
-  let answer: ((response: Response) => void) | undefined;
-  await openLibrary({
-    get: async () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-  });
+  const template = later();
+  await openLibrary({get: async () => template.answer});
   await uploadCopy();
   fireEvent.click(button('Show template'));
   fireEvent.click(button('Dismiss'));
   button('Delete Invoice').focus();
 
-  answer?.(refusal(404, 'Gone.', 'template_not_found'));
+  template.send(refusal(404, 'Gone.', 'template_not_found'));
 
   await waitFor(() => expect(cardNames()).toStrictEqual(['New', 'Old']));
   // The card took the focused button with it.
@@ -193,22 +191,15 @@ test('leaves a newer message alone when a late answer says deleted', async () =>
 });
 
 test('keeps focus if the answer lands before an earlier redraw ends', async () => {
-  let finishUpload: ((response: Response) => void) | undefined;
-  let answer: ((response: Response) => void) | undefined;
+  const upload = later();
+  const template = later();
   let uploads = 0;
   await openLibrary({
     upload: async () => {
       uploads += 1;
-      return uploads === 1
-        ? templateAnswer(200, invoice)
-        : new Promise<Response>((resolve) => {
-            finishUpload = resolve;
-          });
+      return uploads === 1 ? templateAnswer(200, invoice) : upload.answer;
     },
-    get: async () =>
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
+    get: async () => template.answer,
   });
   await uploadCopy();
   fireEvent.click(button('Show template'));
@@ -218,27 +209,27 @@ test('keeps focus if the answer lands before an earlier redraw ends', async () =
   new MutationObserver((_records, observer) => {
     if (screen.queryByText('Receipt uploaded.')) {
       observer.disconnect();
-      answer?.(refusal(404, 'Gone.', 'template_not_found'));
+      template.send(refusal(404, 'Gone.', 'template_not_found'));
     }
   }).observe(document.body, {childList: true, subtree: true});
   // React then schedules its work as it does in a browser.
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
 
-  finishUpload?.(templateAnswer(201, summary('Receipt')));
+  upload.send(templateAnswer(201, summary('Receipt')));
 
   await waitFor(() => expect(cardNames()).not.toContain('Invoice'));
   await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
 });
 
 test('keeps the card when the API cannot say whether it is there', async () => {
-  const {fetch} = await openLibrary({
+  const {requests} = await openLibrary({
     get: () => refusal(503, 'Busy.', 'storage_unavailable'),
   });
   await uploadCopy();
 
   fireEvent.click(button('Show template'));
 
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  expect(await requests()).toHaveLength(3);
   expect(cardNames()).toStrictEqual(['New', 'Invoice', 'Old']);
   expect(screen.getByText('This template is already here.')).toBeDefined();
 });

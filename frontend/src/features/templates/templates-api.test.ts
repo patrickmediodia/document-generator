@@ -1,5 +1,9 @@
+// @vitest-environment jsdom
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
+import {closeApi, sentRequests, serveApi} from '@/lib/api-server.test-helper';
+
+import {later} from './api-answers.test-helper';
 import {
   deleteTemplate,
   getTemplate,
@@ -29,44 +33,16 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await closeApi();
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
-function answerWith(respond: () => Response) {
-  const fetch = vi.fn<typeof globalThis.fetch>(() =>
-    Promise.resolve().then(respond),
-  );
-  vi.stubGlobal('fetch', fetch);
-  return fetch;
-}
-
-function deferredResponse() {
-  let resolve!: (response: Response) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<Response>((onResolve, onReject) => {
-    resolve = onResolve;
-    reject = onReject;
-  });
-  return {promise, resolve, reject};
-}
-
-/** Answers only when told to, and honors an abort as fetch does. */
-function answerLater({heedsAbort = true} = {}) {
-  const held = deferredResponse();
-  const signals: AbortSignal[] = [];
-  vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
-    const {signal} = init;
-    if (signal) {
-      signals.push(signal);
-      if (heedsAbort) {
-        signal.addEventListener('abort', () => held.reject(signal.reason));
-      }
-    }
-    return held.promise;
-  });
-  return {answer: held.resolve, signals};
+/** Answers only when told to. */
+function answerLater() {
+  const late = later();
+  serveApi(async () => late.answer);
+  return late.send;
 }
 
 function invoiceUpload() {
@@ -116,7 +92,7 @@ const requests = [
 ];
 
 test.each(requests)('reads the answer to $name', async (request) => {
-  answerWith(request.success);
+  serveApi(request.success);
 
   await expect(request.send(neverAborted())).resolves.toStrictEqual({
     kind: 'ok',
@@ -125,20 +101,22 @@ test.each(requests)('reads the answer to $name', async (request) => {
 });
 
 test('sends the file unchanged, with its name and content type', async () => {
-  const fetch = answerWith(() => Response.json(created, {status: 201}));
+  serveApi(() => Response.json(created, {status: 201}));
   const upload = invoiceUpload();
 
   await uploadTemplate(upload, neverAborted());
 
-  const [url, init] = fetch.mock.calls[0] ?? [];
-  expect(url).toBe('/api/templates?filename=Invoice+%26+co.docx');
-  expect(init?.method).toBe('POST');
-  expect(init?.body).toBe(upload.file);
-  expect(init?.headers).toStrictEqual({'content-type': contentType});
+  const [sent] = await sentRequests();
+  expect(sent?.path).toBe('/api/templates?filename=Invoice+%26+co.docx');
+  expect(sent?.method).toBe('POST');
+  await expect(sent?.text()).resolves.toBe('word');
+  expect(Object.fromEntries(sent?.headers ?? [])).toStrictEqual({
+    'content-type': contentType,
+  });
 });
 
 test('tells a stored file from a new one by the status', async () => {
-  answerWith(() => Response.json(created, {status: 200}));
+  serveApi(() => Response.json(created, {status: 200}));
 
   await expect(
     uploadTemplate(invoiceUpload(), neverAborted()),
@@ -147,7 +125,7 @@ test('tells a stored file from a new one by the status', async () => {
 
 test('reads when a stored template was deleted', async () => {
   const deleted = {...created, deleted_at: '2026-12-24T12:00:00Z'};
-  answerWith(() => Response.json(deleted, {status: 200}));
+  serveApi(() => Response.json(deleted, {status: 200}));
 
   await expect(
     uploadTemplate(invoiceUpload(), neverAborted()),
@@ -159,7 +137,7 @@ test('reads when a stored template was deleted', async () => {
 
 test('does not use an answer whose time of deletion is no time', async () => {
   const wrong = {...created, deleted_at: 'yesterday'};
-  answerWith(() => Response.json(wrong, {status: 200}));
+  serveApi(() => Response.json(wrong, {status: 200}));
 
   await expect(
     uploadTemplate(invoiceUpload(), neverAborted()),
@@ -183,7 +161,7 @@ test.each([
   {status: 503, code: 'server_busy'},
   {status: 503, code: 'storage_unavailable'},
 ])('passes on the $status refusal $code', async ({status, code}) => {
-  answerWith(() => Response.json({code, message: 'Do this.'}, {status}));
+  serveApi(() => Response.json({code, message: 'Do this.'}, {status}));
 
   await expect(
     uploadTemplate(invoiceUpload(), neverAborted()),
@@ -198,9 +176,7 @@ test.each([
 const unusable = [
   {
     answer: 'a lost connection',
-    respond: () => {
-      throw new TypeError('Failed to fetch');
-    },
+    respond: () => Response.error(),
   },
   {answer: 'an empty 500', respond: () => new Response(null, {status: 500})},
   {
@@ -230,7 +206,7 @@ const unusable = [
 ];
 
 test.each(unusable)('has no usable answer after $answer', async (item) => {
-  answerWith(item.respond);
+  serveApi(item.respond);
 
   await expect(
     uploadTemplate(invoiceUpload(), neverAborted()),
@@ -245,7 +221,7 @@ test.each([
   {templates: [{...summary, field_count: '2'}]},
   {templates: [{...summary, sha256: 7}]},
 ])('has no usable list in %j', async (body) => {
-  answerWith(() => Response.json(body));
+  serveApi(() => Response.json(body));
 
   await expect(listTemplates(neverAborted())).resolves.toStrictEqual({
     kind: 'unanswered',
@@ -253,33 +229,36 @@ test.each([
 });
 
 test.each(requests)('waits $limit ms for $name', async (request) => {
-  const server = answerLater();
+  const answer = answerLater();
   const result = request.send(neverAborted());
 
   await vi.advanceTimersByTimeAsync(request.limit - 1);
-  server.answer(request.success());
+  answer(request.success());
 
   await expect(result).resolves.toMatchObject({kind: 'ok'});
 });
 
 test.each(requests)('gives up on $name at its time limit', async (request) => {
-  const server = answerLater();
+  answerLater();
   const result = request.send(neverAborted());
 
   await vi.advanceTimersByTimeAsync(request.limit);
 
   await expect(result).resolves.toStrictEqual({kind: 'unanswered'});
-  expect(server.signals.map((signal) => signal.aborted)).toStrictEqual([true]);
+  expect(
+    (await sentRequests()).map(({signal}) => signal.aborted),
+  ).toStrictEqual([true]);
 });
 
 test.each(requests)('ignores a late answer to $name', async (request) => {
-  const server = answerLater({heedsAbort: false});
+  const answer = answerLater();
   const controller = new AbortController();
   const result = request.send(controller.signal);
+  const sent = await sentRequests();
 
   controller.abort();
-  server.answer(request.success());
+  answer(request.success());
 
   await expect(result).resolves.toStrictEqual({kind: 'cancelled'});
-  expect(server.signals.map((signal) => signal.aborted)).toStrictEqual([true]);
+  expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
 });

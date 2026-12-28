@@ -5,17 +5,18 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {appName} from '@/app-name.json';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
+import {closeApi, serveApi} from '@/lib/api-server.test-helper';
 
 import {App} from './app';
 
-afterEach(() => {
-  cleanup();
+afterEach(async () => {
+  await closeApi(cleanup);
   vi.unstubAllGlobals();
 });
 
 test('names the app in its bar and in the empty gallery', async () => {
   stubColorScheme(false);
-  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({templates: []})));
+  serveApi(() => Response.json({templates: []}));
 
   render(<App />);
 

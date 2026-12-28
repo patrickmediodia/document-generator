@@ -86,13 +86,25 @@ export function createdTemplate(
   return templateAnswer(201, summary(name, fieldCount), notices);
 }
 
-/** A request that no answer arrives for. It ends when it is aborted. */
-export async function noAnswer(init: RequestInit): Promise<Response> {
-  return new Promise((_resolve, reject) => {
-    init.signal?.addEventListener('abort', () =>
-      reject(new DOMException('Aborted', 'AbortError')),
-    );
+/** A request that no answer arrives for. It ends only when it is aborted. */
+export async function noAnswer(): Promise<Response> {
+  return new Promise(() => {
+    // The server never answers.
   });
+}
+
+interface Later {
+  answer: Promise<Response>;
+  send: (response: Response) => void;
+}
+
+/** An answer that arrives when the test sends it. */
+export function later(): Later {
+  let send: (answer: Response) => void = () => undefined;
+  const answer = new Promise<Response>((resolve) => {
+    send = resolve;
+  });
+  return {answer, send: (response: Response) => send(response)};
 }
 
 /** The answer to a restore: the template as it is in the gallery again. */

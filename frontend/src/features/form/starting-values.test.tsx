@@ -43,8 +43,8 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  resetApp();
+afterEach(async () => {
+  await resetApp();
   vi.restoreAllMocks();
 });
 
@@ -92,10 +92,8 @@ function asksBeforeLeaving() {
 /** What the last request for a document held, once it has arrived. */
 async function sent(page: ReturnType<typeof renderApp>) {
   await screen.findByText('Offer.docx downloaded.');
-  const [, init] = page.fetch.mock.calls.at(-1) ?? [];
-  const body: unknown = JSON.parse(
-    typeof init?.body === 'string' ? init.body : 'null',
-  );
+  const last = (await page.requests()).at(-1);
+  const body: unknown = JSON.parse((await last?.text()) ?? 'null');
   return body;
 }
 

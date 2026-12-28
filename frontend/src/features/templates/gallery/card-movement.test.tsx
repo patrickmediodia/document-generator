@@ -11,8 +11,8 @@ import {
 } from '../api-answers.test-helper';
 import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
 
-afterEach(() => {
-  resetPage();
+afterEach(async () => {
+  await resetPage();
   vi.restoreAllMocks();
   Reflect.deleteProperty(Element.prototype, 'animate');
 });

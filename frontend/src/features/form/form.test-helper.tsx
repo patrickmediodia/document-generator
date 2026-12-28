@@ -8,6 +8,8 @@ import type {Mock} from 'vitest';
 
 import {App} from '@/app/app';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
+import {closeApi, sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import type {Api} from '@/lib/api-server.test-helper';
 
 export const templateId = '6f2b7c1e-0000-4000-8000-000000000001';
 
@@ -83,16 +85,13 @@ export function documentResponse(body = 'bytes'): Response {
   return new Response(body, {headers: {'content-type': wordType}});
 }
 
-/** Answers a request, named like "GET /api/templates". */
-type Api = (request: string, init: RequestInit) => Response | Promise<Response>;
-
 /** The API of a library that holds one template with these fields. */
 export function library(
   fields: Field[],
-  makeDocument: (init: RequestInit) => Response | Promise<Response> = () =>
+  makeDocument: (sent: Request) => Response | Promise<Response> = () =>
     documentResponse(),
 ): Api {
-  return (request, init) => {
+  return (request, sent) => {
     if (request === 'GET /api/templates') {
       return listResponse(fields);
     }
@@ -100,7 +99,7 @@ export function library(
       return templateResponse(fields);
     }
     if (request === `POST /api/templates/${templateId}/documents`) {
-      return makeDocument(init);
+      return makeDocument(sent);
     }
     throw new Error(`No answer for ${request}`);
   };
@@ -108,7 +107,7 @@ export function library(
 
 interface Page {
   announce: Mock<(message: string) => void>;
-  fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
+  requests: typeof sentRequests;
 }
 
 /** Goes to an address, as a link or the Back button does. */
@@ -147,17 +146,14 @@ export function renderApp(api: Api, address = ''): Page {
   Object.assign(Element.prototype, {
     scrollIntoView: vi.fn<Element['scrollIntoView']>(),
   });
-  const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
-    async (url, init) => api(`${init.method ?? 'GET'} ${url}`, init),
-  );
-  vi.stubGlobal('fetch', fetch);
+  serveApi(api);
   window.history.replaceState(null, '', `/${address}`);
   render(<App />);
-  return {announce, fetch};
+  return {announce, requests: sentRequests};
 }
 
-export function resetApp(): void {
-  cleanup();
+export async function resetApp(): Promise<void> {
+  await closeApi(cleanup);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 }

@@ -32,7 +32,7 @@ function binOf(...templates: ReturnType<typeof deleted>[]) {
   return Response.json({templates});
 }
 
-type Answer = (init: RequestInit) => Response | Promise<Response>;
+type Answer = () => Response | Promise<Response>;
 
 interface Bin {
   list?: () => Response | Promise<Response>;
@@ -46,11 +46,11 @@ async function openBin({
   purge = noContent,
 }: Bin = {}) {
   const page = renderPage(
-    (request, init) => {
+    (request) => {
       if (request === 'GET /api/recycle-bin') {
         return list();
       }
-      return request.startsWith('DELETE') ? purge(init) : restore(init);
+      return request.startsWith('DELETE') ? purge() : restore();
     },
     <BinPage />,
   );
@@ -138,13 +138,13 @@ test('can ask again when the list does not load', async () => {
 });
 
 test('takes a restored template out of the list', async () => {
-  const {fetch} = await openBin();
+  const {requests} = await openBin();
 
   press('Restore Invoice');
 
   await screen.findByText('"Invoice" is back.');
   expect(names()).toStrictEqual(['Offer']);
-  expect(fetch.mock.calls.at(-1)?.[0]).toBe(
+  expect((await requests()).at(-1)?.path).toBe(
     '/api/recycle-bin/id%20of%20Invoice/restore',
   );
   await waitFor(() =>
@@ -164,7 +164,7 @@ test('keeps a restored template out of a list that arrives late', async () => {
   });
   let asked = 0;
   let isRestored = false;
-  const {fetch} = await openBin({
+  const {requests} = await openBin({
     list: () => {
       asked += 1;
       if (asked === 2) {
@@ -178,18 +178,16 @@ test('keeps a restored template out of a list that arrives late', async () => {
     },
   });
   // Coming back to the tab asks for the list again.
-  document.dispatchEvent(new Event('visibilitychange'));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await requests()).toHaveLength(2);
   press('Restore Invoice');
   await screen.findByText('"Invoice" is back.');
 
-  await act(async () => {
-    send(both());
-    // Lets the answer be read.
-    await new Promise((resolve) => {
-      setTimeout(resolve);
-    });
-  });
+  send(both());
+  // Lets the late answer be read.
+  await requests();
 
   expect(names()).toStrictEqual(['Offer']);
 });
@@ -234,21 +232,21 @@ test('keeps the row when the restore fails', async () => {
 });
 
 test('deletes for good after a question', async () => {
-  const {fetch} = await openBin();
+  const {requests} = await openBin();
   const confirm = await askToPurge();
   expect(
     screen.getByText(
       "Nobody can bring it back. The Word file on your computer isn't affected.",
     ),
   ).toBeDefined();
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 
   fireEvent.click(confirm);
 
   await screen.findByText('"Invoice" was deleted for good.');
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(names()).toStrictEqual(['Offer']);
-  expect(fetch.mock.calls.at(-1)?.[0]).toBe(
+  expect((await requests()).at(-1)?.path).toBe(
     '/api/recycle-bin/id%20of%20Invoice',
   );
 });
@@ -276,7 +274,7 @@ test('brings the list up to date if the template has left the bin', async () => 
 });
 
 test('keeps the question open with the reason when deleting fails', async () => {
-  const {fetch} = await openBin({purge: noAnswer});
+  const {requests} = await openBin({purge: noAnswer});
   const confirm = await askToPurge();
   vi.useFakeTimers();
   fireEvent.click(confirm);
@@ -285,16 +283,16 @@ test('keeps the question open with the reason when deleting fails', async () => 
   await act(() => vi.advanceTimersByTimeAsync(10_000));
 
   expect(screen.getByText("The app didn't respond. Try again.")).toBeDefined();
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await requests()).toHaveLength(2);
   expect(screen.getByText('Delete "Invoice" for good?')).toBeDefined();
 });
 
 test('takes no notice of the second click of a double click', async () => {
-  const {fetch} = await openBin();
+  const {requests} = await openBin();
 
   press('Restore Invoice', 2);
 
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 });
 
 function title() {

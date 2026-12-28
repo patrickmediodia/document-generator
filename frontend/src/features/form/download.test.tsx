@@ -3,6 +3,7 @@
 import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
+import {later, noAnswer} from '../templates/api-answers.test-helper';
 import {hasFocus} from '../templates/gallery.test-helper';
 import {
   checkbox,
@@ -38,8 +39,8 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
-  resetApp();
+afterEach(async () => {
+  await resetApp();
   vi.restoreAllMocks();
 });
 
@@ -72,10 +73,12 @@ function fillIn() {
   write('Total', '12');
 }
 
-/** What a request sent. */
-function sentAnswers(init: RequestInit | undefined): unknown {
-  const body = init?.body;
-  return typeof body === 'string' ? JSON.parse(body) : undefined;
+/** What the last request sent. */
+async function sentAnswers(
+  requests: ReturnType<typeof renderApp>['requests'],
+): Promise<unknown> {
+  const last = (await requests()).at(-1);
+  return JSON.parse((await last?.text()) ?? 'null');
 }
 
 /** Whether the browser would ask before the page is closed. */
@@ -90,7 +93,7 @@ async function downloaded() {
 }
 
 test('saves the bytes that came, under the template’s name', async () => {
-  const {fetch} = await openForm(
+  const {requests} = await openForm(
     library(fields, () => documentResponse('PK document')),
   );
   fillIn();
@@ -100,7 +103,7 @@ test('saves the bytes that came, under the template’s name', async () => {
 
   expect(saved.map(({name}) => name)).toStrictEqual(['Offer.docx']);
   await expect(saved[0]?.file.text()).resolves.toBe('PK document');
-  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
+  await expect(sentAnswers(requests)).resolves.toStrictEqual({
     answers: {'name:Client': 'Ada', 'name:Total': '12'},
   });
   expect(textbox('Client').value).toBe('Ada');
@@ -126,7 +129,7 @@ test('counts the blank fields, leaving checkboxes out', async () => {
 });
 
 test('lists the blank fields, and goes to the first on keep editing', async () => {
-  const {fetch} = await openForm();
+  const {requests} = await openForm();
 
   press('Download Word file');
 
@@ -146,7 +149,7 @@ test('lists the blank fields, and goes to the first on keep editing', async () =
   fireEvent.click(keep);
 
   await waitFor(() => expect(hasFocus(textbox('Client'))).toBe(true));
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await requests()).toHaveLength(2);
 });
 
 test('returns to the Download button on Escape', async () => {
@@ -179,7 +182,7 @@ test('downloads with blanks once it is confirmed', async () => {
 });
 
 test('sends nothing while a field is wrong, and goes to it', async () => {
-  const {fetch} = await openForm(
+  const {requests} = await openForm(
     library([text('Client'), text('Notes'), date('Start')]),
   );
   write('Notes', 'a'.repeat(10_001));
@@ -195,22 +198,16 @@ test('sends nothing while a field is wrong, and goes to it', async () => {
   ).toBeDefined();
   expect(hasFocus(textbox('Notes'))).toBe(true);
   expect(screen.queryByRole('dialog', {name: /^Download with/u})).toBeNull();
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await requests()).toHaveLength(2);
 
   write('Notes', '');
   expect(screen.queryByText('Check 2 fields.')).toBeNull();
 });
 
 test('keeps focus on a button that waits, while fields stay open', async () => {
-  let answer!: (response: Response) => void;
-  const {fetch, announce} = await openForm(
-    library(
-      fields,
-      async () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    ),
+  const file = later();
+  const {requests, announce} = await openForm(
+    library(fields, async () => file.answer),
   );
   fillIn();
 
@@ -220,11 +217,11 @@ test('keeps focus on a button that waits, while fields stay open', async () => {
   expect(hasFocus(waiting)).toBe(true);
   expect(waiting.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(waiting);
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(await requests()).toHaveLength(3);
   expect(announce).toHaveBeenCalledWith('Preparing…', expect.anything());
   write('Client', 'Grace');
 
-  answer(documentResponse());
+  file.send(documentResponse());
   await downloaded();
 
   expect(textbox('Client').value).toBe('Grace');
@@ -244,12 +241,12 @@ test.each([
   ],
   [
     'that no answer came',
-    () => Promise.reject(new TypeError('lost')),
+    () => Response.error(),
     "The app didn't respond. Your answers are still here.",
   ],
 ])('after a failure says %s, and tries again', async (_name, fail, reason) => {
   let respond: () => Response | Promise<Response> = fail;
-  const {fetch} = await openForm(library(fields, () => respond()));
+  const {requests} = await openForm(library(fields, () => respond()));
   fillIn();
   press('Download Word file');
   await screen.findByText("Couldn't make the document.");
@@ -262,7 +259,7 @@ test.each([
   press('Try again');
   await downloaded();
 
-  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
+  await expect(sentAnswers(requests)).resolves.toStrictEqual({
     answers: {'name:Client': 'Ada', 'name:Total': '12'},
   });
 });
@@ -301,7 +298,7 @@ test('keeps the answers when a download fails again after a deletion', async () 
     library(fields, () => {
       requests += 1;
       if (requests > 1) {
-        throw new TypeError('No answer');
+        return Response.error();
       }
       return Response.json(
         {code: 'template_not_found', message: 'Gone.'},
@@ -375,17 +372,7 @@ test('forgets a date typed in part on Clear answers', async () => {
 });
 
 test('gives up on a document after 60 seconds', async () => {
-  await openForm(
-    library(
-      fields,
-      async (init) =>
-        new Promise((_resolve, reject) => {
-          init.signal?.addEventListener('abort', () =>
-            reject(new DOMException('Aborted', 'AbortError')),
-          );
-        }),
-    ),
-  );
+  await openForm(library(fields, noAnswer));
   fillIn();
   vi.useFakeTimers();
   press('Download Word file');
@@ -405,7 +392,7 @@ test('shows an answer as text, whatever it holds', async () => {
 });
 
 test('sends nothing with a year of fewer than four digits', async () => {
-  const {fetch} = await openForm(library([date('Start')]));
+  const {requests} = await openForm(library([date('Start')]));
   const start = screen.getByLabelText<HTMLInputElement>('Start');
   fireEvent.change(start, {target: {value: '0026-01-05'}});
   // A click on a button leaves the field first, as a browser does it.
@@ -415,7 +402,7 @@ test('sends nothing with a year of fewer than four digits', async () => {
 
   expect(screen.getByText('Check 1 field.')).toBeDefined();
   expect(screen.getByText('Enter the year with four digits')).toBeDefined();
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await requests()).toHaveLength(2);
 });
 
 /** How often a screen reader was told something with these words. */
@@ -472,27 +459,27 @@ test('starts with the template’s ticks, which are not answers', async () => {
 });
 
 test('downloads a form of only untouched boxes, keeping its ticks', async () => {
-  const {fetch} = await openForm(library(boxes));
+  const {requests} = await openForm(library(boxes));
 
   press('Download Word file');
   await downloaded();
 
   expect(screen.queryByRole('dialog', {name: /^Download with/u})).toBeNull();
-  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
+  await expect(sentAnswers(requests)).resolves.toStrictEqual({
     answers: {'name:Insured': true, 'name:Parking': true},
   });
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
 });
 
 test('keeps a box unticked, and sends it so', async () => {
-  const {fetch} = await openForm(library(boxes));
+  const {requests} = await openForm(library(boxes));
   fireEvent.click(box('Parking'));
   expect(asksBeforeLeaving()).toBe(true);
 
   press('Download Word file');
   await downloaded();
 
-  expect(sentAnswers(fetch.mock.lastCall?.[1])).toStrictEqual({
+  await expect(sentAnswers(requests)).resolves.toStrictEqual({
     answers: {'name:Insured': true, 'name:Parking': false},
   });
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
@@ -514,16 +501,8 @@ test('brings the ticks back on Clear answers', async () => {
 });
 
 test('promises no answers that were cleared during a download', async () => {
-  let send: (file: Response) => void = () => undefined;
-  await openForm(
-    library(
-      fields,
-      () =>
-        new Promise<Response>((resolve) => {
-          send = resolve;
-        }),
-    ),
-  );
+  const file = later();
+  await openForm(library(fields, async () => file.answer));
   fillIn();
   write('Client', 'Ada');
   press('Download Word file');
@@ -531,7 +510,7 @@ test('promises no answers that were cleared during a download', async () => {
   fireEvent.click(await screen.findByRole('button', {name: 'Clear'}));
 
   await act(async () => {
-    send(documentResponse());
+    file.send(documentResponse());
     await Promise.resolve();
   });
 
