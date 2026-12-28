@@ -20,7 +20,6 @@ export interface SentRequest {
   headers: Headers;
   signal: AbortSignal;
   text: () => Promise<string>;
-  bytes: () => Promise<ArrayBuffer>;
 }
 
 /** What the page may ask for. */
@@ -63,7 +62,6 @@ function record(request: Request): void {
     headers: request.headers,
     signal: request.signal,
     text: async () => copy.clone().text(),
-    bytes: async () => copy.clone().arrayBuffer(),
   });
 }
 
