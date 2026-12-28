@@ -25,7 +25,7 @@ from app import config
 from app import errors
 from app.library import file_folder
 from app.library import template_store
-from app.library.database import sqlite
+from app.library.database import operations
 
 _GIGABYTE = 1024**3
 _LIBRARY_FULL = {
@@ -292,19 +292,19 @@ def _between_the_steps_of_adding(
     monkeypatch: pytest.MonkeyPatch, meanwhile: Callable[[], None]
 ) -> None:
     """Runs something once, after an upload has saved that its file may be."""
-    real = sqlite.Database.change
+    real = operations.Database.change
     count = itertools.count(1)
 
     @contextlib.contextmanager
     def change(
-        database: sqlite.Database, sha256: str
-    ) -> Iterator[sqlite.Change]:
+        database: operations.Database, sha256: str
+    ) -> Iterator[operations.Change]:
         with real(database, sha256) as saved:
             yield saved
         if next(count) == 1:
             meanwhile()
 
-    monkeypatch.setattr(sqlite.Database, "change", change)
+    monkeypatch.setattr(operations.Database, "change", change)
 
 
 def test_a_clean_up_during_an_upload_never_passes_the_limit(

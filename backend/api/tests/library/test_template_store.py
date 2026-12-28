@@ -20,7 +20,7 @@ from app import errors
 from app.library import file_folder
 from app.library import template_names
 from app.library import template_store
-from app.library.database import sqlite
+from app.library.database import operations
 
 _CONTENT = b"Marker4711" * 100
 
@@ -59,19 +59,19 @@ _CANNOT_FLUSH = mock.Mock(side_effect=errors.StorageError("disk trouble"))
 
 def _report_failure_after(monkeypatch: pytest.MonkeyPatch, number: int) -> None:
     """Makes one change report a failure although it was saved."""
-    real = sqlite.Database.change
+    real = operations.Database.change
     count = itertools.count(1)
 
     @contextlib.contextmanager
     def change(
-        database: sqlite.Database, sha256: str
-    ) -> Iterator[sqlite.Change]:
+        database: operations.Database, sha256: str
+    ) -> Iterator[operations.Change]:
         with real(database, sha256) as saved:
             yield saved
         if next(count) == number:
             raise errors.StorageError("reported")
 
-    monkeypatch.setattr(sqlite.Database, "change", change)
+    monkeypatch.setattr(operations.Database, "change", change)
 
 
 def test_keeps_the_file_in_the_folder_and_not_in_the_database(

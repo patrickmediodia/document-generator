@@ -17,13 +17,15 @@ import documents
 from fastapi import testclient
 import httpx2
 import pytest
+from sqlalchemy import orm
 import statements
 
 from app import api_models
 from app import errors
 from app.library import file_folder
 from app.library import template_store
-from app.library.database import sqlite
+from app.library.database import operations
+from app.library.database.sqlite import adapter as sqlite_adapter
 
 LETTER = documents.docx(documents.paragraph("{{a}}"))
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -93,7 +95,7 @@ def store(
         The store, which has not started.
     """
     return template_store.TemplateStore(
-        sqlite.Database(directory),
+        sqlite_adapter.database(directory),
         file_folder.FileFolder(directory),
         limit_bytes,
     )
@@ -138,6 +140,21 @@ def leftovers(directory: pathlib.Path) -> set[str]:
     return {str(name) for name in (recorded | on_disk) - used}
 
 
+def _after_each_connect[**Parameters](
+    patch: pytest.MonkeyPatch,
+    real: Callable[Parameters, sqlite3.Connection],
+    then: Callable[[str, sqlite3.Connection], None],
+) -> None:
+    def connect(
+        *args: Parameters.args, **kwargs: Parameters.kwargs
+    ) -> sqlite3.Connection:
+        connection = real(*args, **kwargs)
+        then(str(args[0]), connection)
+        return connection
+
+    patch.setattr(sqlite3, "connect", connect)
+
+
 def record_connections(
     monkeypatch: pytest.MonkeyPatch,
 ) -> list[sqlite3.Connection]:
@@ -147,21 +164,11 @@ def record_connections(
         The list that grows, the newest connection last.
     """
     opened: list[sqlite3.Connection] = []
-    real = sqlite3.connect
-
-    def connect(
-        database: str,
-        *,
-        timeout: float = 5.0,
-        uri: bool = False,
-        autocommit: bool = True,
-    ) -> sqlite3.Connection:
-        opened.append(
-            real(database, timeout=timeout, uri=uri, autocommit=autocommit)
-        )
-        return opened[-1]
-
-    monkeypatch.setattr(sqlite3, "connect", connect)
+    _after_each_connect(
+        monkeypatch,
+        sqlite3.connect,
+        lambda _, connection: opened.append(connection),
+    )
     return opened
 
 
@@ -184,23 +191,12 @@ def use_a_small_cache(connection: object) -> None:
 
 def limit_pages(patch: pytest.MonkeyPatch, pages: int) -> None:
     """Lets no database file grow beyond a number of pages, as a full disk."""
-    real = sqlite3.connect
 
-    def connect(
-        database: str,
-        *,
-        timeout: float = 5.0,
-        uri: bool = False,
-        autocommit: bool = True,
-    ) -> sqlite3.Connection:
-        connection = real(
-            database, timeout=timeout, uri=uri, autocommit=autocommit
-        )
+    def limit(database: str, connection: sqlite3.Connection) -> None:
         if database != ":memory:":
             connection.execute(f"PRAGMA max_page_count = {pages}")
-        return connection
 
-    patch.setattr(sqlite3, "connect", connect)
+    _after_each_connect(patch, sqlite3.connect, limit)
 
 
 def disk_failure() -> sqlite3.OperationalError:
@@ -316,15 +312,15 @@ def kill_when_saving(patch: pytest.MonkeyPatch, *, journal: bool) -> None:
 
 def report_failure_after_writing(patch: pytest.MonkeyPatch) -> None:
     """Makes each change report a failure although it was saved."""
-    real = sqlite.Database.writing
+    real = operations.Database.writing
 
     @contextlib.contextmanager
-    def reported(database: sqlite.Database) -> Iterator[sqlite3.Connection]:
-        with real(database) as connection:
-            yield connection
+    def reported(database: operations.Database) -> Iterator[orm.Session]:
+        with real(database) as session:
+            yield session
         raise errors.StorageError("reported")
 
-    patch.setattr(sqlite.Database, "writing", reported)
+    patch.setattr(operations.Database, "writing", reported)
 
 
 def before_the_next_change(
@@ -336,13 +332,13 @@ def before_the_next_change(
         patch: Undoes this.
         act: What happens. Its own changes are not held up.
     """
-    real = sqlite.Database.writing
+    real = operations.Database.writing
 
     @contextlib.contextmanager
-    def later(database: sqlite.Database) -> Iterator[sqlite3.Connection]:
-        patch.setattr(sqlite.Database, "writing", real)
+    def later(database: operations.Database) -> Iterator[orm.Session]:
+        patch.setattr(operations.Database, "writing", real)
         act()
-        with real(database) as connection:
-            yield connection
+        with real(database) as session:
+            yield session
 
-    patch.setattr(sqlite.Database, "writing", later)
+    patch.setattr(operations.Database, "writing", later)

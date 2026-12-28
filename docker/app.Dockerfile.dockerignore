@@ -6,6 +6,7 @@
 !backend/api/app/backup/*.py
 !backend/api/app/library/*.py
 !backend/api/app/library/database/*.py
+!backend/api/app/library/database/sqlite/*.py
 !backend/api/app/processing/*.py
 !backend/api/app/processing/pdf/*.py
 !backend/api/app/routers/*.py

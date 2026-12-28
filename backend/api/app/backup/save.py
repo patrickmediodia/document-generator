@@ -16,8 +16,11 @@ from app.backup import leftovers
 from app.library import file_folder
 from app.library import folder_lock
 from app.library import library_use
-from app.library.database import sqlite
-from app.library.database import sqlite_copy
+from app.library.database import operations
+from app.library.database import values
+from app.library.database.sqlite import adapter as sqlite_adapter
+from app.library.database.sqlite import connection as sqlite_connection
+from app.library.database.sqlite import inspection
 
 _AT_MOST_WHILE_HELD = 4
 
@@ -75,7 +78,7 @@ class _Copier:
         self._folders: dict[str, str] = {}
         self.new_files = 0
 
-    def waiting(self, files: list[sqlite.StoredFile]) -> int:
+    def waiting(self, files: list[values.StoredFile]) -> int:
         """Counts the files that a copy may still write.
 
         Returns:
@@ -84,7 +87,7 @@ class _Copier:
         seen = self._present | self._unreadable
         return sum(file.sha256 not in seen for file in files)
 
-    def copy(self, files: list[sqlite.StoredFile]) -> list[str]:
+    def copy(self, files: list[values.StoredFile]) -> list[str]:
         """Copies what is missing.
 
         Returns:
@@ -117,13 +120,13 @@ class _Copier:
                 self._backup.flush_folder(sha256)
 
 
-def _require_library(database: sqlite.Database) -> None:
+def _require_library(database: operations.Database) -> None:
     with database.look() as library:
         if library.is_blank:
             raise errors.BackupError("There is no library to save yet.")
 
 
-def _restorable(local: pathlib.Path) -> sqlite_copy.Listing:
+def _restorable(local: pathlib.Path) -> inspection.Listing:
     """Checks a copy of the database as `restore` will.
 
     Returns:
@@ -133,7 +136,7 @@ def _restorable(local: pathlib.Path) -> sqlite_copy.Listing:
         BackupError: It could not be restored.
     """
     try:
-        return sqlite_copy.read(local)
+        return inspection.read(local)
     except errors.BackupError as error:
         raise errors.BackupError(
             f"No copy was made, because it could not be restored: {error}."
@@ -142,7 +145,10 @@ def _restorable(local: pathlib.Path) -> sqlite_copy.Listing:
 
 
 def _copy_database(
-    database: sqlite.Database, copier: _Copier, local: pathlib.Path
+    database: operations.Database,
+    path: pathlib.Path,
+    copier: _Copier,
+    local: pathlib.Path,
 ) -> None:
     """Copies all files, then the database, on the library's own disk.
 
@@ -167,7 +173,9 @@ def _copy_database(
                     f" damaged: {names}. Upload each again to"
                     " repair it, or delete its template, then save again."
                 )
-            held.write_copy(local)
+            # SQLite copies on a connection of its own, while this one holds
+            # the library.
+            sqlite_connection.copy_database(path, local)
             return
 
 
@@ -186,7 +194,7 @@ def _save(
     """
     backup = folder.open_apart(backup_directory, data_directory)
     library = file_folder.FileFolder(data_directory)
-    database = sqlite.Database(data_directory)
+    database = sqlite_adapter.database(data_directory)
     another = "Another save into this folder is running. Wait until it ends."
     with (
         # What no narrower block names is written to the library's disk.
@@ -206,7 +214,12 @@ def _save(
             local.unlink(missing_ok=True)
             try:
                 local.touch(mode=0o600)
-                _copy_database(database, copier, local)
+                _copy_database(
+                    database,
+                    library.directory / sqlite_adapter.FILE_NAME,
+                    copier,
+                    local,
+                )
                 templates = _restorable(local).templates
                 copier.flush()
                 with _disk_of("the backup folder", backup.directory):

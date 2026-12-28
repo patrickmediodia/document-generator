@@ -26,8 +26,9 @@ from app.backup import folder
 from app.library import file_folder
 from app.library import library_use
 from app.library import restore_marker
-from app.library.database import sqlite
-from app.library.database import sqlite_copy
+from app.library.database import values
+from app.library.database.sqlite import adapter as sqlite_adapter
+from app.library.database.sqlite import inspection
 
 
 class Restored(typing.NamedTuple):
@@ -48,7 +49,7 @@ class Restored(typing.NamedTuple):
 
 
 def _put_files(
-    files: list[sqlite.StoredFile],
+    files: list[values.StoredFile],
     source: file_folder.FileFolder,
     library: file_folder.FileFolder,
 ) -> None:
@@ -79,7 +80,7 @@ def _settle(database: pathlib.Path) -> int | None:
         BackupError: A journal cannot be applied. The library is as it was.
     """
     try:
-        return sqlite_copy.settle(database)
+        return inspection.settle(database)
     except errors.JournalError as error:
         raise errors.BackupError(
             f"The library was not changed. {error.journal} beside its database"
@@ -129,7 +130,7 @@ def restore(
     """
     backup = folder.open_apart(backup_directory, data_directory)
     library = file_folder.FileFolder(data_directory)
-    database = library.directory / sqlite.FILE_NAME
+    database = library.directory / sqlite_adapter.FILE_NAME
     with library_use.alone(data_directory):
         source = backup.database(name)
         library.create()

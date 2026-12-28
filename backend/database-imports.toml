@@ -1,0 +1,11 @@
+# What the database's operations may not import: what only one database has.
+# Only library/database/sqlite/ knows SQLite. Pass it to Ruff with
+# `--select TID251`.
+extend = "pyproject.toml"
+
+[lint.per-file-ignores]
+"**/app/library/database/sqlite/*.py" = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+sqlite3.msg = "Only library/database/sqlite/ knows SQLite."
+converter_service.msg = "The app and the converter never import each other."

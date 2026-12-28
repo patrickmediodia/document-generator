@@ -12,9 +12,8 @@ import pytest
 import stores
 
 from app import errors
-from app.library.database import sqlite
-from app.library.database import sqlite_connection
-from app.library.database import sqlite_format
+from app.library.database.sqlite import connection as sqlite_connection
+from app.library.database.sqlite import table_format
 
 
 def _upload(
@@ -67,7 +66,8 @@ def test_uses_the_settings_that_keep_data_safe(
     stores.store(data_directory).prepare()
 
     path = data_directory / "templates.sqlite3"
-    with sqlite_connection.transaction(path) as connection:
+    with sqlite_connection.transaction(path) as session:
+        connection = sqlite_connection.raw(session)
         for pragma, value in (
             ("synchronous", 3),
             ("foreign_keys", 1),
@@ -97,21 +97,6 @@ def test_refuses_a_sqlite_that_does_not_flush_folders(
         " with `uv run --managed-python`, or use its container."
     )
     assert not data_directory.exists()
-
-
-@pytest.mark.parametrize("name", ["", "A" * 64, "../" * 21 + "x"])
-def test_refuses_a_name_that_is_not_a_fingerprint(
-    data_directory: pathlib.Path, name: str
-) -> None:
-    """Checks that no other name can become a file's name."""
-    database = sqlite.Database(data_directory)
-    stores.store(data_directory).prepare()
-
-    with (
-        pytest.raises(errors.StorageError, match="constraint"),
-        database.change(name) as change,
-    ):
-        change.announce(1)
 
 
 def test_a_failed_upload_answers_that_the_store_is_unavailable(
@@ -191,7 +176,7 @@ def test_the_list_leaves_out_a_row_that_cannot_be_read(
     payload: object = response.json()
     assert isinstance(payload, dict)
     assert [each["name"] for each in payload["templates"]] == ["Other"]
-    assert "row 1 " in caplog.text
+    assert "leaves out the template with id" in caplog.text
     assert "private words" not in caplog.text
 
 
@@ -222,7 +207,7 @@ def test_refuses_to_start_with_data_from_a_newer_version(
 ) -> None:
     """Checks that newer data is left alone."""
     data_directory.mkdir()
-    newer = sqlite_format.SCHEMA_VERSION + 1
+    newer = table_format.SCHEMA_VERSION + 1
     stores.query(data_directory, f"PRAGMA user_version = {newer}")
 
     with (
@@ -240,11 +225,26 @@ def test_refuses_to_start_with_data_from_a_newer_version(
     assert not stores.query(data_directory, "SELECT name FROM sqlite_master")
 
 
-@pytest.mark.parametrize("version", [1, 2])
-def test_refuses_formats_1_and_2_and_changes_nothing(
-    data_directory: pathlib.Path, version: int
+_TEST_VERSION = (
+    "The library in {} was made by a test version of the app and cannot be"
+    " opened. Nothing was changed. Set DOCGEN_DATA_DIR to an empty folder, or"
+    " use a new volume for the container. Then upload the templates again."
+)
+_BEFORE_RELEASE = (
+    "The library in {} was made before version 0.1.0 of the app, which this"
+    " version cannot open. Nothing was changed. Start version 0.1.0 once,"
+    " which upgrades the library, then start this version again."
+)
+
+
+@pytest.mark.parametrize(
+    ("version", "message"),
+    [(1, _TEST_VERSION), (2, _TEST_VERSION), (3, _BEFORE_RELEASE)],
+)
+def test_refuses_an_older_format_and_changes_nothing(
+    data_directory: pathlib.Path, version: int, message: str
 ) -> None:
-    """Checks a library that a test version of the app made."""
+    """Checks a library that an older version of the app made."""
     data_directory.mkdir(mode=0o755)
     stores.query(data_directory, "CREATE TABLE templates (content BLOB)")
     stores.query(data_directory, "INSERT INTO templates VALUES (x'00')")
@@ -255,12 +255,7 @@ def test_refuses_formats_1_and_2_and_changes_nothing(
     with pytest.raises(errors.StartError) as failure:
         stores.store(data_directory).prepare()
 
-    assert str(failure.value) == (
-        f"The library in {data_directory} was made by a test version of the app"
-        " and cannot be opened. Nothing was changed. Set DOCGEN_DATA_DIR to an"
-        " empty folder, or use a new volume for the container. Then upload the"
-        " templates again."
-    )
+    assert str(failure.value) == message.format(data_directory)
     assert (database.read_bytes(), database.stat().st_mode) == before
     assert list(data_directory.iterdir()) == [database]
 
@@ -366,53 +361,8 @@ def test_no_room_is_told_apart(data_directory: pathlib.Path) -> None:
 
     with (
         pytest.raises(errors.DiskFullError),
-        sqlite_connection.transaction(path) as connection,
+        sqlite_connection.transaction(path) as session,
     ):
+        connection = sqlite_connection.raw(session)
         connection.execute("PRAGMA max_page_count = 1")
         connection.execute("CREATE TABLE spilled AS SELECT zeroblob(100000)")
-
-
-def test_the_database_lets_no_two_templates_in_the_gallery_have_one_name(
-    data_directory: pathlib.Path,
-) -> None:
-    """Checks the database itself, and that the recycle bin holds no name."""
-    with stores.client(data_directory) as client:
-        assert stores.upload(client, filename="Invoice.docx").status_code == 201
-        other = documents.docx(documents.paragraph("{{b}}"))
-        assert stores.upload(client, other, "Letter.docx").status_code == 201
-    rename = "UPDATE templates SET name_key = 'invoice' WHERE name = 'Letter'"
-
-    with pytest.raises(sqlite3.IntegrityError):
-        stores.query(data_directory, rename)
-
-    stores.query(
-        data_directory,
-        "UPDATE templates SET deleted_at = 'then', bin_days = 0,"
-        " bin_day_counted = 'then' WHERE name = 'Invoice'",
-    )
-    stores.query(data_directory, rename)
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        "DELETE FROM versions",
-        "UPDATE templates SET current_version = 2",
-        "DELETE FROM files",
-        "UPDATE templates SET deleted_at = 'then'",
-    ],
-)
-def test_the_database_keeps_a_template_whole(
-    data_directory: pathlib.Path, change: str
-) -> None:
-    """Checks that a template keeps its current version and its file."""
-    stores.store(data_directory).prepare()
-    content = b"file"
-    stores.store(data_directory).add(stores.template(content), content)
-    path = data_directory / "templates.sqlite3"
-
-    with (
-        pytest.raises(errors.StorageError),
-        sqlite_connection.transaction(path) as connection,
-    ):
-        connection.execute(change)

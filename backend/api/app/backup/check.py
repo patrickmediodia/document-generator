@@ -7,8 +7,9 @@ from app import errors
 from app.backup import folder
 from app.library import file_folder
 from app.library import library_use
-from app.library.database import sqlite
-from app.library.database import sqlite_copy
+from app.library.database import values
+from app.library.database.sqlite import adapter as sqlite_adapter
+from app.library.database.sqlite import inspection
 
 
 class Checked(typing.NamedTuple):
@@ -23,13 +24,13 @@ class Checked(typing.NamedTuple):
 
     name: str
     templates: int
-    files: list[sqlite.StoredFile]
+    files: list[values.StoredFile]
     damaged: list[str]
 
 
 def _damaged(
-    files: list[sqlite.StoredFile], stored: file_folder.FileFolder
-) -> list[sqlite.StoredFile]:
+    files: list[values.StoredFile], stored: file_folder.FileFolder
+) -> list[values.StoredFile]:
     return [file for file in files if stored.read(*file) is None]
 
 
@@ -67,7 +68,7 @@ def of_database(
         BackupError: The database cannot be used.
     """
     try:
-        listing = sqlite_copy.read(path)
+        listing = inspection.read(path)
     except errors.BackupError as error:
         raise errors.BackupError(f"{name}: {error}") from error
     damaged = [file.sha256 for file in _damaged(listing.files, files)]
@@ -100,12 +101,12 @@ def library(data_directory: pathlib.Path) -> Checked:
         BackupError: There is no library, or its database cannot be used.
         LockedError: It is being restored.
     """
-    database = data_directory.absolute() / sqlite.FILE_NAME
+    database = data_directory.absolute() / sqlite_adapter.FILE_NAME
     with library_use.shared(data_directory):
         if not database.exists():
             raise errors.BackupError("There is no library yet.")
         try:
-            listing = sqlite_copy.read(database, writable=True)
+            listing = inspection.read(database, writable=True)
         except errors.BackupError as error:
             raise errors.BackupError(f"The library: {error}") from error
         stored = file_folder.FileFolder(data_directory)
@@ -113,7 +114,7 @@ def library(data_directory: pathlib.Path) -> Checked:
         if damaged:
             # A file may have been deleted while it was read. Look again while
             # nobody can delete.
-            with sqlite.Database(data_directory).held() as held:
+            with sqlite_adapter.database(data_directory).held() as held:
                 used = set(held.used_files())
                 damaged = _damaged([f for f in damaged if f in used], stored)
     names = [file.sha256 for file in damaged]
