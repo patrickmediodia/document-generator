@@ -170,7 +170,7 @@ def _check_relationship_parts(
         if name == parts.rels_name(source):
             found.used[source] = _types_by_id(root, shared)
         _check_targets(root)
-        found.xml.update(parts.linked_names(source, _xml_targets(root)))
+        found.xml.update(parts.readable_names(source, _xml_targets(root)))
         left.read(name, root, has_fields=False)
     return found
 

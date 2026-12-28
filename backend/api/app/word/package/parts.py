@@ -22,6 +22,22 @@ _FIELD_PARTS = tuple(
 )
 
 
+def _names(source: str, paths: Iterable[str]) -> Iterator[str]:
+    """Resolves paths from a part's folder, each distinct one once.
+
+    Yields:
+        The lower-case name each distinct path points to.
+    """
+    folder = posixpath.join("/", posixpath.dirname(source))
+    seen: set[str] = set()
+    for spelled in paths:
+        path = posixpath.normpath(spelled).lower()
+        if path not in seen:
+            seen.add(path)
+            joined = posixpath.join(folder, path)
+            yield posixpath.normpath(joined).lstrip("/").lower()
+
+
 def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
     """Finds the parts that relationships of one part point to.
 
@@ -31,14 +47,29 @@ def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
     Yields:
         The lower-case name each distinct target points to.
     """
-    folder = posixpath.join("/", posixpath.dirname(source))
-    seen: set[str] = set()
-    for target in targets:
-        path = posixpath.normpath(urllib.parse.unquote(target)).lower()
-        if path not in seen:
-            seen.add(path)
-            joined = posixpath.join(folder, path)
-            yield posixpath.normpath(joined).lstrip("/").lower()
+    return _names(source, map(urllib.parse.unquote, targets))
+
+
+def _readings(target: str) -> Iterable[str]:
+    """Spells a target as the app and as LibreOffice read it.
+
+    Returns:
+        The target decoded and as written up to any "#" or "?", once if both
+        are the same.
+    """
+    written = target.partition("#")[0].partition("?")[0]
+    return dict.fromkeys((urllib.parse.unquote(target), written))
+
+
+def readable_names(source: str, targets: Iterable[str]) -> Iterator[str]:
+    """Finds every part that the app or LibreOffice could read for targets.
+
+    Yields:
+        The lower-case name of each.
+    """
+    return _names(
+        source, (path for target in targets for path in _readings(target))
+    )
 
 
 def rels_name(source: str) -> str:
@@ -69,10 +100,9 @@ def leads_to_relationships(targets: Iterable[str]) -> bool:
     """
     # The end of a path is the same before it is joined to its source.
     return any(
-        posixpath.normpath(urllib.parse.unquote(target))
-        .lower()
-        .endswith(".rels")
+        posixpath.normpath(path).lower().endswith(".rels")
         for target in set(targets)
+        for path in _readings(target)
     )
 
 

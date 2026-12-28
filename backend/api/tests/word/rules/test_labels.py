@@ -351,3 +351,34 @@ def test_refuses_a_link_that_is_not_a_place_in_the_document(
 def test_accepts_a_link_to_a_place_in_the_document(target: str) -> None:
     """Checks the links that stay inside."""
     assert packages.open_package(documents.docx(links=(("hyperlink", target),)))
+
+
+@pytest.mark.parametrize(
+    ("target", "name"),
+    [
+        ("a.bin#x", "word/a.bin"),
+        ("a.bin?x", "word/a.bin"),
+        ("a.bin#/../x", "word/a.bin"),
+        ("a%41.bin", "word/a%41.bin"),
+        ("a%23.bin?x", "word/a%23.bin"),
+    ],
+)
+def test_checks_the_part_that_libreoffice_reads(target: str, name: str) -> None:
+    """Checks a target that LibreOffice reads as written, up to "#" or "?"."""
+    data = documents.docx(
+        parts={name: documents.part("numbering", _CHUNK)},
+        links=(("numbering", target),),
+        types={name: "application/octet-stream"},
+    )
+
+    _refuses(data, "imported file")
+
+
+def test_refuses_a_link_to_a_relationships_part_with_a_fragment() -> None:
+    """Checks the same reading for a relationships part."""
+    data = documents.docx(
+        parts={"word/a.rels": documents.relationships()},
+        links=(("comments", "a.rels#x"),),
+    )
+
+    _refuses(data, "labelled")
