@@ -13,7 +13,6 @@ from app.word import refusals
 from app.word.package import archive
 from app.word.package import xml_reading
 
-_RELS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 _OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
 _TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 # The relationship types that hold fields, in the order they are read.
@@ -41,7 +40,12 @@ def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
             yield posixpath.normpath(joined).lstrip("/").lower()
 
 
-def _rels_name(source: str) -> str:
+def rels_name(source: str) -> str:
+    """Names the relationships part of a part.
+
+    Returns:
+        The name it has in the _rels folder beside the part.
+    """
     folder, base = posixpath.split(source)
     return posixpath.join(folder, "_rels", f"{base}.rels")
 
@@ -70,10 +74,12 @@ def is_xml(name: str, content_type: str) -> bool:
 def relationship_elements(root: etree._Element) -> Iterator[etree._Element]:
     """Finds the relationships that a relationships part lists.
 
+    LibreOffice reads an entry whatever its namespace, so all of them count.
+
     Returns:
         Each Relationship element.
     """
-    return root.iter(f"{_RELS}Relationship")
+    return root.iter("{*}Relationship")
 
 
 def content_types(package: archive.Archive) -> dict[str, str]:
@@ -117,7 +123,7 @@ def _targets(package: archive.Archive, source: str) -> list[tuple[str, str]]:
     Raises:
         errors.RefusedError: The relationships cannot be accepted.
     """
-    name = _rels_name(source)
+    name = rels_name(source)
     if name not in package.names:
         return []
     if package.size(name) > xml_reading.MAX_XML_BYTES:

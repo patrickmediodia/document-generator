@@ -8,6 +8,12 @@ from app.word import refusals
 from app.word.rules import drawings
 from app.word.rules import instructions
 
+# LibreOffice reads the Strict namespace as Word's own.
+_CONTROLS = (
+    f"{markup.WORD}control",
+    "{http://purl.oclc.org/ooxml/wordprocessingml/main}control",
+)
+
 
 def _check_mail_merge(root: etree._Element) -> None:
     sources = (
@@ -34,6 +40,11 @@ def check(name: str, root: etree._Element) -> None:
     """
     ole = f"{markup.OFFICE_VML}OLEObject"
     if next(root.iter(ole), None) is not None:
+        raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
+    # LibreOffice finds the file that these bring in by the ID alone, whatever
+    # the relationship says it is.
+    imported = root.iter("{*}altChunk", "{*}subDoc", *_CONTROLS)
+    if next(imported, None) is not None:
         raise errors.RefusedError(*refusals.EMBEDDED_OBJECT)
     # It holds web page code, which Word runs to play the video.
     if next(root.iter("{*}webVideoPr"), None) is not None:

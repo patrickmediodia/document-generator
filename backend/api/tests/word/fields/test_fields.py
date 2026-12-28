@@ -741,7 +741,7 @@ def test_a_part_linked_more_than_once_counts_once() -> None:
         links=(
             ("header", "header1.xml"),
             ("header", "header1.xml"),
-            ("header", "./HEADER1.xml"),
+            ("header", "/word/HEADER1.xml"),
             ("footer", "header1.xml"),
             ("footer", "document.xml"),
         ),
