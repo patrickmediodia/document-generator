@@ -6,7 +6,7 @@ Python API built with [FastAPI](https://fastapi.tiangolo.com/).
 ## Run from source
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
-[Node.js](https://nodejs.org/) 22.12 or later (20.19+ also works). Start the API
+[Node.js](https://nodejs.org/) 22.19 or later. Start the API
 in one terminal.
 
 ```sh
