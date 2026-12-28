@@ -17,6 +17,7 @@ from app.word.package import archive
 from app.word.package import parts
 from app.word.package import xml_reading
 from app.word.rules import part_types
+from app.word.rules import relationship_uses
 from app.word.rules import relationships
 from app.word.rules import workbooks
 from app.word.rules import xml_parts
@@ -78,6 +79,26 @@ def _check_xml_size(
         raise errors.RefusedError(*refusals.TOO_LARGE)
 
 
+def _types_by_id(
+    root: etree._Element, shared: dict[frozenset[str], frozenset[str]]
+) -> dict[str, frozenset[str]]:
+    """Reads which types the relationships of one part have.
+
+    Args:
+        root: The relationships part, whose relationships are all allowed.
+        shared: One copy of each set of types, which this adds to.
+
+    Returns:
+        The types of each relationship ID, which more than one can have.
+    """
+    found: dict[str, frozenset[str]] = {}
+    for node in parts.relationship_elements(root):
+        key = node.get("Id", "")
+        kinds = found.get(key, frozenset()) | {node.get("Type", "")}
+        found[key] = shared.setdefault(kinds, kinds)
+    return found
+
+
 def _check_parts(
     package: archive.Archive,
     types: Mapping[str, str],
@@ -103,7 +124,10 @@ def _check_parts(
     _check_xml_size(package, types, wanted)
     kept: dict[str, etree._Element] = {}
     checked: set[str] = set()
-    for name in package.names:
+    used: dict[str, dict[str, frozenset[str]]] = {}
+    shared: dict[frozenset[str], frozenset[str]] = {}
+    # A part is judged by its relationships, so they are all read first.
+    for name in sorted(package.names, key=lambda n: not n.endswith(".rels")):
         if name in wanted or parts.is_xml(name, types[name]):
             root = xml_reading.parse(package.read(name))
             if name.endswith(".rels"):
@@ -111,8 +135,10 @@ def _check_parts(
                 targets = _checked_workbook_targets(root, types.get(source))
                 linked = parts.linked_names(source, targets)
                 _check_workbooks(package, linked, checked)
+                used[source] = _types_by_id(root, shared)
             else:
                 xml_parts.check(name, root)
+                relationship_uses.check(root, used.get(name, {}))
             left.read(name, root, has_fields=name in wanted)
             if name in wanted:
                 kept[name] = root

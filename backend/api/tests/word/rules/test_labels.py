@@ -14,6 +14,10 @@ _R = (
 )
 _STRICT = 'xmlns:s="http://purl.oclc.org/ooxml/wordprocessingml/main"'
 _CHUNK = f'<w:altChunk {_R} r:id="r0"/>'
+_A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+_V = 'xmlns:v="urn:schemas-microsoft-com:vml"'
+_SETTINGS = "word/settings.xml"
+_TEMPLATE = "file:///C:/Templates/a.dotx"
 
 
 def _refuses(data: bytes, named: str) -> None:
@@ -58,3 +62,164 @@ def test_refuses_an_imported_file_under_any_label(kind: str) -> None:
     data = documents.docx(_CHUNK, links=((kind, "a.html"),))
 
     _refuses(data, "imported file")
+
+
+def _section(reference: str) -> str:
+    return (
+        f'<w:p><w:pPr><w:sectPr><w:{reference} {_R} w:type="default" '
+        'r:id="r0"/></w:sectPr></w:pPr></w:p>'
+    )
+
+
+def _link(element: str) -> str:
+    return f"<w:p><w:r><w:t>a</w:t></w:r>{element}</w:p>"
+
+
+def _settings(kind: str) -> bytes:
+    """Builds a document whose settings name an attached template.
+
+    Returns:
+        The package's bytes.
+    """
+    return documents.docx(
+        parts={
+            _SETTINGS: documents.part(
+                "settings", f'<w:attachedTemplate {_R} r:id="r0"/>'
+            ),
+            "word/_rels/settings.xml.rels": documents.relationships(
+                (kind, _TEMPLATE, "External")
+            ),
+        },
+        links=(("settings", "settings.xml"),),
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "kind"),
+    [
+        (_section("headerReference"), "image"),
+        (_section("headerReference"), "customXml"),
+        (_section("headerReference"), "footer"),
+        (_section("footerReference"), "header"),
+        (_link(f'<w:hyperlink {_R} r:id="r0"/>'), "image"),
+        (_link(f'<a:hlinkClick {_A} {_R} r:id="r0"/>'), "image"),
+        (_link(f'<a:hlinkHover {_A} {_R} r:id="r0"/>'), "chart"),
+        (_link(f'<a:hlinkMouseOver {_A} {_R} r:id="r0"/>'), "image"),
+    ],
+    ids=[
+        "header-picture",
+        "header-custom",
+        "header-footer",
+        "footer-header",
+        "link",
+        "drawing-click",
+        "drawing-hover",
+        "drawing-mouse-over",
+    ],
+)
+def test_refuses_a_header_footer_or_link_with_another_label(
+    body: str, kind: str
+) -> None:
+    """Checks the elements that need one type of relationship."""
+    data = documents.docx(
+        body, parts={"word/a.bin": b"x"}, links=((kind, "a.bin"),)
+    )
+
+    _refuses(data, "labelled")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f'<a:blip {_A} {_R} r:embed="r0"/>',
+        f'<a:blip {_A} {_R} r:link="r0"/>',
+        f'<v:imagedata {_V} {_R} r:id="r0"/>',
+        f'<v:imagedata {_V} o:relid="r0"/>',
+        _section("headerReference"),
+        (
+            '<a:blip xmlns:s="http://purl.oclc.org/ooxml/officeDocument/'
+            f'relationships" {_A} s:embed="r0"/>'
+        ),
+    ],
+    ids=["embed", "linked", "vml", "vml-relid", "header", "strict"],
+)
+def test_refuses_a_link_label_on_anything_but_a_link(body: str) -> None:
+    """Checks every way that an element names a relationship."""
+    data = documents.docx(
+        body, links=(("hyperlink", "https://example.invalid/a", "External"),)
+    )
+
+    _refuses(data, "labelled")
+
+
+def test_refuses_the_template_label_on_a_picture() -> None:
+    """Checks the other type that reaches outside the file."""
+    data = documents.docx(
+        f'<a:blip {_A} {_R} r:link="r0"/>',
+        links=(("attachedTemplate", _TEMPLATE, "External"),),
+    )
+
+    _refuses(data, "labelled")
+
+
+def test_judges_every_relationship_of_one_id() -> None:
+    """Checks that a second relationship does not hide the first."""
+    listed = documents.relationships(("header", "a.xml"), ("image", "a.xml"))
+    data = documents.docx(
+        _section("headerReference"),
+        parts={
+            "word/a.xml": documents.part("hdr", "<w:p/>"),
+            "word/_rels/document.xml.rels": listed.replace('"r1"', '"r0"'),
+        },
+    )
+
+    _refuses(data, "labelled")
+
+
+def test_judges_the_uses_in_a_header() -> None:
+    """Checks that each part is judged by its own relationships."""
+    data = documents.docx(
+        parts={
+            "word/a.xml": documents.part(
+                "hdr", _link(f'<w:hyperlink {_R} r:id="r0"/>')
+            ),
+            "word/_rels/a.xml.rels": documents.relationships(("image", "b")),
+        },
+        links=(("header", "a.xml"),),
+    )
+
+    _refuses(data, "labelled")
+
+
+def test_accepts_each_element_with_its_own_label() -> None:
+    """Checks headers, footers, links and the attached template."""
+    body = (
+        _link(f'<w:hyperlink {_R} r:id="r2"/>')
+        + f'<w:sectPr {_R}><w:headerReference w:type="default" r:id="r0"/>'
+        '<w:footerReference w:type="default" r:id="r1"/></w:sectPr>'
+    )
+    data = documents.docx(
+        body,
+        parts={
+            "word/h.xml": documents.part("hdr", "<w:p/>"),
+            "word/f.xml": documents.part("ftr", "<w:p/>"),
+        },
+        links=(
+            ("header", "h.xml"),
+            ("footer", "f.xml"),
+            ("hyperlink", "https://example.invalid/a", "External"),
+        ),
+    )
+
+    assert packages.open_package(data)
+    assert packages.open_package(_settings("attachedTemplate"))
+
+
+def test_reads_a_relationships_part_named_as_a_header() -> None:
+    """Checks a package that names one part for both."""
+    data = documents.docx(
+        parts={"word/a.rels": documents.relationships()},
+        links=(("header", "a.rels"),),
+    )
+
+    assert len(packages.open_package(data)) == 2
