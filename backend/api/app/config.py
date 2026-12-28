@@ -18,9 +18,8 @@ _GIGABYTE = 1024**3
 class _Environment(pydantic_settings.BaseSettings):
     """Values that environment variables of exactly these names set."""
 
-    # An empty variable means the default, like one that is unset. Code may
-    # build by field name, but a variable of that name would then be read too.
-    # The prefix applies to field names only, and no variable's name holds "=".
+    # `validate_by_name`, for code, also has variables read under field names.
+    # The prefix hides those: no variable's name holds "=".
     model_config = pydantic_settings.SettingsConfigDict(
         case_sensitive=True,
         env_ignore_empty=True,
