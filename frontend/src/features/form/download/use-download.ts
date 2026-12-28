@@ -1,9 +1,10 @@
 /* Asks for the document, saves it, and remembers how that went. */
 import {useAnnounce} from '@fluentui/react-components';
-import {useCallback, useState} from 'react';
+import {useMutation} from '@tanstack/react-query';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
-import {useRequestSignal} from '@/components/use-request-signal';
-import type {ApiResult} from '@/lib/request-api';
+import {dataOf, failureOf} from '@/lib/request-api';
+import type {Failure} from '@/lib/request-api';
 
 import {answersToSend} from '../answers';
 import type {Answers} from '../answers';
@@ -39,24 +40,17 @@ interface Result {
   outcome: Outcome;
 }
 
-function toOutcome(
-  result: Exclude<ApiResult<Blob>, {kind: 'cancelled'}>,
-  fileName: string,
-  answers: Answers,
-): Outcome {
-  if (result.kind === 'ok') {
-    return {kind: 'saved', fileName, answers};
-  }
-  if (result.kind === 'unanswered') {
+function toOutcome(failure: Exclude<Failure, {kind: 'cancelled'}>): Outcome {
+  if (failure.kind === 'unanswered') {
     return {kind: 'unanswered'};
   }
-  if (result.code === 'template_in_recycle_bin') {
-    const {sameName} = result;
+  if (failure.code === 'template_in_recycle_bin') {
+    const {sameName} = failure;
     return {kind: 'binned', ...(sameName && {sameName})};
   }
-  return result.code === 'template_not_found'
+  return failure.code === 'template_not_found'
     ? {kind: 'gone'}
-    : {kind: 'refused', reason: result.message};
+    : {kind: 'refused', reason: failure.message};
 }
 
 const extensions: Record<DocumentFormat, string> = {word: 'docx', pdf: 'pdf'};
@@ -105,6 +99,60 @@ interface DownloadTarget {
   restored: Outcome | undefined;
 }
 
+/** A document to ask for. */
+interface Asked {
+  format: DocumentFormat;
+  /** The answers in the form, which the message about the file keeps. */
+  answers: Answers;
+  signal: AbortSignal;
+}
+
+/** Makes one document at a time, and gives up on it when the form is left. */
+function useDocument({
+  templateId,
+  templateName,
+  fields,
+  onSaved,
+  report,
+}: Omit<DownloadTarget, 'restored'> & {report: (outcome: Outcome) => void}) {
+  const sentRef = useRef<AbortController>(null);
+  const cancel = useCallback(() => sentRef.current?.abort(), []);
+  useEffect(() => cancel, [cancel]);
+  const {mutate, isPending} = useMutation({
+    // The answers are kept no longer than the form.
+    gcTime: 0,
+    mutationFn: async ({format, answers, signal}: Asked) =>
+      dataOf(
+        await createDocument(
+          {id: templateId, format},
+          answersToSend(fields, answers),
+          signal,
+        ),
+      ),
+    onSuccess(file, {format, answers}) {
+      const fileName = `${templateName}.${extensions[format]}`;
+      saveFile(file, fileName);
+      onSaved(answers);
+      report({kind: 'saved', fileName, answers});
+    },
+    onError(error) {
+      const failure = failureOf(error);
+      if (failure.kind !== 'cancelled') {
+        report(toOutcome(failure));
+      }
+    },
+  });
+
+  return {
+    isPreparing: isPending,
+    make: (answers: Answers, format: DocumentFormat) => {
+      sentRef.current = new AbortController();
+      mutate({format, answers, signal: sentRef.current.signal});
+    },
+    cancel,
+  };
+}
+
 export function useDownload({
   templateId,
   templateName,
@@ -117,11 +165,9 @@ export function useDownload({
     ...(restored && {outcome: restored}),
   });
   const {id, outcome} = latest;
-  const [isPreparing, setIsPreparing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
-  const {newSignal, abort} = useRequestSignal();
   const {announce} = useAnnounce();
 
   function report(next: Outcome) {
@@ -144,29 +190,13 @@ export function useDownload({
     [],
   );
 
-  async function send(answers: Answers, asked: DocumentFormat) {
-    dismiss();
-    setFormat(asked);
-    setIsPreparing(true);
-    announce('Preparing…', {polite: true});
-
-    const answer = await createDocument(
-      {id: templateId, format: asked},
-      answersToSend(fields, answers),
-      newSignal(),
-    );
-    if (answer.kind === 'cancelled') {
-      return;
-    }
-    const fileName = `${templateName}.${extensions[asked]}`;
-    if (answer.kind === 'ok') {
-      saveFile(answer.data, fileName);
-      onSaved(answers);
-    }
-    const next = toOutcome(answer, fileName, answers);
-    setIsPreparing(false);
-    report(next);
-  }
+  const {isPreparing, make, cancel} = useDocument({
+    templateId,
+    templateName,
+    fields,
+    onSaved,
+    report,
+  });
 
   return {
     result: outcome && {id, outcome},
@@ -176,11 +206,14 @@ export function useDownload({
     format,
     isGone,
     send(answers, asked) {
-      void send(answers, asked);
+      dismiss();
+      setFormat(asked);
+      announce('Preparing…', {polite: true});
+      make(answers, asked);
     },
     report,
     dismiss,
     dismissStale,
-    cancel: abort,
+    cancel,
   };
 }

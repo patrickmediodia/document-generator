@@ -1,11 +1,9 @@
 /* What to say when a template could not be moved to or from the bin. */
 import {isolated} from '@/lib/isolate-name';
-import type {ApiResult} from '@/lib/request-api';
+import type {Failure} from '@/lib/request-api';
 import type {TemplateName} from '@/api/types.gen';
 
 import type {ActionFailed} from './result-message';
-
-type Failure = Extract<ApiResult<unknown>, {kind: 'refused' | 'unanswered'}>;
 
 const words = {
   delete: {verb: 'delete', done: 'deleted'},

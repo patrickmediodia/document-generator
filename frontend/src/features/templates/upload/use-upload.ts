@@ -1,9 +1,10 @@
 /* Uploads one file, and says how that went. */
 import {useAnnounce} from '@fluentui/react-components';
-import {useRef, useState} from 'react';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useEffect, useRef} from 'react';
 
 import {isolated} from '@/lib/isolate-name';
-import {useRequestSignal} from '@/components/use-request-signal';
+import {dataOf, failureOf} from '@/lib/request-api';
 
 import {checkFiles} from './check-files';
 import {describeUpload} from './describe-upload';
@@ -15,10 +16,20 @@ import type {GalleryRefs} from '../use-gallery-refs';
 
 export const progressText = 'Checking the document for fields…';
 
+const mutationKey = ['upload'];
+
 interface UploadOptions {
   refs: GalleryRefs;
   onStart: () => void;
   onFinish: (message: ResultMessage, added?: TemplateSummary) => void;
+}
+
+/** A file to send, and what ends the sending. */
+interface Sending {
+  upload: Upload;
+  /** An earlier attempt to send this file got no answer. */
+  afterNoAnswer: boolean;
+  signal: AbortSignal;
 }
 
 interface UploadControl {
@@ -35,11 +46,33 @@ export function useUpload({
   onStart,
   onFinish,
 }: UploadOptions): UploadControl {
-  const [fileName, setFileName] = useState<string>();
-  // State alone would let a second file in before the page renders again.
-  const sendingRef = useRef(false);
-  const {newSignal} = useRequestSignal();
+  const client = useQueryClient();
+  const sentRef = useRef<AbortController>(null);
+  // Leaving the page gives up on the upload.
+  useEffect(() => () => sentRef.current?.abort(), []);
   const {announce} = useAnnounce();
+  const {mutate, isPending, variables} = useMutation({
+    mutationKey,
+    mutationFn: async ({upload, signal}: Sending) =>
+      dataOf(await uploadTemplate(upload, signal)),
+    onSuccess(data, {upload, afterNoAnswer}) {
+      // A template in the recycle bin gets no card.
+      const added = data.deletedAt === undefined ? data.summary : undefined;
+      const result = {kind: 'ok', data} as const;
+      onFinish(describeUpload(upload, result, afterNoAnswer), added);
+    },
+    onError(error, {upload, afterNoAnswer}) {
+      const failure = failureOf(error);
+      if (failure.kind !== 'cancelled') {
+        onFinish(describeUpload(upload, failure, afterNoAnswer));
+      }
+    },
+  });
+
+  // Asked anew, as the page may not be drawn since the last file.
+  function isSending() {
+    return client.isMutating({mutationKey}) > 0;
+  }
 
   function begin() {
     // The old message goes away, so focus cannot stay in it.
@@ -51,31 +84,18 @@ export function useUpload({
     onStart();
   }
 
-  async function send(upload: Upload, afterNoAnswer: boolean) {
-    sendingRef.current = true;
-    setFileName(upload.file.name);
+  function send(upload: Upload, afterNoAnswer: boolean) {
     announce(`Uploading ${isolated(upload.file.name)}. ${progressText}`, {
       polite: true,
     });
-
-    const result = await uploadTemplate(upload, newSignal());
-    if (result.kind === 'cancelled') {
-      return;
-    }
-    sendingRef.current = false;
-    setFileName(undefined);
-    // A template in the recycle bin gets no card.
-    const added =
-      result.kind === 'ok' && result.data.deletedAt === undefined
-        ? result.data.summary
-        : undefined;
-    onFinish(describeUpload(upload, result, afterNoAnswer), added);
+    sentRef.current = new AbortController();
+    mutate({upload, afterNoAnswer, signal: sentRef.current.signal});
   }
 
   return {
-    fileName,
+    fileName: isPending ? variables.upload.file.name : undefined,
     start([first, ...others]) {
-      if (sendingRef.current || !first) {
+      if (isSending() || !first) {
         return;
       }
       begin();
@@ -83,13 +103,13 @@ export function useUpload({
       if ('refused' in checked) {
         onFinish(checked.refused);
       } else {
-        void send(checked.upload, false);
+        send(checked.upload, false);
       }
     },
     retry(upload, afterNoAnswer) {
-      if (!sendingRef.current) {
+      if (!isSending()) {
         begin();
-        void send(upload, afterNoAnswer);
+        send(upload, afterNoAnswer);
       }
     },
   };

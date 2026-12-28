@@ -2,10 +2,11 @@
  * Does what "Show template" asks: moves to the card, then finds out whether the
  * template is still there.
  */
+import {useMutation} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 
-import {useRequestSignal} from '@/components/use-request-signal';
 import {isDeleted} from '@/lib/is-deleted';
+import {dataOf, failureOf} from '@/lib/request-api';
 import type {TemplateName} from '@/api/types.gen';
 
 import type {ResultMessage} from './result-message';
@@ -17,6 +18,12 @@ import type {GalleryRefs} from '../use-gallery-refs';
 interface Shown {
   template: TemplateName;
   upload: Upload;
+}
+
+/** What "Show template" was pressed for. */
+interface Asked extends Shown {
+  /** The number of the message that was on screen. */
+  shownResult: number | undefined;
 }
 
 interface ShowStoredOptions {
@@ -36,7 +43,6 @@ export function useShowStored({
   remove,
   replace,
 }: ShowStoredOptions): (shown: Shown) => void {
-  const {newSignal} = useRequestSignal();
   // What had focus in the gallery when a card was removed, until it leaves the
   // page.
   const focusedRef = useRef<Element>(null);
@@ -53,7 +59,34 @@ export function useShowStored({
     }
   });
 
-  async function show({template: {id, name}, upload}: Shown) {
+  /** Says so if the template turns out not to be in the gallery. */
+  function tellIfGone(
+    error: Error,
+    {template: {id, name}, upload, shownResult}: Asked,
+  ) {
+    const failure = failureOf(error);
+    if (failure.kind !== 'refused' || shownResult === undefined) {
+      return;
+    }
+    if (!isDeleted(failure.code)) {
+      return;
+    }
+    const inRecycleBin = failure.code === 'template_in_recycle_bin';
+    // Focus in a form that covers the gallery is not the gallery's to move.
+    const gallery = headingRef.current?.closest('main');
+    const focused = document.activeElement;
+    focusedRef.current = gallery?.contains(focused) === true ? focused : null;
+    remove(id);
+    replace(shownResult, {kind: 'gone', name, inRecycleBin, upload});
+  }
+
+  const {mutate: lookUp} = useMutation({
+    mutationFn: async ({template}: Asked) =>
+      dataOf(await getTemplate(template.id, new AbortController().signal)),
+    onError: tellIfGone,
+  });
+
+  return (shown) => {
     onReveal();
     // After the page has drawn a card that a search was hiding.
     requestAnimationFrame(() => {
@@ -61,23 +94,6 @@ export function useShowStored({
       markedCardRef.current?.focus({preventScroll: true});
     });
 
-    const answer = await getTemplate(id, newSignal());
-    if (answer.kind !== 'refused' || onScreen === undefined) {
-      return;
-    }
-    if (!isDeleted(answer.code)) {
-      return;
-    }
-    const inRecycleBin = answer.code === 'template_in_recycle_bin';
-    // Focus in a form that covers the gallery is not the gallery's to move.
-    const gallery = headingRef.current?.closest('main');
-    const focused = document.activeElement;
-    focusedRef.current = gallery?.contains(focused) === true ? focused : null;
-    remove(id);
-    replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
-  }
-
-  return (shown) => {
-    void show(shown);
+    lookUp({...shown, shownResult: onScreen?.id});
   };
 }
