@@ -453,11 +453,16 @@ can take up to about a minute.
 | Uploads and fillings received, waiting or running | 16 | 503 `server_busy` |
 | Checks and fillings at once | 3 | Others wait, first come, first served |
 | Time for a body to arrive | 30 seconds | 503 `server_busy` |
+| Of a refused body, taken in and thrown away | 1 GB | The connection closes |
 | Wait for a turn | 10 seconds | 503 `server_busy` |
 | Time for one process | 10 seconds | 422 `check_failed` |
 | Address space of one process | 768 MB | 422 `contents_too_large` |
 | Answer of a check | 8 MB | 422 `check_failed` |
 | Filled document | 48 MB | 422 `check_failed` |
+
+A refusal can come before the whole file has arrived. The app answers at once,
+then throws the rest away and closes the connection, at the latest 30 seconds
+after the request began.
 
 The server program keeps the first limit, set by `--limit-concurrency` where it
 is started. Once 400 connections are open, counting the caller's own, it answers

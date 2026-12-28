@@ -62,8 +62,7 @@ class _Queue(stateful.RuleBasedStateMachine):
         )
         self.uploads.append(upload)
         if full:
-            # A refused upload is answered once its body is read.
-            self._do(upload.send)
+            # It is refused with none of its body sent.
             assert upload.stage == "refused", "a place too many"
         else:
             assert upload.holds_place(), "a free place was refused"

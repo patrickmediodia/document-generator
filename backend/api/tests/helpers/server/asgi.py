@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Iterator
+import dataclasses
 import json
 import pathlib
 
@@ -10,12 +11,20 @@ import fastapi
 from starlette import types
 
 
+@dataclasses.dataclass
+class Answer:
+    """What was seen when the answer's content was sent."""
+
+    headers: dict[str, str] = dataclasses.field(default_factory=dict)
+    read_before: int = -1
+
+
 def upload(
     directory: pathlib.Path,
     headers: dict[str, str],
     messages: Iterator[types.Message],
-    method: str = "POST",
     path: str = "/api/templates",
+    answer: Answer | None = None,
 ) -> tuple[int, object, int]:
     """Runs one request against a fresh application.
 
@@ -23,8 +32,8 @@ def upload(
         directory: The data directory, which is prepared first.
         headers: The request headers.
         messages: What the client sends, one message for each read.
-        method: The request method.
         path: The request path.
+        answer: Filled in with what was seen at the answer.
 
     Returns:
         The status, the response body and how many messages were read.
@@ -34,7 +43,7 @@ def upload(
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
-        "method": method,
+        "method": "POST",
         "scheme": "http",
         "path": path,
         "raw_path": path.encode(),
@@ -46,13 +55,14 @@ def upload(
         "client": ("127.0.0.1", 1),
         "server": ("127.0.0.1", 8000),
     }
-    return asyncio.run(_run(application, scope, messages))
+    return asyncio.run(_run(application, scope, messages, answer or Answer()))
 
 
 async def _run(
     application: fastapi.FastAPI,
     scope: types.Scope,
     messages: Iterator[types.Message],
+    answer: Answer,
 ) -> tuple[int, object, int]:
     read = 0
     status = 0
@@ -67,7 +77,13 @@ async def _run(
         nonlocal status
         if message["type"] == "http.response.start":
             status = int(message["status"])
+            answer.headers = {
+                name.decode(): value.decode()
+                for name, value in message["headers"]
+            }
         else:
+            if answer.read_before < 0:
+                answer.read_before = read
             body.extend(message.get("body", b""))
 
     async with application.router.lifespan_context(application) as state:
