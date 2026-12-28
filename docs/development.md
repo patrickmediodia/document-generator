@@ -173,9 +173,11 @@ workflows. Follow the
 ShellCheck, shfmt, PyYAML and its typing stubs are development dependencies
 pinned in `backend/uv.lock`.
 
-Each `ruff check` run of the static checks has `--ignore-noqa`, so a `noqa` or
-`ruff:` comment cannot hide a fault. [A test](../scripts/ci/tests/test_ruff_noqa.py)
-keeps it that way. Give a new run the option and a planted fault there.
+Each `ruff check` run of the static checks has `--ignore-noqa`, so a comment that
+turns off a lint rule, such as `noqa` or `ruff: disable`, cannot hide a fault.
+Comments for import sorting (`isort`) and formatting (`fmt`, `yapf`) are not
+covered. [A test](../scripts/ci/tests/test_ruff_noqa.py) checks for the option.
+Give a new run the option and a planted fault there.
 
 ### Kinds of tests
 

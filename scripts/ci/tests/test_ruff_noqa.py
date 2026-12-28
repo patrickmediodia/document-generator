@@ -1,4 +1,4 @@
-"""Checks that no comment hides a fault from the static check's Ruff runs."""
+"""Checks that `noqa` and like comments hide no fault from `ruff check`."""
 
 import json
 import pathlib
@@ -87,7 +87,7 @@ def _run_of(call: list[str]) -> tuple[str, str]:
 
 
 def _commented(rule: str, before: str, line: str, after: str) -> list[str]:
-    """Writes a fault once for each kind of comment that can hide it.
+    """Writes a fault once for each comment that can turn its rule off.
 
     Returns:
         The source of one module for each kind.
@@ -134,12 +134,16 @@ def _reported(
         check=False,
     )
     assert result.returncode in {0, 1}, result.stderr
-    findings: list[dict[str, object]] = json.loads(result.stdout)
-    return {
-        pathlib.Path(str(finding["filename"]))
-        for finding in findings
-        if finding["code"] == rule
-    }
+    findings: object = json.loads(result.stdout)
+    assert isinstance(findings, list), result.stdout
+    reported = set()
+    for finding in findings:
+        assert isinstance(finding, dict), result.stdout
+        filename = finding.get("filename")
+        assert isinstance(filename, str), result.stdout
+        if finding.get("code") == rule:
+            reported.add(pathlib.Path(filename))
+    return reported
 
 
 def test_every_ruff_check_ignores_noqa_comments() -> None:
@@ -155,10 +159,10 @@ def test_every_ruff_check_ignores_noqa_comments() -> None:
 
 
 @pytest.mark.parametrize("run", FAULTS)
-def test_no_comment_hides_a_fault(
+def test_no_rule_comment_hides_a_fault(
     tmp_path: pathlib.Path, run: tuple[str, str]
 ) -> None:
-    """Each kind of comment hides the fault, except from the script's run."""
+    """Each planted comment hides the fault, but not from the script's run."""
     (call,) = [call for call in _calls() if _run_of(call) == run]
     folder, rule, before, line, after = FAULTS[run]
     for name in ("backend", "scripts/pylint_plugins", "scripts/ci"):
