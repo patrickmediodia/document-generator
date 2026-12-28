@@ -120,21 +120,34 @@ class _Labels(NamedTuple):
     xml: set[str]
 
 
+def _check_targets(root: etree._Element) -> None:
+    """Refuses a link to a relationships part.
+
+    Such a part is read as relationships only, so no rule for content sees it.
+
+    Raises:
+        errors.RefusedError: A relationship points to one.
+    """
+    targets = (
+        node.get("Target", "")
+        for node in parts.relationship_elements(root)
+        if node.get("TargetMode", "").lower() != "external"
+    )
+    if parts.leads_to_relationships(targets):
+        raise errors.RefusedError(*refusals.MISLABELLED)
+
+
 def _check_relationship_parts(
     package: archive.Archive,
     types: Mapping[str, str],
-    field_parts: Collection[str],
     left: left_reading.Reading,
-    kept: dict[str, etree._Element],
 ) -> _Labels:
     """Parses and checks every relationships part.
 
     Args:
         package: The document.
         types: The content type of each part.
-        field_parts: The parts that hold fields.
         left: Takes in the names that stay as they are, part by part.
-        kept: Takes the roots of those that the package names as holding fields.
 
     Returns:
         What the relationships say of the other parts.
@@ -153,11 +166,12 @@ def _check_relationship_parts(
         targets = _checked_workbook_targets(root, types.get(source))
         linked = parts.linked_names(source, targets)
         _check_workbooks(package, linked, checked)
-        found.used[source] = _types_by_id(root, shared)
+        # Only the list in the _rels folder beside a part is that part's.
+        if name == parts.rels_name(source):
+            found.used[source] = _types_by_id(root, shared)
+        _check_targets(root)
         found.xml.update(parts.linked_names(source, _xml_targets(root)))
-        left.read(name, root, has_fields=name in field_parts)
-        if name in field_parts:
-            kept[name] = root
+        left.read(name, root, has_fields=False)
     return found
 
 
@@ -186,7 +200,7 @@ def _check_parts(
     _check_xml_size(package, types, wanted)
     kept: dict[str, etree._Element] = {}
     # A part is judged by its relationships, so they are all read first.
-    labels = _check_relationship_parts(package, types, wanted, left, kept)
+    labels = _check_relationship_parts(package, types, left)
     read = wanted | labels.xml
     _check_xml_size(package, types, read)
     for name in package.names:

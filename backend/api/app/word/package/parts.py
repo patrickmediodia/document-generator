@@ -41,7 +41,12 @@ def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
             yield posixpath.normpath(joined).lstrip("/").lower()
 
 
-def _rels_name(source: str) -> str:
+def rels_name(source: str) -> str:
+    """Names the relationships part of a part.
+
+    Returns:
+        The name it has in the _rels folder beside the part.
+    """
     folder, base = posixpath.split(source)
     return posixpath.join(folder, "_rels", f"{base}.rels")
 
@@ -54,6 +59,21 @@ def source_of(name: str) -> str:
     """
     folder, base = posixpath.split(name)
     return posixpath.join(posixpath.dirname(folder), base.removesuffix(".rels"))
+
+
+def leads_to_relationships(targets: Iterable[str]) -> bool:
+    """Tells whether any target is a relationships part, by its own spelling.
+
+    Returns:
+        True if one is.
+    """
+    # The end of a path is the same before it is joined to its source.
+    return any(
+        posixpath.normpath(urllib.parse.unquote(target))
+        .lower()
+        .endswith(".rels")
+        for target in set(targets)
+    )
 
 
 def is_xml(name: str, content_type: str) -> bool:
@@ -117,7 +137,7 @@ def _targets(package: archive.Archive, source: str) -> list[tuple[str, str]]:
     Raises:
         errors.RefusedError: The relationships cannot be accepted.
     """
-    name = _rels_name(source)
+    name = rels_name(source)
     if name not in package.names:
         return []
     if package.size(name) > xml_reading.MAX_XML_BYTES:

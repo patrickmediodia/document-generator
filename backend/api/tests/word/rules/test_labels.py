@@ -219,14 +219,31 @@ def test_accepts_each_element_with_its_own_label() -> None:
     assert packages.open_package(_settings("attachedTemplate"))
 
 
-def test_reads_a_relationships_part_named_as_a_header() -> None:
-    """Checks a package that names one part for both."""
+def test_is_not_misled_by_relationships_that_no_part_has() -> None:
+    """Checks a list outside a _rels folder, which is nobody's."""
     data = documents.docx(
-        parts={"word/a.rels": documents.relationships()},
-        links=(("header", "a.rels"),),
+        _section("headerReference"),
+        parts={
+            "word/a.bin": "<a/>",
+            "word/b/document.xml.rels": documents.relationships(
+                ("header", "a.bin")
+            ),
+        },
+        links=(("image", "a.bin"),),
     )
 
-    assert len(packages.open_package(data)) == 2
+    _refuses(data, "labelled")
+
+
+@pytest.mark.parametrize("kind", ["header", "comments", "image"])
+def test_refuses_a_link_to_a_relationships_part(kind: str) -> None:
+    """Checks that no part is read both as relationships and as content."""
+    data = documents.docx(
+        parts={"word/a.rels": documents.relationships()},
+        links=((kind, "a.rels"),),
+    )
+
+    _refuses(data, "labelled")
 
 
 _UNNAMED = "word/a.bin"
