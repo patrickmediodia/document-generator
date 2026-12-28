@@ -41,6 +41,7 @@ guide, with absolute imports.
 | `web/exception_handlers.py` | Errors turned into the contract's error body |
 | `web/local_source.py` | Refusing requests from other hosts and websites |
 | `web/request_guard.py` | Refusing a document request before its body is parsed |
+| `web/early_answers.py` | Answering before a body has arrived, then taking in the rest |
 | `processing/` | Giving work its turn, and running the programs that do it |
 | `processing/uploads.py` | Reading a request's body within its limits |
 | `processing/work_queue.py` | Giving each upload and filling its place and turn |

@@ -32,7 +32,6 @@ def _respond(
     code: api_models.ErrorCode,
     message: str,
     *,
-    close: bool = False,
     same_name: api_models.TemplateName | None = None,
 ) -> responses.JSONResponse:
     body = api_models.ErrorResponse(
@@ -42,19 +41,13 @@ def _respond(
         # A body names a template only where there is one to name.
         body.model_dump(mode="json", exclude_none=True),
         _STATUSES.get(code, 422),
-        {"connection": "close"} if close else None,
     )
 
 
 async def _refused(
     unused_request: fastapi.Request, error: errors.RefusedError
 ) -> responses.JSONResponse:
-    return _respond(
-        error.code,
-        error.message,
-        close=error.close,
-        same_name=error.same_name,
-    )
+    return _respond(error.code, error.message, same_name=error.same_name)
 
 
 async def _interrupted(

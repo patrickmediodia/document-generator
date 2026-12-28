@@ -12,7 +12,7 @@ import pytest
 from starlette import types
 import stores
 
-from app.processing import uploads
+from app.web import early_answers
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 HEADERS = {"host": "localhost", "content-type": DOCX}
@@ -22,58 +22,80 @@ _EVERY_TEMPLATE = "SELECT id FROM templates"
 
 def _body(megabytes: int) -> Iterator[types.Message]:
     for _ in range(megabytes):
-        yield {"type": "http.request", "body": MEGABYTE, "more_body": True}
+        # New bytes each time, so that keeping a chunk takes memory.
+        chunk = bytes(len(MEGABYTE))
+        yield {"type": "http.request", "body": chunk, "more_body": True}
     yield {"type": "http.request", "body": b"", "more_body": False}
 
 
-@pytest.mark.parametrize("declared", [True, False])
-def test_reads_an_oversized_body_to_its_end_before_refusing(
-    tmp_path: pathlib.Path, declared: bool
+@pytest.mark.parametrize(("declared", "read_before"), [(True, 0), (False, 11)])
+def test_refuses_an_oversized_body_before_its_end(
+    tmp_path: pathlib.Path, declared: bool, read_before: int
 ) -> None:
-    """Checks that a client still sending gets the answer, not a reset."""
+    """Checks the refusal as soon as the size is known, and the rest after."""
     headers = dict(HEADERS)
     if declared:
         headers["content-length"] = str(30 * len(MEGABYTE))
+    else:
+        headers["transfer-encoding"] = "chunked"
+    answer = asgi.Answer()
 
-    status, payload, read = asgi.upload(tmp_path, headers, _body(30))
+    status, payload, read = asgi.upload(
+        tmp_path, headers, _body(30), answer=answer
+    )
 
-    assert (status, read) == (413, 31)
+    assert (status, answer.read_before, read) == (413, read_before, 31)
+    assert answer.headers["connection"] == "close"
     assert isinstance(payload, dict)
     assert payload["code"] == "file_too_large"
     assert not stores.query(tmp_path, _EVERY_TEMPLATE)
 
 
-def test_refuses_a_declared_size_beyond_reading_without_reading(
+@pytest.mark.parametrize(
+    ("content_type", "refusal"),
+    # The status, and how much is read before it is sent.
+    [(DOCX, (413, 11)), ("text/plain", (415, 0))],
+)
+@pytest.mark.parametrize(
+    "length",
+    [
+        {"content-length": str(1024**3 + 1)},
+        {"transfer-encoding": "chunked"},
+    ],
+    ids=["declared", "endless"],
+)
+def test_limits_how_much_of_a_refused_body_is_taken_in(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    length: dict[str, str],
+    content_type: str,
+    refusal: tuple[int, int],
 ) -> None:
-    """Checks the early refusal from Content-Length."""
-    status, _, read = asgi.upload(
-        tmp_path,
-        {**HEADERS, "content-length": str(1024**3 + 1)},
-        asgi.chunks(MEGABYTE, limit=0),
-    )
-
-    assert (status, read) == (413, 0)
-
-
-def test_reads_at_most_a_gigabyte_of_an_oversized_upload() -> None:
-    """Checks the limit that the next test lowers."""
-    assert uploads.MAX_DISCARDED_BYTES == 1024**3
-
-
-def test_stops_reading_an_endless_body(
-    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Checks that reading to the end has its own limit."""
+    """Checks that taking in the rest has its own limit."""
+    status, read_before = refusal
     # A low limit keeps the test small even if the body were kept.
-    monkeypatch.setattr(uploads, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE))
+    monkeypatch.setattr(
+        early_answers, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE)
+    )
+    if "content-length" in length:
+        # A declared size over the limit for a file is refused unread.
+        read_before = 0
+    answer = asgi.Answer()
 
-    status, _, read = asgi.upload(
-        tmp_path, HEADERS, asgi.chunks(MEGABYTE, limit=21)
+    answered, _, read = asgi.upload(
+        tmp_path,
+        {**HEADERS, **length, "content-type": content_type},
+        asgi.chunks(MEGABYTE, limit=21),
+        answer=answer,
     )
 
-    assert (status, read) == (413, 21)
+    assert (answered, answer.read_before, read) == (status, read_before, 21)
     assert not stores.query(tmp_path, _EVERY_TEMPLATE)
+
+
+def test_takes_in_at_most_a_gigabyte() -> None:
+    """Checks the limit that the test above lowers."""
+    assert early_answers.MAX_DISCARDED_BYTES == 1024**3
 
 
 @pytest.mark.parametrize(
@@ -82,8 +104,12 @@ def test_stops_reading_an_endless_body(
 def test_keeps_no_refused_body_in_memory(
     tmp_path: pathlib.Path, content_type: str, status: int
 ) -> None:
-    """Checks that a body is thrown away as it is read."""
-    headers = {**HEADERS, "content-type": content_type}
+    """Checks that a body is thrown away as it arrives."""
+    headers = {
+        **HEADERS,
+        "content-type": content_type,
+        "transfer-encoding": "chunked",
+    }
 
     tracemalloc.start()
     try:
@@ -95,30 +121,6 @@ def test_keeps_no_refused_body_in_memory(
     assert (answered, read) == (status, 41)
     # An accepted upload of up to 10 MB may be held while it is read.
     assert peak < 20 * len(MEGABYTE)
-
-
-@pytest.mark.parametrize(
-    ("headers", "limit"),
-    [({"content-length": str(1024**3 + 1)}, 0), ({}, 21)],
-    ids=["declared", "endless"],
-)
-def test_limits_how_much_of_a_wrong_type_is_read(
-    tmp_path: pathlib.Path,
-    monkeypatch: pytest.MonkeyPatch,
-    headers: dict[str, str],
-    limit: int,
-) -> None:
-    """Checks that the 415 answer has the same bounds as the 413 one."""
-    if not headers:
-        monkeypatch.setattr(uploads, "MAX_DISCARDED_BYTES", 20 * len(MEGABYTE))
-
-    status, _, read = asgi.upload(
-        tmp_path,
-        {"host": "localhost", "content-type": "text/plain", **headers},
-        asgi.chunks(MEGABYTE, limit=limit),
-    )
-
-    assert (status, read) == (415, limit)
 
 
 def test_an_interrupted_upload_stores_nothing_and_logs_no_error(

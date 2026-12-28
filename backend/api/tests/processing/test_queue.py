@@ -115,6 +115,8 @@ class _Upload:
             "headers": [
                 (b"host", b"localhost"),
                 (b"content-type", content_type.encode()),
+                # A request with a body says so.
+                (b"transfer-encoding", b"chunked"),
             ],
             "client": ("127.0.0.1", 1),
             "server": ("127.0.0.1", 8000),
@@ -275,15 +277,16 @@ def test_checks_three_at_once_in_the_order_the_bodies_arrived(
 def test_takes_sixteen_uploads_from_before_their_bodies_arrive(
     data_directory: pathlib.Path,
 ) -> None:
-    """Checks the seventeenth upload, which is read before it is refused."""
+    """Checks the seventeenth upload, refused before its body arrives."""
 
     async def test(app: _App) -> None:
         waiting = [app.upload() for _ in range(16)]
         await _settle()
         extra = app.upload()
-        extra.send(b"a", more=True)
         await _settle()
-        assert not extra.status
+        assert (extra.status, extra.read) == (503, 0)
+        assert extra.headers["connection"] == "close"
+        extra.send(b"a", more=True)
         extra.send(b"b")
 
         assert await extra.answer() == (503, "server_busy")
@@ -444,21 +447,19 @@ def test_gives_a_body_thirty_seconds_to_arrive(
     """Checks the arrival limit, however steadily the body trickles in."""
 
     async def test(app: _App) -> None:
-        for content_type in (DOCX, "text/plain"):
-            slow = app.upload(content_type)
-            slow.send(b"a", more=True)
-            await _pass(29)
-            slow.send(b"b", more=True)
-            await _pass(0.999)
-            assert not slow.status
+        slow = app.upload()
+        slow.send(b"a", more=True)
+        await _pass(29)
+        slow.send(b"b", more=True)
+        await _pass(0.999)
+        assert not slow.status
 
-            await _pass(0.001)
+        await _pass(0.001)
 
-            assert await slow.answer() == (503, "server_busy")
-            assert (
-                slow.message == "The upload took too long to arrive. Try again."
-            )
-            assert slow.headers["connection"] == "close"
+        assert slow.task.done()
+        assert await slow.answer() == (503, "server_busy")
+        assert slow.message == "The upload took too long to arrive. Try again."
+        assert slow.headers["connection"] == "close"
         assert not app.programs.started
         assert not await app.stored()
 
@@ -487,23 +488,42 @@ def test_speaks_of_answers_that_arrive_too_slowly(
 def test_gives_a_refused_body_thirty_seconds_too(
     data_directory: pathlib.Path,
 ) -> None:
-    """Checks the limit on reading an upload there is no place for."""
+    """Checks the limit on taking in a body that was refused unread."""
 
     async def test(app: _App) -> None:
-        waiting = [app.upload() for _ in range(16)]
-        await _pass(1)
-        extra = app.upload()
-        await _pass(29.999)
-        assert not extra.status
-        for upload in waiting:
-            upload.send(b"x")
-        for upload in waiting:
-            await upload.answer()
+        refused = app.upload("text/plain")
+        await _settle()
+        assert refused.status == 415
+        refused.send(b"a", more=True)
+        await _pass(29)
+        refused.send(b"b", more=True)
+        await _pass(0.999)
+        assert not refused.task.done()
 
         await _pass(0.001)
 
-        assert await extra.answer() == (503, "server_busy")
-        assert extra.headers["connection"] == "close"
+        assert refused.task.done()
+        assert refused.headers["connection"] == "close"
+
+    _run(data_directory, test)
+
+
+def test_frees_a_refused_upload_place_before_its_body_arrives(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that taking in the rest holds no place."""
+
+    async def test(app: _App) -> None:
+        refused = [app.upload("text/plain") for _ in range(16)]
+        await _settle()
+        assert all(upload.status == 415 for upload in refused)
+        assert not any(upload.task.done() for upload in refused)
+
+        await _assert_all_free(app)
+
+        for upload in refused:
+            upload.send(b"x")
+            await upload.answer()
 
     _run(data_directory, test)
 

@@ -128,10 +128,9 @@ class WorkQueue:
             requests.ClientDisconnect: The client left before its turn.
         """
         with self._place() as placed:
+            if not placed:
+                raise errors.RefusedError(*UPLOAD_BUSY)
             async with uploads.body_limit(_TOO_SLOW):
-                if not placed:
-                    await uploads.discard(request)
-                    raise errors.RefusedError(*UPLOAD_BUSY)
                 content = await uploads.read(request)
             async with self._awaited_turn(request, UPLOAD_BUSY):
                 yield content
