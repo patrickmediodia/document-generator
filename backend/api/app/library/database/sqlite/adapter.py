@@ -12,6 +12,7 @@ from sqlalchemy import orm
 
 from app import errors
 from app.library.database import operations
+from app.library.database import tables
 from app.library.database import values
 from app.library.database.sqlite import connection
 from app.library.database.sqlite import soundness
@@ -94,10 +95,12 @@ class Adapter:
             raw = connection.raw(session)
             table_format.require_openable(raw, self._directory)
             blank = table_format.is_blank(raw)
+            # Only the first row, so that no more of a damaged database is
+            # read than a start needs.
+            first = sa.select(tables.Template.id).limit(1)
             yield values.Contents(
                 is_blank=blank,
-                has_template=not blank
-                and operations.count_templates(session) > 0,
+                has_template=not blank and session.scalar(first) is not None,
             )
 
     def prepare(self) -> None:

@@ -19,8 +19,8 @@ import stores
 from app import errors
 
 _BACKEND = pathlib.Path(__file__).resolve().parents[2]
-_CHANGES = ("start", "add", "bin", "restore", "delete")
-# Each template's name, and whether it is in the recycle bin.
+_CHANGES = ("start", "add", "bin", "restore", "delete", "expire")
+# Each template's name, whether it is in the gallery, and its counted days.
 type _State = list[tuple[object, ...]]
 
 
@@ -32,8 +32,11 @@ def _prepare(directory: pathlib.Path, action: str) -> None:
     store.prepare()
     content = b"kept" * 1000
     store.add(stores.template(content, "Kept"), content)
-    if action in ("restore", "delete"):
+    if action in ("restore", "delete", "expire"):
         killed.change(store, "bin")
+    if action == "expire":
+        # It has had all its days but the one that the change counts.
+        stores.query(directory, "UPDATE templates SET bin_days = 30")
 
 
 def _state(directory: pathlib.Path) -> _State:
@@ -44,7 +47,8 @@ def _state(directory: pathlib.Path) -> _State:
         return []
     return stores.query(
         directory,
-        "SELECT name, deleted_at IS NULL FROM templates ORDER BY name",
+        "SELECT name, deleted_at IS NULL, bin_days FROM templates"
+        " ORDER BY name",
     )
 
 
@@ -179,4 +183,4 @@ def test_no_room_adds_a_template_whole_or_not_at_all(
         refused += 1
         assert refused < 100
 
-    assert _state(data_directory) == [(name[:255], 1)]
+    assert _state(data_directory) == [(name[:255], 1, None)]

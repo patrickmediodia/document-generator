@@ -23,6 +23,7 @@ from app.library import file_folder
 from app.library import recycle_bin
 from app.library import restore_marker
 from app.library import template_store
+from app.library.database import bin_operations
 from app.library.database import operations
 from app.library.database.sqlite import connection as sqlite_connection
 from app.library.database.sqlite import inspection
@@ -192,12 +193,18 @@ def change(store: template_store.TemplateStore, action: str) -> None:
 
     Args:
         store: The library, started unless the action is "start".
-        action: "start", "add", "bin", "restore" or "delete".
+        action: "start", "add", "bin", "restore", "delete" or "expire".
     """
     if action == "start":
         store.prepare()
     elif action == "add":
         store.add(stores.template(CONTENT, "Added"), CONTENT)
+    elif action == "expire":
+        clock = bins.Clock()
+        clock.pass_days(31)
+        bin_days.DayCount(
+            bin_operations.Bin(store.database), store.cleanup, clock
+        ).run()
     elif action == "bin":
         bins.of(store).move(store.summaries()[0].id)
     else:

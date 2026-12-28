@@ -251,6 +251,9 @@ def test_refuses_an_older_format_and_changes_nothing(
     stores.query(data_directory, "INSERT INTO templates VALUES (x'00')")
     stores.query(data_directory, f"PRAGMA user_version = {version}")
     database = data_directory / "templates.sqlite3"
+    stored = data_directory / "files" / "ab" / ("ab" * 32)
+    stored.parent.mkdir(parents=True)
+    stored.write_bytes(b"a stored file")
     before = database.read_bytes(), database.stat().st_mode
 
     with pytest.raises(errors.StartError) as failure:
@@ -258,7 +261,10 @@ def test_refuses_an_older_format_and_changes_nothing(
 
     assert str(failure.value) == message.format(data_directory)
     assert (database.read_bytes(), database.stat().st_mode) == before
-    assert list(data_directory.iterdir()) == [database]
+    assert stored.read_bytes() == b"a stored file"
+    assert sorted(data_directory.rglob("*")) == sorted(
+        [database, stored, stored.parent, stored.parent.parent]
+    )
 
 
 def test_says_that_the_library_is_in_use(
