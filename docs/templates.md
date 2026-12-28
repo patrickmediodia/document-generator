@@ -324,8 +324,8 @@ remove in Word.
   password-protected files and Strict Open XML.
 - Damaged files.
 - Files with macros.
-- Files with a document type declaration, embedded OLE or ActiveX objects or
-  imported file chunks.
+- Files with a document type declaration, embedded OLE or ActiveX objects,
+  controls, imported file chunks or sub-documents.
 
 ## Content rules
 
@@ -333,6 +333,7 @@ remove in Word.
 | --- | --- |
 | Parts of the document | Only [listed kinds](../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
 | Linked pictures and other linked content | Refused |
+| Labels of parts | A header, footer or link must use a relationship of its own type, and only a link can use a link's type. The same holds for the attached template. A part whose type means XML is checked as XML, whatever its name |
 | Attached template | A path that starts with a drive letter, or `file:///` followed by a drive letter or by one of the folders `Applications`, `Library`, `Users`, `Volumes`, `private`, `data`, `home`, `media`, `mnt`, `opt`, `root`, `run`, `srv`, `tmp`, `usr` or `var`, in any case. Web and network addresses and Windows device paths are refused, as are `file:///` paths with `.` or `..` |
 | Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
 | Word fields | Only [listed codes](../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
