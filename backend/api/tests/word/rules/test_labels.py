@@ -235,15 +235,44 @@ def test_is_not_misled_by_relationships_that_no_part_has() -> None:
     _refuses(data, "labelled")
 
 
-@pytest.mark.parametrize("kind", ["header", "comments", "image"])
-def test_refuses_a_link_to_a_relationships_part(kind: str) -> None:
-    """Checks that no part is read both as relationships and as content."""
+@pytest.mark.parametrize(
+    ("kind", "target"),
+    [
+        ("header", "a.rels"),
+        ("comments", "a.rels#x"),
+        ("image", "a.rels"),
+        ("image", "b.rels"),
+    ],
+)
+def test_checks_a_relationships_part_as_content_too(
+    kind: str, target: str
+) -> None:
+    """Checks a part that could be read both ways, linked or not."""
     data = documents.docx(
-        parts={"word/a.rels": documents.relationships()},
-        links=((kind, "a.rels"),),
+        parts={"word/a.rels": documents.part("hdr", _CHUNK)},
+        links=((kind, target),),
     )
 
-    _refuses(data, "labelled")
+    _refuses(data, "imported file")
+
+
+def test_opens_a_part_that_is_also_the_folder_of_the_main_part() -> None:
+    """Checks a layout that puts a relationships part among the field parts."""
+    data = documents.archive(
+        {
+            "[Content_Types].xml": documents.content_types(
+                {"a.rels/b.xml": documents.MAIN}
+            ),
+            "_rels/.rels": documents.relationships(
+                ("officeDocument", "a.rels/b.xml")
+            ),
+            "a.rels/b.xml": documents.part("document", "<w:body/>"),
+            "a.rels/_rels/b.xml.rels": documents.relationships(("header", ".")),
+            "a.rels": documents.relationships(),
+        }
+    )
+
+    assert len(packages.open_package(data)) == 2
 
 
 _UNNAMED = "word/a.bin"
@@ -372,16 +401,6 @@ def test_checks_the_part_that_libreoffice_reads(target: str, name: str) -> None:
     )
 
     _refuses(data, "imported file")
-
-
-def test_refuses_a_link_to_a_relationships_part_with_a_fragment() -> None:
-    """Checks the same reading for a relationships part."""
-    data = documents.docx(
-        parts={"word/a.rels": documents.relationships()},
-        links=(("comments", "a.rels#x"),),
-    )
-
-    _refuses(data, "labelled")
 
 
 @pytest.mark.parametrize("namespace", ["urn:x", ""], ids=["other", "none"])

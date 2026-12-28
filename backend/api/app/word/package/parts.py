@@ -91,20 +91,6 @@ def source_of(name: str) -> str:
     return posixpath.join(posixpath.dirname(folder), base.removesuffix(".rels"))
 
 
-def leads_to_relationships(targets: Iterable[str]) -> bool:
-    """Tells whether any target is a relationships part, by its own spelling.
-
-    Returns:
-        True if one is.
-    """
-    # The end of a path is the same before it is joined to its source.
-    return any(
-        posixpath.normpath(path).lower().endswith(".rels")
-        for target in set(targets)
-        for path in _readings(target)
-    )
-
-
 def is_xml(name: str, content_type: str) -> bool:
     """Tells whether a part is read as XML, by its name or its type.
 

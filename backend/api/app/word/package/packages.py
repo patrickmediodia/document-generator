@@ -120,23 +120,6 @@ class _Labels(NamedTuple):
     xml: set[str]
 
 
-def _check_targets(root: etree._Element) -> None:
-    """Refuses a link to a relationships part.
-
-    Such a part is read as relationships only, so no rule for content sees it.
-
-    Raises:
-        errors.RefusedError: A relationship points to one.
-    """
-    targets = (
-        node.get("Target", "")
-        for node in parts.relationship_elements(root)
-        if node.get("TargetMode", "").lower() != "external"
-    )
-    if parts.leads_to_relationships(targets):
-        raise errors.RefusedError(*refusals.MISLABELLED)
-
-
 def _check_relationship_parts(
     package: archive.Archive,
     types: Mapping[str, str],
@@ -169,7 +152,6 @@ def _check_relationship_parts(
         # Only the list in the _rels folder beside a part is that part's.
         if name == parts.rels_name(source):
             found.used[source] = _types_by_id(root, shared)
-        _check_targets(root)
         found.xml.update(parts.readable_names(source, _xml_targets(root)))
         left.read(name, root, has_fields=False)
     return found
@@ -204,13 +186,14 @@ def _check_parts(
     read = wanted | labels.xml
     _check_xml_size(package, types, read)
     for name in package.names:
-        if name.endswith(".rels"):
-            continue
         if name in read or parts.is_xml(name, types[name]):
             root = xml_reading.parse(package.read(name))
+            # A relationships part too, as it can be linked to as content.
             xml_parts.check(name, root)
             relationship_uses.check(root, labels.used.get(name, {}))
-            left.read(name, root, has_fields=name in wanted)
+            # Its links were read above.
+            if name in wanted or not name.endswith(".rels"):
+                left.read(name, root, has_fields=name in wanted)
             if name in wanted:
                 kept[name] = root
     return [kept[name] for name in field_parts]
