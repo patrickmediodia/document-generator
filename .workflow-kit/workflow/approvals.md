@@ -59,6 +59,16 @@ pushes to the issue branch and minor plan edits.
 - Record plan changes as
   [issue body and comments](publication.md#issue-body-and-comments) says, and
   confirm the record before you proceed.
+- A decision about behavior, an interface, stored data or a rule that agents or
+  people follow goes to a [planner](planning.md#draft-the-plan), even if it is
+  small and in scope, unless the plan or a review finding settles it. The worker
+  makes the other choices that the plan leaves open.
+- If a planner's draft has wrong or missing content, such as a task, check, lens
+  or exact wording, return it. You may fix only how it reads. If it comes back
+  with the same fault, report the blocker to the human instead of asking for
+  approval. Do not write the content yourself, or offer to.
+- When a change needs approval, show the human its finished design. "Fix it
+  here" approves the goal, not a design that they have not seen.
 - A material change beyond the approved mandate goes back to
   [planning](planning.md), [risk assessment](risk.md) and initial approval.
 - If only the risk rating differs, follow

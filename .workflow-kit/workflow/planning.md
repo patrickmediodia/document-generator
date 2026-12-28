@@ -32,13 +32,18 @@ Draft the issue and [Change 1](publication.md#new-issues). For the issue, use
   invariants (INV), with stable IDs
 - For each new rule, [what enforces it](implementation.md#enforce-rules), or why
   it stays an instruction
-- Steps, checks, reviews and human decisions
+- Steps, the ticket's limits, safety rules, checks, reviews and human decisions,
+  because a brief only links to them
 - Tasks, each with its objective, role, dependencies and expected evidence. Set
   outcomes, not steps
 - The [risk level](risk.md#risk-levels), why, and why the next level up does not
   apply
 - The [review lenses and assignments](risk.md#select-review-lenses). At
   Critical, who assesses migration and rollback
+
+For a change after approval, draft the next
+[change comment](publication.md#change-the-body) and the edits to the body
+instead.
 
 ## Split large work into milestones
 

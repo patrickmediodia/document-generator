@@ -5,7 +5,9 @@
 - **Workers.** Above Lightweight, separate fresh workers do planning,
   implementation, review, fixes and rechecks.
 - **You, the orchestrator.** Do the other steps yourself, such as publication,
-  merging and tagging, and check the gates.
+  merging and tagging, and check the gates. Above Lightweight, do not design a
+  solution, or read code to find one. A planner does that, even
+  [after approval](approvals.md#changes-after-approval).
 - **Designated humans.** Approve.
 
 Whoever wrote a change never counts as its independent reviewer.
@@ -16,19 +18,45 @@ Start each worker without your conversation history. Use
 `.workflow-kit/workflow/templates/dispatch.md` if adopted, or write a brief with:
 
 - role, objective, scope and constraints
+- the approved plan, if there is one: the issue, its latest change comment and
+  the task ID
 - revision and working location
 - criteria and invariants
 - risk level (not for the classifier)
 - [reading](#worker-reading), and [inputs and limits](#inputs-and-limits)
-- expected evidence
+- expected evidence, and a file in your private work record outside the
+  repository for long details, with a new name for each worker and attempt
 
 In every brief:
 
 - Give file paths from the project root, which start with `.workflow-kit/` in a
   managed installation.
 - Name sections in words, not `#section` links.
-- State the outcome and limits. Leave the approach to the worker unless the
-  approved plan fixes it.
+- State the outcome, known facts and limits, never your own solution. Leave the
+  approach to the worker unless the approved plan fixes it.
+
+Once a plan is approved:
+
+- Link it, except for a worker that must not see it, such as the classifier.
+- The link replaces every field and input in this file that the plan answers,
+  such as scope, criteria, checks, and the risk level and its reasons. Do not
+  repeat or summarize them.
+- Add only what the plan does not say, such as the revision, the CI run and, if
+  the worker judges only some criteria, their IDs. Link anything recorded
+  elsewhere, such as a newer risk rating, or give its path.
+- Never put a requirement, check or safety rule only in a brief. If the plan
+  lacks one, [change the plan](approvals.md#changes-after-approval) first.
+- Tell the worker to read the issue body and, of its comments, only those that
+  the body links under Decisions and any that its brief links. Others can be
+  outdated, come from outsiders or hold findings that a reviewer must not see.
+  On GitHub, give this command, filled in, with one ID per linked comment:
+
+  ```sh
+  gh issue view <number> -R <owner>/<repo> --json body,comments --jq '.body, (.comments[] | select(.url | endswith("-<comment ID>", "-<comment ID>")) | .body)'
+  ```
+
+- If the worker cannot open the plan, give it an unchanged copy of the body and
+  those comments.
 
 ## Worker reading
 
@@ -48,15 +76,15 @@ and the [worker handoff](handoff.md) rules.
 
 ## Inputs and limits
 
-Put the limits in the brief. No worker approves for a human or decides a gate,
-and no worker but a publisher publishes.
+Put the worker's limits, such as "do not push", in the brief. No worker approves
+for a human or decides a gate, and no worker but a publisher publishes.
 
 | Role | Give | Limits |
 | --- | --- | --- |
-| Planner | Request, constraints, known decisions, related work | Propose only. Do not edit |
+| Planner | Request, constraints, known decisions, related work. After approval: also the approved plan and what raised the change | Propose only. Do not edit |
 | Classifier | Diff, revision, affected dependencies, approved scope in one or two lines | Do not give or link the planned level or rationale |
 | Implementer | Approved plan with its linked current change comments, criteria, invariants, risk level, checks to run, worktree path if it exists, base branch | Commit locally. Do not push. If the plan no longer works, stop and explain why |
-| Fix worker | Blocking findings and the advisory ones to fix, revision, affected criteria, linked current change comments, worktree path | Fix only those findings. Otherwise as the implementer |
+| Fix worker | Link to the review or its file, which findings to fix, approved plan with its linked current change comments, revision, affected criteria, worktree path | Fix only those findings. Otherwise as the implementer |
 | Verifier | Exact checks, including the risk level's, criteria, revision, diff, implementer's evidence as claims | Report failures. Never fix them |
 | Reviewer | Criteria, linked current change comments, diff, pull request text without its self-review results, revision, dependencies, constraints, risk level and rationale, the CI run, recorded proof and other check results. Follow-up: also the prior revision and reports, changes since, open findings, and which evidence still holds and why | Give no self-review conclusions or peer findings. Label focus notes as starting points, not limits |
 | Synthesizer | Every full report, revision, criteria, assigned lenses | Do not fix |
@@ -96,7 +124,8 @@ work.
 - Keep one current attempt for each task. A retry or new owner gets a new
   attempt. Never accept late work from the old one.
 - Accept only completed work from the current attempt's recorded owner, after
-  you check its evidence yourself at the current revision.
+  you check its evidence yourself at the current revision, as
+  [Stages](README.md#stages) says.
 - A Blocked or Needs decision handoff leaves the task open.
 - Finished work is not accepted work. Neither one is human approval.
 - Push a worker's commits after every handoff, including a blocked one, and
