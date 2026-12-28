@@ -90,6 +90,7 @@ def test_parts_converter_folders_only_as_path_is_parted(
         "backup_directory",
         "library_limit_gb",
         "gigabytes",
+        "library_limit_gigabytes",
         "DATA_DIRECTORY",
         "LIBRARY_LIMIT_GB",
     ],
