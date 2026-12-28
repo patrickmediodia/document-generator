@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 import contextlib
+import logging
 import pathlib
 import sqlite3
 from unittest import mock
@@ -366,3 +367,46 @@ def test_no_room_is_told_apart(data_directory: pathlib.Path) -> None:
         connection = sqlite_connection.raw(session)
         connection.execute("PRAGMA max_page_count = 1")
         connection.execute("CREATE TABLE spilled AS SELECT zeroblob(100000)")
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        # "Marker4711", then a byte that no UTF-8 text holds.
+        "UPDATE templates SET name = CAST(x'4d61726b657234373131ff' AS TEXT)",
+        "UPDATE versions SET fields = 'Marker4711'",
+        (
+            "CREATE TRIGGER refuse BEFORE UPDATE ON templates"
+            " BEGIN SELECT RAISE(ABORT, 'trouble'); END"
+        ),
+        "DROP TABLE versions",
+    ],
+    ids=["not UTF-8", "not JSON", "refused change", "missing table"],
+)
+def test_no_database_error_puts_a_name_in_the_log(
+    client: testclient.TestClient,
+    data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+    spoil: str,
+) -> None:
+    """Searches every logger, also SQLAlchemy's, after each operation."""
+    caplog.set_level(logging.DEBUG)
+    assert stores.upload(client, filename="Marker4711.docx").status_code == 201
+    identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
+    stores.query(data_directory, spoil)
+
+    client.get("/api/templates")
+    client.get(f"/api/templates/{identifier}")
+    _upload(client)
+    client.delete(f"/api/templates/{identifier}")
+    client.post(f"/api/recycle-bin/{identifier}/restore")
+    client.get("/api/recycle-bin")
+
+    logged = [
+        caplog.handler.format(record)
+        for record in caplog.records
+        # The test's own client logs the address that it asks for.
+        if not record.name.startswith("httpx")
+    ]
+    assert logged
+    assert not [line for line in logged if "arker4711" in line]
