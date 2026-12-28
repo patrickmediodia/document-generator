@@ -79,14 +79,12 @@ class _Exchange:
                 "headers": [_LENGTH],
             }
         )
-        for number, part in enumerate(self._parts, start=1):
+        *parts, last = self._parts
+        for part in parts:
             await send(
-                {
-                    "type": "http.response.body",
-                    "body": part,
-                    "more_body": number < len(self._parts),
-                }
+                {"type": "http.response.body", "body": part, "more_body": True}
             )
+        await send({"type": "http.response.body", "body": last})
 
     async def _receive(self) -> types.Message:
         message = await self._messages.get()
