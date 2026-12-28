@@ -14,7 +14,7 @@ import {errorStatus} from '../helpers/page-errors';
 const places = 16;
 
 /** Starts an upload that sends one byte and then stays silent. */
-function holdPlace(address: string): Promise<ClientRequest> {
+async function holdPlace(address: string): Promise<ClientRequest> {
   const upload = openRequest(new URL('/api/templates?filename=a', address), {
     method: 'POST',
     headers: {
