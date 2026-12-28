@@ -86,6 +86,32 @@ def query(
         return database.execute(sql, values).fetchall()
 
 
+# Kept from before a test watches connections, so that looking is not seen.
+real_connect = sqlite3.connect
+
+
+def is_held(directory: pathlib.Path) -> bool:
+    """Looks whether somebody keeps others from changing the library.
+
+    Returns:
+        True if a change could not start now.
+
+    Raises:
+        OperationalError: It cannot be looked at.
+    """
+    path = directory / "templates.sqlite3"
+    with contextlib.closing(
+        real_connect(path, timeout=0, autocommit=True)
+    ) as database:
+        try:
+            database.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                raise
+            return True
+    return False
+
+
 def store(
     directory: pathlib.Path, limit_bytes: int = 1024**3
 ) -> template_store.TemplateStore:

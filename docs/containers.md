@@ -95,7 +95,9 @@ a library from before 0.1.0, see [below](#a-library-from-before-version-010).
 ## Go back
 
 To go back from this version to 0.1.0, run only step 2: it opens the library,
-with every template.
+with every template. That keeps every template between any two versions that
+store the library alike. If the older version then does not start, or cannot
+open a template, it changes nothing: do both steps.
 
 Where the newer version changed how the library is stored, to go back means to
 put back the copy that you saved before the update, **and only then start the
@@ -122,10 +124,6 @@ step 1 saves them in a copy of their own.
    guide**. For a version without converters, add `--remove-orphans`. A version
    with `compose.yaml` in its main folder reads `.env` there, not in `docker/`:
    move the file back, or its settings are lost.
-
-To keep every template instead, run only step 2. The older version opens the
-library as it is, unless the newer one changed what it stores. Then it does not
-start, or cannot open a template, and changes nothing: do both steps.
 
 If `restore` in step 1 refuses the older copy, because the format changed, and
 the older folder's guide has these commands too, build the app and `restore` in
@@ -320,8 +318,11 @@ which holds the names and fields of the templates but not their files.
 
 The app does not start with such a library, and changes nothing. Run the install
 command of version 0.1.0 once, which upgrades the library, then that of this
-version. Restore a copy from before 0.1.0 with version 0.1.0 too, start that,
-and save it again.
+version.
+
+A copy from before 0.1.0 is restored with version 0.1.0 too. Restoring it
+replaces the library, so do that only to get that copy back. Then start version
+0.1.0 and save again.
 
 ## When the app does not start
 

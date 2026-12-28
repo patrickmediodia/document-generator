@@ -73,7 +73,10 @@ def _unreadable_templates(session: orm.Session) -> list[str]:
         tables.Version.notices,
     ).join(tables.Version, tables.Version.template_id == tables.Template.id)
     unreadable = []
-    for row, identifier, *values_of_row in session.execute(every_version):
+    # One row at a time: the details of all of them may not fit in the backup
+    # command's memory.
+    one_at_a_time = every_version.execution_options(yield_per=1)
+    for row, identifier, *values_of_row in session.execute(one_at_a_time):
         try:
             found = (identifier, *values_of_row)
             rows.template([_decoded(each) for each in found])
@@ -98,9 +101,17 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
     Raises:
         BackupError: It is damaged, not a library of this version, or holds a
             template that cannot be read.
+        StartError: It is the library itself, and of a format that a start
+            refuses. The message says what to do.
     """
     try:
         with connection.transaction(path, writable=writable) as session:
+            if writable:
+                # The advice for a copy would have the owner restore over the
+                # library.
+                table_format.require_openable(
+                    connection.raw(session), path.parent
+                )
             problem = _problem(connection.raw(session))
             if problem:
                 raise errors.BackupError(problem)
@@ -118,6 +129,8 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
             )
     except errors.UnreadableDatabaseError as error:
         raise errors.BackupError(f"its database is damaged: {error}") from error
+    except errors.StartError:
+        raise
     except errors.StorageError as error:
         raise errors.BackupError(
             f"its database cannot be read: {error}"

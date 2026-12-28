@@ -471,6 +471,25 @@ def test_a_printed_row_shows_nothing_that_it_holds() -> None:
         assert "4711" not in f"{row!r} {row}".partition(" at 0x")[0]
 
 
+def test_the_recycle_bin_says_which_row_it_cannot_read(
+    database: operations.Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Checks a row number, or the ID where rows have no number."""
+    caplog.set_level(logging.WARNING)
+    template = _add(database, b"file")
+    in_the_bin = bin_operations.Bin(database)
+    in_the_bin.move(template.id, bins.START)
+    with database.writing() as session:
+        session.execute(
+            sa.update(tables.Template).values(deleted_at="Marker4711")
+        )
+
+    assert not in_the_bin.entries(lambda days: days)
+
+    assert "in row 1," in caplog.text or str(template.id) in caplog.text
+    assert "Marker4711" not in caplog.text
+
+
 def test_a_row_that_cannot_be_read_is_left_out(
     database: operations.Database, caplog: pytest.LogCaptureFixture
 ) -> None:

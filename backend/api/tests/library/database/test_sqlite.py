@@ -2,17 +2,22 @@
 
 from collections.abc import Callable
 import contextlib
+import datetime
 import logging
 import pathlib
 import sqlite3
 from unittest import mock
+import uuid
 
 import documents
 from fastapi import testclient
 import pytest
+import statements
 import stores
 
 from app import errors
+from app.library.database import bin_operations
+from app.library.database.sqlite import adapter as sqlite_adapter
 from app.library.database.sqlite import connection as sqlite_connection
 from app.library.database.sqlite import table_format
 
@@ -416,3 +421,59 @@ def test_no_database_error_puts_a_name_in_the_log(
     ]
     assert logged
     assert not [line for line in logged if "arker4711" in line]
+
+
+@pytest.mark.parametrize("version", [3, table_format.SCHEMA_VERSION + 1])
+def test_preparing_changes_nothing_in_a_library_of_another_format(
+    data_directory: pathlib.Path, version: int
+) -> None:
+    """Checks the second look, after which tables are created."""
+    data_directory.mkdir()
+    stores.query(data_directory, f"PRAGMA user_version = {version}")
+    database = data_directory / "templates.sqlite3"
+    before = database.read_bytes()
+
+    with pytest.raises(errors.StartError):
+        sqlite_adapter.database(data_directory).prepare()
+
+    assert database.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda in_the_bin, identifier: in_the_bin.move(
+            identifier, datetime.datetime.now(datetime.UTC)
+        ),
+        lambda in_the_bin, identifier: in_the_bin.restore(identifier),
+        lambda in_the_bin, identifier: in_the_bin.remove(identifier),
+        lambda in_the_bin, _: in_the_bin.count_day(datetime.date.today, 30),
+    ],
+    ids=["move", "restore", "remove", "count a day"],
+)
+def test_the_recycle_bin_makes_each_change_in_one(
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[bin_operations.Bin, uuid.UUID], object],
+) -> None:
+    """Checks that nobody can change the library in between.
+
+    The write lock is taken before anything is read, and kept until the end.
+    """
+    store = stores.store(data_directory)
+    store.prepare()
+    template = store.add(stores.template(b"file"), b"file")
+    in_the_bin = bin_operations.Bin(store.database)
+    in_the_bin.move(template.id, datetime.datetime.now(datetime.UTC))
+    bounds: list[str] = []
+
+    def before(connection: sqlite3.Connection, sql: str) -> None:
+        del connection
+        if sql.startswith(("BEGIN", "COMMIT")):
+            bounds.append(sql)
+
+    statements.before_each(monkeypatch, before)
+
+    change(in_the_bin, template.id)
+
+    assert bounds == ["BEGIN IMMEDIATE", "COMMIT"]

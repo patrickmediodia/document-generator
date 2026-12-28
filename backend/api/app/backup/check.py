@@ -107,6 +107,8 @@ def library(data_directory: pathlib.Path) -> Checked:
             raise errors.BackupError("There is no library yet.")
         try:
             listing = inspection.read(database, writable=True)
+        except errors.StartError as error:
+            raise errors.BackupError(str(error)) from error
         except errors.BackupError as error:
             raise errors.BackupError(f"The library: {error}") from error
         stored = file_folder.FileFolder(data_directory)

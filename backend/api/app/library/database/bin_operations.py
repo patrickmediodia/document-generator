@@ -80,10 +80,16 @@ def _entry(
         )
     except (TypeError, ValueError) as error:
         # The row holds private text, which its error may quote.
+        # A database without row numbers can only be asked by the ID.
+        which = (
+            f"with the id {operations.shown_id(identifier)!r:.38}"
+            if number is None
+            else f"in row {number}"
+        )
         _LOGGER.warning(
-            "The recycle bin leaves out the template in row %s, which cannot"
-            " be read: %s",
-            number,
+            "The recycle bin leaves out the template %s, which cannot be read:"
+            " %s",
+            which,
             type(error).__name__,
         )
         return None
