@@ -35,6 +35,26 @@ def _run_out(upload: queue_uploads.Upload) -> None:
     loop.now += _WAIT_SECONDS
 
 
+async def _assert_all_free(queue: upload_queue.UploadQueue) -> None:
+    """Fills every place and the one turn, and one upload more."""
+    entered: list[queue_uploads.Upload] = []
+    later = [queue_uploads.Upload(queue, entered) for _ in range(_PLACES + 1)]
+    for upload in later:
+        await _settle()
+        if upload.holds_place():
+            upload.send()
+    await _settle()
+    assert [upload.stage for upload in later] == [
+        "checking",
+        "waiting",
+        "waiting",
+        "refused",
+    ]
+    for upload in later:
+        upload.task.cancel()
+    await _settle()
+
+
 @pytest.mark.parametrize(
     "ending",
     [_leave, _cancel, _run_out],
@@ -68,7 +88,10 @@ def test_loses_no_turn_or_place(
         await _settle()
         assert (first.stage, waiter.stage) == ("checking", "waiting")
 
-        events = [first.end_check, lambda: ending(waiter)]
+        events: list[Callable[[], None]] = [
+            first.end_check,
+            lambda: ending(waiter),
+        ]
         if not turn_first:
             events.reverse()
         events[0]()
@@ -82,23 +105,7 @@ def test_loses_no_turn_or_place(
         assert waiter.stage in ("ended", "left", "refused")
         # One who left before the turn came is not checked.
         assert turn_first or not waiter.checked_after_leaving
-        later = [
-            queue_uploads.Upload(queue, entered) for _ in range(_PLACES + 1)
-        ]
-        for upload in later:
-            await _settle()
-            if upload.holds_place():
-                upload.send()
-        await _settle()
-        assert [upload.stage for upload in later] == [
-            "checking",
-            "waiting",
-            "waiting",
-            "refused",
-        ]
-        for upload in later:
-            upload.task.cancel()
-        await _settle()
+        await _assert_all_free(queue)
 
     with asyncio.Runner(loop_factory=controlled_time.Loop) as runner:
         runner.run(scenario())

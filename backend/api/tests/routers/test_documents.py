@@ -136,9 +136,8 @@ def _without_room(
         wait_seconds=0.1,
         busy=document_maker.BUSY,
     )
-    application.dependency_overrides[dependencies.get_document_queue] = (
-        lambda: queue
-    )
+    overrides = application.dependency_overrides
+    overrides[dependencies.get_document_queue] = lambda: queue
 
 
 def test_is_busy_when_no_place_is_free(data_directory: pathlib.Path) -> None:

@@ -762,9 +762,9 @@ def test_an_upload_whose_sender_leaves_frees_its_place_at_once(
         app.programs.held.clear()
         for content in held[:2]:
             app.programs.finish(content)
-        for upload in [*sent, next_upload]:
+        for upload in sent:
             await upload.answer()
-        assert next_upload.status == 201
+        assert await next_upload.answer() == (201, "")
         assert held[2] not in app.programs.started
 
     _run(data_directory, test)

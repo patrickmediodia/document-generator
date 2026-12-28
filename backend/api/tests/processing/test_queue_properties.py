@@ -70,7 +70,8 @@ class _Queue(stateful.RuleBasedStateMachine):
         self._do(upload.send)
 
     def _arrive(self, *, send: bool) -> None:
-        full = sum(upload.holds_place() for upload in self.uploads) == self.places
+        held = sum(upload.holds_place() for upload in self.uploads)
+        full = held == self.places
         upload = self._do(
             lambda: queue_uploads.Upload(self.queue, self.entered)
         )
