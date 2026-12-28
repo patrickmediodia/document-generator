@@ -43,7 +43,7 @@ def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
     Targets that differ only in spelling are resolved once, because the
     source's name can be long and a target can be repeated many times.
 
-    Yields:
+    Returns:
         The lower-case name each distinct target points to.
     """
     return _names(source, map(urllib.parse.unquote, targets))
@@ -63,7 +63,7 @@ def _readings(target: str) -> Iterable[str]:
 def readable_names(source: str, targets: Iterable[str]) -> Iterator[str]:
     """Finds every part that the app or LibreOffice could read for targets.
 
-    Yields:
+    Returns:
         The lower-case name of each.
     """
     return _names(
