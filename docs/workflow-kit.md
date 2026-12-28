@@ -79,14 +79,16 @@ Run step 3 again after `skills/pr-media/` changes, for example after a pull. It
 overwrites the copies, so edit only the file in `skills/`. `workflow-kit status`
 does not check them.
 
-At the start of a session, the main agent runs `workflow-kit roles --apply`
-itself, as [AGENTS.md](../.workflow-kit/AGENTS.md#start-of-a-session) says. It
-does not copy `pr-media`.
+The kit tells the main agent to run `workflow-kit roles --apply` at the
+[start of a session](../.workflow-kit/AGENTS.md#start-of-a-session), but an agent
+can skip it, for example when you only ask a question. Do step 2 yourself in a
+new clone or worktree. The command does not copy `pr-media`.
 
 - Claude Code asks before it runs the command, unless you chose not to be asked
   again.
 - Codex's default sandbox blocks the download without asking. Run the command in
-  your own terminal, then restart Codex.
+  your own terminal, then restart Codex. Codex loads the project's worker roles
+  only in a project you trust.
 
 `workflow-kit status` lists missing and outdated roles and kit skills, for
 example after a pull or a branch switch. See
