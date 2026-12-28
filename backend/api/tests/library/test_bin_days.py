@@ -19,7 +19,7 @@ import stores
 
 from app import errors
 from app.library import file_folder
-from app.library.database import sqlite_bin
+from app.library.database import bin_operations
 from app.processing import hourly
 
 _CONTENT = documents.docx(documents.paragraph("{{a}}"))
@@ -141,17 +141,17 @@ def test_restored_during_the_clean_up_stays(
         except errors.RefusedError as error:
             restoring.append(error)
 
-    real = sqlite_bin.Bin.count_day
+    real = bin_operations.Bin.count_day
 
     def restored_first(
-        database: sqlite_bin.Bin,
+        database: bin_operations.Bin,
         read_today: Callable[[], datetime.date],
         kept_days: int,
     ) -> int:
         restore()
         return real(database, read_today, kept_days)
 
-    monkeypatch.setattr(sqlite_bin.Bin, "count_day", restored_first)
+    monkeypatch.setattr(bin_operations.Bin, "count_day", restored_first)
 
     library.day(31)
 

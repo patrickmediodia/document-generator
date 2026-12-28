@@ -40,6 +40,15 @@ def _newer(path: pathlib.Path) -> None:
     stores.query(path.parent, "PRAGMA user_version = 99", name=path.name)
 
 
+def _version(number: int) -> Callable[[pathlib.Path], None]:
+    def older(path: pathlib.Path) -> None:
+        stores.query(
+            path.parent, f"PRAGMA user_version = {number}", name=path.name
+        )
+
+    return older
+
+
 def _cut(path: pathlib.Path) -> None:
     path.write_bytes(path.read_bytes()[: path.stat().st_size // 2])
 
@@ -75,6 +84,9 @@ def _changed_file(path: pathlib.Path) -> None:
     ("spoil", "reason"),
     [
         (_newer, "newer version"),
+        (_version(3), "made before version 0.1.0"),
+        (_version(2), "not a library of this version"),
+        (_version(1), "not a library of this version"),
         (_cut, "damaged"),
         (_text, "damaged"),
         (_empty, "not a library"),

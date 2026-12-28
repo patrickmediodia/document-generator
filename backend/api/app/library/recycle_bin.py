@@ -8,7 +8,7 @@ from app import api_models
 from app import errors
 from app.library import bin_days
 from app.library import file_cleanup
-from app.library.database import sqlite_bin
+from app.library.database import bin_operations
 
 _NOT_IN_THE_BIN = (
     api_models.ErrorCode.TEMPLATE_NOT_FOUND,
@@ -21,7 +21,7 @@ class RecycleBin:
 
     def __init__(
         self,
-        database: sqlite_bin.Bin,
+        database: bin_operations.Bin,
         cleanup: file_cleanup.FileCleanup,
         clock: Callable[[], datetime.datetime],
     ) -> None:

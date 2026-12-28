@@ -12,7 +12,7 @@ from fastapi import concurrency
 from app import api_models
 from app import errors
 from app.library import template_store
-from app.library.database import sqlite
+from app.library.database import values
 from app.word import results
 from app.word.fields import list_text
 from app.word.values import date_starts
@@ -40,7 +40,7 @@ class DocumentChecker(typing.Protocol):
         """Finds the fields of a document that can be used."""
 
 
-def _require_usable[Found](found: Found | sqlite.Binned | None) -> Found:
+def _require_usable[Found](found: Found | values.Binned | None) -> Found:
     """Refuses a template that cannot be opened or filled.
 
     Returns:
@@ -51,7 +51,7 @@ def _require_usable[Found](found: Found | sqlite.Binned | None) -> Found:
     """
     if found is None:
         raise errors.RefusedError(*errors.TEMPLATE_NOT_FOUND)
-    if isinstance(found, sqlite.Binned):
+    if isinstance(found, values.Binned):
         raise errors.RefusedError(
             api_models.ErrorCode.TEMPLATE_IN_RECYCLE_BIN,
             "This template is in the recycle bin.",

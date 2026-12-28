@@ -1,1 +1,1 @@
-"""Keeps templates in a database. Only this package knows SQLite."""
+"""Keeps templates in a database. Only this package knows SQLAlchemy."""

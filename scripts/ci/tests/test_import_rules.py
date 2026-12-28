@@ -14,6 +14,7 @@ SETTINGS = (
     "converter-imports.toml",
     "library-imports.toml",
     "processing-imports.toml",
+    "database-imports.toml",
 )
 # The settings and the folder of each of Ruff's runs in check-static.sh.
 EVERYTHING = ("pyproject.toml", ".")
@@ -21,6 +22,7 @@ WORD = ("word-imports.toml", "api/app/word")
 CONVERTER = ("converter-imports.toml", "converter")
 LIBRARY = ("library-imports.toml", "api/app/library")
 PROCESSING = ("processing-imports.toml", "api/app/processing")
+DATABASE = ("database-imports.toml", "api/app/library/database")
 
 
 def _lint(
@@ -48,6 +50,12 @@ def _lint(
     ("run", "file", "code"),
     [
         (EVERYTHING, "api/app/library/planted.py", "import sqlite3"),
+        (EVERYTHING, "api/app/library/planted.py", "import sqlalchemy"),
+        (EVERYTHING, "api/app/backup/planted.py", "from sqlalchemy import orm"),
+        (EVERYTHING, "api/app/web/planted.py", "import alembic"),
+        (DATABASE, "api/app/library/database/planted.py", "import sqlite3"),
+        (WORD, "api/app/word/planted.py", "import sqlalchemy"),
+        (CONVERTER, "converter/converter_service/planted.py", "import alembic"),
         (EVERYTHING, "api/app/planted.py", "import converter_service"),
         (WORD, "api/app/word/planted.py", "from app.web import uploads"),
         (WORD, "api/app/word/planted.py", "from app.routers import pdfs"),
@@ -80,7 +88,22 @@ def test_refuses_a_wrong_import(
 @pytest.mark.parametrize(
     ("run", "file", "code"),
     [
-        (EVERYTHING, "api/app/library/database/planted.py", "import sqlite3"),
+        (
+            EVERYTHING,
+            "api/app/library/database/planted.py",
+            "import sqlalchemy",
+        ),
+        (
+            EVERYTHING,
+            "api/app/library/database/sqlite/planted.py",
+            "import sqlite3",
+        ),
+        (
+            DATABASE,
+            "api/app/library/database/sqlite/planted.py",
+            "import sqlite3",
+        ),
+        (DATABASE, "api/app/library/database/planted.py", "import sqlalchemy"),
         (
             EVERYTHING,
             "converter/converter_service/planted.py",

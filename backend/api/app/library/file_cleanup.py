@@ -11,7 +11,7 @@ import logging
 from app import errors
 from app.library import file_folder
 from app.library import restore_marker
-from app.library.database import sqlite
+from app.library.database import operations
 
 _LOGGER = logging.getLogger("uvicorn.error")
 
@@ -40,7 +40,7 @@ class FileCleanup:
     """Clears up the files of one library. Never fails: it tries again later."""
 
     def __init__(
-        self, database: sqlite.Database, files: file_folder.FileFolder
+        self, database: operations.Database, files: file_folder.FileFolder
     ) -> None:
         """Sets what is cleaned.
 

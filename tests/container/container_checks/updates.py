@@ -18,8 +18,9 @@ from container_checks import documents
 from container_checks import failures
 from container_checks import stack
 
-# Older formats are those of test versions, which the app does not open.
-_FIRST_KEPT_FORMAT = 3
+# Older formats are of versions from before the first release, which the app
+# does not open.
+_FIRST_KEPT_FORMAT = 4
 
 
 def _previous_folder(app: stack.Stack, revision: str) -> pathlib.Path:
@@ -216,17 +217,23 @@ def _title(app: stack.Stack) -> str:
 def keeps_templates(app: stack.Stack, revision: str) -> None:
     """Adds templates to an earlier version and reads them in this one.
 
-    A library of a test version is refused instead, and the templates of this
-    revision are then checked to survive a change of folder.
+    A library from before the first release is refused instead, and the
+    templates of this revision are then checked to survive a change of folder.
 
     Args:
         app: The test project.
         revision: The version to update from.
     """
     previous = _fill_library(app, revision)
-    if int(app.python("data_version.py")) < _FIRST_KEPT_FORMAT:
-        _refuses_to_start(app, "was made by a test version of the app")
-        failures.report("AC-009", "a test version's data: refused, unchanged")
+    version = int(app.python("data_version.py"))
+    if version < _FIRST_KEPT_FORMAT:
+        _refuses_to_start(
+            app,
+            "was made before version 0.1.0"
+            if version == _FIRST_KEPT_FORMAT - 1
+            else "was made by a test version of the app",
+        )
+        failures.report("AC-009", "data from before 0.1.0: refused, unchanged")
         app.compose("down", "--volumes")
         previous = _fill_library(app, "HEAD")
     before = app.python("library_state.py")

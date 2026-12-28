@@ -9,7 +9,7 @@ import datetime
 import logging
 
 from app.library import file_cleanup
-from app.library.database import sqlite_bin
+from app.library.database import bin_operations
 
 _LOGGER = logging.getLogger("uvicorn.error")
 _KEPT_DAYS = 30
@@ -32,7 +32,7 @@ class DayCount:
 
     def __init__(
         self,
-        database: sqlite_bin.Bin,
+        database: bin_operations.Bin,
         cleanup: file_cleanup.FileCleanup,
         clock: Callable[[], datetime.datetime],
     ) -> None:

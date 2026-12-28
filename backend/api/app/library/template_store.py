@@ -21,10 +21,11 @@ from app import errors
 from app.library import file_cleanup
 from app.library import file_folder
 from app.library import template_names
-from app.library.database import sqlite
+from app.library.database import operations
+from app.library.database import values
 
 _LOGGER = logging.getLogger("uvicorn.error")
-# SQLite needs a little room even to delete, so uploads leave this much free.
+# A database needs some room even to delete, so uploads leave this much free.
 _RESERVE_BYTES = 1024**3
 _LIBRARY_FULL = (
     "The library is full. Open the recycle bin and delete templates for good,"
@@ -37,7 +38,7 @@ class TemplateStore:
 
     def __init__(
         self,
-        database: sqlite.Database,
+        database: operations.Database,
         files: file_folder.FileFolder,
         limit_bytes: int,
     ) -> None:
@@ -207,7 +208,7 @@ class TemplateStore:
         if free < _RESERVE_BYTES:
             raise errors.DiskFullError(f"only {free} bytes are free")
 
-    def content(self, identifier: uuid.UUID) -> bytes | sqlite.Binned | None:
+    def content(self, identifier: uuid.UUID) -> bytes | values.Binned | None:
         """Reads the file of one template, and compares it.
 
         Returns:
@@ -219,14 +220,14 @@ class TemplateStore:
             StorageError: The database cannot be read.
         """
         file = self.database.file_of(identifier)
-        if not isinstance(file, sqlite.StoredFile):
+        if not isinstance(file, values.StoredFile):
             return file
         content = self._files.read(file.sha256, file.size)
         if content is not None:
             return content
         # It may have been deleted while it was read.
         now = self.database.file_of(identifier)
-        if not isinstance(now, sqlite.StoredFile):
+        if not isinstance(now, values.StoredFile):
             return now
         raise errors.DamagedFileError(
             f"the file {file.sha256} is missing or damaged"
@@ -242,7 +243,7 @@ class TemplateStore:
 
     def get(
         self, identifier: uuid.UUID
-    ) -> api_models.Template | sqlite.Binned | None:
+    ) -> api_models.Template | values.Binned | None:
         """Reads one template.
 
         Returns:

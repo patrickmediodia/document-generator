@@ -27,6 +27,8 @@ uv run --locked ruff check --ignore-noqa --config library-imports.toml \
   --select TID251 api/app/library
 uv run --locked ruff check --ignore-noqa --config processing-imports.toml \
   --select TID251 api/app/processing
+uv run --locked ruff check --ignore-noqa --config database-imports.toml \
+  --select TID251 api/app/library/database
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
   "$checkers" "$container" "$speed"
 uv run --locked ruff check --ignore-noqa --config pyproject.toml \

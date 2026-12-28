@@ -22,11 +22,12 @@ from app.library import file_cleanup
 from app.library import file_folder
 from app.library import recycle_bin
 from app.library import restore_marker
-from app.library import template_names
 from app.library import template_store
-from app.library.database import sqlite
-from app.library.database import sqlite_copy
-from app.library.database import sqlite_format
+from app.library.database import bin_operations
+from app.library.database import operations
+from app.library.database.sqlite import connection as sqlite_connection
+from app.library.database.sqlite import inspection
+from app.library.database.sqlite import table_format
 
 # What the process adds or deletes.
 CONTENT = b"new" * 1000
@@ -50,7 +51,7 @@ class Kill(typing.NamedTuple):
     leaving: str = ""
 
 
-_Change = sqlite.Change
+_Change = operations.Change
 _Files = file_folder.FileFolder
 _Store = template_store.TemplateStore
 
@@ -94,20 +95,22 @@ EXPIRING = _REMOVING | {
 STARTING = {
     "files folder made": Kill(pathlib.Path, "mkdir", after=True, call=2),
     "some folders made": Kill(pathlib.Path, "mkdir", after=True, call=12),
-    "folders made": Kill(sqlite.Database, "prepare"),
-    "empty database": Kill(sqlite_format, "create"),
-    "tables created": Kill(sqlite_format, "create", after=True),
-    "saved": Kill(sqlite.Database, "prepare", after=True),
+    "folders made": Kill(operations.Database, "prepare"),
+    "empty database": Kill(table_format, "create"),
+    "tables created": Kill(table_format, "create", after=True),
+    "saved": Kill(operations.Database, "prepare", after=True),
     "while SQLite saves the tables": Kill(
-        sqlite_format, "create", after=True, leaving="database"
+        table_format, "create", after=True, leaving="database"
     ),
 }
 
 
 SAVING = {
     "a file copied": Kill(_Files, "write", after=True),
-    "files copied": Kill(sqlite.Held, "write_copy"),
-    "database copied aside": Kill(sqlite.Held, "write_copy", after=True),
+    "files copied": Kill(sqlite_connection, "copy_database"),
+    "database copied aside": Kill(
+        sqlite_connection, "copy_database", after=True
+    ),
     "copy not yet named": Kill(shutil, "copyfileobj", after=True),
     "saved": Kill(backup_folder.BackupFolder, "add", after=True),
 }
@@ -115,8 +118,8 @@ RESTORING = {
     "new database written": Kill(shutil, "copyfileobj", after=True),
     "marker written": Kill(restore_marker, "write", after=True),
     "a file put back": Kill(_Files, "write", after=True),
-    "files put back": Kill(sqlite_copy, "settle"),
-    "old database settled": Kill(sqlite_copy, "settle", after=True),
+    "files put back": Kill(inspection, "settle"),
+    "old database settled": Kill(inspection, "settle", after=True),
     "database not yet swapped": Kill(file_folder, "put_in_place"),
     "database swapped": Kill(_Files, "remove_others"),
     "marker not yet removed": Kill(restore_marker, "remove"),
@@ -161,30 +164,56 @@ def _arm(patch: pytest.MonkeyPatch, kill: Kill) -> None:
     patch.setattr(kill.owner, kill.name, killing)
 
 
-def _arm_upgrade(patch: pytest.MonkeyPatch, step: str) -> None:
-    """Is killed at a step of an upgrade.
+def _arm_statement(patch: pytest.MonkeyPatch, step: str) -> None:
+    """Is killed before a statement, counted from now on.
 
     Args:
         patch: Arms the kill.
-        step: The number of the statement to be killed before, or "while
-            naming". A leading "spilled " lets SQLite write into the database
-            file before the change is saved, so that a journal is left.
+        step: The number of the statement. A leading "spilled " lets SQLite
+            write into the database file before a change is saved, so that a
+            journal is left.
     """
     spilled = step.startswith("spilled ")
-    step = step.removeprefix("spilled ")
+    number = int(step.removeprefix("spilled "))
     count: list[None] = []
 
     def before(connection: object, sql: str) -> None:
         del sql
         count.append(None)
-        if str(len(count)) == step:
+        if len(count) == number:
             os.kill(os.getpid(), signal.SIGKILL)
-        if spilled and len(count) == 1:
+        if spilled:
             stores.use_a_small_cache(connection)
 
     statements.before_each(patch, before)
-    if step == "while naming":
-        _arm(patch, Kill(template_names, "numbered"))
+
+
+def change(store: template_store.TemplateStore, action: str) -> None:
+    """Makes one of the changes that people make, or a start.
+
+    Args:
+        store: The library, started unless the action is "start".
+        action: "start", "add", "bin", "restore", "delete" or "expire".
+    """
+    if action == "start":
+        store.prepare()
+    elif action == "add":
+        store.add(stores.template(CONTENT, "Added"), CONTENT)
+    elif action == "expire":
+        clock = bins.Clock()
+        clock.pass_days(31)
+        bin_days.DayCount(
+            bin_operations.Bin(store.database), store.cleanup, clock
+        ).run()
+    elif action == "bin":
+        bins.of(store).move(store.summaries()[0].id)
+    else:
+        in_the_bin = bins.of(store)
+        identifier = in_the_bin.entries()[0].id
+        if action == "restore":
+            in_the_bin.restore(identifier)
+        else:
+            in_the_bin.delete_for_good(identifier)
 
 
 def _copy(*, newest: bool) -> str:
@@ -219,6 +248,12 @@ def main() -> None:
     directory, action, step = sys.argv[1:]
     store = stores.store(pathlib.Path(directory))
     patch = pytest.MonkeyPatch()
+    if step.removeprefix("spilled ").isdigit():
+        if action != "start":
+            store.prepare()
+        _arm_statement(patch, step)
+        change(store, action)
+        return
     if action == "save":
         _arm(patch, SAVING[step])
         command_line.main(["save"])
@@ -230,10 +265,6 @@ def main() -> None:
         return
     if action == "change":
         _tear(pathlib.Path(directory))
-    if action == "upgrade":
-        _arm_upgrade(patch, step)
-        store.prepare()
-        return
     if action == "start":
         _arm(patch, STARTING[step])
         store.prepare()

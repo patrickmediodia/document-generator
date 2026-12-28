@@ -8,6 +8,7 @@ dependencies = [
     "lxml>=6.2,<7",
     "pydantic>=2,<3",
     "pydantic-settings>=2.16.4,<3",
+    "sqlalchemy>=2.1.10,<2.2",
     "uvicorn>=0.34,<1",
 ]
 
@@ -17,6 +18,7 @@ dev = [
     "httpx2>=2,<3",
     "hypothesis>=6.178.0,<7",
     "mypy>=2.5,<3",
+    "psycopg[binary]>=3.3,<4",
     "pylint>=4,<5",
     "pytest>=9,<10",
     "pytest-cov>=7.1.0,<8",
@@ -115,9 +117,15 @@ extend-select = [
 "**/app/processing/limited_process.py" = ["S101"]
 # Starlette passes handlers arguments that not all of them need.
 "**/app/web/exception_handlers.py" = ["ARG001"]
-# The database package, and the tests of its SQLite, import sqlite3.
-"**/app/library/database/*.py" = ["TID251"]
+# The database package imports SQLAlchemy, and its sqlite/ folder sqlite3, as
+# database-imports.toml checks.
+"**/app/library/database/**" = ["TID251"]
+# The tests of the database, and of what only its SQLite does.
+"**/tests/**/test_database.py" = ["TID251"]
 "**/tests/**/test_sqlite.py" = ["TID251"]
+"**/tests/**/test_tables.py" = ["TID251"]
+# Runs the operations on Postgres.
+"**/tests/**/postgres.py" = ["TID251"]
 # These look into a test library in its container.
 "../tests/container/container_checks/inside/data_version.py" = ["TID251"]
 "../tests/container/container_checks/inside/library_state.py" = ["TID251"]
@@ -157,8 +165,8 @@ extend-select = [
 "**/tests/**/field_model.py" = ["S603"]
 "**/tests/**/stores.py" = ["S603", "TID251"]
 "**/tests/**/test_same_file.py" = ["S603", "S607"]
-"**/tests/**/test_upgrade.py" = ["S603"]
 "**/tests/**/test_system_calls.py" = ["S603"]
+"**/tests/**/test_any_statement.py" = ["S603"]
 # It tries what an attacker would, on what a test made, and prints the outcome.
 "**/tests/**/attacks.py" = ["S606", "T20"]
 "../scripts/pylint_plugins/tests/test_module_imports.py" = ["S603"]
@@ -178,6 +186,8 @@ extend-select = [
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 converter_service.msg = "The app and the converter never import each other."
 sqlite3.msg = "Only library/database/ knows SQLite. Call its operations."
+sqlalchemy.msg = "Only library/database/ knows SQLAlchemy. Call its operations."
+alembic.msg = "Only library/database/ knows Alembic. Call its operations."
 
 [tool.ruff.lint.isort]
 force-single-line = true
