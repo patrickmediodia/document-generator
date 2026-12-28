@@ -75,6 +75,37 @@ _LISTED = (
 )
 
 
+# The listed types whose parts are not XML.
+_NOT_XML = (
+    _all(_OFFICE, "image font printerSettings package hyperlink")
+    | {_TEMPLATE}
+    | _all(
+        "http://schemas.openxmlformats.org/package/2006/relationships/",
+        """
+        metadata/thumbnail
+        digital-signature/origin
+        digital-signature/certificate
+        """,
+    )
+    | _all(
+        "http://schemas.microsoft.com/office/",
+        "2007/relationships/hdphoto 2007/relationships/customData",
+    )
+)
+
+
+def leads_to_xml(node: etree._Element) -> bool:
+    """Tells whether a relationship's type means that its part is XML.
+
+    Args:
+        node: One Relationship element that is allowed.
+
+    Returns:
+        True if it does.
+    """
+    return node.get("Type", "") not in _NOT_XML
+
+
 def _check_outside(kind: str, target: str) -> None:
     if kind == _HYPERLINK:
         if not addresses.is_allowed_link(target):

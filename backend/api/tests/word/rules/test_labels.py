@@ -6,6 +6,7 @@ import pytest
 from app import api_models
 from app import errors
 from app.word.package import packages
+from app.word.package import xml_reading
 
 Code = api_models.ErrorCode
 _R = (
@@ -223,3 +224,90 @@ def test_reads_a_relationships_part_named_as_a_header() -> None:
     )
 
     assert len(packages.open_package(data)) == 2
+
+
+_UNNAMED = "word/a.bin"
+
+
+@pytest.mark.parametrize(
+    ("kind", "root", "content", "named"),
+    [
+        (
+            "numbering",
+            "numbering",
+            '<o:OLEObject Type="Embed"/>',
+            "imported file",
+        ),
+        ("comments", "comments", _CHUNK, "imported file"),
+        (
+            "settings",
+            "settings",
+            '<w:mailMerge><w:query w:val="x"/></w:mailMerge>',
+            "mail merge",
+        ),
+        ("header", "hdr", _CHUNK, "imported file"),
+    ],
+)
+def test_checks_a_part_that_its_label_says_is_xml(
+    kind: str, root: str, content: str, named: str
+) -> None:
+    """Checks a part whose name and content type do not say XML."""
+    data = documents.docx(
+        parts={_UNNAMED: documents.part(root, content)},
+        links=((kind, "a.bin"),),
+        types={_UNNAMED: "application/octet-stream"},
+    )
+
+    _refuses(data, named)
+
+
+def test_checks_such_a_part_that_another_part_links_to() -> None:
+    """Checks the relationships of every part, not only the main one."""
+    data = documents.docx(
+        parts={
+            "word/b.xml": "<b/>",
+            "word/_rels/b.xml.rels": documents.relationships(
+                ("comments", "a.bin")
+            ),
+            _UNNAMED: documents.part("comments", _CHUNK),
+        },
+        types={_UNNAMED: "application/octet-stream"},
+    )
+
+    _refuses(data, "imported file")
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "image",
+        "font",
+        "printerSettings",
+        "http://schemas.microsoft.com/office/2007/relationships/hdphoto",
+        "http://schemas.microsoft.com/office/2007/relationships/customData",
+        "http://schemas.openxmlformats.org/package/2006/relationships/"
+        "metadata/thumbnail",
+    ],
+)
+def test_leaves_a_part_that_its_label_says_is_binary(kind: str) -> None:
+    """Checks the types whose parts are not XML."""
+    data = documents.docx(
+        parts={_UNNAMED: b"\0\1"},
+        links=((kind, "a.bin"),),
+        types={_UNNAMED: "application/octet-stream"},
+    )
+
+    assert packages.open_package(data)
+
+
+def test_counts_such_a_part_toward_the_xml_limit() -> None:
+    """Checks that the size is limited before the part is parsed."""
+    data = documents.docx(
+        parts={_UNNAMED: b"<a>" + b" " * xml_reading.MAX_XML_BYTES + b"</a>"},
+        links=(("numbering", "a.bin"),),
+        types={_UNNAMED: "application/octet-stream"},
+    )
+
+    with pytest.raises(errors.RefusedError) as caught:
+        packages.open_package(data)
+    assert caught.value.code == Code.CONTENTS_TOO_LARGE

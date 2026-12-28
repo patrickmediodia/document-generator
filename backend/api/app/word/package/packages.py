@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping
 import errno
 import io
 import struct
+from typing import NamedTuple
 import zipfile
 import zlib
 
@@ -63,7 +64,7 @@ def _check_workbooks(
 def _check_xml_size(
     package: archive.Archive,
     types: Mapping[str, str],
-    field_parts: Collection[str],
+    read: Collection[str],
 ) -> None:
     """Limits the XML of the whole document.
 
@@ -73,7 +74,7 @@ def _check_xml_size(
     total = sum(
         package.size(name)
         for name in package.names
-        if name in field_parts or parts.is_xml(name, types[name])
+        if name in read or parts.is_xml(name, types[name])
     )
     if total > xml_reading.MAX_XML_BYTES:
         raise errors.RefusedError(*refusals.TOO_LARGE)
@@ -99,13 +100,74 @@ def _types_by_id(
     return found
 
 
+def _xml_targets(root: etree._Element) -> Iterator[str]:
+    """Finds what the relationships of one part say is XML.
+
+    Yields:
+        The target of each such relationship.
+    """
+    for node in parts.relationship_elements(root):
+        if relationships.leads_to_xml(node):
+            yield node.get("Target", "")
+
+
+class _Labels(NamedTuple):
+    """What the relationships say that the other parts are."""
+
+    # The types of each part's relationships, by the part and their IDs.
+    used: dict[str, dict[str, frozenset[str]]]
+    # The parts that a relationship's type says are XML.
+    xml: set[str]
+
+
+def _check_relationship_parts(
+    package: archive.Archive,
+    types: Mapping[str, str],
+    field_parts: Collection[str],
+    left: left_reading.Reading,
+    kept: dict[str, etree._Element],
+) -> _Labels:
+    """Parses and checks every relationships part.
+
+    Args:
+        package: The document.
+        types: The content type of each part.
+        field_parts: The parts that hold fields.
+        left: Takes in the names that stay as they are, part by part.
+        kept: Takes the roots of those that the package names as holding fields.
+
+    Returns:
+        What the relationships say of the other parts.
+
+    Raises:
+        errors.RefusedError: A relationship or a workbook is not allowed.
+    """
+    found = _Labels({}, set())
+    shared: dict[frozenset[str], frozenset[str]] = {}
+    checked: set[str] = set()
+    for name in package.names:
+        if not name.endswith(".rels"):
+            continue
+        root = xml_reading.parse(package.read(name))
+        source = parts.source_of(name)
+        targets = _checked_workbook_targets(root, types.get(source))
+        linked = parts.linked_names(source, targets)
+        _check_workbooks(package, linked, checked)
+        found.used[source] = _types_by_id(root, shared)
+        found.xml.update(parts.linked_names(source, _xml_targets(root)))
+        left.read(name, root, has_fields=name in field_parts)
+        if name in field_parts:
+            kept[name] = root
+    return found
+
+
 def _check_parts(
     package: archive.Archive,
     types: Mapping[str, str],
     field_parts: Collection[str],
     left: left_reading.Reading,
 ) -> list[etree._Element]:
-    """Parses and checks every XML part.
+    """Parses and checks every part that is read or labelled as XML.
 
     Args:
         package: The document.
@@ -123,22 +185,17 @@ def _check_parts(
     wanted = set(field_parts)
     _check_xml_size(package, types, wanted)
     kept: dict[str, etree._Element] = {}
-    checked: set[str] = set()
-    used: dict[str, dict[str, frozenset[str]]] = {}
-    shared: dict[frozenset[str], frozenset[str]] = {}
     # A part is judged by its relationships, so they are all read first.
-    for name in sorted(package.names, key=lambda n: not n.endswith(".rels")):
-        if name in wanted or parts.is_xml(name, types[name]):
+    labels = _check_relationship_parts(package, types, wanted, left, kept)
+    read = wanted | labels.xml
+    _check_xml_size(package, types, read)
+    for name in package.names:
+        if name.endswith(".rels"):
+            continue
+        if name in read or parts.is_xml(name, types[name]):
             root = xml_reading.parse(package.read(name))
-            if name.endswith(".rels"):
-                source = parts.source_of(name)
-                targets = _checked_workbook_targets(root, types.get(source))
-                linked = parts.linked_names(source, targets)
-                _check_workbooks(package, linked, checked)
-                used[source] = _types_by_id(root, shared)
-            else:
-                xml_parts.check(name, root)
-                relationship_uses.check(root, used.get(name, {}))
+            xml_parts.check(name, root)
+            relationship_uses.check(root, labels.used.get(name, {}))
             left.read(name, root, has_fields=name in wanted)
             if name in wanted:
                 kept[name] = root
