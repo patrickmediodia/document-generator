@@ -111,8 +111,7 @@ the server's local access log.
 ## When the app does not start
 
 The message says what to do. A refused start changes no template or file. A
-library that can be read is opened also on a full disk, unless it must be
-upgraded first.
+library that can be read is opened also on a full disk.
 
 | Reason | What to do |
 | --- | --- |
@@ -123,28 +122,27 @@ upgraded first.
 | `files` is not a folder | Move it away, and put the library's folder there |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
 | A newer version of the app wrote the library | Start that version |
-| The library cannot be upgraded | Make room on its disk, see [a damaged database](containers.md#a-damaged-database), or see [what to do about a template](containers.md#when-an-update-cannot-upgrade-the-library) |
+| The library was made before version 0.1.0 | Start version 0.1.0 once, which upgrades it, then start this version again |
 | A test version of the app made the library | Choose an empty directory and upload the templates again |
 | SQLite cannot flush folders, as in some systems' own Python | Use the Python that uv installs, or the app's container |
 
 ## Updating and going back
 
-The library has a format number, now 4. The first start of this version upgrades
-a library in format 3, in one change, and an older version cannot open it after
-that. So before you update, stop the app and save a copy. Run from source, in
-`backend/api/`:
+The library has a format number, now 4, as in version 0.1.0. This version changes
+nothing in such a library or its copies. Before you update, stop the app and save
+a copy. Run from source, in `backend/api/`:
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
-For a version from before `save`, run that command in the new version's
-`backend/api/` before its first start, with `DOCGEN_DATA_DIR` naming the library.
-`save` does not upgrade it.
+To go back to version 0.1.0, stop the app and start that version. It has every
+template, also those added since the update.
 
-To go back, stop the app, restore that copy with the newer version, and only then
-start the older one. The restore deletes the templates that were added since the
-copy was saved, so first save those in a copy of their own:
+A version that stores the library another way cannot open it. To go back to one,
+stop the app, restore a copy that was saved before the update, and only then
+start the older version. The restore deletes the templates that were added since
+the copy was saved, so first save those in a copy of their own:
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 20261225-090000
@@ -152,6 +150,11 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 2
 
 `save` prints the copy's name. A container has
 [its own steps](containers.md#go-back).
+
+A library in format 3, from before version 0.1.0, is refused and left as it is.
+Start version 0.1.0 once, which upgrades it, then start this version. A copy in
+that format is refused too: restore it with version 0.1.0, start that, and save
+again.
 
 Formats 1 and 2, of test versions of the app, are not upgraded: the files were
 inside the database, and no library with real templates is in either. Before

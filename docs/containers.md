@@ -87,17 +87,20 @@ ignored without a warning: the library's limit, the port and the backup folder
 go back to their defaults.
 
 Templates stay, in a volume named `documents-generator_templates`, whichever
-folder you start from. A new version may change how the library is stored. Its
-first start then upgrades the library, and the older version cannot open it any
-more: to go back, you need the copy that you saved before the update. Since
-versions can be stored, templates that had one name get a number, as in
-"Invoice (2)". The oldest keeps its name.
+folder you start from. A new version may change how the library is stored. The
+older version may then not open it any more: to go back, you need the copy that
+you saved before the update. This version stores the library as 0.1.0 does. For
+a library from before 0.1.0, see [below](#a-library-from-before-version-010).
 
 ## Go back
 
-To go back means to put back the copy that you saved before the update, **and
-only then start the older version**. The restore deletes templates that were
-added since that copy; step 1 saves them in a copy of their own.
+To go back from this version to 0.1.0, run only step 2: it opens the library,
+with every template.
+
+Where the newer version changed how the library is stored, to go back means to
+put back the copy that you saved before the update, **and only then start the
+older version**. The restore deletes templates that were added since that copy;
+step 1 saves them in a copy of their own.
 
 1. In the **newer** version's folder, which has these commands:
 
@@ -303,10 +306,6 @@ docker compose -f docker/compose.yaml run --rm --entrypoint mv backup /data/file
 
 Both take room until you delete them, once every template is back.
 
-A damaged library of an older format is not upgraded, and nothing in it is
-changed. Do the same. The version that you used before still opens it, but **it
-may delete good files when it starts**, so keep the library first.
-
 ## A full disk
 
 The app refuses uploads while less than 1 GB is free, and a start then logs "The
@@ -317,25 +316,12 @@ until you make room. Read the log with `docker compose -f docker/compose.yaml lo
 `save` needs free room on the library's disk for a second copy of the database,
 which holds the names and fields of the templates but not their files.
 
-## When an update cannot upgrade the library
+## A library from before version 0.1.0
 
-The new version does not start, and changes nothing, if it cannot read a
-template, if the disk has no room, or if the database is damaged. For damage, see
-[above](#a-damaged-database). For room, free three times the size of
-`templates.sqlite3` and start again.
-
-For a template, the log names its row and ID. Start the older version again,
-which still opens the library. If a newer version made the template, start that
-one instead. Otherwise, save the database and files with the
-[copy command above](#restore), which stops the app. Then delete the template by
-its ID, or [restore](#restore) an earlier copy that has it whole, and update
-again. To delete it, start the older version's app first, without
-`-f docker/compose.yaml` if `compose.yaml` is in its main folder:
-
-```sh
-docker compose -f docker/compose.yaml start app
-curl -X DELETE http://127.0.0.1:8000/api/templates/TEMPLATE_ID
-```
+The app does not start with such a library, and changes nothing. Run the install
+command of version 0.1.0 once, which upgrades the library, then that of this
+version. Restore a copy from before 0.1.0 with version 0.1.0 too, start that,
+and save it again.
 
 ## When the app does not start
 

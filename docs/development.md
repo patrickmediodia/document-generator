@@ -198,6 +198,25 @@ CI runs each of these on every pull request.
 
 [Speed at the app's real size](speed.md) is measured by hand, before a release.
 
+### Tests on Postgres
+
+[`test_database.py`](../backend/api/tests/library/database/test_database.py) runs
+the database's operations on SQLite and on Postgres. Without Postgres its
+Postgres half is skipped, and in CI, where `CI` is set, it fails. CI's
+`Tests / unit` job starts one. To run it yourself, start a throwaway Postgres and
+name it, in `backend/`:
+
+```sh
+docker run --rm -d --name docgen-test-postgres -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:5432:5432 postgres:16
+export DOCGEN_TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@127.0.0.1:5432/postgres
+uv run --locked python -m pytest api/tests/library/database
+docker stop docgen-test-postgres
+```
+
+Each test works in a schema of its own, which it drops. `CI=true` in your
+environment makes the run fail without Postgres. With Podman, use `podman` and
+`docker.io/library/postgres:16`.
+
 ### Coverage
 
 `test-unit.sh` also measures which lines and branches of the backend and the
@@ -420,7 +439,7 @@ relative path starts from the folder where you run the command. Developing needs
 [`check-static.sh`](../scripts/check-static.sh) holds the command of each static
 check: the repository's own checks, then ESLint and its companions, Ruff, mypy
 and Pylint. Ruff also checks what the [backend's folders](http-api.md#backend-layout)
-and the converter may not import. To run one of the checks, copy its lines. Run
+and the converter may not import, such as SQLAlchemy outside `library/database/`. To run one of the checks, copy its lines. Run
 them from the repository root, or from `backend/` those that follow the script's
 `cd backend`, after the variables that they use.
 [`test-unit.sh`](../scripts/test-unit.sh) holds the commands of Vitest and pytest.
