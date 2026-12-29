@@ -227,11 +227,15 @@ test('reads when a stored template was deleted', async () => {
   });
 });
 
-test.each(['yesterday', '2026-01-01T12:00:00+01'])(
-  'rejects the deletion time %s on a stored template',
-  async (deletedAt) => {
+test.each([
+  {status: 200, deletedAt: 'yesterday'},
+  {status: 200, deletedAt: '2026-01-01T12:00:00+01'},
+  {status: 201, deletedAt: '2026-01-01T12:00:00+01'},
+])(
+  'rejects the deletion time $deletedAt on a $status upload',
+  async ({deletedAt, status}) => {
     const wrong = {...created, deleted_at: deletedAt};
-    serveApi(() => Response.json(wrong, {status: 200}));
+    serveApi(() => Response.json(wrong, {status}));
 
     await expect(
       uploadTemplate(invoiceUpload(), neverAborted()),

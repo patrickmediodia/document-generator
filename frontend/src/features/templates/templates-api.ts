@@ -1,6 +1,5 @@
 /* The changes that the gallery asks the API for. */
 import * as api from '@/api/sdk.gen';
-import type {Template} from '@/api/types.gen';
 import {vStoredTemplate} from '@/api/valibot.gen';
 import {fetchWithin} from '@/lib/api-config';
 import {ApiFailure, dropIfLeft} from '@/lib/api-failure';
@@ -18,22 +17,6 @@ export interface Upload {
   contentType: WordContentType;
 }
 
-// The client's check passes either kind of template, so a stored one is checked
-// again as one.
-async function readUpload(
-  answer: Template,
-  {status}: Response,
-): Promise<UploadedTemplate> {
-  if (status === 201) {
-    return readUploadedTemplate(answer, false);
-  }
-  const stored = await vStoredTemplate['~standard'].validate(answer);
-  if (stored.issues) {
-    throw new ApiFailure({kind: 'unanswered'});
-  }
-  return readUploadedTemplate(answer, true);
-}
-
 export async function uploadTemplate(
   {file, contentType}: Upload,
   signal: AbortSignal,
@@ -46,9 +29,13 @@ export async function uploadTemplate(
     signal,
     throwOnError: true,
   });
-  const uploaded = await readUpload(data, response);
+  // The client's union accepts a plain template even with invalid stored fields.
+  const stored = await vStoredTemplate['~standard'].validate(data);
+  if (stored.issues) {
+    throw new ApiFailure({kind: 'unanswered'});
+  }
   dropIfLeft(signal);
-  return uploaded;
+  return readUploadedTemplate(data, response.status === 200);
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
