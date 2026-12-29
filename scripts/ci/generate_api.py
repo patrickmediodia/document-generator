@@ -66,7 +66,7 @@ def _generate_client(client: pathlib.Path) -> None:
             "lint",
             "openapi.yaml",
             "--config",
-            str(frontend / "redocly.yaml"),
+            str(frontend / "openapi" / "redocly.yaml"),
         ],
         cwd=ROOT,
         # Redocly reports its use unless it is told not to.
@@ -79,7 +79,7 @@ def _generate_client(client: pathlib.Path) -> None:
         [
             str(tools / "openapi-ts"),
             "--file",
-            str(frontend / "openapi-ts.config.ts"),
+            str(frontend / "openapi" / "openapi-ts.config.ts"),
             "--no-log-file",
         ],
         cwd=ROOT,

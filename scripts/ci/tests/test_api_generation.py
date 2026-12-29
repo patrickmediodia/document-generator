@@ -25,8 +25,8 @@ def _api_project(tmp_path: pathlib.Path) -> pathlib.Path:
         "openapi.yaml",
         "scripts/ci/generate_api.py",
         "scripts/api-model-header.txt",
-        "frontend/redocly.yaml",
-        "frontend/openapi-ts.config.ts",
+        "frontend/openapi/redocly.yaml",
+        "frontend/openapi/openapi-ts.config.ts",
         "frontend/.prettierrc.json",
         "backend/pyproject.toml",
     ):

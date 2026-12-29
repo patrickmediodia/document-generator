@@ -1,5 +1,5 @@
 {
-  "entry": ["eslint/browser-tests.js"],
+  "entry": ["eslint/browser-tests.js", "openapi/openapi-ts.config.ts"],
   "include": [
     "files",
     "dependencies",
