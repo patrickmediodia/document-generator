@@ -16,8 +16,8 @@
   "rules": {
     "cycles": "error"
   },
-  "ignoreDependencies": ["openapi-typescript"],
+  "ignoreDependencies": ["@redocly/cli"],
   "ignoreIssues": {
-    "src/api-types.ts": ["types"]
+    "src/api/**": ["files", "exports", "types", "enumMembers", "duplicates"]
   }
 }

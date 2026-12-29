@@ -1,24 +1,35 @@
 /* Uploads one file, and says how that went. */
 import {useAnnounce} from '@fluentui/react-components';
-import {useRef, useState} from 'react';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useEffect, useRef} from 'react';
 
+import {unlessRunning} from '@/components/unless-running';
 import {isolated} from '@/lib/isolate-name';
-import {useRequestSignal} from '@/components/use-request-signal';
+import {failureOf} from '@/lib/api-failure';
 
 import {checkFiles} from './check-files';
 import {describeUpload} from './describe-upload';
 import type {ResultMessage} from '../results/result-message';
 import type {TemplateSummary} from '../template-answers';
+import {useTemplateLists} from '../template-lists';
 import {uploadTemplate} from '../templates-api';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
 
 export const progressText = 'Checking the document for fields…';
 
+const mutationKey = ['upload'];
+
 interface UploadOptions {
   refs: GalleryRefs;
   onStart: () => void;
   onFinish: (message: ResultMessage, added?: TemplateSummary) => void;
+}
+
+interface Sending {
+  upload: Upload;
+  afterNoAnswer: boolean;
+  signal: AbortSignal;
 }
 
 interface UploadControl {
@@ -35,11 +46,29 @@ export function useUpload({
   onStart,
   onFinish,
 }: UploadOptions): UploadControl {
-  const [fileName, setFileName] = useState<string>();
-  // State alone would let a second file in before the page renders again.
-  const sendingRef = useRef(false);
-  const {newSignal} = useRequestSignal();
+  const client = useQueryClient();
+  const {refresh} = useTemplateLists();
+  const sentRef = useRef<AbortController>(null);
+  useEffect(() => () => sentRef.current?.abort(), []);
   const {announce} = useAnnounce();
+  const {mutate, isPending, variables} = useMutation({
+    mutationKey,
+    mutationFn: async ({upload, signal}: Sending) =>
+      uploadTemplate(upload, signal),
+    onSuccess(data, {upload, afterNoAnswer}) {
+      const isBinned = data.deletedAt !== undefined;
+      const added = isBinned ? undefined : data.summary;
+      const result = {kind: 'ok', data} as const;
+      onFinish(describeUpload(upload, result, afterNoAnswer), added);
+    },
+    onError(error, {upload, afterNoAnswer}) {
+      const failure = failureOf(error);
+      if (failure.kind !== 'cancelled') {
+        onFinish(describeUpload(upload, failure, afterNoAnswer));
+      }
+    },
+    onSettled: () => refresh(),
+  });
 
   function begin() {
     // The old message goes away, so focus cannot stay in it.
@@ -51,46 +80,35 @@ export function useUpload({
     onStart();
   }
 
-  async function send(upload: Upload, afterNoAnswer: boolean) {
-    sendingRef.current = true;
-    setFileName(upload.file.name);
+  function send(upload: Upload, afterNoAnswer: boolean) {
     announce(`Uploading ${isolated(upload.file.name)}. ${progressText}`, {
       polite: true,
     });
-
-    const result = await uploadTemplate(upload, newSignal());
-    if (result.kind === 'cancelled') {
-      return;
-    }
-    sendingRef.current = false;
-    setFileName(undefined);
-    // A template in the recycle bin gets no card.
-    const added =
-      result.kind === 'ok' && result.data.deletedAt === undefined
-        ? result.data.summary
-        : undefined;
-    onFinish(describeUpload(upload, result, afterNoAnswer), added);
+    sentRef.current = new AbortController();
+    mutate({upload, afterNoAnswer, signal: sentRef.current.signal});
   }
 
   return {
-    fileName,
+    fileName: isPending ? variables.upload.file.name : undefined,
     start([first, ...others]) {
-      if (sendingRef.current || !first) {
+      if (!first) {
         return;
       }
-      begin();
-      const checked = checkFiles([first, ...others]);
-      if ('refused' in checked) {
-        onFinish(checked.refused);
-      } else {
-        void send(checked.upload, false);
-      }
+      unlessRunning(client, {mutationKey}, () => {
+        begin();
+        const checked = checkFiles([first, ...others]);
+        if ('refused' in checked) {
+          onFinish(checked.refused);
+        } else {
+          send(checked.upload, false);
+        }
+      });
     },
     retry(upload, afterNoAnswer) {
-      if (!sendingRef.current) {
+      unlessRunning(client, {mutationKey}, () => {
         begin();
-        void send(upload, afterNoAnswer);
-      }
+        send(upload, afterNoAnswer);
+      });
     },
   };
 }

@@ -1,6 +1,6 @@
 /* Says in words how an upload ended. */
 import {isolated} from '@/lib/isolate-name';
-import type {ApiResult} from '@/lib/request-api';
+import type {Failure} from '@/lib/api-failure';
 
 import type {
   FailedUpload,
@@ -57,7 +57,9 @@ function stored(
  */
 export function describeUpload(
   upload: Upload,
-  result: Exclude<ApiResult<UploadedTemplate>, {kind: 'cancelled'}>,
+  result:
+    | {kind: 'ok'; data: UploadedTemplate}
+    | Exclude<Failure, {kind: 'cancelled'}>,
   afterNoAnswer: boolean,
 ): ResultMessage {
   const {name} = upload.file;

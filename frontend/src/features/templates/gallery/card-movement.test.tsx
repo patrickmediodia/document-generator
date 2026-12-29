@@ -4,6 +4,7 @@ import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
+  idOf,
   listOf,
   noContent,
   restoredAnswer,
@@ -58,13 +59,17 @@ function recordMovements() {
 }
 
 async function openGallery({columns = 3, reducedMotion = false} = {}) {
+  const binned = new Set<string>();
   renderGallery((request) => {
     if (request.startsWith('DELETE')) {
+      binned.add(request.slice(request.lastIndexOf('/') + 1));
       return noContent();
     }
-    return request.startsWith('POST')
-      ? restoredAnswer(summary('Invoice'))
-      : listOf(...templates);
+    if (request.startsWith('POST')) {
+      binned.delete(idOf('Invoice'));
+      return restoredAnswer(summary('Invoice'));
+    }
+    return listOf(...templates.filter(({id}) => !binned.has(id)));
   });
   if (reducedMotion) {
     vi.stubGlobal('matchMedia', () => ({matches: true}));
@@ -211,4 +216,40 @@ test('moves nothing for a search', async () => {
 
   expect(screen.queryByRole('link', {name: 'Invoice'})).toBeNull();
   expect(movements).toStrictEqual([]);
+});
+
+function watchRedraws(message: string) {
+  const redraws: {isTold: boolean; isThere: boolean}[] = [];
+  const observer = new MutationObserver(() => {
+    redraws.push({
+      isTold: screen.queryByText(message) !== null,
+      isThere: screen.queryByRole('button', {name: 'Delete Invoice'}) !== null,
+    });
+  });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+  return redraws;
+}
+
+test('takes the card away in the redraw that says so', async () => {
+  await openGallery();
+  const redraws = watchRedraws('"Invoice" is in the recycle bin.');
+
+  await remove('Invoice');
+
+  expect(redraws.filter((now) => now.isTold === now.isThere)).toStrictEqual([]);
+});
+
+test('brings the card back in the redraw that says so', async () => {
+  await openGallery();
+  await remove('Invoice');
+  const redraws = watchRedraws('"Invoice" is back.');
+
+  press('Undo');
+  await screen.findByText('"Invoice" is back.');
+
+  expect(redraws.filter((now) => now.isTold !== now.isThere)).toStrictEqual([]);
 });

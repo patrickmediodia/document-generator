@@ -7,7 +7,7 @@ paths:
     get:
       summary: Health
       description: Returns the API health status.
-      operationId: health_api_health_get
+      operationId: health
       responses:
         '200':
           description: Successful Response
@@ -19,7 +19,7 @@ paths:
     get:
       summary: List Templates
       description: Returns every template that can be read, newest first.
-      operationId: list_templates_api_templates_get
+      operationId: list_templates
       responses:
         '200':
           description: Successful Response
@@ -42,7 +42,7 @@ paths:
     post:
       summary: Upload Template
       description: Checks, scans and stores a Word document.
-      operationId: upload_template_api_templates_post
+      operationId: upload_template
       parameters:
       - name: filename
         in: query
@@ -111,7 +111,7 @@ paths:
     get:
       summary: Get Template
       description: Returns one template with its fields.
-      operationId: get_template_api_templates__template_id__get
+      operationId: get_template
       parameters:
       - name: template_id
         in: path
@@ -155,7 +155,7 @@ paths:
       summary: Delete Template
       description: Moves one template to the recycle bin, which removes it
         after 30 days. A template that is there already stays as it is.
-      operationId: delete_template_api_templates__template_id__delete
+      operationId: delete_template
       parameters:
       - name: template_id
         in: path
@@ -195,7 +195,7 @@ paths:
     post:
       summary: Create Document
       description: Fills a template and returns the Word document. Stores nothing.
-      operationId: create_document_api_templates__template_id__documents_post
+      operationId: create_document
       parameters:
       - name: template_id
         in: path
@@ -259,7 +259,7 @@ paths:
     post:
       summary: Create Pdf
       description: Fills a template and returns it as a PDF. Stores nothing.
-      operationId: create_pdf_api_templates__template_id__pdfs_post
+      operationId: create_pdf
       parameters:
       - name: template_id
         in: path
@@ -324,7 +324,7 @@ paths:
     get:
       summary: List Recycle Bin
       description: Returns every readable deleted template, the last deleted first.
-      operationId: list_recycle_bin_api_recycle_bin_get
+      operationId: list_recycle_bin
       responses:
         '200':
           description: Successful Response
@@ -349,7 +349,7 @@ paths:
       summary: Delete For Good
       description: Removes one template in the recycle bin, and its file,
         for good.
-      operationId: delete_for_good_api_recycle_bin__template_id__delete
+      operationId: delete_for_good
       parameters:
       - name: template_id
         in: path
@@ -391,7 +391,7 @@ paths:
       description: Brings a template in the recycle bin back to the gallery,
         with a number behind its name if another one has it by now. A
         template that is in the gallery stays as it is.
-      operationId: restore_template_api_recycle_bin__template_id__restore_post
+      operationId: restore_template
       parameters:
       - name: template_id
         in: path
@@ -456,6 +456,7 @@ components:
         occurrences:
           title: Occurrences
           type: integer
+          minimum: 0
         type:
           title: Type
           type: string
@@ -493,6 +494,7 @@ components:
         occurrences:
           title: Occurrences
           type: integer
+          minimum: 0
         type:
           title: Type
           type: string
@@ -538,6 +540,7 @@ components:
         occurrences:
           title: Occurrences
           type: integer
+          minimum: 0
         type:
           title: Type
           type: string
@@ -766,10 +769,12 @@ components:
         days_left:
           title: Days Left
           type: integer
+          minimum: 0
           description: "Days the app still has to run. 0: within a day."
         size:
           title: Size
           type: integer
+          minimum: 0
           description: The bytes that its files take.
         sha256:
           title: Sha256
@@ -829,6 +834,7 @@ components:
         field_count:
           title: Field Count
           type: integer
+          minimum: 0
       required:
       - id
       - name
@@ -848,6 +854,7 @@ components:
         occurrences:
           title: Occurrences
           type: integer
+          minimum: 0
         type:
           title: Type
           type: string

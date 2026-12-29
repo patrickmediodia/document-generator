@@ -82,6 +82,38 @@ const longNames = {
   'with spaces': `${'Supplier agreement renewal '.repeat(9).slice(0, 229)}x`,
 };
 
+interface Invented {
+  id: string;
+  name: string;
+  uploaded_at: string;
+  sha256: string;
+}
+
+function isList(body: unknown): body is {templates: unknown[]} {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'templates' in body &&
+    Array.isArray(body.templates)
+  );
+}
+
+/**
+ * Adds these to the list that the app sends, which the page asks for after every
+ * upload. Without them, the list would take away the card under test.
+ */
+async function listInvented(page: Page, invented: readonly Invented[]) {
+  await page.route('/api/templates', async (route) => {
+    const response = await route.fetch();
+    const body: unknown = await response.json();
+    if (!isList(body)) {
+      throw new Error('The app sent no list of templates.');
+    }
+    const added = invented.map((template) => ({...template, field_count: 0}));
+    await route.fulfill({json: {templates: [...body.templates, ...added]}});
+  });
+}
+
 /** Uploads a file and leaves the request open, to be answered later. */
 async function startUpload(page: Page, name: string) {
   let hold: ((route: Route) => void) | undefined;
@@ -93,18 +125,26 @@ async function startUpload(page: Page, name: string) {
   return held;
 }
 
-async function expectUploadStatesToFit(page: Page, name: string) {
+async function expectUploadStatesToFit(
+  page: Page,
+  name: string,
+  invented: Invented[],
+) {
   const first = await startUpload(page, name);
   await expect(page.getByRole('progressbar')).toBeVisible();
   await expectNothingClipped(page);
   // An answer made here, because this one needs a notice that shows the name.
+  const created = {
+    id: '00000000-0000-4000-8000-000000000001',
+    name,
+    uploaded_at: '2026-12-20T12:00:00Z',
+    sha256: 'b832002d'.repeat(8),
+  };
+  invented.push(created);
   await first.fulfill({
     status: 201,
     json: {
-      id: 'uploaded',
-      name,
-      uploaded_at: '2026-12-20T12:00:00Z',
-      sha256: 'b832002d'.repeat(8),
+      ...created,
       fields: [],
       notices: [{code: 'malformed_marker', message: `Left as it is: ${name}`}],
     },
@@ -129,17 +169,23 @@ async function expectUploadStatesToFit(page: Page, name: string) {
 }
 
 /** The message about a stored file, and the dialog with the whole hash. */
-async function expectStoredStatesToFit(page: Page, name: string) {
+async function expectStoredStatesToFit(
+  page: Page,
+  name: string,
+  invented: Invented[],
+) {
   const stored = {
-    id: 'stored',
+    id: '00000000-0000-4000-8000-000000000002',
     name,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: 'feedc0de'.repeat(8),
-    fields: [],
-    notices: [],
   };
+  invented.push(stored);
   const upload = await startUpload(page, name);
-  await upload.fulfill({status: 200, json: stored});
+  await upload.fulfill({
+    status: 200,
+    json: {...stored, fields: [], notices: []},
+  });
   await expect(
     page.getByText('This template is already here.', {exact: true}),
   ).toBeVisible();
@@ -183,13 +229,17 @@ test.describe(() => {
           await addTemplates(request, 'Invoice');
           await page.setViewportSize({width, height: 800});
           await page.emulateMedia({colorScheme});
+          const invented: Invented[] = [];
+          await listInvented(page, invented);
           await page.goto('/');
           await expect(
             page.getByRole('heading', {name: 'Invoice'}),
           ).toBeVisible();
 
-          await expectUploadStatesToFit(page, name);
-          await expectStoredStatesToFit(page, name);
+          await expectUploadStatesToFit(page, name, invented);
+          await expectStoredStatesToFit(page, name, invented);
+          // The real template of this name takes their place.
+          invented.length = 0;
           await expectDeleteStatesToFit(page, request, name);
         });
       }

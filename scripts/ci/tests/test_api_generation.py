@@ -10,7 +10,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUTPUTS = (
     pathlib.Path("backend/api/app/api_models.py"),
-    pathlib.Path("frontend/src/api-types.ts"),
+    pathlib.Path("frontend/src/api"),
 )
 
 
@@ -26,6 +26,7 @@ def _api_project(tmp_path: pathlib.Path) -> pathlib.Path:
         "scripts/ci/generate_api.py",
         "scripts/api-model-header.txt",
         "frontend/redocly.yaml",
+        "frontend/openapi-ts.config.ts",
         "frontend/.prettierrc.json",
         "backend/pyproject.toml",
     ):
@@ -64,24 +65,54 @@ def test_missing_outputs(api_project: pathlib.Path) -> None:
         assert str(output) in result.stderr
 
 
+def _contents(project: pathlib.Path) -> dict[str, bytes]:
+    """Read every generated file.
+
+    Returns:
+        The bytes of each file by its path in the project.
+    """
+    models, client = OUTPUTS
+    files = [project / models, *(project / client).rglob("*")]
+    return {
+        file.relative_to(project).as_posix(): file.read_bytes()
+        for file in files
+        if file.is_file()
+    }
+
+
 def test_repeat_and_detect_stale_outputs(api_project: pathlib.Path) -> None:
     """Generation is reproducible and checking preserves stale files."""
     result = _run(api_project)
     assert result.returncode == 0, result.stderr
-    expected = [(api_project / output).read_bytes() for output in OUTPUTS]
+    expected = _contents(api_project)
     result = _run(api_project)
     assert result.returncode == 0, result.stderr
-    assert expected == [
-        (api_project / output).read_bytes() for output in OUTPUTS
-    ]
+    assert expected == _contents(api_project)
     assert _run(api_project, "--check").returncode == 0
-    for output in OUTPUTS:
+    models, client = OUTPUTS
+    stale = [models, client / "types.gen.ts"]
+    for output in stale:
         (api_project / output).write_text("stale", encoding="utf-8")
     result = _run(api_project, "--check")
     assert result.returncode != 0
     for output in OUTPUTS:
         assert str(output) in result.stderr
+    for output in stale:
         assert (api_project / output).read_text(encoding="utf-8") == "stale"
+
+
+@pytest.mark.parametrize("name", ["left-over.ts", "core/left-over.ts"])
+def test_detect_and_remove_files_no_longer_generated(
+    api_project: pathlib.Path, name: str
+) -> None:
+    """A file that the generator does not write fails the check."""
+    assert _run(api_project).returncode == 0
+    left_over = api_project / OUTPUTS[1] / name
+    left_over.write_text("stale", encoding="utf-8")
+    assert _run(api_project, "--check").returncode != 0
+    assert left_over.exists()
+    assert _run(api_project).returncode == 0
+    assert not left_over.exists()
 
 
 @pytest.mark.parametrize(

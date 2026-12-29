@@ -53,7 +53,8 @@ using only the folders the app needs.
 frontend/src/
   main.tsx        starts the app
   app-name.json   the app's name
-  app/            theme, app bar, error page, address and form drawer
+  app/            theme, app bar, error page, address, form drawer and the
+                  client that keeps the server's data
   features/       one folder for each feature, with its requests
     templates/    the gallery page and what its parts share
       gallery/    toolbar, search, cards, loading and empty states
@@ -66,8 +67,10 @@ frontend/src/
       fields/     the control for each kind of field
       download/   drawer footer, its messages and dialogs, saving the file
   components/     what more than one part of the app uses
-  lib/            shared code without React, such as requests and addresses
-  api-types.ts    generated from openapi.yaml
+  lib/            shared code without React, such as the client's settings and
+                  addresses
+  api/            types, client, queries and answer checks generated from
+                  openapi.yaml
 ```
 
 - Inside a large feature, group files by what the user does, not by kind.
@@ -76,7 +79,25 @@ frontend/src/
   code when the first form opens, the recycle bin's when it is first opened,
   and what the form says about the bin when it first says it.
 - `components/` and `lib/` never import from a feature or from `app/`.
-- Requests are sent through `lib/`.
+- The generated client is set up in `lib/api-config.ts`: the address, the time
+  limit, and the failure that a request throws. Only `lib/` changes it. Read the
+  failure with `failureOf` from `lib/api-failure.ts`, whatever type the
+  generated code gives the error. A request that takes longer than 10 seconds
+  passes `fetch: fetchWithin(...)`.
+- Features call the generated functions in `api/sdk.gen`, and nothing else sends
+  a request.
+- Load and change the server's data with
+  [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/overview).
+  Make a query from the generated options in `api/@tanstack/`, and add a
+  `select`. The gallery's and the recycle bin's are in
+  `features/templates/template-lists.ts`, with the edits that show a change at
+  once.
+- Write a change with `useMutation`, not with generated mutations or keys, which
+  would hold what is sent. Ask for both lists again in `onSettled`, also after a
+  failure. Put what must also happen after the page is left in `useMutation`,
+  not in the callbacks of `mutate`.
+- Before you write a hook, look at React, Fluent UI, the browser and the
+  libraries that the app uses. Write one only for what none of them does.
 - Import files directly, without `index.ts` files that re-export others.
 - Add a folder only when it has something to hold.
 - Tests stay beside the code they cover. Browser tests are in
@@ -490,19 +511,21 @@ Install the locked backend and frontend dependencies as described in
 uv run --project backend --locked python scripts/ci/generate_api.py
 ```
 
-The command validates the contract through Redocly's integration in
-[openapi-typescript](https://openapi-ts.dev/), generates
+The command validates the contract with
+[Redocly](https://redocly.com/docs/cli/), generates
 [Pydantic v2 models](../backend/api/app/api_models.py) using
 [datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
-and generates [TypeScript types](../frontend/src/api-types.ts). It formats both
-outputs with the project's locked formatters. Commit both generated files
-with contract changes. The following command checks for invalid specifications
-and missing or stale outputs without rewriting tracked files.
+and writes the page's [types, client, queries and answer checks](../frontend/src/api/)
+with [Hey API](https://heyapi.dev/), as
+[its settings](../frontend/openapi-ts.config.ts) say. It formats the outputs
+with the project's locked formatters. Commit them with contract changes, and
+never edit them. The following command checks for invalid specifications and
+missing, stale or left-over outputs without rewriting tracked files.
 
 ```sh
 uv run --project backend --locked python scripts/ci/generate_api.py --check
 ```
 
 The same check runs in `./scripts/check-static.sh` locally and in CI. Keep the
-backend route and frontend validation aligned with the generated types and
-retain runtime checks for unvalidated JSON.
+backend routes aligned with the generated models. The page checks every answer
+with the generated checks, and accepts codes that it does not know.

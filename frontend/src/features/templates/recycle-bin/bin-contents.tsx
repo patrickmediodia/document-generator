@@ -6,6 +6,7 @@ import {
 } from '@fluentui/react-icons';
 import type {ReactElement} from 'react';
 
+import type {DeletedTemplate} from '@/api/types.gen';
 import {CenteredState} from '@/components/centered-state';
 import {LoadingMessage} from '@/components/loading-message';
 import {countsOncePerPress} from '@/components/repeated-presses';
@@ -13,7 +14,7 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 import {BinRow} from './bin-row';
 import type {RowActions} from './bin-row';
 import {formatSize} from '../format-size';
-import type {BinList} from './use-bin-list';
+import type {ListState} from '../use-server-list';
 
 const useStyles = makeStyles({
   list: {
@@ -28,7 +29,7 @@ const useStyles = makeStyles({
 });
 
 interface BinContentsProps extends RowActions {
-  list: BinList;
+  list: ListState<DeletedTemplate>;
   restoring: ReadonlySet<string>;
   onRetry: () => void;
 }

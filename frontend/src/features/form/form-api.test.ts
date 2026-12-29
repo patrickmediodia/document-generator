@@ -1,10 +1,28 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, expect, onTestFinished, test, vi} from 'vitest';
 
+import {client} from '@/api/client.gen';
+import {getTemplate} from '@/api/sdk.gen';
 import {later} from '@/features/templates/api-answers.test-helper';
 import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {ended} from '@/lib/ended.test-helper';
 
-import {createDocument, loadFormTemplate} from './form-api';
+import * as formApi from './form-api';
+import {readFormTemplate} from './form-template';
+
+async function createDocument(
+  ...asked: Parameters<typeof formApi.createDocument>
+) {
+  return ended(formApi.createDocument(...asked));
+}
+
+async function loadFormTemplate(id: string, signal: AbortSignal) {
+  return ended(
+    getTemplate({path: {template_id: id}, signal, throwOnError: true}).then(
+      ({data}) => readFormTemplate(data),
+    ),
+  );
+}
 
 const id = '6f2b7c1e-0000-4000-8000-000000000001';
 const wordType =
@@ -133,6 +151,34 @@ test('reads a template with every kind of field, in its order', async () => {
   ).toStrictEqual([['GET', `/api/templates/${id}`]]);
 });
 
+const addressBreakingId = 'a/b c?d#e';
+const encoded = 'a%2Fb%20c%3Fd%23e';
+
+test.each([
+  {
+    send: (signal: AbortSignal) => loadFormTemplate(addressBreakingId, signal),
+    sent: `GET /api/templates/${encoded}`,
+  },
+  {
+    send: (signal: AbortSignal) =>
+      createDocument({id: addressBreakingId, format: 'word'}, {}, signal),
+    sent: `POST /api/templates/${encoded}/documents`,
+  },
+  {
+    send: (signal: AbortSignal) =>
+      createDocument({id: addressBreakingId, format: 'pdf'}, {}, signal),
+    sent: `POST /api/templates/${encoded}/pdfs`,
+  },
+])('encodes the ID in $sent', async ({send, sent}) => {
+  serveApi(() => Response.error());
+
+  await send(neverAborted());
+
+  expect(
+    (await sentRequests()).map(({method, path}) => `${method} ${path}`),
+  ).toStrictEqual([sent]);
+});
+
 test.each([
   ['no name', {...template, name: 1}],
   ['no list of fields', {...template, fields: {}}],
@@ -206,6 +252,33 @@ test.each([
   ).resolves.toStrictEqual({
     kind: 'unanswered',
   });
+});
+
+test.each([
+  ['word', wordType],
+  ['pdf', 'application/pdf'],
+] as const)('rejects partial %s files', async (format, type) => {
+  serveApi(
+    () => new Response('part', {status: 206, headers: {'content-type': type}}),
+  );
+
+  await expect(
+    createDocument({id, format}, {}, neverAborted()),
+  ).resolves.toStrictEqual({kind: 'unanswered'});
+});
+
+test('drops a document that is left while its answer is read', async () => {
+  serveApi(() => documentResponse());
+  const leaving = new AbortController();
+  const interceptor = client.interceptors.response.use((response) => {
+    leaving.abort();
+    return response;
+  });
+  onTestFinished(() => client.interceptors.response.eject(interceptor));
+
+  await expect(
+    createDocument({id, format: 'word'}, {}, leaving.signal),
+  ).resolves.toStrictEqual({kind: 'cancelled'});
 });
 
 const refusals = [

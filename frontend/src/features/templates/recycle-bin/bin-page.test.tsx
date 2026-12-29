@@ -6,6 +6,7 @@ import {afterEach, expect, test, vi} from 'vitest';
 import {appName} from '@/app-name.json';
 
 import {
+  idOf,
   noAnswer,
   noContent,
   refusal,
@@ -19,7 +20,7 @@ afterEach(resetPage);
 
 function deleted(name: string, daysLeft = 7, size = 700_000) {
   return {
-    id: `id/of ${name}`,
+    id: idOf(name),
     name,
     deleted_at: '2026-12-02T12:00:00Z',
     days_left: daysLeft,
@@ -40,17 +41,33 @@ interface Bin {
   purge?: Answer;
 }
 
+function rememberingBin() {
+  let rows = [deleted('Invoice'), deleted('Offer', 1)];
+  return {
+    list: () => binOf(...rows),
+    note(request: string, answer: Response) {
+      if (answer.ok || answer.status === 404) {
+        rows = rows.filter(({id}) => !request.includes(id));
+      }
+    },
+  };
+}
+
 async function openBin({
-  list = () => binOf(deleted('Invoice'), deleted('Offer', 1)),
+  list,
   restore = () => restoredAnswer(summary('Invoice')),
   purge = noContent,
 }: Bin = {}) {
+  const bin = rememberingBin();
   const page = renderPage(
-    (request) => {
+    async (request) => {
       if (request === 'GET /api/recycle-bin') {
-        return list();
+        return (list ?? bin.list)();
       }
-      return request.startsWith('DELETE') ? purge() : restore();
+      const change = request.startsWith('DELETE') ? purge : restore;
+      const answer = await change();
+      bin.note(request, answer);
+      return answer;
     },
     <BinPage />,
   );
@@ -58,6 +75,10 @@ async function openBin({
     expect(screen.queryByText('Loading the recycle bin…')).toBeNull(),
   );
   return page;
+}
+
+async function sent(requests: ReturnType<typeof renderPage>['requests']) {
+  return (await requests()).map(({method, path}) => `${method} ${path}`);
 }
 
 /** As in a browser, where a button that is pressed has focus. */
@@ -112,6 +133,15 @@ test('lists what is in the bin and how long it stays', async () => {
   expect(rows[2]).toContain('Removed for good within a day');
 });
 
+test('reports a list failure for an unreadable deletion time', async () => {
+  await openBin({
+    list: () =>
+      binOf({...deleted('Invoice'), deleted_at: '2026-01-01T12:00:00+01'}),
+  });
+
+  expect(screen.getByText("Couldn't load the recycle bin")).toBeDefined();
+});
+
 test('says that the bin is empty', async () => {
   await openBin({list: () => binOf()});
 
@@ -144,9 +174,11 @@ test('takes a restored template out of the list', async () => {
 
   await screen.findByText('"Invoice" is back.');
   expect(names()).toStrictEqual(['Offer']);
-  expect((await requests()).at(-1)?.path).toBe(
-    '/api/recycle-bin/id%2Fof%20Invoice/restore',
-  );
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/recycle-bin',
+    `POST /api/recycle-bin/${idOf('Invoice')}/restore`,
+    'GET /api/recycle-bin',
+  ]);
   await waitFor(() =>
     expect(
       hasFocus(screen.getByRole('heading', {level: 2, name: 'Offer'})),
@@ -179,7 +211,7 @@ test('keeps a restored template out of a list that arrives late', async () => {
   });
   // Coming back to the tab asks for the list again.
   act(() => {
-    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
   });
   expect(await requests()).toHaveLength(2);
   press('Restore Invoice');
@@ -246,9 +278,11 @@ test('deletes for good after a question', async () => {
   await screen.findByText('"Invoice" was deleted for good.');
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(names()).toStrictEqual(['Offer']);
-  expect((await requests()).at(-1)?.path).toBe(
-    '/api/recycle-bin/id%2Fof%20Invoice',
-  );
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/recycle-bin',
+    `DELETE /api/recycle-bin/${idOf('Invoice')}`,
+    'GET /api/recycle-bin',
+  ]);
 });
 
 test('brings the list up to date if the template has left the bin', async () => {
@@ -283,7 +317,12 @@ test('keeps the question open with the reason when deleting fails', async () => 
   await act(() => vi.advanceTimersByTimeAsync(10_000));
 
   expect(screen.getByText("The app didn't respond. Try again.")).toBeDefined();
-  expect(await requests()).toHaveLength(2);
+  // One deletion for two clicks, and then the list.
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/recycle-bin',
+    `DELETE /api/recycle-bin/${idOf('Invoice')}`,
+    'GET /api/recycle-bin',
+  ]);
   expect(screen.getByText('Delete "Invoice" for good?')).toBeDefined();
 });
 

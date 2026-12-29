@@ -5,6 +5,8 @@ import {styleSyntax} from './eslint/colors.js';
 import {fluentNameSyntax, htmlProperties} from './eslint/components.js';
 import {
   applicationImports,
+  dataImports,
+  featureImports,
   fluentOnly,
   lazyImport,
   moduleSyntax,
@@ -18,10 +20,11 @@ import {
   restrictImports,
 } from './eslint/imports.js';
 import {confusingGlobals, everyFile} from './eslint/javascript.js';
+import {queries} from './eslint/query.js';
 import {components, fastRefresh} from './eslint/react.js';
 import {requestGlobals, requestProperties} from './eslint/requests.js';
 import {specNamedUnitTests, unitTests} from './eslint/tests.js';
-import {generatedTypes, notTypeScript, typedCode} from './eslint/typescript.js';
+import {notTypeScript, typedCode} from './eslint/typescript.js';
 
 const typescriptFiles = ['**/*.{ts,tsx}'];
 const sourceFiles = ['src/**/*.{ts,tsx}'];
@@ -36,7 +39,8 @@ function restrictSyntax(...selectors) {
 const applicationSyntax = [...styleSyntax, ...fluentNameSyntax];
 
 export default defineConfig(
-  globalIgnores(['dist/']),
+  // src/api/ is generated from openapi.yaml.
+  globalIgnores(['dist/', 'src/api/']),
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
@@ -63,6 +67,7 @@ export default defineConfig(
     },
   },
   {files: sourceFiles, ...components},
+  {files: sourceFiles, ...queries},
   {
     files: sourceFiles,
     ignores: testFiles,
@@ -85,13 +90,13 @@ export default defineConfig(
   {
     files: ['src/app/**/*.{ts,tsx}'],
     ignores: testFiles,
-    rules: restrictImports(applicationImports, []),
+    rules: restrictImports(dataImports, []),
   },
   {
     files: ['src/features/**/*.{ts,tsx}'],
     ignores: testFiles,
     rules: {
-      ...restrictImports([...applicationImports, noApp, noOtherFeatures]),
+      ...restrictImports([...featureImports, noApp, noOtherFeatures]),
       ...restrictSyntax(...applicationSyntax, lazyImport),
     },
   },
@@ -100,7 +105,7 @@ export default defineConfig(
     files: [`src/features/${'*/'.repeat(depth)}*.{ts,tsx}`],
     ignores: testFiles,
     rules: restrictImports([
-      ...applicationImports,
+      ...featureImports,
       noApp,
       noOtherFeatures,
       {regex: `^(\\.\\./){${depth}}`, message: noOtherFeatures.message},
@@ -110,7 +115,7 @@ export default defineConfig(
     files: ['src/components/**/*.{ts,tsx}'],
     ignores: testFiles,
     rules: {
-      ...restrictImports([...applicationImports, noApp, noFeatures]),
+      ...restrictImports([...dataImports, noApp, noFeatures]),
       ...restrictSyntax(...applicationSyntax, lazyImport),
     },
   },
@@ -133,11 +138,6 @@ export default defineConfig(
     files: testFiles,
     ...unitTests,
     rules: {...unitTests.rules, ...restrictImports([fluentOnly], [])},
-  },
-  {
-    // Generated from openapi.yaml.
-    files: ['src/api-types.ts'],
-    ...generatedTypes,
   },
   {files: ['src/**/*.spec.{ts,tsx}'], ...specNamedUnitTests},
   {

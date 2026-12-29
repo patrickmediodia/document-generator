@@ -1,11 +1,13 @@
 /* Loads the template that a form is for. */
-import {useEffect, useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
 
+import {getTemplateOptions} from '@/api/@tanstack/react-query.gen';
+import type {TemplateName} from '@/api/types.gen';
 import {isTemplateId} from '@/lib/addresses';
-import type {ApiResult} from '@/lib/request-api';
-import type {TemplateName} from '@/lib/template-name';
+import {failureOf} from '@/lib/api-failure';
+import type {Failure} from '@/lib/api-failure';
 
-import {loadFormTemplate} from './form-api';
+import {readFormTemplate} from './form-template';
 import type {FormTemplate} from './form-template';
 
 type Loading =
@@ -17,19 +19,16 @@ type Loading =
   | {status: 'purged'}
   | {status: 'ready'; template: FormTemplate};
 
-function toState(result: ApiResult<FormTemplate>): Loading {
-  if (result.kind === 'ok') {
-    return {status: 'ready', template: result.data};
-  }
-  if (result.kind === 'refused') {
-    if (result.code === 'template_in_recycle_bin') {
-      return {status: 'binned', sameName: result.sameName};
+function toFailedState(failure: Failure): Loading {
+  if (failure.kind === 'refused') {
+    if (failure.code === 'template_in_recycle_bin') {
+      return {status: 'binned', sameName: failure.sameName};
     }
-    if (result.code === 'template_not_found') {
+    if (failure.code === 'template_not_found') {
       return {status: 'purged'};
     }
   }
-  const reason = result.kind === 'refused' ? result.message : undefined;
+  const reason = failure.kind === 'refused' ? failure.message : undefined;
   return {status: 'failed', reason};
 }
 
@@ -37,33 +36,35 @@ export function useFormTemplate(templateId: string): {
   loading: Loading;
   retry: () => void;
 } {
-  const [loading, setLoading] = useState<Loading>(() => ({
-    status: isTemplateId(templateId) ? 'loading' : 'notFound',
-  }));
-  const [attempt, setAttempt] = useState(0);
+  const isId = isTemplateId(templateId);
+  const {data, error, isFetchedAfterMount, isFetching, isSuccess, refetch} =
+    useQuery({
+      ...getTemplateOptions({path: {template_id: templateId}}),
+      select: readFormTemplate,
+      enabled: isId,
+      // A form reads its template anew, and shows nothing older.
+      gcTime: 0,
+      refetchOnMount: 'always',
+      // What the person has put in the form stays.
+      refetchOnWindowFocus: false,
+    });
 
-  useEffect(() => {
-    if (!isTemplateId(templateId)) {
-      return undefined;
+  function toState(): Loading {
+    if (!isId) {
+      return {status: 'notFound'};
     }
-    const controller = new AbortController();
-
-    async function load() {
-      const result = await loadFormTemplate(templateId, controller.signal);
-      if (result.kind !== 'cancelled') {
-        setLoading(toState(result));
-      }
+    if (!isFetchedAfterMount || isFetching) {
+      return {status: 'loading'};
     }
-
-    void load();
-    return () => controller.abort();
-  }, [templateId, attempt]);
+    return isSuccess
+      ? {status: 'ready', template: data}
+      : toFailedState(failureOf(error));
+  }
 
   return {
-    loading,
+    loading: toState(),
     retry() {
-      setLoading({status: 'loading'});
-      setAttempt((count) => count + 1);
+      void refetch();
     },
   };
 }

@@ -36,6 +36,7 @@ def create_app(
     serves_page = frontend_directory is not None
     application = fastapi.FastAPI(
         title="Backend API",
+        generate_unique_id_function=lambda route: route.name,
         docs_url=None if serves_page else "/docs",
         redoc_url=None if serves_page else "/redoc",
     )

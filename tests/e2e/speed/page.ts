@@ -45,7 +45,14 @@ async function answer(route: Route, count: number) {
     await route.fulfill({json: {templates: templatesOf(count)}});
   } else if (pathname.startsWith('/api/templates/')) {
     await route.fulfill({
-      json: {id: templateId(0), name: 'Lease', fields: fieldsOf(count)},
+      json: {
+        id: templateId(0),
+        name: 'Lease',
+        uploaded_at: '2026-12-25T01:00:00Z',
+        sha256: '0'.repeat(64),
+        fields: fieldsOf(count),
+        notices: [],
+      },
     });
   } else {
     const file = pathname === '/' ? '/index.html' : pathname;

@@ -3,7 +3,7 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {listOf, refusal, summary} from '../api-answers.test-helper';
+import {later, listOf, refusal, summary} from '../api-answers.test-helper';
 import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
 
 afterEach(async () => {
@@ -22,7 +22,7 @@ async function settle() {
 async function turnTab(state: DocumentVisibilityState) {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
   await act(async () => {
-    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
     await settle();
   });
 }
@@ -103,4 +103,47 @@ test('asks for nothing while a dialog is open over the gallery', async () => {
   await turnTab('visible');
 
   expect(await requests()).toHaveLength(1);
+});
+
+test('joins a request for the list that is already running', async () => {
+  const held = later();
+  let asked = 0;
+  const {requests} = renderGallery(async () => {
+    asked += 1;
+    return asked === 1 ? listOf(summary('Invoice')) : held.answer;
+  });
+  await screen.findByRole('link', {name: 'Invoice'});
+
+  await turnTab('visible');
+  await turnTab('hidden');
+  await turnTab('visible');
+  await turnTab('visible');
+
+  const sent = await requests();
+  expect(sent).toHaveLength(2);
+  expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([false, false]);
+  held.send(listOf(summary('Offer'), summary('Invoice')));
+  await expect(
+    screen.findByRole('link', {name: 'Offer'}),
+  ).resolves.toBeDefined();
+});
+
+test('says why the list failed until a new answer comes', async () => {
+  const held = later();
+  let asked = 0;
+  const {requests} = renderGallery(async () => {
+    asked += 1;
+    return asked === 1 ? refusal(503, 'The store is busy.') : held.answer;
+  });
+  await screen.findByText('The store is busy.');
+
+  await turnTab('visible');
+
+  expect(await requests()).toHaveLength(2);
+  expect(screen.getByText('The store is busy.')).toBeDefined();
+  expect(screen.queryByText('Loading templates…')).toBeNull();
+  held.send(listOf(summary('Invoice')));
+  await expect(
+    screen.findByRole('link', {name: 'Invoice'}),
+  ).resolves.toBeDefined();
 });

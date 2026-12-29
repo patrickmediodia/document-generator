@@ -24,7 +24,7 @@ interface Page {
   binVisits: number;
   /**
    * A new number each time the address leaves a form or the recycle bin, so
-   * that the gallery can bring its list up to date.
+   * that a form that is opened again is a new one.
    */
   galleryVisit: number;
 }
@@ -69,12 +69,28 @@ function leaves(shown: string | undefined) {
   return shown !== undefined && templateIdIn(window.location.hash) !== shown;
 }
 
-export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
+function useShownPage(onReturn: () => void) {
   const [page, setPage] = useState(() => nextPage(window.location.hash));
+  // Read by listeners, which can run again before the page is drawn anew.
+  const pageRef = useRef(page);
+  function showPage(address: string) {
+    const before = pageRef.current;
+    pageRef.current = nextPage(address, before);
+    setPage(pageRef.current);
+    if (pageRef.current.galleryVisit > before.galleryVisit) {
+      onReturn();
+    }
+  }
+  return {page, pageRef, showPage};
+}
+
+export function usePageAddress(
+  hasSomethingToLose: () => boolean,
+  onReturn: () => void,
+): PageAddress {
+  const {page, pageRef, showPage} = useShownPage(onReturn);
   const [isAsking, setIsAsking] = useState(false);
   const [entries] = useState(createHistoryEntries);
-  // Read by listeners, which can run again before the page is drawn anew.
-  const shownRef = useRef(page.openId);
   const formEntryRef = useRef(0);
   /** A move that the app itself has started, which nothing is asked about. */
   const moveRef = useRef<'closing' | 'returning'>(undefined);
@@ -83,9 +99,8 @@ export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
   function show() {
     const address = window.location.hash;
     moveRef.current = undefined;
-    shownRef.current = templateIdIn(address);
     formEntryRef.current = entries.present();
-    setPage((before) => nextPage(address, before));
+    showPage(address);
   }
 
   /** Gives the present entry another address. */
@@ -110,7 +125,7 @@ export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
     if (!isNewAddress && moveRef.current === undefined) {
       return;
     }
-    const shown = shownRef.current;
+    const shown = pageRef.current.openId;
     if (moveRef.current === 'returning' && shown !== undefined) {
       arrive(shown);
       return;
@@ -164,7 +179,7 @@ export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
     },
     stay() {
       setIsAsking(false);
-      const shown = shownRef.current;
+      const shown = pageRef.current.openId;
       if (shown === undefined || templateIdIn(window.location.hash) === shown) {
         return;
       }
@@ -176,7 +191,7 @@ export function usePageAddress(hasSomethingToLose: () => boolean): PageAddress {
     },
     leave() {
       setIsAsking(false);
-      if (templateIdIn(window.location.hash) === shownRef.current) {
+      if (templateIdIn(window.location.hash) === pageRef.current.openId) {
         takeAway();
       } else {
         show();

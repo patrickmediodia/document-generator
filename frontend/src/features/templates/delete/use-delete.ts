@@ -1,15 +1,13 @@
 /* Moves templates to the recycle bin, and says how that went. */
-import type {TemplateName} from '@/lib/template-name';
+import type {TemplateName} from '@/api/types.gen';
 
 import {failureMessage} from '../results/failure-message';
 import type {ResultMessage} from '../results/result-message';
 import {deleteTemplate} from '../templates-api';
-import {usePending} from '../use-pending';
+import {useTemplateMutation} from '../use-template-mutation';
 
 interface DeleteOptions {
   onDeleted: (templateId: string) => void;
-  /** What became of the template is not known. */
-  onFailed: () => void;
   show: (message: ResultMessage) => void;
 }
 
@@ -18,32 +16,23 @@ interface Delete {
   delete: (template: TemplateName) => void;
 }
 
-export function useDelete({onDeleted, onFailed, show}: DeleteOptions): Delete {
-  const {pending, run} = usePending();
-
-  async function send(template: TemplateName, signal: AbortSignal) {
-    const result = await deleteTemplate(template.id, signal);
-    if (result.kind === 'cancelled') {
-      return;
-    }
-    if (result.kind === 'ok') {
+export function useDelete({onDeleted, show}: DeleteOptions): Delete {
+  const {pending, run} = useTemplateMutation({
+    action: 'delete',
+    send: deleteTemplate,
+    onSuccess(_nothing, template) {
       onDeleted(template.id);
       show({kind: 'binned', template});
-    } else if (
-      result.kind === 'refused' &&
-      result.code === 'template_not_found'
-    ) {
-      onDeleted(template.id);
-      show({kind: 'purged', name: template.name});
-    } else {
-      show(failureMessage('delete', template, result));
-      onFailed();
-    }
-  }
+    },
+    onError(failure, template) {
+      if (failure.kind === 'refused' && failure.code === 'template_not_found') {
+        onDeleted(template.id);
+        show({kind: 'purged', name: template.name});
+      } else {
+        show(failureMessage('delete', template, failure));
+      }
+    },
+  });
 
-  return {
-    deleting: pending,
-    delete: (template) =>
-      run(template.id, async (signal) => send(template, signal)),
-  };
+  return {deleting: pending, delete: run};
 }

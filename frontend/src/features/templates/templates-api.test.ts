@@ -1,15 +1,49 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, expect, onTestFinished, test, vi} from 'vitest';
 
+import {client} from '@/api/client.gen';
+import * as api from '@/api/sdk.gen';
 import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {ended} from '@/lib/ended.test-helper';
 
 import {later} from './api-answers.test-helper';
-import {
-  deleteTemplate,
-  getTemplate,
-  listTemplates,
-  uploadTemplate,
-} from './templates-api';
+import {readTemplate} from './template-answers';
+import {uploadTemplate as sendUpload} from './templates-api';
+
+/* The requests as the page's queries and changes send them. */
+function callFor(id: string, signal: AbortSignal) {
+  return {path: {template_id: id}, signal, throwOnError: true} as const;
+}
+
+async function uploadTemplate(...asked: Parameters<typeof sendUpload>) {
+  return ended(sendUpload(...asked));
+}
+
+async function listTemplates(signal: AbortSignal) {
+  return ended(
+    api
+      .listTemplates({signal, throwOnError: true})
+      .then(({data}) => data.templates),
+  );
+}
+
+async function getTemplate(id: string, signal: AbortSignal) {
+  return ended(
+    api.getTemplate(callFor(id, signal)).then(({data}) => readTemplate(data)),
+  );
+}
+
+async function deleteTemplate(id: string, signal: AbortSignal) {
+  return ended(api.deleteTemplate(callFor(id, signal)).then(() => null));
+}
+
+async function restoreTemplate(id: string, signal: AbortSignal) {
+  return ended(api.restoreTemplate(callFor(id, signal)));
+}
+
+async function purgeTemplate(id: string, signal: AbortSignal) {
+  return ended(api.deleteForGood(callFor(id, signal)));
+}
 
 const summary = {
   id: '6f2b7c1e-0000-4000-8000-000000000001',
@@ -23,7 +57,10 @@ const created = {
   name: summary.name,
   uploaded_at: summary.uploaded_at,
   sha256: summary.sha256,
-  fields: [{}, {}],
+  fields: [
+    {id: 'name:a', label: 'A', occurrences: 1, type: 'text', start: ''},
+    {id: 'name:b', label: 'B', occurrences: 1, type: 'text', start: ''},
+  ],
   notices: [{code: 'locked_content', message: 'Terms is locked.'}],
 };
 const contentType =
@@ -101,6 +138,27 @@ test.each(requests)('reads the answer to $name', async (request) => {
   });
 });
 
+test.each([
+  {
+    name: 'list',
+    send: listTemplates,
+    body: {templates: [summary]},
+    status: 201,
+  },
+  {
+    name: 'restore',
+    send: (signal: AbortSignal) => restoreTemplate(summary.id, signal),
+    body: created,
+    status: 201,
+  },
+])('rejects status $status for $name', async ({send, body, status}) => {
+  serveApi(() => Response.json(body, {status}));
+
+  await expect(send(neverAborted())).resolves.toStrictEqual({
+    kind: 'unanswered',
+  });
+});
+
 test('sends the file unchanged, with its name and content type', async () => {
   serveApi(() => Response.json(created, {status: 201}));
   const upload = invoiceUpload();
@@ -116,12 +174,45 @@ test('sends the file unchanged, with its name and content type', async () => {
   });
 });
 
+const addressBreakingId = 'a/b c?d#e';
+const encoded = 'a%2Fb%20c%3Fd%23e';
+
+test.each([
+  {send: getTemplate, sent: `GET /api/templates/${encoded}`},
+  {send: deleteTemplate, sent: `DELETE /api/templates/${encoded}`},
+  {send: restoreTemplate, sent: `POST /api/recycle-bin/${encoded}/restore`},
+  {send: purgeTemplate, sent: `DELETE /api/recycle-bin/${encoded}`},
+])('encodes the ID in $sent', async ({send, sent}) => {
+  serveApi(() => Response.error());
+
+  await send(addressBreakingId, neverAborted());
+
+  expect(
+    (await sentRequests()).map(({method, path}) => `${method} ${path}`),
+  ).toStrictEqual([sent]);
+});
+
 test('tells a stored file from a new one by the status', async () => {
   serveApi(() => Response.json(created, {status: 200}));
 
   await expect(
     uploadTemplate(invoiceUpload(), neverAborted()),
   ).resolves.toMatchObject({kind: 'ok', data: {wasStored: true}});
+});
+
+test('drops an upload that is left while its answer is checked', async () => {
+  serveApi(() => Response.json(created, {status: 201}));
+  const leaving = new AbortController();
+  // After the answer has arrived, and before it has been checked.
+  const interceptor = client.interceptors.response.use((response) => {
+    leaving.abort();
+    return response;
+  });
+  onTestFinished(() => client.interceptors.response.eject(interceptor));
+
+  await expect(
+    uploadTemplate(invoiceUpload(), leaving.signal),
+  ).resolves.toStrictEqual({kind: 'cancelled'});
 });
 
 test('reads when a stored template was deleted', async () => {
@@ -136,14 +227,21 @@ test('reads when a stored template was deleted', async () => {
   });
 });
 
-test('does not use an answer whose time of deletion is no time', async () => {
-  const wrong = {...created, deleted_at: 'yesterday'};
-  serveApi(() => Response.json(wrong, {status: 200}));
+test.each([
+  {status: 200, deletedAt: 'yesterday'},
+  {status: 200, deletedAt: '2026-01-01T12:00:00+01'},
+  {status: 201, deletedAt: '2026-01-01T12:00:00+01'},
+])(
+  'rejects the deletion time $deletedAt on a $status upload',
+  async ({deletedAt, status}) => {
+    const wrong = {...created, deleted_at: deletedAt};
+    serveApi(() => Response.json(wrong, {status}));
 
-  await expect(
-    uploadTemplate(invoiceUpload(), neverAborted()),
-  ).resolves.toStrictEqual({kind: 'unanswered'});
-});
+    await expect(
+      uploadTemplate(invoiceUpload(), neverAborted()),
+    ).resolves.toStrictEqual({kind: 'unanswered'});
+  },
+);
 
 test.each([
   {status: 403, code: 'request_not_allowed'},

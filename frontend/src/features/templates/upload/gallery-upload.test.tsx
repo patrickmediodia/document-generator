@@ -10,6 +10,7 @@ import {
   noAnswer,
   refusal,
   summary,
+  summaryIn,
   templateAnswer,
 } from '../api-answers.test-helper';
 import {
@@ -26,9 +27,17 @@ type Upload = (sent: Request) => Response | Promise<Response>;
 
 /** A library that holds one template and answers uploads as told. */
 async function openLibrary(upload: Upload) {
-  const gallery = renderGallery((request, sent) =>
-    request.startsWith('POST') ? upload(sent) : listOf(summary('Invoice')),
-  );
+  let listed = [summary('Invoice')];
+  const gallery = renderGallery(async (request, sent) => {
+    if (!request.startsWith('POST')) {
+      return listOf(...listed);
+    }
+    const answer = await upload(sent);
+    if (answer.status === 201) {
+      listed = [await summaryIn(answer), ...listed];
+    }
+    return answer;
+  });
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
   return gallery;
 }

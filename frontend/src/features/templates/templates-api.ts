@@ -1,23 +1,15 @@
-/* The requests the gallery makes. */
-import type {paths} from '@/api-types';
-import {requestApi} from '@/lib/request-api';
-import type {ApiResult} from '@/lib/request-api';
-import {requestRestore} from '@/lib/restore-template';
-import {templatesPath, templateUrl} from '@/lib/template-url';
+/* The changes that the gallery asks the API for. */
+import * as api from '@/api/sdk.gen';
+import {vStoredTemplate} from '@/api/valibot.gen';
+import {fetchWithin} from '@/lib/api-config';
+import {ApiFailure, dropIfLeft} from '@/lib/api-failure';
 
-import {
-  readTemplate,
-  readTemplateList,
-  readUploadedTemplate,
-} from './template-answers';
-import type {
-  TemplateDetails,
-  TemplateSummary,
-  UploadedTemplate,
-} from './template-answers';
+import {readTemplate, readUploadedTemplate} from './template-answers';
+import type {TemplateDetails, UploadedTemplate} from './template-answers';
 
 export type WordContentType =
-  keyof paths['/api/templates']['post']['requestBody']['content'];
+  | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  | 'application/vnd.openxmlformats-officedocument.wordprocessingml.template';
 
 /** A file that passed the checks, with the type to send it as. */
 export interface Upload {
@@ -25,70 +17,36 @@ export interface Upload {
   contentType: WordContentType;
 }
 
-export async function listTemplates(
-  signal: AbortSignal,
-): Promise<ApiResult<TemplateSummary[]>> {
-  return requestApi({
-    url: templatesPath,
-    method: 'GET',
-    expectedStatuses: [200],
-    timeLimitMs: 10_000,
-    signal,
-    readData: readTemplateList,
-  });
-}
-
-export async function getTemplate(
-  id: string,
-  signal: AbortSignal,
-): Promise<ApiResult<TemplateDetails>> {
-  return requestApi({
-    url: templateUrl(id),
-    method: 'GET',
-    expectedStatuses: [200],
-    timeLimitMs: 10_000,
-    signal,
-    readData: readTemplate,
-  });
-}
-
 export async function uploadTemplate(
   {file, contentType}: Upload,
   signal: AbortSignal,
-): Promise<ApiResult<UploadedTemplate>> {
-  const query = new URLSearchParams({filename: file.name});
-  return requestApi({
-    url: `${templatesPath}?${query.toString()}`,
-    method: 'POST',
+): Promise<UploadedTemplate> {
+  const {data, response} = await api.uploadTemplate({
     body: file,
-    contentType,
-    // 200: the file was stored already.
-    expectedStatuses: [201, 200],
-    timeLimitMs: 60_000,
+    headers: {'Content-Type': contentType},
+    query: {filename: file.name},
+    fetch: fetchWithin(60_000, [200, 201]),
     signal,
-    readData: readUploadedTemplate,
+    throwOnError: true,
   });
+  // The client's union accepts a plain template even with invalid stored fields.
+  const stored = await vStoredTemplate['~standard'].validate(data);
+  if (stored.issues) {
+    throw new ApiFailure({kind: 'unanswered'});
+  }
+  dropIfLeft(signal);
+  return readUploadedTemplate(data, response.status === 200);
 }
 
-export async function deleteTemplate(
-  id: string,
-  signal: AbortSignal,
-): Promise<ApiResult<null>> {
-  return requestApi({
-    url: templateUrl(id),
-    method: 'DELETE',
-    expectedStatuses: [204],
-    timeLimitMs: 10_000,
-    signal,
-    // The status is the whole answer.
-    readData: () => Promise.resolve(null),
-  });
+export async function deleteTemplate(id: string): Promise<void> {
+  await api.deleteTemplate({path: {template_id: id}, throwOnError: true});
 }
 
 /** Gives the template as it is in the gallery again. */
-export async function restoreTemplate(
-  id: string,
-  signal: AbortSignal,
-): Promise<ApiResult<TemplateDetails>> {
-  return requestRestore(id, signal, readTemplate);
+export async function restoreTemplate(id: string): Promise<TemplateDetails> {
+  const {data} = await api.restoreTemplate({
+    path: {template_id: id},
+    throwOnError: true,
+  });
+  return readTemplate(data);
 }

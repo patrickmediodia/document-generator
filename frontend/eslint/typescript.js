@@ -67,14 +67,6 @@ export const typedCode = {
   },
 };
 
-/** Lets the types generated from openapi.yaml keep its names. */
-export const generatedTypes = {
-  rules: {
-    '@typescript-eslint/consistent-indexed-object-style': 'off',
-    '@typescript-eslint/naming-convention': 'off',
-  },
-};
-
 export const notTypeScript = {
   languageOptions: {parser: tseslint.parser},
   linterOptions: {noInlineConfig: true},

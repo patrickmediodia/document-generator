@@ -1,4 +1,6 @@
 /* The answers that a fake API gives in tests. */
+import {vTemplate} from '@/api/valibot.gen';
+
 interface Summary {
   id: string;
   name: string;
@@ -13,10 +15,18 @@ export function hashOf(name: string): string {
   return codes.join('').padEnd(64, '0').slice(0, 64);
 }
 
-// The slash in an ID shows whether an address has it encoded.
+/** A UUID that differs from one name to the next, also if they start alike. */
+export function idOf(name: string): string {
+  const hash = Array.from(name).reduce(
+    (sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 2 ** 48,
+    0,
+  );
+  return `00000000-0000-4000-8000-${hash.toString(16).padStart(12, '0')}`;
+}
+
 export function summary(name: string, fieldCount = 2): Summary {
   return {
-    id: `id/of ${name}`,
+    id: idOf(name),
     name,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: hashOf(name),
@@ -50,11 +60,17 @@ function templateBody(
   notices: SentNotice[],
 ) {
   return {
-    id: `id/of ${name}`,
+    id: idOf(name),
     name,
     uploaded_at: uploadedAt,
     sha256,
-    fields: Array.from({length: fieldCount}, () => ({})),
+    fields: Array.from({length: fieldCount}, (_, number) => ({
+      id: `name:${number}`,
+      label: `Field ${number}`,
+      occurrences: 1,
+      type: 'text',
+      start: '',
+    })),
     notices: notices.map(toNotice),
   };
 }
@@ -92,6 +108,34 @@ export async function noAnswer(): Promise<Response> {
   return new Promise(() => {
     // The server never answers.
   });
+}
+
+export function firstAnswerOnly(list: () => Response): () => Promise<Response> {
+  let isAsked = false;
+  return async () => {
+    if (isAsked) {
+      return noAnswer();
+    }
+    isAsked = true;
+    return list();
+  };
+}
+
+export async function summaryIn(answer: Response): Promise<Summary> {
+  const checked = await vTemplate['~standard'].validate(
+    await answer.clone().json(),
+  );
+  if (checked.issues) {
+    throw new Error('The answer carries no template.');
+  }
+  const {id, name, fields, sha256, uploaded_at: uploadedAt} = checked.value;
+  return {
+    id,
+    name,
+    sha256,
+    uploaded_at: uploadedAt,
+    field_count: fields.length,
+  };
 }
 
 interface Later {

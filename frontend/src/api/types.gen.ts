@@ -1,0 +1,825 @@
+// Generated from openapi.yaml. Do not edit.
+// @ts-nocheck
+
+export type ClientOptions = {
+  baseUrl: `${string}://openapi.yaml` | (string & {});
+};
+
+/**
+ * HealthResponse
+ */
+export type HealthResponse = {
+  /**
+   * Status
+   */
+  status: 'ok';
+};
+
+/**
+ * ChoiceField
+ */
+export type ChoiceField = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Occurrences
+   */
+  occurrences: number;
+  /**
+   * Type
+   */
+  type: 'choice';
+  /**
+   * Allows Other
+   */
+  allows_other: boolean;
+  /**
+   * Options
+   */
+  options: Array<ChoiceOption>;
+  /**
+   * Start
+   *
+   * What the template's list control shows, or empty.
+   */
+  start: string;
+};
+
+/**
+ * CheckboxField
+ */
+export type CheckboxField = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Occurrences
+   */
+  occurrences: number;
+  /**
+   * Type
+   */
+  type: 'checkbox';
+  /**
+   * Checked
+   *
+   * Whether the template has every box of this name ticked.
+   */
+  checked: boolean;
+  /**
+   * Differs
+   *
+   * Whether only some boxes of this name are ticked.
+   */
+  differs: boolean;
+};
+
+/**
+ * ChoiceOption
+ */
+export type ChoiceOption = {
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Value
+   */
+  value: string;
+};
+
+/**
+ * DateField
+ */
+export type DateField = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Occurrences
+   */
+  occurrences: number;
+  /**
+   * Type
+   */
+  type: 'date';
+  /**
+   * Date Format
+   */
+  date_format: string | null;
+  /**
+   * Start
+   *
+   * The template's date as YYYY-MM-DD, or empty.
+   */
+  start: string;
+};
+
+/**
+ * DocumentRequest
+ */
+export type DocumentRequest = {
+  /**
+   * Answers
+   */
+  answers: {
+    [key: string]: string | boolean;
+  };
+};
+
+/**
+ * ErrorResponse
+ */
+export type ErrorResponse = {
+  code: ErrorCode;
+  /**
+   * Message
+   */
+  message: string;
+  /**
+   * The gallery's template of this name, if any.
+   */
+  same_name?: TemplateName | null;
+};
+
+/**
+ * ErrorCode
+ */
+export type ErrorCode =
+  | 'invalid_request'
+  | 'request_not_allowed'
+  | 'template_not_found'
+  | 'template_in_recycle_bin'
+  | 'file_too_large'
+  | 'unsupported_media_type'
+  | 'not_word_document'
+  | 'damaged_file'
+  | 'contents_too_large'
+  | 'contains_macros'
+  | 'unsafe_content'
+  | 'no_fields'
+  | 'field_conflict'
+  | 'storage_unavailable'
+  | 'template_file_damaged'
+  | 'library_full'
+  | 'disk_full'
+  | 'check_failed'
+  | 'server_busy'
+  | 'answers_too_large'
+  | 'invalid_answers'
+  | 'conversion_failed'
+  | 'converter_unavailable';
+
+/**
+ * Notice
+ */
+export type Notice = {
+  code: NoticeCode;
+  /**
+   * Message
+   */
+  message: string;
+};
+
+/**
+ * NoticeCode
+ */
+export type NoticeCode =
+  | 'malformed_marker'
+  | 'unsupported_control'
+  | 'locked_content'
+  | 'differing_checkboxes'
+  | 'marker_in_equation'
+  | 'starts_empty'
+  | 'differing_titles'
+  | 'name_left';
+
+/**
+ * Template
+ */
+export type Template = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Uploaded At
+   */
+  uploaded_at: string;
+  /**
+   * Sha256
+   */
+  sha256: string;
+  /**
+   * Fields
+   */
+  fields: Array<TemplateField>;
+  /**
+   * Notices
+   */
+  notices: Array<Notice>;
+};
+
+/**
+ * StoredTemplate
+ */
+export type StoredTemplate = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Uploaded At
+   */
+  uploaded_at: string;
+  /**
+   * Sha256
+   */
+  sha256: string;
+  /**
+   * Fields
+   */
+  fields: Array<TemplateField>;
+  /**
+   * Notices
+   */
+  notices: Array<Notice>;
+  /**
+   * Deleted At
+   *
+   * When it went to the recycle bin, if it is there.
+   */
+  deleted_at?: string | null;
+  /**
+   * The gallery's template of this name, if any.
+   */
+  same_name?: TemplateName | null;
+};
+
+/**
+ * TemplateName
+ */
+export type TemplateName = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+};
+
+/**
+ * RecycleBin
+ */
+export type RecycleBin = {
+  /**
+   * Templates
+   */
+  templates: Array<DeletedTemplate>;
+};
+
+/**
+ * DeletedTemplate
+ */
+export type DeletedTemplate = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Deleted At
+   */
+  deleted_at: string;
+  /**
+   * Days Left
+   *
+   * Days the app still has to run. 0: within a day.
+   */
+  days_left: number;
+  /**
+   * Size
+   *
+   * The bytes that its files take.
+   */
+  size: number;
+  /**
+   * Sha256
+   */
+  sha256: string;
+};
+
+/**
+ * TemplateField
+ */
+export type TemplateField =
+  | ({
+      type: 'text';
+    } & TextField)
+  | ({
+      type: 'date';
+    } & DateField)
+  | ({
+      type: 'choice';
+    } & ChoiceField)
+  | ({
+      type: 'checkbox';
+    } & CheckboxField);
+
+/**
+ * TemplateList
+ */
+export type TemplateList = {
+  /**
+   * Templates
+   */
+  templates: Array<TemplateSummary>;
+};
+
+/**
+ * TemplateSummary
+ */
+export type TemplateSummary = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Uploaded At
+   */
+  uploaded_at: string;
+  /**
+   * Sha256
+   */
+  sha256: string;
+  /**
+   * Field Count
+   */
+  field_count: number;
+};
+
+/**
+ * TextField
+ */
+export type TextField = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Label
+   */
+  label: string;
+  /**
+   * Occurrences
+   */
+  occurrences: number;
+  /**
+   * Type
+   */
+  type: 'text';
+  /**
+   * Start
+   *
+   * The text that the template's control holds, or empty.
+   */
+  start: string;
+};
+
+export type HealthData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/health';
+};
+
+export type HealthResponses = {
+  /**
+   * Successful Response
+   */
+  200: HealthResponse;
+};
+
+export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type ListTemplatesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/templates';
+};
+
+export type ListTemplatesErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * The template store is unavailable.
+   */
+  503: ErrorResponse;
+};
+
+export type ListTemplatesError = ListTemplatesErrors[keyof ListTemplatesErrors];
+
+export type ListTemplatesResponses = {
+  /**
+   * Successful Response
+   */
+  200: TemplateList;
+};
+
+export type ListTemplatesResponse =
+  ListTemplatesResponses[keyof ListTemplatesResponses];
+
+export type UploadTemplateData = {
+  body: Blob | File;
+  path?: never;
+  query: {
+    /**
+     * Filename
+     */
+    filename: string;
+  };
+  url: '/api/templates';
+};
+
+export type UploadTemplateErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * The file is over 10 MB.
+   */
+  413: ErrorResponse;
+  /**
+   * The content type is not a Word document type.
+   */
+  415: ErrorResponse;
+  /**
+   * The request or document was rejected.
+   */
+  422: ErrorResponse;
+  /**
+   * The template store is unavailable, too many files are being checked, or the library or its disk is full.
+   */
+  503: ErrorResponse;
+};
+
+export type UploadTemplateError =
+  UploadTemplateErrors[keyof UploadTemplateErrors];
+
+export type UploadTemplateResponses = {
+  /**
+   * The file is already stored, in the gallery or in the recycle bin
+   */
+  200: StoredTemplate;
+  /**
+   * Successful Response
+   */
+  201: Template;
+};
+
+export type UploadTemplateResponse =
+  UploadTemplateResponses[keyof UploadTemplateResponses];
+
+export type DeleteTemplateData = {
+  body?: never;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}';
+};
+
+export type DeleteTemplateErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID.
+   */
+  404: ErrorResponse;
+  /**
+   * The request is invalid.
+   */
+  422: ErrorResponse;
+  /**
+   * The template store is unavailable.
+   */
+  503: ErrorResponse;
+};
+
+export type DeleteTemplateError =
+  DeleteTemplateErrors[keyof DeleteTemplateErrors];
+
+export type DeleteTemplateResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type DeleteTemplateResponse =
+  DeleteTemplateResponses[keyof DeleteTemplateResponses];
+
+export type GetTemplateData = {
+  body?: never;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}';
+};
+
+export type GetTemplateErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID, or it is in the recycle bin.
+   */
+  404: ErrorResponse;
+  /**
+   * The request is invalid.
+   */
+  422: ErrorResponse;
+  /**
+   * The template store is unavailable.
+   */
+  503: ErrorResponse;
+};
+
+export type GetTemplateError = GetTemplateErrors[keyof GetTemplateErrors];
+
+export type GetTemplateResponses = {
+  /**
+   * Successful Response
+   */
+  200: Template;
+};
+
+export type GetTemplateResponse =
+  GetTemplateResponses[keyof GetTemplateResponses];
+
+export type CreateDocumentData = {
+  body: DocumentRequest;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}/documents';
+};
+
+export type CreateDocumentErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID, or it is in the recycle bin.
+   */
+  404: ErrorResponse;
+  /**
+   * The answers are too large.
+   */
+  413: ErrorResponse;
+  /**
+   * The request or an answer was rejected.
+   */
+  422: ErrorResponse;
+  /**
+   * The file of the template is missing or damaged.
+   */
+  500: ErrorResponse;
+  /**
+   * The template store is unavailable, too many documents are being made, or documents cannot be filled just now.
+   */
+  503: ErrorResponse;
+};
+
+export type CreateDocumentError =
+  CreateDocumentErrors[keyof CreateDocumentErrors];
+
+export type CreateDocumentResponses = {
+  /**
+   * The finished document.
+   */
+  200: Blob | File;
+};
+
+export type CreateDocumentResponse =
+  CreateDocumentResponses[keyof CreateDocumentResponses];
+
+export type CreatePdfData = {
+  body: DocumentRequest;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}/pdfs';
+};
+
+export type CreatePdfErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID, or it is in the recycle bin.
+   */
+  404: ErrorResponse;
+  /**
+   * The answers are too large.
+   */
+  413: ErrorResponse;
+  /**
+   * The request or an answer was rejected, or the document cannot be made into a PDF.
+   */
+  422: ErrorResponse;
+  /**
+   * The file of the template is missing or damaged.
+   */
+  500: ErrorResponse;
+  /**
+   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected.
+   */
+  503: ErrorResponse;
+};
+
+export type CreatePdfError = CreatePdfErrors[keyof CreatePdfErrors];
+
+export type CreatePdfResponses = {
+  /**
+   * The finished document as a PDF.
+   */
+  200: Blob | File;
+};
+
+export type CreatePdfResponse = CreatePdfResponses[keyof CreatePdfResponses];
+
+export type ListRecycleBinData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/recycle-bin';
+};
+
+export type ListRecycleBinErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * The template store is unavailable.
+   */
+  503: ErrorResponse;
+};
+
+export type ListRecycleBinError =
+  ListRecycleBinErrors[keyof ListRecycleBinErrors];
+
+export type ListRecycleBinResponses = {
+  /**
+   * Successful Response
+   */
+  200: RecycleBin;
+};
+
+export type ListRecycleBinResponse =
+  ListRecycleBinResponses[keyof ListRecycleBinResponses];
+
+export type DeleteForGoodData = {
+  body?: never;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/recycle-bin/{template_id}';
+};
+
+export type DeleteForGoodErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * The recycle bin has no template with this ID.
+   */
+  404: ErrorResponse;
+  /**
+   * The request is invalid.
+   */
+  422: ErrorResponse;
+  /**
+   * The template store is unavailable, or the disk is full.
+   */
+  503: ErrorResponse;
+};
+
+export type DeleteForGoodError = DeleteForGoodErrors[keyof DeleteForGoodErrors];
+
+export type DeleteForGoodResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type DeleteForGoodResponse =
+  DeleteForGoodResponses[keyof DeleteForGoodResponses];
+
+export type RestoreTemplateData = {
+  body?: never;
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/recycle-bin/{template_id}/restore';
+};
+
+export type RestoreTemplateErrors = {
+  /**
+   * The request came from another website or host.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID.
+   */
+  404: ErrorResponse;
+  /**
+   * The request is invalid.
+   */
+  422: ErrorResponse;
+  /**
+   * The template store is unavailable, or the disk is full.
+   */
+  503: ErrorResponse;
+};
+
+export type RestoreTemplateError =
+  RestoreTemplateErrors[keyof RestoreTemplateErrors];
+
+export type RestoreTemplateResponses = {
+  /**
+   * Successful Response
+   */
+  200: Template;
+};
+
+export type RestoreTemplateResponse =
+  RestoreTemplateResponses[keyof RestoreTemplateResponses];

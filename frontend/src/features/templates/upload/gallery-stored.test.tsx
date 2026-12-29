@@ -5,11 +5,13 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {
   hashOf,
+  idOf,
   later,
   listOf,
   refusal,
   summary,
   templateAnswer,
+  firstAnswerOnly,
 } from '../api-answers.test-helper';
 import {
   chooseFiles,
@@ -37,18 +39,24 @@ interface Answers {
   upload?: () => Response | Promise<Response>;
   get?: () => Response | Promise<Response>;
   listed?: (typeof invoice)[];
+  holdsLaterLists?: boolean;
 }
 
 async function openLibrary({
   upload = () => templateAnswer(200, invoice),
   get = () => templateAnswer(200, invoice),
   listed = [newer, invoice, older],
+  holdsLaterLists = false,
 }: Answers = {}) {
+  function all() {
+    return listOf(...listed);
+  }
+  const list = holdsLaterLists ? firstAnswerOnly(all) : all;
   const gallery = renderGallery((request) => {
     if (request.startsWith('POST')) {
       return upload();
     }
-    return request === 'GET /api/templates' ? listOf(...listed) : get();
+    return request === 'GET /api/templates' ? list() : get();
   });
   await screen.findByRole('heading', {level: 2, name: 'Old'});
   return gallery;
@@ -85,7 +93,8 @@ test('says that the template is here, and marks its card', async () => {
 });
 
 test('adds the card of a template that it had not loaded, by date', async () => {
-  await openLibrary({listed: [newer, older]});
+  // The card is the page's own, so no later list may bring it.
+  await openLibrary({listed: [newer, older], holdsLaterLists: true});
 
   await uploadCopy();
 
@@ -118,7 +127,7 @@ test('moves to the card, after clearing a search that hides it', async () => {
     ).toBe(true),
   );
   expect((await requests()).at(-1)?.path).toBe(
-    '/api/templates/id%2Fof%20Invoice',
+    `/api/templates/${idOf('Invoice')}`,
   );
   expect(markedCards()).toStrictEqual(['Invoice']);
 });
@@ -229,7 +238,14 @@ test('keeps the card when the API cannot say whether it is there', async () => {
 
   fireEvent.click(button('Show template'));
 
-  expect(await requests()).toHaveLength(3);
+  expect(
+    (await requests()).map(({method, path}) => `${method} ${path}`),
+  ).toStrictEqual([
+    'GET /api/templates',
+    'POST /api/templates?filename=Invoice+copy.docx',
+    'GET /api/templates',
+    `GET /api/templates/${idOf('Invoice')}`,
+  ]);
   expect(cardNames()).toStrictEqual(['New', 'Invoice', 'Old']);
   expect(screen.getByText('This template is already here.')).toBeDefined();
 });

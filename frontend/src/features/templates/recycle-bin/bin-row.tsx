@@ -10,9 +10,9 @@ import {
 import {memo} from 'react';
 import type {ReactElement} from 'react';
 
+import type {DeletedTemplate} from '@/api/types.gen';
 import {belowSmall} from '@/components/breakpoints';
 
-import type {DeletedTemplate} from './bin-api';
 import {nameId} from './bin-name-id';
 import {formatDate} from '../format-date';
 

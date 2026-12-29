@@ -1,10 +1,16 @@
 /* Brings the form's template back from the recycle bin. */
-import {useState} from 'react';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useEffect, useRef} from 'react';
 
-import {useRequestSignal} from '@/components/use-request-signal';
-import {isRecord} from '@/lib/read-json';
-import {requestRestore} from '@/lib/restore-template';
-import type {TemplateName} from '@/lib/template-name';
+import {
+  listRecycleBinQueryKey,
+  listTemplatesQueryKey,
+} from '@/api/@tanstack/react-query.gen';
+import {restoreTemplate} from '@/api/sdk.gen';
+import type {TemplateName} from '@/api/types.gen';
+import {askAgain} from '@/components/ask-again';
+import {unlessRunning} from '@/components/unless-running';
+import {dropIfLeft, failureOf} from '@/lib/api-failure';
 
 /** What the form says about a template that is, or was, in the bin. */
 export type BinOutcome = (
@@ -19,48 +25,59 @@ export type BinOutcome = (
   takesFocus?: boolean;
 };
 
-/** The name is all that can differ from the template that the form has. */
-async function readName(response: Response): Promise<string | undefined> {
-  const body: unknown = await response.json();
-  return isRecord(body) && typeof body.name === 'string'
-    ? body.name
-    : undefined;
+interface Restoring {
+  oldName: string | undefined;
+  signal: AbortSignal;
 }
 
 export function useRestoreTemplate(
   templateId: string,
   onDone: (outcome: BinOutcome) => void,
 ): {isRestoring: boolean; restore: (oldName: string | undefined) => void} {
-  const [isRestoring, setIsRestoring] = useState(false);
-  const {newSignal} = useRequestSignal();
-
-  async function send(oldName: string | undefined) {
-    setIsRestoring(true);
-    const result = await requestRestore(templateId, newSignal(), readName);
-    if (result.kind === 'cancelled') {
-      return;
-    }
-    setIsRestoring(false);
-    if (result.kind === 'ok') {
-      const name = result.data;
+  const client = useQueryClient();
+  const sentRef = useRef<AbortController>(null);
+  // Without what asked for it, nothing is left to hear the answer.
+  useEffect(() => () => sentRef.current?.abort(), []);
+  const mutationKey = ['restore-form', templateId];
+  const {mutate, isPending} = useMutation({
+    mutationKey,
+    mutationFn: async ({signal}: Restoring) => {
+      const {data} = await restoreTemplate({
+        path: {template_id: templateId},
+        signal,
+        throwOnError: true,
+      });
+      dropIfLeft(signal);
+      return data.name;
+    },
+    onSuccess(name, {oldName}) {
       onDone({kind: 'restored', oldName: oldName ?? name, name});
-    } else if (
-      result.kind === 'refused' &&
-      result.code === 'template_not_found'
-    ) {
-      onDone({kind: 'purged'});
-    } else {
-      const reason = result.kind === 'refused' ? result.message : undefined;
-      onDone({kind: 'restoreFailed', reason});
-    }
-  }
+    },
+    onError(error) {
+      const failure = failureOf(error);
+      if (failure.kind === 'cancelled') {
+        return;
+      }
+      if (failure.kind === 'refused' && failure.code === 'template_not_found') {
+        onDone({kind: 'purged'});
+      } else {
+        const reason = failure.kind === 'refused' ? failure.message : undefined;
+        onDone({kind: 'restoreFailed', reason});
+      }
+    },
+    onSettled() {
+      askAgain(client, listTemplatesQueryKey());
+      askAgain(client, listRecycleBinQueryKey());
+    },
+  });
 
   return {
-    isRestoring,
+    isRestoring: isPending,
     restore(oldName) {
-      if (!isRestoring) {
-        void send(oldName);
-      }
+      unlessRunning(client, {mutationKey}, () => {
+        sentRef.current = new AbortController();
+        mutate({oldName, signal: sentRef.current.signal});
+      });
     },
   };
 }

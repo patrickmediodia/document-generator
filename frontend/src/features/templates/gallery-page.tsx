@@ -21,10 +21,11 @@ import {useFocusFromBin, useReturnedFocus} from './focus-returned-card';
 import {useForgetBehindBin} from './results/use-result';
 import {useGalleryActions} from './use-gallery-actions';
 import {useGalleryRefs} from './use-gallery-refs';
-import {useRefreshOnReturn} from './gallery/use-refresh-on-return';
+import {useKeptFocus} from './use-kept-focus';
 import {useFileDrop} from './upload/use-file-drop';
 import {useTemplateDialogs} from './use-template-dialogs';
-import {useTemplateList} from './gallery/use-template-list';
+import {galleryQuery} from './template-lists';
+import {useServerList} from './use-server-list';
 
 const useStyles = makeStyles({
   page: {
@@ -52,8 +53,6 @@ const useStyles = makeStyles({
 interface GalleryPageProps {
   /** False while a form covers the gallery. */
   isShown: boolean;
-  /** A new number each time the address leaves a form. */
-  visit: number;
   /** The template whose form the person has just left. */
   returnedFrom: string | undefined;
   /** A new number above 0 each time the person leaves the recycle bin. */
@@ -64,7 +63,6 @@ interface GalleryPageProps {
 
 export function GalleryPage({
   isShown,
-  visit,
   returnedFrom,
   binVisits = 0,
   isBehindBin,
@@ -74,17 +72,18 @@ export function GalleryPage({
   const pageRef = useRef<HTMLElement>(null);
   const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
     refs;
-  const templateList = useTemplateList(visit);
-  const {list, templates, loadedVisit, reload} = templateList;
-  useFocusFromBin(binVisits, binLinkRef);
-  // Focus goes back once the form is gone and the list is here.
-  useReturnedFocus(isShown && loadedVisit === visit, returnedFrom, headingRef);
   const [search, setSearch] = useState('');
   const dialogs = useTemplateDialogs(!isShown);
   const isCovered = !isShown || dialogs.fingerprinted !== undefined;
-  useRefreshOnReturn(templateList, isCovered, headingRef);
+  const {list, templates, arrivedAt, isSettled, reload} = useServerList({
+    query: galleryQuery,
+    isCovered,
+  });
+  useFocusFromBin(binVisits, binLinkRef);
+  useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
+  useKeptFocus(arrivedAt, isCovered, headingRef);
   const {result, clear, upload, deleting, handlers, pending} =
-    useGalleryActions(refs, templateList, () => setSearch(''));
+    useGalleryActions(refs, () => setSearch(''));
   useForgetBehindBin(isBehindBin, clear);
   const takesDrops =
     !isCovered && list.status === 'ready' && upload.fileName === undefined;

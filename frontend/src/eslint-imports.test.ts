@@ -68,7 +68,84 @@ const faults: Fault[] = [
     rule: 'no-restricted-imports',
     message: 'A new package',
   },
+  {
+    fault: 'checks written by hand',
+    file: feature,
+    code: "import * as v from 'valibot';",
+    rule: 'no-restricted-imports',
+    message: 'A new package',
+  },
+  {
+    fault: 'another TanStack package',
+    file: 'src/app/a.tsx',
+    code: "import {a} from '@tanstack/react-router';",
+    rule: 'no-restricted-imports',
+    message: 'A new package',
+  },
+  {
+    fault: 'server data loaded in lib',
+    file: 'src/lib/a.ts',
+    code: "import {useQuery} from '@tanstack/react-query';",
+    rule: 'no-restricted-imports',
+    message: 'lib/ has no React',
+  },
+  {
+    fault: 'a feature that sets up the generated client',
+    file: 'src/features/a/a.ts',
+    code: "import {createClient} from '@/api/client';",
+    rule: 'no-restricted-imports',
+    message: 'Only lib/ sets up the generated client',
+  },
+  {
+    fault: 'the app that sends a request',
+    file: 'src/app/a.ts',
+    code: "import {listTemplates} from '@/api/sdk.gen';",
+    rule: 'no-restricted-imports',
+    message: 'Ask the server from a feature',
+  },
+  {
+    fault: 'shared code that asks the server',
+    file: 'src/components/a.ts',
+    code: "import {listTemplatesOptions} from '@/api/@tanstack/react-query.gen';",
+    rule: 'no-restricted-imports',
+    message: 'Ask the server from a feature',
+  },
+  {
+    fault: 'the app that sets up the generated client',
+    file: 'src/app/a.ts',
+    code: "import {client} from '../api/client.gen';",
+    rule: 'no-restricted-imports',
+    message: 'Only lib/ sets up the generated client',
+  },
 ];
+
+test(
+  'lint lets a feature ask the server',
+  async () => {
+    const code = [
+      "import {listTemplatesOptions} from '@/api/@tanstack/react-query.gen';",
+      "import {listTemplates} from '@/api/sdk.gen';",
+    ].join('\n');
+    const rule = 'no-restricted-imports';
+    expect(
+      await reportsFor({fault: '', file: feature, code, rule}),
+    ).toStrictEqual([]);
+  },
+  lintTimeout,
+);
+
+test.each(['src/app/a.tsx', 'src/components/a.tsx', feature])(
+  'lint lets %s load server data, and read the generated types',
+  async (file) => {
+    const code = [
+      "import {useQuery} from '@tanstack/react-query';",
+      "import type {Template} from '@/api/types.gen';",
+    ].join('\n');
+    const rule = 'no-restricted-imports';
+    expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
+  },
+  lintTimeout,
+);
 
 test.each(faults)(
   'lint reports $fault',

@@ -5,11 +5,13 @@ import {afterEach, expect, test} from 'vitest';
 
 import {
   binnedAnswer,
+  idOf,
   listOf,
   refusal,
   restoredAnswer,
   summary,
   templateAnswer,
+  summaryIn,
 } from '../api-answers.test-helper';
 import {
   chooseFiles,
@@ -78,13 +80,15 @@ async function uploadBinned(
   sameName: ReturnType<typeof summary> | null,
   restored = invoice,
 ) {
-  const list = sameName ? [sameName, other] : [other];
-  renderGallery((request) => {
+  let list = sameName ? [sameName, other] : [other];
+  renderGallery(async (request) => {
     if (request.startsWith('POST /api/templates?')) {
       return binnedAnswer(invoice, deletedAt, sameName);
     }
     if (request.startsWith('POST')) {
-      return restoredAnswer(restored);
+      const answer = restoredAnswer(restored);
+      list = [await summaryIn(answer), ...list];
+      return answer;
     }
     return request === 'GET /api/templates'
       ? listOf(...list)
@@ -105,7 +109,7 @@ test('offers to restore the uploaded file', async () => {
 });
 
 test('offers the template that has the name now first', async () => {
-  const current = {...summary('Invoice'), id: 'the newer one'};
+  const current = {...summary('Invoice'), id: idOf('the newer one')};
   const renamed = {...summary('Invoice (2)'), id: invoice.id};
   await uploadBinned(current, renamed);
 
@@ -127,7 +131,7 @@ test('offers the template that has the name now first', async () => {
 });
 
 test('moves to the card of the template that has the name now', async () => {
-  const current = {...summary('Invoice'), id: 'the newer one'};
+  const current = {...summary('Invoice'), id: idOf('the newer one')};
   await uploadBinned(current);
 
   fireEvent.click(screen.getByRole('button', {name: 'Show current'}));

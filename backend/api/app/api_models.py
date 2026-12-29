@@ -21,7 +21,7 @@ class HealthResponse(BaseModel):
 class CheckboxField(BaseModel):
     id: str = Field(..., title="Id")
     label: str = Field(..., title="Label")
-    occurrences: int = Field(..., title="Occurrences")
+    occurrences: int = Field(..., ge=0, title="Occurrences")
     type: Literal["checkbox"] = Field(..., title="Type")
     checked: StrictBool = Field(
         False,
@@ -43,7 +43,7 @@ class ChoiceOption(BaseModel):
 class DateField(BaseModel):
     id: str = Field(..., title="Id")
     label: str = Field(..., title="Label")
-    occurrences: int = Field(..., title="Occurrences")
+    occurrences: int = Field(..., ge=0, title="Occurrences")
     type: Literal["date"] = Field(..., title="Type")
     date_format: str | None = Field(..., title="Date Format")
     start: str = Field(
@@ -106,10 +106,11 @@ class DeletedTemplate(BaseModel):
     days_left: int = Field(
         ...,
         description="Days the app still has to run. 0: within a day.",
+        ge=0,
         title="Days Left",
     )
     size: int = Field(
-        ..., description="The bytes that its files take.", title="Size"
+        ..., description="The bytes that its files take.", ge=0, title="Size"
     )
     sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
 
@@ -119,13 +120,13 @@ class TemplateSummary(BaseModel):
     name: str = Field(..., title="Name")
     uploaded_at: AwareDatetime = Field(..., title="Uploaded At")
     sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
-    field_count: int = Field(..., title="Field Count")
+    field_count: int = Field(..., ge=0, title="Field Count")
 
 
 class TextField(BaseModel):
     id: str = Field(..., title="Id")
     label: str = Field(..., title="Label")
-    occurrences: int = Field(..., title="Occurrences")
+    occurrences: int = Field(..., ge=0, title="Occurrences")
     type: Literal["text"] = Field(..., title="Type")
     start: str = Field(
         "",
@@ -137,7 +138,7 @@ class TextField(BaseModel):
 class ChoiceField(BaseModel):
     id: str = Field(..., title="Id")
     label: str = Field(..., title="Label")
-    occurrences: int = Field(..., title="Occurrences")
+    occurrences: int = Field(..., ge=0, title="Occurrences")
     type: Literal["choice"] = Field(..., title="Type")
     allows_other: StrictBool = Field(..., title="Allows Other")
     options: list[ChoiceOption] = Field(..., title="Options")

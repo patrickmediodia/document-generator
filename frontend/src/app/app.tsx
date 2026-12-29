@@ -6,11 +6,14 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
+import {QueryClientProvider} from '@tanstack/react-query';
+import {useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {AppBar} from './app-bar';
 import {ErrorBoundary} from './error-boundary';
 import {Pages} from './pages';
+import {createQueryClient} from './query-client';
 import {useSystemTheme} from './use-system-theme';
 
 const useDocumentStyles = makeStaticStyles({body: {margin: 0}});
@@ -29,15 +32,18 @@ export function App(): ReactElement {
   useDocumentStyles();
   const styles = useStyles();
   const theme = useSystemTheme();
+  const [queryClient] = useState(createQueryClient);
 
   return (
     <FluentProvider theme={theme}>
       <ErrorBoundary>
         <AriaLiveAnnouncer>
-          <div className={styles.window}>
-            <AppBar />
-            <Pages />
-          </div>
+          <QueryClientProvider client={queryClient}>
+            <div className={styles.window}>
+              <AppBar />
+              <Pages />
+            </div>
+          </QueryClientProvider>
         </AriaLiveAnnouncer>
       </ErrorBoundary>
     </FluentProvider>

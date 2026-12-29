@@ -11,20 +11,21 @@ import {ArrowLeftRegular} from '@fluentui/react-icons';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
+import type {DeletedTemplate} from '@/api/types.gen';
 import {appName} from '@/app-name.json';
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 import {galleryAddress} from '@/lib/addresses';
 
 import {BinContents} from './bin-contents';
-import type {DeletedTemplate} from './bin-api';
+import {binQuery, useTemplateLists} from '../template-lists';
 import {nameId} from './bin-name-id';
 import {PurgeDialog} from './purge-dialog';
-import {useBinList} from './use-bin-list';
 import {useRestore} from '../restore/use-restore';
 import {ResultBar} from '../results/result-bar';
 import {useResult} from '../results/use-result';
-import {useRefreshOnReturn} from '../gallery/use-refresh-on-return';
+import {useKeptFocus} from '../use-kept-focus';
+import {useServerList} from '../use-server-list';
 
 const useStyles = makeStyles({
   page: {
@@ -119,23 +120,24 @@ function useStable<Value>(call: (value: Value) => void) {
 
 export function BinPage(): ReactElement {
   const styles = useStyles();
-  const bin = useBinList();
   const {result, show, clear} = useResult();
   const resultRef = useRef<HTMLDivElement>(null);
-  const {headingRef, removeRow} = useRemoval(bin.remove, resultRef);
-  const templates = bin.list.status === 'ready' ? bin.list.templates : [];
   const [doomed, setDoomed] = useState<DeletedTemplate>();
+  const isCovered = doomed !== undefined;
+  const bin = useServerList({query: binQuery, isCovered});
+  const {templates} = bin;
+  const lists = useTemplateLists();
+  const {headingRef, removeRow} = useRemoval(lists.removeFromBin, resultRef);
   function remove(templateId: string) {
     removeRow(templates, templateId);
   }
   const restoring = useRestore({
     onRestored: ({summary}) => remove(summary.id),
     onPurged: remove,
-    onFailed: bin.refresh,
     show,
   });
   const restore = useStable(restoring.restore);
-  useRefreshOnReturn(bin, doomed !== undefined, headingRef);
+  useKeptFocus(bin.arrivedAt, isCovered, headingRef);
   // Fluent types this ref as never with React 19.3 types, which still allow the
   // callback ref that this returns.
   const titleRef = useMergedRefs(headingRef);
@@ -207,13 +209,10 @@ export function BinPage(): ReactElement {
           onCancel={() => {
             setDoomed(undefined);
             // An attempt without an answer may have changed the bin.
-            bin.refresh();
+            lists.refresh();
           }}
           onPurged={() => answered('removedForGood')}
-          onLeftBin={() => {
-            answered('leftBin');
-            bin.refresh();
-          }}
+          onLeftBin={() => answered('leftBin')}
         />
       )}
     </main>

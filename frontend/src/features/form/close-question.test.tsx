@@ -3,6 +3,7 @@
 import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
+import {later, refusal} from '../templates/api-answers.test-helper';
 import {hasFocus} from '../templates/gallery.test-helper';
 import {
   checkbox,
@@ -20,14 +21,16 @@ import {
 const address = `#/templates/${templateId}`;
 const fields = [text('Client'), text('Total'), checkbox('Paid', true)];
 
+const save = vi.fn<() => void>();
+
 beforeEach(() => {
   Object.assign(URL, {
     createObjectURL: () => 'blob:document',
     revokeObjectURL: vi.fn<(url: string) => void>(),
   });
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
-    // Nothing is saved.
-  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+    save.mockClear(),
+  );
 });
 
 afterEach(async () => {
@@ -208,6 +211,28 @@ test('closes freely after a download, and asks again after a change', async () =
 
   expectNoQuestion();
   await expectClosed();
+});
+
+test('a partial download leaves the answers unsaved', async () => {
+  await openForm(
+    library(
+      fields,
+      () =>
+        new Response('part', {
+          status: 206,
+          headers: documentResponse().headers,
+        }),
+    ),
+  );
+  write('Client', 'Ada');
+  write('Total', '12');
+
+  fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+
+  await screen.findByText("Couldn't make the document.");
+  expect(save).not.toHaveBeenCalled();
+  close();
+  await expect(question()).resolves.toBeDefined();
 });
 
 test('asks when an answer is taken back after a download', async () => {
@@ -549,15 +574,61 @@ test('asks on another template’s address, and opens it on discard', async () =
   expect(textbox('Client').value).toBe('');
 });
 
-test('forgets the answers when the browser brings the page back', async () => {
-  await openForm();
-  write('Client', 'Ada');
-
+function bringPageBack() {
   act(() => {
     window.dispatchEvent(
       new PageTransitionEvent('pageshow', {persisted: true}),
     );
   });
+}
+
+async function reloadWith(respond: () => Response | Promise<Response>) {
+  const api = library(fields);
+  let restored = false;
+  await openForm((request, init) =>
+    restored && request === `GET /api/templates/${templateId}`
+      ? respond()
+      : api(request, init),
+  );
+  restored = true;
+  bringPageBack();
+}
+
+test('shows a deletion when the browser brings the page back', async () => {
+  await reloadWith(() => refusal(404, 'Gone.', 'template_not_found'));
+
+  await expect(
+    screen.findByText('This template was deleted for good'),
+  ).resolves.toBeDefined();
+});
+
+test('keeps the previous template hidden after a bad reload and during retry', async () => {
+  const retry = later();
+  let failed = false;
+  await reloadWith(() => {
+    if (failed) {
+      return retry.answer;
+    }
+    failed = true;
+    return Response.json({});
+  });
+  await screen.findByText("Couldn't load this template");
+
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+
+  await screen.findByText('Loading template…');
+  expect(screen.queryByRole('textbox', {name: 'Client'})).toBeNull();
+  retry.send(templateResponse([text('Name')], 'Invoice'));
+  await expect(
+    screen.findByText('Invoice', {selector: 'h1'}),
+  ).resolves.toBeDefined();
+});
+
+test('forgets the answers when the browser brings the page back', async () => {
+  await openForm();
+  write('Client', 'Ada');
+
+  bringPageBack();
 
   await screen.findByText('Offer', {selector: 'h1'});
   await waitFor(() => expect(textbox('Client').value).toBe(''));

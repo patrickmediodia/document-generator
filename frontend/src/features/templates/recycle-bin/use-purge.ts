@@ -1,8 +1,11 @@
 /* Deletes one template in the bin for good. */
-import {useRef, useState} from 'react';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 
-import {useRequestSignal} from '@/components/use-request-signal';
+import {unlessRunning} from '@/components/unless-running';
+import {failureOf} from '@/lib/api-failure';
+import type {Failure} from '@/lib/api-failure';
 
+import {useTemplateLists} from '../template-lists';
 import {purgeTemplate} from './bin-api';
 
 interface Purge {
@@ -18,49 +21,47 @@ interface PurgeOptions {
   onLeftBin: () => void;
 }
 
+function hasLeftBin(failure: Failure): boolean {
+  return failure.kind === 'refused' && failure.code === 'template_not_found';
+}
+
+/** Why it failed, unless the question ends because it has left the bin. */
+function reasonOf(error: Error | null): string | undefined {
+  if (error === null) {
+    return undefined;
+  }
+  const failure = failureOf(error);
+  if (hasLeftBin(failure)) {
+    return undefined;
+  }
+  return failure.kind === 'refused'
+    ? failure.message
+    : "The app didn't respond. Try again.";
+}
+
 export function usePurge(
   templateId: string,
   {onPurged, onLeftBin}: PurgeOptions,
 ): Purge {
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  // State alone would let a second request in before the page renders again.
-  const sendingRef = useRef(false);
-  const {newSignal} = useRequestSignal();
-
-  async function send() {
-    sendingRef.current = true;
-    setIsDeleting(true);
-    setFailure(undefined);
-
-    const result = await purgeTemplate(templateId, newSignal());
-    if (result.kind === 'cancelled') {
-      return;
-    }
-    if (result.kind === 'ok') {
-      onPurged();
-      return;
-    }
-    if (result.kind === 'refused' && result.code === 'template_not_found') {
-      onLeftBin();
-      return;
-    }
-    sendingRef.current = false;
-    setIsDeleting(false);
-    setFailure(
-      result.kind === 'refused'
-        ? result.message
-        : "The app didn't respond. Try again.",
-    );
-  }
-
-  return {
-    isDeleting,
-    failure,
-    confirm() {
-      if (!sendingRef.current) {
-        void send();
+  const client = useQueryClient();
+  const {refresh} = useTemplateLists();
+  const mutationKey = ['purge', templateId];
+  const {mutate, isPending, error} = useMutation({
+    mutationKey,
+    // Leaving the page does not end a deletion that has been confirmed.
+    mutationFn: async () => purgeTemplate(templateId),
+    onSuccess: onPurged,
+    onError(failed) {
+      if (hasLeftBin(failureOf(failed))) {
+        onLeftBin();
       }
     },
+    onSettled: () => refresh(),
+  });
+
+  return {
+    isDeleting: isPending,
+    failure: reasonOf(error),
+    confirm: () => unlessRunning(client, {mutationKey}, mutate),
   };
 }

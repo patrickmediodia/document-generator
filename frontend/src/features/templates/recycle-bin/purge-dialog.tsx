@@ -15,12 +15,12 @@ import {
 } from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
+import type {DeletedTemplate} from '@/api/types.gen';
 import {isolated} from '@/lib/isolate-name';
 import {useDialogStyles} from '@/components/dialog-styles';
 
 import {countsOncePerPress} from '@/components/repeated-presses';
 
-import type {DeletedTemplate} from './bin-api';
 import {usePurge} from './use-purge';
 
 const useStyles = makeStyles({
