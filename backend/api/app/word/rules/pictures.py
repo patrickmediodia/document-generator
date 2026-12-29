@@ -11,7 +11,7 @@ import zlib
 from app import errors
 from app.word import refusals
 
-# More than the header of a compressed metafile takes.
+# Allow room for a gzip header without reading the whole metafile.
 START_BYTES = 1024
 _XML = re.compile(rb"(?:\xef\xbb\xbf|\xff\xfe|\xfe\xff)?[\0 \t\r\n]*<")
 _METAFILES = {
@@ -73,11 +73,8 @@ def is_xml(start: bytes) -> bool:
     return _XML.match(start) is not None
 
 
-def check(start: bytes) -> None:
-    """Refuses a picture that is not in an allowed format.
-
-    XML passes, to be judged as a drawing, and so does an empty picture, which
-    draws nothing.
+def check_binary(start: bytes) -> None:
+    """Checks the format of a nonempty binary picture.
 
     Args:
         start: The picture's first `START_BYTES` bytes.
@@ -86,8 +83,7 @@ def check(start: bytes) -> None:
         errors.RefusedError: It starts as no allowed format does.
     """
     if start and not (
-        is_xml(start)
-        or _RASTER.match(start)
+        _RASTER.match(start)
         or _METAFILE.match(start)
         or _is_compressed_metafile(start)
     ):

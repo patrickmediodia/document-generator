@@ -31,7 +31,7 @@ _OFFICE_KINDS = _all(
     _OFFICE,
     """
     officeDocument styles settings fontTable font theme themeOverride numbering
-    webSettings header footer footnotes endnotes comments image chart
+    webSettings header footer footnotes endnotes comments chart
     chartUserShapes diagramData diagramLayout diagramQuickStyle diagramColors
     glossaryDocument customXml customXmlProps extended-properties
     custom-properties printerSettings package
@@ -43,7 +43,6 @@ _MICROSOFT_KINDS = _all(
     2007/relationships/customData
     2007/relationships/customDataProps
     2007/relationships/diagramDrawing
-    2007/relationships/hdphoto
     2007/relationships/stylesWithEffects
     2011/relationships/chartColorStyle
     2011/relationships/chartStyle
@@ -72,24 +71,24 @@ _CORE_PROPERTIES = (
     "http://schemas.openxmlformats.org/officedocument/2006/relationships/"
     "metadata/core-properties"
 )
-_LISTED = (
-    _OFFICE_KINDS
-    | _MICROSOFT_KINDS
-    | _PACKAGE_KINDS
-    | {_HYPERLINK, _TEMPLATE, _CORE_PROPERTIES}
-)
-
-
 PICTURE_KINDS = frozenset(
     (
         f"{_OFFICE}image",
         "http://schemas.microsoft.com/office/2007/relationships/hdphoto",
     )
 )
+_LISTED = (
+    _OFFICE_KINDS
+    | _MICROSOFT_KINDS
+    | _PACKAGE_KINDS
+    | PICTURE_KINDS
+    | {_HYPERLINK, _TEMPLATE, _CORE_PROPERTIES}
+)
 # The listed types whose parts are not XML.
 NOT_XML = (
-    _all(_OFFICE, "image font printerSettings package hyperlink")
-    | {_TEMPLATE}
+    PICTURE_KINDS
+    | _all(_OFFICE, "font printerSettings package")
+    | {_TEMPLATE, _HYPERLINK}
     | _all(
         "http://schemas.openxmlformats.org/package/2006/relationships/",
         """
@@ -100,7 +99,7 @@ NOT_XML = (
     )
     | _all(
         "http://schemas.microsoft.com/office/",
-        "2007/relationships/hdphoto 2007/relationships/customData",
+        "2007/relationships/customData",
     )
 )
 

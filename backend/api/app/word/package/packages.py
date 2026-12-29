@@ -143,9 +143,10 @@ def _checked_pictures(
     found: set[str] = set()
     for name in names:
         start = package.start(name, pictures.START_BYTES)
-        pictures.check(start)
         if pictures.is_xml(start):
             found.add(name)
+        else:
+            pictures.check_binary(start)
     return found
 
 

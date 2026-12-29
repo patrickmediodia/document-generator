@@ -44,11 +44,8 @@ def _declares_type(data: bytes) -> bool:
     return False
 
 
-def _is_read_one_way(data: bytes) -> bool:
-    """Tells whether every XML reader takes the same encoding for a part.
-
-    LibreOffice does not look for the encoding as the app's reader does, and
-    takes one that is only named in a comment.
+def _has_allowed_encoding(data: bytes) -> bool:
+    """Checks the bytes and any encoding declaration against the same codec.
 
     Returns:
         True for UTF-8, or UTF-16 with its mark, that declares just that or
@@ -93,6 +90,6 @@ def parse(data: bytes) -> etree._Element:
         raise errors.RefusedError(*refusals.DAMAGED) from error
     if root.getroottree().docinfo.doctype:
         raise errors.RefusedError(*refusals.TYPE_DECLARED)
-    if not _is_read_one_way(data):
+    if not _has_allowed_encoding(data):
         raise errors.RefusedError(*refusals.DAMAGED)
     return root
