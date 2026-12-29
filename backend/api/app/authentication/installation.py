@@ -32,7 +32,7 @@ class Installation:
         self._next_refresh = 0.0
 
     async def refresh_logout_keys(self) -> jwk.KeySet:
-        """Shares one forced refresh per five seconds across unknown key IDs."""
+        """Returns the keys, forcing at most one refresh per five seconds."""
         async with self._refresh_lock:
             now = time.monotonic()
             force = now >= self._next_refresh
