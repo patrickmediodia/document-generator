@@ -41,7 +41,6 @@ export default defineConfig({
   output: {
     // generate_api.py says where, so that it can check without writing.
     path: process.env.API_CLIENT_OUTPUT ?? 'src/api',
-    // Code imports from the generated files themselves.
     entryFile: false,
     header: [
       '// Generated from openapi.yaml. Do not edit.',
@@ -62,6 +61,17 @@ export default defineConfig({
     {
       name: 'valibot',
       $resolvers: {
+        string(ctx) {
+          if (ctx.schema.format !== 'date-time') return undefined;
+          const {v} = ctx.plugin.imports;
+          return [
+            $(v).attr('string').call(),
+            $(v).attr('isoTimestamp').call(),
+            $(v)
+              .attr('check')
+              .call($.expr('(value) => Number.isFinite(Date.parse(value))')),
+          ];
+        },
         // A tab left open during an update must still take a code that it
         // does not know. The TypeScript types still list the codes.
         enum: (ctx) => $(ctx.plugin.imports.v).attr('string').call(),

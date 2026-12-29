@@ -45,6 +45,10 @@ test('shows the message of a notice with a code that it lacks', async () => {
 const invoice = summary('Invoice');
 
 const unusable: [string, () => Response][] = [
+  [
+    'an unreadable upload time',
+    () => listOf({...invoice, uploaded_at: '2026-01-01T12:00:00+01'}),
+  ],
   ['the wrong shape', () => Response.json({templates: {}})],
   [
     'a count below 0',

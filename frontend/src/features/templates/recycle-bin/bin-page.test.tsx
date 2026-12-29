@@ -133,6 +133,15 @@ test('lists what is in the bin and how long it stays', async () => {
   expect(rows[2]).toContain('Removed for good within a day');
 });
 
+test('reports a list failure for an unreadable deletion time', async () => {
+  await openBin({
+    list: () =>
+      binOf({...deleted('Invoice'), deleted_at: '2026-01-01T12:00:00+01'}),
+  });
+
+  expect(screen.getByText("Couldn't load the recycle bin")).toBeDefined();
+});
+
 test('says that the bin is empty', async () => {
   await openBin({list: () => binOf()});
 

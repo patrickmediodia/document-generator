@@ -103,7 +103,11 @@ export const vErrorResponse = v.object({
 export const vDeletedTemplate = v.object({
   id: v.pipe(v.string(), v.uuid()),
   name: v.string(),
-  deleted_at: v.pipe(v.string(), v.isoTimestamp()),
+  deleted_at: v.pipe(
+    v.string(),
+    v.isoTimestamp(),
+    v.check((value) => Number.isFinite(Date.parse(value))),
+  ),
   days_left: v.pipe(v.number(), v.integer(), v.minValue(0)),
   size: v.pipe(v.number(), v.integer(), v.minValue(0)),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
@@ -122,7 +126,11 @@ export const vRecycleBin = v.object({
 export const vTemplateSummary = v.object({
   id: v.pipe(v.string(), v.uuid()),
   name: v.string(),
-  uploaded_at: v.pipe(v.string(), v.isoTimestamp()),
+  uploaded_at: v.pipe(
+    v.string(),
+    v.isoTimestamp(),
+    v.check((value) => Number.isFinite(Date.parse(value))),
+  ),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
   field_count: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
@@ -161,7 +169,11 @@ export const vTemplateField = v.variant('type', [
 export const vTemplate = v.object({
   id: v.pipe(v.string(), v.uuid()),
   name: v.string(),
-  uploaded_at: v.pipe(v.string(), v.isoTimestamp()),
+  uploaded_at: v.pipe(
+    v.string(),
+    v.isoTimestamp(),
+    v.check((value) => Number.isFinite(Date.parse(value))),
+  ),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
   fields: v.array(vTemplateField),
   notices: v.array(vNotice),
@@ -173,11 +185,21 @@ export const vTemplate = v.object({
 export const vStoredTemplate = v.object({
   id: v.pipe(v.string(), v.uuid()),
   name: v.string(),
-  uploaded_at: v.pipe(v.string(), v.isoTimestamp()),
+  uploaded_at: v.pipe(
+    v.string(),
+    v.isoTimestamp(),
+    v.check((value) => Number.isFinite(Date.parse(value))),
+  ),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
   fields: v.array(vTemplateField),
   notices: v.array(vNotice),
-  deleted_at: v.nullish(v.pipe(v.string(), v.isoTimestamp())),
+  deleted_at: v.nullish(
+    v.pipe(
+      v.string(),
+      v.isoTimestamp(),
+      v.check((value) => Number.isFinite(Date.parse(value))),
+    ),
+  ),
   same_name: v.nullish(vTemplateName),
 });
 

@@ -227,14 +227,17 @@ test('reads when a stored template was deleted', async () => {
   });
 });
 
-test('does not use an answer whose time of deletion is no time', async () => {
-  const wrong = {...created, deleted_at: 'yesterday'};
-  serveApi(() => Response.json(wrong, {status: 200}));
+test.each(['yesterday', '2026-01-01T12:00:00+01'])(
+  'rejects the deletion time %s on a stored template',
+  async (deletedAt) => {
+    const wrong = {...created, deleted_at: deletedAt};
+    serveApi(() => Response.json(wrong, {status: 200}));
 
-  await expect(
-    uploadTemplate(invoiceUpload(), neverAborted()),
-  ).resolves.toStrictEqual({kind: 'unanswered'});
-});
+    await expect(
+      uploadTemplate(invoiceUpload(), neverAborted()),
+    ).resolves.toStrictEqual({kind: 'unanswered'});
+  },
+);
 
 test.each([
   {status: 403, code: 'request_not_allowed'},
