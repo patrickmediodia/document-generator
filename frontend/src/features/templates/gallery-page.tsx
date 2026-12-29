@@ -64,7 +64,7 @@ export function GalleryPage({
   const styles = useStyles();
   const refs = useGalleryRefs();
   const pageRef = useRef<HTMLElement>(null);
-  const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
+  const {headingRef, uploadButtonRef, fileInputRef, searchRef, moreButtonRef} =
     refs;
   const {view, search, setSearch, fromBin, messages} = useGallerySession();
   const dialogs = useTemplateDialogs(!isShown);
@@ -73,7 +73,7 @@ export function GalleryPage({
     query: galleryQuery,
     isCovered,
   });
-  useFocusFromBin(fromBin, binLinkRef);
+  useFocusFromBin(fromBin, moreButtonRef);
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);
   const {upload, deleting, onDelete, onAction, pending} = useGalleryActions(
@@ -87,7 +87,7 @@ export function GalleryPage({
 
   return (
     <main ref={pageRef} className={styles.page} {...keepsFocusThroughSeries}>
-      <GalleryToolbar headingRef={headingRef} binLinkRef={binLinkRef}>
+      <GalleryToolbar headingRef={headingRef} moreButtonRef={moreButtonRef}>
         {templates.length > 0 && (
           <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
         )}

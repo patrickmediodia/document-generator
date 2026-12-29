@@ -39,10 +39,10 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
   await openTwo(page, request);
   const search = page.getByRole('searchbox');
 
-  await expectNextStop(page, page.getByRole('link', {name: 'Recycle bin'}));
   await expectNextStop(page, search);
   await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, button(page, 'View, Gallery'));
+  await expectNextStop(page, button(page, 'More'));
   await expectNextStop(page, cardLink(page, 'Invoice'));
   await expectNextStop(page, fingerprint(page, 'Invoice'));
   await expectNextStop(page, button(page, 'Delete Invoice'));
@@ -158,6 +158,7 @@ for (const width of [320, 1280]) {
     ).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(button(page, 'View, Table')).toBeFocused();
+    await expectNextStop(page, button(page, 'More'));
     await expectNextStop(page, cardLink(page, 'Invoice'));
     await page.keyboard.press('Enter');
     await expect(
@@ -170,5 +171,46 @@ for (const width of [320, 1280]) {
     await expectNextStop(page, fingerprint(page, 'Invoice'));
     await expectNextStop(page, button(page, 'Delete Invoice'));
     await expectNextStop(page, cardLink(page, 'Offer'));
+  });
+}
+
+for (const width of [320, 1280]) {
+  test(`dismisses toolbar menus and tabs onward at ${width}px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 568});
+    await openTwo(page, request);
+    const view = button(page, 'View, Gallery');
+    const more = button(page, 'More');
+    await expectNextStop(page, page.getByRole('searchbox'));
+    await expectNextStop(page, button(page, 'Upload'));
+    await expectNextStop(page, view);
+    await page.keyboard.press('Space');
+    const gallery = page.getByRole('menuitemradio', {name: 'Gallery'});
+    await expect(gallery).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(
+      page.getByRole('menuitemradio', {name: 'Table'}),
+    ).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(gallery).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(view).toBeFocused();
+    await expect(page.getByRole('menu')).toBeHidden();
+    await page.keyboard.press('Enter');
+    await expect(gallery).toBeFocused();
+    await expectNextStop(page, more);
+    await expect(page.getByRole('menu')).toBeHidden();
+    await page.keyboard.press('Space');
+    const bin = page.getByRole('menuitem', {name: 'Recycle bin'});
+    await expect(bin).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await expect(bin).toBeHidden();
+    await page.keyboard.press('Enter');
+    await expect(bin).toBeFocused();
+    await expectNextStop(page, cardLink(page, 'Invoice'));
+    await expect(bin).toBeHidden();
   });
 }

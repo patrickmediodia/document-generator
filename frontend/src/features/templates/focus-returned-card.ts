@@ -45,14 +45,14 @@ export function useReturnedFocus(
 /** Back from the recycle bin, the way to it has focus again. */
 export function useFocusFromBin(
   fromBin: boolean,
-  binLinkRef: RefObject<HTMLAnchorElement | null>,
+  moreButtonRef: RefObject<HTMLButtonElement | null>,
 ): void {
   useEffect(() => {
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- A move by the address has no handler in the gallery.
     if (fromBin) {
-      binLinkRef.current?.focus();
+      moreButtonRef.current?.focus();
     }
-  }, [fromBin, binLinkRef]);
+  }, [fromBin, moreButtonRef]);
 }
 
 /** A card that "Undo" has just brought back. */

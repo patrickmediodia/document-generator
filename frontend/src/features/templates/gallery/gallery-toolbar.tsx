@@ -1,37 +1,49 @@
 /* The gallery's heading, the way to the recycle bin and its controls. */
-import {makeStyles, tokens, typographyStyles} from '@fluentui/react-components';
-import {BinRecycleRegular} from '@fluentui/react-icons';
+import {
+  Button,
+  makeStyles,
+  Menu,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  Tooltip,
+  useMergedRefs,
+  tokens,
+  typographyStyles,
+} from '@fluentui/react-components';
+import {BinRecycleRegular, MoreHorizontalRegular} from '@fluentui/react-icons';
 import type {ReactElement, ReactNode, Ref} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
-import {AppButton} from '@/components/app-links';
+import {AppMenuItem} from '@/components/app-links';
 
 const useStyles = makeStyles({
   toolbar: {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: tokens.spacingHorizontalL,
+    columnGap: tokens.spacingHorizontalS,
     rowGap: tokens.spacingVerticalM,
+    [belowSmall]: {justifyContent: 'space-between'},
   },
   heading: {
     ...typographyStyles.title2,
     margin: 0,
     marginInlineEnd: 'auto',
-    [belowSmall]: typographyStyles.title3,
+    [belowSmall]: {...typographyStyles.title3, width: '100%'},
   },
 });
 
 interface GalleryToolbarProps {
   headingRef: Ref<HTMLHeadingElement>;
-  binLinkRef: Ref<HTMLAnchorElement>;
-  /** Upload, search and layout controls. */
+  moreButtonRef: Ref<HTMLButtonElement>;
+  /** Search, upload and layout controls. */
   children: ReactNode;
 }
 
 export function GalleryToolbar({
   headingRef,
-  binLinkRef,
+  moreButtonRef,
   children,
 }: GalleryToolbarProps): ReactElement {
   const styles = useStyles();
@@ -41,15 +53,26 @@ export function GalleryToolbar({
       <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
         Templates
       </h1>
-      <AppButton
-        ref={binLinkRef}
-        appearance="subtle"
-        icon={<BinRecycleRegular />}
-        to="/recycle-bin"
-      >
-        Recycle bin
-      </AppButton>
       {children}
+      <Menu positioning={{position: 'below', align: 'end'}}>
+        <MenuTrigger disableButtonEnhancement>
+          <Tooltip content="More" relationship="inaccessible">
+            <Button
+              ref={useMergedRefs(moreButtonRef)}
+              appearance="subtle"
+              aria-label="More"
+              icon={<MoreHorizontalRegular />}
+            />
+          </Tooltip>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <AppMenuItem icon={<BinRecycleRegular />} to="/recycle-bin">
+              Recycle bin
+            </AppMenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>
     </div>
   );
 }

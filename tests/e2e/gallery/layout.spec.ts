@@ -1,6 +1,7 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page, Route} from '@playwright/test';
 
+import {openRecycleBin} from '../helpers/toolbar';
 import {wordUpload} from '../helpers/files';
 import {addTemplates, test} from '../helpers/library';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
@@ -289,7 +290,7 @@ test.describe(() => {
         json: {code: 'storage_unavailable', message: 'The store is offline.'},
       }),
     );
-    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await openRecycleBin(page);
     await page.getByRole('button', {name: `Delete for good: ${name}`}).click();
     const dialog = page.getByRole('alertdialog');
     const confirm = dialog.getByRole('button', {name: 'Delete for good'});
@@ -363,7 +364,7 @@ test.describe('at 200% zoom', () => {
     await page.getByRole('button', {name: 'Delete Invoice'}).click();
     await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
     await expectNothingClipped(page);
-    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await openRecycleBin(page);
     await page.getByRole('button', {name: 'Delete for good: Invoice'}).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
@@ -386,7 +387,21 @@ test.describe('touch', () => {
       await addTemplates(request, longestName);
       await page.setViewportSize({width, height: 720});
       await page.goto('/');
-      await page.getByRole('button', {name: 'View, Gallery'}).tap();
+      const more = page.getByRole('button', {name: 'More', exact: true});
+      const view = page.getByRole('button', {name: 'View, Gallery'});
+      for (const trigger of [view, more]) {
+        await trigger.tap();
+        const menu = page.getByRole('menu');
+        await expect(menu).toBeInViewport({ratio: 1});
+        await expectNothingClipped(page);
+        await page.getByRole('heading', {level: 1}).tap();
+        await expect(menu).toBeHidden();
+      }
+      await more.tap();
+      await page.getByRole('menuitem', {name: 'Recycle bin'}).tap();
+      await page.getByRole('link', {name: 'Templates'}).tap();
+      await expect(more).toBeFocused();
+      await view.tap();
       await page.getByRole('menuitemradio', {name: 'Table'}).tap();
       const table = page.getByRole('table');
       await expect(table.getByRole('link')).toHaveText(longestName);

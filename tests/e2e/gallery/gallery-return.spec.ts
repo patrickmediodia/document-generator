@@ -5,6 +5,7 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
+import {openRecycleBin} from '../helpers/toolbar';
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
@@ -214,7 +215,7 @@ async function openBinDuringUpload(page: Page) {
   const release = await holdRequests(page, '/api/templates?*');
   await chooseFile(page, wordUpload('Offer.docx'));
   await page.getByRole('searchbox').fill('Inv');
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await expect(
     page.getByRole('heading', {name: 'The recycle bin is empty.'}),
   ).toBeVisible();
@@ -230,7 +231,9 @@ test('keeps an upload that finishes in the bin', async ({page}) => {
   await refreshed;
   expect(said.join('\n')).not.toContain('Offer uploaded.');
   await page.goBack();
-  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(
+    page.getByRole('button', {name: 'More', exact: true}),
+  ).toBeFocused();
   await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
   await expect.poll(() => said.join('\n')).toContain('Offer uploaded.');
 });
@@ -238,7 +241,9 @@ test('keeps an upload that finishes in the bin', async ({page}) => {
 test('keeps an upload that finishes after returning', async ({page}) => {
   const {release, said} = await openBinDuringUpload(page);
   await page.goBack();
-  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(
+    page.getByRole('button', {name: 'More', exact: true}),
+  ).toBeFocused();
   await expect(page.getByRole('searchbox')).toHaveValue('Inv');
   await expect(page.getByText('Uploading Offer.docx')).toBeVisible();
   release();
@@ -280,7 +285,7 @@ test('announces an earlier upload again on return from the bin', async ({
   await page.goto('/');
   await chooseFile(page, wordUpload('Offer.docx'));
   await expect.poll(() => said.join(' ')).toContain('Offer uploaded.');
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
   said.length = 0;
   await page.goBack();
@@ -294,7 +299,7 @@ async function openBinDuringDelete(page: Page) {
   const sent = page.waitForRequest('/api/templates/*');
   await page.getByRole('button', {name: 'Delete Offer'}).click();
   await sent;
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
   return release;
 }

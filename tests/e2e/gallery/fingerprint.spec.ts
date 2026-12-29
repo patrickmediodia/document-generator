@@ -15,7 +15,7 @@ import {
 } from '../helpers/library';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
-import {chooseView} from '../helpers/toolbar';
+import {chooseView, openRecycleBin} from '../helpers/toolbar';
 
 function hashOf(content: Uint8Array) {
   return createHash('sha256').update(content).digest('hex');
@@ -186,7 +186,7 @@ test('says that the file is in the recycle bin', async ({page, request}) => {
     'This template is in the recycle bin. It is called "Invoice" and was deleted on',
   );
   await expect(page.getByRole('heading', {name: 'Invoice'})).toHaveCount(0);
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await button(page, 'Restore Invoice').click();
   await expect(page.getByText('"Invoice" is back.')).toBeVisible();
   await page.goBack();

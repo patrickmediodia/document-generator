@@ -47,9 +47,10 @@ test('asks only for the bin at its address', async () => {
   ]);
 });
 
-test('goes to the bin from the gallery and back, to the same link', async () => {
+test('goes to the bin from the gallery and back to More', async () => {
   const {requests} = renderAt('/');
-  const link = await screen.findByRole('link', {name: 'Recycle bin'});
+  fireEvent.click(await screen.findByRole('button', {name: 'More'}));
+  const link = screen.getByRole('menuitem', {name: 'Recycle bin'});
   expect(link.getAttribute('href')).toBe('/recycle-bin');
 
   await goTo('/recycle-bin');
@@ -60,9 +61,7 @@ test('goes to the bin from the gallery and back, to the same link', async () => 
   await goTo('/');
 
   await waitFor(() =>
-    expect(hasFocus(screen.getByRole('link', {name: 'Recycle bin'}))).toBe(
-      true,
-    ),
+    expect(hasFocus(screen.getByRole('button', {name: 'More'}))).toBe(true),
   );
   // A quick return without a change uses the same list.
   expect(

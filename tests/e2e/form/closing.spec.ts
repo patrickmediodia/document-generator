@@ -5,6 +5,7 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
+import {openRecycleBin} from '../helpers/toolbar';
 import {chooseFile} from '../helpers/files';
 import {expectForm, openForm} from '../helpers/form-template';
 import {holdRequests} from '../helpers/hold-requests';
@@ -62,7 +63,7 @@ async function openFromCard(page: Page, isDeeper = false) {
   await page.goto('about:blank');
   await page.goto('/');
   if (isDeeper) {
-    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await openRecycleBin(page);
     await page.getByRole('link', {name: 'Templates'}).click();
   }
   await card(page, 'Offer').click();

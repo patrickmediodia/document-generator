@@ -157,7 +157,8 @@ test('points to the recycle bin when the library is full', async () => {
   chooseFiles(wordFile('Invoice.docx'));
 
   await screen.findByText(full);
+  fireEvent.click(screen.getByRole('button', {name: 'More'}));
   expect(
-    screen.getByRole('link', {name: 'Recycle bin'}).getAttribute('href'),
+    screen.getByRole('menuitem', {name: 'Recycle bin'}).getAttribute('href'),
   ).toBe('/recycle-bin');
 });
