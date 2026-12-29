@@ -257,7 +257,10 @@ export class TabSession {
       this.update({phase: 'welcome'});
       return;
     }
-    const {person} = session;
+    this.resume(session.person);
+  }
+
+  private resume(person: Person | null) {
     const changed = person?.account_tag !== this.state.person?.account_tag;
     openWork(
       person?.account_tag,
