@@ -80,12 +80,17 @@ def require_delete(
         )
 
 
-def forget_unused(session: orm.Session) -> None:
-    """Removes each person whose last template is gone for good."""
+def unused() -> sa.ColumnElement[bool]:
+    """Returns the condition for a person without even a binned template."""
     owns = sa.select(tables.Template.id).where(
         tables.Template.uploaded_by == tables.Person.id
     )
+    return ~owns.exists()
+
+
+def forget_unused(session: orm.Session) -> None:
+    """Removes each person whose last template is gone for good."""
     session.execute(
-        sa.delete(tables.Person).where(~owns.exists()),
+        sa.delete(tables.Person).where(unused()),
         execution_options={"synchronize_session": False},
     )

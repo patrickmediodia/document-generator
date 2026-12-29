@@ -1,7 +1,6 @@
 """Checks a database, and settles one that is to be replaced."""
 
 import pathlib
-import sqlite3
 import typing
 
 import sqlalchemy as sa
@@ -9,6 +8,7 @@ from sqlalchemy import orm
 
 from app import errors
 from app.library.database import operations
+from app.library.database import people
 from app.library.database import rows
 from app.library.database import tables
 from app.library.database import values
@@ -29,12 +29,13 @@ class Listing(typing.NamedTuple):
     files: list[values.StoredFile]
 
 
-def _problem(raw: sqlite3.Connection) -> str:
+def _problem(session: orm.Session) -> str:
     """Looks for what keeps a database from being a sound library.
 
     Returns:
         What is wrong, or nothing.
     """
+    raw = connection.raw(session)
     version = table_format.read_version(raw)
     if version not in table_format.SUPPORTED:
         return table_format.unopened_reason(version)
@@ -42,6 +43,10 @@ def _problem(raw: sqlite3.Connection) -> str:
         return "it is not a library that the app made"
     if not soundness.is_sound(raw):
         return "its database is damaged"
+    if version == table_format.SCHEMA_VERSION:
+        unused = sa.select(tables.Person.id).where(people.unused())
+        if session.scalar(sa.select(unused.exists())):
+            return "it holds an uploader without a template"
     return ""
 
 
@@ -61,6 +66,7 @@ def _unreadable_templates(session: orm.Session) -> list[str]:
     # Text arrives as bytes, so that one that is not UTF-8 fails its own row
     # and not the whole query.
     raw = connection.raw(session)
+    has_people = table_format.read_version(raw) == table_format.SCHEMA_VERSION
     raw.text_factory = bytes
     number: sa.ColumnClause[int] = sa.literal_column("templates.rowid")
     every_version = sa.select(
@@ -71,16 +77,23 @@ def _unreadable_templates(session: orm.Session) -> list[str]:
         tables.Version.sha256,
         tables.Version.fields,
         tables.Version.notices,
+        tables.Person.name if has_people else sa.null(),
     ).join(tables.Version, tables.Version.template_id == tables.Template.id)
+    if has_people:
+        every_version = every_version.outerjoin(tables.Person)
     unreadable = []
     # One row at a time: the details of all of them may not fit in the backup
     # command's memory.
     one_at_a_time = every_version.execution_options(yield_per=1)
-    for row, identifier, *values_of_row in session.execute(one_at_a_time):
+    for row, identifier, *values_of_row, uploader in session.execute(
+        one_at_a_time
+    ):
         try:
             found = (identifier, *values_of_row)
             rows.from_details(
-                [_decoded(each) for each in found], allowed=True, uploader=None
+                [_decoded(each) for each in found],
+                allowed=True,
+                uploader=None if uploader is None else _decoded(uploader),
             )
         except RecursionError, TypeError, ValueError:
             shown = operations.shown_id(identifier)
@@ -114,7 +127,7 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
                 table_format.require_openable(
                     connection.raw(session), path.parent
                 )
-            problem = _problem(connection.raw(session))
+            problem = _problem(session)
             if problem:
                 raise errors.BackupError(problem)
             # Details that the app could not show.
