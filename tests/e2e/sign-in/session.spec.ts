@@ -420,3 +420,78 @@ test('offers keyboard recovery without saving after a failed download check', as
   );
   expect(downloaded).toBe(false);
 });
+
+async function sendSessionSignal(page: Page, signal: string) {
+  await page.evaluate((message) => {
+    const channel = new BroadcastChannel('document-session');
+    channel.postMessage(message);
+    channel.close();
+  }, signal);
+}
+
+test('late sign-out confirmation preserves answers entered after recovery', async ({
+  page,
+  browserName,
+}) => {
+  await startForm(page, `Delayed ${browserName}`);
+  await page.clock.install();
+  await sendSessionSignal(page, 'leaving');
+  await expect(page.getByText('Signing out…')).toBeVisible();
+  await page.clock.fastForward(11000);
+  await page.getByRole('button', {name: 'Check again'}).press('Enter');
+  const field = page.getByRole('textbox', {name: 'Client'});
+  await expect(field).toHaveValue('');
+  await field.fill('Fresh');
+  const checked = page.waitForResponse('/api/session');
+  await sendSessionSignal(page, 'signedOut');
+  await checked;
+  await expect(field).toHaveValue('Fresh');
+  await page.context().clearCookies();
+  await sendSessionSignal(page, 'signedOut');
+  await login(page, 'member');
+  await expect(field).toHaveValue('');
+});
+
+test.describe('sign-out retry', () => {
+  test.use({
+    expectedErrors: async ({browserName}, use) => {
+      await use(browserName === 'chromium' ? [errorStatus(403)] : []);
+    },
+  });
+
+  test('a stale retry leaves a namesake’s new answers intact', async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await login(page, 'member');
+    const name = `Retry ${browserName}`;
+    await chooseFile(page, wordUpload(`${name}.docx`, `${name} {{Client}}`));
+    await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
+    await page.route(
+      '/api/session/logout',
+      async (route) => {
+        await route.fulfill({status: 200});
+      },
+      {times: 1},
+    );
+    await page.getByRole('button', {name: 'Sign out'}).press('Enter');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', {name: 'Sign out'})
+      .press('Enter');
+    const retry = page.getByRole('button', {name: 'Retry sign-out'});
+    await expect(retry).toBeFocused();
+    await signInAtDex(await switchDexAccount(page), 'other');
+    const tab = await context.newPage();
+    await tab.goto('/');
+    await tab.getByRole('link', {name, exact: true}).click();
+    const field = tab.getByRole('textbox', {name: 'Client'});
+    await field.fill('Fresh');
+    const response = page.waitForResponse('/api/session/logout');
+    await retry.press('Enter');
+    expect((await response).status()).toBe(403);
+    await expect(retry).toBeFocused();
+    await expect(field).toHaveValue('Fresh');
+  });
+});

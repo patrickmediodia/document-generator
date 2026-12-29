@@ -61,6 +61,7 @@ export class TabSession {
   private notify: (() => void) | undefined;
   private revision = 0;
   private entering = true;
+  private logoutReported = false;
   private channel: BroadcastChannel | undefined;
   readonly snapshot = (): SessionState => this.state;
 
@@ -76,10 +77,13 @@ export class TabSession {
     if (tag === undefined || this.state.phase === 'leaving') {
       return;
     }
+    const firstAttempt = this.signingOut === undefined;
     this.signingOut = tag;
     this.discard();
     const attempt = this.revision;
-    this.channel?.postMessage('leaving');
+    if (firstAttempt) {
+      this.channel?.postMessage('leaving');
+    }
     void signOutApiSessionLogoutPost({
       headers: {'X-Document-Account': tag},
       fetch: fetchWithin(logoutDeadlineMs, [204]),
@@ -95,7 +99,9 @@ export class TabSession {
       .catch(() => {
         if (attempt === this.revision) {
           this.update({phase: 'logoutFailed'});
-          this.channel?.postMessage('logoutFailed');
+          if (firstAttempt) {
+            this.channel?.postMessage('logoutFailed');
+          }
         }
       });
   };
@@ -186,7 +192,7 @@ export class TabSession {
       }, logoutDeadlineMs);
     } else if (signal === 'signedOut' && this.state.phase !== 'unconfirmed') {
       window.clearTimeout(this.deadline);
-      this.discard();
+      this.logoutReported = true;
       this.check();
     } else if (signal === 'logoutFailed' && this.state.phase === 'leaving') {
       window.clearTimeout(this.deadline);
@@ -240,6 +246,11 @@ export class TabSession {
   private verified(session: Session) {
     if (!session.sign_in && session.person !== null) {
       throw new Error('Inconsistent session');
+    }
+    const clear = this.logoutReported && !session.person;
+    this.logoutReported = false;
+    if (clear) {
+      this.discard();
     }
     if (session.sign_in && !session.person) {
       lockWork();
