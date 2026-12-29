@@ -80,16 +80,25 @@ def test_import_contracts(tmp_path: pathlib.Path) -> None:
             tmp_path / folder,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
-    for folder, code in [
-        (DATABASE, "import sqlalchemy"),
-        (f"{DATABASE}/sqlite", "import sqlite3"),
-        (SERVICE, "from converter_service import messages"),
-        (WORD, "from app import api_models, errors"),
-        (TESTS, "import json"),
-        (LIBRARY, "from app.word import results"),
-        (PROCESSING, "from app.library import template_library"),
+    nested = tmp_path / DATABASE / "sqlite/nested"
+    nested.mkdir(exist_ok=True)
+    (nested / "__init__.py").touch()
+    for filename, code in [
+        (f"{DATABASE}/__init__.py", "import sqlalchemy"),
+        (f"{DATABASE}/sqlite/__init__.py", "import sqlite3"),
+        (f"{DATABASE}/sqlite/nested/valid.py", "import sqlite3"),
+        (f"{TESTS}/test_drawn.py", "import app"),
+        (f"{TESTS}/test_links.py", "import app"),
+        (f"{DATABASE}/valid.py", "import sqlalchemy"),
+        (f"{DATABASE}/sqlite/valid.py", "import sqlite3"),
+        (f"{SERVICE}/valid.py", "from converter_service import messages"),
+        (f"{WORD}/valid.py", "from app import api_models, errors"),
+        (f"{TESTS}/valid.py", "import json"),
+        (f"{LIBRARY}/valid.py", "from app.word import results"),
+        (f"{PROCESSING}/valid.py", "from app.library import template_library"),
     ]:
-        (tmp_path / folder / "allowed.py").write_text(code, encoding="utf-8")
+        with (tmp_path / filename).open("a", encoding="utf-8") as stream:
+            stream.write(f"\n{code}\n")
     clean = _lint(tmp_path)
     assert clean.returncode == 0, clean.stdout + clean.stderr
 
@@ -105,7 +114,7 @@ def test_import_contracts(tmp_path: pathlib.Path) -> None:
 
 
 def test_import_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Grimp must see every Python file in the trees Ruff used to check."""
+    """Grimp must see every Python file under api/app and converter."""
     roots = {
         "app": BACKEND / "api",
         "converter_service": BACKEND / "converter",
@@ -126,6 +135,16 @@ def test_import_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
         path = roots[parts[0]].joinpath(*parts)
         checked.add(
             path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
+        )
+
+    for filename in (
+        f"{TESTS}/test_drawn.py",
+        f"{TESTS}/test_links.py",
+        f"{DATABASE}/__init__.py",
+        f"{DATABASE}/sqlite/__init__.py",
+    ):
+        assert BACKEND / filename in checked, (
+            f"Restore {filename} or update its import exception."
         )
 
     for folder in ("api/app", "converter"):

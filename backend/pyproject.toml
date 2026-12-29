@@ -223,6 +223,10 @@ type = "forbidden"
 source_modules = ["converter.tests"]
 forbidden_modules = ["app"]
 allow_indirect_imports = true
+allowed_imports = [
+    "converter.tests.test_drawn -> app",
+    "converter.tests.test_links -> app",
+]
 ignored_imports = [
     # Fill a template as the app does to look at its PDF.
     "converter.tests.test_drawn -> app.**",
@@ -259,6 +263,7 @@ type = "forbidden"
 source_modules = ["app", "converter_service", "converter.tests"]
 forbidden_modules = ["sqlalchemy", "alembic"]
 allow_indirect_imports = true
+allowed_imports = ["app.library.database -> sqlalchemy"]
 ignored_imports = ["app.library.database.** -> sqlalchemy"]
 
 [[tool.importlinter.contracts]]
@@ -267,4 +272,5 @@ type = "forbidden"
 source_modules = ["app", "converter_service", "converter.tests"]
 forbidden_modules = ["sqlite3"]
 allow_indirect_imports = true
-ignored_imports = ["app.library.database.sqlite.* -> sqlite3"]
+allowed_imports = ["app.library.database.sqlite -> sqlite3"]
+ignored_imports = ["app.library.database.sqlite.** -> sqlite3"]
