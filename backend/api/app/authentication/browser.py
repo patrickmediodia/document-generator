@@ -4,7 +4,7 @@ import asyncio
 import logging
 import time
 
-from authlib.common import errors
+from authlib.common import errors as authlib_errors
 from authlib.oidc import core
 import fastapi
 from fastapi import concurrency
@@ -13,6 +13,7 @@ import httpx2
 from joserfc import errors as jose_errors
 
 from app import api_models
+from app import errors
 from app.authentication import identity
 from app.authentication import installation
 from app.authentication import registry
@@ -20,7 +21,7 @@ from app.library import template_store
 from app.library.database import values
 
 _LOG = logging.getLogger("uvicorn.error")
-_UNAVAILABLE = (TimeoutError, httpx2.HTTPError)
+_UNAVAILABLE = (TimeoutError, httpx2.HTTPError, errors.StorageError)
 _INVALID = (
     ValueError,
     TypeError,
@@ -28,7 +29,7 @@ _INVALID = (
     AttributeError,
     RuntimeError,
     OverflowError,
-    errors.AuthlibBaseError,
+    authlib_errors.AuthlibBaseError,
     jose_errors.JoseError,
 )
 

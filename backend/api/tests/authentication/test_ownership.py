@@ -174,3 +174,25 @@ def test_last_template(
     stores.query(data_directory, "UPDATE templates SET bin_days = 30")
     bins.day_count(data_directory, bins.Clock()).run()
     assert not stores.query(data_directory, people)
+
+
+def test_name_update_failure(
+    site: testclient.TestClient,
+    issuer: provider.Provider,
+    data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failed name change ends sign-in without leaking a name."""
+    _login(site, issuer)
+    assert stores.upload(site).status_code == 201
+    stores.query(
+        data_directory,
+        "CREATE TRIGGER refuse BEFORE UPDATE ON people"
+        " BEGIN SELECT RAISE(ABORT, 'private'); END",
+    )
+    issuer.claims["name"] = "Changed Name"
+    assert issuer.login(site) == "/?sign_in=unavailable"
+    assert site.get("/api/session").json() == {"sign_in": True, "person": None}
+    assert "Changed Name" not in caplog.text
+    assert "Sample Person" not in caplog.text
+    assert "private" not in caplog.text
