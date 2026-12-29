@@ -1,16 +1,19 @@
 """Exercises the public session operations and browser redirects."""
 
+import asyncio
 import hmac
 import pathlib
 import secrets
 import struct
 import time
+import weakref
 
 import apps
 from fastapi import testclient
 import pytest
 
 from app import api_models
+from app.authentication import registry
 from authentication import provider
 
 
@@ -152,3 +155,31 @@ def test_unsolicited_callback(
     response = site.get(callback, params=denied)
     assert "set-cookie" not in response.headers
     assert site.get("/api/session").json()["person"]
+
+
+def test_idle_expiry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Releases the last identity at expiry without any further requests."""
+
+    async def idle() -> None:
+        loop = asyncio.get_running_loop()
+        now = 100
+        monkeypatch.setattr(loop, "time", lambda: now)
+        monkeypatch.setattr(time, "time", lambda: now)
+        sessions = registry.Registry()
+        person = api_models.Person(
+            name="Sample", is_administrator=False, account_tag="a" * 64
+        )
+        reference = weakref.ref(person)
+        sessions.open(registry.Session("one", None, person, now + 43200), 0)
+        del person
+        now += 43199
+        # Give the loop a turn to queue due timers and another to run them.
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert reference() is not None
+        now += 1
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert reference() is None
+
+    asyncio.run(idle())

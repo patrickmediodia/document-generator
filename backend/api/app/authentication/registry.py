@@ -1,6 +1,7 @@
 """Keeps live sessions and replay protection in one server process."""
 
 import asyncio
+import contextvars
 import dataclasses
 import hashlib
 import secrets
@@ -47,7 +48,7 @@ class Registry:
     def __init__(self) -> None:
         """Starts without sessions or used tokens."""
         self._lock = threading.Lock()
-        self._sessions: dict[str, Session] = {}
+        self._sessions: dict[str, tuple[Session, asyncio.TimerHandle]] = {}
         self._used: dict[str, float] = {}
         self._generation = 0
         self._logouts: dict[int, _Logout] = {}
@@ -61,11 +62,15 @@ class Registry:
         with self._lock:
             del self._logouts[generation]
 
+    def _remove(self, key: str) -> None:
+        if entry := self._sessions.pop(key, None):
+            entry[1].cancel()
+
     def _expire(self) -> None:
         now = time.time()
-        for key, item in list(self._sessions.items()):
+        for key, (item, _) in list(self._sessions.items()):
             if item.expires <= now:
-                del self._sessions[key]
+                self._remove(key)
         for key, end in list(self._used.items()):
             if end <= now:
                 del self._used[key]
@@ -89,24 +94,36 @@ class Registry:
                 raise ValueError
             others = [
                 key
-                for key, item in self._sessions.items()
+                for key, (item, _) in self._sessions.items()
                 if item.subject == session.subject
             ]
             if len(others) >= 20:
-                self._sessions.pop(others[0])
-            self._sessions[fingerprint(cookie)] = session
+                self._remove(others[0])
+            key = fingerprint(cookie)
+            # Only retain the lookup key, never the request context.
+            timer = asyncio.get_running_loop().call_later(
+                session.expires - time.time(),
+                self.close,
+                key,
+                context=contextvars.Context(),
+            )
+            self._sessions[key] = session, timer
         return cookie
 
     def get(self, key: str) -> Session | None:
         """Returns the session only while it is live."""
         with self._lock:
-            self._expire()
-            return self._sessions.get(key)
+            if entry := self._sessions.get(key):
+                session, _ = entry
+                if session.expires > time.time():
+                    return session
+                self._remove(key)
+            return None
 
     def close(self, key: str) -> None:
         """Revokes a browser's session."""
         with self._lock:
-            self._sessions.pop(key, None)
+            self._remove(key)
 
     def consume(self, state: str) -> bool:
         """Returns true only for the first use of a signed login state."""
@@ -140,7 +157,7 @@ class Registry:
             asyncio.get_running_loop().call_later(
                 606, self._forget, self._generation
             )
-            for cookie, item in list(self._sessions.items()):
+            for cookie, (item, _) in list(self._sessions.items()):
                 if logout.matches(item):
-                    del self._sessions[cookie]
+                    self._remove(cookie)
             return True
