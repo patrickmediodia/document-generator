@@ -109,27 +109,27 @@ ESLint enforces the import rules.
 
 ### Add a form field or a check
 
-Only `features/form/` uses [React Hook Form](https://react-hook-form.com/docs).
-Keep answers in the open form. Leave out developer tools, browser storage and
-field names in the HTML that a browser could use to suggest old answers.
+Keep answers in [React Hook Form](https://react-hook-form.com/docs) inside
+`features/form/`. Omit HTML `name` attributes to discourage autofill.
+Never store answers in the browser or load the form developer tools.
 
-1. For a new kind of field, [define the API first](http-api.md). In
-   [form-template.ts](../frontend/src/features/form/form-template.ts), give
-   every field a starting value. Keep the Word ID for the API. The form uses
-   names like `f0` because dots and brackets in an ID would mean nested values.
-2. Add the Fluent control in [fields/](../frontend/src/features/form/fields/).
-   Pass it the value, change and blur handlers and focus ref from
-   [useController](https://react-hook-form.com/docs/usecontroller) in
-   [form-field.tsx](../frontend/src/features/form/fields/form-field.tsx).
-   A partial date is `null`. Check how the field counts as blank and how
-   [answers.ts](../frontend/src/features/form/answers.ts) sends a cleared value.
-3. Add a check to `problemOf` in
-   [answer-checks.ts](../frontend/src/features/form/answer-checks.ts).
-   Return the message or `undefined`. The template's own value always passes.
-   A blank field asks for confirmation and does not block a download.
-4. Test the starting value, edits, a download and clearing. Check the message
-   and focus at each limit. Wait for validation in page tests. In a browser,
-   check keyboard use and what ends up in the document.
+For a new field type, [define the API first](http-api.md).
+
+1. Set `start` in [form-template.ts](../frontend/src/features/form/form-template.ts).
+   Use generated names like `f0`. Dots and brackets in Word IDs would create
+   nested values. Keep the IDs for the API.
+2. In [form-field.tsx](../frontend/src/features/form/fields/form-field.tsx),
+   pass `value`, `onChange`, `onBlur` and `ref` from
+   [useController](https://react-hook-form.com/docs/usecontroller) to the Fluent control.
+3. Check how [answers.ts](../frontend/src/features/form/answers.ts) sends cleared values.
+
+For a new check, return a message or `undefined` from `problemOf` in
+[answer-checks.ts](../frontend/src/features/form/answer-checks.ts).
+Unchanged template values always pass. Blanks listed by `blankFields` need
+confirmation. A partial date (`null`) blocks the download.
+
+Test defaults, edits and clearing. Wait for validation before checking messages
+and focus at each limit. In a browser, check keyboard use and the downloaded file.
 
 ### Add a message
 
