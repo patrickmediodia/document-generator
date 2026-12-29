@@ -57,8 +57,14 @@ built: "Users can export one report", not "Backend done".
    goal.
 3. When its work is merged and its tickets closed, show the designated human
    what now works. Ask whether to continue, change the later milestones or stop.
-   Do not plan or start the next one until they choose. Choosing to continue
-   does not approve the next milestone's ticket plans or merges.
+   Do not plan or start the next one until they choose. Choosing to continue,
+   even in advance, does not approve the next milestone's ticket plans or
+   merges.
+
+The human may also agree in advance to continue. Record on the parent issue
+which milestones this covers and how many may wait for their merge at once. For
+those, do not ask whether to continue, and you may
+[build on a waiting milestone](publication.md#build-on-a-waiting-milestone).
 
 If they stop:
 
@@ -72,11 +78,13 @@ If they stop:
 
 ## Check the plan
 
-Before asking for approval, the orchestrator checks the research and decisions,
-and returns an incomplete plan to the planner. Keep the work pending while
-required evidence or decisions are open.
+Before asking for approval, or giving it under a
+[delegated approval](approvals.md#delegated-approval-of-ticket-plans), the
+orchestrator checks the research and decisions, and returns an incomplete plan
+to the planner. Keep the work pending while required evidence or decisions are
+open.
 
 Then read the visible part of the issue as the approver. Can they understand and
 approve the change from it alone, and does everything there help them? Fix the
-text before you ask, without dropping a
+text before you ask or approve, without dropping a
 [decision, cost, risk or irreversible step](publication.md#what-goes-where).

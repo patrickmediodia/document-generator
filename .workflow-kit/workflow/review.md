@@ -23,6 +23,8 @@ A finding is blocking if any of these is true:
 - The change introduces a defect, a false statement or a security or data risk.
 - The change gives a code file
   [several jobs](lenses/architecture.md#one-job-per-file).
+- The change adds a comment that a code change would make
+  [unnecessary](lenses/architecture.md#comments-in-code).
 - Text hides a decision, cost, risk or irreversible step from the approver.
 
 Every other finding is advisory.
@@ -50,8 +52,9 @@ Return:
 The first review covers the whole change across the required assignments.
 
 For a [feature branch](publication.md#feature-branches)'s final pull request,
-review how the parts work together, updates from `main`, conflict resolutions
-and unreviewed changes. Reuse ticket reviews that still apply.
+review how the parts work together, updates from `main` or an earlier milestone,
+conflict resolutions and unreviewed changes. Reuse ticket reviews that still
+apply.
 
 A follow-up review covers, in context:
 

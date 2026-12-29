@@ -61,3 +61,20 @@ The finding is advisory if:
 
 If you cannot tell whether a job is new, do not make the finding advisory for
 that reason. Say what you could not check.
+
+## Comments in code
+
+This covers the same files as [one job per file](#one-job-per-file), except for
+the comments that the
+[coding conventions](../implementation.md#coding-conventions) leave out.
+
+For each comment that the change adds, ask which code change would make it
+unnecessary. That code change must keep behavior, fit the approved scope and
+leave the code at least as simple. If the code already says the same, the change
+is to delete the comment.
+
+- If there is such a change, the finding is blocking. Name the comment and the
+  change.
+- If you cannot name one, the finding is not blocking.
+- For a comment that was already there, even if it moved, the finding is
+  advisory.
