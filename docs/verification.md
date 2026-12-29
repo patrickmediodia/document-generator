@@ -144,6 +144,27 @@ names:
 DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest api/tests/word/test_damaged_uploads.py
 ```
 
+## Find a pytest case
+
+In `./scripts/test-unit.sh backend`, a line such as
+`pytest-case 7 call failed 0.087s` identifies the eighth collected case.
+A failed phase reports its own elapsed time right away. The `complete`
+line gives the outcome and total time through teardown.
+
+1. Check out the same commit and match the dependencies, environment and
+   test selection of the run. An index only applies to that collection.
+2. In `backend/`, list the cases locally without running them. Keep the
+   list private because names can include test data.
+
+   ```sh
+   uv run --locked python -m pytest --collect-only -q \
+     api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
+   ```
+
+3. Count test IDs from zero in the order printed. Ignore messages and the
+   final count. If the count differs from the run, check the setup before
+   using the index.
+
 ## Which check to use
 
 - **Example test:** one behavior that can be written down. Start here.
