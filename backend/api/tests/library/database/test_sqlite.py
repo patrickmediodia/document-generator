@@ -9,6 +9,7 @@ import sqlite3
 from unittest import mock
 import uuid
 
+import backups
 import documents
 from fastapi import testclient
 import pytest
@@ -39,7 +40,7 @@ def test_keeps_the_library_across_a_restart(
     with stores.client(data_directory) as client:
         assert client.get("/api/templates").json() == before
 
-    assert stores.query(data_directory, "PRAGMA user_version") == [(4,)]
+    assert stores.query(data_directory, "PRAGMA user_version") == [(5,)]
     assert data_directory.stat().st_mode & 0o777 == 0o700
 
 
@@ -477,3 +478,96 @@ def test_the_recycle_bin_makes_each_change_in_one(
     change(in_the_bin, template.id)
 
     assert bounds == ["BEGIN IMMEDIATE", "COMMIT"]
+
+
+def _release(directory: pathlib.Path) -> None:
+    store = stores.store(directory)
+    store.prepare()
+    store.add(stores.template(b"original"), b"original")
+    stores.query(directory, "DROP INDEX templates_uploaded_by")
+    stores.query(directory, "ALTER TABLE templates DROP COLUMN uploaded_by")
+    stores.query(directory, "DROP TABLE people")
+    stores.query(directory, "PRAGMA user_version = 4")
+    stores.query(directory, "VACUUM")
+
+
+@pytest.mark.parametrize(
+    "stop",
+    [
+        "BEGIN IMMEDIATE",
+        "CREATE TABLE people",
+        "ALTER TABLE templates",
+        "CREATE INDEX templates_uploaded_by",
+        "PRAGMA user_version = 5",
+        "COMMIT",
+    ],
+)
+def test_interrupted_upgrade(
+    data_directory: pathlib.Path, stop: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An interruption leaves the old database and files intact."""
+    _release(data_directory)
+    path = data_directory / sqlite_adapter.FILE_NAME
+    before = path.read_bytes()
+
+    def interrupt(_: sqlite3.Connection, sql: str) -> None:
+        if sql.strip().startswith(stop):
+            raise RuntimeError("interrupted")
+
+    with monkeypatch.context() as patch:
+        statements.before_each(patch, interrupt)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            sqlite_adapter.Adapter(data_directory).prepare()
+
+    assert path.read_bytes() == before
+    store = stores.store(data_directory)
+    store.prepare()
+    assert stores.query(data_directory, "PRAGMA user_version") == [(5,)]
+    assert store.content(store.summaries()[0].id) == b"original"
+
+
+def test_full_disk(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SQLite cannot allocate another page, and keeps format 4 intact."""
+    _release(data_directory)
+    path = data_directory / sqlite_adapter.FILE_NAME
+    before = path.read_bytes()
+
+    def limit(connection: sqlite3.Connection, sql: str) -> None:
+        if sql.startswith("BEGIN IMMEDIATE"):
+            pages = connection.execute("PRAGMA page_count").fetchone()[0]
+            connection.execute(f"PRAGMA max_page_count = {pages}")
+
+    statements.before_each(monkeypatch, limit)
+    with pytest.raises(errors.DiskFullError):
+        sqlite_adapter.Adapter(data_directory).prepare()
+    assert path.read_bytes() == before
+
+
+def test_damaged_release(data_directory: pathlib.Path) -> None:
+    """An existing broken reference stops the upgrade."""
+    _release(data_directory)
+    stores.query(data_directory, "DELETE FROM files")
+    path = data_directory / sqlite_adapter.FILE_NAME
+    before = path.read_bytes()
+    with pytest.raises(errors.UnreadableDatabaseError):
+        sqlite_adapter.Adapter(data_directory).prepare()
+    assert path.read_bytes() == before
+
+
+def test_release_copy(folders: backups.Folders) -> None:
+    """Saves before upgrading and restores both formats over one another."""
+    _release(folders.data)
+    release = folders.save()
+    assert folders.run("check", release).code == 0
+    store = stores.store(folders.data)
+    store.prepare()
+    store.add(stores.template(b"new"), b"new")
+    upgraded = folders.save()
+    assert folders.run("restore", release).code == 0
+    assert stores.query(folders.data, "PRAGMA user_version") == [(4,)]
+    store.prepare()
+    assert backups.contents(folders.data) == {b"original"}
+    assert folders.run("restore", upgraded).code == 0
+    assert backups.contents(folders.data) == {b"original", b"new"}

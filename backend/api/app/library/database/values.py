@@ -1,8 +1,19 @@
 """The plain values that the database's operations give their callers."""
 
+import dataclasses
 import typing
 
 from app import api_models
+
+
+@dataclasses.dataclass(frozen=True, repr=False)
+class Account:
+    """The signed-in account for one operation. None means sign-in is off."""
+
+    issuer: str
+    subject: str
+    name: str
+    is_administrator: bool
 
 
 class Contents(typing.NamedTuple):

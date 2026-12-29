@@ -122,7 +122,10 @@ class TemplateStore:
         self.database.prepare()
 
     def add(
-        self, template: api_models.Template, content: bytes
+        self,
+        template: api_models.Template,
+        content: bytes,
+        account: values.Account | None = None,
     ) -> api_models.Template | api_models.StoredTemplate:
         """Stores a template and its file, unless the file has a template.
 
@@ -133,6 +136,7 @@ class TemplateStore:
         Args:
             template: The template as the API describes it.
             content: The uploaded file.
+            account: The verified account, if sign-in is on.
 
         Returns:
             The template that has the file: the given one as it was added, or
@@ -144,7 +148,7 @@ class TemplateStore:
             StorageError: The template or its file cannot be saved.
         """
         try:
-            return self._add(template, content)
+            return self._add(template, content, account)
         except errors.StorageError as error:
             self.cleanup.remove(template.sha256)
             if errors.lacks_room(error):
@@ -152,7 +156,10 @@ class TemplateStore:
             raise
 
     def _add(
-        self, template: api_models.Template, content: bytes
+        self,
+        template: api_models.Template,
+        content: bytes,
+        account: values.Account | None = None,
     ) -> api_models.Template | api_models.StoredTemplate:
         sha256 = template.sha256
         while True:
@@ -169,12 +176,12 @@ class TemplateStore:
                 # Also for a good file: flushing it may have failed before.
                 self._files.flush_folder(sha256)
                 # Only now save the template.
-                holder = change.template_with_file()
+                holder = change.template_with_file(account)
                 if holder is not None:
                     return holder
                 name = template_names.free(template.name, change.has_name)
                 named = template.model_copy(update={"name": name})
-                change.add(named)
+                change.add(named, account)
                 return named
 
     def _announce(self, sha256: str, size: int) -> None:
@@ -233,16 +240,18 @@ class TemplateStore:
             f"the file {file.sha256} is missing or damaged"
         )
 
-    def summaries(self) -> list[api_models.TemplateSummary]:
+    def summaries(
+        self, account: values.Account | None = None
+    ) -> list[api_models.TemplateSummary]:
         """Lists the templates that can be read. No file is read.
 
         Returns:
             Every readable template's summary, newest first.
         """
-        return self.database.summaries()
+        return self.database.summaries(account)
 
     def get(
-        self, identifier: uuid.UUID
+        self, identifier: uuid.UUID, account: values.Account | None = None
     ) -> api_models.Template | values.Binned | None:
         """Reads one template.
 
@@ -250,4 +259,4 @@ class TemplateStore:
             The template, that it is in the recycle bin, or None if there is
             none with this ID.
         """
-        return self.database.get(identifier)
+        return self.database.get(identifier, account)

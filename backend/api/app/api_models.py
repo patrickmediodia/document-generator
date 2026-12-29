@@ -72,6 +72,7 @@ class ErrorCode(StrEnum):
     INVALID_REQUEST = "invalid_request"
     REQUEST_NOT_ALLOWED = "request_not_allowed"
     LOGIN_REQUIRED = "login_required"
+    NOT_PERMITTED = "not_permitted"
     ACCOUNT_CHANGED = "account_changed"
     TEMPLATE_NOT_FOUND = "template_not_found"
     TEMPLATE_IN_RECYCLE_BIN = "template_in_recycle_bin"
@@ -126,6 +127,16 @@ class DeletedTemplate(BaseModel):
         ..., description="The bytes that its files take.", ge=0, title="Size"
     )
     sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
+    may_delete: StrictBool = Field(
+        ...,
+        description="May this person delete it? Always true without sign-in.",
+        title="May Delete",
+    )
+    uploaded_by: str | None = Field(
+        ...,
+        description="The uploader's name, if the app knows it.",
+        title="Uploaded By",
+    )
 
 
 class TemplateSummary(BaseModel):
@@ -134,6 +145,16 @@ class TemplateSummary(BaseModel):
     uploaded_at: AwareDatetime = Field(..., title="Uploaded At")
     sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     field_count: int = Field(..., ge=0, title="Field Count")
+    may_delete: StrictBool = Field(
+        ...,
+        description="May this person delete it? Always true without sign-in.",
+        title="May Delete",
+    )
+    uploaded_by: str | None = Field(
+        ...,
+        description="The uploader's name, if the app knows it.",
+        title="Uploaded By",
+    )
 
 
 class TextField(BaseModel):
@@ -209,6 +230,16 @@ class Template(BaseModel):
     sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     fields: list[TemplateField] = Field(..., title="Fields")
     notices: list[Notice] = Field(..., title="Notices")
+    may_delete: StrictBool = Field(
+        ...,
+        description="May this person delete it? Always true without sign-in.",
+        title="May Delete",
+    )
+    uploaded_by: str | None = Field(
+        ...,
+        description="The uploader's name, if the app knows it.",
+        title="Uploaded By",
+    )
 
 
 class StoredTemplate(BaseModel):
@@ -225,4 +256,14 @@ class StoredTemplate(BaseModel):
     )
     same_name: TemplateName | None = Field(
         None, description="The gallery's template of this name, if any."
+    )
+    may_delete: StrictBool = Field(
+        ...,
+        description="May this person delete it? Always true without sign-in.",
+        title="May Delete",
+    )
+    uploaded_by: str | None = Field(
+        ...,
+        description="The uploader's name, if the app knows it.",
+        title="Uploaded By",
     )

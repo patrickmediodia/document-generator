@@ -19,6 +19,8 @@ const uploadedAt = '2026-12-20T12:00:00Z';
 const deleted = {
   id: templateId,
   name: 'Offer',
+  may_delete: true,
+  uploaded_by: null,
   deleted_at: '2026-12-21T12:00:00Z',
   days_left: 7,
   size: 1000,
@@ -27,6 +29,8 @@ const deleted = {
 const restored = {
   id: templateId,
   name: 'Offer',
+  may_delete: true,
+  uploaded_by: null,
   uploaded_at: uploadedAt,
   sha256,
   fields: [text('Name')],

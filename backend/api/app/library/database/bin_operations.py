@@ -16,8 +16,10 @@ from sqlalchemy import orm
 from app import api_models
 from app.library import template_names
 from app.library.database import operations
+from app.library.database import people
 from app.library.database import rows
 from app.library.database import tables
+from app.library.database import values
 
 _LOGGER = logging.getLogger("uvicorn.error")
 # No object of a row is kept in a session, so none has to be brought up to date.
@@ -26,7 +28,8 @@ _NO_SYNC = {"synchronize_session": False}
 
 def _entries(
     number: sa.ColumnElement[int | None],
-) -> sa.Select[int | None, str, str, str, int, int, str]:
+    account: values.Account | None,
+) -> sa.Select[int | None, str, str, str, int, int, str, bool, str | None]:
     held = orm.aliased(tables.Version)
     size = (
         sa.select(sa.func.sum(tables.File.size))
@@ -44,7 +47,11 @@ def _entries(
             tables.Template.bin_days,
             size,
             tables.Version.sha256,
+            people.may_delete(account),
+            tables.Person.name,
         )
+        .select_from(tables.Template)
+        .outerjoin(tables.Person)
         .outerjoin(
             tables.Version,
             sa.and_(
@@ -58,19 +65,32 @@ def _entries(
     # A template in the recycle bin has a time and a count, which the tables
     # check, and `_entry` leaves out a row that does not.
     return typing.cast(
-        "sa.Select[int | None, str, str, str, int, int, str]", query
+        "sa.Select[int | None, str, str, str, int, int, str, bool, str | None]",
+        query,
     )
 
 
 def _entry(
-    row: sa.Row[int | None, str, str, str, int, int, str],
+    row: sa.Row[int | None, str, str, str, int, int, str, bool, str | None],
     days_left: Callable[[int], int],
 ) -> api_models.DeletedTemplate | None:
-    number, identifier, name, deleted_at, days, size, sha256 = row
+    (
+        number,
+        identifier,
+        name,
+        deleted_at,
+        days,
+        size,
+        sha256,
+        allowed,
+        uploader,
+    ) = row
     try:
         return api_models.DeletedTemplate.model_validate(
             {
                 "id": identifier,
+                "may_delete": allowed,
+                "uploaded_by": uploader,
                 "name": name,
                 "deleted_at": deleted_at,
                 "days_left": days_left(days),
@@ -106,12 +126,18 @@ class Bin:
         """
         self._database = database
 
-    def move(self, identifier: uuid.UUID, time: datetime.datetime) -> bool:
+    def move(
+        self,
+        identifier: uuid.UUID,
+        time: datetime.datetime,
+        account: values.Account | None = None,
+    ) -> bool:
         """Moves a template to the recycle bin, unless it is there already.
 
         Args:
             identifier: The template's ID.
             time: When, in UTC.
+            account: The signed-in account, if enabled.
 
         Returns:
             True if the template is in the recycle bin now, and False if there
@@ -128,16 +154,20 @@ class Bin:
             )
         )
         with self._database.writing() as session:
+            people.require_delete(session, identifier, account)
             session.execute(change, execution_options=_NO_SYNC)
             found = sa.select(tables.Template.id).where(this)
             return session.scalar(found) is not None
 
     def entries(
-        self, days_left: Callable[[int], int]
+        self,
+        days_left: Callable[[int], int],
+        account: values.Account | None = None,
     ) -> list[api_models.DeletedTemplate]:
         """Lists what can be read of the recycle bin, and logs each other row.
 
         Args:
+            account: The signed-in account, if enabled.
             days_left: Turns the dates counted for a template into the days
                 that it still has.
 
@@ -147,11 +177,13 @@ class Bin:
         with self._database.reading() as session:
             self._database.adapter.read_text_as_bytes(session)
             number = self._database.adapter.template_row_number()
-            found = session.execute(_entries(number)).all()
+            found = session.execute(_entries(number, account)).all()
         entries = (_entry(row, days_left) for row in found)
         return [entry for entry in entries if entry is not None]
 
-    def restore(self, identifier: uuid.UUID) -> api_models.Template | None:
+    def restore(
+        self, identifier: uuid.UUID, account: values.Account | None = None
+    ) -> api_models.Template | None:
         """Brings a template back, if it is in the recycle bin.
 
         It gets a number behind its name if a template in the gallery has that
@@ -172,10 +204,12 @@ class Bin:
             name, deleted_at = row
             if deleted_at is not None:
                 _bring_back(session, identifier, name)
-            query = rows.current_templates().where(this)
+            query = rows.current_templates(account).where(this)
             return rows.template(session.execute(query).one())
 
-    def remove(self, identifier: uuid.UUID) -> list[str] | None:
+    def remove(
+        self, identifier: uuid.UUID, account: values.Account | None = None
+    ) -> list[str] | None:
         """Removes a template in the recycle bin, with all its versions.
 
         Returns:
@@ -195,12 +229,15 @@ class Bin:
             .where(*binned)
         )
         with self._database.writing() as session:
+            people.require_delete(session, identifier, account)
             files = list(session.scalars(used))
             removed = (
                 session.connection()
                 .execute(sa.delete(tables.Template).where(*binned))
                 .rowcount
             )
+            if removed:
+                people.forget_unused(session)
         return files if removed else None
 
     def count_day(
@@ -235,7 +272,7 @@ class Bin:
                 ),
                 execution_options=_NO_SYNC,
             )
-            return (
+            removed = (
                 session.connection()
                 .execute(
                     sa.delete(tables.Template).where(
@@ -245,6 +282,9 @@ class Bin:
                 )
                 .rowcount
             )
+            if removed:
+                people.forget_unused(session)
+            return removed
 
 
 def _bring_back(session: orm.Session, identifier: uuid.UUID, name: str) -> None:

@@ -9,6 +9,8 @@ function template(id: number, name: string, fields: number) {
   return {
     id: `00000000-0000-4000-8000-00000000000${id}`,
     name,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: `${id}9720e17`.repeat(8),
     field_count: fields,
@@ -53,6 +55,8 @@ function deleted(id: number, name: string, daysLeft: number) {
   return {
     id: `00000000-0000-4000-8000-00000000000${id}`,
     name,
+    may_delete: true,
+    uploaded_by: null,
     deleted_at: '2026-12-20T12:00:00Z',
     days_left: daysLeft,
     size: 700_000,

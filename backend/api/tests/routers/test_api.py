@@ -67,6 +67,8 @@ def test_uploads_then_lists_gets_and_deletes(
         "sha256": hashlib.sha256(LETTER).hexdigest(),
         "fields": [TEXT_FIELD],
         "notices": [],
+        "may_delete": True,
+        "uploaded_by": None,
     }
     assert _object(client.get(f"/api/templates/{identifier}")) == template
     assert _object(client.get("/api/templates")) == {
@@ -77,6 +79,8 @@ def test_uploads_then_lists_gets_and_deletes(
                 "uploaded_at": template["uploaded_at"],
                 "sha256": template["sha256"],
                 "field_count": 1,
+                "may_delete": True,
+                "uploaded_by": None,
             }
         ]
     }

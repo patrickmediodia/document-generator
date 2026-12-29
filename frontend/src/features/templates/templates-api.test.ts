@@ -48,6 +48,8 @@ async function purgeTemplate(id: string, signal: AbortSignal) {
 const summary = {
   id: '6f2b7c1e-0000-4000-8000-000000000001',
   name: 'Invoice',
+  may_delete: true,
+  uploaded_by: null,
   uploaded_at: '2026-12-20T10:00:00Z',
   sha256: 'b832002d'.repeat(8),
   field_count: 2,
@@ -55,6 +57,8 @@ const summary = {
 const created = {
   id: summary.id,
   name: summary.name,
+  may_delete: true,
+  uploaded_by: null,
   uploaded_at: summary.uploaded_at,
   sha256: summary.sha256,
   fields: [

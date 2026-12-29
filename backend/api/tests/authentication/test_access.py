@@ -162,10 +162,10 @@ def test_before_body(
     assert [entry.id for entry in templates.templates] == [stored.id]
     copy = folders.backup / "copies" / (folders.save() + ".sqlite3")
     data = copy.read_bytes()
+    assert provider.ISSUER.encode() in data and b"subject-1" in data
     for value in (
         old.account_tag,
         new.account_tag,
-        provider.ISSUER,
         "subject-2",
         issuer.token,
         "private-answer",

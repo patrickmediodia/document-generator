@@ -31,9 +31,10 @@ router = fastapi.APIRouter(
 )
 def list_recycle_bin(
     recycle_bin: dependencies.RecycleBinDep,
+    account: dependencies.AccountDep,
 ) -> api_models.RecycleBin:
     """Returns every readable deleted template, the last deleted first."""
-    return api_models.RecycleBin(templates=recycle_bin.entries())
+    return api_models.RecycleBin(templates=recycle_bin.entries(account))
 
 
 @router.delete(
@@ -41,6 +42,7 @@ def list_recycle_bin(
     openapi_extra=error_responses.ACCOUNT,
     status_code=204,
     responses={
+        403: error_responses.DELETE_FORBIDDEN,
         404: error_responses.error(
             "The recycle bin has no template with this ID."
         ),
@@ -49,10 +51,12 @@ def list_recycle_bin(
     },
 )
 def delete_for_good(
-    template_id: uuid.UUID, recycle_bin: dependencies.RecycleBinDep
+    template_id: uuid.UUID,
+    recycle_bin: dependencies.RecycleBinDep,
+    account: dependencies.AccountDep,
 ) -> None:
     """Removes one template in the recycle bin, and its file, for good."""
-    recycle_bin.delete_for_good(template_id)
+    recycle_bin.delete_for_good(template_id, account)
 
 
 @router.post(
@@ -68,11 +72,13 @@ def delete_for_good(
     },
 )
 def restore_template(
-    template_id: uuid.UUID, recycle_bin: dependencies.RecycleBinDep
+    template_id: uuid.UUID,
+    recycle_bin: dependencies.RecycleBinDep,
+    account: dependencies.AccountDep,
 ) -> api_models.Template:
     """Brings a template in the recycle bin back to the gallery.
 
     Returns:
         The template as it is in the gallery.
     """
-    return recycle_bin.restore(template_id)
+    return recycle_bin.restore(template_id, account)

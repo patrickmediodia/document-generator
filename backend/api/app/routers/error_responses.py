@@ -24,10 +24,17 @@ ACCOUNT = {
         }
     ]
 }
-FORBIDDEN = error(
-    "The request came from another website or host. Also returned with "
+_ACCOUNT_CHANGE = (
+    " Also returned with "
     "account_changed when a live session needs an account header and it "
     "is missing, repeated, malformed or different."
+)
+FORBIDDEN = error(
+    "The request came from another website or host." + _ACCOUNT_CHANGE
+)
+DELETE_FORBIDDEN = error(
+    "The request came from another website or host, or this person may not"
+    " delete the template." + _ACCOUNT_CHANGE
 )
 PROTECTED: dict[int | str, dict[str, object]] = {
     401: error(

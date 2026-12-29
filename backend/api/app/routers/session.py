@@ -6,6 +6,7 @@ from app import api_models
 from app.authentication import browser
 from app.authentication import logout
 from app.routers import error_responses
+from app.web import dependencies
 from app.web import local_source
 
 router = fastapi.APIRouter(
@@ -53,9 +54,11 @@ async def start_sign_in(request: fastapi.Request) -> fastapi.Response:
     description="Where the provider sends the browser back to. "
     "Only the provider uses it.",
 )
-async def finish_sign_in(request: fastapi.Request) -> fastapi.Response:
+async def finish_sign_in(
+    request: fastapi.Request, store: dependencies.StoreDep
+) -> fastapi.Response:
     """Returns the redirect to the page after sign-in."""
-    return await browser.finish(request)
+    return await browser.finish(request, store)
 
 
 @router.post(
