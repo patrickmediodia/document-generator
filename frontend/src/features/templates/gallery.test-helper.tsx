@@ -20,6 +20,7 @@ import {
 } from '@/lib/api-server.test-helper';
 import type {Api} from '@/lib/api-server.test-helper';
 
+import {GallerySession} from './gallery-session';
 import {GalleryPage} from './gallery-page';
 import {galleryQuery} from './template-lists';
 
@@ -96,7 +97,9 @@ export function renderGallery(api: Api): Gallery {
   standInForMovements();
   const {client, ...page} = renderPage(
     api,
-    <GalleryPage returnedFrom={undefined} isShown />,
+    <GallerySession inBin={false}>
+      <GalleryPage returnedFrom={undefined} isShown />
+    </GallerySession>,
   );
   return {
     ...page,

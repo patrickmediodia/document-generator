@@ -9,7 +9,8 @@ import {useLeaveWarning} from '@/features/form/use-leave-warning';
 import {useTemplateLists} from '@/features/templates/template-lists';
 
 import {FormDrawer} from './form-drawer';
-import {GalleryPlace} from './gallery-place';
+import {GallerySession} from '@/features/templates/gallery-session';
+import {GalleryPage} from '@/features/templates/gallery-page';
 import {LazyBinPage} from './lazy-bin-page';
 import {LazyFormPage} from './lazy-form-page';
 import {usePageAddress} from './use-page-address';
@@ -22,8 +23,10 @@ export function Pages(): ReactElement {
     () => checkRef.current?.() === true,
     [],
   );
-  const {openId, leftId, showsBin, binVisits, galleryVisit, ...address} =
-    usePageAddress(hasSomethingToLose, useTemplateLists().refresh);
+  const {openId, leftId, showsBin, galleryVisit, ...address} = usePageAddress(
+    hasSomethingToLose,
+    useTemplateLists().refresh,
+  );
   const {isAsking, close, stay, leave} = address;
   useLeaveWarning(openId !== undefined, hasSomethingToLose);
   const [restoreCount, setRestoreCount] = useState(0);
@@ -42,13 +45,13 @@ export function Pages(): ReactElement {
   }
 
   return (
-    <>
-      <GalleryPlace
-        isHidden={showsBin}
-        isShown={!showsBin && drawn.id === undefined}
-        returnedFrom={leftId}
-        binVisits={binVisits}
-      />
+    <GallerySession inBin={showsBin}>
+      {!showsBin && (
+        <GalleryPage
+          isShown={!showsBin && drawn.id === undefined}
+          returnedFrom={leftId}
+        />
+      )}
       {showsBin && <LazyBinPage />}
       <FormDrawer
         isOpen={openId !== undefined}
@@ -69,6 +72,6 @@ export function Pages(): ReactElement {
           />
         )}
       </FormDrawer>
-    </>
+    </GallerySession>
   );
 }

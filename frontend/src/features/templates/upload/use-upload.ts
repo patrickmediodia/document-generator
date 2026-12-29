@@ -1,7 +1,10 @@
 /* Uploads one file, and says how that went. */
 import {useAnnounce} from '@fluentui/react-components';
-import {useMutation, useQueryClient} from '@tanstack/react-query';
-import {useEffect, useRef} from 'react';
+import {
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import {unlessRunning} from '@/components/unless-running';
 import {isolated} from '@/lib/isolate-name';
@@ -26,10 +29,8 @@ interface UploadOptions {
   onFinish: (message: ResultMessage, added?: TemplateSummary) => void;
 }
 
-interface Sending {
-  upload: Upload;
+interface Sending extends Upload {
   afterNoAnswer: boolean;
-  signal: AbortSignal;
 }
 
 interface UploadControl {
@@ -48,20 +49,28 @@ export function useUpload({
 }: UploadOptions): UploadControl {
   const client = useQueryClient();
   const {refresh} = useTemplateLists();
-  const sentRef = useRef<AbortController>(null);
-  useEffect(() => () => sentRef.current?.abort(), []);
+  const [fileName] = useMutationState({
+    filters: {mutationKey, status: 'pending'},
+    select: ({state: {variables}}) =>
+      typeof variables === 'object' &&
+      variables !== null &&
+      'file' in variables &&
+      variables.file instanceof File
+        ? variables.file.name
+        : undefined,
+  });
   const {announce} = useAnnounce();
-  const {mutate, isPending, variables} = useMutation({
+  const {mutate} = useMutation({
     mutationKey,
-    mutationFn: async ({upload, signal}: Sending) =>
-      uploadTemplate(upload, signal),
-    onSuccess(data, {upload, afterNoAnswer}) {
+    mutationFn: async (upload: Sending) =>
+      uploadTemplate(upload, new AbortController().signal),
+    onSuccess(data, {afterNoAnswer, ...upload}) {
       const isBinned = data.deletedAt !== undefined;
       const added = isBinned ? undefined : data.summary;
       const result = {kind: 'ok', data} as const;
       onFinish(describeUpload(upload, result, afterNoAnswer), added);
     },
-    onError(error, {upload, afterNoAnswer}) {
+    onError(error, {afterNoAnswer, ...upload}) {
       const failure = failureOf(error);
       if (failure.kind !== 'cancelled') {
         onFinish(describeUpload(upload, failure, afterNoAnswer));
@@ -84,12 +93,11 @@ export function useUpload({
     announce(`Uploading ${isolated(upload.file.name)}. ${progressText}`, {
       polite: true,
     });
-    sentRef.current = new AbortController();
-    mutate({upload, afterNoAnswer, signal: sentRef.current.signal});
+    mutate({...upload, afterNoAnswer});
   }
 
   return {
-    fileName: isPending ? variables.upload.file.name : undefined,
+    fileName,
     start([first, ...others]) {
       if (!first) {
         return;

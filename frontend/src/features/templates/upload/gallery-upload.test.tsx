@@ -304,14 +304,14 @@ test('gives an upload sixty seconds', async () => {
   ).toBeDefined();
 });
 
-test('cancels an upload when the page is left', async () => {
+test('keeps an upload running when the gallery unmounts', async () => {
   const {requests, unmount} = await openLibrary(noAnswer);
   chooseFiles(wordFile('Lease.docx'));
   const sent = await uploads(requests);
 
   unmount();
 
-  expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
+  expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([false]);
 });
 
 const limit = 10 * 1024 * 1024;
