@@ -1,6 +1,12 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
-import {useCallback, useImperativeHandle, useRef, useState} from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
 import {emptyDraft, isUnsaved, withAnswer} from './answers';
@@ -73,6 +79,10 @@ export function TemplateForm({
   const formRef = useRef<HTMLFormElement>(null);
   const unfinishedDates = useUnfinishedDates();
   const lastField = useLastField();
+  const focusFrame = useRef(0);
+  useLayoutEffect(() => {
+    if (isAsked) cancelAnimationFrame(focusFrame.current);
+  }, [isAsked]);
   // A new number draws the fields anew, which empties half-typed dates too.
   const [clearCount, setClearCount] = useState(0);
   const download = useDownload({
@@ -156,7 +166,9 @@ export function TemplateForm({
         onStay={() => {
           onStay();
           // After the question has let go of focus.
-          requestAnimationFrame(() => lastField.focus(fields[0]?.id));
+          focusFrame.current = requestAnimationFrame(() =>
+            lastField.focus(fields[0]?.id),
+          );
         }}
         onDiscard={() => {
           download.cancel();

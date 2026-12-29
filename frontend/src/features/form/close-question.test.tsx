@@ -571,6 +571,8 @@ test('asks on another template’s address, and opens it on discard', async () =
 
   await screen.findByText('Invoice', {selector: 'h1'});
   expect(textbox('Client').value).toBe('');
+  close();
+  await expectClosed();
 });
 
 function bringPageBack() {

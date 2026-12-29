@@ -41,6 +41,8 @@ function keptBy(client: QueryClient): string {
       .getMutationCache()
       .getAll()
       .map(({state}) => state),
+    window.location.href,
+    window.history.state,
     Object.entries(localStorage),
     Object.entries(sessionStorage),
   ]);

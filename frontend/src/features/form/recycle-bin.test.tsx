@@ -7,7 +7,6 @@ import {later} from '@/features/templates/api-answers.test-helper';
 import {hasFocus} from '@/features/templates/gallery.test-helper';
 
 import {
-  goTo,
   library,
   renderApp,
   resetApp,
@@ -161,7 +160,7 @@ test('offers the current template first, and asks before going', async () => {
   const current = screen.getByRole('link', {name: 'Open current'});
   expect(current.getAttribute('href')).toBe(`/templates/${currentId}`);
 
-  await goTo(`/templates/${currentId}`);
+  fireEvent.click(current);
 
   const dialog = await screen.findByRole('dialog', {
     name: 'Close without saving?',

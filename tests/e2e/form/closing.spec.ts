@@ -39,7 +39,7 @@ async function entries(page: Page) {
 async function expectGallery(page: Page) {
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('heading', {name: 'Templates'})).toBeVisible();
-  expect(new URL(page.url()).hash).toMatch(/^(?:#\/)?$/u);
+  await expect(page).toHaveURL('/');
   // The page behind scrolls again.
   await expect
     .poll(() =>
@@ -50,7 +50,7 @@ async function expectGallery(page: Page) {
 
 /**
  * Opens a form from its card. Before it is the gallery, and before that another
- * page. With `isDeeper`, a second entry of the gallery lies between.
+ * page. With `isDeeper`, a visit to the bin lies between.
  */
 async function openFromCard(page: Page, isDeeper = false) {
   await addDocument(
@@ -61,9 +61,8 @@ async function openFromCard(page: Page, isDeeper = false) {
   await page.goto('about:blank');
   await page.goto('/');
   if (isDeeper) {
-    await page.evaluate(() => {
-      window.location.hash = '#/templates';
-    });
+    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await page.getByRole('link', {name: 'Templates'}).click();
   }
   await card(page, 'Offer').click();
   await expectForm(page, 'Offer');
@@ -92,30 +91,6 @@ async function loadAgain(page: Page) {
   await page.evaluate(() => {
     window.location.assign(window.location.href);
   });
-}
-
-/** Changes the address, more than once without waiting in between. */
-async function visit(page: Page, ...addresses: string[]) {
-  await page.evaluate((hashes) => {
-    for (const hash of hashes) {
-      window.location.hash = hash;
-    }
-  }, addresses);
-}
-
-/** Opens the gallery with another page before it, and gives a form's address. */
-async function openGallery(page: Page, ...names: string[]) {
-  for (const name of names) {
-    const fields = formDocument({text: ['Client', name]});
-    await addDocument(page.request, name, fields);
-  }
-  await page.goto('about:blank');
-  await page.goto('/#/');
-  return Promise.all(
-    names.map(
-      async (name) => (await card(page, name).getAttribute('href')) ?? '',
-    ),
-  );
 }
 
 /** Close still asks, so the app has not lost its place in the history. */
@@ -184,6 +159,9 @@ for (const {way, close, isDeeper} of ways) {
     await close(page);
     await button(page, 'Discard answers').click();
 
+    if (isDeeper) {
+      await page.getByRole('link', {name: 'Templates'}).click();
+    }
     await expectGallery(page);
     await card(page, 'Offer').click();
     await expect(client(page)).toHaveValue('');
@@ -203,77 +181,73 @@ for (const {way, close} of ways.filter(({isDeeper}) => isDeeper !== true)) {
 test('keeps to the app after the same address was loaded again', async ({
   page,
 }) => {
-  await openGallery(page, 'Offer');
-  await loadAgain(page);
-  await card(page, 'Offer').click();
-  await expectForm(page, 'Offer');
-  const before = await type(page);
-
-  await page.goBack();
-  await button(page, 'Keep editing').click();
-
-  await expectKept(page, before);
-  await expectCloseAsks(page);
-});
-
-test('finds the form again after a form was loaded again', async ({page}) => {
-  const [, invoice = ''] = await openGallery(page, 'Offer', 'Invoice');
-  await card(page, 'Offer').click();
-  await expectForm(page, 'Offer');
-  await loadAgain(page);
-  await visit(page, invoice);
-  await expectForm(page, 'Invoice');
-  await page.goBack();
-  await expectForm(page, 'Offer');
-  const before = await type(page);
-
-  await page.goForward();
-  await button(page, 'Keep editing').click();
-
-  await expectKept(page, before);
-  await expectCloseAsks(page);
-});
-
-test('finds the form again after two quick address changes', async ({page}) => {
-  const [offer = ''] = await openGallery(page, 'Offer');
-  await visit(page, '#/templates', offer);
-  await expectForm(page, 'Offer');
-  const before = await type(page);
-
-  await page.goBack();
-  await button(page, 'Keep editing').click();
-
-  await expectKept(page, before);
-  // The entry before the form is still the one it was.
-  await page.goBack();
-  await expect(question(page)).toBeVisible();
-  await expect(page).toHaveURL(/#\/templates$/u);
-});
-
-test('tells two addresses of the gallery apart', async ({page}) => {
-  await addDocument(page.request, 'Offer', formDocument({text: ['Client']}));
-  await page.goto('about:blank');
+  await addTemplates(page.request, 'Offer');
   await page.goto('/');
-  await visit(page, '#/templates');
-  await page.goBack();
-  // "/#" takes the place of the later entry, so the history grows no longer.
-  await page.evaluate(() => {
-    window.location.assign('/#');
-  });
+  await loadAgain(page);
   await card(page, 'Offer').click();
   await expectForm(page, 'Offer');
   const before = await type(page);
 
-  await page.evaluate(() => {
-    window.history.go(-2);
-  });
+  await page.goBack();
   await button(page, 'Keep editing').click();
 
   await expectKept(page, before);
-  // The entry before the form is still the one it was.
+  await expectCloseAsks(page);
+});
+
+test('remembers the gallery when a form is reloaded', async ({page}) => {
+  await openFromCard(page);
+  await page.reload();
+  await expectForm(page, 'Offer');
+  const before = await type(page);
+  await button(page, 'Close').click();
+  await button(page, 'Keep editing').click();
+  await expectKept(page, before);
+  await button(page, 'Close').click();
+  await button(page, 'Discard answers').click();
+  await expectGallery(page);
+  await page.goForward();
+  await expectForm(page, 'Offer');
+});
+
+for (const delay of [0, 10, 100, 400]) {
+  test(`keeps the form after three Back presses ${delay} ms apart`, async ({
+    page,
+  }) => {
+    await openFromCard(page, true);
+    const before = await type(page);
+    await page.evaluate(async (gap) => {
+      for (let i = 0; i < 3; i += 1) {
+        window.history.back();
+        if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+      }
+    }, delay);
+    await button(page, 'Keep editing').click();
+    await expectKept(page, before);
+    await page.goBack();
+    await expect(question(page)).toBeVisible();
+  });
+}
+
+test('asks again on Back just after Keep editing', async ({page}) => {
+  await openFromCard(page);
+  await type(page);
+  await button(page, 'Close').click();
+  await button(page, 'Keep editing').evaluate((element) => {
+    if (element instanceof HTMLButtonElement) element.click();
+    window.history.back();
+  });
+  await expect(page).toHaveURL('/');
+  await expect(button(page, 'Keep editing')).toBeFocused();
+});
+
+test('handles Back while Close is asking', async ({page}) => {
+  await openFromCard(page);
+  const before = await type(page);
+  await expectCloseAsks(page);
   await page.goBack();
-  await expect(question(page)).toBeVisible();
-  expect(await page.evaluate(() => window.location.href)).toMatch(/\/#$/u);
+  await button(page, 'Keep editing').click();
+  await expectKept(page, before);
 });
 
 test('stays when the browser is told to, on a step out of the app', async ({
@@ -379,16 +353,18 @@ test('lets the question go on Forward to the form', async ({page}) => {
   await expect(question(page)).toBeHidden();
   await expect(client(page)).toHaveValue('Ada Lovelace');
   await expect(page).toHaveURL(before.address);
+  await page.goBack();
+  await expect(question(page)).toBeVisible();
 });
 
 test('opens empty on Forward after a discard', async ({page}) => {
   await openFromCard(page);
   await type(page);
-  await button(page, 'Close').click();
-  await button(page, 'Discard answers').click();
-  await expectGallery(page);
-
-  await page.goForward();
+  await page.goBack();
+  await button(page, 'Discard answers').evaluate((element) => {
+    if (element instanceof HTMLButtonElement) element.click();
+    window.history.forward();
+  });
 
   await expectForm(page, 'Offer');
   await expect(client(page)).toHaveValue('');
@@ -401,47 +377,24 @@ async function addInvoice(page: Page) {
     'Invoice',
     formDocument({text: ['Payer']}),
   );
-  return `#/templates/${id}`;
+  return `/templates/${id}`;
 }
 
-/** As someone does who changes the address by hand. */
-async function typeAddress(page: Page, hash: string) {
-  await page.evaluate((next) => {
-    window.location.hash = next;
-  }, hash);
-}
-
-test('asks on another template’s address', async ({page}) => {
+test('the browser asks before moving to a typed address', async ({page}) => {
   await openFromCard(page);
   const other = await addInvoice(page);
   const before = await type(page);
-
-  await typeAddress(page, other);
-  await button(page, 'Keep editing').click();
-  await expect(client(page)).toBeFocused();
-  await expect(page).toHaveURL(before.address);
-
-  await typeAddress(page, other);
-  await button(page, 'Discard answers').click();
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void (asked.length === 1 ? dialog.dismiss() : dialog.accept());
+  });
+  await page.evaluate((path) => window.location.assign(path), other);
+  await expect.poll(() => asked).toStrictEqual(['beforeunload']);
+  await expectKept(page, before);
+  await page.evaluate((path) => window.location.assign(path), other);
   await expectForm(page, 'Invoice');
-});
-
-test('writes the address back when there is no way forward', async ({page}) => {
-  await openFromCard(page);
-  const other = await addInvoice(page);
-  const before = await type(page);
-
-  await page.goBack();
-  await expect(question(page)).toBeVisible();
-  await typeAddress(page, other);
-  await button(page, 'Keep editing').click();
-
-  await expect(client(page)).toHaveValue('Ada Lovelace');
-  await expect(page).toHaveURL(before.address);
-  // Closing then goes back to the gallery.
-  await button(page, 'Close').click();
-  await button(page, 'Discard answers').click();
-  await expectGallery(page);
+  expect(asked).toStrictEqual(['beforeunload', 'beforeunload']);
 });
 
 test('asks about a date typed in part', async ({page}) => {
@@ -541,7 +494,7 @@ test.describe(() => {
 
   test('leaves out the download for a deleted template', async ({page}) => {
     await openForm(page, page.request, {text: ['Client']});
-    const id = new URL(page.url()).hash.split('/').at(-1) ?? '';
+    const id = new URL(page.url()).pathname.split('/').at(-1) ?? '';
     await type(page);
     await page.request.delete(`/api/templates/${id}`);
     await button(page, 'Download Word file').click();
