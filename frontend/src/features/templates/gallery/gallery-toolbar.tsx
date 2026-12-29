@@ -66,7 +66,11 @@ export function GalleryToolbar({
         </MenuTrigger>
         <MenuPopover>
           <MenuList>
-            <AppMenuItem icon={<BinRecycleRegular />} to="/recycle-bin">
+            <AppMenuItem
+              icon={<BinRecycleRegular />}
+              to="/recycle-bin"
+              preload={false}
+            >
               Recycle bin
             </AppMenuItem>
           </MenuList>
