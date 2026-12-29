@@ -9,12 +9,8 @@ import {openRecycleBin} from '../helpers/toolbar';
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
-import {
-  libraryMessage,
-  addTemplates,
-  storedUpload,
-  test,
-} from '../helpers/library';
+import {addTemplates, storedUpload, test} from '../helpers/library';
+import {libraryMessage} from '../helpers/library-message';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 async function openForm(page: Page, name: string) {

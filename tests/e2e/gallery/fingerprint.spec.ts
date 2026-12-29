@@ -7,12 +7,12 @@ import type {Page} from '@playwright/test';
 import {holdRequests} from '../helpers/hold-requests';
 import {chooseFile} from '../helpers/files';
 import {
-  libraryMessage,
   addTemplates,
   deleteForGood,
   storedUpload,
   test,
 } from '../helpers/library';
+import {libraryMessage} from '../helpers/library-message';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 import {chooseView, openRecycleBin} from '../helpers/toolbar';

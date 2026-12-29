@@ -3,7 +3,8 @@ import {expect} from '@playwright/test';
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
-import {libraryMessage, addTemplates, test} from '../helpers/library';
+import {addTemplates, test} from '../helpers/library';
+import {libraryMessage} from '../helpers/library-message';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 test.describe(() => {

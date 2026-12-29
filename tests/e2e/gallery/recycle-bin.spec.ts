@@ -5,12 +5,8 @@ import type {APIRequestContext, Page} from '@playwright/test';
 import {openRecycleBin} from '../helpers/toolbar';
 import {recordAnnouncements} from '../helpers/announced';
 import {expectNoViolations} from '../helpers/axe';
-import {
-  libraryMessage as message,
-  storedUpload,
-  addDocument,
-  test,
-} from '../helpers/library';
+import {storedUpload, addDocument, test} from '../helpers/library';
+import {libraryMessage as message} from '../helpers/library-message';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {chooseFile} from '../helpers/files';
 import {wordDocument} from '../helpers/word-file';

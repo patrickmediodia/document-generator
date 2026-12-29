@@ -2,7 +2,8 @@ import {expect} from '@playwright/test';
 import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
 import {wordUpload} from '../helpers/files';
-import {libraryMessage, addTemplates, test} from '../helpers/library';
+import {addTemplates, test} from '../helpers/library';
+import {libraryMessage} from '../helpers/library-message';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 /** Tabs to the next control, which must be this one and must look focused. */

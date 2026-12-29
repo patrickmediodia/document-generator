@@ -2,7 +2,8 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {libraryMessage, addTemplates, test} from '../helpers/library';
+import {addTemplates, test} from '../helpers/library';
+import {libraryMessage} from '../helpers/library-message';
 import {waitForMotion} from '../helpers/motion';
 
 /** What the page itself has set in motion, without Fluent's CSS transitions. */

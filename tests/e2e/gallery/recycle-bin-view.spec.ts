@@ -2,12 +2,8 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
-import {
-  libraryMessage as message,
-  addDocument,
-  addTemplates,
-  test,
-} from '../helpers/library';
+import {addDocument, addTemplates, test} from '../helpers/library';
+import {libraryMessage as message} from '../helpers/library-message';
 import {waitForMotion} from '../helpers/motion';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
