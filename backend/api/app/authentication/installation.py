@@ -29,16 +29,25 @@ class Installation:
         )
         self.provider = self._client()
         self._refresh_lock = asyncio.Lock()
-        self._next_refresh = 0.0
+        self._last_refresh: float | None = None
 
     async def refresh_logout_keys(self) -> jwk.KeySet:
         """Returns the keys, forcing at most one refresh per five seconds."""
+        missed_at = time.monotonic()
         async with self._refresh_lock:
-            now = time.monotonic()
-            force = now >= self._next_refresh
+            # Share a fetch started after this miss. An earlier fetch could
+            # predate a second key change, so wait for the next allowed one.
+            force = (
+                self._last_refresh is None or self._last_refresh <= missed_at
+            )
             if force:
-                self._next_refresh = now + 5
-            keys = await self.provider.fetch_jwk_set(force=force)
+                if self._last_refresh is not None:
+                    delay = self._last_refresh + 5 - time.monotonic()
+                    if delay > 0:
+                        await asyncio.sleep(delay)
+                self._last_refresh = time.monotonic()
+            async with asyncio.timeout(5):
+                keys = await self.provider.fetch_jwk_set(force=force)
             return jwk.KeySet.import_key_set(keys)
 
     def _client(self) -> starlette_client.StarletteOAuth2App:

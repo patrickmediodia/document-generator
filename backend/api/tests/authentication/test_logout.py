@@ -1,6 +1,8 @@
 """Verifies signed back-channel logout messages and their exact reach."""
 
 import asyncio
+import concurrent.futures
+import time
 
 from fastapi import testclient
 from joserfc import jwk
@@ -116,6 +118,24 @@ def test_rotation(
     assert _send(site, token) == 400
 
 
+def test_successive_rotations(
+    site: testclient.TestClient,
+    issuer: provider.Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Processes both key changes without requiring logout redelivery."""
+    assert issuer.login(site) == "/"
+    cookie = str(site.cookies["__Host-session"])
+    for sid in ("other", "first"):
+        key = jwk.RSAKey.generate_key()
+        key.ensure_kid()
+        monkeypatch.setattr(provider, "KEY", key)
+        claims = _claims(issuer) | {"sid": sid, "jti": sid}
+        token = jwt.encode({"alg": "RS256", "kid": key.kid}, claims, key)
+        assert _send(site, token) == 200
+        assert _session(site, cookie) == (sid == "other")
+
+
 def test_unpublished_key(
     site: testclient.TestClient, issuer: provider.Provider
 ) -> None:
@@ -123,12 +143,34 @@ def test_unpublished_key(
     assert issuer.login(site) == "/"
     requests = issuer.key_requests
     key = jwk.RSAKey.generate_key()
-    for kid in ("unknown", "unrelated"):
-        token = jwt.encode({"alg": "RS256", "kid": kid}, _claims(issuer), key)
-        assert _send(site, token) == 400
+    tokens = [
+        jwt.encode({"alg": "RS256", "kid": kid}, _claims(issuer), key)
+        for kid in ("unknown", "unrelated", "another")
+    ]
+    started = time.monotonic()
+    assert _send(site, tokens[0]) == 400
     assert issuer.key_requests == requests + 1
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        pending = [pool.submit(_send, site, token) for token in tokens[1:]]
+        assert [response.result() for response in pending] == [400, 400]
+    assert 5 <= time.monotonic() - started < 10
+    assert issuer.key_requests == requests + 2
     assert site.get("/api/session").json()["person"]
     assert _send(site, _sign(_claims(issuer))) == 200
+
+
+def test_refresh_timeout(
+    site: testclient.TestClient, issuer: provider.Provider
+) -> None:
+    """A silent key endpoint gets five seconds and cannot end a session."""
+    assert issuer.login(site) == "/"
+    key = jwk.RSAKey.generate_key()
+    token = jwt.encode({"alg": "RS256", "kid": "new"}, _claims(issuer), key)
+    issuer.silent = True
+    started = time.monotonic()
+    assert _send(site, token) == 400
+    assert 5 <= time.monotonic() - started < 10
+    assert site.get("/api/session").json()["person"]
 
 
 @pytest.mark.parametrize(

@@ -66,8 +66,9 @@ async def _verify(site: installation.Installation, body: bytes) -> bool:
     tokens = form.get("logout_token", [])
     if len(tokens) != 1 or tokens[0].count(".") != 2:
         return False
-    await site.discover()
-    keys = jwk.KeySet.import_key_set(await site.provider.fetch_jwk_set())
+    async with asyncio.timeout(5):
+        await site.discover()
+        keys = jwk.KeySet.import_key_set(await site.provider.fetch_jwk_set())
     try:
         token = jwt.decode(tokens[0], keys, algorithms=["RS256"])
     except jose_errors.InvalidKeyIdError:
@@ -85,8 +86,10 @@ async def end_sessions(request: fastapi.Request) -> fastapi.Response:
     site = installation.active(request)
     media = request.headers.get("content-type", "").partition(";")[0].strip()
     try:
-        async with asyncio.timeout(5):
-            body = await uploads.read_within(request, 16384)
+        # Reserve up to five extra seconds for a rate-limited key refresh.
+        async with asyncio.timeout(10):
+            async with asyncio.timeout(5):
+                body = await uploads.read_within(request, 16384)
             if body is None:
                 return exception_handlers.refusal(
                     api_models.ErrorCode.INVALID_REQUEST,
