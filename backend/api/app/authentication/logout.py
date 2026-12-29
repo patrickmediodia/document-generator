@@ -68,7 +68,11 @@ async def _verify(site: installation.Installation, body: bytes) -> bool:
         return False
     await site.discover()
     keys = jwk.KeySet.import_key_set(await site.provider.fetch_jwk_set())
-    token = jwt.decode(tokens[0], keys, algorithms=["RS256"])
+    try:
+        token = jwt.decode(tokens[0], keys, algorithms=["RS256"])
+    except jose_errors.InvalidKeyIdError:
+        keys = await site.refresh_logout_keys()
+        token = jwt.decode(tokens[0], keys, algorithms=["RS256"])
     return _revoke(site, token.claims)
 
 

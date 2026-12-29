@@ -23,6 +23,7 @@ class Provider:
         """Starts with a recent login and a trusted key."""
         self.claims: dict[str, object] = {}
         self.signer = KEY
+        self.key_requests = 0
         self.challenge = ""
         self.nonce = ""
         self.token = ""
@@ -61,6 +62,7 @@ class Provider:
                 },
             )
         if request.url.path.endswith("keys"):
+            self.key_requests += 1
             return httpx2.Response(
                 200, json={"keys": [KEY.as_dict(private=False)]}
             )

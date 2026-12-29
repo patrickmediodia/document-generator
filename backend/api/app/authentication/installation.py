@@ -1,12 +1,15 @@
 """Creates one OpenID client and session registry per running application."""
 
+import asyncio
 from collections.abc import AsyncIterator
 import contextlib
 import logging
 import secrets
+import time
 
 from authlib.integrations import starlette_client
 import fastapi
+from joserfc import jwk
 
 from app.authentication import registry
 from app.authentication import settings
@@ -25,6 +28,18 @@ class Installation:
             logging.WARNING
         )
         self.provider = self._client()
+        self._refresh_lock = asyncio.Lock()
+        self._next_refresh = 0.0
+
+    async def refresh_logout_keys(self) -> jwk.KeySet:
+        """Shares one forced refresh per five seconds across unknown key IDs."""
+        async with self._refresh_lock:
+            now = time.monotonic()
+            force = now >= self._next_refresh
+            if force:
+                self._next_refresh = now + 5
+            keys = await self.provider.fetch_jwk_set(force=force)
+            return jwk.KeySet.import_key_set(keys)
 
     def _client(self) -> starlette_client.StarletteOAuth2App:
         config = self.config

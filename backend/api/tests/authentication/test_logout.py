@@ -3,6 +3,7 @@
 from fastapi import testclient
 from joserfc import jwk
 from joserfc import jwt
+import pytest
 
 from authentication import provider
 
@@ -95,3 +96,34 @@ def test_invalid(
     assert _send(site, "a" * 16384) == 413
     assert _session(site, str(site.cookies["__Host-session"]))
     assert _send(site, _sign(claims)) == 200
+
+
+def test_rotation(
+    site: testclient.TestClient,
+    issuer: provider.Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ends an existing session after a signing key change without a login."""
+    assert issuer.login(site) == "/"
+    key = jwk.RSAKey.generate_key()
+    key.ensure_kid()
+    monkeypatch.setattr(provider, "KEY", key)
+    token = jwt.encode({"alg": "RS256", "kid": key.kid}, _claims(issuer), key)
+    assert _send(site, token) == 200
+    assert not site.get("/api/session").json()["person"]
+    assert _send(site, token) == 400
+
+
+def test_unpublished_key(
+    site: testclient.TestClient, issuer: provider.Provider
+) -> None:
+    """Limits key requests and keeps the session until a trusted logout."""
+    assert issuer.login(site) == "/"
+    requests = issuer.key_requests
+    key = jwk.RSAKey.generate_key()
+    for kid in ("unknown", "unrelated"):
+        token = jwt.encode({"alg": "RS256", "kid": kid}, _claims(issuer), key)
+        assert _send(site, token) == 400
+    assert issuer.key_requests == requests + 1
+    assert site.get("/api/session").json()["person"]
+    assert _send(site, _sign(_claims(issuer))) == 200
