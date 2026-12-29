@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Iterator, Mapping
 import posixpath
+import re
 import urllib.parse
 
 from lxml import etree
@@ -19,6 +20,31 @@ _TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 _FIELD_PARTS = tuple(
     _OFFICE + name for name in ("header", "footer", "footnotes", "endnotes")
 )
+# The "." or ".." steps that a normalized path can start with.
+_LEADING_STEPS = re.compile(r"\.\Z|(?:\.\.(?:/|\Z))*")
+
+
+class _Folder:
+    """The folder of a part, to which normalized paths are joined."""
+
+    def __init__(self, source: str) -> None:
+        # Normalizing a long name again for each target takes too long, so
+        # it is only cut where a step ends.
+        self._name = posixpath.join(posixpath.dirname(source), "")
+        self._ends = [0, *(m.end() for m in re.finditer("/", self._name))]
+
+    def join(self, path: str) -> str:
+        """Names what a normalized path leads to from this folder.
+
+        Returns:
+            The name from the top of the package.
+        """
+        if path.startswith("/"):
+            return path.lstrip("/")
+        rest = _LEADING_STEPS.sub("", path, count=1)
+        up = path.removesuffix(rest).count("..")
+        parent = self._name[: self._ends[max(0, len(self._ends) - 1 - up)]]
+        return (parent + rest).rstrip("/")
 
 
 def linked_names(
@@ -30,7 +56,7 @@ def linked_names(
     source's name can be long and a target can be repeated many times.
 
     Args:
-        source: The part's name.
+        source: The part's lower-case name.
         targets: The targets as the relationships write them.
         decoded: Whether "%" escapes stand for other characters. LibreOffice
             opens a picture by the name as it is written.
@@ -38,15 +64,14 @@ def linked_names(
     Yields:
         The lower-case name each distinct target points to.
     """
-    folder = posixpath.join("/", posixpath.dirname(source))
+    folder = _Folder(source)
     seen: set[str] = set()
     for target in targets:
         written = urllib.parse.unquote(target) if decoded else target
         path = posixpath.normpath(written).lower()
         if path not in seen:
             seen.add(path)
-            joined = posixpath.join(folder, path)
-            yield posixpath.normpath(joined).lstrip("/").lower()
+            yield folder.join(path)
 
 
 def rels_name(source: str) -> str:
