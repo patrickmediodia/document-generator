@@ -16,10 +16,9 @@ export function useResult(): Result {
   const [state, setState] = useState<{id: number; message?: ResultMessage}>({
     id: 0,
   });
-  const {id, message} = state;
-
-  return useMemo<Result>(
-    () => ({
+  return useMemo<Result>(() => {
+    const {id, message} = state;
+    return {
       result: message && {id, message},
       show: (next) => setState((last) => ({id: last.id + 1, message: next})),
       replace: (shown, next) =>
@@ -29,7 +28,6 @@ export function useResult(): Result {
             : last,
         ),
       clear: () => setState((last) => ({id: last.id})),
-    }),
-    [id, message],
-  );
+    };
+  }, [state]);
 }
