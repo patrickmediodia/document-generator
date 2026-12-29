@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-
+/* Checks what a change in the recycle bin does after the person has left. */
 import {act, fireEvent, screen} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
@@ -38,10 +38,6 @@ const restored = {
   notices: [],
 };
 
-/**
- * Presses a button of the bin's page and leaves it, before its answer. The
- * gallery's list on the way out does not have the template yet.
- */
 async function leaveWhileAsking(button: string) {
   const held = later();
   const page = renderApp(async (request) => {

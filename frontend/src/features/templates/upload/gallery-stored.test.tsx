@@ -39,7 +39,6 @@ interface Answers {
   upload?: () => Response | Promise<Response>;
   get?: () => Response | Promise<Response>;
   listed?: (typeof invoice)[];
-  /** Whether no list arrives after the first. */
   holdsLaterLists?: boolean;
 }
 

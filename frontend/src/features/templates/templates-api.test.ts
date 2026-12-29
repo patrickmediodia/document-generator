@@ -10,10 +10,7 @@ import {later} from './api-answers.test-helper';
 import {readTemplate} from './template-answers';
 import {uploadTemplate as sendUpload} from './templates-api';
 
-/*
- * The requests as the page's queries and changes send them: through the
- * generated functions, with the client's settings.
- */
+/* The requests as the page's queries and changes send them. */
 function callFor(id: string, signal: AbortSignal) {
   return {path: {template_id: id}, signal, throwOnError: true} as const;
 }
@@ -156,8 +153,7 @@ test('sends the file unchanged, with its name and content type', async () => {
   });
 });
 
-/** An ID that would change the address if it went in as it is. */
-const oddId = 'a/b c?d#e';
+const addressBreakingId = 'a/b c?d#e';
 const encoded = 'a%2Fb%20c%3Fd%23e';
 
 test.each([
@@ -168,7 +164,7 @@ test.each([
 ])('encodes the ID in $sent', async ({send, sent}) => {
   serveApi(() => Response.error());
 
-  await send(oddId, neverAborted());
+  await send(addressBreakingId, neverAborted());
 
   expect(
     (await sentRequests()).map(({method, path}) => `${method} ${path}`),

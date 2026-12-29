@@ -110,7 +110,6 @@ export async function noAnswer(): Promise<Response> {
   });
 }
 
-/** Answers the first request for a list, and none after it. */
 export function firstAnswerOnly(list: () => Response): () => Promise<Response> {
   let isAsked = false;
   return async () => {
@@ -122,7 +121,6 @@ export function firstAnswerOnly(list: () => Response): () => Promise<Response> {
   };
 }
 
-/** What the list says of a template, taken from an answer that carries it. */
 export async function summaryIn(answer: Response): Promise<Summary> {
   const checked = await vTemplate['~standard'].validate(
     await answer.clone().json(),

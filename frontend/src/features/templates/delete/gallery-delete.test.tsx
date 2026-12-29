@@ -32,14 +32,12 @@ interface Library {
   list?: () => Response;
 }
 
-/** Lists "Invoice" unless a change that was asked for has taken it away. */
 function rememberingLibrary(deletion: Answer, restore: Answer) {
   let listed = [invoice];
   return {
     list: () => listOf(...listed),
     async delete() {
       const answer = await deletion();
-      // Also a template that was gone before is not listed any more.
       if (answer.status === 204 || answer.status === 404) {
         listed = [];
       }

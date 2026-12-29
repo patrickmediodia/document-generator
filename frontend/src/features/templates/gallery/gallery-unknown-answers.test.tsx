@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-
+/* Checks what the gallery says of answers that it does not know or cannot use. */
 import {screen} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 

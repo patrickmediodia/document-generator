@@ -41,13 +41,11 @@ interface Bin {
   purge?: Answer;
 }
 
-/** Lists "Invoice" and "Offer", without the one that a change took out. */
 function rememberingBin() {
   let rows = [deleted('Invoice'), deleted('Offer', 1)];
   return {
     list: () => binOf(...rows),
     note(request: string, answer: Response) {
-      // Also a template that was gone before is not listed any more.
       if (answer.ok || answer.status === 404) {
         rows = rows.filter(({id}) => !request.includes(id));
       }

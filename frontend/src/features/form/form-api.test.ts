@@ -16,7 +16,6 @@ async function createDocument(
   return ended(formApi.createDocument(...asked));
 }
 
-/* As the form's query asks for its template, and reads it. */
 async function loadFormTemplate(id: string, signal: AbortSignal) {
   return ended(
     getTemplate({path: {template_id: id}, signal, throwOnError: true}).then(
@@ -152,23 +151,22 @@ test('reads a template with every kind of field, in its order', async () => {
   ).toStrictEqual([['GET', `/api/templates/${id}`]]);
 });
 
-/** An ID that would change the address if it went in as it is. */
-const oddId = 'a/b c?d#e';
+const addressBreakingId = 'a/b c?d#e';
 const encoded = 'a%2Fb%20c%3Fd%23e';
 
 test.each([
   {
-    send: (signal: AbortSignal) => loadFormTemplate(oddId, signal),
+    send: (signal: AbortSignal) => loadFormTemplate(addressBreakingId, signal),
     sent: `GET /api/templates/${encoded}`,
   },
   {
     send: (signal: AbortSignal) =>
-      createDocument({id: oddId, format: 'word'}, {}, signal),
+      createDocument({id: addressBreakingId, format: 'word'}, {}, signal),
     sent: `POST /api/templates/${encoded}/documents`,
   },
   {
     send: (signal: AbortSignal) =>
-      createDocument({id: oddId, format: 'pdf'}, {}, signal),
+      createDocument({id: addressBreakingId, format: 'pdf'}, {}, signal),
     sent: `POST /api/templates/${encoded}/pdfs`,
   },
 ])('encodes the ID in $sent', async ({send, sent}) => {

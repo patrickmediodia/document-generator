@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-
+/* Checks when the gallery asks for its list on the way back to it. */
 import {act, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
@@ -21,7 +21,6 @@ afterEach(resetApp);
 const fields = [text('Name')];
 const address = templateAddress(templateId);
 
-/** A library whose list comes from the answer, asked for the nth time. */
 function renderWith(list: (asked: number) => Promise<Response>, at = '') {
   let asked = 0;
   return renderApp(async (request) => {
@@ -44,7 +43,6 @@ async function formHeading() {
   return screen.findByRole('heading', {level: 1, name: 'Offer'});
 }
 
-/** Hides the tab and shows it again, as the browser does. */
 async function returnToTab() {
   await act(async () => {
     for (const state of ['hidden', 'visible'] as const) {

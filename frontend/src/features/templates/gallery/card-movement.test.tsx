@@ -218,7 +218,6 @@ test('moves nothing for a search', async () => {
   expect(movements).toStrictEqual([]);
 });
 
-/** Notes, at every redraw, whether a message shows and the card is there. */
 function watchRedraws(message: string) {
   const redraws: {isTold: boolean; isThere: boolean}[] = [];
   const observer = new MutationObserver(() => {

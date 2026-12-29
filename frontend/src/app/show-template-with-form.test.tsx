@@ -59,6 +59,5 @@ test('the form asks for itself while "Show template" waits', async () => {
         method === 'GET' && path === `/api/templates/${templateId}`,
     ),
   ).toHaveLength(2);
-  // Still the form, though the answer about the card came last.
   expect(screen.getByRole('textbox', {name: 'Name'})).toBeDefined();
 });

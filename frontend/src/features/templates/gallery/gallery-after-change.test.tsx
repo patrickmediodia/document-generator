@@ -134,7 +134,6 @@ test.each([
   expect(await listsAsked(requests)).toHaveLength(before + 1);
 });
 
-/** Lists "Invoice" and "Offer" first, and then what the test sends. */
 function listThenHeld() {
   const held = [later(), later()];
   let asked = 0;

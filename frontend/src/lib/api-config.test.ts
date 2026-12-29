@@ -1,8 +1,5 @@
 // @vitest-environment jsdom
-/*
- * Checks what counts as an answer. No server can give one despite an abort, so
- * those tests stand in for `fetch` itself.
- */
+/* Checks what counts as an answer. */
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import {listTemplates} from '@/api/sdk.gen';
@@ -19,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A request whose `fetch` answers when told to, aborted or not. */
+// No server can answer despite an abort, so this stands in for `fetch` itself.
 function sendIgnoringAbort(signal: AbortSignal) {
   let answer!: (response: Response) => void;
   const held = new Promise<Response>((resolve) => {
@@ -49,7 +46,6 @@ test('drops an answer that comes after the caller has left', async () => {
   await expect(result).resolves.toStrictEqual({kind: 'cancelled'});
 });
 
-/** Asks for the list, whose answer the generated client checks. */
 async function askForList() {
   return ended(listTemplates({throwOnError: true}));
 }

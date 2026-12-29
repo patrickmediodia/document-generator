@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-
+/* Checks that no answer of a form stays behind once it is closed. */
 import type {QueryClient} from '@tanstack/react-query';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
@@ -32,7 +32,6 @@ afterEach(async () => {
 
 const answer = 'Ada Lovelace';
 
-/** Everything that the client and the browser hold, as text. */
 function keptBy(client: QueryClient): string {
   return JSON.stringify([
     client
@@ -48,7 +47,6 @@ function keptBy(client: QueryClient): string {
   ]);
 }
 
-/** The client that the app has made for itself. */
 function appClient(): QueryClient {
   const [made] = vi.mocked(createQueryClient).mock.results;
   if (made?.type !== 'return') {
