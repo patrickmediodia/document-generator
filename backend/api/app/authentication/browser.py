@@ -72,16 +72,9 @@ async def _exchange(
     site: installation.Installation, request: fastapi.Request
 ) -> registry.Session:
     params = request.query_params
-    state = params.getlist("state")
-    if (
-        len(state) != 1
-        or len(params.getlist("code")) != 1
-        or not params["code"]
-    ):
+    if len(params.getlist("code")) != 1 or not params["code"]:
         raise ValueError
     if params.getlist("iss") not in ([], [site.config.issuer]):
-        raise ValueError
-    if not request.session or not site.registry.consume(state[0]):
         raise ValueError
     async with asyncio.timeout(5):
         token = await site.provider.authorize_access_token(request, leeway=0)
@@ -103,6 +96,15 @@ async def finish(request: fastapi.Request) -> fastapi.Response:
     site = installation.active(request)
     if not site:
         return responses.RedirectResponse("/", 303)
+    state = request.query_params.getlist("state")
+    if (
+        len(state) != 1
+        or not await site.provider.framework.get_state_data(
+            request.session, state[0]
+        )
+        or not site.registry.consume(state[0])
+    ):
+        return _error("failed", ValueError())
     site.registry.close(installation.key(request))
     site.registry.close(request.session.pop("previous", ""))
     try:

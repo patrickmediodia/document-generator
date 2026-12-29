@@ -125,3 +125,30 @@ def test_rejected_login(
     )
     site.cookies.set("__Host-session", previous)
     assert not site.get("/api/session").json()["person"]
+
+
+def test_unsolicited_callback(
+    site: testclient.TestClient, issuer: provider.Provider
+) -> None:
+    """Only the pending transaction can sign out this browser."""
+    callback = "/api/session/callback"
+    assert issuer.login(site) == "/"
+    response = site.get(callback, headers={"sec-fetch-site": "same-site"})
+    assert "set-cookie" not in response.headers
+    assert site.get("/api/session").json()["person"]
+
+    state = issuer.start(site)
+    login = site.cookies["__Host-login"]
+    for params in ("", "?state=wrong", f"?state={state}&state=wrong"):
+        response = site.get(callback + params)
+        assert "set-cookie" not in response.headers
+        assert site.get("/api/session").json()["person"]
+
+    denied = {"state": state, "error": "denied"}
+    site.get(callback, params=denied)
+    assert not site.get("/api/session").json()["person"]
+    assert issuer.login(site) == "/"
+    site.cookies.set("__Host-login", login)
+    response = site.get(callback, params=denied)
+    assert "set-cookie" not in response.headers
+    assert site.get("/api/session").json()["person"]
