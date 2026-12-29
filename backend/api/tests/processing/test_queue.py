@@ -790,6 +790,8 @@ def test_one_who_stops_waiting_for_a_document_frees_the_place_at_once(
         for gate in app.programs.fillings:
             gate.set()
         assert await next_request.answer() == (200, "")
+        for request in [*sent[:4], *sent[5:]]:
+            assert await request.answer() == (200, "")
         # One made no document: that of the one who left.
         assert len(app.programs.fillings) == 54
 

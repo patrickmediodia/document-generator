@@ -493,6 +493,13 @@ takes about 600 MB, and waiting uploads up to 320 MB for a moment. The app's
 process also keeps the date data of each language that it has written, about
 278 MB in all after templates with many date formats. The 5 GB covers all this.
 
+Six processes can run side by side, and each still has 10 seconds. So with
+several of the heaviest documents at once on a computer with few cores, one that
+works alone can be refused with `check_failed`. The message says that it could
+not be checked or filled, but the document is not at fault: try it again later.
+In a reviewer's test on 2 cores with 4 threads, with other work beside it, none
+of six such documents completed. On 4 cores with 1 thread each, 2 did.
+
 Reading a template takes more memory the longer its lists are. The largest answer
 that an accepted template gives is about 6 MB, when every limit is full of
 characters of 4 bytes, and about 2 MB in Latin letters. With no other work, 390

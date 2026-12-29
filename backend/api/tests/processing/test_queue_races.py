@@ -106,6 +106,8 @@ def test_loses_no_turn_or_place(
         # One who left before the turn came is not checked.
         assert turn_first or not waiter.checked_after_leaving
         await _assert_all_free(queue)
+        # Nothing is left reading a request, so no watcher task runs on.
+        assert asyncio.all_tasks() == {asyncio.current_task()}
 
     with asyncio.Runner(loop_factory=controlled_time.Loop) as runner:
         runner.run(scenario())
