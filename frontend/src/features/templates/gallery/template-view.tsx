@@ -1,36 +1,53 @@
 /* Chooses how to display the current template results. */
-import {makeStyles, ToggleButton, tokens} from '@fluentui/react-components';
+import {
+  Menu,
+  MenuButton,
+  MenuItemRadio,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+} from '@fluentui/react-components';
 import {GridRegular, TableRegular} from '@fluentui/react-icons';
 import type {ReactElement} from 'react';
 
 import {useGallerySession} from '../gallery-context';
 
-const useStyles = makeStyles({
-  group: {
-    display: 'flex',
-    gap: tokens.spacingHorizontalXXS,
-    backgroundColor: tokens.colorNeutralBackground3,
-    borderRadius: tokens.borderRadiusMedium,
-  },
-});
+const icons = {Gallery: <GridRegular />, Table: <TableRegular />};
 
 export function TemplateView(): ReactElement {
   const {view, setView} = useGallerySession();
-  const styles = useStyles();
   return (
-    <div role="group" aria-label="Template view" className={styles.group}>
-      {(['Gallery', 'Table'] as const).map((name) => (
-        <ToggleButton
-          key={name}
-          size="small"
-          appearance={name === view ? 'primary' : 'subtle'}
-          checked={name === view}
-          icon={name === 'Gallery' ? <GridRegular /> : <TableRegular />}
-          onClick={() => setView(name)}
+    <Menu
+      checkedValues={{view: [view]}}
+      hasCheckmarks
+      hasIcons
+      positioning={{position: 'below', align: 'end'}}
+    >
+      <MenuTrigger disableButtonEnhancement>
+        <MenuButton
+          appearance="subtle"
+          aria-label={`View, ${view}`}
+          icon={icons[view]}
         >
-          {name}
-        </ToggleButton>
-      ))}
-    </div>
+          View
+        </MenuButton>
+      </MenuTrigger>
+      <MenuPopover>
+        {/* Override Fluent’s default label from the trigger, which includes the selected name. */}
+        <MenuList aria-label="Template view" aria-labelledby={undefined}>
+          {(['Gallery', 'Table'] as const).map((name) => (
+            <MenuItemRadio
+              key={name}
+              name="view"
+              value={name}
+              icon={icons[name]}
+              onClick={() => setView(name)}
+            >
+              {name}
+            </MenuItemRadio>
+          ))}
+        </MenuList>
+      </MenuPopover>
+    </Menu>
   );
 }

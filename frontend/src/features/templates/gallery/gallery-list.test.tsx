@@ -42,7 +42,10 @@ test('shows a card for each template in the order of the API', async () => {
 });
 
 function chooseTable() {
-  fireEvent.click(screen.getByRole('button', {name: 'Table'}));
+  fireEvent.click(screen.getByRole('button', {name: 'View, Gallery'}));
+  fireEvent.click(
+    screen.getByRole('menuitemradio', {name: 'Table', checked: false}),
+  );
 }
 
 test('announces loading and shows placeholders after one second', async () => {
@@ -176,17 +179,18 @@ test('switches between cards and rows without changing the search or list', asyn
   );
   await screen.findByRole('list');
   search('Offer');
-  expect(screen.getByRole('group', {name: 'Template view'})).toBeDefined();
-  const gallery = screen.getByRole('button', {name: 'Gallery', pressed: true});
-  const table = screen.getByRole('button', {name: 'Table', pressed: false});
   expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
-
-  fireEvent.click(table);
-  expect(table.getAttribute('aria-pressed')).toBe('true');
-  expect(gallery.getAttribute('aria-pressed')).toBe('false');
+  chooseTable();
   expectOfferRows();
 
-  fireEvent.click(gallery);
+  fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
+  expect(screen.getByRole('menu', {name: 'Template view'})).toBeDefined();
+  expect(
+    screen.getByRole('menuitemradio', {name: 'Table', checked: true}),
+  ).toBeDefined();
+  fireEvent.click(
+    screen.getByRole('menuitemradio', {name: 'Gallery', checked: false}),
+  );
   expect(screen.queryByRole('table')).toBeNull();
   expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
   expect(screen.getByRole('status').textContent).toBe('2 of 3 templates');

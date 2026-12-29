@@ -13,6 +13,8 @@ import {
 } from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
+import {chooseView} from '../helpers/toolbar';
+
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
@@ -20,7 +22,7 @@ function button(page: Page, name: string) {
 async function switchDuringDelete(page: Page) {
   const releaseDelete = await holdRequests(page, '/api/templates/*');
   await button(page, 'Delete Offer').press('Enter');
-  await button(page, 'Gallery').click();
+  await chooseView(page, 'Gallery');
   await expect(button(page, 'Delete Offer')).toBeDisabled();
   await expect(button(page, 'Delete Offer 2')).toBeEnabled();
   await button(page, 'Delete Offer').press('Enter');
@@ -39,7 +41,7 @@ test('keeps pending deletion and Undo on the right template across views', async
     storedUpload('Offer', 'Offer.docx').buffer,
   );
   await page.goto('/');
-  await button(page, 'Table').click();
+  await chooseView(page, 'Table');
   const sent: string[] = [];
   page.on('request', (req) => {
     if (req.method() !== 'GET') {
@@ -52,7 +54,7 @@ test('keeps pending deletion and Undo on the right template across views', async
     .toContain('"Offer" is in the recycle bin.');
   const releaseUndo = await holdRequests(page, '/api/recycle-bin/*/restore');
   await button(page, 'Undo').click();
-  await button(page, 'Table').click();
+  await chooseView(page, 'Table');
   await expect(button(page, 'Undo')).toBeDisabled();
   await button(page, 'Undo').press('Enter');
   releaseUndo();
@@ -72,14 +74,14 @@ test('finds a duplicate in Table after switching during upload', async ({
 }) => {
   await addTemplates(request, 'Offer 2');
   await page.goto('/');
-  await button(page, 'Table').click();
+  await chooseView(page, 'Table');
   const file = storedUpload('Offer', 'Offer.docx');
   await chooseFile(page, file);
   await expect(page.getByText('Offer uploaded.', {exact: true})).toBeVisible();
   const release = await holdRequests(page, '/api/templates?*');
-  await button(page, 'Gallery').click();
+  await chooseView(page, 'Gallery');
   await chooseFile(page, {...file, name: 'Copy.docx'});
-  await button(page, 'Table').click();
+  await chooseView(page, 'Table');
   await expect(button(page, 'Upload')).toBeDisabled();
   release();
   await expect(
@@ -107,7 +109,7 @@ test.describe(() => {
       {times: 1},
     );
     await button(page, 'Delete Offer').click();
-    await button(page, 'Table').click();
+    await chooseView(page, 'Table');
     await expect(page.getByText('Couldn\'t delete "Offer".')).toBeVisible();
     await button(page, 'Try again').press('Enter');
     await expect(button(page, 'Undo')).toBeVisible();

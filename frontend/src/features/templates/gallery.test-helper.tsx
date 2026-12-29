@@ -36,7 +36,7 @@ export function wordFile(name: string, size = 4): File {
 }
 
 export function galleryMessage(): HTMLElement {
-  return screen.getByRole('group', {name: (name) => name !== 'Template view'});
+  return screen.getByRole('group');
 }
 
 export function chooseFiles(...files: File[]): void {

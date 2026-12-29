@@ -88,6 +88,9 @@ export function GalleryPage({
   return (
     <main ref={pageRef} className={styles.page} {...keepsFocusThroughSeries}>
       <GalleryToolbar headingRef={headingRef} binLinkRef={binLinkRef}>
+        {templates.length > 0 && (
+          <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
+        )}
         <UploadButton
           ref={uploadButtonRef}
           inputRef={fileInputRef}
@@ -96,9 +99,6 @@ export function GalleryPage({
           onOpen={refs.chooseFile}
           onChoose={upload.start}
         />
-        {templates.length > 0 && (
-          <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
-        )}
         <TemplateView />
       </GalleryToolbar>
       <GalleryMessages

@@ -15,6 +15,8 @@ import {
 } from '../helpers/library';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
+import {chooseView} from '../helpers/toolbar';
+
 function hashOf(content: Uint8Array) {
   return createHash('sha256').update(content).digest('hex');
 }
@@ -42,7 +44,7 @@ test.describe(() => {
         "default-src 'none'",
       );
 
-      await button(page, view).click();
+      await chooseView(page, view);
       await button(page, fingerprint).press('Enter');
       const dialog = page.getByRole('dialog', {
         name: 'Fingerprint of "Invoice"',

@@ -386,7 +386,8 @@ test.describe('touch', () => {
       await addTemplates(request, longestName);
       await page.setViewportSize({width, height: 720});
       await page.goto('/');
-      await page.getByRole('button', {name: 'Table'}).tap();
+      await page.getByRole('button', {name: 'View, Gallery'}).tap();
+      await page.getByRole('menuitemradio', {name: 'Table'}).tap();
       const table = page.getByRole('table');
       await expect(table.getByRole('link')).toHaveText(longestName);
       await expectNothingClipped(page);

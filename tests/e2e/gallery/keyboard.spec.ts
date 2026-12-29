@@ -40,10 +40,9 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
   const search = page.getByRole('searchbox');
 
   await expectNextStop(page, page.getByRole('link', {name: 'Recycle bin'}));
-  await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, search);
-  await expectNextStop(page, button(page, 'Gallery'));
-  await expectNextStop(page, button(page, 'Table'));
+  await expectNextStop(page, button(page, 'Upload'));
+  await expectNextStop(page, button(page, 'View, Gallery'));
   await expectNextStop(page, cardLink(page, 'Invoice'));
   await expectNextStop(page, fingerprint(page, 'Invoice'));
   await expectNextStop(page, button(page, 'Delete Invoice'));
@@ -152,7 +151,13 @@ for (const width of [320, 1280]) {
     await page.setViewportSize({width, height: 720});
     await openTwo(page, request);
     await page.getByRole('searchbox').fill('o');
-    await button(page, 'Table').press('Enter');
+    await button(page, 'View, Gallery').press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(
+      page.getByRole('menuitemradio', {name: 'Table'}),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'View, Table')).toBeFocused();
     await expectNextStop(page, cardLink(page, 'Invoice'));
     await page.keyboard.press('Enter');
     await expect(
