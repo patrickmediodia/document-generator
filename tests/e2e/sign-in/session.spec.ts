@@ -3,6 +3,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {chooseFile, wordUpload} from '../helpers/files';
+import {holdRequests} from '../helpers/hold-requests';
 import {errorStatus, test} from '../helpers/page-errors';
 
 async function signInAtDex(provider: Page, account: string) {
@@ -306,4 +307,23 @@ test('clears answers on a switch to a namesake during a download', async ({
   await page.goForward();
   await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
   expect(saved).toStrictEqual([]);
+});
+
+test('restarts an interrupted list when the gallery code arrives late', async ({
+  page,
+}) => {
+  await login(page, 'member');
+  await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
+  const releaseCode = await holdRequests(page, /\/_library-[^/]+\.js$/u);
+  const releaseList = await holdRequests(page, '/api/templates');
+  const loading = page.waitForRequest('/api/templates');
+  await page.reload();
+  await loading;
+  const checked = page.waitForResponse('/api/session');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await checked;
+  await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
+  releaseList();
+  releaseCode();
+  await expect(page.getByRole('button', {name: 'Upload'})).toBeEnabled();
 });

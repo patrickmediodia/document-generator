@@ -35,8 +35,8 @@ const useStyles = makeStyles({
 function Workspace({signedIn}: {signedIn: boolean}): ReactElement {
   const [queryClient] = useState(createQueryClient);
   const [router] = useState(() => createAppRouter(queryClient));
-  // Activity reconnects effects on resume. Refresh permissions and interrupted
-  // reads, but never refetch the template under a completed field.
+  // Activity reconnects effects on resume. Refresh the lists' permissions
+  // without replacing the template under an open form.
   useEffect(() => {
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- Activity reconnects with unchanged props only after the query observers mount again
     if (signedIn) {
@@ -47,10 +47,6 @@ function Workspace({signedIn}: {signedIn: boolean}): ReactElement {
       void queryClient.refetchQueries({
         type: 'active',
         queryKey: binQuery.queryKey,
-      });
-      void queryClient.refetchQueries({
-        type: 'active',
-        predicate: (query) => query.state.status === 'error',
       });
     }
   }, [queryClient, signedIn]);
