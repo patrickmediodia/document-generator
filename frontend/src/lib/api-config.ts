@@ -7,8 +7,8 @@ import type {CreateClientConfig} from '@/api/client.gen';
 import {ApiFailure, readRefusal} from './api-failure';
 
 /** Only a deletion is answered without content. */
-function isEmpty(method: string, status: number, body: Blob): boolean {
-  return status === 204 ? method !== 'DELETE' : body.size === 0;
+function isEmpty(method: string, status: number, body: ArrayBuffer): boolean {
+  return status === 204 ? method !== 'DELETE' : body.byteLength === 0;
 }
 
 /**
@@ -19,11 +19,11 @@ function isEmpty(method: string, status: number, body: Blob): boolean {
 async function successOf(
   method: string,
   response: Response,
-  body: Blob,
+  body: ArrayBuffer,
 ): Promise<Response> {
   const {ok, status, headers} = response;
   if (!ok) {
-    const reason: unknown = JSON.parse(await body.text());
+    const reason: unknown = await new Response(body).json();
     throw new ApiFailure(await readRefusal(status, reason));
   }
   if (isEmpty(method, status, body)) {
@@ -43,8 +43,9 @@ export function fetchWithin(timeLimitMs: number): typeof fetch {
       const response = await fetch(request, {
         signal: AbortSignal.any([request.signal, limit.signal]),
       });
-      // Read here, so that the limit covers it.
-      const body = await response.blob();
+      // Read here, so that the limit covers it. Not as a Blob: WebKit reads
+      // one again through a blob: URL, which is a request of its own.
+      const body = await response.arrayBuffer();
       // An answer that comes after either does not count.
       request.signal.throwIfAborted();
       limit.signal.throwIfAborted();
