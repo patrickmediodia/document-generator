@@ -43,6 +43,8 @@ export function readTemplate({
   name,
   uploaded_at: uploadedAt,
   sha256,
+  may_delete: mayDelete,
+  uploaded_by: uploadedBy,
   fields,
   notices,
 }: Template): TemplateDetails {
@@ -52,6 +54,8 @@ export function readTemplate({
       name,
       uploaded_at: uploadedAt,
       sha256,
+      may_delete: mayDelete,
+      uploaded_by: uploadedBy,
       field_count: fields.length,
     },
     notices: notices.map(({code, message}) => ({

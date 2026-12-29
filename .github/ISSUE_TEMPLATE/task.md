@@ -65,12 +65,14 @@ stays in comments, see "What goes where" in .workflow-kit/workflow/publication.m
 ## Human decisions
 
 <!-- List each approval or choice that a human must make. For when to ask, see
-"Initial approval", "Changes after approval", "Final approval" and "Standing
-approval for a feature branch" in .workflow-kit/workflow/approvals.md. -->
+"Initial approval", "Changes after approval", "Final approval", "Standing
+approval for a feature branch" and "Delegated approval of ticket plans" in
+.workflow-kit/workflow/approvals.md. -->
 
 - Initial approval of the issue and plan
 - Final approval before merge
 - Standing approval for merges into a feature branch, if the approver wants one
+- Delegated approval of a milestone's ticket plans, if the approver wants one
 - Other decisions needed (who and when):
 
 ## Plan details

@@ -103,7 +103,7 @@ Still read in full:
 | Stage | Who | Read | Gate |
 | --- | --- | --- | --- |
 | Planning | Planner | [Planning](planning.md), [risk levels](risk.md#risk-levels) | Complete researched plan, risk and mandate |
-| Initial approval | Designated human | [Initial approval](approvals.md#initial-approval) | Explicit approval of the draft and plan |
+| Initial approval | Designated human, or you under a [delegated approval](approvals.md#delegated-approval-of-ticket-plans) | [Initial approval](approvals.md#initial-approval) | Explicit approval of the draft and plan |
 | Issue publication | Orchestrator | [Issue publication](publication.md#issue-publication) | Published mandate and approval confirmed before implementation |
 | Implementation | Implementer | [Implementation](implementation.md), [verification](verification.md#check-the-change), [changes after approval](approvals.md#changes-after-approval) | In-scope, self-reviewed change |
 | Pull request, updated throughout | Orchestrator | [Pull requests](publication.md#pull-requests), [auto-merge safeguards](publication.md#auto-merge-safeguards) | Work and evidence published within scope. CI finished before review starts |

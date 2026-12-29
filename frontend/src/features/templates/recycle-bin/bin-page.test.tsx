@@ -21,6 +21,8 @@ function deleted(name: string, daysLeft = 7, size = 700_000) {
   return {
     id: idOf(name),
     name,
+    may_delete: true,
+    uploaded_by: null,
     deleted_at: '2026-12-02T12:00:00Z',
     days_left: daysLeft,
     size,

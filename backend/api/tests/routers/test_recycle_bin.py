@@ -114,6 +114,8 @@ def test_deleting_moves_a_template_to_the_bin(
     assert not _names(client)
     assert _bin(client) == [
         api_models.DeletedTemplate(
+            may_delete=True,
+            uploaded_by=None,
             id=template.id,
             name="Invoice",
             deleted_at=clock.time,

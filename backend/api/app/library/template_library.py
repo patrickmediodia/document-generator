@@ -81,6 +81,7 @@ class TemplateLibrary:
         store: template_store.TemplateStore,
         programs: DocumentChecker,
         clock: Callable[[], datetime.datetime],
+        account: values.Account | None = None,
     ) -> None:
         """Sets what the library is made of.
 
@@ -88,16 +89,20 @@ class TemplateLibrary:
             store: Where templates are kept.
             programs: Check a document before it is added.
             clock: Gives the upload time.
+            account: Who opened this request, if sign-in is on.
         """
         self._store = store
         self._programs = programs
         self._clock = clock
+        self._account = account
 
     def _keep(
         self, filename: str, content: bytes, scan: results.Accepted
     ) -> Uploaded:
         scan = date_starts.settle(scan)
         template = api_models.Template(
+            may_delete=True,
+            uploaded_by=self._account.name if self._account else None,
             id=uuid.uuid4(),
             name=_template_name(filename),
             uploaded_at=self._clock(),
@@ -105,7 +110,7 @@ class TemplateLibrary:
             fields=scan.fields,
             notices=scan.notices,
         )
-        kept = self._store.add(template, content)
+        kept = self._store.add(template, content, self._account)
         return Uploaded(kept, was_stored=kept.id != template.id)
 
     async def add(self, filename: str, content: bytes) -> Uploaded:
@@ -134,7 +139,7 @@ class TemplateLibrary:
         Returns:
             Every readable template's summary, newest first.
         """
-        return self._store.summaries()
+        return self._store.summaries(self._account)
 
     def get(self, identifier: uuid.UUID) -> api_models.Template:
         """Reads one template.
@@ -146,7 +151,7 @@ class TemplateLibrary:
             errors.RefusedError: There is no such template, or it is in the
                 recycle bin.
         """
-        return _require_usable(self._store.get(identifier))
+        return _require_usable(self._store.get(identifier, self._account))
 
     def content(self, identifier: uuid.UUID) -> bytes:
         """Reads the file of one template.

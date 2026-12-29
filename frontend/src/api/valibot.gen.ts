@@ -128,6 +128,8 @@ export const vDeletedTemplate = v.object({
   days_left: v.pipe(v.number(), v.integer(), v.minValue(0)),
   size: v.pipe(v.number(), v.integer(), v.minValue(0)),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  may_delete: v.boolean(),
+  uploaded_by: v.nullable(v.string()),
 });
 
 /**
@@ -150,6 +152,8 @@ export const vTemplateSummary = v.object({
   ),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
   field_count: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  may_delete: v.boolean(),
+  uploaded_by: v.nullable(v.string()),
 });
 
 /**
@@ -194,6 +198,8 @@ export const vTemplate = v.object({
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
   fields: v.array(vTemplateField),
   notices: v.array(vNotice),
+  may_delete: v.boolean(),
+  uploaded_by: v.nullable(v.string()),
 });
 
 /**
@@ -218,6 +224,8 @@ export const vStoredTemplate = v.object({
     ),
   ),
   same_name: v.nullish(vTemplateName),
+  may_delete: v.boolean(),
+  uploaded_by: v.nullable(v.string()),
 });
 
 /**

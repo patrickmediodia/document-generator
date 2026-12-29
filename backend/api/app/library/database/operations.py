@@ -14,6 +14,7 @@ from sqlalchemy import orm
 from app import api_models
 from app.library import template_names
 from app.library.database import adapter
+from app.library.database import people
 from app.library.database import rows
 from app.library.database import tables
 from app.library.database import values
@@ -60,13 +61,15 @@ def count_templates(session: orm.Session) -> int:
 
 
 def _summary(
-    row: sa.Row[str, str, str, str, str],
+    row: sa.Row[str, str, str, str, str, bool, str | None],
 ) -> api_models.TemplateSummary | None:
-    identifier, name, uploaded_at, sha256, fields = row
+    identifier, name, uploaded_at, sha256, fields, allowed, uploader = row
     try:
         return api_models.TemplateSummary.model_validate(
             {
                 "id": identifier,
+                "may_delete": allowed,
+                "uploaded_by": uploader,
                 "name": name,
                 "uploaded_at": uploaded_at,
                 "sha256": sha256,
@@ -119,7 +122,10 @@ def _with_name_key(
         return None
     identifier, name = row
     return api_models.TemplateName.model_validate(
-        {"id": identifier, "name": name}
+        {
+            "id": identifier,
+            "name": name,
+        }
     )
 
 
@@ -190,6 +196,7 @@ class Change:
 
     def template_with_file(
         self,
+        account: values.Account | None = None,
     ) -> api_models.Template | api_models.StoredTemplate | None:
         """Reads the template that has this file, also in the recycle bin.
 
@@ -199,7 +206,7 @@ class Change:
         """
         holding = orm.aliased(tables.Version)
         query = (
-            rows.current_templates()
+            rows.current_templates(account)
             .join(holding, holding.template_id == tables.Template.id)
             .where(holding.sha256 == self._sha256)
         )
@@ -229,7 +236,11 @@ class Change:
         """
         return has_name(self._session, name)
 
-    def add(self, template: api_models.Template) -> None:
+    def add(
+        self,
+        template: api_models.Template,
+        account: values.Account | None = None,
+    ) -> None:
         """Adds a template that has this file, which must be announced.
 
         Its name must be one that no template in the gallery has.
@@ -244,6 +255,7 @@ class Change:
                 name_key=template_names.name_key(template.name),
                 updated_at=uploaded_at,
                 current_version=1,
+                uploaded_by=people.uploader(self._session, account),
             )
         )
         # The classes have no relationships, so the order is set here: a
@@ -391,7 +403,14 @@ class Database:
         """Creates what a new library needs."""
         self.adapter.prepare()
 
-    def summaries(self) -> list[api_models.TemplateSummary]:
+    def rename_uploader(self, account: values.Account) -> None:
+        """Updates the name of a returning uploader."""
+        with self.writing() as session:
+            people.rename(session, account)
+
+    def summaries(
+        self, account: values.Account | None = None
+    ) -> list[api_models.TemplateSummary]:
         """Lists the templates that can be read, and logs each other row.
 
         Returns:
@@ -405,7 +424,11 @@ class Database:
                 tables.Version.uploaded_at,
                 tables.Version.sha256,
                 tables.Version.fields,
+                people.may_delete(account),
+                tables.Person.name,
             )
+            .select_from(tables.Template)
+            .outerjoin(tables.Person)
             .outerjoin(
                 tables.Version,
                 sa.and_(
@@ -425,7 +448,7 @@ class Database:
         return [summary for summary in summaries if summary is not None]
 
     def get(
-        self, identifier: uuid.UUID
+        self, identifier: uuid.UUID, account: values.Account | None = None
     ) -> api_models.Template | values.Binned | None:
         """Reads one template.
 
@@ -433,7 +456,7 @@ class Database:
             The template, that it is in the recycle bin, or None if there is
             none with this ID.
         """
-        query = rows.current_templates().where(
+        query = rows.current_templates(account).where(
             tables.Template.id == str(identifier)
         )
         with self.reading() as session:

@@ -8,7 +8,10 @@ For a change, the main agent is the orchestrator:
 - Read the [workflow index](workflow/README.md) before acting, and follow it.
 - Do Lightweight changes and publication steps yourself. Above Lightweight, give
   other work, including design and even the smallest fix, to fresh workers.
-- Check each gate, and bring approval decisions to the designated human.
+- Check each gate, and bring approval decisions to the designated human, except
+  for ticket plans that a
+  [delegated approval](workflow/approvals.md#delegated-approval-of-ticket-plans)
+  covers.
 - Check a worker's result from its handoff, the CI result and the list of
   changed files. Do not open the diff or source for that check unless
   [Stages](workflow/README.md#stages) says to: the reviewer reads them.

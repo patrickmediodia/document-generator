@@ -123,10 +123,16 @@ def get_template(
     status_code=204,
     description="Moves one template to the recycle bin, which removes it after "
     "30 days. A template that is there already stays as it is.",
-    responses={404: _NOT_FOUND, 422: _INVALID},
+    responses={
+        403: error_responses.DELETE_FORBIDDEN,
+        404: _NOT_FOUND,
+        422: _INVALID,
+    },
 )
 def delete_template(
-    template_id: uuid.UUID, recycle_bin: dependencies.RecycleBinDep
+    template_id: uuid.UUID,
+    recycle_bin: dependencies.RecycleBinDep,
+    account: dependencies.AccountDep,
 ) -> None:
     """Moves one template to the recycle bin."""
-    recycle_bin.move(template_id)
+    recycle_bin.move(template_id, account)
