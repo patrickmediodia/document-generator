@@ -36,7 +36,7 @@ def _problem(raw: sqlite3.Connection) -> str:
         What is wrong, or nothing.
     """
     version = table_format.read_version(raw)
-    if version != table_format.SCHEMA_VERSION:
+    if version not in table_format.SUPPORTED:
         return table_format.unopened_reason(version)
     if not table_format.has_only_its_tables(raw):
         return "it is not a library that the app made"

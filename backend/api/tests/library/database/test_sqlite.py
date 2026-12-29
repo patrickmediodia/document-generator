@@ -39,7 +39,7 @@ def test_keeps_the_library_across_a_restart(
     with stores.client(data_directory) as client:
         assert client.get("/api/templates").json() == before
 
-    assert stores.query(data_directory, "PRAGMA user_version") == [(4,)]
+    assert stores.query(data_directory, "PRAGMA user_version") == [(5,)]
     assert data_directory.stat().st_mode & 0o777 == 0o700
 
 

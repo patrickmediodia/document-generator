@@ -44,6 +44,8 @@ def template(row: Sequence[str]) -> api_models.Template:
     return api_models.Template.model_validate(
         {
             "id": identifier,
+            "may_delete": True,
+            "uploaded_by": None,
             "name": name,
             "uploaded_at": uploaded_at,
             "sha256": sha256,

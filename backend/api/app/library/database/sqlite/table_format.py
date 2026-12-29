@@ -6,7 +6,11 @@ import sqlite3
 
 from app import errors
 
-SCHEMA_VERSION = 4
+from app.library.database.sqlite import soundness
+
+SCHEMA_VERSION = 5
+_RELEASE = 4
+SUPPORTED = (_RELEASE, SCHEMA_VERSION)
 # The newest format of the versions from before the first release, which
 # version 0.1.0 upgrades. Those before it are of test versions.
 _PRERELEASE_VERSION = 3
@@ -69,6 +73,21 @@ CREATE TABLE IF NOT EXISTS versions (
 )
 
 
+_PEOPLE = """
+CREATE TABLE people (
+  id TEXT PRIMARY KEY,
+  issuer TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  name TEXT NOT NULL,
+  UNIQUE (issuer, subject)
+) STRICT
+"""
+_UPLOADER_INDEX = (
+    "CREATE INDEX templates_uploaded_by ON templates (uploaded_by)"
+    " WHERE uploaded_by IS NOT NULL"
+)
+
+
 def read_version(connection: sqlite3.Connection) -> int:
     """Reads the format of the library.
 
@@ -104,7 +123,7 @@ def require_openable(
         StartError: Another version of the app, or something else, wrote it.
     """
     version = read_version(connection)
-    if version == SCHEMA_VERSION or is_blank(connection):
+    if version in SUPPORTED or is_blank(connection):
         return
     if version == _PRERELEASE_VERSION:
         raise errors.StartError(
@@ -157,9 +176,29 @@ def create(connection: sqlite3.Connection) -> None:
     Args:
         connection: A connection that holds the write lock.
     """
+    version = read_version(connection)
+    if version == _RELEASE:
+        if not has_only_its_tables(connection):
+            raise errors.StartError("Cannot upgrade an unrecognized library.")
+        soundness.require(connection)
+    else:
+        _create_release(connection)
+    if version == SCHEMA_VERSION:
+        connection.execute(
+            _UPLOADER_INDEX.replace("INDEX ", "INDEX IF NOT EXISTS ")
+        )
+        return
+    connection.execute(_PEOPLE)
+    connection.execute(
+        "ALTER TABLE templates ADD COLUMN uploaded_by TEXT REFERENCES people (id)"
+    )
+    connection.execute(_UPLOADER_INDEX)
+    connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+
+def _create_release(connection: sqlite3.Connection) -> None:
     for statement in _CREATE:
         connection.execute(statement)
-    connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def _schema(connection: sqlite3.Connection) -> list[tuple[str, str, str]]:
@@ -168,9 +207,12 @@ def _schema(connection: sqlite3.Connection) -> list[tuple[str, str, str]]:
     ).fetchall()
 
 
-def _new_schema() -> list[tuple[str, str, str]]:
+def _new_schema(version: int = SCHEMA_VERSION) -> list[tuple[str, str, str]]:
     with contextlib.closing(sqlite3.connect(":memory:")) as new:
-        create(new)
+        if version == _RELEASE:
+            _create_release(new)
+        else:
+            create(new)
         return _schema(new)
 
 
@@ -193,4 +235,4 @@ def has_only_its_tables(connection: sqlite3.Connection) -> bool:
         False if one is missing or changed, or there is anything else, such as
         a trigger.
     """
-    return _schema(connection) == _new_schema()
+    return _schema(connection) == _new_schema(read_version(connection))

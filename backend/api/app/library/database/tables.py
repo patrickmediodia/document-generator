@@ -39,6 +39,18 @@ class File(Base):
     size: orm.Mapped[int] = orm.mapped_column(_SIZE)
 
 
+class Person(Base):
+    """One uploader, identified by their provider and subject."""
+
+    __tablename__ = "people"
+    __table_args__ = (sa.UniqueConstraint("issuer", "subject"),)
+
+    id: orm.Mapped[str] = orm.mapped_column(sa.Text, primary_key=True)
+    issuer: orm.Mapped[str] = orm.mapped_column(sa.Text)
+    subject: orm.Mapped[str] = orm.mapped_column(sa.Text)
+    name: orm.Mapped[str] = orm.mapped_column(sa.Text)
+
+
 class Template(Base):
     """A template, in the gallery or the recycle bin.
 
@@ -48,6 +60,12 @@ class Template(Base):
 
     __tablename__ = "templates"
     __table_args__ = (
+        sa.Index(
+            "templates_uploaded_by",
+            "uploaded_by",
+            sqlite_where=sa.text("uploaded_by IS NOT NULL"),
+            postgresql_where=sa.text("uploaded_by IS NOT NULL"),
+        ),
         sa.CheckConstraint(
             "(deleted_at IS NULL) = (bin_days IS NULL)"
             " AND (deleted_at IS NULL) = (bin_day_counted IS NULL)"
@@ -91,6 +109,9 @@ class Template(Base):
     )
     bin_day_counted: orm.Mapped[str | None] = orm.mapped_column(
         sa.Text, default=None
+    )
+    uploaded_by: orm.Mapped[str | None] = orm.mapped_column(
+        sa.Text, sa.ForeignKey("people.id"), default=None
     )
 
 

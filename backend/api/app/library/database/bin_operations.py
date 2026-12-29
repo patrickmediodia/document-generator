@@ -71,6 +71,8 @@ def _entry(
         return api_models.DeletedTemplate.model_validate(
             {
                 "id": identifier,
+                "may_delete": True,
+                "uploaded_by": None,
                 "name": name,
                 "deleted_at": deleted_at,
                 "days_left": days_left(days),

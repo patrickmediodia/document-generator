@@ -67,6 +67,8 @@ def _summary(
         return api_models.TemplateSummary.model_validate(
             {
                 "id": identifier,
+                "may_delete": True,
+                "uploaded_by": None,
                 "name": name,
                 "uploaded_at": uploaded_at,
                 "sha256": sha256,
@@ -119,7 +121,12 @@ def _with_name_key(
         return None
     identifier, name = row
     return api_models.TemplateName.model_validate(
-        {"id": identifier, "name": name}
+        {
+            "id": identifier,
+            "may_delete": True,
+            "uploaded_by": None,
+            "name": name,
+        }
     )
 
 

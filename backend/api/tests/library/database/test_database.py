@@ -89,6 +89,8 @@ def test_adds_and_lists_newest_first(database: operations.Database) -> None:
 
     assert database.summaries() == [
         api_models.TemplateSummary(
+            may_delete=True,
+            uploaded_by=None,
             id=template.id,
             name=template.name,
             uploaded_at=template.uploaded_at,
