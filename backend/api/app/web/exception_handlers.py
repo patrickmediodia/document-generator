@@ -28,26 +28,28 @@ _STATUSES = {
 }
 
 
-def _respond(
+def refusal(
     code: api_models.ErrorCode,
     message: str,
+    status: int | None = None,
     *,
     same_name: api_models.TemplateName | None = None,
 ) -> responses.JSONResponse:
+    """Returns a refusal with the published API error body."""
     body = api_models.ErrorResponse(
         code=code, message=message, same_name=same_name
     )
     return responses.JSONResponse(
         # A body names a template only where there is one to name.
         body.model_dump(mode="json", exclude_none=True),
-        _STATUSES.get(code, 422),
+        status or _STATUSES.get(code, 422),
     )
 
 
 async def _refused(
     unused_request: fastapi.Request, error: errors.RefusedError
 ) -> responses.JSONResponse:
-    return _respond(error.code, error.message, same_name=error.same_name)
+    return refusal(error.code, error.message, same_name=error.same_name)
 
 
 async def _interrupted(
@@ -62,7 +64,7 @@ async def _unavailable(
 ) -> responses.JSONResponse:
     # The message describes the database, never what it holds.
     _LOGGER.warning("The template store is unavailable: %s", error)
-    return _respond(
+    return refusal(
         api_models.ErrorCode.STORAGE_UNAVAILABLE,
         "Templates cannot be read or saved just now. Check the data directory "
         "and free disk space, then try again.",
@@ -74,7 +76,7 @@ async def _disk_full(
 ) -> responses.JSONResponse:
     # The message describes the disk, never what it holds.
     _LOGGER.warning("The disk is full or almost full: %s", error)
-    return _respond(
+    return refusal(
         api_models.ErrorCode.DISK_FULL,
         "The disk of the app is almost full. Ask the person who runs the app "
         "to make room.",
@@ -86,7 +88,7 @@ async def _damaged(
 ) -> responses.JSONResponse:
     # The message names the file by its fingerprint.
     _LOGGER.warning("A template cannot be filled: %s", error)
-    return _respond(
+    return refusal(
         api_models.ErrorCode.TEMPLATE_FILE_DAMAGED,
         "The file of this template is missing or damaged. Upload the same "
         "file again to repair it, or ask the person who runs the app to "
@@ -110,7 +112,7 @@ async def _invalid(
             "Send the file's name, up to 255 characters, in the filename "
             "parameter."
         )
-    return _respond(
+    return refusal(
         api_models.ErrorCode.INVALID_REQUEST,
         f"The request is not valid. {advice}",
     )

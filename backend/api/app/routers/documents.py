@@ -20,6 +20,7 @@ router = fastapi.APIRouter(
 
 @router.post(
     "/{template_id}/documents",
+    openapi_extra=error_responses.ACCOUNT,
     description="Fills a template and returns the Word document. Stores "
     "nothing.",
     # A class without a media type leaves the errors described as JSON.
@@ -31,9 +32,7 @@ router = fastapi.APIRouter(
                 _DOCX: {"schema": {"type": "string", "format": "binary"}}
             },
         },
-        403: error_responses.error(
-            "The request came from another website or host."
-        ),
+        **error_responses.PROTECTED,
         404: error_responses.error(
             "No template has this ID, or it is in the recycle bin."
         ),

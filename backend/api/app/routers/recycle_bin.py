@@ -18,16 +18,13 @@ _NOT_SAVED = error_responses.error(
 router = fastapi.APIRouter(
     prefix="/api/recycle-bin",
     dependencies=[fastapi.Depends(local_source.require_local_source)],
-    responses={
-        403: error_responses.error(
-            "The request came from another website or host."
-        )
-    },
+    responses={**error_responses.PROTECTED},
 )
 
 
 @router.get(
     "",
+    openapi_extra=error_responses.ACCOUNT,
     responses={
         503: error_responses.error("The template store is unavailable.")
     },
@@ -41,6 +38,7 @@ def list_recycle_bin(
 
 @router.delete(
     "/{template_id}",
+    openapi_extra=error_responses.ACCOUNT,
     status_code=204,
     responses={
         404: error_responses.error(
@@ -59,6 +57,7 @@ def delete_for_good(
 
 @router.post(
     "/{template_id}/restore",
+    openapi_extra=error_responses.ACCOUNT,
     description="Brings a template in the recycle bin back to the gallery, with"
     " a number behind its name if another one has it by now. A template that"
     " is in the gallery stays as it is.",

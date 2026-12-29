@@ -1,0 +1,90 @@
+"""Checks when the server can start and what it tells its operator."""
+
+import pathlib
+
+import apps
+import backups
+from fastapi import testclient
+import pytest
+import stores
+
+from app import errors
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "PUBLIC_ADDRESS",
+        "SIGN_IN_ISSUER",
+        "SIGN_IN_CLIENT_ID",
+        "SIGN_IN_SECRET_FILE",
+        "ACCOUNT_KEY_FILE",
+        "SIGN_IN_GROUP",
+        "SIGN_IN_ADMIN_GROUP",
+        "SIGN_IN_SCOPES",
+    ],
+)
+def test_one_requires_the_rest(
+    name: str, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that even a lone optional setting enables validation."""
+    monkeypatch.setenv("DOCGEN_" + name, "partial")
+    with (
+        pytest.raises(errors.StartError, match="DOCGEN_PUBLIC_ADDRESS"),
+        testclient.TestClient(apps.create(tmp_path)),
+    ):
+        pytest.fail("Incomplete settings let the server start")
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("PUBLIC_ADDRESS", "http://app.example.org"),
+        ("PUBLIC_ADDRESS", "https://app.example.org/path"),
+        ("PUBLIC_ADDRESS", "https://app.example.org?query"),
+        ("PUBLIC_ADDRESS", "https://user@app.example.org"),
+        ("SIGN_IN_ISSUER", "https://login.example.org/#x"),
+        ("SIGN_IN_ISSUER", "http://login.example.org/"),
+        ("SIGN_IN_CLIENT_ID", ""),
+        ("SIGN_IN_SECRET_FILE", "missing-file"),
+        ("SIGN_IN_ADMIN_GROUP", " "),
+        ("SIGN_IN_GROUP", ""),
+        ("SIGN_IN_SCOPES", "profile"),
+        ("ACCOUNT_KEY_FILE", None),
+        ("ACCOUNT_KEY_FILE", "missing-file"),
+    ],
+)
+@pytest.mark.usefixtures("issuer")
+def test_invalid_setting(
+    name: str,
+    value: str | None,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Names the broken setting before serving any requests."""
+    if value is None:
+        monkeypatch.delenv("DOCGEN_" + name)
+    else:
+        monkeypatch.setenv("DOCGEN_" + name, value)
+    with (
+        pytest.raises(errors.StartError, match="DOCGEN_" + name),
+        testclient.TestClient(apps.create(tmp_path)),
+    ):
+        pytest.fail("Invalid sign-in setting")
+
+
+@pytest.mark.usefixtures("issuer")
+def test_key_and_backup(
+    folders: backups.Folders, tmp_path: pathlib.Path
+) -> None:
+    """Checks backup with enabled and broken settings."""
+    backups.add(folders.data, stores.LETTER)
+    assert folders.save()
+    for size in (0, 31, 33):
+        (tmp_path / "account-key").write_bytes(bytes(size))
+        with (
+            pytest.raises(errors.StartError, match="DOCGEN_ACCOUNT_KEY_FILE"),
+            testclient.TestClient(apps.create(folders.data)),
+        ):
+            pytest.fail("Invalid key")
+    assert folders.save()

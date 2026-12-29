@@ -705,7 +705,7 @@ components:
           title: Account Tag
           type: string
           pattern: '^[0-9a-f]{64}$'
-          description: Opaque account comparison value for this app. Gives no access.
+          description: Opaque account tag for this app. Gives no access.
       required:
       - name
       - is_administrator

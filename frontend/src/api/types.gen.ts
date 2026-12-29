@@ -36,7 +36,7 @@ export type Person = {
   /**
    * Account Tag
    *
-   * Opaque account comparison value for this app. Gives no access.
+   * Opaque account tag for this app. Gives no access.
    */
   account_tag: string;
 };

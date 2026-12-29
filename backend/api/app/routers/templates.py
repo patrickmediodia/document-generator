@@ -21,15 +21,13 @@ router = fastapi.APIRouter(
     prefix="/api/templates",
     dependencies=[fastapi.Depends(local_source.require_local_source)],
     responses={
-        403: error_responses.error(
-            "The request came from another website or host."
-        ),
+        **error_responses.PROTECTED,
         503: error_responses.error("The template store is unavailable."),
     },
 )
 
 
-@router.get("")
+@router.get("", openapi_extra=error_responses.ACCOUNT)
 def list_templates(
     library: dependencies.LibraryDep,
 ) -> api_models.TemplateList:
@@ -62,13 +60,14 @@ def list_templates(
         ),
     },
     openapi_extra={
+        **error_responses.ACCOUNT,
         "requestBody": {
             "required": True,
             "content": {
                 media: {"schema": {"type": "string", "format": "binary"}}
                 for media in media_types.FILES
             },
-        }
+        },
     },
 )
 async def upload_template(
@@ -95,6 +94,7 @@ async def upload_template(
 
 @router.get(
     "/{template_id}",
+    openapi_extra=error_responses.ACCOUNT,
     response_model=api_models.Template,
     description="Returns one template with its fields.",
     responses={404: error_responses.error(_UNUSABLE), 422: _INVALID},
@@ -119,6 +119,7 @@ def get_template(
 
 @router.delete(
     "/{template_id}",
+    openapi_extra=error_responses.ACCOUNT,
     status_code=204,
     description="Moves one template to the recycle bin, which removes it after "
     "30 days. A template that is there already stays as it is.",

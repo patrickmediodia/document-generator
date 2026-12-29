@@ -19,7 +19,7 @@ class Person(BaseModel):
     is_administrator: StrictBool = Field(..., title="Is Administrator")
     account_tag: str = Field(
         ...,
-        description="Opaque account comparison value for this app. Gives no access.",
+        description="Opaque account tag for this app. Gives no access.",
         pattern="^[0-9a-f]{64}$",
         title="Account Tag",
     )

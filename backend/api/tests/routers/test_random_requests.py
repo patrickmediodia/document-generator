@@ -141,12 +141,15 @@ def _stored_template(client: testclient.TestClient) -> api_models.Template:
 
 def _send(client: testclient.TestClient, case: _Case) -> httpx2.Response:
     request = case.as_transport_kwargs(base_url=_BASE_URL)
+    data = request.get("data")
     return client.request(
         request["method"],
         request["url"],
         params=request.get("params"),
         headers=request.get("headers"),
-        content=request.get("data"),
+        content=None if isinstance(data, dict) else data,
+        data=data if isinstance(data, dict) else None,
+        follow_redirects=False,
         json=request.get("json"),
     )
 
