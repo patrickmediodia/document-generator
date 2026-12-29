@@ -120,7 +120,7 @@ test('asks before deleting for good, and keeps focus', async ({
 }) => {
   await bin(request, await add(request, 'Offer'));
   await bin(request, await add(request, 'Invoice'));
-  await page.goto('/#/recycle-bin');
+  await page.goto('/recycle-bin');
   const opener = button(page, 'Delete for good: Invoice');
 
   await opener.focus();
@@ -148,7 +148,7 @@ test.describe(() => {
   }) => {
     const id = await add(request, 'Offer');
     await bin(request, id);
-    await page.goto('/#/recycle-bin');
+    await page.goto('/recycle-bin');
     await expect(heading(page, 'Offer')).toBeVisible();
     await request.post(`/api/recycle-bin/${id}/restore`);
 
@@ -264,13 +264,36 @@ test.describe(() => {
     await expect(heading(page, 'Invoice (2)')).toBeVisible();
   });
 
+  test('reads a restored template once on Back from its replacement', async ({
+    page,
+    request,
+  }) => {
+    const id = await add(request, 'Invoice');
+    await bin(request, id);
+    await add(request, 'Invoice', 'Newer');
+    await page.goto(`/templates/${id}`);
+    await page.getByRole('link', {name: 'Open current'}).click();
+    await expect(page.getByRole('textbox', {name: 'Client'})).toBeVisible();
+    await request.post(`/api/recycle-bin/${id}/restore`);
+
+    let reads = 0;
+    page.on('request', (sent) => {
+      if (new URL(sent.url()).pathname === `/api/templates/${id}`) {
+        reads += 1;
+      }
+    });
+    await page.goBack();
+    await expect(heading(page, 'Invoice (2)')).toBeVisible();
+    expect(reads).toBe(1);
+  });
+
   test('offers to restore at the address of a deleted template', async ({
     page,
     request,
   }) => {
     const id = await add(request, 'Invoice');
     await bin(request, id);
-    await page.goto(`/#/templates/${id}`);
+    await page.goto(`/templates/${id}`);
     await expect(
       heading(page, 'This template is in the recycle bin'),
     ).toBeFocused();
@@ -301,7 +324,7 @@ for (const [name, media] of [
     await bin(request, await add(request, long));
     await page.setViewportSize({width: 320, height: 480});
     await page.emulateMedia(media);
-    await page.goto('/#/recycle-bin');
+    await page.goto('/recycle-bin');
     await expect(heading(page, long)).toBeVisible();
     await expectNoViolations(page);
     expect(await isWiderThanWindow(page)).toBe(false);

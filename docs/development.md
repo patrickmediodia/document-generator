@@ -53,8 +53,10 @@ using only the folders the app needs.
 frontend/src/
   main.tsx        starts the app
   app-name.json   the app's name
-  app/            theme, app bar, error page, address, form drawer and the
+  app/            theme, app bar, error page, router, form drawer and the
                   client that keeps the server's data
+  routes/         page addresses, titles and data loaders
+  routeTree.gen.ts generated from routes/ by the Vite plugin
   features/       one folder for each feature, with its requests
     templates/    the gallery page and what its parts share
       gallery/    toolbar, search, cards, loading and empty states
@@ -68,16 +70,15 @@ frontend/src/
       download/   drawer footer, its messages and dialogs, saving the file
   components/     what more than one part of the app uses
   lib/            shared code without React, such as the client's settings and
-                  addresses
+                  checks of template IDs
   api/            types, client, queries and answer checks generated from
                   openapi.yaml
 ```
 
 - Inside a large feature, group files by what the user does, not by kind.
 - Features do not import from each other. `app/` connects them.
-- `app/` also shows the page that the address asks for, and loads the form's
-  code when the first form opens, the recycle bin's when it is first opened,
-  and what the form says about the bin when it first says it.
+- `routes/` connects pages to addresses. `app/` keeps the drawer mounted until
+  it slides away and loads the form and its recycle bin messages on demand.
 - `components/` and `lib/` never import from a feature or from `app/`.
 - The generated client is set up in `lib/api-config.ts`: the address, the time
   limit, and the failure that a request throws. Only `lib/` changes it. Read the
@@ -104,6 +105,36 @@ frontend/src/
   [`tests/e2e/`](../tests/e2e/).
 
 ESLint enforces the import rules.
+
+### Add a page
+
+1. Start Vite with `npm run dev` in `frontend/`. Add a
+   [file route](https://tanstack.com/router/latest/docs/routing/file-based-routing)
+   in `src/routes/`. Use `recycle-bin.tsx` as an example. Pages that keep the
+   gallery behind the form belong under `_library/`.
+2. Export only `Route`. Give the page its title in `head`. Keep the component
+   in `features/` or `app/` so Vite can split its code.
+3. In the loader, start the feature's query with
+   `void context.queryClient.query(options).catch(noop)`. Start lists on entry
+   (`cause === 'enter'`). Let the page show loading and failures with `useQuery`.
+4. Link with `AppLink` or `AppButton` from `components/app-links.tsx`. Pass
+   `to="/templates/$templateId"` and `params={{templateId}}` for a form.
+5. Run `npm run build` and commit `src/routeTree.gen.ts` with the route.
+
+### Route rules
+
+- Only `routes/`, `app/` and `components/` import TanStack Router.
+- Keep answers out of addresses, history and browser storage.
+- Hovering over a link loads only code.
+- On entry the loader reuses lists up to five seconds old. If the code takes
+  longer to arrive, the page still uses that result. Changes invalidate the
+  lists, and returning to the tab refreshes a visible list.
+- Read a fresh template once when a form opens, including when only the ID
+  changes (`stay`). Leave the open form's data alone on same-ID updates.
+- The form names the tab when its template arrives or changes name. Both can
+  happen after the loader returns, so the form updates only the title element
+  that its route supplied.
+- The browser test script checks the generated tree against the commit.
 
 ## Check the code
 

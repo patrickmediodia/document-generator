@@ -62,10 +62,14 @@ export function FormHeader({name}: {name: string}): ReactElement {
   useEffect(() => headingRef.current?.focus(), []);
 
   useEffect(() => {
-    const before = document.title;
-    document.title = `${isolated(name)} - ${appName}`;
+    const title = document.head.querySelector('title');
+    if (!title) {
+      return undefined;
+    }
+    const before = title.text;
+    title.text = `${isolated(name)} - ${appName}`;
     return () => {
-      document.title = before;
+      title.text = before;
     };
   }, [name]);
 

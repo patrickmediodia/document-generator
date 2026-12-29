@@ -51,7 +51,13 @@ export function useServerList<Answer, Failed, Item, Key extends QueryKey>({
   isCovered: boolean;
 }): ServerList<Item> {
   const {data, error, dataUpdatedAt, isFetched, isFetching, refetch} = useQuery(
-    {...query, refetchOnWindowFocus: !isCovered},
+    {
+      ...query,
+      retryOnMount: false,
+      // The loader already checked freshness. A change can still invalidate its result.
+      refetchOnMount: (list) => list.state.isInvalidated,
+      refetchOnWindowFocus: isCovered ? false : 'always',
+    },
   );
   const [lastError, forgetError] = useLastError(error);
 

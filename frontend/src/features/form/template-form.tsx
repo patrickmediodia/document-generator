@@ -72,7 +72,7 @@ export function TemplateForm({
   const [draft, setDraft] = useState(emptyDraft);
   const formRef = useRef<HTMLFormElement>(null);
   const unfinishedDates = useUnfinishedDates();
-  const lastField = useLastField();
+  const lastField = useLastField(isAsked);
   // A new number draws the fields anew, which empties half-typed dates too.
   const [clearCount, setClearCount] = useState(0);
   const download = useDownload({
@@ -155,8 +155,7 @@ export function TemplateForm({
         hasAnswers={hasAnswersToLose}
         onStay={() => {
           onStay();
-          // After the question has let go of focus.
-          requestAnimationFrame(() => lastField.focus(fields[0]?.id));
+          lastField.focus(fields[0]?.id);
         }}
         onDiscard={() => {
           download.cancel();

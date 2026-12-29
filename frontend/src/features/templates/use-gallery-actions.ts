@@ -9,7 +9,8 @@ import {useFocusRestoredCard} from './focus-returned-card';
 import type {RestoredCard} from './focus-returned-card';
 import {useRestore} from './restore/use-restore';
 import type {ResultHandlers} from './results/result-action';
-import {useResult} from './results/use-result';
+import {useGallerySession} from './gallery-context';
+import type {useResult} from './results/use-result';
 import {useShowStored} from './results/use-show-stored';
 import {useUpload} from './upload/use-upload';
 import {useTemplateLists} from './template-lists';
@@ -32,7 +33,7 @@ export function useGalleryActions(
   /** Makes sure that no search hides a card. */
   onReveal: () => void,
 ): GalleryActions {
-  const {result, show, replace, clear} = useResult();
+  const {result, show, replace, clear} = useGallerySession().messages;
   const {
     addToGallery: add,
     removeFromGallery: remove,

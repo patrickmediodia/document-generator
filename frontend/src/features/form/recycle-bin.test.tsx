@@ -7,7 +7,6 @@ import {later} from '@/features/templates/api-answers.test-helper';
 import {hasFocus} from '@/features/templates/gallery.test-helper';
 
 import {
-  goTo,
   library,
   renderApp,
   resetApp,
@@ -67,7 +66,7 @@ function openStory({
         : templateResponse(fields, name);
     }
     return base(request, init);
-  }, `#/templates/${templateId}`);
+  }, `/templates/${templateId}`);
 }
 
 /** As in a browser, where a button that is pressed has focus. */
@@ -159,9 +158,9 @@ test('offers the current template first, and asks before going', async () => {
     'Another template is called "Offer" now, and may have replaced this one. Your answers are still here.',
   );
   const current = screen.getByRole('link', {name: 'Open current'});
-  expect(current.getAttribute('href')).toBe(`#/templates/${currentId}`);
+  expect(current.getAttribute('href')).toBe(`/templates/${currentId}`);
 
-  await goTo(`#/templates/${currentId}`);
+  fireEvent.click(current);
 
   const dialog = await screen.findByRole('dialog', {
     name: 'Close without saving?',

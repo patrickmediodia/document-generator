@@ -213,7 +213,7 @@ test('keeps the fields in reach under a long name and a message', async ({
   await page.setViewportSize({width: 320, height: 520});
   const name = 'Agreement '.repeat(12).trim();
   const id = await addDocument(request, name, formDocument({text: ['Client']}));
-  await page.goto(`/#/templates/${id}`);
+  await page.goto(`/templates/${id}`);
   await expectForm(page, name);
   const client = page.getByRole('textbox', {name: 'Client'});
   await client.fill('Ada');
@@ -256,7 +256,7 @@ test('opens from anywhere on a card but its buttons', async ({
   const card = await box(page.getByRole('listitem'));
   await page.getByRole('button', {name: /^Fingerprint /u}).click();
   await page.getByRole('button', {name: 'Close'}).click();
-  expect(new URL(page.url()).hash).toBe('');
+  expect(new URL(page.url()).pathname).toBe('/');
 
   // The name is a real link, so it opens in a new tab too.
   const opening = context.waitForEvent('page');
@@ -264,7 +264,7 @@ test('opens from anywhere on a card but its buttons', async ({
     .getByRole('link', {name: 'Invoice'})
     .click({modifiers: ['ControlOrMeta']});
   await expectForm(await opening, 'Invoice');
-  expect(new URL(page.url()).hash).toBe('');
+  expect(new URL(page.url()).pathname).toBe('/');
 
   await page.mouse.click(card.x + 20, card.y + 20);
   await expectForm(page, 'Invoice');
@@ -274,7 +274,7 @@ test.describe(() => {
   test.use(causesErrors(errorStatus(404)));
 
   test('shows that a template is gone', async ({page}) => {
-    await page.goto('/#/templates/00000000-0000-4000-8000-000000000000');
+    await page.goto('/templates/00000000-0000-4000-8000-000000000000');
     await expect(
       page.getByRole('heading', {name: 'This template was deleted for good'}),
     ).toBeVisible();

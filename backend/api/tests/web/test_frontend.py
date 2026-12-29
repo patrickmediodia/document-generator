@@ -33,9 +33,10 @@ def test_serves_the_page_and_its_script(
 @pytest.mark.parametrize(
     "path",
     [
-        "/nope",
+        "/api",
+        "/assets/gone.js",
         "/api/nope",
-        "/%2e%2e/secret.txt",
+        "/assets/..%2Findex.html",
         "/assets/..%2F..%2Fsecret.txt",
     ],
 )
@@ -50,6 +51,17 @@ def test_unknown_paths_are_not_found(
     response = client.get(path, headers={"accept": "text/html"})
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("accept", ["text/html", "*/*"])
+def test_api_routing(build_directory: pathlib.Path, accept: str) -> None:
+    """Checks that the page leaves method errors and redirects to the API."""
+    client = testclient.TestClient(
+        main.create_app(build_directory), headers={"accept": accept}
+    )
+
+    assert client.get("/api/templates/id/documents").status_code == 405
+    assert client.get("/api/health/", follow_redirects=False).status_code == 307
 
 
 def test_missing_folder_stops_startup(tmp_path: pathlib.Path) -> None:

@@ -42,4 +42,7 @@ export const components = {
   },
 };
 
-export const fastRefresh = reactRefresh.configs.vite();
+export const fastRefresh = reactRefresh.configs.vite({
+  allowExportNames: ['Route'],
+  extraHOCs: ['createLink'],
+});

@@ -14,12 +14,11 @@ import {
   templateResponse,
   text,
 } from '@/features/form/form.test-helper';
-import {recycleBinAddress, templateAddress} from '@/lib/addresses';
 
 afterEach(resetApp);
 
 const fields = [text('Name')];
-const address = templateAddress(templateId);
+const address = `/templates/${templateId}`;
 
 function renderWith(list: (asked: number) => Promise<Response>, at = '') {
   let asked = 0;
@@ -61,7 +60,7 @@ test('closing a form asks for the list again', async () => {
   await goTo(address);
   await formHeading();
 
-  await goTo('#/');
+  await goTo('/');
 
   await expect(
     screen.findByRole('link', {name: 'Offer (2)'}),
@@ -77,7 +76,7 @@ test('closing a form gives up a first list that is still loading', async () => {
   );
   await formHeading();
 
-  await goTo('#/');
+  await goTo('/');
 
   await screen.findByRole('link', {name: 'Offer'});
   const sent = await sentLists(requests);
@@ -87,11 +86,11 @@ test('closing a form gives up a first list that is still loading', async () => {
 test('a gallery that was never shown asks once on the way there', async () => {
   const {requests} = renderWith(
     () => Promise.resolve(listResponse(fields)),
-    recycleBinAddress,
+    '/recycle-bin',
   );
   await screen.findByText('The recycle bin is empty.');
 
-  await goTo('#/');
+  await goTo('/');
 
   await screen.findByRole('link', {name: 'Offer'});
   expect(await sentLists(requests)).toHaveLength(1);
@@ -102,7 +101,7 @@ test('a later list moves no focus back to the closed form', async () => {
   await screen.findByRole('link', {name: 'Offer'});
   await goTo(address);
   await formHeading();
-  await goTo('#/');
+  await goTo('/');
   const link = await screen.findByRole('link', {name: 'Offer'});
   await waitFor(() => expect(hasFocus(link)).toBe(true));
   act(() => link.blur());

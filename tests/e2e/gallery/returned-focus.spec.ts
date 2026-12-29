@@ -79,9 +79,9 @@ test('returns to the card of a form that came from the address', async ({
 }) => {
   await tabTo(page, 'Report');
   const address = await cardLink(page, 'Offer').getAttribute('href');
-  expect(address).not.toBeNull();
+  expect(address).toMatch(/^\/templates\//u);
 
-  await page.goto(`/${address ?? ''}`);
+  await page.goto(address ?? '/');
   await expectForm(page, 'Offer');
   await page.keyboard.press('Escape');
 

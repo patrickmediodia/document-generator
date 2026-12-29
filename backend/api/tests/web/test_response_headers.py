@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import pathlib
 
 import apps
+import builds
 import fastapi
 from fastapi import responses
 from fastapi import testclient
@@ -72,8 +73,8 @@ def _assert_headers(headers: dict[str, str], caching: str) -> None:
         ("GET", "/assets/app.js", 200, YEAR),
         ("HEAD", "/assets/app.js", 200, YEAR),
         ("GET", "/assets/gone.js", 404, "no-store"),
-        ("GET", "/assets/..%2Findex.html", 200, "no-cache"),
-        ("GET", "/assets%2F..%2Findex.html", 200, "no-cache"),
+        ("GET", "/assets/..%2Findex.html", 404, "no-store"),
+        ("GET", "/assets%2F..%2Findex.html", 404, "no-store"),
         ("GET", "/nope", 404, "no-store"),
         ("POST", "/", 405, "no-store"),
         ("GET", "/api/health", 200, "no-store"),
@@ -95,6 +96,19 @@ def test_every_kind_of_path(
 
     assert response.status_code == status
     _assert_headers(dict(response.headers), caching)
+
+
+@pytest.mark.parametrize(
+    "path", ["/templates/id", "/recycle-bin", "/nope", "/%2e%2e/secret.txt"]
+)
+def test_page_addresses(page_client: testclient.TestClient, path: str) -> None:
+    """Checks that only a request for HTML gets the app."""
+    response = page_client.get(path, headers={"accept": "text/html"})
+
+    assert response.status_code == 200
+    assert response.text == builds.PAGE
+    _assert_headers(dict(response.headers), "no-cache")
+    assert page_client.get(path).status_code == 404
 
 
 @pytest.mark.parametrize(

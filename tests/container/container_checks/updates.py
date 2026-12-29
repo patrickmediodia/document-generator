@@ -7,6 +7,7 @@ import http.client
 import io
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tarfile
@@ -203,15 +204,21 @@ def _fill_library(app: stack.Stack, revision: str) -> pathlib.Path:
     return previous
 
 
-def _title(app: stack.Stack) -> str:
-    """Says what the page of the tested version has as its title.
-
-    Returns:
-        The element, with the name from the one file that holds it.
-    """
+def _check_page(app: stack.Stack) -> None:
+    """Checks the page and the script that sets its title."""
+    status, page = api.request(app.port, "GET", "/")
+    scripts = re.findall(r'<script [^>]*src="(/assets/[^"]+\.js)"', page)
+    failures.require(
+        status == 200 and '<div id="root">' in page and len(scripts) == 1,
+        f"the page is not there when the start returns: {status}",
+    )
+    status, script = api.request(app.port, "GET", scripts[0])
     named = app.source / "frontend/src/app-name.json"
     name = json.loads(named.read_text("utf-8"))["appName"]
-    return f"<title>{name}</title>"
+    failures.require(
+        status == 200 and name in script,
+        f"the page's script is missing or has the wrong app name: {status}",
+    )
 
 
 def keeps_templates(app: stack.Stack, revision: str) -> None:
@@ -243,11 +250,7 @@ def keeps_templates(app: stack.Stack, revision: str) -> None:
     with _copied_env(app, previous):
         app.start()
         limit = _library_limit(app)
-    status, page = api.request(app.port, "GET", "/")
-    failures.require(
-        status == 200 and _title(app) in page,
-        f"the page is not there when the start returns: {status}",
-    )
+    _check_page(app)
     failures.report("AC-004", "one command built the app and served its page")
     after = app.python("library_state.py")
     failures.require(before.startswith("2 "), f"expected 2 templates: {before}")

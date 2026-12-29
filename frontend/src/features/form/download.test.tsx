@@ -17,7 +17,7 @@ import {
   text,
 } from './form.test-helper';
 
-const address = `#/templates/${templateId}`;
+const address = `/templates/${templateId}`;
 const fields = [text('Client'), text('Total'), checkbox('Paid')];
 /** What the browser was asked to save. */
 const saved: {name: string; file: Blob}[] = [];

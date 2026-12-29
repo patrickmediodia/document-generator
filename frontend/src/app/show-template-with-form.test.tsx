@@ -18,7 +18,6 @@ import {
   templateResponse,
   text,
 } from '@/features/form/form.test-helper';
-import {templateAddress} from '@/lib/addresses';
 
 afterEach(resetApp);
 
@@ -47,7 +46,7 @@ test('the form asks for itself while "Show template" waits', async () => {
     ).toBe(true),
   );
 
-  await goTo(templateAddress(templateId));
+  await goTo(`/templates/${templateId}`);
 
   await screen.findByRole('textbox', {name: 'Name'});
   late.send(

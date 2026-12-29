@@ -14,15 +14,17 @@ function expectPolicy(response: Response | null) {
   );
 }
 
-test.describe(() => {
-  test.use(causesErrors(errorStatus(404)));
-
-  test('keeps the policy on an unknown path', async ({page}) => {
-    const response = await page.goto('/nope');
-
-    expect(response?.status()).toBe(404);
-    expectPolicy(response);
-  });
+test('keeps the policy and offers the gallery on an unknown path', async ({
+  page,
+}) => {
+  const response = await page.goto('/nope');
+  expect(response?.status()).toBe(200);
+  expectPolicy(response);
+  await expect(
+    page.getByRole('heading', {name: 'Page not found'}),
+  ).toBeVisible();
+  await page.getByRole('link', {name: 'Back to templates'}).click();
+  await expect(page).toHaveURL('/');
 });
 
 test.describe(() => {

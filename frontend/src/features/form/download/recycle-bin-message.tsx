@@ -13,7 +13,7 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {isolated} from '@/lib/isolate-name';
 import {useMessageStyles} from '@/components/message-styles';
-import {templateAddress} from '@/lib/addresses';
+import {AppButton} from '@/components/app-links';
 import {backWords, deletedForGoodWords} from '@/lib/restore-words';
 import type {TemplateName} from '@/api/types.gen';
 
@@ -49,9 +49,13 @@ function binnedActions(
   return (
     <>
       {sameName && (
-        <Button as="a" appearance="primary" href={templateAddress(sameName.id)}>
+        <AppButton
+          appearance="primary"
+          to="/templates/$templateId"
+          params={{templateId: sameName.id}}
+        >
           Open current
-        </Button>
+        </AppButton>
       )}
       <Button
         appearance={sameName ? 'secondary' : 'primary'}

@@ -3,6 +3,7 @@
 // Loaded up front, so that no test spends its waiting time on the lazy import.
 import '@/features/templates/recycle-bin/bin-page';
 
+import {appName} from '@/app-name.json';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
@@ -36,48 +37,49 @@ function renderAt(address: string) {
 }
 
 test('asks only for the bin at its address', async () => {
-  const {requests} = renderAt('#/recycle-bin');
+  const {requests} = renderAt('/recycle-bin');
 
   await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
 
+  expect(document.title).toBe(`Recycle bin - ${appName}`);
   expect((await requests()).map(({path}) => path)).toStrictEqual([
     '/api/recycle-bin',
   ]);
 });
 
 test('goes to the bin from the gallery and back, to the same link', async () => {
-  const {requests} = renderAt('#/');
+  const {requests} = renderAt('/');
   const link = await screen.findByRole('link', {name: 'Recycle bin'});
-  expect(link.getAttribute('href')).toBe('#/recycle-bin');
+  expect(link.getAttribute('href')).toBe('/recycle-bin');
 
-  await goTo('#/recycle-bin');
+  await goTo('/recycle-bin');
   await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
   expect(
     screen.getByRole('link', {name: 'Templates'}).getAttribute('href'),
-  ).toBe('#/');
-  await goTo('#/');
+  ).toBe('/');
+  await goTo('/');
 
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('link', {name: 'Recycle bin'}))).toBe(
       true,
     ),
   );
-  // The list is asked for again, as a restore changes it.
+  // A quick return without a change uses the same list.
   expect(
     (await requests()).filter(({path}) => path === '/api/templates'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
 });
 
 test('forgets the message about a deletion once the bin opens', async () => {
   standInForMovements();
-  renderAt('#/');
+  renderAt('/');
   fireEvent.click(await screen.findByRole('button', {name: /^Delete /u}));
   await screen.findByText(/is in the recycle bin\.$/u);
 
   // By the browser's "Forward", which presses no link of the page.
-  await goTo('#/recycle-bin');
+  await goTo('/recycle-bin');
   await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
-  await goTo('#/');
+  await goTo('/');
 
   await waitFor(() =>
     expect(screen.queryByText(/is in the recycle bin\.$/u)).toBeNull(),

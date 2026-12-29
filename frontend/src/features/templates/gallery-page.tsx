@@ -1,6 +1,6 @@
 /* The gallery's page: what it shows, and what connects its parts. */
 import {makeStyles, tokens} from '@fluentui/react-components';
-import {useRef, useState} from 'react';
+import {useRef} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
@@ -18,7 +18,7 @@ import {TemplateDialogs} from './template-dialogs';
 import {TemplateSearch} from './gallery/template-search';
 import {UploadButton} from './upload/upload-button';
 import {useFocusFromBin, useReturnedFocus} from './focus-returned-card';
-import {useForgetBehindBin} from './results/use-result';
+import {useGallerySession} from './gallery-context';
 import {useGalleryActions} from './use-gallery-actions';
 import {useGalleryRefs} from './use-gallery-refs';
 import {useKeptFocus} from './use-kept-focus';
@@ -55,36 +55,29 @@ interface GalleryPageProps {
   isShown: boolean;
   /** The template whose form the person has just left. */
   returnedFrom: string | undefined;
-  /** A new number above 0 each time the person leaves the recycle bin. */
-  binVisits?: number;
-  /** True while the recycle bin shows in the gallery's place. */
-  isBehindBin?: boolean;
 }
 
 export function GalleryPage({
   isShown,
   returnedFrom,
-  binVisits = 0,
-  isBehindBin,
 }: GalleryPageProps): ReactElement {
   const styles = useStyles();
   const refs = useGalleryRefs();
   const pageRef = useRef<HTMLElement>(null);
   const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
     refs;
-  const [search, setSearch] = useState('');
+  const {search, setSearch, fromBin} = useGallerySession();
   const dialogs = useTemplateDialogs(!isShown);
   const isCovered = !isShown || dialogs.fingerprinted !== undefined;
   const {list, templates, arrivedAt, isSettled, reload} = useServerList({
     query: galleryQuery,
     isCovered,
   });
-  useFocusFromBin(binVisits, binLinkRef);
+  useFocusFromBin(fromBin, binLinkRef);
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);
   const {result, clear, upload, deleting, handlers, pending} =
     useGalleryActions(refs, () => setSearch(''));
-  useForgetBehindBin(isBehindBin, clear);
   const takesDrops =
     !isCovered && list.status === 'ready' && upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);

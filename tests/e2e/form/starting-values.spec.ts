@@ -16,7 +16,7 @@ async function openTemplate(
   template: Buffer,
 ) {
   const id = await addDocument(request, 'Offer', template);
-  await page.goto(`/#/templates/${id}`);
+  await page.goto(`/templates/${id}`);
   await expectForm(page, 'Offer');
 }
 

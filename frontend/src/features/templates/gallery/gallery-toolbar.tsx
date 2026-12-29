@@ -1,16 +1,10 @@
 /* The gallery's heading, the way to the recycle bin and its controls. */
-import {
-  Button,
-  makeStyles,
-  tokens,
-  typographyStyles,
-  useMergedRefs,
-} from '@fluentui/react-components';
+import {makeStyles, tokens, typographyStyles} from '@fluentui/react-components';
 import {BinRecycleRegular} from '@fluentui/react-icons';
 import type {ReactElement, ReactNode, Ref} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
-import {recycleBinAddress} from '@/lib/addresses';
+import {AppButton} from '@/components/app-links';
 
 const useStyles = makeStyles({
   toolbar: {
@@ -41,24 +35,20 @@ export function GalleryToolbar({
   children,
 }: GalleryToolbarProps): ReactElement {
   const styles = useStyles();
-  // Fluent types this ref as never with React 19.3 types, which still allow the
-  // callback ref that this returns.
-  const linkRef = useMergedRefs(binLinkRef);
 
   return (
     <div className={styles.toolbar}>
       <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
         Templates
       </h1>
-      <Button
-        as="a"
-        ref={linkRef}
+      <AppButton
+        ref={binLinkRef}
         appearance="subtle"
         icon={<BinRecycleRegular />}
-        href={recycleBinAddress}
+        to="/recycle-bin"
       >
         Recycle bin
-      </Button>
+      </AppButton>
       {children}
     </div>
   );

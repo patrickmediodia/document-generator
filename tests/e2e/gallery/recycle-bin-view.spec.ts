@@ -62,7 +62,7 @@ test('opens no form on the second click of a double click', async ({
 
   await expect(button(page, 'Undo')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(new URL(page.url()).hash).toBe('');
+  expect(new URL(page.url()).pathname).toBe('/');
 });
 
 test.describe(() => {
@@ -93,7 +93,7 @@ test.describe(() => {
     }
     await page.setViewportSize({width: 320, height: 568});
     await refuse(page, '/api/recycle-bin/*/restore', 'POST');
-    await page.goto('/#/recycle-bin');
+    await page.goto('/recycle-bin');
 
     await button(page, 'Restore Form 1').click();
 
@@ -112,7 +112,7 @@ test('keeps the new name of a restored template in view', async ({
     await addBinned(request, name);
   }
   await page.setViewportSize({width: 320, height: 568});
-  await page.goto('/#/recycle-bin');
+  await page.goto('/recycle-bin');
 
   await button(page, 'Restore Contract').click();
 
@@ -139,7 +139,7 @@ for (const width of [320, 390]) {
     }) => {
       const id = await add(request, longName);
       await page.setViewportSize({width, height: 700});
-      await page.goto(`/#/templates/${id}`);
+      await page.goto(`/templates/${id}`);
       await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
       const download = page.waitForEvent('download');
       await button(page, 'Download Word file').click();
@@ -165,7 +165,7 @@ test('gives each row of the bin an edge in forced colors', async ({
 }) => {
   await addBinned(request, 'Invoice');
   await page.emulateMedia({forcedColors: 'active'});
-  await page.goto('/#/recycle-bin');
+  await page.goto('/recycle-bin');
 
   await expect(page.getByRole('listitem')).toHaveCSS('outline-style', 'solid');
 });

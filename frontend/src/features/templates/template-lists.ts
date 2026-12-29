@@ -12,11 +12,13 @@ import type {TemplateSummary} from './template-answers';
 
 export const galleryQuery = queryOptions({
   ...listTemplatesOptions(),
+  staleTime: 5000,
   select: ({templates}) => templates,
 });
 
 export const binQuery = queryOptions({
   ...listRecycleBinOptions(),
+  staleTime: 5000,
   select: ({templates}) => templates,
 });
 

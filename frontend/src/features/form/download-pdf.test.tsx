@@ -63,7 +63,7 @@ async function openForm(
   const page = renderApp(
     (request, sent) =>
       request === `POST ${pdfsPath}` ? makePdf(sent) : word(request, sent),
-    `#/templates/${templateId}`,
+    `/templates/${templateId}`,
   );
   await screen.findByText('Offer', {selector: 'h1'});
   return page;
@@ -76,7 +76,7 @@ async function openHeldForm(response: () => Response = () => pdfResponse()) {
   renderApp(
     async (request, sent) =>
       request.startsWith('POST ') ? file.answer : word(request, sent),
-    `#/templates/${templateId}`,
+    `/templates/${templateId}`,
   );
   await screen.findByText('Offer', {selector: 'h1'});
   return {finish: () => file.send(response())};
@@ -310,7 +310,7 @@ test('gives up on a PDF when the drawer closes', async () => {
   fillIn();
   press('Download PDF');
 
-  await goTo('#/');
+  await goTo('/');
   await discardAnswers();
   await waitFor(() => expect(signal?.aborted).toBe(true));
   pdf.send(pdfResponse());
@@ -326,7 +326,7 @@ test('says that closing stops a PDF that waits for its turn', async () => {
   fillIn();
   press('Download PDF');
 
-  await goTo('#/');
+  await goTo('/');
 
   const dialog = await question();
   expect(
@@ -341,7 +341,7 @@ test('lets the question go when the PDF arrives', async () => {
   await openForm(async () => pdf.answer);
   fillIn();
   press('Download PDF');
-  await goTo('#/');
+  await goTo('/');
   await question();
 
   pdf.send(pdfResponse());
@@ -351,7 +351,7 @@ test('lets the question go when the PDF arrives', async () => {
     expect(screen.queryByText('Close without saving?')).toBeNull(),
   );
   await waitFor(() =>
-    expect(window.location.hash).toBe(`#/templates/${templateId}`),
+    expect(window.location.pathname).toBe(`/templates/${templateId}`),
   );
   expect(saved.map(({name}) => name)).toStrictEqual(['Offer.pdf']);
 });
@@ -362,7 +362,7 @@ test('gives up the question about a PDF’s blank fields for closing', async () 
   press('Download PDF');
   await screen.findByRole('dialog', {name: 'Download with 1 blank field?'});
 
-  await goTo('#/');
+  await goTo('/');
 
   const dialog = await question();
   expect(screen.queryByText('Download with 1 blank field?')).toBeNull();
@@ -446,7 +446,7 @@ test.each(['Download PDF', 'Download Word file'])(
         : new Promise<Response>(() => {
             // Never answers.
           });
-    }, `#/templates/${templateId}`);
+    }, `/templates/${templateId}`);
     await screen.findByText('Offer', {selector: 'h1'});
     fillIn();
     press(name);

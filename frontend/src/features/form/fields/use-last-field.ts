@@ -1,5 +1,5 @@
 /* Remembers the field that had focus last, to give it focus again. */
-import {useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 
 import {focusField} from './focus-field';
 
@@ -10,7 +10,14 @@ interface LastField {
   focus: (firstFieldId: string | undefined) => void;
 }
 
-export function useLastField(): LastField {
+export function useLastField(isAsked: boolean): LastField {
+  const frameRef = useRef(0);
+  useLayoutEffect(() => {
+    if (isAsked) {
+      cancelAnimationFrame(frameRef.current);
+    }
+  }, [isAsked]);
+
   const [field] = useState<LastField>(() => {
     let last: HTMLElement | undefined;
     return {
@@ -20,11 +27,14 @@ export function useLastField(): LastField {
         }
       },
       focus(firstFieldId) {
-        if (last?.isConnected === true) {
-          last.focus();
-        } else if (firstFieldId !== undefined) {
-          focusField(firstFieldId);
-        }
+        // Wait until the question lets go of focus, unless another has opened.
+        frameRef.current = requestAnimationFrame(() => {
+          if (last?.isConnected === true) {
+            last.focus();
+          } else if (firstFieldId !== undefined) {
+            focusField(firstFieldId);
+          }
+        });
       },
     };
   });

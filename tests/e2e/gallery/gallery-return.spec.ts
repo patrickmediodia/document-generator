@@ -7,21 +7,9 @@ import type {Page} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
+import {holdRequests} from '../helpers/hold-requests';
 import {addTemplates, storedUpload, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
-
-/** Keeps every upload from reaching the API until it is let go. */
-async function holdUploads(page: Page) {
-  let letGo: () => void;
-  const held = new Promise<void>((resolve) => {
-    letGo = resolve;
-  });
-  await page.route('/api/templates?*', async (route) => {
-    await held;
-    await route.continue();
-  });
-  return () => letGo();
-}
 
 async function openForm(page: Page, name: string) {
   await page.getByRole('link', {name, exact: true}).click();
@@ -39,7 +27,7 @@ test('shows the result of an upload that ran while a form was open', async ({
   await addTemplates(request, 'Invoice');
   await page.goto('/');
   await expect(page.getByRole('heading', {name: 'Invoice'})).toBeVisible();
-  const letGo = await holdUploads(page);
+  const letGo = await holdRequests(page, '/api/templates?*');
   await chooseFile(page, wordUpload('Offer.docx'));
   await page.getByRole('searchbox').fill('o');
 
@@ -66,7 +54,7 @@ test('announces the end of an upload while a form is open', async ({
   await addTemplates(request, 'Invoice');
   await page.goto('/');
   await expect(page.getByRole('heading', {name: 'Invoice'})).toBeVisible();
-  const letGo = await holdUploads(page);
+  const letGo = await holdRequests(page, '/api/templates?*');
   await chooseFile(page, wordUpload('Offer.docx'));
   await openForm(page, 'Invoice');
 
@@ -212,4 +200,70 @@ test.describe(() => {
     await expect(page.getByRole('link', {name: 'Invoice'})).toBeFocused();
     await expect(page.getByText('has just been deleted')).toBeVisible();
   });
+});
+
+async function openBinDuringUpload(page: Page) {
+  const said = await recordAnnouncements(page);
+  await addTemplates(page.request, 'Invoice');
+  await page.goto('/');
+  const release = await holdRequests(page, '/api/templates?*');
+  await chooseFile(page, wordUpload('Offer.docx'));
+  await page.getByRole('searchbox').fill('Inv');
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await expect(
+    page.getByRole('heading', {name: 'The recycle bin is empty.'}),
+  ).toBeVisible();
+  await expect(page.getByLabel('Search templates')).toHaveCount(0);
+
+  return {release, said};
+}
+
+test('keeps an upload that finishes in the bin', async ({page}) => {
+  const {release, said} = await openBinDuringUpload(page);
+  const refreshed = page.waitForResponse('/api/recycle-bin');
+  release();
+  await refreshed;
+  expect(said.join('\n')).not.toContain('Offer uploaded.');
+  await page.goBack();
+  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
+  await expect.poll(() => said.join('\n')).toContain('Offer uploaded.');
+});
+
+test('keeps an upload that finishes after returning', async ({page}) => {
+  const {release, said} = await openBinDuringUpload(page);
+  await page.goBack();
+  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(page.getByRole('searchbox')).toHaveValue('Inv');
+  await expect(page.getByText('Uploading Offer.docx')).toBeVisible();
+  release();
+  await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
+  await expect.poll(() => said.join('\n')).toContain('Offer uploaded.');
+});
+
+test('returns to the same search, scroll position and card before the list arrives', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({width: 375, height: 650});
+  await addTemplates(
+    request,
+    ...Array.from({length: 10}, (_, i) => `Offer ${i}`),
+  );
+  await page.goto('/');
+  await page.getByRole('searchbox').fill('Off');
+  const last = page.getByRole('link', {name: 'Offer 0'});
+  await last.scrollIntoViewIfNeeded();
+  const top = await page.evaluate(() => window.scrollY);
+  expect(top).toBeGreaterThan(0);
+  await openForm(page, 'Offer 0');
+  const release = await holdRequests(page, '/api/templates');
+  const list = page.waitForRequest('/api/templates');
+  await backToGallery(page);
+  await list;
+  await expect(last).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveValue('Off');
+  release();
+  await expect(last).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(top);
 });

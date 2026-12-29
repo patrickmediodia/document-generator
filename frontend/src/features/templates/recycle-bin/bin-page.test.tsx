@@ -3,8 +3,6 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {appName} from '@/app-name.json';
-
 import {
   idOf,
   noAnswer,
@@ -115,7 +113,7 @@ test('lists what is in the bin and how long it stays', async () => {
   expect(screen.getByRole('heading', {level: 1}).textContent).toBe(
     'Recycle bin',
   );
-  expect(document.title).toBe(`Recycle bin - ${appName}`);
+
   expect(
     screen.getByText(
       'Deleted templates stay here for 30 days and can be restored. They still take up space. Everyone who uses the app can restore them or delete them for good.',

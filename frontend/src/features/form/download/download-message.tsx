@@ -11,7 +11,7 @@ import type {ReactElement, ReactNode} from 'react';
 
 import {useMessageStyles} from '@/components/message-styles';
 import {isolated} from '@/lib/isolate-name';
-import {galleryAddress} from '@/lib/addresses';
+import {AppButton} from '@/components/app-links';
 
 import {areSame, hasAnswers} from '../answers';
 import type {Answers} from '../answers';
@@ -114,11 +114,7 @@ function toMessage({
     intent: 'warning',
     title: 'This template was deleted.',
     text: "The document can't be made. Copy any answers you need before you leave.",
-    action: (
-      <Button as="a" href={galleryAddress}>
-        Back to templates
-      </Button>
-    ),
+    action: <AppButton to="/">Back to templates</AppButton>,
   };
 }
 
