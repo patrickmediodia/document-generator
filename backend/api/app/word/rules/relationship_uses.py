@@ -22,6 +22,8 @@ _NEEDED = {
     "hlinkClick": _LINK,
     "hlinkHover": _LINK,
     "hlinkMouseOver": _LINK,
+    # Where Word found an online picture.
+    "picAttrSrcUrl": _LINK,
     "headerReference": f"{_OFFICE}header",
     "footerReference": f"{_OFFICE}footer",
 }

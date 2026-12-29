@@ -460,3 +460,54 @@ def test_refuses_a_link_inside_the_file_without_a_place(target: str) -> None:
 def test_accepts_a_place_with_xml_white_space_around_it(target: str) -> None:
     """Checks the four characters that XML takes for white space."""
     assert packages.open_package(documents.docx(links=(("hyperlink", target),)))
+
+
+def _online_picture(entry: tuple[str, str] | tuple[str, str, str]) -> bytes:
+    """Builds a picture with a note of where it came from, as Word does.
+
+    Args:
+        entry: The relationship that the note names.
+
+    Returns:
+        The package's bytes.
+    """
+    body = (
+        f'<a:blip {_A} {_R} r:embed="r0"><a:extLst><a:ext uri="x">'
+        "<a1611:picAttrSrcUrl "
+        'xmlns:a1611="http://schemas.microsoft.com/office/drawing/2016/11/main"'
+        ' r:id="r1"/></a:ext></a:extLst></a:blip>'
+    )
+    return documents.docx(body, links=(("image", "NULL"), entry))
+
+
+def test_accepts_the_source_address_of_an_online_picture() -> None:
+    """Checks a picture that Word took from the web."""
+    address = ("hyperlink", "https://example.invalid/a.png", "External")
+
+    assert packages.open_package(_online_picture(address))
+
+
+@pytest.mark.parametrize(
+    ("entry", "named"),
+    [
+        (("hyperlink", "javascript:alert(1)", "External"), "a link that"),
+        (("hyperlink", "file:///C:/a.png", "External"), "a link that"),
+        (("image", "a.png"), "labelled"),
+    ],
+    ids=["script-address", "file-address", "picture-label"],
+)
+def test_judges_the_source_address_as_a_link(
+    entry: tuple[str, str] | tuple[str, str, str], named: str
+) -> None:
+    """Checks what the note of a picture's source cannot name."""
+    _refuses(_online_picture(entry), named)
+
+
+def test_refuses_the_source_address_as_the_picture_itself() -> None:
+    """Checks a picture that uses the link of its source as its own."""
+    data = documents.docx(
+        f'<a:blip {_A} {_R} r:embed="r0"/>',
+        links=(("hyperlink", "https://example.invalid/a.png", "External"),),
+    )
+
+    _refuses(data, "labelled")
