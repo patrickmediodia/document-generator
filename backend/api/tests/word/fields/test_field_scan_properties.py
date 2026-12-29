@@ -12,9 +12,9 @@ from hypothesis import strategies as st
 from lxml import etree
 
 from app import errors
-from app.word.fields import fields
-from app.word.fields import place_finder
-from app.word.fields import places
+from app.word.fields import field_list
+from app.word.places import place_finder
+from app.word.places import places
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _SETTINGS = hypothesis.settings(
@@ -39,9 +39,9 @@ def _paragraph(runs: Sequence[str]) -> etree._Element:
     return root
 
 
-def _scan(root: etree._Element) -> fields.Scan | tuple[str, str]:
+def _scan(root: etree._Element) -> field_list.Scan | tuple[str, str]:
     try:
-        return fields.scan([root])
+        return field_list.scan([root])
     except errors.RefusedError as error:
         return error.code, error.message
 
@@ -192,9 +192,9 @@ def test_any_markup_is_read_or_refused(body: str) -> None:
 
     assert _scan(root) == first
     assert etree.tostring(root) == before
-    if isinstance(first, fields.Scan):
-        assert 0 < len(first.fields) <= fields.MAX_FIELDS
-        assert len(first.notices) <= fields.MAX_NOTICES
+    if isinstance(first, field_list.Scan):
+        assert 0 < len(first.fields) <= field_list.MAX_FIELDS
+        assert len(first.notices) <= field_list.MAX_NOTICES
         ids = [field.root.id for field in first.fields]
         assert len(set(ids)) == len(ids)
 
@@ -204,7 +204,7 @@ def _near(limit: int) -> st.SearchStrategy[int]:
 
 
 @hypothesis.settings(_SETTINGS, max_examples=20)
-@hypothesis.given(_near(fields.MAX_FIELDS), _near(fields.MAX_NOTICES))
+@hypothesis.given(_near(field_list.MAX_FIELDS), _near(field_list.MAX_NOTICES))
 def test_keeps_its_limits_on_large_documents(
     names: int, malformed: int
 ) -> None:
@@ -218,9 +218,9 @@ def test_keeps_its_limits_on_large_documents(
 
     found = _scan(_part(body))
 
-    if names > fields.MAX_FIELDS:
+    if names > field_list.MAX_FIELDS:
         assert isinstance(found, tuple)
     else:
-        assert isinstance(found, fields.Scan)
+        assert isinstance(found, field_list.Scan)
         assert len(found.fields) == names
-        assert len(found.notices) == min(malformed, fields.MAX_NOTICES)
+        assert len(found.notices) == min(malformed, field_list.MAX_NOTICES)

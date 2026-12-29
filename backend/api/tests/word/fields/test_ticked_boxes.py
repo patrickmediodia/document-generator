@@ -11,7 +11,7 @@ import stores
 
 from app import api_models
 from app.word import opening
-from app.word.fields import fields
+from app.word.fields import field_list
 
 _TICKED = ("1", "true", "on")
 # A state without a value, which is then true.
@@ -45,11 +45,11 @@ def _checked(value: str) -> str:
     return f'<w14:checked w14:val="{value}"/>'
 
 
-def _scan(body: str) -> fields.Scan:
-    return fields.scan(opening.open_package(documents.docx(body)))
+def _scan(body: str) -> field_list.Scan:
+    return field_list.scan(opening.open_package(documents.docx(body)))
 
 
-def _ticks(scan: fields.Scan) -> dict[str, bool]:
+def _ticks(scan: field_list.Scan) -> dict[str, bool]:
     return {
         field.root.id: field.root.checked
         for field in scan.fields
@@ -57,7 +57,7 @@ def _ticks(scan: fields.Scan) -> dict[str, bool]:
     }
 
 
-def _differing(scan: fields.Scan) -> list[str]:
+def _differing(scan: field_list.Scan) -> list[str]:
     return [
         field.root.id
         for field in scan.fields
@@ -142,7 +142,7 @@ def test_names_boxes_that_differ_even_with_much_left_out() -> None:
     body = (
         "".join(
             documents.control("<w:picture/>", tag=f"photo {number}")
-            for number in range(fields.MAX_NOTICES)
+            for number in range(field_list.MAX_NOTICES)
         )
         + _box(_checked("1"))
         + _box(_checked("0"))
@@ -150,12 +150,12 @@ def test_names_boxes_that_differ_even_with_much_left_out() -> None:
 
     notices = _scan(body).notices
 
-    assert len(notices) == fields.MAX_NOTICES
+    assert len(notices) == field_list.MAX_NOTICES
     assert notices[0].code is api_models.NoticeCode.DIFFERING_CHECKBOXES
 
 
 @pytest.mark.parametrize(
-    ("left_out", "differing"), [(1, fields.MAX_NOTICES - 1), (40, 25)]
+    ("left_out", "differing"), [(1, field_list.MAX_NOTICES - 1), (40, 25)]
 )
 def test_leaves_room_for_what_was_left_out(
     left_out: int, differing: int
@@ -167,12 +167,12 @@ def test_leaves_room_for_what_was_left_out(
     ) + "".join(
         _box(_checked("1"), f"box {number}")
         + _box(_checked("0"), f"box {number}")
-        for number in range(fields.MAX_NOTICES + 10)
+        for number in range(field_list.MAX_NOTICES + 10)
     )
 
     codes = [notice.code for notice in _scan(body).notices]
 
-    assert len(codes) == fields.MAX_NOTICES
+    assert len(codes) == field_list.MAX_NOTICES
     assert codes.count(api_models.NoticeCode.DIFFERING_CHECKBOXES) == differing
 
 

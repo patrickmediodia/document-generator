@@ -18,12 +18,12 @@ from app.word import fill
 from app.word import markup
 from app.word import opening
 from app.word import results
-from app.word.fields import controls
-from app.word.fields import names
 from app.word.fields import notices
-from app.word.fields import place_finder
-from app.word.fields import places
 from app.word.filling import prepare
+from app.word.places import controls
+from app.word.places import names
+from app.word.places import place_finder
+from app.word.places import places
 
 _FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
 _FILES = int(os.environ.get("DAMAGE_FILES", "5000"))

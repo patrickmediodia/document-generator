@@ -5,10 +5,10 @@ import datetime
 from lxml import etree
 
 from app.word import markup
-from app.word.fields import places
-from app.word.fields import prompts
 from app.word.filling import content
 from app.word.filling import emptying
+from app.word.places import places
+from app.word.places import prompts
 from app.word.values import run_text
 
 _VALUE = f"{markup.WORD}val"

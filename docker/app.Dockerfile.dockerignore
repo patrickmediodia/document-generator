@@ -16,6 +16,7 @@
 !backend/api/app/word/filling/*.py
 !backend/api/app/word/isolation/*.py
 !backend/api/app/word/package/*.py
+!backend/api/app/word/places/*.py
 !backend/api/app/word/rules/*.py
 !backend/api/app/word/values/*.py
 !backend/pyproject.toml

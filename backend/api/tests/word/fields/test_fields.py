@@ -10,14 +10,14 @@ import pytest
 from app import api_models
 from app import errors
 from app.word import opening
-from app.word.fields import fields
+from app.word.fields import field_list
 
 Code = api_models.ErrorCode
 Notice = api_models.NoticeCode
 
 
-def _scan(data: bytes) -> fields.Scan:
-    return fields.scan(opening.open_package(data))
+def _scan(data: bytes) -> field_list.Scan:
+    return field_list.scan(opening.open_package(data))
 
 
 def _fields(body: str) -> list[dict[str, object]]:
@@ -505,7 +505,7 @@ def test_a_cell_control_with_a_deleted_paragraph_is_no_field(
 def test_a_date_format_that_is_too_long_is_not_published() -> None:
     """Checks that a format cannot make the answer large."""
     date = f'<w:date><w:dateFormat w:val="{"d" * 101}"/></w:date>'
-    scan = fields.scan(
+    scan = field_list.scan(
         opening.open_package(documents.docx(documents.control(date, tag="day")))
     )
 
@@ -790,7 +790,7 @@ def test_looks_once_for_the_form_a_parent_holds() -> None:
         + "</mc:AlternateContent>"
     )
 
-    fields.scan(_counted(body))
+    field_list.scan(_counted(body))
 
     choice = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
     assert [path for _, path in _Counting.searches].count(

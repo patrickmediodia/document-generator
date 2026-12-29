@@ -6,13 +6,13 @@ from lxml import etree
 
 from app.word import markup
 from app.word.fields import date_styles
-from app.word.fields import place_finder
-from app.word.fields import places
 from app.word.filling import checkboxes
 from app.word.filling import content
 from app.word.filling import controls
 from app.word.filling import order as orders
 from app.word.filling import text_markers
+from app.word.places import place_finder
+from app.word.places import places
 
 
 class _Filler:

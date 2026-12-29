@@ -11,11 +11,11 @@ from app import errors
 from app.word.fields import date_styles
 from app.word.fields import left_names
 from app.word.fields import left_reading
-from app.word.fields import names
 from app.word.fields import notices
-from app.word.fields import place_finder
-from app.word.fields import places
 from app.word.fields import starts
+from app.word.places import names
+from app.word.places import place_finder
+from app.word.places import places
 
 MAX_FIELDS = 500
 # The list options of all fields together, so that answers stay small.

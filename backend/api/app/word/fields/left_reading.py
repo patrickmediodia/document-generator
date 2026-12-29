@@ -6,11 +6,11 @@ import urllib.parse
 from lxml import etree
 
 from app.word import markup
-from app.word.fields import controls
 from app.word.fields import left_instructions
 from app.word.fields import left_names
-from app.word.fields import markers
 from app.word.package import parts
+from app.word.places import controls
+from app.word.places import markers
 
 _HYPERLINK = f"{markup.OFFICE_RELATIONSHIPS}/hyperlink"
 _RELATIONSHIP_ID = f"{{{markup.OFFICE_RELATIONSHIPS}}}id"

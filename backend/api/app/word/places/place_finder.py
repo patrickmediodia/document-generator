@@ -9,10 +9,10 @@ from lxml import etree
 
 from app import api_models
 from app.word import markup
-from app.word.fields import controls
-from app.word.fields import equation_text
-from app.word.fields import markers
-from app.word.fields import places
+from app.word.places import controls
+from app.word.places import equation_text
+from app.word.places import markers
+from app.word.places import places
 
 type Found = (
     places.Place
