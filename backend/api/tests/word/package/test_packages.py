@@ -660,7 +660,7 @@ def test_checks_a_workbook_once_however_often_it_is_linked(
     targets = documents.relationships(
         ("package", "../embeddings/a.xlsx"),
         ("package", "../embeddings/a.xlsx"),
-        ("package", "./../embeddings/A.xlsx"),
+        ("package", "/word/embeddings/A.xlsx"),
     )
     data = documents.docx(
         parts={
@@ -713,6 +713,37 @@ def test_does_not_copy_a_content_type_for_each_entry() -> None:
         tracemalloc.stop()
 
     assert peak < 20 * size
+
+
+def test_does_not_split_a_long_part_name_for_each_link(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks that a source's folder is worked out once, not for each link."""
+    folder = "w/" * 5_000
+    main = f"{folder}document.xml"
+    data = documents.archive(
+        {
+            "[Content_Types].xml": documents.content_types(
+                {main: documents.MAIN}
+            ),
+            "_rels/.rels": documents.relationships(("officeDocument", main)),
+            main: documents.part("document", "<w:body/>"),
+            f"{folder}_rels/document.xml.rels": documents.relationships(
+                *(("image", "a.png"),) * 500
+            ),
+        }
+    )
+    lengths: list[int] = []
+    real = posixpath.dirname
+
+    def record(path: str) -> str:
+        lengths.append(len(path))
+        return real(path)
+
+    monkeypatch.setattr(posixpath, "dirname", record)
+
+    assert len(packages.open_package(data)) == 1
+    assert sum(lengths) < 20 * len(main)
 
 
 def test_does_not_resolve_a_long_part_name_for_each_link(

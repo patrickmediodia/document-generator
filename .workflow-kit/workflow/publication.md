@@ -14,8 +14,11 @@ issue as [below](#issue-body-and-comments) before implementation.
 
 ## Issue body and comments
 
-The body states what is true now. Comments log how it got there. Without GitHub,
-split the work record the same way. Older tickets can keep their current layout.
+The body states what is true now. Comments log how it got there. The body and
+the comments that it links under Decisions always give the whole current plan.
+Without GitHub, split the work record the same way. Older tickets can keep their
+current layout, but before you dispatch from one, link its current change
+comments under Decisions.
 
 - Never put credentials in any record, posted or not. In anything public, never
   post local paths or private host or session data. If any of this happens,
@@ -23,7 +26,8 @@ split the work record the same way. Older tickets can keep their current layout.
 - Never fold away, or leave only in a comment, a decision, cost, risk or
   irreversible step that the approver is approving. State it in the visible body
   and link the detail.
-- Before you retry a post, check what was already posted.
+- Before you retry a post, check what was already posted, even if your brief
+  limits which comments you read.
 
 ### What goes where
 
@@ -49,12 +53,13 @@ criteria and invariants need no comment. For any other change, get any required
 
 1. Post a comment titled "Change N: what changed", with the before, after,
    reason, approval and anything superseded, quoting criteria and invariants
-   exactly. If the design changed, add the full current design. Fold long detail
+   exactly. For each decision whose design or exact wording changed, add its
+   full current design and wording, not only the difference. Fold long detail
    and any fully replaced plan.
 2. Reread the live body. If the "before" text changed, post a corrected change
    first. A publisher worker stops and reports instead.
 3. Update the body, keeping earlier approvals. Link the comment in Status and
-   from each decision whose design it gives.
+   from each decision whose design it gives, in place of the older link.
 4. Confirm the comment and the body.
 
 If Status or the body does not match the approved change comments, repair that

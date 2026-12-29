@@ -22,3 +22,10 @@ End with a handoff in natural language or Markdown:
 
 Keep it short. Point to commits, files and lines. Paste only what the reader
 must decide on or cannot open.
+
+Save long details, such as tables, logs or a full report, in the file that your
+brief names, and give its path. If your brief names no file, or you cannot write
+it, put the details in your reply. Never write a secret in the file or reply.
+
+The handoff itself still shows, in a line each, every result, the verdict of a
+review, and every finding, failure, gap, risk, deviation and decision needed.

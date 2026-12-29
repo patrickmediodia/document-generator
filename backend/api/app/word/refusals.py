@@ -54,6 +54,10 @@ LINKED_CONTENT = _unsafe(
     "holds a linked picture or other linked content",
     "Embed or remove it in Word",
 )
+MISLABELLED = _unsafe(
+    "has a part that is not what it is labelled as",
+    "Save it in Word as a new file",
+)
 EXTRA_PART = _unsafe(
     "holds an add-in pane, toolbar or other extra part that is not allowed",
     "Remove it in Word, or copy the text into a new document",

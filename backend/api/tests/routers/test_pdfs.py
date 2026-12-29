@@ -505,3 +505,33 @@ def test_reads_the_converter_folders(
         monkeypatch.setenv("DOCGEN_CONVERTER_FOLDERS", value)
 
     assert config.read_settings().converter_folders == folders
+
+
+# A placeholder, and a part that the upload check does not let through.
+_UNCHECKED = documents.docx(
+    documents.paragraph("Dear {{name}}")
+    + '<w:altChunk xmlns:r="http://schemas.openxmlformats.org/'
+    'officeDocument/2006/relationships" r:id="r0"/>',
+    links=(("image", "a.html"),),
+)
+
+
+@pytest.mark.parametrize("made", ["documents", "pdfs"])
+def test_refuses_to_use_a_stored_template_that_an_upload_would_not_pass(
+    data_directory: pathlib.Path, made: str
+) -> None:
+    """Checks that filling and PDF check the stored file again."""
+
+    async def scenario(app: _App) -> None:
+        template = stores.template(_UNCHECKED)
+        stores.store(data_directory).add(template, _UNCHECKED)
+        await app.connect()
+
+        answer = await app.post(
+            f"/api/templates/{template.id}/{made}", _ANSWERS
+        )
+
+        assert (answer.status, answer.code()) == (422, "unsafe_content")
+        assert b"Remove it in Word" in answer.body
+
+    _run(data_directory, scenario)
