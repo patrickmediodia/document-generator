@@ -42,24 +42,15 @@ function SignOutFailure({
   );
 }
 
-export function SessionPage({
-  state,
+function LockedPage({
+  phase,
+  message,
   retry,
 }: {
-  state: SessionState;
+  phase: Exclude<SessionState['phase'], 'open'>;
+  message: string | undefined;
   retry: () => void;
-}): ReactElement | null {
-  if (state.phase === 'open') {
-    return null;
-  }
-  return lockedPage(state.phase, state.message, retry);
-}
-
-function lockedPage(
-  phase: Exclude<SessionState['phase'], 'open'>,
-  message: string | undefined,
-  retry: () => void,
-) {
+}): ReactElement {
   const again = <Button onClick={retry}>Check again</Button>;
   switch (phase) {
     case 'signedOut':
@@ -95,4 +86,19 @@ function lockedPage(
     case 'welcome':
       return <Welcome notice={alertOf(message)} retry={again} />;
   }
+}
+
+export function SessionPage({
+  state,
+  retry,
+}: {
+  state: SessionState;
+  retry: () => void;
+}): ReactElement | null {
+  if (state.phase === 'open') {
+    return null;
+  }
+  return (
+    <LockedPage phase={state.phase} message={state.message} retry={retry} />
+  );
 }

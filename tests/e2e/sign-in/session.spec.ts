@@ -376,6 +376,7 @@ test('recovers when the tab signing out closes before confirmation', async ({
     .press('Enter');
   await expect(page.getByText('Signing out…')).toBeVisible();
   await tab.close();
+  await context.clearCookies();
   await page.clock.fastForward(11000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByRole('alert')).toContainText('couldn’t confirm');
@@ -383,5 +384,6 @@ test('recovers when the tab signing out closes before confirmation', async ({
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();
   await check.press('Enter');
+  await login(page, 'member');
   await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
 });
