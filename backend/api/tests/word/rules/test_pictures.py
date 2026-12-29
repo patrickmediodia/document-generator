@@ -353,15 +353,13 @@ def test_accepts_such_a_part_with_the_element_made_for_it(
     assert packages.open_package(data)
 
 
-def _diagram(
-    kind: str, own: str = "", data_name: str = "word/diagrams/data.xml"
-) -> bytes:
+def _diagram(kind: str, *, pictured: bool = False) -> bytes:
     """Builds a diagram whose data names its drawing in the document's list.
 
     Args:
         kind: The label of the drawing.
-        own: The type of a relationship of the data part with the same ID.
-        data_name: The name of the data part.
+        pictured: Whether the data part has a picture and a link of its own,
+            the link with the same ID as the drawing.
 
     Returns:
         The package's bytes.
@@ -373,19 +371,18 @@ def _diagram(
         "</dgm:dataModel>"
     )
     parts: dict[str, str | bytes] = {
-        data_name: data,
+        "word/diagrams/data.xml": data,
         "word/drawing.bin": b"<a/>",
     }
-    if own:
-        folder, _, base = data_name.rpartition("/")
-        parts[f"{folder}/_rels/{base}.rels"] = documents.relationships(
-            ("hyperlink", "#a"), (own, "picture.png")
+    if pictured:
+        parts["word/diagrams/_rels/data.xml.rels"] = documents.relationships(
+            ("image", "picture.png"), ("hyperlink", "#a")
         )
     return documents.docx(
         _DRAWN["diagram-dm"],
         parts=parts,
         links=(
-            ("diagramData", data_name.removeprefix("word/")),
+            ("diagramData", "diagrams/data.xml"),
             (kind, "drawing.bin"),
         ),
         types={"word/drawing.bin": "application/octet-stream"},
@@ -403,9 +400,9 @@ def test_refuses_a_diagram_drawing_under_an_unread_label(kind: str) -> None:
     assert "labelled" in message
 
 
-@pytest.mark.parametrize("own", ["", "image"], ids=["alone", "same-id-own"])
-def test_accepts_a_diagram_with_its_drawing(own: str) -> None:
-    """Checks that the data's own pictures do not stand for its drawing."""
-    data = _diagram(f"{_MS}2007/relationships/diagramDrawing", own)
+@pytest.mark.parametrize("pictured", [False, True], ids=["alone", "pictured"])
+def test_accepts_a_diagram_with_its_drawing(*, pictured: bool) -> None:
+    """Checks that the data's own relationships do not stand for its drawing."""
+    kind = f"{_MS}2007/relationships/diagramDrawing"
 
-    assert packages.open_package(data)
+    assert packages.open_package(_diagram(kind, pictured=pictured))

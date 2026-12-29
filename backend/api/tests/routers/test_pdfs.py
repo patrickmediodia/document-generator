@@ -501,15 +501,30 @@ _UNCHECKED = documents.docx(
 )
 
 
+_PDF_PICTURE = documents.docx(
+    documents.paragraph("Dear {{name}}"),
+    parts={"word/a.png": b"%PDF-1.4\n"},
+    links=(("image", "a.png"),),
+)
+
+
 @pytest.mark.parametrize("made", ["documents", "pdfs"])
+@pytest.mark.parametrize(
+    ("content", "remedy"),
+    [
+        (_UNCHECKED, b"Remove it in Word"),
+        (_PDF_PICTURE, b"Replace it with a PNG or JPEG picture in Word"),
+    ],
+    ids=["imported-file", "pdf-picture"],
+)
 def test_refuses_to_use_a_stored_template_that_an_upload_would_not_pass(
-    data_directory: pathlib.Path, made: str
+    data_directory: pathlib.Path, made: str, content: bytes, remedy: bytes
 ) -> None:
     """Checks that filling and PDF check the stored file again."""
 
     async def scenario(app: _App) -> None:
-        template = stores.template(_UNCHECKED)
-        stores.store(data_directory).add(template, _UNCHECKED)
+        template = stores.template(content)
+        stores.store(data_directory).add(template, content)
         await app.connect()
 
         answer = await app.post(
@@ -517,6 +532,8 @@ def test_refuses_to_use_a_stored_template_that_an_upload_would_not_pass(
         )
 
         assert (answer.status, answer.code()) == (422, "unsafe_content")
-        assert b"Remove it in Word" in answer.body
+        assert remedy in answer.body
+        listed = stores.store(data_directory).summaries()
+        assert [summary.id for summary in listed] == [template.id]
 
     _run(data_directory, scenario)
