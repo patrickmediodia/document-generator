@@ -12,7 +12,7 @@ import {
   resetApp,
   templateId,
   text,
-} from './form.test-helper';
+} from '../form.test-helper';
 
 const address = `/templates/${templateId}`;
 const cities = ['Leeds', 'London', 'Paris'];

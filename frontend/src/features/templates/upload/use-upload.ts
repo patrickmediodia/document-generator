@@ -18,7 +18,7 @@ import {useGallerySession} from '../gallery-context';
 import {useTemplateLists} from '../template-lists';
 import {uploadTemplate} from '../templates-api';
 import type {Upload} from '../templates-api';
-import type {GalleryRefs} from '../use-gallery-refs';
+import type {GalleryRefs} from '../gallery/use-gallery-refs';
 
 export const progressText = 'Checking the document for fields…';
 

@@ -41,7 +41,7 @@ only reader.
   than disabling a rule. If a rule is wrong for a line, disable only that rule on
   that line and give the reason after `--`. If it is wrong for correct code in
   general, propose a configuration change. When you add a group of rules, add a
-  planted fault to `frontend/src/eslint-*.test.ts`. Lint cannot see what
+  planted fault to `frontend/eslint/*.test.ts`. Lint cannot see what
   Fluent components render, so also check names, focus and keyboard use in the
   browser.
 

@@ -50,32 +50,40 @@ The structure follows
 using only the folders the app needs.
 
 ```text
-frontend/src/
-  main.tsx        starts the app
-  app-name.json   the app's name
-  app/            theme, app bar, error page, router, form drawer and the
-                  client that keeps the server's data
-  routes/         page addresses, titles and data loaders
-  routeTree.gen.ts generated from routes/ by the Vite plugin
-  features/       one folder for each feature, with its requests
-    templates/    the gallery page and what its parts share
-      gallery/    toolbar, search, cards, loading and empty states
-      upload/     button, drag and drop, file checks, progress
-      delete/     moving a template to the recycle bin
-      restore/    bringing one back
-      recycle-bin/ the recycle bin's page, loaded when first opened
-      messages/   gallery and recycle bin messages
-    form/         one template's form and the answers put in it
-      fields/     the control for each kind of field
-      download/   drawer footer, its messages and dialogs, saving the file
-  components/     what more than one part of the app uses
-  lib/            shared code without React, such as the client's settings and
-                  checks of template IDs
-  api/            types, client, queries and answer checks generated from
-                  openapi.yaml
+frontend/
+  eslint/           lint rules and their tests
+  openapi/          settings for Hey API and Redocly
+  src/
+    main.tsx        starts the app
+    app-name.json   the app's name
+    app/            theme, app bar, error page, router, form drawer and the
+                    client that keeps the server's data
+    routes/         page addresses, titles and data loaders
+    routeTree.gen.ts generated from routes/ by the Vite plugin
+    features/       one folder for each feature, with its requests
+      templates/    shared lists, requests and restore
+        gallery/    page, toolbar, search, cards, loading, empty states and delete
+        upload/     button, drag and drop, file checks, progress
+        recycle-bin/ page loaded when first opened, rows and permanent deletion
+        messages/   gallery and recycle bin messages
+      form/         one template's form and the answers put in it
+        fields/     the control for each kind of field
+        download/   drawer footer, its messages and dialogs, saving the file
+    components/     what more than one part of the app uses
+    lib/            shared code without React, such as the client's settings and
+                    checks of template IDs
+    api/            types, client, queries and answer checks generated from
+                    openapi.yaml
 ```
 
-- Inside a large feature, group files by what the user does, not by kind.
+- Inside a large feature, make a folder for each thing a person does or sees,
+  such as the recycle bin. Do not group code by kind, such as hooks or data.
+- Put a file in the folder it is about. If several folders use it and it belongs
+  to none of them, put it directly in the feature.
+- Put code that several features use in `components/`, or in `lib/` if it uses
+  no React.
+- If a short file has only one reader, move its code there unless the reader
+  cannot export it or the router needs a separate file.
 - Features do not import from each other. `app/` connects them.
 - `routes/` connects pages to addresses. `app/` keeps the drawer mounted until
   it slides away. It loads the form and its recycle bin messages together when
@@ -102,8 +110,9 @@ frontend/src/
   libraries that the app uses. Write one only for what none of them does.
 - Import files directly, without `index.ts` files that re-export others.
 - Add a folder only when it has something to hold.
-- Tests stay beside the code they cover. Browser tests are in
-  [`tests/e2e/`](../tests/e2e/).
+- Keep tests in the folder of the code they cover, including lint tests in
+  `frontend/eslint/`. Tests of several features together go in `app/`.
+  Browser tests are in [`tests/e2e/`](../tests/e2e/).
 
 ESLint enforces the import rules.
 
@@ -251,7 +260,7 @@ rules and their exemptions are in
 [`frontend/eslint/`](../frontend/eslint/).
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
-`frontend/src/` and Playwright specs (`*.spec.ts`) in `tests/e2e/`.
+`frontend/src/` or `frontend/eslint/`. Keep Playwright specs (`*.spec.ts`) in `tests/e2e/`.
 Keep pytest test files in `backend/api/tests/`, `scripts/pylint_plugins/tests/`,
 `scripts/ci/tests/` or `backend/converter/tests/`. Use pytest's `test_*.py` or `*_test.py` naming.
 The test-scope guard rejects recognized test filenames outside these suite
@@ -283,7 +292,7 @@ CI runs each of these on every pull request.
 
 | Kind | Where | When else it runs | To repeat a failure |
 | --- | --- | --- | --- |
-| Example tests of the page | `frontend/src/`, beside the code | `test-unit.sh` | Run the named file |
+| Example tests of the page and lint rules | `frontend/src/`, `frontend/eslint/` | `test-unit.sh` | Run the named file |
 | Example tests of the backend, the Pylint plugin and the checkers | `backend/api/tests/`, `scripts/*/tests/` | `test-unit.sh`. CI's `Tests / arm` job repeats the checking and filling tests on ARM | Run the named test |
 | [Property tests](verification.md) | `backend/api/tests/**/test_*_properties.py` | `test-unit.sh` | See [replay a failure](verification.md#replay-a-failure) |
 | [Damaged files](verification.md#damaged-files) | `test_damaged_uploads.py` | `test-unit.sh`, and weekly with new numbers | Name the number that failed |
@@ -622,7 +631,7 @@ The command validates the contract with
 [datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
 and writes the page's [types, client, queries and answer checks](../frontend/src/api/)
 with [Hey API](https://heyapi.dev/), as
-[its settings](../frontend/openapi-ts.config.ts) say. It formats the outputs
+[its settings](../frontend/openapi/openapi-ts.config.ts) say. It formats the outputs
 with the project's locked formatters. Commit them with contract changes, and
 never edit them. The following command checks for invalid specifications and
 missing, stale or left-over outputs without rewriting tracked files.
