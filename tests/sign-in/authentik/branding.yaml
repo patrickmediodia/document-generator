@@ -1,0 +1,37 @@
+# Gives the trial host a local logo, illustration and native left-hand form.
+version: 1
+metadata:
+  name: Trial brand
+  labels:
+    blueprints.goauthentik.io/instantiate: "false"
+entries:
+  - model: authentik_flows.flow
+    id: sign-in
+    identifiers: {slug: default-authentication-flow}
+    attrs:
+      title: !Format ["Sign in to %s", !Env TRIAL_APP_NAME]
+      layout: content_left
+  - model: authentik_brands.brand
+    identifiers: {domain: "localhost:18559"}
+    attrs:
+      branding_title: !Env TRIAL_APP_NAME
+      branding_logo: /static/dist/assets/studio/mark.svg
+      branding_favicon: /static/dist/assets/studio/mark.svg
+      branding_default_flow_background: /static/dist/assets/studio/document.svg
+      flow_authentication: !KeyOf sign-in
+      flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      flow_user_settings: !Find [authentik_flows.flow, [slug, default-user-settings-flow]]
+      flow_request: !Find [authentik_flows.flow, [slug, default-request]]
+      branding_custom_css: |
+        ak-flow-executor::part(main) { border-radius: 0.5rem; }
+        ak-flow-executor::part(branding) { padding-block: 2rem 1rem; }
+        @media (min-width: 70rem) and (min-height: 28rem) {
+          ak-flow-executor::part(footer) { margin-block-start: min(66vh, 32rem); }
+        }
+        @media (min-width: 36.26rem) and (prefers-color-scheme: light) {
+          ak-flow-executor::part(footer) { color: #17365e; }
+          ak-flow-executor::part(locale-select) {
+            --ak-c-locale-select--label--Color: #17365e;
+            --ak-c-locale-select--Color: #17365e;
+          }
+        }

@@ -13,7 +13,8 @@ verification. Keep its credentials in memory only.
 2. Tab through the form. Check focus, accessible names and activation with
    the keyboard.
 3. Choose Microsoft. Check that only the loopback stand-in receives the
-   authorization request. Cancel and retry. Check that the app's
+   authorization request. Expect **Sign-in canceled. Try again.**
+   Retry and check that the app's
    `/api/session` still reports a null person.
 4. Try an unknown username, then a known username with an incorrect
    password. Expect the same error at the same step. Check the announcement
@@ -21,9 +22,9 @@ verification. Keep its credentials in memory only.
 
 ## Check access
 
-1. Open the enrollment page directly, then try expired, reusable and
-   unbound invitations.
-   Expect refusal before any account form.
+1. Open [enrollment](http://localhost:18559/if/flow/studio-enroll/)
+   directly, then try expired, reusable and unbound invitations. Expect
+   refusal before any account form.
 2. Use a fresh invitation. Set up a synthetic account. Try the same link in
    another context. Check that only one account exists and it has no groups.
    Verify that the app refuses access.
@@ -37,7 +38,9 @@ verification. Keep its credentials in memory only.
    with the original trial. Check the exact discovery issuer against the
    API setting. In a disposable browser test, replace only the callback's
    `iss` with the other issuer. Expect sign-in failure and a null person.
-6. Try both source flows directly. Neither may create a user or sign in.
+6. Open the source [sign-in](http://localhost:18559/if/flow/studio-source-authentication/)
+   and [enrollment](http://localhost:18559/if/flow/studio-source-enrollment/)
+   flows directly. Neither may create a user or sign in.
    Verify recovery and check that account settings and sign-out still work.
 
 ## Check readability
