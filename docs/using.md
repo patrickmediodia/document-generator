@@ -19,7 +19,7 @@ On a shared computer, follow these steps before you leave.
 1. Save any documents you need.
 2. Select **Sign out** and confirm. This clears unsent answers in every open
    tab. If the app cannot confirm sign-out, select **Retry sign-out**.
-3. Sign out of your sign-in provider too. Signing out of Document Studio
+3. Sign out of your sign-in provider too. Signing out of the app
    leaves that session open.
 4. Close the browser.
 
