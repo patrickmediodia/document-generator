@@ -2,7 +2,7 @@
 
     python3 scripts/ci/summarize_coverage.py coverage
 
-No percentage makes it fail. A missing or unreadable report does.
+Any percentage is valid. Require totals and both HTML indexes.
 """
 
 import json
@@ -16,7 +16,15 @@ _NOTE = (
 )
 
 
+class _InvalidReportError(Exception):
+    """Describe a validation failure without including report data."""
+
+
 def _share(covered: int, total: int) -> str:
+    if not 0 <= covered <= total:
+        raise _InvalidReportError(
+            "covered count must be between zero and total"
+        )
     if total == 0:
         return "none"
     return f"{100 * covered / total:.1f}% ({covered} of {total})"
@@ -26,16 +34,18 @@ def _number(report: object, *keys: str) -> int:
     missing = "the report has no " + ".".join(keys)
     for key in keys:
         if not isinstance(report, dict):
-            raise TypeError(missing)
+            raise _InvalidReportError(missing)
         report = report.get(key)
-    if not isinstance(report, int):
-        raise TypeError(missing)
+    if not isinstance(report, int) or isinstance(report, bool):
+        raise _InvalidReportError(missing)
     return report
 
 
 def _lines(covered: int, total: int) -> str:
     if total == 0:
-        raise ValueError("a report has no lines, so nothing was measured")
+        raise _InvalidReportError(
+            "a report has no lines, so nothing was measured"
+        )
     return _share(covered, total)
 
 
@@ -64,6 +74,9 @@ def _page_row(path: pathlib.Path) -> str:
     return f"| Page | {lines} | {branches} |"
 
 
+_READ_ERRORS = (OSError, ValueError, RecursionError)
+
+
 def main() -> int:
     """Summarize the reports under the folder named on the command line.
 
@@ -76,7 +89,17 @@ def main() -> int:
             _backend_row(folder / "backend" / "totals.json"),
             _page_row(folder / "page" / "coverage-summary.json"),
         ]
-    except (OSError, TypeError, ValueError) as error:
+        for name in ("page/index.html", "backend/html/index.html"):
+            index = folder / name
+            if not index.is_file() or not index.stat().st_size:
+                raise _InvalidReportError(f"missing or empty {name}")
+    except _READ_ERRORS:
+        print(
+            "Check both coverage reports for readable JSON and HTML.",
+            file=sys.stderr,
+        )
+        return 1
+    except _InvalidReportError as error:
         print(f"Cannot summarize the coverage: {error}", file=sys.stderr)
         return 1
     print("## Coverage", "", "| Part | Lines | Branches |", sep="\n")
