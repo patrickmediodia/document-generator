@@ -240,6 +240,10 @@ export class CardMovement extends Component<CardMovementProps> {
   /** Ends what the last change started. */
   private readonly stops: (() => void)[] = [];
 
+  override componentWillUnmount(): void {
+    this.stops.splice(0).forEach((stop) => stop());
+  }
+
   override getSnapshotBeforeUpdate({result}: CardMovementProps): Before | null {
     const {result: next, pageRef, messageRef} = this.props;
     const moves =

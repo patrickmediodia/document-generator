@@ -1,6 +1,6 @@
 /* The gallery's page: what it shows, and what connects its parts. */
 import {makeStyles, tokens} from '@fluentui/react-components';
-import {useRef} from 'react';
+import {useMemo, useRef} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
@@ -26,6 +26,7 @@ import {useFileDrop} from '../upload/use-file-drop';
 import {useTemplateDialogs} from './use-template-dialogs';
 import {galleryQuery} from '../template-lists';
 import {useServerList} from '../use-server-list';
+import {useViewEntrance} from './use-view-entrance';
 
 const useStyles = makeStyles({
   page: {
@@ -83,7 +84,16 @@ export function GalleryPage({
   const takesDrops =
     !isCovered && list.status === 'ready' && upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);
-  const matches = searchTemplates(templates, search);
+  const matches = useMemo(
+    () => searchTemplates(templates, search),
+    [templates, search],
+  );
+  useViewEntrance(pageRef, {
+    view,
+    isCovered,
+    matches,
+    messageId: messages.id,
+  });
 
   return (
     <main ref={pageRef} className={styles.page} {...keepsFocusThroughSeries}>
@@ -135,6 +145,7 @@ export function GalleryPage({
       <TemplateDialogs {...dialogs} />
       {/* Last, so that the message is on the page when the cards move. */}
       <CardMovement
+        key={view}
         result={messages}
         pageRef={pageRef}
         messageRef={refs.resultRef}

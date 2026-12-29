@@ -4,7 +4,7 @@ import type {Page} from '@playwright/test';
 
 import {addTemplates, test} from '../helpers/library';
 import {libraryMessage} from '../helpers/library-message';
-import {waitForMotion} from '../helpers/motion';
+import {holdStill, waitForMotion} from '../helpers/motion';
 
 /** What the page itself has set in motion, without Fluent's CSS transitions. */
 async function movements(page: Page) {
@@ -17,13 +17,6 @@ async function movements(page: Page) {
         return (delay ?? 0) + Number(duration);
       }),
   );
-}
-
-/** Stops every movement at its start, so that no check depends on time. */
-async function holdStill(page: Page) {
-  const devtools = await page.context().newCDPSession(page);
-  await devtools.send('Animation.enable');
-  await devtools.send('Animation.setPlaybackRate', {playbackRate: 0});
 }
 
 function link(page: Page, name: string) {
