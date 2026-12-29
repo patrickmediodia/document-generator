@@ -3,6 +3,7 @@
 import {act, fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
+import {later, refusal} from '../templates/api-answers.test-helper';
 import {hasFocus} from '../templates/gallery.test-helper';
 import {
   checkbox,
@@ -574,15 +575,59 @@ test('asks on another template’s address, and opens it on discard', async () =
   expect(textbox('Client').value).toBe('');
 });
 
-test('forgets the answers when the browser brings the page back', async () => {
-  await openForm();
-  write('Client', 'Ada');
-
+function bringPageBack() {
   act(() => {
     window.dispatchEvent(
       new PageTransitionEvent('pageshow', {persisted: true}),
     );
   });
+}
+
+async function reloadWith(answer: () => Response | Promise<Response>) {
+  const api = library(fields);
+  let restored = false;
+  await openForm((request, init) =>
+    restored && request === `GET /api/templates/${templateId}`
+      ? answer()
+      : api(request, init),
+  );
+  restored = true;
+  bringPageBack();
+}
+
+test('shows a deletion when the browser brings the page back', async () => {
+  await reloadWith(() => refusal(404, 'Gone.', 'template_not_found'));
+
+  await expect(
+    screen.findByText('This template was deleted for good'),
+  ).resolves.toBeDefined();
+});
+
+test('keeps the previous template hidden after a bad reload and during retry', async () => {
+  const retry = later();
+  let failed = false;
+  await reloadWith(() => {
+    if (failed) return retry.answer;
+    failed = true;
+    return Response.json({});
+  });
+  await screen.findByText("Couldn't load this template");
+
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+
+  await screen.findByText('Loading template…');
+  expect(screen.queryByRole('textbox', {name: 'Client'})).toBeNull();
+  retry.send(templateResponse([text('Name')], 'Invoice'));
+  await expect(
+    screen.findByText('Invoice', {selector: 'h1'}),
+  ).resolves.toBeDefined();
+});
+
+test('forgets the answers when the browser brings the page back', async () => {
+  await openForm();
+  write('Client', 'Ada');
+
+  bringPageBack();
 
   await screen.findByText('Offer', {selector: 'h1'});
   await waitFor(() => expect(textbox('Client').value).toBe(''));

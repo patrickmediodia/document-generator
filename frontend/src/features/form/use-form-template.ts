@@ -37,25 +37,26 @@ export function useFormTemplate(templateId: string): {
   retry: () => void;
 } {
   const isId = isTemplateId(templateId);
-  const {data, error, isFetchedAfterMount, isPending, refetch} = useQuery({
-    ...getTemplateOptions({path: {template_id: templateId}}),
-    select: readFormTemplate,
-    enabled: isId,
-    // A form reads its template anew, and shows nothing older.
-    gcTime: 0,
-    refetchOnMount: 'always',
-    // What the person has put in the form stays.
-    refetchOnWindowFocus: false,
-  });
+  const {data, error, isFetchedAfterMount, isFetching, isSuccess, refetch} =
+    useQuery({
+      ...getTemplateOptions({path: {template_id: templateId}}),
+      select: readFormTemplate,
+      enabled: isId,
+      // A form reads its template anew, and shows nothing older.
+      gcTime: 0,
+      refetchOnMount: 'always',
+      // What the person has put in the form stays.
+      refetchOnWindowFocus: false,
+    });
 
   function toState(): Loading {
     if (!isId) {
       return {status: 'notFound'};
     }
-    if (!isFetchedAfterMount || isPending) {
+    if (!isFetchedAfterMount || isFetching) {
       return {status: 'loading'};
     }
-    return data
+    return isSuccess
       ? {status: 'ready', template: data}
       : toFailedState(failureOf(error));
   }
