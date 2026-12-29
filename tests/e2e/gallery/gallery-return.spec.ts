@@ -7,20 +7,13 @@ import type {Page} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
-import {addTemplates, storedUpload, test} from '../helpers/library';
+import {
+  addTemplates,
+  holdRequests,
+  storedUpload,
+  test,
+} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
-
-async function holdRequests(page: Page, path = '/api/templates?*') {
-  let letGo: () => void;
-  const held = new Promise<void>((resolve) => {
-    letGo = resolve;
-  });
-  await page.route(path, async (route) => {
-    await held;
-    await route.continue();
-  });
-  return () => letGo();
-}
 
 async function openForm(page: Page, name: string) {
   await page.getByRole('link', {name, exact: true}).click();
@@ -38,7 +31,7 @@ test('shows the result of an upload that ran while a form was open', async ({
   await addTemplates(request, 'Invoice');
   await page.goto('/');
   await expect(page.getByRole('heading', {name: 'Invoice'})).toBeVisible();
-  const letGo = await holdRequests(page);
+  const letGo = await holdRequests(page, '/api/templates?*');
   await chooseFile(page, wordUpload('Offer.docx'));
   await page.getByRole('searchbox').fill('o');
 
@@ -65,7 +58,7 @@ test('announces the end of an upload while a form is open', async ({
   await addTemplates(request, 'Invoice');
   await page.goto('/');
   await expect(page.getByRole('heading', {name: 'Invoice'})).toBeVisible();
-  const letGo = await holdRequests(page);
+  const letGo = await holdRequests(page, '/api/templates?*');
   await chooseFile(page, wordUpload('Offer.docx'));
   await openForm(page, 'Invoice');
 
@@ -217,7 +210,7 @@ async function openBinDuringUpload(page: Page) {
   const said = await recordAnnouncements(page);
   await addTemplates(page.request, 'Invoice');
   await page.goto('/');
-  const release = await holdRequests(page);
+  const release = await holdRequests(page, '/api/templates?*');
   await chooseFile(page, wordUpload('Offer.docx'));
   await page.getByRole('searchbox').fill('Inv');
   await page.getByRole('link', {name: 'Recycle bin'}).click();

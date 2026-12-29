@@ -2,7 +2,12 @@
 import {expect} from '@playwright/test';
 
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
-import {addDocument, addTemplates, test} from '../helpers/library';
+import {
+  addDocument,
+  addTemplates,
+  holdRequests,
+  test,
+} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
 
@@ -70,14 +75,7 @@ test('starts bin data before its code arrives and retries only on request', asyn
   page,
 }) => {
   await page.goto('/');
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(/\/recycle-bin-[^/]+\.js$/u, async (route) => {
-    await held;
-    await route.continue();
-  });
+  const release = await holdRequests(page, /\/recycle-bin-[^/]+\.js$/u);
   await page.route(
     '/api/recycle-bin',
     async (route) => route.fulfill({json: {templates: null}}),

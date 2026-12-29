@@ -2,7 +2,7 @@
 import type {Buffer} from 'node:buffer';
 
 import {expect} from '@playwright/test';
-import type {APIRequestContext} from '@playwright/test';
+import type {APIRequestContext, Page} from '@playwright/test';
 
 import {test as base} from './page-errors';
 import {wordDocument} from './word-file';
@@ -92,4 +92,19 @@ export async function addDocument(
   expect(response.status()).toBe(201);
   const body: unknown = await response.json();
   return /"id":"(?<id>[^"]+)"/u.exec(JSON.stringify(body))?.groups?.id ?? '';
+}
+
+export async function holdRequests(
+  page: Page,
+  path: string | RegExp,
+): Promise<() => void> {
+  let letGo: () => void;
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  await page.route(path, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return () => letGo();
 }

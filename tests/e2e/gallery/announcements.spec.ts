@@ -2,7 +2,7 @@ import {expect} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, wordUpload} from '../helpers/files';
-import {test} from '../helpers/library';
+import {holdRequests, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 // The file without fields is refused.
@@ -12,9 +12,14 @@ test('announces loading, uploads, refusals, deletion and counts', async ({
   page,
 }) => {
   const said = await recordAnnouncements(page);
+  // The list can arrive before the gallery's code, skipping the loading state.
+  const release = await holdRequests(page, '/api/templates');
   await page.goto('/');
+  await expect(page.getByText('Loading templates…')).toBeVisible();
   await expect.poll(() => said).toContain('Loading templates…');
 
+  release();
+  await expect(page.getByText('Add your first template')).toBeVisible();
   await chooseFile(page, wordUpload('Empty.docx', 'No fields.'));
   await expect
     .poll(() => said.join('\n'))
