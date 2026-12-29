@@ -8,8 +8,6 @@ import {
   deletedForGoodWords,
 } from '@/lib/template-words';
 
-import {areSame, hasAnswers} from '../answers';
-import type {Answers} from '../answers';
 import type {DocumentFormat} from '../form-api';
 import type {Outcome} from './use-download';
 
@@ -42,24 +40,25 @@ function binned(
   };
 }
 
-function savedText(format: DocumentFormat, sent: Answers, answers: Answers) {
+function savedText({format, hasAnswers, hasLaterChanges}: Context) {
   const word = "Find it in your browser's downloads.";
-  const wordText = hasAnswers(answers)
+  const wordText = hasAnswers
     ? `${word} Your answers are still here if you want to change something.`
     : word;
   const text =
     format === 'pdf'
       ? 'Lines and pages can differ slightly from Word.'
       : wordText;
-  return areSame(sent, answers)
-    ? text
-    : `${text} This file doesn't include your latest changes.`;
+  return hasLaterChanges
+    ? `${text} This file doesn't include your latest changes.`
+    : text;
 }
 
 interface Context {
   format: DocumentFormat;
   name: string;
-  answers: Answers;
+  hasAnswers: boolean;
+  hasLaterChanges: boolean;
 }
 
 function invalid(count: number): FormMessage {
@@ -114,9 +113,9 @@ function purged(name: string, keepsAnswers: boolean): FormMessage {
 
 export function describeOutcome(
   outcome: Outcome,
-  {format, name, answers}: Context,
+  context: Context,
 ): FormMessage {
-  const keepsAnswers = hasAnswers(answers);
+  const {format, name, hasAnswers: keepsAnswers} = context;
   switch (outcome.kind) {
     case 'invalid':
       return invalid(outcome.count);
@@ -124,7 +123,7 @@ export function describeOutcome(
       return {
         intent: 'success',
         title: `${isolated(outcome.fileName)} downloaded.`,
-        text: savedText(format, outcome.answers, answers),
+        text: savedText(context),
       };
     case 'failed':
       return failed(format, outcome.reason, keepsAnswers);

@@ -7,6 +7,7 @@ import type {Page} from '@playwright/test';
 
 import {chooseFile} from '../helpers/files';
 import {expectForm, openForm} from '../helpers/form-template';
+import {holdRequests} from '../helpers/hold-requests';
 import {
   addDocument,
   addTemplates,
@@ -634,4 +635,46 @@ test.describe(() => {
 
     await expectGallery(page);
   });
+});
+
+test('asks on Back in the same instant as typing', async ({page}) => {
+  await openFromCard(page);
+  await client(page).evaluate((box) => {
+    box.addEventListener('input', () => window.history.back(), {once: true});
+  });
+  await client(page).press('a');
+
+  await button(page, 'Keep editing').click();
+  await expect(client(page)).toHaveValue('a');
+  await expect(client(page)).toBeFocused();
+});
+
+test('asks on immediate Back during a download and keeps later edits', async ({
+  page,
+}) => {
+  await addDocument(page.request, 'Offer', formDocument({checkbox: ['Paid']}));
+  await page.goto('/');
+  await card(page, 'Offer').click();
+  const release = await holdRequests(page, '/api/templates/*/documents');
+  const word = button(page, 'Download Word file');
+  await word.evaluate((element) => {
+    element.addEventListener('click', () => window.history.back(), {
+      once: true,
+    });
+  });
+  await word.click();
+  await button(page, 'Keep editing').click();
+  const paid = page.getByRole('checkbox', {name: 'Paid'});
+  await paid.check();
+
+  const saving = page.waitForEvent('download');
+  release();
+  await saving;
+
+  await expect(
+    page.getByText(/This file doesn't include your latest changes/u),
+  ).toBeVisible();
+  await button(page, 'Close').click();
+  await button(page, 'Keep editing').click();
+  await expect(paid).toBeChecked();
 });

@@ -154,8 +154,8 @@ const subjects = [
     name: `form, ${count} fields`,
     count,
     path: `/templates/${templateId(0)}`,
-    item: '[data-field-id]',
-    box: '[data-field-id] textarea',
+    item: 'form :is(textarea, input[type=date], input[type=checkbox], button[role=combobox])',
+    box: 'form textarea',
   })),
 ];
 

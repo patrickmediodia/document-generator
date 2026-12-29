@@ -188,7 +188,7 @@ test('makes one document at a time, and says that it is preparing', async () => 
 
   press('Download PDF');
 
-  const preparing = button('Preparing…');
+  const preparing = await screen.findByRole('button', {name: 'Preparing…'});
   expect(preparing.getAttribute('aria-disabled')).toBe('true');
   const other = button('Download Word file');
   expect(other.getAttribute('aria-disabled')).toBe('true');
@@ -381,7 +381,7 @@ test.each(['Download PDF', 'Download Word file'])(
 
     press(name);
 
-    const spinning = screen.getAllByRole('progressbar', {hidden: true});
+    const spinning = await screen.findAllByRole('progressbar', {hidden: true});
     expect(spinning).toHaveLength(1);
     expect(button('Preparing…').contains(spinning[0] ?? null)).toBe(true);
     expect(button('Preparing…').getAttribute('aria-disabled')).toBe('true');
@@ -454,7 +454,8 @@ test.each(['Download PDF', 'Download Word file'])(
 
     press('Try again');
 
-    expect(hasFocus(button('Preparing…'))).toBe(true);
+    const waiting = await screen.findByRole('button', {name: 'Preparing…'});
+    expect(hasFocus(waiting)).toBe(true);
   },
 );
 

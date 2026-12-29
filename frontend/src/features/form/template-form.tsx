@@ -1,10 +1,11 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
-import {useCallback, useImperativeHandle, useRef, useState} from 'react';
-import type {ReactElement, RefObject} from 'react';
+import {useImperativeHandle, useRef, useState} from 'react';
+import type {ReactElement} from 'react';
+import {useForm} from 'react-hook-form';
 
-import {emptyDraft, isUnsaved, withAnswer} from './answers';
-import type {Draft} from './answers';
+import {isUnsaved, startValues} from './answers';
+import type {FormValues} from './answers';
 import {CloseQuestion} from './close-question';
 import type {Closing} from './close-question';
 import {FormActions} from './download/form-actions';
@@ -12,10 +13,9 @@ import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
 import {useLastField} from './fields/use-last-field';
 import {hasHalfDate} from './fields/has-half-date';
-import {useUnfinishedDates} from './fields/use-unfinished-dates';
 import {FormHeader} from './form-header';
 import type {BinOutcome} from './use-restore-template';
-import type {FormField as Description, FormTemplate} from './form-template';
+import type {FormTemplate} from './form-template';
 
 const useStyles = makeStyles({
   // Lets the header, the body and the footer be the drawer's own.
@@ -50,16 +50,6 @@ interface TemplateFormProps {
   restored: BinOutcome | undefined;
 }
 
-/** Whether closing would lose something, looked up when it is asked. */
-function lossCheck(
-  formRef: RefObject<HTMLFormElement | null>,
-  draft: Draft,
-  {isPreparing}: {isPreparing: boolean},
-) {
-  // Closing also cancels a document that is being made.
-  return () => isPreparing || hasHalfDate(formRef) || isUnsaved(draft);
-}
-
 export function TemplateForm({
   templateId,
   template: {name: loadedName, fields},
@@ -69,9 +59,17 @@ export function TemplateForm({
   const styles = useStyles();
   // Restoring can give the template a number behind its name.
   const [name, setName] = useState(loadedName);
-  const [draft, setDraft] = useState(emptyDraft);
+  const form = useForm<FormValues>({
+    defaultValues: startValues(fields),
+    mode: 'all',
+  });
+  const {
+    control,
+    getValues,
+    setFocus,
+    formState: {defaultValues, isSubmitting},
+  } = form;
   const formRef = useRef<HTMLFormElement>(null);
-  const unfinishedDates = useUnfinishedDates();
   const lastField = useLastField(isAsked);
   // A new number draws the fields anew, which empties half-typed dates too.
   const [clearCount, setClearCount] = useState(0);
@@ -80,24 +78,20 @@ export function TemplateForm({
     templateName: name,
     onRenamed: setName,
     fields,
-    onSaved: (downloaded) => setDraft((last) => ({...last, downloaded})),
+    onSaved: form.resetDefaultValues,
     restored,
   });
-  const {dismissStale} = download;
-  const hasAnswersToLose = unfinishedDates.ids.size > 0 || isUnsaved(draft);
-  // What the app asks as it closes, which also cancels a document being made.
-  useImperativeHandle(checkRef, () => lossCheck(formRef, draft, download));
-
-  const answer = useCallback(
-    (field: Description, value: string | boolean) => {
-      // The message is about answers that have now changed.
-      dismissStale();
-      setDraft((last) => ({
-        ...last,
-        answers: withAnswer(last.answers, field, value),
-      }));
-    },
-    [dismissStale, setDraft],
+  function unsaved() {
+    return isUnsaved(fields, getValues(), defaultValues);
+  }
+  // A close can arrive during validation, before Query sees the request.
+  useImperativeHandle(
+    checkRef,
+    () => () =>
+      isSubmitting ||
+      download.isPreparingNow() ||
+      hasHalfDate(formRef) ||
+      unsaved(),
   );
 
   return (
@@ -119,24 +113,20 @@ export function TemplateForm({
             <FormField
               key={field.id}
               field={field}
-              answer={draft.answers[field.id]}
-              isUnfinishedDate={unfinishedDates.ids.has(field.id)}
-              onAnswer={answer}
-              onUnfinishedDate={unfinishedDates.note}
+              control={control}
+              dismissStale={download.dismissStale}
             />
           ))}
         </div>
       </DrawerBody>
       <FormActions
         fields={fields}
-        answers={draft.answers}
-        unfinishedDates={unfinishedDates.ids}
+        form={form}
         download={download}
         templateName={name}
         isInterrupted={isAsked}
         onClear={() => {
-          setDraft(emptyDraft);
-          unfinishedDates.forgetAll();
+          form.reset(startValues(fields));
           setClearCount((count) => count + 1);
         }}
       />
@@ -144,11 +134,15 @@ export function TemplateForm({
         isAsked={isAsked}
         templateName={name}
         canDownload={!download.isGone}
-        isMaking={download.isPreparing}
-        hasAnswers={hasAnswersToLose}
+        isMaking={isSubmitting || download.isPreparing}
+        hasAnswers={isAsked && unsaved()}
         onStay={() => {
           onStay();
-          lastField.focus(fields[0]?.id);
+          lastField.focus(() => {
+            if (fields[0]) {
+              setFocus(fields[0].name);
+            }
+          });
         }}
         onDiscard={() => {
           download.cancel();

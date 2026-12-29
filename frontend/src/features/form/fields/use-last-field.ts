@@ -1,13 +1,11 @@
 /* Remembers the field that had focus last, to give it focus again. */
 import {useLayoutEffect, useRef, useState} from 'react';
 
-import {focusField} from './focus-field';
-
 interface LastField {
   /** Told of every element that takes focus among the fields. */
   note: (element: Element) => void;
-  /** Focuses it, or the field with this ID if there is none. */
-  focus: (firstFieldId: string | undefined) => void;
+  /** Focuses it, or the first field if there is none. */
+  focus: (fallback: () => void) => void;
 }
 
 export function useLastField(isAsked: boolean): LastField {
@@ -26,13 +24,13 @@ export function useLastField(isAsked: boolean): LastField {
           last = element;
         }
       },
-      focus(firstFieldId) {
+      focus(fallback) {
         // Wait until the question lets go of focus, unless another has opened.
         frameRef.current = requestAnimationFrame(() => {
           if (last?.isConnected === true) {
             last.focus();
-          } else if (firstFieldId !== undefined) {
-            focusField(firstFieldId);
+          } else {
+            fallback();
           }
         });
       },

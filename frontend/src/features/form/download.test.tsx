@@ -192,7 +192,7 @@ test('sends nothing while a field is wrong, and goes to it', async () => {
 
   press('Download Word file');
 
-  expect(screen.getByText('Check 2 fields.')).toBeDefined();
+  await expect(screen.findByText('Check 2 fields.')).resolves.toBeDefined();
   expect(
     screen.getByText('Correct the marked fields, then download again.'),
   ).toBeDefined();
@@ -213,7 +213,7 @@ test('keeps focus on a button that waits, while fields stay open', async () => {
 
   press('Download Word file');
 
-  const waiting = button('Preparing…');
+  const waiting = await screen.findByRole('button', {name: 'Preparing…'});
   expect(hasFocus(waiting)).toBe(true);
   expect(waiting.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(waiting);
@@ -361,7 +361,9 @@ test('forgets a date typed in part on Clear answers', async () => {
   const start = screen.getByLabelText<HTMLInputElement>('Start');
   Object.defineProperty(start, 'validity', {value: {badInput: true}});
   fireEvent.blur(start);
-  expect(screen.getByText('Enter a real date, or clear it')).toBeDefined();
+  await expect(
+    screen.findByText('Enter a real date, or clear it'),
+  ).resolves.toBeDefined();
 
   press('Clear answers');
   const dialog = await screen.findByRole('dialog', {
@@ -402,7 +404,7 @@ test('sends nothing with a year of fewer than four digits', async () => {
 
   press('Download Word file');
 
-  expect(screen.getByText('Check 1 field.')).toBeDefined();
+  await expect(screen.findByText('Check 1 field.')).resolves.toBeDefined();
   expect(screen.getByText('Enter the year with four digits')).toBeDefined();
   expect(await requests()).toHaveLength(2);
 });
@@ -534,4 +536,41 @@ test('dismisses a failed download without losing answers', async () => {
     expect(screen.queryByText("Couldn't make the document.")).toBeNull(),
   );
   expect(textbox('Client').value).toBe('Ada');
+});
+
+test('offers Clear answers for just part of a date', async () => {
+  await openForm(library([date('Start')]));
+  const start = screen.getByLabelText('Start');
+  Object.defineProperty(start, 'validity', {value: {badInput: true}});
+  fireEvent.keyUp(start, {key: '2'});
+
+  expect(button('Clear answers')).toBeDefined();
+  expect(screen.queryByText('Enter a real date, or clear it')).toBeNull();
+});
+
+test('clears back to the template after a download', async () => {
+  await openForm(library([{...text('Client'), start: 'Grace'}]));
+  write('Client', 'Ada');
+  press('Download Word file');
+  await downloaded();
+
+  press('Clear answers');
+  fireEvent.click(await screen.findByRole('button', {name: 'Clear'}));
+
+  await waitFor(() => expect(textbox('Client').value).toBe('Grace'));
+  expect(asksBeforeLeaving()).toBe(false);
+});
+
+test('requests one document for two simultaneous presses', async () => {
+  const {requests} = await openForm();
+  fillIn();
+  const word = button('Download Word file');
+
+  act(() => {
+    word.click();
+    word.click();
+  });
+  await downloaded();
+
+  expect(await requests()).toHaveLength(3);
 });

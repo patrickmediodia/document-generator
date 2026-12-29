@@ -2,9 +2,12 @@
 import {Checkbox, Field, makeStyles} from '@fluentui/react-components';
 import {memo, useState} from 'react';
 import type {ReactElement} from 'react';
+import {useController} from 'react-hook-form';
+import type {Control} from 'react-hook-form';
 
 import {problemOf} from '../answer-checks';
-import {startOf} from '../answers';
+import type {FormValues, Value} from '../answers';
+import type {ControlProps} from './field-control';
 import type {FormField as Description} from '../form-template';
 import {ComboboxControl} from './combobox-control';
 import {DateControl} from './date-control';
@@ -19,98 +22,102 @@ const useStyles = makeStyles({
 
 interface FormFieldProps {
   field: Description;
-  answer: string | boolean | undefined;
-  isUnfinishedDate: boolean;
-  onAnswer: (field: Description, value: string | boolean) => void;
-  onUnfinishedDate: (fieldId: string, isUnfinished: boolean) => void;
+  control: Control<FormValues>;
+  dismissStale: () => void;
 }
 
-interface ControlSwitchProps extends FormFieldProps {
-  /** What the field shows. */
-  value: string | boolean;
-  /** Told whether a date is being typed. */
+interface FieldInputProps extends ControlProps<Value> {
+  field: Description;
   onTypingDate: (isTyping: boolean) => void;
 }
 
-function Control({
+function FieldInput({
   field,
   value,
-  isUnfinishedDate,
-  onAnswer,
-  onUnfinishedDate,
   onTypingDate,
-}: ControlSwitchProps): ReactElement {
+  onChange,
+  ...props
+}: FieldInputProps): ReactElement {
   const text = typeof value === 'string' ? value : '';
-  function take(next: string | boolean) {
-    onAnswer(field, next);
-  }
-
   switch (field.type) {
     case 'text':
-      return <TextControl value={text} onAnswer={take} />;
+      return <TextControl {...props} onChange={onChange} value={text} />;
     case 'date':
       return (
         <DateControl
-          value={text}
-          isUnfinished={isUnfinishedDate}
-          onAnswer={take}
+          {...props}
+          onChange={onChange}
+          value={value === null ? null : text}
           onTyping={onTypingDate}
-          onUnfinished={(isUnfinished) =>
-            onUnfinishedDate(field.id, isUnfinished)
-          }
         />
       );
     case 'choice':
       return field.allowsOther ? (
         <ComboboxControl
+          {...props}
+          onChange={onChange}
           value={text}
           start={field.start}
           options={field.options}
-          onAnswer={take}
         />
       ) : (
         <DropdownControl
+          {...props}
+          onChange={onChange}
           value={text}
           label={field.label}
           options={field.options}
-          onAnswer={take}
         />
       );
     case 'checkbox':
       return (
         <Checkbox
+          {...props}
           label={field.label}
           checked={value === true}
-          onChange={(_event, data) => take(data.checked === true)}
+          onChange={(_event, data) => onChange(data.checked === true)}
         />
       );
   }
 }
 
-function LabelledControl(props: FormFieldProps): ReactElement {
+function LabelledControl({
+  field,
+  control,
+  dismissStale,
+}: FormFieldProps): ReactElement {
   const styles = useStyles();
-  const {field, answer, isUnfinishedDate} = props;
-  // A date passes through wrong ones while typed, so it waits to be left.
+  const {
+    field: {value, ref, onChange, onBlur},
+    fieldState,
+  } = useController({
+    name: field.name,
+    control,
+    rules: {validate: (answer) => problemOf(field, answer)},
+  });
   const [isTypingDate, setIsTypingDate] = useState(false);
-  const problem = isTypingDate
-    ? undefined
-    : problemOf(field.type, answer, isUnfinishedDate);
-  const value = answer ?? startOf(field);
+  const problem = isTypingDate ? undefined : fieldState.error?.message;
   const hint = hintOf(field, value);
-
   return (
     <Field
       className={styles.field}
-      data-field-id={field.id}
-      // A checkbox has its label beside it.
       {...(field.type !== 'checkbox' && {label: field.label})}
       {...(hint !== undefined && {hint})}
       {...(problem !== undefined && {validationMessage: problem})}
     >
-      <Control {...props} value={value} onTypingDate={setIsTypingDate} />
+      <FieldInput
+        field={field}
+        value={value}
+        ref={ref}
+        onBlur={onBlur}
+        onChange={(next) => {
+          dismissStale();
+          onChange(next);
+        }}
+        onTypingDate={setIsTypingDate}
+      />
     </Field>
   );
 }
 
-/** Drawn again only when its own answer changes, for forms of 500 fields. */
 export const FormField = memo(LabelledControl);

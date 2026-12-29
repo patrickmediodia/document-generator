@@ -1,6 +1,5 @@
 /* Finds what is wrong with a form's answers, and what is left blank. */
-import {startOf} from './answers';
-import type {Answers} from './answers';
+import type {FormValues, Value} from './answers';
 import type {FormField} from './form-template';
 
 const longestAnswer = 10_000;
@@ -8,24 +7,21 @@ const longestAnswer = 10_000;
 const earliestDate = '1000-01-01';
 
 /** What is wrong with a field's answer, if anything is. */
-export function problemOf(
-  type: FormField['type'],
-  answer: string | boolean | undefined,
-  isUnfinishedDate: boolean,
-): string | undefined {
-  if (isUnfinishedDate) {
+export function problemOf(field: FormField, answer: Value): string | undefined {
+  if (answer === field.start) {
+    return undefined;
+  }
+  if (answer === null) {
     return 'Enter a real date, or clear it';
   }
-  const isTooEarly =
-    type === 'date' &&
-    typeof answer === 'string' &&
-    answer !== '' &&
-    answer < earliestDate;
-  if (isTooEarly) {
+  if (typeof answer !== 'string') {
+    return undefined;
+  }
+  if (field.type === 'date' && answer !== '' && answer < earliestDate) {
     return 'Enter the year with four digits';
   }
   // Counted as the API counts, so that no character counts twice.
-  return typeof answer === 'string' && Array.from(answer).length > longestAnswer
+  return Array.from(answer).length > longestAnswer
     ? 'Use 10,000 characters or fewer'
     : undefined;
 }
@@ -36,11 +32,11 @@ export function problemOf(
  */
 export function blankFields(
   fields: readonly FormField[],
-  answers: Answers,
+  values: FormValues,
 ): FormField[] {
   return fields.filter(
     (field) =>
       field.type !== 'checkbox' &&
-      String(answers[field.id] ?? startOf(field)).trim() === '',
+      String(values[field.name] ?? '').trim() === '',
   );
 }

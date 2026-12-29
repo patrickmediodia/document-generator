@@ -22,9 +22,10 @@ const useStyles = makeStyles({
 
 export function TextControl({
   value,
-  onAnswer,
+  onChange,
   ...field
-}: ControlProps<string> & TextareaProps): ReactElement {
+}: ControlProps<string> &
+  Omit<TextareaProps, keyof ControlProps<string>>): ReactElement {
   const styles = useStyles();
 
   return (
@@ -34,7 +35,7 @@ export function TextControl({
       autoComplete="off"
       textarea={{className: styles.textarea}}
       value={value}
-      onChange={(_event, data) => onAnswer(data.value)}
+      onChange={(_event, data) => onChange(data.value)}
     />
   );
 }
