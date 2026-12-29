@@ -75,7 +75,7 @@ async def upload_template(
     request: fastapi.Request,
     response: fastapi.Response,
     filename: Annotated[str, fastapi.Query(min_length=1, max_length=255)],
-    queue: dependencies.WorkQueueDep,
+    queue: dependencies.UploadQueueDep,
     library: dependencies.LibraryDep,
 ) -> api_models.Template | responses.JSONResponse:
     """Receives the upload, then checks and stores it when its turn comes.

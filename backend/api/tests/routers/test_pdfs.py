@@ -20,9 +20,11 @@ from starlette import types
 import stores
 
 from app import config
+from app.processing import document_maker
 from app.processing import work_queue
 from app.processing.pdf import conversation
 from app.processing.pdf import making
+from app.web import dependencies
 
 _WORD_TYPE = (
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -146,9 +148,15 @@ class _App:
 
 @contextlib.asynccontextmanager
 async def _started(
-    directory: pathlib.Path, folders: tuple[pathlib.Path, ...]
+    directory: pathlib.Path,
+    folders: tuple[pathlib.Path, ...],
+    documents_queue: work_queue.WorkQueue | None = None,
 ) -> AsyncIterator[_App]:
     application = apps.create(directory, converter_folders=folders)
+    if documents_queue is not None:
+        application.dependency_overrides[dependencies.get_document_queue] = (
+            lambda: documents_queue
+        )
     async with application.router.lifespan_context(application) as state:
         app = _App(application, dict(state or {}), folders[0])
         try:
@@ -157,12 +165,22 @@ async def _started(
             app.converter.close()
 
 
+def _small_queue(places: int) -> work_queue.WorkQueue:
+    return work_queue.WorkQueue(
+        at_once=1, places=places, wait_seconds=10.0, busy=document_maker.BUSY
+    )
+
+
 def _run(
-    directory: pathlib.Path, test: Callable[[_App], Awaitable[None]]
+    directory: pathlib.Path,
+    test: Callable[[_App], Awaitable[None]],
+    documents_queue: work_queue.WorkQueue | None = None,
 ) -> None:
     async def scenario() -> None:
         with converter_stand_in.Folders(1) as folders:
-            async with _started(directory, folders.paths) as app:
+            async with _started(
+                directory, folders.paths, documents_queue
+            ) as app:
                 await test(app)
 
     asyncio.run(scenario())
@@ -300,19 +318,18 @@ def test_without_a_converter_says_that_a_template_is_in_the_bin(
 
 
 def test_without_a_converter_a_full_queue_is_busy(
-    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    data_directory: pathlib.Path,
 ) -> None:
     """Checks that looking up the template waits in the queue too."""
 
     async def scenario(app: _App) -> None:
         identifier = await app.upload()
-        monkeypatch.setattr(work_queue, "PLACES", 0)
 
         pdf = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
 
         assert (pdf.status, pdf.code()) == (503, "server_busy")
 
-    _run(data_directory, scenario)
+    _run(data_directory, scenario, _small_queue(places=0))
 
 
 def test_starts_when_the_sockets_cannot_be_made(
@@ -381,11 +398,9 @@ def test_stops_converting_when_the_client_leaves(
 
 
 def test_a_waiting_pdf_holds_no_place_for_documents(
-    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    data_directory: pathlib.Path,
 ) -> None:
     """Checks uploads and Word downloads while PDFs wait for a converter."""
-    monkeypatch.setattr(work_queue, "PLACES", 1)
-    monkeypatch.setattr(work_queue, "TURNS", 1)
 
     async def scenario(app: _App) -> None:
         identifier = await app.upload()
@@ -408,7 +423,7 @@ def test_a_waiting_pdf_holds_no_place_for_documents(
         assert (await converting).status == 200
         assert (await waiting).status == 200
 
-    _run(data_directory, scenario)
+    _run(data_directory, scenario, _small_queue(places=1))
 
 
 def test_answers_in_time(

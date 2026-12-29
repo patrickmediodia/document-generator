@@ -8,18 +8,13 @@ import fastapi
 from starlette import requests
 
 from app import errors
+from app.processing import departure
 from app.processing import document_maker
 from app.processing.pdf import converters
 
 # A request is answered within a minute, so filling, waiting and converting
 # share this much.
 ANSWER_SECONDS = 55.0
-
-
-async def _departure(request: fastapi.Request) -> None:
-    """Returns once the client of a request has left."""
-    while (await request.receive())["type"] != "http.disconnect":
-        pass
 
 
 async def _while_waited_for(
@@ -34,18 +29,18 @@ async def _while_waited_for(
         requests.ClientDisconnect: The client left.
     """
     working = asyncio.create_task(work)
-    departure = asyncio.create_task(_departure(request))
+    leaving = asyncio.create_task(departure.wait(request))
     try:
         await asyncio.wait(
-            [working, departure], return_when=asyncio.FIRST_COMPLETED
+            [working, leaving], return_when=asyncio.FIRST_COMPLETED
         )
         if not working.done():
             raise requests.ClientDisconnect
         return working.result()
     finally:
         working.cancel()
-        departure.cancel()
-        await asyncio.wait([working, departure])
+        leaving.cancel()
+        await asyncio.wait([working, leaving])
 
 
 async def make(

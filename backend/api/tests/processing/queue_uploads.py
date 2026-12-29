@@ -7,19 +7,19 @@ from starlette import requests
 from starlette import types
 
 from app import errors
-from app.processing import work_queue
+from app.processing import upload_queue
 from app.word import media_types
 
 
 class Upload:
-    """A request on its way through `WorkQueue.admit`.
+    """A request on its way through `UploadQueue.admit`.
 
     Its stage is "sending" until the whole body is sent, then "waiting",
     "checking" and at last "ended", "refused" or "left".
     """
 
     def __init__(
-        self, queue: work_queue.WorkQueue, entered: list[Upload]
+        self, queue: upload_queue.UploadQueue, entered: list[Upload]
     ) -> None:
         """Starts the request, with no body yet.
 
@@ -48,7 +48,7 @@ class Upload:
         self.task = asyncio.create_task(self._run(queue, request))
 
     async def _run(
-        self, queue: work_queue.WorkQueue, request: fastapi.Request
+        self, queue: upload_queue.UploadQueue, request: fastapi.Request
     ) -> None:
         try:
             async with queue.admit(request):

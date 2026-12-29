@@ -11,7 +11,7 @@ import uuid
 
 from app import api_models
 from app import errors
-from app.processing import work_queue
+from app.processing import document_maker
 from app.processing.pdf import conversation
 from app.processing.pdf import dispatcher
 from app.processing.pdf import sockets
@@ -108,9 +108,9 @@ class Converters:
                 template, deadline, size=size, again=again
             )
         except dispatcher.FullError as error:
-            raise errors.RefusedError(*work_queue.FILLING_BUSY) from error
+            raise errors.RefusedError(*document_maker.BUSY) from error
         except TimeoutError as error:
-            refusal = work_queue.FILLING_BUSY if self.available else UNAVAILABLE
+            refusal = document_maker.BUSY if self.available else UNAVAILABLE
             raise errors.RefusedError(*refusal) from error
 
     async def convert(self, template: uuid.UUID, document: bytes) -> bytes:

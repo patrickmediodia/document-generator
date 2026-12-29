@@ -16,6 +16,7 @@ from starlette import types
 from app import api_models
 from app import errors
 from app.processing import checking
+from app.processing import document_maker
 from app.processing import work_queue
 from app.word import check
 from app.word import fill
@@ -105,19 +106,26 @@ def test_says_that_a_damaged_file_is_damaged() -> None:
     assert answer["code"] == "damaged_file"
 
 
-@pytest.mark.parametrize(("name", "value"), [("PLACES", 0), ("TURNS", 0)])
-def test_is_busy_without_a_place_or_turn(
-    monkeypatch: pytest.MonkeyPatch,
-    name: str,
-    value: int,
-) -> None:
+def _queue(at_once: int = 1, places: int = 1) -> work_queue.WorkQueue:
+    return work_queue.WorkQueue(
+        at_once=at_once,
+        places=places,
+        wait_seconds=0.1,
+        busy=document_maker.BUSY,
+    )
+
+
+@pytest.mark.parametrize(("at_once", "places"), [(1, 0), (0, 1)])
+def test_is_busy_without_a_place_or_turn(at_once: int, places: int) -> None:
     """Checks the queue's refusal."""
-    monkeypatch.setattr(work_queue, "WAIT_SECONDS", 0.1)
-    monkeypatch.setattr(work_queue, name, value)
+
+    async def stays() -> types.Message:
+        await asyncio.Event().wait()
+        raise AssertionError("The client stays.")
 
     async def hold() -> None:
-        request = fastapi.Request({"type": "http", "headers": []})
-        async with work_queue.WorkQueue().hold(request):
+        request = fastapi.Request({"type": "http", "headers": []}, stays)
+        async with _queue(at_once, places).hold(request):
             pass
 
     with pytest.raises(errors.RefusedError) as refusal:
@@ -154,7 +162,7 @@ def test_a_client_that_left_gets_no_turn() -> None:
 
     async def hold() -> None:
         request = fastapi.Request({"type": "http", "headers": []}, left)
-        async with work_queue.WorkQueue().hold(request):
+        async with _queue().hold(request):
             pass
 
     with pytest.raises(requests.ClientDisconnect):

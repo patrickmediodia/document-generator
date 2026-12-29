@@ -25,6 +25,7 @@ from app.library.database.sqlite import adapter as sqlite_adapter
 from app.processing import checking
 from app.processing import document_maker
 from app.processing import hourly
+from app.processing import upload_queue
 from app.processing import work_queue
 from app.processing.pdf import converters
 from app.word.isolation import limits
@@ -145,18 +146,33 @@ RecycleBinDep = Annotated[
 ]
 
 
-async def get_work_queue() -> work_queue.WorkQueue:
-    """Creates the queue of uploads and fillings at startup.
+async def get_upload_queue() -> upload_queue.UploadQueue:
+    """Creates the queue of uploads at startup.
 
     Returns:
         The queue.
     """
-    return work_queue.WorkQueue()
+    return upload_queue.create()
 
 
-WorkQueueDep = Annotated[
+UploadQueueDep = Annotated[
+    upload_queue.UploadQueue,
+    fastapi.Depends(get_upload_queue, scope="lifespan"),
+]
+
+
+async def get_document_queue() -> work_queue.WorkQueue:
+    """Creates the queue of documents at startup.
+
+    Returns:
+        The queue.
+    """
+    return document_maker.create_queue()
+
+
+DocumentQueueDep = Annotated[
     work_queue.WorkQueue,
-    fastapi.Depends(get_work_queue, scope="lifespan"),
+    fastapi.Depends(get_document_queue, scope="lifespan"),
 ]
 
 
@@ -218,7 +234,7 @@ LibraryDep = Annotated[
 
 
 async def get_document_maker(
-    library: LibraryDep, programs: DocumentProgramsDep, queue: WorkQueueDep
+    library: LibraryDep, programs: DocumentProgramsDep, queue: DocumentQueueDep
 ) -> document_maker.DocumentMaker:
     """Puts together what makes documents for one request.
 
