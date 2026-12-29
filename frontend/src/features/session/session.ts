@@ -10,12 +10,15 @@ import {fetchWithin} from '@/lib/api-config';
 import type {Person, Session} from '@/api/types.gen';
 import {lockWork, openWork, releaseWork} from '@/lib/work-account';
 
+const logoutDeadlineMs = 10_000;
+
 type Phase =
   | 'checking'
   | 'failed'
   | 'welcome'
   | 'open'
   | 'leaving'
+  | 'unconfirmed'
   | 'logoutFailed'
   | 'signedOut';
 export interface SessionState {
@@ -53,6 +56,7 @@ export class TabSession {
     generation: 0,
     message: undefined,
   };
+  private deadline: number | undefined;
   private signingOut: string | undefined;
   private notify: (() => void) | undefined;
   private revision = 0;
@@ -78,7 +82,7 @@ export class TabSession {
     this.channel?.postMessage('leaving');
     void signOutApiSessionLogoutPost({
       headers: {'X-Document-Account': tag},
-      fetch: fetchWithin(10000, [204]),
+      fetch: fetchWithin(logoutDeadlineMs, [204]),
       throwOnError: true,
     })
       .then(() => {
@@ -121,6 +125,7 @@ export class TabSession {
         return;
       }
       if (
+        this.state.phase === 'unconfirmed' ||
         this.state.phase === 'leaving' ||
         this.state.phase === 'logoutFailed'
       ) {
@@ -148,17 +153,10 @@ export class TabSession {
     this.channel?.addEventListener(
       'message',
       (event: MessageEvent<unknown>) => {
-        if (event.data === 'leaving') {
-          this.signingOut = this.state.person?.account_tag;
-          this.discard();
-        } else if (event.data === 'signedOut') {
-          this.discard();
-          this.signingOut = undefined;
-          this.update({phase: 'signedOut'});
-        } else if (event.data === 'logoutFailed') {
-          this.update({phase: 'logoutFailed'});
-        } else if (event.data === 'changed' && !inactive) {
+        if (event.data === 'changed' && !inactive) {
           returned();
+        } else {
+          this.siblingLogout(event.data);
         }
       },
     );
@@ -166,6 +164,7 @@ export class TabSession {
     return () => {
       this.revision += 1;
       this.checks.clear();
+      window.clearTimeout(this.deadline);
       releaseWork();
       window.removeEventListener('blur', cover);
       window.removeEventListener('pagehide', cover);
@@ -175,6 +174,26 @@ export class TabSession {
       this.channel?.close();
     };
   };
+
+  private siblingLogout(signal: unknown) {
+    if (this.signingOut !== undefined) {
+      return;
+    }
+    if (signal === 'leaving' && this.state.phase !== 'leaving') {
+      this.discard();
+      this.deadline = window.setTimeout(() => {
+        this.update({phase: 'unconfirmed'});
+      }, logoutDeadlineMs);
+    } else if (signal === 'signedOut' && this.state.phase !== 'unconfirmed') {
+      window.clearTimeout(this.deadline);
+      this.discard();
+      this.check();
+    } else if (signal === 'logoutFailed' && this.state.phase === 'leaving') {
+      window.clearTimeout(this.deadline);
+      this.update({phase: 'unconfirmed'});
+    }
+  }
+
   private update(change: Partial<SessionState>) {
     this.state = {...this.state, ...change};
     this.notify?.();
@@ -208,7 +227,6 @@ export class TabSession {
       ) {
         return true;
       }
-      lockWork();
       this.verified(data);
     } catch {
       if (!signal.aborted) {
@@ -224,6 +242,7 @@ export class TabSession {
       throw new Error('Inconsistent session');
     }
     if (session.sign_in && !session.person) {
+      lockWork();
       this.update({phase: 'welcome'});
       return;
     }

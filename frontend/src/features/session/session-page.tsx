@@ -14,6 +14,34 @@ function alertOf(message: string | undefined) {
   return message === undefined ? undefined : <p role="alert">{message}</p>;
 }
 
+function SignOutFailure({
+  phase,
+  retry,
+}: {
+  phase: 'unconfirmed' | 'logoutFailed';
+  retry: () => void;
+}) {
+  const label = phase === 'unconfirmed' ? 'Check again' : 'Retry sign-out';
+  return (
+    <CenteredState
+      title="Sign-out failed"
+      role="alert"
+      icon={<LockClosedRegular />}
+      action={
+        <Button
+          ref={(node: HTMLButtonElement | null) => node?.focus()}
+          onClick={retry}
+        >
+          {label}
+        </Button>
+      }
+    >
+      We couldn’t confirm sign-out. Your answers have been cleared. Close the
+      browser if you’re sharing this computer.
+    </CenteredState>
+  );
+}
+
 export function SessionPage({
   state,
   retry,
@@ -21,8 +49,19 @@ export function SessionPage({
   state: SessionState;
   retry: () => void;
 }): ReactElement | null {
+  if (state.phase === 'open') {
+    return null;
+  }
+  return lockedPage(state.phase, state.message, retry);
+}
+
+function lockedPage(
+  phase: Exclude<SessionState['phase'], 'open'>,
+  message: string | undefined,
+  retry: () => void,
+) {
   const again = <Button onClick={retry}>Check again</Button>;
-  switch (state.phase) {
+  switch (phase) {
     case 'signedOut':
       return (
         <Welcome
@@ -37,20 +76,9 @@ export function SessionPage({
       );
     case 'leaving':
       return <LoadingMessage message="Signing out…" />;
+    case 'unconfirmed':
     case 'logoutFailed':
-      return (
-        <CenteredState
-          title="Sign-out failed"
-          role="alert"
-          icon={<LockClosedRegular />}
-          action={<Button onClick={retry}>Retry sign-out</Button>}
-        >
-          We couldn’t confirm sign-out. Your answers have been cleared. Close
-          the browser if you’re sharing this computer.
-        </CenteredState>
-      );
-    case 'open':
-      return null;
+      return <SignOutFailure phase={phase} retry={retry} />;
     case 'checking':
       return <LoadingMessage message="Checking your session…" />;
     case 'failed':
@@ -65,6 +93,6 @@ export function SessionPage({
         </CenteredState>
       );
     case 'welcome':
-      return <Welcome notice={alertOf(state.message)} retry={again} />;
+      return <Welcome notice={alertOf(message)} retry={again} />;
   }
 }

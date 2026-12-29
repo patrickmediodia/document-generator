@@ -358,3 +358,30 @@ test('a missed switch cannot release an earlier account’s document', async ({
   await other.close();
   expect(downloaded).toBe(false);
 });
+
+test('recovers when the tab signing out closes before confirmation', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await startForm(page, `Closed ${browserName}`);
+  await page.clock.install();
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await tab.route('**/api/session/logout', () => undefined);
+  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
+  await tab
+    .getByRole('dialog')
+    .getByRole('button', {name: 'Sign out'})
+    .press('Enter');
+  await expect(page.getByText('Signing out…')).toBeVisible();
+  await tab.close();
+  await page.clock.fastForward(11000);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('alert')).toContainText('couldn’t confirm');
+  await expect(page.getByRole('textbox', {name: 'Client'})).toBeHidden();
+  const check = page.getByRole('button', {name: 'Check again'});
+  await expect(check).toBeFocused();
+  await check.press('Enter');
+  await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
+});

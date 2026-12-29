@@ -258,7 +258,7 @@ test.each(['superseded', 'failed'])(
         checking ? pending.answer : Response.json({sign_in: true, person}),
     );
     const sibling = new BroadcastChannel('document-session');
-    const changed = vi.fn();
+    const changed = vi.fn<() => void>();
     sibling.onmessage = (event: MessageEvent<unknown>) => {
       if (event.data === 'changed') {
         changed();
@@ -281,3 +281,61 @@ test.each(['superseded', 'failed'])(
     }
   },
 );
+
+async function signalFromSibling(signal: string) {
+  const sender = new BroadcastChannel('document-session');
+  const observer = new BroadcastChannel('document-session');
+  await act(async () => {
+    const delivered = new Promise<void>((resolve) => {
+      observer.onmessage = () => resolve();
+    });
+    sender.postMessage(signal);
+    await delivered;
+  });
+  sender.close();
+  observer.close();
+}
+
+test('a simultaneous sign-out and late failure cannot override confirmed sign-out', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  const logout = later();
+  serveApi(
+    (request) =>
+      request.endsWith('/logout')
+        ? logout.answer
+        : Response.json({templates: []}),
+    () => Response.json({sign_in: true, person}),
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', {name: 'Sign out'}));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Sign out'}));
+  await screen.findByText('Signing out…');
+  await signalFromSibling('leaving');
+  logout.send(new Response(null, {status: 204}));
+  await screen.findByText(/You’re signed out/u);
+  await signalFromSibling('logoutFailed');
+  expect(screen.getByText(/You’re signed out/u)).toBeDefined();
+});
+
+test('checks the replacement session after a sibling failure without signing it out', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  let active = person;
+  serveApi(
+    () => Response.json({templates: []}),
+    () => Response.json({sign_in: true, person: active}),
+  );
+  render(<App />);
+  await screen.findByText(person.name);
+  await signalFromSibling('leaving');
+  active = {...person, name: 'Replacement', account_tag: 'b'.repeat(64)};
+  await signalFromSibling('logoutFailed');
+  fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
+  await screen.findByText(active.name);
+  const requestsSent = await sentRequests();
+  expect(requestsSent.some(({method}) => method === 'POST')).toBe(false);
+  await signalFromSibling('signedOut');
+  await screen.findByText(active.name);
+});
