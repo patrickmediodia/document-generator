@@ -38,6 +38,7 @@ function Workspace({signedIn}: {signedIn: boolean}): ReactElement {
   // Activity reconnects effects on resume. Refresh permissions and interrupted
   // reads, but never refetch the template under a completed field.
   useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- Activity reconnects with unchanged props only after the query observers mount again
     if (signedIn) {
       void queryClient.refetchQueries({
         type: 'active',
