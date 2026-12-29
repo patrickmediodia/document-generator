@@ -1,0 +1,48 @@
+# Check the branded trial in Chromium
+
+Use [fresh trial data](../../../docs/authentik.md#try-the-branded-flow).
+Keep credentials, invitations, redirects and session responses private.
+Turn off traces, recording and network logs. Use a new browser context for
+each case. In DevTools, enable a virtual CTAP2 authenticator with user
+verification. Keep its credentials in memory only.
+
+## Choose a method
+
+1. Open <http://localhost:18562/api/session/login>. Check the app name,
+   **Sign in**, a labeled username field and **Continue with Microsoft**.
+2. Tab through the form. Check focus, accessible names and activation with
+   the keyboard.
+3. Choose Microsoft. Check that only the loopback stand-in receives the
+   authorization request. Cancel and retry. Check that the app's
+   `/api/session` still reports a null person.
+4. Try an unknown username, then a known username with an incorrect
+   password. Expect the same error at the same step. Check the announcement
+   with a screen reader and retry without refreshing.
+
+## Check access
+
+1. Open the enrollment page directly, then try expired, reusable and
+   unbound invitations.
+   Expect refusal before any account form.
+2. Use a fresh invitation. Set up a synthetic account. Try the same link in
+   another context. Check that only one account exists and it has no groups.
+   Verify that the app refuses access.
+3. With a fresh member, cancel WebAuthn setup. Check that neither service
+   has signed you in. Complete setup, then end the provider session. Try
+   again without the key, then with it. Repeat for the administrator.
+4. Run the [access checks](../../../docs/authentik.md#check-access) with the
+   three seeded accounts. Repeat sign-in and logout in the same context.
+   Confirm that ending all provider sessions ends access across browsers.
+5. Compare the [provider settings](../../../docs/authentik.md#provider-settings)
+   with the original trial. Check the exact discovery issuer against the
+   API setting. In a disposable browser test, replace only the callback's
+   `iss` with the other issuer. Expect sign-in failure and a null person.
+6. Try both source flows directly. Neither may create a user or sign in.
+   Verify recovery and check that account settings and sign-out still work.
+
+## Check readability
+
+Repeat at 320 and 1280 CSS pixels, in light and dark mode, then at 200%
+zoom. Block the trial artwork and remove the custom brand CSS in the trial
+admin interface. Reload and repeat. Check the heading, both paths, alerts,
+WebAuthn and recovery for clipping, contrast and visible focus.
