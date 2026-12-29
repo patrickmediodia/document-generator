@@ -5,10 +5,13 @@ import pathlib
 import fastapi
 
 from app import config
+from app.authentication import access
+from app.authentication import installation
 from app.routers import documents
 from app.routers import health
 from app.routers import pdfs
 from app.routers import recycle_bin
+from app.routers import session
 from app.routers import templates
 from app.web import early_answers
 from app.web import exception_handlers
@@ -47,6 +50,7 @@ def create_app(
     serves_page = frontend_directory is not None
     application = fastapi.FastAPI(
         title="Backend API",
+        lifespan=installation.lifespan,
         generate_unique_id_function=lambda route: route.name,
         docs_url=None if serves_page else "/docs",
         redoc_url=None if serves_page else "/redoc",
@@ -56,6 +60,7 @@ def create_app(
         application.redoc_url,
         application.swagger_ui_oauth2_redirect_url,
     )
+    application.add_middleware(access.Access)
     # The policy would leave these pages blank.
     application.add_middleware(
         response_headers.ResponseHeaders,
@@ -67,6 +72,7 @@ def create_app(
     application.add_middleware(early_answers.EarlyAnswers)
     exception_handlers.register(application)
     application.include_router(health.router)
+    application.include_router(session.router)
     application.include_router(templates.router)
     application.include_router(documents.router)
     application.include_router(pdfs.router)

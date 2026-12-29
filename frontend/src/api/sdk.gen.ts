@@ -3,12 +3,13 @@
 
 import * as v from 'valibot';
 
-import type {
-  Client,
-  ClientMeta,
-  Options as Options2,
-  RequestResult,
-  TDataShape,
+import {
+  type Client,
+  type ClientMeta,
+  type Options as Options2,
+  type RequestResult,
+  type TDataShape,
+  urlSearchParamsBodySerializer,
 } from './client';
 import {client} from './client.gen';
 import type {
@@ -24,6 +25,14 @@ import type {
   DeleteTemplateData,
   DeleteTemplateErrors,
   DeleteTemplateResponses,
+  EndSessionsApiSessionBackchannelLogoutPostData,
+  EndSessionsApiSessionBackchannelLogoutPostErrors,
+  EndSessionsApiSessionBackchannelLogoutPostResponses,
+  FinishSignInApiSessionCallbackGetData,
+  FinishSignInApiSessionCallbackGetErrors,
+  GetSessionApiSessionGetData,
+  GetSessionApiSessionGetErrors,
+  GetSessionApiSessionGetResponses,
   GetTemplateData,
   GetTemplateErrors,
   GetTemplateResponses,
@@ -38,6 +47,11 @@ import type {
   RestoreTemplateData,
   RestoreTemplateErrors,
   RestoreTemplateResponses,
+  SignOutApiSessionLogoutPostData,
+  SignOutApiSessionLogoutPostErrors,
+  SignOutApiSessionLogoutPostResponses,
+  StartSignInApiSessionLoginGetData,
+  StartSignInApiSessionLoginGetErrors,
   UploadTemplateData,
   UploadTemplateErrors,
   UploadTemplateResponses,
@@ -47,11 +61,13 @@ import {
   vCreatePdfResponse,
   vDeleteForGoodResponse,
   vDeleteTemplateResponse,
+  vGetSessionApiSessionGetResponse,
   vGetTemplateResponse,
   vHealthResponse2,
   vListRecycleBinResponse,
   vListTemplatesResponse,
   vRestoreTemplateResponse,
+  vSignOutApiSessionLogoutPostResponse,
   vUploadTemplateResponse,
 } from './valibot.gen';
 
@@ -275,4 +291,119 @@ export const restoreTemplate = <ThrowOnError extends boolean = false>(
       await v.parseAsync(vRestoreTemplateResponse, data),
     url: '/api/recycle-bin/{template_id}/restore',
     ...options,
+  });
+
+/**
+ * Get Session
+ *
+ * Says whether sign-in is on, and who is signed in. It needs no sign-in.
+ */
+export const getSessionApiSessionGet = <ThrowOnError extends boolean = false>(
+  options?: Options<GetSessionApiSessionGetData, ThrowOnError>,
+): RequestResult<
+  GetSessionApiSessionGetResponses,
+  GetSessionApiSessionGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    GetSessionApiSessionGetResponses,
+    GetSessionApiSessionGetErrors,
+    ThrowOnError
+  >({
+    responseValidator: async (data) =>
+      await v.parseAsync(vGetSessionApiSessionGetResponse, data),
+    url: '/api/session',
+    ...options,
+  });
+
+/**
+ * Start Sign In
+ *
+ * For a browser to open, not to fetch. Leads to the provider, and in the end to the page at `/`. If signing in fails, the page's address has `sign_in` with `failed`, `not_allowed` or `unavailable`. Without sign-in, it leads to the page at once.
+ */
+export const startSignInApiSessionLoginGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<StartSignInApiSessionLoginGetData, ThrowOnError>,
+): RequestResult<unknown, StartSignInApiSessionLoginGetErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    unknown,
+    StartSignInApiSessionLoginGetErrors,
+    ThrowOnError
+  >({url: '/api/session/login', ...options});
+
+/**
+ * Finish Sign In
+ *
+ * Where the provider sends the browser back to. Only the provider uses it.
+ */
+export const finishSignInApiSessionCallbackGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<FinishSignInApiSessionCallbackGetData, ThrowOnError>,
+): RequestResult<
+  unknown,
+  FinishSignInApiSessionCallbackGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    unknown,
+    FinishSignInApiSessionCallbackGetErrors,
+    ThrowOnError
+  >({url: '/api/session/callback', ...options});
+
+/**
+ * Sign Out
+ *
+ * Ends this browser's session in the app, if there is one. The session at the provider stays.
+ */
+export const signOutApiSessionLogoutPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<SignOutApiSessionLogoutPostData, ThrowOnError>,
+): RequestResult<
+  SignOutApiSessionLogoutPostResponses,
+  SignOutApiSessionLogoutPostErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).post<
+    SignOutApiSessionLogoutPostResponses,
+    SignOutApiSessionLogoutPostErrors,
+    ThrowOnError
+  >({
+    responseValidator: async (data) =>
+      await v.parseAsync(vSignOutApiSessionLogoutPostResponse, data),
+    url: '/api/session/logout',
+    ...options,
+  });
+
+/**
+ * End Sessions
+ *
+ * Ends the sessions that a signed logout token names. Only the provider uses it, as OpenID Connect Back-Channel Logout 1.0 says.
+ */
+export const endSessionsApiSessionBackchannelLogoutPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    EndSessionsApiSessionBackchannelLogoutPostData,
+    ThrowOnError
+  >,
+): RequestResult<
+  EndSessionsApiSessionBackchannelLogoutPostResponses,
+  EndSessionsApiSessionBackchannelLogoutPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    EndSessionsApiSessionBackchannelLogoutPostResponses,
+    EndSessionsApiSessionBackchannelLogoutPostErrors,
+    ThrowOnError
+  >({
+    ...urlSearchParamsBodySerializer,
+    url: '/api/session/backchannel-logout',
+    ...options,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...options.headers,
+    },
   });

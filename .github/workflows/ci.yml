@@ -105,6 +105,19 @@ jobs:
       - *install-backend
       - run: ./scripts/test-arm.sh
 
+  sign-in:
+    name: Tests / sign-in with Dex
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *setup-node
+      - *setup-uv
+      - *install-backend
+      - *install-browser-tests
+      - run: ./scripts/ci/install-browsers.sh --system-packages chromium firefox
+      - run: ./scripts/test-sign-in.sh
+
   browser:
     name: Tests / browser
     env:

@@ -4,6 +4,9 @@
 down and only for the computer it runs on. Run the commands below in the app's
 folder, the one that holds `docker/`.
 
+For a shared installation, read [Sign-in](sign-in.md) before starting.
+Starting with this file alone leaves sign-in off.
+
 **An older version has `compose.yaml` in its main folder.** In that folder,
 leave out `-f docker/compose.yaml` from every command:
 `docker compose stop app`, for example. Such a version also reads its `.env`

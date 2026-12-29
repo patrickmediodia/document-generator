@@ -3,6 +3,7 @@
 **
 
 !backend/api/app/*.py
+!backend/api/app/authentication/*.py
 !backend/api/app/backup/*.py
 !backend/api/app/library/*.py
 !backend/api/app/library/database/*.py

@@ -3,6 +3,10 @@ name = "backend"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "authlib==1.10.0",
+    "httpx2>=2,<3",
+    "itsdangerous==2.2.0",
+    "joserfc==1.8.0",
     "babel>=2.19,<3",
     "fastapi>=0.166,<1",
     "lxml>=6.2,<7",
@@ -16,7 +20,6 @@ dependencies = [
 dev = [
     "datamodel-code-generator>=0.115.0",
     "grimp>=3.21,<4",
-    "httpx2>=2,<3",
     "hypothesis>=6.178.0,<7",
     "import-linter>=2.18,<3",
     "mypy>=2.5,<3",
@@ -279,3 +282,15 @@ ignored_imports = ["app.library.database.sqlite.** -> sqlite3"]
 name = "The folders of word/ do not need each other in circles"
 type = "acyclic_siblings"
 ancestors = ["app.word"]
+
+[[tool.importlinter.contracts]]
+name = "Only authentication contacts the identity provider"
+type = "forbidden"
+source_modules = ["app", "converter_service", "converter.tests"]
+forbidden_modules = ["authlib", "joserfc", "httpx2"]
+allow_indirect_imports = true
+ignored_imports = [
+    "app.authentication.** -> authlib",
+    "app.authentication.** -> joserfc",
+    "app.authentication.** -> httpx2",
+]

@@ -42,7 +42,7 @@ def require_local_source(request: fastapi.Request) -> None:
     Raises:
         errors.RefusedError: The request is not allowed.
     """
-    if not _from_this_computer(request):
+    if request.state.installation is None and not _from_this_computer(request):
         raise errors.RefusedError(
             api_models.ErrorCode.REQUEST_NOT_ALLOWED,
             "This request did not come from the app on this computer. Open the "

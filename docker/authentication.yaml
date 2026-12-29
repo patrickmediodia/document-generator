@@ -1,0 +1,19 @@
+# Adds sign-in to compose.yaml when both files are selected.
+services:
+  app:
+    environment:
+      DOCGEN_PUBLIC_ADDRESS: ${DOCGEN_PUBLIC_ADDRESS:?Set the public address}
+      DOCGEN_SIGN_IN_ISSUER: ${DOCGEN_SIGN_IN_ISSUER:?Set the issuer}
+      DOCGEN_SIGN_IN_CLIENT_ID: ${DOCGEN_SIGN_IN_CLIENT_ID:?Set the client ID}
+      DOCGEN_SIGN_IN_SECRET_FILE: /run/secrets/client_secret
+      DOCGEN_ACCOUNT_KEY_FILE: /run/secrets/account_key
+      DOCGEN_SIGN_IN_GROUP: ${DOCGEN_SIGN_IN_GROUP:?Set the required group}
+      DOCGEN_SIGN_IN_ADMIN_GROUP:
+      DOCGEN_SIGN_IN_SCOPES:
+    secrets: [client_secret, account_key]
+
+secrets:
+  client_secret:
+    file: ${DOCGEN_SIGN_IN_SECRET_FILE:?Set the path to the client secret}
+  account_key:
+    file: ${DOCGEN_ACCOUNT_KEY_FILE:?Set the path to the account key}

@@ -1,0 +1,50 @@
+# Runs a disposable, loopback-only authentik trial on Linux.
+name: studio-authentik-trial
+x-settings: &settings
+  AUTHENTIK_POSTGRESQL__HOST: db
+  AUTHENTIK_POSTGRESQL__USER: authentik
+  AUTHENTIK_POSTGRESQL__PASSWORD: ${TRIAL_DB_PASSWORD:?}
+  AUTHENTIK_SECRET_KEY: ${TRIAL_KEY:?}
+  AUTHENTIK_WEB__BASE_URL: http://127.0.0.1:18559
+  AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+  AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+  AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${TRIAL_DB_PASSWORD:?}
+    ports:
+      - 127.0.0.1:18560:5432
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "authentik"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  server:
+    image: &image ghcr.io/goauthentik/server:2026.11.1
+    command: server
+    environment: *settings
+    ports:
+      - 127.0.0.1:18559:9000
+    depends_on:
+      db:
+        condition: service_healthy
+  worker:
+    image: *image
+    command: worker
+    # Reach the app's loopback address for back-channel logout.
+    network_mode: host
+    environment:
+      <<: *settings
+      AUTHENTIK_POSTGRESQL__HOST: 127.0.0.1
+      AUTHENTIK_POSTGRESQL__PORT: "18560"
+      AUTHENTIK_LISTEN__METRICS: 127.0.0.1:18561
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${TRIAL_ADMIN_PASSWORD:?}
+      AUTHENTIK_BOOTSTRAP_TOKEN: ${TRIAL_TOKEN:?}
+      TRIAL_CLIENT_SECRET: ${TRIAL_CLIENT_SECRET:?}
+      TRIAL_PASSWORD: ${TRIAL_PASSWORD:?}
+    depends_on:
+      db:
+        condition: service_healthy

@@ -4,6 +4,23 @@
 import * as v from 'valibot';
 
 /**
+ * Person
+ */
+export const vPerson = v.object({
+  name: v.string(),
+  is_administrator: v.boolean(),
+  account_tag: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+});
+
+/**
+ * Session
+ */
+export const vSession = v.object({
+  sign_in: v.boolean(),
+  person: v.nullable(vPerson),
+});
+
+/**
  * HealthResponse
  */
 export const vHealthResponse = v.object({
@@ -208,6 +225,12 @@ export const vStoredTemplate = v.object({
  */
 export const vHealthResponse2 = vHealthResponse;
 
+export const vListTemplatesHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
 /**
  * Successful Response
  */
@@ -215,11 +238,23 @@ export const vListTemplatesResponse = vTemplateList;
 
 export const vUploadTemplateBody = v.string();
 
+export const vUploadTemplateHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
 export const vUploadTemplateQuery = v.object({
   filename: v.pipe(v.string(), v.minLength(1), v.maxLength(255)),
 });
 
 export const vUploadTemplateResponse = v.union([vStoredTemplate, vTemplate]);
+
+export const vDeleteTemplateHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
 
 export const vDeleteTemplatePath = v.object({
   template_id: v.pipe(v.string(), v.uuid()),
@@ -229,6 +264,12 @@ export const vDeleteTemplatePath = v.object({
  * Successful Response
  */
 export const vDeleteTemplateResponse = v.void();
+
+export const vGetTemplateHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
 
 export const vGetTemplatePath = v.object({
   template_id: v.pipe(v.string(), v.uuid()),
@@ -241,6 +282,12 @@ export const vGetTemplateResponse = vTemplate;
 
 export const vCreateDocumentBody = vDocumentRequest;
 
+export const vCreateDocumentHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
 export const vCreateDocumentPath = v.object({
   template_id: v.pipe(v.string(), v.uuid()),
 });
@@ -252,6 +299,12 @@ export const vCreateDocumentResponse = v.string();
 
 export const vCreatePdfBody = vDocumentRequest;
 
+export const vCreatePdfHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
 export const vCreatePdfPath = v.object({
   template_id: v.pipe(v.string(), v.uuid()),
 });
@@ -261,10 +314,22 @@ export const vCreatePdfPath = v.object({
  */
 export const vCreatePdfResponse = v.string();
 
+export const vListRecycleBinHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
 /**
  * Successful Response
  */
 export const vListRecycleBinResponse = vRecycleBin;
+
+export const vDeleteForGoodHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
 
 export const vDeleteForGoodPath = v.object({
   template_id: v.pipe(v.string(), v.uuid()),
@@ -275,6 +340,12 @@ export const vDeleteForGoodPath = v.object({
  */
 export const vDeleteForGoodResponse = v.void();
 
+export const vRestoreTemplateHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
 export const vRestoreTemplatePath = v.object({
   template_id: v.pipe(v.string(), v.uuid()),
 });
@@ -283,3 +354,23 @@ export const vRestoreTemplatePath = v.object({
  * Successful Response
  */
 export const vRestoreTemplateResponse = vTemplate;
+
+/**
+ * Successful Response
+ */
+export const vGetSessionApiSessionGetResponse = vSession;
+
+export const vSignOutApiSessionLogoutPostHeaders = v.object({
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
+/**
+ * Successful Response
+ */
+export const vSignOutApiSessionLogoutPostResponse = v.void();
+
+export const vEndSessionsApiSessionBackchannelLogoutPostBody = v.object({
+  logout_token: v.string(),
+});
