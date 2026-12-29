@@ -56,6 +56,8 @@ def main() -> None:
         content = _renumbered(file, number)
         template = api_models.Template(
             id=uuid.uuid4(),
+            may_delete=True,
+            uploaded_by=None,
             name=f"Lease agreement {number}",
             uploaded_at=datetime.datetime.now(datetime.UTC),
             sha256=hashlib.sha256(content).hexdigest(),
