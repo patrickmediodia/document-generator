@@ -685,8 +685,8 @@ def test_checks_a_workbook_once_however_often_it_is_linked(
 
     packages.open_package(data)
 
-    # Once to find damage and once to look inside.
-    assert opened.count(workbook) == 2
+    # To find damage, to see how it starts and to look inside.
+    assert opened.count(workbook) == 3
 
 
 def test_does_not_copy_a_content_type_for_each_entry() -> None:

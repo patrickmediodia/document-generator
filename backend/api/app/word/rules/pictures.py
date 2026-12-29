@@ -58,6 +58,18 @@ def _is_compressed_metafile(start: bytes) -> bool:
     return _METAFILE.match(unpacked) is not None
 
 
+def is_pdf(start: bytes) -> bool:
+    """Tells whether LibreOffice would take a part for a PDF.
+
+    It goes by these bytes wherever it draws the part from, so also under a
+    name that the app reads otherwise.
+
+    Returns:
+        True if it would.
+    """
+    return start.startswith(b"%PDF-")
+
+
 def is_drawing(start: bytes) -> bool:
     """Refuses a picture that is not in an allowed format.
 

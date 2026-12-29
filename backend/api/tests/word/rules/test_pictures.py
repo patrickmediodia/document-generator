@@ -19,6 +19,11 @@ _R = (
 _V = 'xmlns:v="urn:schemas-microsoft-com:vml"'
 _MS = "http://schemas.microsoft.com/office/"
 _HDPHOTO = f"{_MS}2007/relationships/hdphoto"
+_THUMBNAIL = (
+    "http://schemas.openxmlformats.org/package/2006/relationships/"
+    "metadata/thumbnail"
+)
+_CHART = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
 _PDF = b"%PDF-1.4\n1 0 obj\n<< >>\nendobj\n%%EOF\n"
 _EMF = struct.pack("<II32x4sI", 1, 88, b" EMF", 0x10000)
 _WMF = b"\x01\x00\x09\x00\x00\x03" + b"\0" * 12
@@ -236,3 +241,42 @@ def test_counts_such_a_drawing_toward_the_xml_limit() -> None:
     )
 
     assert _refusal(_with(drawing))[0] == Code.CONTENTS_TOO_LARGE
+
+
+@pytest.mark.parametrize(
+    ("name", "links"),
+    [
+        ("word/a.bin", ()),
+        ("word/a.bin", (("font", "a.bin"),)),
+        ("word/a.bin", ((_THUMBNAIL, "a.bin"),)),
+        ("word/a.xml", ()),
+        ("word/_rels/a.xml.rels", ()),
+        ("[Content_Types].xml", ()),
+    ],
+    ids=["unused", "font", "thumbnail", "named-xml", "relationships", "types"],
+)
+def test_refuses_a_pdf_anywhere(
+    name: str, links: tuple[tuple[str, str], ...]
+) -> None:
+    """Checks parts that no rule takes for a picture."""
+    data = documents.docx(parts={name: _PDF}, links=links)
+
+    _refuses_the_picture(data)
+
+
+def test_refuses_a_pdf_in_front_of_a_workbook() -> None:
+    """Checks a part that is a good workbook and a PDF at once."""
+    workbook = documents.archive({"xl/workbook.xml": "<workbook/>"})
+    data = documents.docx(
+        parts={
+            "word/c.xml": "<c/>",
+            "word/_rels/c.xml.rels": documents.relationships(
+                ("package", "a.xlsx")
+            ),
+            "word/a.xlsx": _PDF + workbook,
+        },
+        links=(("chart", "c.xml"),),
+        types={"word/c.xml": _CHART},
+    )
+
+    _refuses_the_picture(data)

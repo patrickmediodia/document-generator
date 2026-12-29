@@ -114,7 +114,7 @@ def test_refuses_two_readings_of_a_picture_name() -> None:
             "word/_rels/document.xml.rels": _MARK
             + (_declared("ISO-8859-1") + listed).encode(),
             "word/\u00e9.png": b"\x89PNG\r\n\x1a\n",
-            "word/\u00c3\u00a9.png": b"%PDF-1.4\n",
+            "word/\u00c3\u00a9.png": b"GIF89a",
         }
     )
 

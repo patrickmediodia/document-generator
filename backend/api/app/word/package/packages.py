@@ -259,6 +259,17 @@ def _check_parts(
     return [kept[name] for name in field_parts]
 
 
+def _refuse_pdfs(package: archive.Archive) -> None:
+    """Refuses a document with a PDF among its parts.
+
+    Raises:
+        errors.RefusedError: A part is a PDF.
+    """
+    for name in package.names:
+        if pictures.is_pdf(package.start(name, pictures.START_BYTES)):
+            raise errors.RefusedError(*refusals.PICTURE)
+
+
 def _field_parts(
     package: archive.Archive, left: left_reading.Reading
 ) -> list[etree._Element]:
@@ -303,6 +314,7 @@ def open_package(
         with zipfile.ZipFile(io.BytesIO(data)) as zipped:
             package = archive.Archive(zipped)
             package.verify()
+            _refuse_pdfs(package)
             found = left or left_reading.Reading()
             return _field_parts(package, found)
     except (
