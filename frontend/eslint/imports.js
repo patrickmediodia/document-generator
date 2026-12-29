@@ -100,14 +100,17 @@ export function restrictImports(
   return {'no-restricted-imports': ['error', {paths, patterns}]};
 }
 
+function dynamicImport(name) {
+  return `ImportExpression[source.value="${name}"], ImportExpression > TemplateLiteral[expressions.length=0] > TemplateElement[value.cooked="${name}"]`;
+}
+
 export const moduleSyntax = [
   {
-    selector:
-      ':matches(ImportDeclaration, ImportExpression)[source.value="react-hook-form/devtools"]',
+    selector: `ImportDeclaration[source.value="react-hook-form/devtools"], ${dynamicImport('react-hook-form/devtools')}`,
     message: 'Keep the form developer tools out of the app.',
   },
   {
-    selector: 'ImportExpression[source.value="react-hook-form"]',
+    selector: dynamicImport('react-hook-form'),
     message: 'Import React Hook Form directly in features/form/.',
   },
   {

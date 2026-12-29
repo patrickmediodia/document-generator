@@ -281,6 +281,34 @@ test('asks while a document is made, and cancels it on discard', async () => {
   await expectClosed();
 });
 
+function downloadAndClose() {
+  const word = screen.getByRole('button', {name: 'Download Word file'});
+  const leave = screen.getByLabelText('Close');
+  act(() => {
+    word.click();
+    leave.click();
+  });
+}
+
+test('asks on an immediate close when a download needs no confirmation', async () => {
+  const held = later();
+  await openForm(library([checkbox('Paid')], () => held.answer));
+
+  downloadAndClose();
+
+  await answer('Keep editing');
+  expect(asksBeforeLeaving()).toBe(true);
+});
+
+test('closes immediately when only blank fields would need confirmation', async () => {
+  await openForm();
+
+  downloadAndClose();
+
+  expect(asksBeforeLeaving()).toBe(false);
+  await expectClosed();
+});
+
 test('asks while a document of an untouched form is made', async () => {
   await openForm(
     library(

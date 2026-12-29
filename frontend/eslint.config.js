@@ -70,6 +70,11 @@ export default defineConfig(
       },
     },
   },
+  {
+    files: ['**/*.{js,ts,tsx}'],
+    ignores: sourceFiles,
+    rules: restrictImports([formOnly], []),
+  },
   {files: sourceFiles, ...components},
   {files: sourceFiles, ...queries},
   {files: sourceFiles, ...routes},

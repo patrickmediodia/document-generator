@@ -84,11 +84,12 @@ export function TemplateForm({
   function unsaved() {
     return isUnsaved(fields, getValues(), defaultValues);
   }
-  // A close can arrive during validation, before Query sees the request.
+  // Close can run before isSubmitting renders or Query sees the request.
+  const checkingDownloadRef = useRef(false);
   useImperativeHandle(
     checkRef,
     () => () =>
-      isSubmitting ||
+      checkingDownloadRef.current ||
       download.isPreparingNow() ||
       hasHalfDate(formRef) ||
       unsaved(),
@@ -123,6 +124,7 @@ export function TemplateForm({
         fields={fields}
         form={form}
         download={download}
+        checkingDownloadRef={checkingDownloadRef}
         templateName={name}
         isInterrupted={isAsked}
         onClear={() => {

@@ -35,18 +35,16 @@ function FieldInput({
   field,
   value,
   onTypingDate,
-  onChange,
   ...props
 }: FieldInputProps): ReactElement {
   const text = typeof value === 'string' ? value : '';
   switch (field.type) {
     case 'text':
-      return <TextControl {...props} onChange={onChange} value={text} />;
+      return <TextControl {...props} value={text} />;
     case 'date':
       return (
         <DateControl
           {...props}
-          onChange={onChange}
           value={value === null ? null : text}
           onTyping={onTypingDate}
         />
@@ -55,7 +53,6 @@ function FieldInput({
       return field.allowsOther ? (
         <ComboboxControl
           {...props}
-          onChange={onChange}
           value={text}
           start={field.start}
           options={field.options}
@@ -63,7 +60,6 @@ function FieldInput({
       ) : (
         <DropdownControl
           {...props}
-          onChange={onChange}
           value={text}
           label={field.label}
           options={field.options}
@@ -75,7 +71,7 @@ function FieldInput({
           {...props}
           label={field.label}
           checked={value === true}
-          onChange={(_event, data) => onChange(data.checked === true)}
+          onChange={(_event, data) => props.onChange(data.checked === true)}
         />
       );
   }
