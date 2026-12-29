@@ -209,14 +209,16 @@ def test_hourly(
 
 
 @pytest.mark.usefixtures("issuer")
-def test_without_startup(data_directory: pathlib.Path) -> None:
-    """Fails closed if the ASGI server skips startup."""
-    client = testclient.TestClient(
+def test_missing_installation(data_directory: pathlib.Path) -> None:
+    """Fails closed if the ASGI server omits the installation state."""
+    with testclient.TestClient(
         apps.create(data_directory),
         base_url="http://localhost",
         raise_server_exceptions=False,
-    )
-    for method, path in _protected():
-        response = client.request(method, path, content=b"bad")
-        assert response.status_code == 500
-        assert response.headers["cache-control"] == "no-store"
+    ) as client:
+        # Keep the library running so it could answer if the guard let it.
+        del client.app_state["installation"]
+        for method, path in _protected():
+            response = client.request(method, path, content=b"bad")
+            assert response.status_code == 500
+            assert response.headers["cache-control"] == "no-store"
