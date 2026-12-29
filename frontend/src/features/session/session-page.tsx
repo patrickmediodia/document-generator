@@ -14,6 +14,10 @@ function alertOf(message: string | undefined) {
   return message === undefined ? undefined : <p role="alert">{message}</p>;
 }
 
+function focusAction(node: HTMLButtonElement | null) {
+  node?.focus();
+}
+
 function SignOutFailure({
   phase,
   retry,
@@ -28,10 +32,7 @@ function SignOutFailure({
       role="alert"
       icon={<LockClosedRegular />}
       action={
-        <Button
-          ref={(node: HTMLButtonElement | null) => node?.focus()}
-          onClick={retry}
-        >
+        <Button ref={focusAction} onClick={retry}>
           {label}
         </Button>
       }
@@ -78,7 +79,11 @@ function LockedPage({
           title="Couldn’t check your session"
           role="alert"
           icon={<LockClosedRegular />}
-          action={again}
+          action={
+            <Button ref={focusAction} onClick={retry}>
+              Check again
+            </Button>
+          }
         >
           Check your connection and try again.
         </CenteredState>

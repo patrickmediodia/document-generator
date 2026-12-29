@@ -347,7 +347,9 @@ test('a missed switch cannot release an earlier account’s document', async ({
     await page.context().addCookies(await other.context().cookies(baseURL));
     await route.fulfill({response});
   });
+  const completed = page.waitForResponse('**/documents');
   await page.getByRole('button', {name: 'Download Word file'}).click();
+  await completed;
   await expect
     .poll(async () =>
       downloaded
@@ -386,4 +388,33 @@ test('recovers when the tab signing out closes before confirmation', async ({
   await check.press('Enter');
   await login(page, 'member');
   await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
+});
+
+test('offers keyboard recovery without saving after a failed download check', async ({
+  page,
+  browserName,
+}) => {
+  await startForm(page, `Recheck ${browserName}`);
+  let downloaded = false;
+  page.on('download', () => {
+    downloaded = true;
+  });
+  await page.route(
+    '/api/session',
+    async (route) => {
+      await route.fulfill({json: {}});
+    },
+    {times: 1},
+  );
+  await page.getByRole('button', {name: 'Download Word file'}).press('Enter');
+  const check = page.getByRole('button', {name: 'Check again'});
+  await expect(check).toBeFocused();
+  await expect(page.getByRole('alert')).toContainText(
+    'Couldn’t check your session',
+  );
+  await check.press('Enter');
+  await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue(
+    'Unsent',
+  );
+  expect(downloaded).toBe(false);
 });
