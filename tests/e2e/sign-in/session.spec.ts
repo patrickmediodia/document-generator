@@ -206,6 +206,19 @@ test.describe('refusals', () => {
   });
 });
 
+async function expectResumed(page: Page, url: string, title: string) {
+  await expect(page).toHaveURL(url);
+  await expect(
+    page.getByRole('heading', {level: 1, name: title}),
+  ).toBeFocused();
+  const exposed = await page.evaluate(() =>
+    /Unsent|[a-f0-9]{64}/u.test(
+      JSON.stringify([localStorage, sessionStorage, window.history.state]),
+    ),
+  );
+  expect(exposed).toBe(false);
+}
+
 test.describe('an expired session', () => {
   test.use({
     expectedErrors: async ({browserName}, use) => {
@@ -234,15 +247,7 @@ test.describe('an expired session', () => {
     await expect(field).toBeHidden();
     await login(page, 'member');
     await expect(field).toHaveValue('Unsent');
-    await expect(page).toHaveURL(url);
-    await expect(
-      page.getByRole('heading', {level: 1, name: `Recovery ${browserName}`}),
-    ).toBeFocused();
-    const kept = await page.evaluate(() =>
-      JSON.stringify([localStorage, sessionStorage, window.history.state]),
-    );
-    expect(kept).not.toContain('Unsent');
-    expect(kept).not.toMatch(/[a-f0-9]{64}/u);
+    await expectResumed(page, url, `Recovery ${browserName}`);
     expect(downloads).toBe(1);
     const download = page.waitForEvent('download');
     await button.press('Enter');
