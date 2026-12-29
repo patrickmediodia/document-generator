@@ -5,7 +5,7 @@ import '@/features/templates/recycle-bin/bin-page';
 
 import {appName} from '@/app-name.json';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
 
 import {
   goTo,
@@ -48,6 +48,7 @@ test('asks only for the bin at its address', async () => {
 });
 
 test('goes to the bin from the gallery and back to More', async () => {
+  vi.setSystemTime(Date.now());
   const {requests} = renderAt('/');
   fireEvent.click(await screen.findByRole('button', {name: 'More'}));
   const link = screen.getByRole('menuitem', {name: 'Recycle bin'});
