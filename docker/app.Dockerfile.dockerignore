@@ -10,6 +10,7 @@
 !backend/api/app/processing/*.py
 !backend/api/app/processing/pdf/*.py
 !backend/api/app/routers/*.py
+!backend/api/app/sign_in/*.py
 !backend/api/app/web/*.py
 !backend/api/app/word/*.py
 !backend/api/app/word/fields/*.py
