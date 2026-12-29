@@ -19,6 +19,18 @@ _A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
 _V = 'xmlns:v="urn:schemas-microsoft-com:vml"'
 _SETTINGS = "word/settings.xml"
 _TEMPLATE = "file:///C:/Templates/a.dotx"
+_MS = "http://schemas.microsoft.com/office/"
+_CUSTOM = f"{_MS}2007/relationships/customData"
+_THUMBNAIL = (
+    "http://schemas.openxmlformats.org/package/2006/relationships/"
+    "metadata/thumbnail"
+)
+
+
+def _refused(data: bytes) -> tuple[api_models.ErrorCode, str]:
+    with pytest.raises(errors.RefusedError) as caught:
+        packages.open_package(data)
+    return caught.value.code, caught.value.message
 
 
 def _refuses(data: bytes, named: str) -> None:
@@ -511,3 +523,168 @@ def test_refuses_the_source_address_as_the_picture_itself() -> None:
     )
 
     _refuses(data, "labelled")
+
+
+_EMBEDDERS = ["embedRegular", "embedBold", "embedItalic", "embedBoldItalic"]
+_OWN = [
+    *(("font", element) for element in _EMBEDDERS),
+    ("printerSettings", "printerSettings"),
+]
+# A workbook outside a chart is refused before this, so it has its own test.
+_UNREAD = ["font", "printerSettings", _CUSTOM, _THUMBNAIL] + [
+    "http://schemas.openxmlformats.org/package/2006/relationships/"
+    f"digital-signature/{name}"
+    for name in ("origin", "certificate")
+]
+_DRAWN = {
+    "chart": (
+        '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/'
+        f'chart" {_R} r:id="r0"/>'
+    ),
+    **{
+        f"diagram-{name}": (
+            '<dgm:relIds xmlns:dgm="http://schemas.openxmlformats.org/'
+            f'drawingml/2006/diagram" {_R} r:{name}="r0"/>'
+        )
+        for name in ("dm", "lo", "qs", "cs")
+    },
+    "picture": f'<v:imagedata {_V} {_R} r:id="r0"/>',
+    "movie": (
+        '<a:videoFile xmlns:a="http://schemas.openxmlformats.org/drawingml/'
+        f'2006/main" {_R} r:link="r0"/>'
+    ),
+}
+
+
+def _used(body: str, kind: str) -> bytes:
+    return documents.docx(
+        body,
+        parts={"word/a.bin": b"<a/>"},
+        links=((kind, "a.bin"),),
+        types={"word/a.bin": "application/octet-stream"},
+    )
+
+
+@pytest.mark.parametrize("body", _DRAWN.values(), ids=_DRAWN.keys())
+@pytest.mark.parametrize(
+    "kind", _UNREAD, ids=[kind.rpartition("/")[2] for kind in _UNREAD]
+)
+def test_refuses_a_part_that_no_rule_reads_in_a_drawing(
+    kind: str, body: str
+) -> None:
+    """Checks charts, diagrams and pictures under each unread label."""
+    code, message = _refused(_used(body, kind))
+
+    assert code == Code.UNSAFE_CONTENT
+    assert "labelled" in message
+
+
+def _chart(body: str) -> bytes:
+    """Builds a chart with a workbook that something in it names.
+
+    Returns:
+        The package's bytes.
+    """
+    chart = (
+        '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/'
+        f'2006/chart" {_R}>{body}</c:chartSpace>'
+    )
+    kind = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+    return documents.docx(
+        parts={
+            "word/charts/c.xml": chart,
+            "word/charts/_rels/c.xml.rels": documents.relationships(
+                ("package", "a.xlsx")
+            ),
+            "word/charts/a.xlsx": documents.archive(
+                {"xl/workbook.xml": "<workbook/>"}
+            ),
+        },
+        links=(("chart", "charts/c.xml"),),
+        types={"word/charts/c.xml": kind},
+    )
+
+
+@pytest.mark.parametrize("body", _DRAWN.values(), ids=_DRAWN.keys())
+def test_refuses_a_workbook_in_a_drawing(body: str) -> None:
+    """Checks the one place that can hold a workbook."""
+    code, message = _refused(_chart(body))
+
+    assert code == Code.UNSAFE_CONTENT
+    assert "labelled" in message
+
+
+def test_accepts_a_workbook_as_the_data_of_a_chart() -> None:
+    """Checks the element made for it."""
+    body = f'<c:externalData {_R} r:id="r0"/>'
+
+    assert packages.open_package(_chart(body))
+
+
+@pytest.mark.parametrize(("kind", "element"), _OWN)
+def test_accepts_such_a_part_with_the_element_made_for_it(
+    kind: str, element: str
+) -> None:
+    """Checks fonts and printer settings."""
+    data = documents.docx(
+        f'<w:{element} {_R} r:id="r0"/>',
+        parts={"word/a.bin": b"\0\1"},
+        links=((kind, "a.bin"),),
+    )
+
+    assert packages.open_package(data)
+
+
+def _diagram(kind: str, *, pictured: bool = False) -> bytes:
+    """Builds a diagram whose data names its drawing in the document's list.
+
+    Args:
+        kind: The label of the drawing.
+        pictured: Whether the data part has a picture and a link of its own,
+            the link with the same ID as the drawing.
+
+    Returns:
+        The package's bytes.
+    """
+    data = (
+        '<dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/'
+        'drawingml/2006/diagram"><dsp:dataModelExt xmlns:dsp="http://schemas.'
+        'microsoft.com/office/drawing/2008/diagram" relId="r1"/>'
+        "</dgm:dataModel>"
+    )
+    parts: dict[str, str | bytes] = {
+        "word/diagrams/data.xml": data,
+        "word/drawing.bin": b"<a/>",
+    }
+    if pictured:
+        parts["word/diagrams/_rels/data.xml.rels"] = documents.relationships(
+            ("image", "picture.png"), ("hyperlink", "#a")
+        )
+    return documents.docx(
+        _DRAWN["diagram-dm"],
+        parts=parts,
+        links=(
+            ("diagramData", "diagrams/data.xml"),
+            (kind, "drawing.bin"),
+        ),
+        types={"word/drawing.bin": "application/octet-stream"},
+    )
+
+
+@pytest.mark.parametrize(
+    "kind", _UNREAD, ids=[kind.rpartition("/")[2] for kind in _UNREAD]
+)
+def test_refuses_a_diagram_drawing_under_an_unread_label(kind: str) -> None:
+    """Checks the one name that a diagram's data gives in the document."""
+    code, message = _refused(_diagram(kind))
+
+    assert code == Code.UNSAFE_CONTENT
+    assert "labelled" in message
+
+
+@pytest.mark.parametrize("pictured", [False, True], ids=["alone", "pictured"])
+def test_accepts_a_diagram_with_its_drawing(*, pictured: bool) -> None:
+    """Checks that the data's own relationships do not stand for its drawing."""
+    kind = f"{_MS}2007/relationships/diagramDrawing"
+
+    assert packages.open_package(_diagram(kind, pictured=pictured))
