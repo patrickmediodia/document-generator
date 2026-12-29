@@ -7,14 +7,15 @@ request and response shapes, status codes and media types. Explicitly review
 breaking changes with their affected consumers, migration and rollback plans.
 Use the existing planning, risk and approval gates for any change in mandate.
 
-Regenerate the committed Pydantic models, and the page's types, client and
-answer checks, using the [documented command](development.md#api-contract). Keep
+Regenerate the committed Pydantic models, and the page's types, client,
+queries and answer checks, using the [documented command](development.md#api-contract). Keep
 references within the contract file. Generated files must be reproduced by the
 locked tools, so make changes through the specification or generation tooling,
 and never edit them. Keep route handlers in handwritten code, using the
 generated definitions at the API boundary. Treat incoming JSON as unvalidated
 data: the page checks answers with the generated checks, and the backend checks
-requests with its models.
+requests with its models. The page's requests, queries and changes are
+defined as the [development guide](development.md) says.
 
 Add or update public-interface tests for the approved contract, applying TDD
 for new behavior. Compare FastAPI's independently generated OpenAPI document

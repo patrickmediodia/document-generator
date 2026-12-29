@@ -20,6 +20,7 @@ import {
   restrictImports,
 } from './eslint/imports.js';
 import {confusingGlobals, everyFile} from './eslint/javascript.js';
+import {queries} from './eslint/query.js';
 import {components, fastRefresh} from './eslint/react.js';
 import {requestGlobals, requestProperties} from './eslint/requests.js';
 import {specNamedUnitTests, unitTests} from './eslint/tests.js';
@@ -66,6 +67,7 @@ export default defineConfig(
     },
   },
   {files: sourceFiles, ...components},
+  {files: sourceFiles, ...queries},
   {
     files: sourceFiles,
     ignores: testFiles,
