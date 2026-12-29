@@ -97,6 +97,10 @@ def read() -> Settings | None:
     ):
         return None
     address = _url("PUBLIC_ADDRESS", path=False)
+    # Browsers omit the default port from Host, Origin and redirect URLs.
+    address = address.removesuffix(
+        ":443" if address.startswith("https:") else ":80"
+    )
     issuer = _url("SIGN_IN_ISSUER", path=True)
     secret = _secret()
     key = _file("ACCOUNT_KEY_FILE")

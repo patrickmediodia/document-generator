@@ -88,3 +88,26 @@ def test_key_and_backup(
         ):
             pytest.fail("Invalid key")
     assert folders.save()
+
+
+@pytest.mark.parametrize(
+    ("address", "origin"),
+    [
+        ("https://app.example.org:443", "https://app.example.org"),
+        ("http://localhost:80", "http://localhost"),
+        ("https://app.example.org:8443", "https://app.example.org:8443"),
+    ],
+)
+@pytest.mark.usefixtures("issuer")
+def test_public_port(
+    address: str,
+    origin: str,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Accepts the Host and Origin a browser sends at the public address."""
+    monkeypatch.setenv("DOCGEN_PUBLIC_ADDRESS", address)
+    with testclient.TestClient(apps.create(tmp_path), base_url=origin) as site:
+        assert site.get("/api/session").status_code == 200
+        logout = site.post("/api/session/logout", headers={"origin": origin})
+        assert logout.status_code == 204
