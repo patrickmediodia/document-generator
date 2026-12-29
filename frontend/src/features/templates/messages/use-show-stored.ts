@@ -26,6 +26,15 @@ interface ShowStoredOptions {
   remove: (templateId: string) => void;
 }
 
+const deletedCodes: ReadonlySet<string> = new Set([
+  'template_not_found',
+  'template_in_recycle_bin',
+]);
+
+function isDeleted(code: string): boolean {
+  return deletedCodes.has(code);
+}
+
 export function useShowStored({
   refs: {markedCardRef, resultRef, headingRef},
   onReveal,
@@ -86,13 +95,4 @@ export function useShowStored({
       })
       .finally(check.stop);
   };
-}
-
-const deletedCodes: ReadonlySet<string> = new Set([
-  'template_not_found',
-  'template_in_recycle_bin',
-]);
-
-function isDeleted(code: string): boolean {
-  return deletedCodes.has(code);
 }

@@ -98,6 +98,15 @@ interface Asked {
   signal: AbortSignal;
 }
 
+function saveFile(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  // The browser reads the file after the click has been handled.
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
+}
+
 function useDocument({
   templateId,
   templateName,
@@ -219,13 +228,4 @@ export function useDownload({
     ),
     cancel,
   };
-}
-
-function saveFile(file: Blob, name: string): void {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  // The browser reads the file after the click has been handled.
-  setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }

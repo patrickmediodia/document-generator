@@ -49,6 +49,14 @@ interface TemplateFormProps {
   restored: BinOutcome | undefined;
 }
 
+/** A date box can hold part of a date before the form knows about it. */
+function hasHalfDate(formRef: RefObject<HTMLFormElement | null>): boolean {
+  return [...(formRef.current?.elements ?? [])].some(
+    (element) =>
+      element instanceof HTMLInputElement && element.validity.badInput,
+  );
+}
+
 export function TemplateForm({
   templateId,
   template: {name: loadedName, fields},
@@ -151,13 +159,5 @@ export function TemplateForm({
         }}
       />
     </form>
-  );
-}
-
-/** A date box can hold part of a date before the form knows about it. */
-function hasHalfDate(formRef: RefObject<HTMLFormElement | null>): boolean {
-  return [...(formRef.current?.elements ?? [])].some(
-    (element) =>
-      element instanceof HTMLInputElement && element.validity.badInput,
   );
 }

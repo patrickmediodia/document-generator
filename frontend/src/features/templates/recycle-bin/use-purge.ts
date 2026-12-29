@@ -42,6 +42,10 @@ function reasonOf(error: Error | null): string | undefined {
     : "The app didn't respond.";
 }
 
+async function purgeTemplate(id: string): Promise<void> {
+  await deleteForGood({path: {template_id: id}, throwOnError: true});
+}
+
 export function usePurge(
   templateId: string,
   {onPurged, onLeftBin}: PurgeOptions,
@@ -73,8 +77,4 @@ export function usePurge(
     dismiss: reset,
     confirm: () => unlessRunning(client, {mutationKey}, mutate),
   };
-}
-
-async function purgeTemplate(id: string): Promise<void> {
-  await deleteForGood({path: {template_id: id}, throwOnError: true});
 }

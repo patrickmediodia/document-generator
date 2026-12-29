@@ -33,6 +33,19 @@ interface BinContentsProps extends RowActions {
   onRetry: () => void;
 }
 
+const units = ['KB', 'MB', 'GB'] as const;
+
+function formatSize(bytes: number): string {
+  let size = bytes / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  const digits = new Intl.NumberFormat('en', {maximumFractionDigits: 1});
+  return `${digits.format(size)} ${units[unit] ?? 'GB'}`;
+}
+
 function totalOf(sizes: number[]) {
   const noun = sizes.length === 1 ? 'template' : 'templates';
   const bytes = sizes.reduce((sum, size) => sum + size, 0);
@@ -92,17 +105,4 @@ export function BinContents({
       </ul>
     </>
   );
-}
-
-const units = ['KB', 'MB', 'GB'] as const;
-
-function formatSize(bytes: number): string {
-  let size = bytes / 1024;
-  let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit += 1;
-  }
-  const digits = new Intl.NumberFormat('en', {maximumFractionDigits: 1});
-  return `${digits.format(size)} ${units[unit] ?? 'GB'}`;
 }
