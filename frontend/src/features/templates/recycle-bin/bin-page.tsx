@@ -15,7 +15,7 @@ import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 import {AppButton} from '@/components/app-links';
 
-import {SignedIn} from '../signed-in';
+import {SignedInContext} from '../signed-in';
 import {BinContents} from './bin-contents';
 import {binQuery, useTemplateLists} from '../template-lists';
 import {nameId} from './bin-name-id';
@@ -120,6 +120,18 @@ function useStable<Value>(call: (value: Value) => void) {
   return useCallback((value: Value) => latestRef.current(value), []);
 }
 
+function BinHelp(): ReactElement {
+  return (
+    <Body1>
+      Deleted templates stay here for 30 days and can be restored. They still
+      take up space.{' '}
+      {use(SignedInContext)
+        ? 'Anyone signed in can restore them. Only the uploader or an administrator can delete them for good.'
+        : 'Everyone who uses the app can restore them or delete them for good.'}
+    </Body1>
+  );
+}
+
 export function BinPage(): ReactElement {
   const styles = useStyles();
   const {id, message, show, clear} =
@@ -179,13 +191,7 @@ export function BinPage(): ReactElement {
       <h1 ref={titleRef} tabIndex={-1} className={styles.heading}>
         Recycle bin
       </h1>
-      <Body1>
-        Deleted templates stay here for 30 days and can be restored. They still
-        take up space.{' '}
-        {use(SignedIn)
-          ? 'Anyone signed in can restore them. Only the uploader or an administrator can delete them for good.'
-          : 'Everyone who uses the app can restore them or delete them for good.'}
-      </Body1>
+      <BinHelp />
       <MessageArea
         className={styles.message}
         id={id}

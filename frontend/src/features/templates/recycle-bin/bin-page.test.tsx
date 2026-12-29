@@ -425,7 +425,10 @@ test('keeps focus when a second click lands beside the rows', async () => {
 test('a 403 not_permitted closes the dialog and allows only restore if refresh fails', async () => {
   let reads = 0;
   const {requests} = await openBin({
-    list: () => (++reads === 1 ? binOf(deleted('Invoice')) : Response.error()),
+    list: () => {
+      reads += 1;
+      return reads === 1 ? binOf(deleted('Invoice')) : Response.error();
+    },
     purge: () =>
       refusal(403, 'Only an administrator can delete.', 'not_permitted'),
   });

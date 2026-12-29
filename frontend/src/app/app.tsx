@@ -12,7 +12,7 @@ import {Activity, useEffect, useState, useSyncExternalStore} from 'react';
 import type {ReactElement} from 'react';
 
 import {binQuery, galleryQuery} from '@/features/templates/template-lists';
-import {SignedIn} from '@/features/templates/signed-in';
+import {SignedInContext} from '@/features/templates/signed-in';
 import {Account} from '@/features/session/account';
 import {TabSession} from '@/features/session/session';
 import {SessionPage} from '@/features/session/session-page';
@@ -53,9 +53,9 @@ function Workspace({signedIn}: {signedIn: boolean}): ReactElement {
   }, [queryClient, signedIn]);
   return (
     <QueryClientProvider client={queryClient}>
-      <SignedIn value={signedIn}>
+      <SignedInContext value={signedIn}>
         <RouterProvider router={router} />
-      </SignedIn>
+      </SignedInContext>
     </QueryClientProvider>
   );
 }

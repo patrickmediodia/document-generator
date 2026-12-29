@@ -346,7 +346,10 @@ test('a 403 not_permitted ends deletion even if the permission refresh fails', a
   const {requests} = await openGallery({
     deletion: () =>
       refusal(403, 'Only the uploader can delete.', 'not_permitted'),
-    list: () => (++reads === 1 ? listOf(invoice) : Response.error()),
+    list: () => {
+      reads += 1;
+      return reads === 1 ? listOf(invoice) : Response.error();
+    },
   });
   press('Delete Invoice');
   await screen.findByText('Only the uploader can delete.');

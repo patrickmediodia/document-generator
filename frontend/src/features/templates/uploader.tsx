@@ -3,7 +3,7 @@ import {Caption1, makeStyles, tokens} from '@fluentui/react-components';
 import {use} from 'react';
 import type {ReactElement} from 'react';
 
-import {SignedIn} from './signed-in';
+import {SignedInContext} from './signed-in';
 
 const useStyles = makeStyles({
   detail: {color: tokens.colorNeutralForeground3, overflowWrap: 'anywhere'},
@@ -11,7 +11,7 @@ const useStyles = makeStyles({
 
 export function Uploader({name}: {name: string | null}): ReactElement | null {
   const styles = useStyles();
-  if (!use(SignedIn)) {
+  if (!use(SignedInContext)) {
     return null;
   }
   return (

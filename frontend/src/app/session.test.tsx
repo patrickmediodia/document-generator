@@ -188,9 +188,12 @@ test('rechecks a list on resume, even if the original list was fresh', async () 
   expect(reads).toBe(2);
 });
 
-test.each(['/', '/recycle-bin'])(
+test.each([
+  ['/', 0],
+  ['/recycle-bin', 1],
+] as const)(
   'shows uploader names as text and identifies unknown uploaders on %s',
-  async (route) => {
+  async (route, restoreButtons) => {
     stubColorScheme(false);
     window.history.replaceState(null, '', route);
     const templates = [
@@ -216,7 +219,7 @@ test.each(['/', '/recycle-bin'])(
     ).toBeDefined();
     expect(
       screen.queryAllByRole('button', {name: 'Restore Offer'}),
-    ).toHaveLength(route === '/recycle-bin' ? 1 : 0);
+    ).toHaveLength(restoreButtons);
     expect(screen.queryByText(/everyone.*delete them for good/iu)).toBeNull();
   },
 );

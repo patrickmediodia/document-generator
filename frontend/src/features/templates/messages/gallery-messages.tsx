@@ -17,6 +17,24 @@ interface GalleryMessagesProps {
   onAction: (action: GalleryAction) => void;
 }
 
+function permitted(
+  message: GalleryMessage | undefined,
+  templates: TemplateSummary[],
+): GalleryMessage | undefined {
+  // A later list can revoke permission while a retry is on screen.
+  if (!message?.actions) {
+    return message;
+  }
+  const actions = message.actions.filter((action) => {
+    if (!('does' in action) || action.does.kind !== 'delete') {
+      return true;
+    }
+    const {template} = action.does;
+    return templates.some((item) => item.id === template.id && item.may_delete);
+  });
+  return {...message, actions};
+}
+
 export function GalleryMessages({
   templates,
   uploadingFile,
@@ -25,14 +43,6 @@ export function GalleryMessages({
   pending,
   onAction,
 }: GalleryMessagesProps): ReactElement {
-  // A later list can revoke permission while a retry is on screen.
-  const actions = message?.actions?.filter((action) => {
-    if (!('does' in action) || action.does.kind !== 'delete') {
-      return true;
-    }
-    const {template} = action.does;
-    return templates.some((item) => item.id === template.id && item.may_delete);
-  });
   const onArrival =
     message?.focusSearch === true ? refs.searchRef : refs.resultRef;
   return (
@@ -42,7 +52,7 @@ export function GalleryMessages({
       )}
       <MessageArea
         id={id}
-        message={message && actions ? {...message, actions} : message}
+        message={permitted(message, templates)}
         resultRef={refs.resultRef}
         fallbackRef={message ? onArrival : refs.uploadButtonRef}
         scroll="nearest"
