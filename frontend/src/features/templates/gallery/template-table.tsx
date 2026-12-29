@@ -31,13 +31,16 @@ const useStyles = makeStyles({
     '& td': {paddingBlock: tokens.spacingVerticalSNudge},
     [narrow]: {
       display: 'block',
+      // Keep column headers for screen readers without a wide header row.
       '& thead': {
         position: 'absolute',
         clipPath: 'inset(50%)',
-        width: '1px',
+        width: 'max-content',
         height: '1px',
         overflow: 'hidden',
       },
+      '& thead tr': {display: 'grid'},
+      '& th': {width: 'auto'},
       '& tbody': {display: 'block'},
       '& td': {
         display: 'block',
