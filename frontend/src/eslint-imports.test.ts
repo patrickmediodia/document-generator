@@ -7,6 +7,27 @@ const feature = 'src/features/a/a.tsx';
 
 const faults: Fault[] = [
   {
+    fault: 'a message bar in a feature',
+    file: feature,
+    code: "import {MessageBar as Bar} from '@fluentui/react-components';",
+    rule: 'no-restricted-imports',
+    message: 'Use MessageArea',
+  },
+  {
+    fault: 'a message group in app',
+    file: 'src/app/a.tsx',
+    code: "import {MessageBarGroup} from '@fluentui/react-components';",
+    rule: 'no-restricted-imports',
+    message: 'Use MessageArea',
+  },
+  {
+    fault: 'a second message bar in shared code',
+    file: 'src/components/a.tsx',
+    code: "import {MessageBar} from '@fluentui/react-components';",
+    rule: 'no-restricted-imports',
+    message: 'Use MessageArea',
+  },
+  {
     fault: 'an import from another feature',
     file: 'src/features/a/a.ts',
     code: "import {b} from '../b/b';",

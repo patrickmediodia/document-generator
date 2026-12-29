@@ -58,7 +58,12 @@ export const noOtherFeatures = {
   message:
     'Features do not import each other. Use a relative path inside a feature, and connect features in app/.',
 };
-const oneProvider = {
+export const oneMessageArea = {
+  name: '@fluentui/react-components',
+  importNames: ['MessageBar', 'MessageBarGroup'],
+  message: 'Use MessageArea from components/message-area.',
+};
+export const oneProvider = {
   name: '@fluentui/react-components',
   importNames: ['FluentProvider'],
   message: 'Keep one FluentProvider, in app/.',
@@ -82,7 +87,10 @@ export const featureImports = [
 ];
 export const dataImports = [...everywhere, dataPackages, noRequests];
 
-export function restrictImports(patterns, paths = [oneProvider]) {
+export function restrictImports(
+  patterns,
+  paths = [oneProvider, oneMessageArea],
+) {
   return {'no-restricted-imports': ['error', {paths, patterns}]};
 }
 
