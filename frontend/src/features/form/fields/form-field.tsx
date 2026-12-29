@@ -1,6 +1,6 @@
 /* One field of a form: its label, hint, error and control. */
 import {Checkbox, Field, makeStyles} from '@fluentui/react-components';
-import {memo, useState} from 'react';
+import {memo, useMemo, useState} from 'react';
 import type {ReactElement} from 'react';
 import {useController} from 'react-hook-form';
 import type {Control} from 'react-hook-form';
@@ -87,37 +87,38 @@ function LabelledControl({
   dismissStale,
 }: FormFieldProps): ReactElement {
   const styles = useStyles();
-  const {
-    field: {value, ref, onChange, onBlur},
-    fieldState,
-  } = useController({
+  const {field: input, fieldState} = useController({
     name: field.name,
     control,
     rules: {validate: (answer) => problemOf(field, answer)},
   });
   const [isTypingDate, setIsTypingDate] = useState(false);
   const problem = isTypingDate ? undefined : fieldState.error?.message;
-  const hint = hintOf(field, value);
-  return (
-    <Field
-      className={styles.field}
-      {...(field.type !== 'checkbox' && {label: field.label})}
-      {...(hint !== undefined && {hint})}
-      {...(problem !== undefined && {validationMessage: problem})}
-    >
-      <FieldInput
-        field={field}
-        value={value}
-        ref={ref}
-        onBlur={onBlur}
-        onChange={(next) => {
-          dismissStale();
-          onChange(next);
-        }}
-        onTypingDate={setIsTypingDate}
-      />
-    </Field>
-  );
+  // Submit notifies every field, even those whose error stayed the same.
+  return useMemo(() => {
+    const {value, ref, onChange, onBlur} = input;
+    const hint = hintOf(field, value);
+    return (
+      <Field
+        className={styles.field}
+        {...(field.type !== 'checkbox' && {label: field.label})}
+        {...(hint !== undefined && {hint})}
+        {...(problem !== undefined && {validationMessage: problem})}
+      >
+        <FieldInput
+          field={field}
+          value={value}
+          ref={ref}
+          onBlur={onBlur}
+          onChange={(next) => {
+            dismissStale();
+            onChange(next);
+          }}
+          onTypingDate={setIsTypingDate}
+        />
+      </Field>
+    );
+  }, [input, field, dismissStale, problem, styles.field]);
 }
 
 export const FormField = memo(LabelledControl);
