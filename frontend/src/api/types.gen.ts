@@ -201,6 +201,7 @@ export type ErrorCode =
   | 'invalid_request'
   | 'request_not_allowed'
   | 'login_required'
+  | 'not_permitted'
   | 'account_changed'
   | 'template_not_found'
   | 'template_in_recycle_bin'
@@ -276,6 +277,18 @@ export type Template = {
    * Notices
    */
   notices: Array<Notice>;
+  /**
+   * May Delete
+   *
+   * Whether this person may delete it. Without sign-in, always true.
+   */
+  may_delete: boolean;
+  /**
+   * Uploaded By
+   *
+   * The uploader's name, if the app knows it.
+   */
+  uploaded_by: string | null;
 };
 
 /**
@@ -316,6 +329,18 @@ export type StoredTemplate = {
    * The gallery's template of this name, if any.
    */
   same_name?: TemplateName | null;
+  /**
+   * May Delete
+   *
+   * Whether this person may delete it. Without sign-in, always true.
+   */
+  may_delete: boolean;
+  /**
+   * Uploaded By
+   *
+   * The uploader's name, if the app knows it.
+   */
+  uploaded_by: string | null;
 };
 
 /**
@@ -374,6 +399,18 @@ export type DeletedTemplate = {
    * Sha256
    */
   sha256: string;
+  /**
+   * May Delete
+   *
+   * Whether this person may delete it. Without sign-in, always true.
+   */
+  may_delete: boolean;
+  /**
+   * Uploaded By
+   *
+   * The uploader's name, if the app knows it.
+   */
+  uploaded_by: string | null;
 };
 
 /**
@@ -427,6 +464,18 @@ export type TemplateSummary = {
    * Field Count
    */
   field_count: number;
+  /**
+   * May Delete
+   *
+   * Whether this person may delete it. Without sign-in, always true.
+   */
+  may_delete: boolean;
+  /**
+   * Uploaded By
+   *
+   * The uploader's name, if the app knows it.
+   */
+  uploaded_by: string | null;
 };
 
 /**
@@ -599,7 +648,7 @@ export type DeleteTemplateErrors = {
    */
   401: ErrorResponse;
   /**
-   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
+   * The request came from another website or host, or this person may not delete the template. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -869,7 +918,7 @@ export type DeleteForGoodErrors = {
    */
   401: ErrorResponse;
   /**
-   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
+   * The request came from another website or host, or this person may not delete the template. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
