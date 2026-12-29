@@ -9,14 +9,23 @@ import {ErrorPage} from './error-boundary';
 export function createAppRouter(
   queryClient: QueryClient,
 ): ReturnType<typeof createRouter<typeof routeTree>> {
-  return createRouter({
+  const router = createRouter({
     routeTree,
-    context: {queryClient},
+    context: {
+      queryClient,
+      isTemplateOpen: (id: string): boolean =>
+        router.state.matches.some(
+          (match) =>
+            match.routeId === '/_library/templates/$templateId' &&
+            match.params.templateId === id,
+        ),
+    },
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: ErrorPage,
     scrollRestoration: true,
   });
+  return router;
 }
 
 declare module '@tanstack/react-router' {

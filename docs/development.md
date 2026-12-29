@@ -115,8 +115,8 @@ ESLint enforces the import rules.
 2. Export only `Route`. Give the page its title in `head`. Keep the component
    in `features/` or `app/` so Vite can split its code.
 3. In the loader, start the feature's query with
-   `void context.queryClient.query(options).catch(noop)` when
-   `cause === 'enter'`. Let the page show loading and failures with `useQuery`.
+   `void context.queryClient.query(options).catch(noop)`. Start lists on entry
+   (`cause === 'enter'`). Let the page show loading and failures with `useQuery`.
 4. Link with `AppLink` or `AppButton` from `components/app-links.tsx`. Pass
    `to="/templates/$templateId"` and `params={{templateId}}` for a form.
 5. Run `npm run build` and commit `src/routeTree.gen.ts` with the route.
@@ -129,6 +129,8 @@ ESLint enforces the import rules.
 - On entry the loader reuses lists up to five seconds old. If the code takes
   longer to arrive, the page still uses that result. Changes invalidate the
   lists, and returning to the tab refreshes a visible list.
+- Read a fresh template once when a form opens, including when only the ID
+  changes (`stay`). Leave the open form's data alone on same-ID updates.
 - The form names the tab when its template arrives or changes name. Both can
   happen after the loader returns, so the form updates only the title element
   that its route supplied.

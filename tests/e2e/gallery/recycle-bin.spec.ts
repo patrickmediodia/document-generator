@@ -264,6 +264,29 @@ test.describe(() => {
     await expect(heading(page, 'Invoice (2)')).toBeVisible();
   });
 
+  test('reads a restored template once on Back from its replacement', async ({
+    page,
+    request,
+  }) => {
+    const id = await add(request, 'Invoice');
+    await bin(request, id);
+    await add(request, 'Invoice', 'Newer');
+    await page.goto(`/templates/${id}`);
+    await page.getByRole('link', {name: 'Open current'}).click();
+    await expect(page.getByRole('textbox', {name: 'Client'})).toBeVisible();
+    await request.post(`/api/recycle-bin/${id}/restore`);
+
+    let reads = 0;
+    page.on('request', (sent) => {
+      if (new URL(sent.url()).pathname === `/api/templates/${id}`) {
+        reads += 1;
+      }
+    });
+    await page.goBack();
+    await expect(heading(page, 'Invoice (2)')).toBeVisible();
+    expect(reads).toBe(1);
+  });
+
   test('offers to restore at the address of a deleted template', async ({
     page,
     request,
