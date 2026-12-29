@@ -298,7 +298,7 @@ test.each(requests)(
 );
 
 test.each(requests)(
-  '$name: a late answer after leaving is only cancelled',
+  '$name: a request that is left is reported as cancelled',
   async ({send, success}) => {
     const answer = answerLate();
     const leaving = new AbortController();

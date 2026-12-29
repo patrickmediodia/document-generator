@@ -275,15 +275,18 @@ test.each(requests)('gives up on $name at its time limit', async (request) => {
   ).toStrictEqual([true]);
 });
 
-test.each(requests)('ignores a late answer to $name', async (request) => {
-  const answer = answerLater();
-  const controller = new AbortController();
-  const result = request.send(controller.signal);
-  const sent = await sentRequests();
+test.each(requests)(
+  'reports a left $name request as cancelled',
+  async (request) => {
+    const answer = answerLater();
+    const controller = new AbortController();
+    const result = request.send(controller.signal);
+    const sent = await sentRequests();
 
-  controller.abort();
-  answer(request.success());
+    controller.abort();
+    answer(request.success());
 
-  await expect(result).resolves.toStrictEqual({kind: 'cancelled'});
-  expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
-});
+    await expect(result).resolves.toStrictEqual({kind: 'cancelled'});
+    expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
+  },
+);
