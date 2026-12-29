@@ -9,6 +9,7 @@ from app import errors
 from app.library import bin_days
 from app.library import file_cleanup
 from app.library.database import bin_operations
+from app.library.database import values
 
 _NOT_IN_THE_BIN = (
     api_models.ErrorCode.TEMPLATE_NOT_FOUND,
@@ -36,25 +37,31 @@ class RecycleBin:
         self._cleanup = cleanup
         self._clock = clock
 
-    def move(self, identifier: uuid.UUID) -> None:
+    def move(
+        self, identifier: uuid.UUID, account: values.Account | None = None
+    ) -> None:
         """Deletes a template to the recycle bin, if it is not there yet.
 
         Raises:
             errors.RefusedError: There is no such template.
         """
         time = self._clock().astimezone(datetime.UTC)
-        if not self._database.move(identifier, time):
+        if not self._database.move(identifier, time, account):
             raise errors.RefusedError(*errors.TEMPLATE_NOT_FOUND)
 
-    def entries(self) -> list[api_models.DeletedTemplate]:
+    def entries(
+        self, account: values.Account | None = None
+    ) -> list[api_models.DeletedTemplate]:
         """Lists the recycle bin.
 
         Returns:
             Every readable template, the one that was deleted last first.
         """
-        return self._database.entries(bin_days.days_left)
+        return self._database.entries(bin_days.days_left, account)
 
-    def restore(self, identifier: uuid.UUID) -> api_models.Template:
+    def restore(
+        self, identifier: uuid.UUID, account: values.Account | None = None
+    ) -> api_models.Template:
         """Brings a template back to the gallery, if it is not there yet.
 
         Returns:
@@ -63,12 +70,14 @@ class RecycleBin:
         Raises:
             errors.RefusedError: There is no such template.
         """
-        template = self._database.restore(identifier)
+        template = self._database.restore(identifier, account)
         if template is None:
             raise errors.RefusedError(*errors.TEMPLATE_NOT_FOUND)
         return template
 
-    def delete_for_good(self, identifier: uuid.UUID) -> None:
+    def delete_for_good(
+        self, identifier: uuid.UUID, account: values.Account | None = None
+    ) -> None:
         """Removes a template in the recycle bin, and its files.
 
         A file that cannot be removed now is left for the next count of days.
@@ -76,7 +85,7 @@ class RecycleBin:
         Raises:
             errors.RefusedError: The recycle bin has no such template.
         """
-        files = self._database.remove(identifier)
+        files = self._database.remove(identifier, account)
         if files is None:
             raise errors.RefusedError(*_NOT_IN_THE_BIN)
         for sha256 in files:

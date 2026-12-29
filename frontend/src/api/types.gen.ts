@@ -280,7 +280,7 @@ export type Template = {
   /**
    * May Delete
    *
-   * Whether this person may delete it. Without sign-in, always true.
+   * May this person delete it? Always true without sign-in.
    */
   may_delete: boolean;
   /**
@@ -332,7 +332,7 @@ export type StoredTemplate = {
   /**
    * May Delete
    *
-   * Whether this person may delete it. Without sign-in, always true.
+   * May this person delete it? Always true without sign-in.
    */
   may_delete: boolean;
   /**
@@ -402,7 +402,7 @@ export type DeletedTemplate = {
   /**
    * May Delete
    *
-   * Whether this person may delete it. Without sign-in, always true.
+   * May this person delete it? Always true without sign-in.
    */
   may_delete: boolean;
   /**
@@ -467,7 +467,7 @@ export type TemplateSummary = {
   /**
    * May Delete
    *
-   * Whether this person may delete it. Without sign-in, always true.
+   * May this person delete it? Always true without sign-in.
    */
   may_delete: boolean;
   /**

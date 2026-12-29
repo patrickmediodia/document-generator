@@ -5,7 +5,6 @@ import pathlib
 import sqlite3
 
 from app import errors
-
 from app.library.database.sqlite import soundness
 
 SCHEMA_VERSION = 5
@@ -83,7 +82,7 @@ CREATE TABLE people (
 ) STRICT
 """
 _UPLOADER_INDEX = (
-    "CREATE INDEX templates_uploaded_by ON templates (uploaded_by)"
+    "templates_uploaded_by ON templates (uploaded_by)"
     " WHERE uploaded_by IS NOT NULL"
 )
 
@@ -175,6 +174,10 @@ def create(connection: sqlite3.Connection) -> None:
 
     Args:
         connection: A connection that holds the write lock.
+
+    Raises:
+        StartError: The tables differ from the released format.
+        UnreadableDatabaseError: A damaged library cannot be upgraded.
     """
     version = read_version(connection)
     if version == _RELEASE:
@@ -184,15 +187,14 @@ def create(connection: sqlite3.Connection) -> None:
     else:
         _create_release(connection)
     if version == SCHEMA_VERSION:
-        connection.execute(
-            _UPLOADER_INDEX.replace("INDEX ", "INDEX IF NOT EXISTS ")
-        )
+        connection.execute("CREATE INDEX IF NOT EXISTS " + _UPLOADER_INDEX)
         return
     connection.execute(_PEOPLE)
     connection.execute(
-        "ALTER TABLE templates ADD COLUMN uploaded_by TEXT REFERENCES people (id)"
+        "ALTER TABLE templates ADD COLUMN uploaded_by TEXT"
+        " REFERENCES people (id)"
     )
-    connection.execute(_UPLOADER_INDEX)
+    connection.execute("CREATE INDEX " + _UPLOADER_INDEX)
     connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

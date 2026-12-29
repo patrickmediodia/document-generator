@@ -7,6 +7,7 @@ import time
 from authlib.common import errors
 from authlib.oidc import core
 import fastapi
+from fastapi import concurrency
 from fastapi import responses
 import httpx2
 from joserfc import errors as jose_errors
@@ -15,6 +16,8 @@ from app import api_models
 from app.authentication import identity
 from app.authentication import installation
 from app.authentication import registry
+from app.library import template_store
+from app.library.database import values
 
 _LOG = logging.getLogger("uvicorn.error")
 _UNAVAILABLE = (TimeoutError, httpx2.HTTPError)
@@ -92,7 +95,21 @@ def _clear(response: fastapi.Response) -> fastapi.Response:
     return response
 
 
-async def finish(request: fastapi.Request) -> fastapi.Response:
+def account(
+    site: installation.Installation, session: registry.Session
+) -> values.Account:
+    """Returns the verified identity and role for library operations."""
+    return values.Account(
+        site.config.issuer,
+        session.subject,
+        session.person.name,
+        session.person.is_administrator,
+    )
+
+
+async def finish(
+    request: fastapi.Request, store: template_store.TemplateStore
+) -> fastapi.Response:
     """Returns the redirect that sets or clears the browser's cookie."""
     site = installation.active(request)
     if not site:
@@ -110,6 +127,9 @@ async def finish(request: fastapi.Request) -> fastapi.Response:
     site.registry.close(request.session.pop("previous", ""))
     try:
         session = await _exchange(site, request)
+        await concurrency.run_in_threadpool(
+            store.database.rename_uploader, account(site, session)
+        )
         cookie = site.registry.open(session, request.session["generation"])
     except PermissionError as error:
         return _clear(_error("not_allowed", error))

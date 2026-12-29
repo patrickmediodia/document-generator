@@ -14,6 +14,7 @@ _LOGGER = logging.getLogger("uvicorn.error")
 # Any other refusal is 422.
 _STATUSES = {
     api_models.ErrorCode.REQUEST_NOT_ALLOWED: 403,
+    api_models.ErrorCode.NOT_PERMITTED: 403,
     api_models.ErrorCode.TEMPLATE_NOT_FOUND: 404,
     api_models.ErrorCode.TEMPLATE_IN_RECYCLE_BIN: 404,
     api_models.ErrorCode.FILE_TOO_LARGE: 413,

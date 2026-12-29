@@ -954,7 +954,7 @@ components:
         may_delete:
           title: May Delete
           type: boolean
-          description: Whether this person may delete it. Without sign-in, always true.
+          description: May this person delete it? Always true without sign-in.
         uploaded_by:
           title: Uploaded By
           anyOf:
@@ -1014,7 +1014,7 @@ components:
         may_delete:
           title: May Delete
           type: boolean
-          description: Whether this person may delete it. Without sign-in, always true.
+          description: May this person delete it? Always true without sign-in.
         uploaded_by:
           title: Uploaded By
           anyOf:
@@ -1087,7 +1087,7 @@ components:
         may_delete:
           title: May Delete
           type: boolean
-          description: Whether this person may delete it. Without sign-in, always true.
+          description: May this person delete it? Always true without sign-in.
         uploaded_by:
           title: Uploaded By
           anyOf:
@@ -1154,7 +1154,7 @@ components:
         may_delete:
           title: May Delete
           type: boolean
-          description: Whether this person may delete it. Without sign-in, always true.
+          description: May this person delete it? Always true without sign-in.
         uploaded_by:
           title: Uploaded By
           anyOf:

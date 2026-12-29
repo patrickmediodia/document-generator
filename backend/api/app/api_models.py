@@ -129,7 +129,7 @@ class DeletedTemplate(BaseModel):
     sha256: str = Field(..., pattern="^[0-9a-f]{64}$", title="Sha256")
     may_delete: StrictBool = Field(
         ...,
-        description="Whether this person may delete it. Without sign-in, always true.",
+        description="May this person delete it? Always true without sign-in.",
         title="May Delete",
     )
     uploaded_by: str | None = Field(
@@ -147,7 +147,7 @@ class TemplateSummary(BaseModel):
     field_count: int = Field(..., ge=0, title="Field Count")
     may_delete: StrictBool = Field(
         ...,
-        description="Whether this person may delete it. Without sign-in, always true.",
+        description="May this person delete it? Always true without sign-in.",
         title="May Delete",
     )
     uploaded_by: str | None = Field(
@@ -232,7 +232,7 @@ class Template(BaseModel):
     notices: list[Notice] = Field(..., title="Notices")
     may_delete: StrictBool = Field(
         ...,
-        description="Whether this person may delete it. Without sign-in, always true.",
+        description="May this person delete it? Always true without sign-in.",
         title="May Delete",
     )
     uploaded_by: str | None = Field(
@@ -259,7 +259,7 @@ class StoredTemplate(BaseModel):
     )
     may_delete: StrictBool = Field(
         ...,
-        description="Whether this person may delete it. Without sign-in, always true.",
+        description="May this person delete it? Always true without sign-in.",
         title="May Delete",
     )
     uploaded_by: str | None = Field(

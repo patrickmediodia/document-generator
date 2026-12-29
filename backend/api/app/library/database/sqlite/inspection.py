@@ -79,7 +79,9 @@ def _unreadable_templates(session: orm.Session) -> list[str]:
     for row, identifier, *values_of_row in session.execute(one_at_a_time):
         try:
             found = (identifier, *values_of_row)
-            rows.template([_decoded(each) for each in found])
+            rows.from_details(
+                [_decoded(each) for each in found], allowed=True, uploader=None
+            )
         except RecursionError, TypeError, ValueError:
             shown = operations.shown_id(identifier)
             unreadable.append(f"row {row} (id {shown!r:.38})")

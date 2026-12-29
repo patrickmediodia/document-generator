@@ -130,7 +130,9 @@ def get_template(
     },
 )
 def delete_template(
-    template_id: uuid.UUID, recycle_bin: dependencies.RecycleBinDep
+    template_id: uuid.UUID,
+    recycle_bin: dependencies.RecycleBinDep,
+    account: dependencies.AccountDep,
 ) -> None:
     """Moves one template to the recycle bin."""
-    recycle_bin.move(template_id)
+    recycle_bin.move(template_id, account)
