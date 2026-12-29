@@ -1,6 +1,7 @@
 /* Deletes one template in the bin for good. */
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {unlessRunning} from '@/components/unless-running';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
@@ -61,11 +62,6 @@ export function usePurge(
   return {
     isDeleting: isPending,
     failure: reasonOf(error),
-    confirm() {
-      // Asked anew, as the page may not be drawn since the last press.
-      if (client.isMutating({mutationKey}) === 0) {
-        mutate();
-      }
-    },
+    confirm: () => unlessRunning(client, {mutationKey}, mutate),
   };
 }

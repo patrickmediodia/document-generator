@@ -9,6 +9,7 @@ import {
 import {restoreTemplate} from '@/api/sdk.gen';
 import type {TemplateName} from '@/api/types.gen';
 import {askAgain} from '@/components/ask-again';
+import {unlessRunning} from '@/components/unless-running';
 import {dropIfLeft, failureOf} from '@/lib/api-failure';
 
 /** What the form says about a template that is, or was, in the bin. */
@@ -75,11 +76,10 @@ export function useRestoreTemplate(
   return {
     isRestoring: isPending,
     restore(oldName) {
-      // Asked anew, as the page may not be drawn since the last press.
-      if (client.isMutating({mutationKey}) === 0) {
+      unlessRunning(client, {mutationKey}, () => {
         sentRef.current = new AbortController();
         mutate({oldName, signal: sentRef.current.signal});
-      }
+      });
     },
   };
 }

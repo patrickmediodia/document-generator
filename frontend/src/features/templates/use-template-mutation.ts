@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query';
 
 import type {TemplateName} from '@/api/types.gen';
+import {unlessRunning} from '@/components/unless-running';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
@@ -64,14 +65,14 @@ export function useTemplateMutation<Data>({
   return {
     pending: new Set(running.filter((id) => id !== undefined)),
     run(template) {
-      // Asked anew, as the page may not be drawn since the last press.
-      const isRunning = client.isMutating({
-        mutationKey,
-        predicate: ({state}) => templateIdOf(state.variables) === template.id,
-      });
-      if (isRunning === 0) {
-        mutate(template);
-      }
+      unlessRunning(
+        client,
+        {
+          mutationKey,
+          predicate: ({state}) => templateIdOf(state.variables) === template.id,
+        },
+        () => mutate(template),
+      );
     },
   };
 }

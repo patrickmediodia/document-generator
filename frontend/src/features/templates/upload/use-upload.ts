@@ -3,6 +3,7 @@ import {useAnnounce} from '@fluentui/react-components';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 
+import {unlessRunning} from '@/components/unless-running';
 import {isolated} from '@/lib/isolate-name';
 import {failureOf} from '@/lib/api-failure';
 
@@ -72,11 +73,6 @@ export function useUpload({
     onSettled: () => refresh(),
   });
 
-  // Asked anew, as the page may not be drawn since the last file.
-  function isSending() {
-    return client.isMutating({mutationKey}) > 0;
-  }
-
   function begin() {
     // The old message goes away, so focus cannot stay in it.
     if (resultRef.current?.contains(document.activeElement) === true) {
@@ -98,22 +94,24 @@ export function useUpload({
   return {
     fileName: isPending ? variables.upload.file.name : undefined,
     start([first, ...others]) {
-      if (isSending() || !first) {
+      if (!first) {
         return;
       }
-      begin();
-      const checked = checkFiles([first, ...others]);
-      if ('refused' in checked) {
-        onFinish(checked.refused);
-      } else {
-        send(checked.upload, false);
-      }
+      unlessRunning(client, {mutationKey}, () => {
+        begin();
+        const checked = checkFiles([first, ...others]);
+        if ('refused' in checked) {
+          onFinish(checked.refused);
+        } else {
+          send(checked.upload, false);
+        }
+      });
     },
     retry(upload, afterNoAnswer) {
-      if (!isSending()) {
+      unlessRunning(client, {mutationKey}, () => {
         begin();
         send(upload, afterNoAnswer);
-      }
+      });
     },
   };
 }
