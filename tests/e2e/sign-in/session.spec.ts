@@ -452,6 +452,28 @@ test('late sign-out confirmation preserves answers entered after recovery', asyn
   await expect(field).toHaveValue('');
 });
 
+test('a late sign-out keeps a blurred form covered until a fresh check on focus', async ({
+  page,
+  browserName,
+}) => {
+  await startForm(page, `Covered ${browserName}`);
+  const field = page.getByRole('textbox', {name: 'Client'});
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(field).toBeHidden();
+  const checked = page.waitForResponse('/api/session');
+  await sendSessionSignal(page, 'signedOut');
+  await (await checked).finished();
+  const release = await holdRequests(page, '/api/session');
+  await expect(page.getByText('Checking your session…')).toBeVisible();
+  await expect(field).toBeHidden();
+  const returning = page.waitForRequest('/api/session');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await returning;
+  await expect(field).toBeHidden();
+  release();
+  await expect(field).toHaveValue('Unsent');
+});
+
 test.describe('sign-out retry', () => {
   test.use({
     expectedErrors: async ({browserName}, use) => {

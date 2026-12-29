@@ -61,6 +61,7 @@ export class TabSession {
   private notify: (() => void) | undefined;
   private revision = 0;
   private entering = true;
+  private inactive = false;
   private logoutReported = false;
   private channel: BroadcastChannel | undefined;
   readonly snapshot = (): SessionState => this.state;
@@ -113,20 +114,19 @@ export class TabSession {
       typeof BroadcastChannel === 'undefined'
         ? undefined
         : new BroadcastChannel('document-session');
-    let inactive = false;
     const cover = () => {
       if (
         this.state.person &&
         ['open', 'checking'].includes(this.state.phase)
       ) {
-        inactive = true;
+        this.inactive = true;
         this.revision += 1;
         lockWork();
         this.update({phase: 'checking'});
       }
     };
     const returned = () => {
-      inactive = false;
+      this.inactive = false;
       if (this.state.phase === 'open' && !this.state.person) {
         return;
       }
@@ -159,7 +159,7 @@ export class TabSession {
     this.channel?.addEventListener(
       'message',
       (event: MessageEvent<unknown>) => {
-        if (event.data === 'changed' && !inactive) {
+        if (event.data === 'changed' && !this.inactive) {
           returned();
         } else {
           this.siblingLogout(event.data);
@@ -262,6 +262,12 @@ export class TabSession {
 
   private resume(person: Person | null) {
     const changed = person?.account_tag !== this.state.person?.account_tag;
+    if (this.inactive) {
+      if (changed) {
+        this.discard('checking');
+      }
+      return;
+    }
     openWork(
       person?.account_tag,
       (changedAccount) => this.interrupt(changedAccount),
@@ -309,12 +315,12 @@ export class TabSession {
       });
   }
 
-  private discard() {
+  private discard(phase: 'leaving' | 'checking' = 'leaving') {
     this.revision += 1;
     lockWork();
     this.checks.clear();
     this.update({
-      phase: 'leaving',
+      phase,
       generation: this.state.generation + 1,
       person: null,
       message: undefined,
