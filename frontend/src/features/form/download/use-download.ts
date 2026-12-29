@@ -3,6 +3,7 @@ import {useAnnounce} from '@fluentui/react-components';
 import {useMutation} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
+import {useLatestMessage} from '@/components/message';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
@@ -11,6 +12,7 @@ import type {Answers} from '../answers';
 import {createDocument} from '../form-api';
 import type {DocumentFormat} from '../form-api';
 import type {FormField} from '../form-template';
+import {useRestoreTemplate} from '../use-restore-template';
 import type {BinOutcome} from '../use-restore-template';
 import {saveFile} from './save-file';
 
@@ -19,52 +21,44 @@ export type Outcome =
   | {kind: 'invalid'; count: number}
   /** The file holds these answers, which may have changed meanwhile. */
   | {kind: 'saved'; fileName: string; answers: Answers}
-  | {kind: 'refused'; reason: string}
-  | {kind: 'unanswered'}
-  /** The template was deleted for good meanwhile. */
-  | {kind: 'gone'}
+  | {kind: 'failed'; reason: string | undefined}
   | BinOutcome;
 
 /** The outcomes that show that the template can or cannot be filled. */
 const showsWhetherGone: Partial<Record<Outcome['kind'], boolean>> = {
-  gone: true,
   binned: true,
   purged: true,
   saved: false,
   restored: false,
 };
 
-/** An outcome with a number that is new for every one. */
-interface Result {
-  id: number;
-  outcome: Outcome;
-}
-
 function toOutcome(failure: Exclude<Failure, {kind: 'cancelled'}>): Outcome {
   if (failure.kind === 'unanswered') {
-    return {kind: 'unanswered'};
+    return {kind: 'failed', reason: undefined};
   }
   if (failure.code === 'template_in_recycle_bin') {
     const {sameName} = failure;
     return {kind: 'binned', ...(sameName && {sameName})};
   }
   return failure.code === 'template_not_found'
-    ? {kind: 'gone'}
-    : {kind: 'refused', reason: failure.message};
+    ? {kind: 'purged'}
+    : {kind: 'failed', reason: failure.message};
 }
 
 const extensions: Record<DocumentFormat, string> = {word: 'docx', pdf: 'pdf'};
 
 interface Download {
-  result: Result | undefined;
+  id: number;
+  outcome: Outcome | undefined;
   isPreparing: boolean;
   /**
    * The kind of file being made. Null while a restore runs, whose answer a
    * download would replace, so none can be asked for either.
    */
   preparing: DocumentFormat | null | undefined;
-  /** A restore has started. Its report ends it. */
-  noteRestore: () => void;
+  restore: () => void;
+  isRestoring: boolean;
+  restoreRunning: () => boolean;
   /** The kind asked for last, which a preparation and its result are about. */
   format: DocumentFormat;
   /** The template turned out to be deleted. */
@@ -154,35 +148,32 @@ export function useDownload({
   fields,
   onSaved,
   restored,
-}: DownloadTarget): Download {
-  const [latest, setLatest] = useState<{id: number; outcome?: Outcome}>({
-    id: 0,
-    ...(restored && {outcome: restored}),
-  });
-  const {id, outcome} = latest;
-  const [isRestoring, setIsRestoring] = useState(false);
+  onRenamed,
+}: DownloadTarget & {onRenamed: (name: string) => void}): Download {
+  const {
+    id,
+    message: outcome,
+    show,
+    clear,
+  } = useLatestMessage<Outcome>(restored);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
   const {announce} = useAnnounce();
 
   function report(next: Outcome) {
-    setIsRestoring(false);
     // Other outcomes, such as a failed request, say nothing about it.
     setIsGone((last) => showsWhetherGone[next.kind] ?? last);
-    setLatest((last) => ({id: last.id + 1, outcome: next}));
+    show(next);
   }
 
-  const dismiss = useCallback(() => setLatest((last) => ({id: last.id})), []);
-  const dismissStale = useCallback(
-    () =>
-      setLatest((last) =>
-        last.outcome?.kind === 'binned' ||
-        // A second try may be running, and its answer is heard here.
-        last.outcome?.kind === 'restoreFailed'
-          ? last
-          : {id: last.id},
-      ),
-    [],
+  const {isRestoring, restore, running} = useRestoreTemplate(
+    templateId,
+    (next) => {
+      if (next.kind === 'restored') {
+        onRenamed(next.name);
+      }
+      report(next);
+    },
   );
 
   const {isPreparing, make, cancel} = useDocument({
@@ -194,21 +185,31 @@ export function useDownload({
   });
 
   return {
-    result: outcome && {id, outcome},
+    id,
+    outcome,
     isPreparing,
     preparing: preparingOf(isRestoring, isPreparing, format),
-    noteRestore: () => setIsRestoring(true),
+    isRestoring,
+    restore: () => restore(templateName),
+    restoreRunning: running,
     format,
     isGone,
     send(answers, asked) {
-      dismiss();
+      clear();
       setFormat(asked);
       announce('Preparing…', {polite: true});
       make(answers, asked);
     },
     report,
-    dismiss,
-    dismissStale,
+    dismiss: clear,
+    dismissStale: useCallback(
+      () =>
+        clear(
+          (current) =>
+            current.kind !== 'binned' && current.kind !== 'restoreFailed',
+        ),
+      [clear],
+    ),
     cancel,
   };
 }

@@ -11,9 +11,10 @@ import {isolated} from '@/lib/isolate-name';
 import {failureOf} from '@/lib/api-failure';
 
 import {checkFiles} from './check-files';
-import {describeUpload} from './describe-upload';
-import type {ResultMessage} from '../results/result-message';
+import {describeUpload} from '../messages/describe-upload';
+import type {GalleryMessage} from '../messages/gallery-message';
 import type {TemplateSummary} from '../template-answers';
+import {useGallerySession} from '../gallery-context';
 import {useTemplateLists} from '../template-lists';
 import {uploadTemplate} from '../templates-api';
 import type {Upload} from '../templates-api';
@@ -26,7 +27,7 @@ const mutationKey = ['upload'];
 interface UploadOptions {
   refs: GalleryRefs;
   onStart: () => void;
-  onFinish: (message: ResultMessage, added?: TemplateSummary) => void;
+  onFinish: (message: GalleryMessage, added?: TemplateSummary) => void;
 }
 
 interface Sending extends Upload {
@@ -48,6 +49,7 @@ export function useUpload({
   onFinish,
 }: UploadOptions): UploadControl {
   const client = useQueryClient();
+  const {watchBin} = useGallerySession().messages;
   const {refresh} = useTemplateLists();
   const [fileName] = useMutationState({
     filters: {mutationKey, status: 'pending'},
@@ -62,10 +64,14 @@ export function useUpload({
   const {announce} = useAnnounce();
   const {mutate} = useMutation({
     mutationKey,
+    onMutate: watchBin,
     mutationFn: async (upload: Sending) =>
       uploadTemplate(upload, new AbortController().signal),
-    onSuccess(data, {afterNoAnswer, ...upload}) {
+    onSuccess(data, {afterNoAnswer, ...upload}, {removed}) {
       const isBinned = data.deletedAt !== undefined;
+      if (isBinned && removed.has(data.summary.id)) {
+        return;
+      }
       const added = isBinned ? undefined : data.summary;
       const result = {kind: 'ok', data} as const;
       onFinish(describeUpload(upload, result, afterNoAnswer), added);
@@ -76,7 +82,10 @@ export function useUpload({
         onFinish(describeUpload(upload, failure, afterNoAnswer));
       }
     },
-    onSettled: () => refresh(),
+    onSettled(...[, , , check]) {
+      check?.stop();
+      refresh();
+    },
   });
 
   function begin() {

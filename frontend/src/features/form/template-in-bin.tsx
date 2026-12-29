@@ -95,9 +95,12 @@ function explain(
   const why = sameName
     ? `Another template is called "${isolated(sameName.name)}" now, and may have replaced this one.`
     : 'Restore it to use it.';
-  return outcome?.kind === 'restoreFailed'
-    ? `${why} Couldn't restore it. ${outcome.reason ?? "The app didn't respond."}`
-    : why;
+  if (outcome?.kind !== 'restoreFailed') {
+    return why;
+  }
+  return outcome.reason === undefined
+    ? `${why} Couldn't confirm that it was restored. The app didn't respond.`
+    : `${why} Couldn't restore it. ${outcome.reason}`;
 }
 
 interface TemplateInBinProps {

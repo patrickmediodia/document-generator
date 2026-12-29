@@ -198,7 +198,7 @@ test.describe(() => {
     await backToGallery(page);
 
     await expect(page.getByRole('link', {name: 'Invoice'})).toBeFocused();
-    await expect(page.getByText('has just been deleted')).toBeVisible();
+    await expect(page.getByText('was deleted for good')).toBeVisible();
   });
 });
 
@@ -266,4 +266,47 @@ test('returns to the same search, scroll position and card before the list arriv
   release();
   await expect(last).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(top);
+});
+
+test('announces an earlier upload again on return from the bin', async ({
+  page,
+}) => {
+  const said = await recordAnnouncements(page);
+  await page.goto('/');
+  await chooseFile(page, wordUpload('Offer.docx'));
+  await expect.poll(() => said.join(' ')).toContain('Offer uploaded.');
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
+  said.length = 0;
+  await page.goBack();
+  await expect.poll(() => said.join(' ')).toContain('Offer uploaded.');
+});
+
+async function openBinDuringDelete(page: Page) {
+  await addTemplates(page.request, 'Offer');
+  await page.goto('/');
+  const release = await holdRequests(page, '/api/templates/*');
+  const sent = page.waitForRequest('/api/templates/*');
+  await page.getByRole('button', {name: 'Delete Offer'}).click();
+  await sent;
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
+  return release;
+}
+
+test('forgets a deletion that finishes in the bin', async ({page}) => {
+  const release = await openBinDuringDelete(page);
+  release();
+  await expect(page.getByRole('button', {name: 'Restore Offer'})).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText('Add your first template')).toBeVisible();
+  await expect(page.getByRole('group')).toHaveCount(0);
+});
+
+test('shows a deletion that finishes after returning', async ({page}) => {
+  const release = await openBinDuringDelete(page);
+  await page.goBack();
+  await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
+  release();
+  await expect(page.getByRole('button', {name: 'Undo'})).toBeVisible();
 });

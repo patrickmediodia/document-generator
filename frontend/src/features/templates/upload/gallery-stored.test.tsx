@@ -132,7 +132,7 @@ test('moves to the card, after clearing a search that hides it', async () => {
   expect(markedCards()).toStrictEqual(['Invoice']);
 });
 
-test('says so if the template has just been deleted', async () => {
+test('says so if the template was deleted for good', async () => {
   let uploads = 0;
   const {requests} = await openLibrary({
     upload: () => {
@@ -151,7 +151,7 @@ test('says so if the template has just been deleted', async () => {
   button('Show template').focus();
   fireEvent.click(button('Show template'));
 
-  await screen.findByText('"Invoice" has just been deleted.');
+  await screen.findByText('"Invoice" was deleted for good.');
   expect(screen.getByText('You can upload your file again.')).toBeDefined();
   expect(cardNames()).toStrictEqual(['New', 'Old']);
   await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
@@ -177,7 +177,7 @@ test('keeps focus on the page when the next frame comes before the redraw', asyn
 
   fireEvent.click(button('Show template'));
 
-  await screen.findByText('"Invoice" has just been deleted.');
+  await screen.findByText('"Invoice" was deleted for good.');
   await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
 });
 
@@ -196,7 +196,7 @@ test('leaves a newer message alone when a late answer says deleted', async () =>
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
   );
-  expect(screen.queryByText(/has just been deleted/u)).toBeNull();
+  expect(screen.queryByText(/was deleted for good/u)).toBeNull();
 });
 
 test('keeps focus if the answer lands before an earlier redraw ends', async () => {
@@ -278,7 +278,11 @@ async function openAnswering(...answers: (() => Response)[]) {
 /** Selects "Try again" on so many messages, one after the other. */
 async function tryAgain(times: number): Promise<void> {
   if (times > 0) {
-    fireEvent.click(await screen.findByRole('button', {name: 'Try again'}));
+    const retry = await screen.findByRole('button', {name: 'Try again'});
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', {name: 'Try again'})).not.toBe(retry),
+    );
     await tryAgain(times - 1);
   }
 }
@@ -321,9 +325,12 @@ test.each([
   async ({answers, retries}) => {
     await openAnswering(...answers);
     chooseFiles(wordFile('Other.docx'));
-    await screen.findByRole('button', {name: 'Try again'});
+    const first = await screen.findByRole('button', {name: 'Try again'});
 
     chooseFiles(wordFile('Invoice copy.docx'));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', {name: 'Try again'})).not.toBe(first),
+    );
     await tryAgain(retries);
 
     await screen.findByText('This template is already here.');

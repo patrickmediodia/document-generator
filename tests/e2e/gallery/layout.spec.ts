@@ -125,6 +125,35 @@ async function startUpload(page: Page, name: string) {
   return held;
 }
 
+async function expectRefusalToFit(page: Page, name: string) {
+  const upload = await startUpload(page, name);
+  // Catch overflow before Fluent measures the bar and wraps the message.
+  const firstOverflow = await page.evaluateHandle(() => {
+    const overflow: number[] = [];
+    const observer = new MutationObserver(() => {
+      if (document.body.textContent.includes('Try again')) {
+        const root = document.documentElement;
+        overflow.push(root.scrollWidth - root.clientWidth);
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, {childList: true, subtree: true});
+    return overflow;
+  });
+  await upload.fulfill({
+    status: 503,
+    json: {code: 'server_busy', message: `Busy with ${name}.`},
+  });
+  const retry = page.getByRole('button', {name: 'Try again'});
+  await expect(retry).toBeVisible();
+  expect(await firstOverflow.jsonValue()).toStrictEqual([0]);
+  await expectNothingClipped(page);
+  await expect(retry).toBeInViewport({ratio: 1});
+  await expect(page.getByRole('button', {name: 'Dismiss'})).toBeInViewport({
+    ratio: 1,
+  });
+}
+
 async function expectUploadStatesToFit(
   page: Page,
   name: string,
@@ -152,13 +181,7 @@ async function expectUploadStatesToFit(
   await expect(page.getByText('Left as it is')).toBeVisible();
   await expectNothingClipped(page);
 
-  const second = await startUpload(page, name);
-  await second.fulfill({
-    status: 503,
-    json: {code: 'server_busy', message: `Busy with ${name}.`},
-  });
-  await expect(page.getByRole('button', {name: 'Try again'})).toBeVisible();
-  await expectNothingClipped(page);
+  await expectRefusalToFit(page, name);
 
   const third = await startUpload(page, name);
   await third.abort();

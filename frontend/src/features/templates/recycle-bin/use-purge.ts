@@ -1,4 +1,5 @@
 /* Deletes one template in the bin for good. */
+import {useState} from 'react';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
 import {unlessRunning} from '@/components/unless-running';
@@ -12,6 +13,8 @@ interface Purge {
   isDeleting: boolean;
   /** Why the last attempt failed. */
   failure: string | undefined;
+  id: number;
+  dismiss: () => void;
   confirm: () => void;
 }
 
@@ -36,7 +39,7 @@ function reasonOf(error: Error | null): string | undefined {
   }
   return failure.kind === 'refused'
     ? failure.message
-    : "The app didn't respond. Try again.";
+    : "The app didn't respond.";
 }
 
 export function usePurge(
@@ -44,9 +47,10 @@ export function usePurge(
   {onPurged, onLeftBin}: PurgeOptions,
 ): Purge {
   const client = useQueryClient();
+  const [id, setId] = useState(0);
   const {refresh} = useTemplateLists();
   const mutationKey = ['purge', templateId];
-  const {mutate, isPending, error} = useMutation({
+  const {mutate, isPending, error, submittedAt, reset} = useMutation({
     mutationKey,
     // Leaving the page does not end a deletion that has been confirmed.
     mutationFn: async () => purgeTemplate(templateId),
@@ -59,9 +63,14 @@ export function usePurge(
     onSettled: () => refresh(),
   });
 
+  if (error && id !== submittedAt) {
+    setId(submittedAt);
+  }
   return {
     isDeleting: isPending,
     failure: reasonOf(error),
+    id,
+    dismiss: reset,
     confirm: () => unlessRunning(client, {mutationKey}, mutate),
   };
 }

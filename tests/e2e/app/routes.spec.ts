@@ -122,6 +122,9 @@ test.describe(() => {
     await expect(
       page.getByText(/Couldn't load the recycle bin/u),
     ).toBeVisible();
+    await expect(
+      page.getByText('Check that the app is running, then try again.'),
+    ).toBeVisible();
     expect(loads).toBe(2);
   });
 });

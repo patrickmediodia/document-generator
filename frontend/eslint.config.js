@@ -17,6 +17,8 @@ import {
   noOtherFeatures,
   noPackages,
   noReactCode,
+  oneMessageArea,
+  oneProvider,
   restrictImports,
 } from './eslint/imports.js';
 import {confusingGlobals, everyFile} from './eslint/javascript.js';
@@ -92,7 +94,7 @@ export default defineConfig(
   {
     files: ['src/{app,routes}/**/*.{ts,tsx}'],
     ignores: testFiles,
-    rules: restrictImports(dataImports, []),
+    rules: restrictImports(dataImports, [oneMessageArea]),
   },
   {
     files: ['src/features/**/*.{ts,tsx}'],
@@ -120,6 +122,10 @@ export default defineConfig(
       ...restrictImports([...dataImports, noApp, noFeatures]),
       ...restrictSyntax(...applicationSyntax, lazyImport),
     },
+  },
+  {
+    files: ['src/components/message-area.tsx'],
+    rules: restrictImports([...dataImports, noApp, noFeatures], [oneProvider]),
   },
   {
     files: ['src/lib/**/*.{ts,tsx}'],

@@ -13,17 +13,13 @@ import {unlessRunning} from '@/components/unless-running';
 import {dropIfLeft, failureOf} from '@/lib/api-failure';
 
 /** What the form says about a template that is, or was, in the bin. */
-export type BinOutcome = (
+export type BinOutcome =
   | {kind: 'binned'; sameName?: TemplateName}
   | {kind: 'restored'; oldName: string; name: string}
   /** Deleted for good meanwhile. */
   | {kind: 'purged'}
   /** The reason is the API's own, if it gave one. */
-  | {kind: 'restoreFailed'; reason: string | undefined}
-) & {
-  /** Set when the person was still on the message that asked for this. */
-  takesFocus?: boolean;
-};
+  | {kind: 'restoreFailed'; reason: string | undefined};
 
 interface Restoring {
   oldName: string | undefined;
@@ -33,7 +29,11 @@ interface Restoring {
 export function useRestoreTemplate(
   templateId: string,
   onDone: (outcome: BinOutcome) => void,
-): {isRestoring: boolean; restore: (oldName: string | undefined) => void} {
+): {
+  isRestoring: boolean;
+  running: () => boolean;
+  restore: (oldName: string | undefined) => void;
+} {
   const client = useQueryClient();
   const sentRef = useRef<AbortController>(null);
   // Without what asked for it, nothing is left to hear the answer.
@@ -73,6 +73,7 @@ export function useRestoreTemplate(
 
   return {
     isRestoring: isPending,
+    running: () => client.isMutating({mutationKey}) > 0,
     restore(oldName) {
       unlessRunning(client, {mutationKey}, () => {
         sentRef.current = new AbortController();

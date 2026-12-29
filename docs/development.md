@@ -64,7 +64,7 @@ frontend/src/
       delete/     moving a template to the recycle bin
       restore/    bringing one back
       recycle-bin/ the recycle bin's page, loaded when first opened
-      results/    success and error messages
+      messages/   gallery and recycle bin messages
     form/         one template's form and the answers put in it
       fields/     the control for each kind of field
       download/   drawer footer, its messages and dialogs, saving the file
@@ -78,7 +78,8 @@ frontend/src/
 - Inside a large feature, group files by what the user does, not by kind.
 - Features do not import from each other. `app/` connects them.
 - `routes/` connects pages to addresses. `app/` keeps the drawer mounted until
-  it slides away and loads the form and its recycle bin messages on demand.
+  it slides away. It loads the form and its recycle bin messages together when
+  a form first opens.
 - `components/` and `lib/` never import from a feature or from `app/`.
 - The generated client is set up in `lib/api-config.ts`: the address, the time
   limit, and the failure that a request throws. Only `lib/` changes it. Read the
@@ -105,6 +106,22 @@ frontend/src/
   [`tests/e2e/`](../tests/e2e/).
 
 ESLint enforces the import rules.
+
+### Add a message
+
+1. Describe the event with a [`Message`](../frontend/src/components/message.ts)
+   in `describe-upload.ts`, `describe-change.ts` or `describe-outcome.ts`.
+   Share template wording in [`template-words.ts`](../frontend/src/lib/template-words.ts).
+   Use `isolated` for names and keep server text as sent.
+2. Give each button a label and either a typed `link` or a `does` value.
+   Handle the action on the page that shows the message. Keep callbacks and
+   form answers out of the message.
+3. Show it through [`MessageArea`](../frontend/src/components/message-area.tsx).
+   Call `show` from `useLatestMessage` when the action ends. For “Show template”,
+   call `replace` with the original ID so a late reply cannot replace a newer
+   message. Move focus before dismissal. Keep messages until they no longer apply.
+4. Test the words, actions, focus and announcement. Check both narrow and wide
+   windows because the button order changes when a message wraps.
 
 ### Add a page
 

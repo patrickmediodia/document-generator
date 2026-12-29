@@ -9,7 +9,8 @@ import {failureOf} from '@/lib/api-failure';
 import {getTemplate} from '@/api/sdk.gen';
 import type {TemplateName} from '@/api/types.gen';
 
-import type {ResultMessage} from './result-message';
+import {useGallerySession} from '../gallery-context';
+import {missingTemplate} from './describe-upload';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
 
@@ -21,21 +22,17 @@ interface Shown {
 
 interface ShowStoredOptions {
   refs: GalleryRefs;
-  /** The message on screen. */
-  result: {id: number} | undefined;
   /** Makes sure that nothing hides the card. */
   onReveal: () => void;
   remove: (templateId: string) => void;
-  replace: (resultId: number, message: ResultMessage) => void;
 }
 
 export function useShowStored({
   refs: {markedCardRef, resultRef, headingRef},
-  result: onScreen,
   onReveal,
   remove,
-  replace,
 }: ShowStoredOptions): (shown: Shown) => void {
+  const {id: shownId, replace, watchBin} = useGallerySession().messages;
   // What had focus in the gallery when a card was removed, until it leaves the
   // page.
   const focusedRef = useRef<Element>(null);
@@ -54,7 +51,7 @@ export function useShowStored({
 
   function tellIfGone(error: unknown, {template: {id, name}, upload}: Shown) {
     const failure = failureOf(error);
-    if (failure.kind !== 'refused' || onScreen === undefined) {
+    if (failure.kind !== 'refused') {
       return;
     }
     if (!isDeleted(failure.code)) {
@@ -66,7 +63,7 @@ export function useShowStored({
     const focused = document.activeElement;
     focusedRef.current = gallery?.contains(focused) === true ? focused : null;
     remove(id);
-    replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
+    replace(shownId, missingTemplate({id, name}, upload, inRecycleBin));
   }
 
   return (shown) => {
@@ -78,9 +75,16 @@ export function useShowStored({
     });
 
     // Not a query: a form that opens meanwhile must not wait for this answer.
+    const check = watchBin();
     getTemplate({
       path: {template_id: shown.template.id},
       throwOnError: true,
-    }).catch((error: unknown) => tellIfGone(error, shown));
+    })
+      .catch((error: unknown) => {
+        if (!check.removed.has(shown.template.id)) {
+          tellIfGone(error, shown);
+        }
+      })
+      .finally(check.stop);
   };
 }

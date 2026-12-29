@@ -23,3 +23,17 @@ export function deletedForGoodWords(name: string): {
     text: 'If you still have the Word file, upload it again.',
   };
 }
+
+export function changeFailed(
+  action: 'delete' | 'restore',
+  name: string,
+  reason: string | undefined,
+): {title: string; text: string} {
+  const quoted = `"${isolated(name)}"`;
+  return reason === undefined
+    ? {
+        title: `Couldn't confirm that ${quoted} was ${action === 'delete' ? 'deleted' : 'restored'}.`,
+        text: "The app didn't respond.",
+      }
+    : {title: `Couldn't ${action} ${quoted}.`, text: reason};
+}

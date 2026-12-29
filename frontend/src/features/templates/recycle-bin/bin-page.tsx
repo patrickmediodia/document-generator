@@ -20,8 +20,11 @@ import {binQuery, useTemplateLists} from '../template-lists';
 import {nameId} from './bin-name-id';
 import {PurgeDialog} from './purge-dialog';
 import {useRestore} from '../restore/use-restore';
-import {ResultBar} from '../results/result-bar';
-import {useResult} from '../results/use-result';
+import {MessageArea} from '@/components/message-area';
+import {useLatestMessage} from '@/components/message';
+import {leftBin} from '../messages/describe-change';
+import type {GalleryMessage, RestoreAction} from '../messages/gallery-message';
+import {useGallerySession} from '../gallery-context';
 import {useKeptFocus} from '../use-kept-focus';
 import {useServerList} from '../use-server-list';
 
@@ -118,7 +121,9 @@ function useStable<Value>(call: (value: Value) => void) {
 
 export function BinPage(): ReactElement {
   const styles = useStyles();
-  const {result, show, clear} = useResult();
+  const {id, message, show, clear} =
+    useLatestMessage<GalleryMessage<RestoreAction>>();
+  const {messages} = useGallerySession();
   const resultRef = useRef<HTMLDivElement>(null);
   const [doomed, setDoomed] = useState<DeletedTemplate>();
   const isCovered = doomed !== undefined;
@@ -148,8 +153,9 @@ export function BinPage(): ReactElement {
   function answered(kind: 'removedForGood' | 'leftBin') {
     if (doomed) {
       setDoomed(undefined);
+      messages.leftBin(doomed.id);
       remove(doomed.id);
-      show({kind, name: doomed.name});
+      show(leftBin(doomed.name, kind === 'removedForGood'));
     }
   }
 
@@ -171,19 +177,19 @@ export function BinPage(): ReactElement {
         take up space. Everyone who uses the app can restore them or delete them
         for good.
       </Body1>
-      {result && (
-        <div className={styles.message}>
-          <ResultBar
-            // A new element for every message, so that each one is announced.
-            key={result.id}
-            message={result.message}
-            refs={{resultRef, headingRef, dismissRef: headingRef}}
-            pending={restoring.restoring}
-            onClear={clear}
-            onRestore={restoring.restore}
-          />
-        </div>
-      )}
+      <MessageArea
+        className={styles.message}
+        id={id}
+        message={message}
+        resultRef={resultRef}
+        scroll="nearest"
+        onDismiss={() => {
+          headingRef.current?.focus();
+          clear();
+        }}
+        onAction={({template}) => restoring.restore(template)}
+        isBusy={({template}) => restoring.restoring.has(template.id)}
+      />
       <BinContents
         list={bin.list}
         restoring={restoring.restoring}

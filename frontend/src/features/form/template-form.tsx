@@ -78,6 +78,7 @@ export function TemplateForm({
   const download = useDownload({
     templateId,
     templateName: name,
+    onRenamed: setName,
     fields,
     onSaved: (downloaded) => setDraft((last) => ({...last, downloaded})),
     restored,
@@ -131,15 +132,7 @@ export function TemplateForm({
         answers={draft.answers}
         unfinishedDates={unfinishedDates.ids}
         download={download}
-        template={{
-          templateId,
-          name,
-          onRestore: download.noteRestore,
-          onDone: (outcome) => {
-            setName(outcome.kind === 'restored' ? outcome.name : name);
-            download.report(outcome);
-          },
-        }}
+        templateName={name}
         isInterrupted={isAsked}
         onClear={() => {
           setDraft(emptyDraft);

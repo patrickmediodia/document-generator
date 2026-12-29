@@ -496,7 +496,7 @@ test('leaves out the download when the template is deleted', async () => {
   write('Client', 'Ada');
   write('Total', '12');
   fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
-  await screen.findByText('This template was deleted.');
+  await screen.findByText('"Offer" was deleted for good.');
 
   fireEvent.click(screen.getByRole('link', {name: 'Back to templates'}));
 

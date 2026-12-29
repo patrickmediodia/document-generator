@@ -9,8 +9,7 @@ import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 import {CardMovement} from './gallery/card-movement';
 import {DropOverlay} from './upload/drop-overlay';
 import {GalleryToolbar} from './gallery/gallery-toolbar';
-import {GalleryMessages} from './results/gallery-messages';
-import {markedId} from './results/result-message';
+import {GalleryMessages} from './messages/gallery-messages';
 import {searchTemplates} from './gallery/search-templates';
 import {TemplateCollection} from './gallery/template-collection';
 import {TemplateCount} from './gallery/template-count';
@@ -66,7 +65,7 @@ export function GalleryPage({
   const pageRef = useRef<HTMLElement>(null);
   const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
     refs;
-  const {search, setSearch, fromBin} = useGallerySession();
+  const {search, setSearch, fromBin, messages} = useGallerySession();
   const dialogs = useTemplateDialogs(!isShown);
   const isCovered = !isShown || dialogs.fingerprinted !== undefined;
   const {list, templates, arrivedAt, isSettled, reload} = useServerList({
@@ -76,8 +75,10 @@ export function GalleryPage({
   useFocusFromBin(fromBin, binLinkRef);
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);
-  const {result, clear, upload, deleting, handlers, pending} =
-    useGalleryActions(refs, () => setSearch(''));
+  const {upload, deleting, onDelete, onAction, pending} = useGalleryActions(
+    refs,
+    () => setSearch(''),
+  );
   const takesDrops =
     !isCovered && list.status === 'ready' && upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);
@@ -101,10 +102,9 @@ export function GalleryPage({
       <GalleryMessages
         uploadingFile={upload.fileName}
         refs={refs}
-        result={result}
+        result={messages}
         pending={pending}
-        onClear={clear}
-        {...handlers}
+        onAction={onAction}
       />
       <TemplateCount
         shown={matches.length}
@@ -123,16 +123,16 @@ export function GalleryPage({
           headingRef.current?.focus();
           reload();
         }}
-        marked={{id: markedId(result), ref: refs.markedCardRef}}
+        marked={{id: messages.message?.card, ref: refs.markedCardRef}}
         deleting={deleting}
-        onDelete={handlers.onDelete}
+        onDelete={onDelete}
         onShowFingerprint={dialogs.showFingerprint}
       />
       {invitesDrop && <DropOverlay />}
       <TemplateDialogs {...dialogs} />
       {/* Last, so that the message is on the page when the cards move. */}
       <CardMovement
-        result={result}
+        result={messages}
         pageRef={pageRef}
         messageRef={refs.resultRef}
       />

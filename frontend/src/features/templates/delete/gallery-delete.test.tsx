@@ -265,6 +265,7 @@ test('does not claim to know what an unanswered deletion did', async () => {
   vi.useRealTimers();
 
   await screen.findByText('Couldn\'t confirm that "Invoice" was deleted.');
+  expect(screen.getByText("The app didn't respond.")).toBeDefined();
   // The list is asked for again, so that it shows what happened.
   await waitFor(() => expect(card()).toBeNull());
   expect(await requests()).toHaveLength(3);
