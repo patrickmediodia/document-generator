@@ -19,8 +19,8 @@ import {
   standInForMovements,
 } from '@/features/templates/gallery.test-helper';
 
-afterEach(() => {
-  resetApp();
+afterEach(async () => {
+  await resetApp();
   Reflect.deleteProperty(Element.prototype, 'animate');
 });
 
@@ -36,17 +36,17 @@ function renderAt(address: string) {
 }
 
 test('asks only for the bin at its address', async () => {
-  const {fetch} = renderAt('#/recycle-bin');
+  const {requests} = renderAt('#/recycle-bin');
 
   await screen.findByRole('heading', {name: 'The recycle bin is empty.'});
 
-  expect(fetch.mock.calls.map(([url]) => url)).toStrictEqual([
+  expect((await requests()).map(({path}) => path)).toStrictEqual([
     '/api/recycle-bin',
   ]);
 });
 
 test('goes to the bin from the gallery and back, to the same link', async () => {
-  const {fetch} = renderAt('#/');
+  const {requests} = renderAt('#/');
   const link = await screen.findByRole('link', {name: 'Recycle bin'});
   expect(link.getAttribute('href')).toBe('#/recycle-bin');
 
@@ -63,11 +63,9 @@ test('goes to the bin from the gallery and back, to the same link', async () => 
     ),
   );
   // The list is asked for again, as a restore changes it.
-  await waitFor(() =>
-    expect(
-      fetch.mock.calls.filter(([url]) => url === '/api/templates'),
-    ).toHaveLength(2),
-  );
+  expect(
+    (await requests()).filter(({path}) => path === '/api/templates'),
+  ).toHaveLength(2);
 });
 
 test('forgets the message about a deletion once the bin opens', async () => {

@@ -21,8 +21,8 @@ function transfer(...files: File[]) {
 }
 
 async function openLibrary() {
-  const gallery = renderGallery((request, init) =>
-    request.startsWith('GET') ? listOf(summary('Invoice')) : noAnswer(init),
+  const gallery = renderGallery((request) =>
+    request.startsWith('GET') ? listOf(summary('Invoice')) : noAnswer(),
   );
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
   return gallery;
@@ -86,35 +86,35 @@ const ignored = {
   dropEffect: 'none',
 };
 
-test('ignores a drop while the list loads', () => {
-  const {fetch} = renderGallery(async (_request, init) => noAnswer(init));
+test('ignores a drop while the list loads', async () => {
+  const {requests} = renderGallery(noAnswer);
 
   expect(dragAndDrop()).toStrictEqual(ignored);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 });
 
 test('ignores a drop when the list failed', async () => {
-  const {fetch} = renderGallery(() => refusal(503, 'No store.'));
+  const {requests} = renderGallery(() => refusal(503, 'No store.'));
   await screen.findByText('No store.');
 
   expect(dragAndDrop()).toStrictEqual(ignored);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 });
 
 test('ignores a drop during an upload', async () => {
-  const {fetch} = await openLibrary();
+  const {requests} = await openLibrary();
   chooseFiles(wordFile('First.docx'));
 
   expect(dragAndDrop()).toStrictEqual(ignored);
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await requests()).toHaveLength(2);
 });
 
 test('ignores a drop while a dialog is open', async () => {
-  const {fetch} = await openLibrary();
+  const {requests} = await openLibrary();
   fireEvent.click(
     screen.getByRole('button', {name: /^Fingerprint .* of Invoice$/u}),
   );
 
   expect(dragAndDrop()).toStrictEqual(ignored);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 });

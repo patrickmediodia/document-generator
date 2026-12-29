@@ -4,6 +4,7 @@
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
+import {later, noAnswer} from '../templates/api-answers.test-helper';
 import {hasFocus} from '../templates/gallery.test-helper';
 import {
   date,
@@ -39,8 +40,8 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
-  resetApp();
+afterEach(async () => {
+  await resetApp();
   vi.restoreAllMocks();
 });
 
@@ -52,7 +53,7 @@ function refusal(status: number, code: string, message: string): Response {
   return Response.json({code, message}, {status});
 }
 
-type MakePdf = (init: RequestInit) => Response | Promise<Response>;
+type MakePdf = (sent: Request) => Response | Promise<Response>;
 
 async function openForm(
   makePdf: MakePdf = () => pdfResponse(),
@@ -60,8 +61,8 @@ async function openForm(
 ) {
   const word = library(formFields);
   const page = renderApp(
-    (request, init) =>
-      request === `POST ${pdfsPath}` ? makePdf(init) : word(request, init),
+    (request, sent) =>
+      request === `POST ${pdfsPath}` ? makePdf(sent) : word(request, sent),
     `#/templates/${templateId}`,
   );
   await screen.findByText('Offer', {selector: 'h1'});
@@ -70,25 +71,23 @@ async function openForm(
 
 /** Opens a form whose documents arrive only when `finish` is called. */
 async function openHeldForm(response: () => Response = () => pdfResponse()) {
-  let arrive: (() => void) | undefined;
+  const file = later();
   const word = library(fields);
   renderApp(
-    async (request, init) =>
-      request.startsWith('POST ')
-        ? new Promise((resolve) => {
-            arrive = () => resolve(response());
-          })
-        : word(request, init),
+    async (request, sent) =>
+      request.startsWith('POST ') ? file.answer : word(request, sent),
     `#/templates/${templateId}`,
   );
   await screen.findByText('Offer', {selector: 'h1'});
-  return {finish: () => arrive?.()};
+  return {finish: () => file.send(response())};
 }
 
 /** The paths that documents were asked for at, in order. */
-function asked(fetch: {mock: {calls: [string, RequestInit][]}}): string[] {
-  return fetch.mock.calls.flatMap(([url, init]) =>
-    init.method === 'POST' ? [url] : [],
+async function asked(
+  requests: ReturnType<typeof renderApp>['requests'],
+): Promise<string[]> {
+  return (await requests()).flatMap(({method, path}) =>
+    method === 'POST' ? [path] : [],
   );
 }
 
@@ -136,7 +135,7 @@ function press(name: string, clicks = 1) {
 }
 
 test('saves the PDF under the template’s name, and says so', async () => {
-  const {fetch} = await openForm(() => pdfResponse('%PDF-1.7 offer'));
+  const {requests} = await openForm(() => pdfResponse('%PDF-1.7 offer'));
   fillIn();
 
   press('Download PDF');
@@ -148,30 +147,30 @@ test('saves the PDF under the template’s name, and says so', async () => {
   expect(screen.queryByText(/Your answers are still here/u)).toBeNull();
   expect(saved.map(({name}) => name)).toStrictEqual(['Offer.pdf']);
   await expect(saved[0]?.file.text()).resolves.toBe('%PDF-1.7 offer');
-  expect(asked(fetch)).toStrictEqual([pdfsPath]);
-  expect(fetch.mock.lastCall?.[1].body).toBe(
+  expect(await asked(requests)).toStrictEqual([pdfsPath]);
+  await expect((await requests()).at(-1)?.text()).resolves.toBe(
     '{"answers":{"name:Client":"Ada","name:Total":"12"}}',
   );
 });
 
 test('asks about blank fields, then makes what was asked for', async () => {
-  const {fetch} = await openForm();
+  const {requests} = await openForm();
 
   press('Download PDF');
   const dialog = await screen.findByRole('dialog', {
     name: 'Download with 2 blank fields?',
   });
-  expect(asked(fetch)).toStrictEqual([]);
+  expect(await asked(requests)).toStrictEqual([]);
   fireEvent.click(
     await within(dialog).findByRole('button', {name: 'Download'}),
   );
 
   await screen.findByText('Offer.pdf downloaded.');
-  expect(asked(fetch)).toStrictEqual([pdfsPath]);
+  expect(await asked(requests)).toStrictEqual([pdfsPath]);
 });
 
 test('sends nothing while a field is wrong', async () => {
-  const {fetch} = await openForm(undefined, [date('Start')]);
+  const {requests} = await openForm(undefined, [date('Start')]);
   const start = screen.getByLabelText<HTMLInputElement>('Start');
   fireEvent.change(start, {target: {value: '0026-01-05'}});
   fireEvent.blur(start);
@@ -179,17 +178,12 @@ test('sends nothing while a field is wrong', async () => {
   press('Download PDF');
 
   await screen.findByText('Check 1 field.');
-  expect(asked(fetch)).toStrictEqual([]);
+  expect(await asked(requests)).toStrictEqual([]);
 });
 
 test('makes one document at a time, and says that it is preparing', async () => {
-  let finish: ((response: Response) => void) | undefined;
-  const {announce, fetch} = await openForm(
-    async () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
+  const pdf = later();
+  const {announce, requests} = await openForm(async () => pdf.answer);
   fillIn();
 
   press('Download PDF');
@@ -201,9 +195,9 @@ test('makes one document at a time, and says that it is preparing', async () => 
   expect(announce).toHaveBeenCalledWith('Preparing…', expect.anything());
   press('Preparing…');
   press('Download Word file');
-  expect(asked(fetch)).toStrictEqual([pdfsPath]);
+  expect(await asked(requests)).toStrictEqual([pdfsPath]);
 
-  finish?.(pdfResponse());
+  pdf.send(pdfResponse());
   await screen.findByText('Offer.pdf downloaded.');
   expect(button('Download PDF').getAttribute('aria-disabled')).toBeNull();
 });
@@ -212,14 +206,14 @@ test.each([
   ['Download PDF', 'Offer.pdf downloaded.'],
   ['Download Word file', 'Offer.docx downloaded.'],
 ])('makes nothing more on the second click of %s', async (name, success) => {
-  const {fetch} = await openForm();
+  const {requests} = await openForm();
   fillIn();
   press(name);
   await screen.findByText(success);
 
   press(name, 2);
 
-  expect(asked(fetch)).toHaveLength(1);
+  expect(await asked(requests)).toHaveLength(1);
 });
 
 test.each(['Download PDF', 'Download Word file'])(
@@ -270,7 +264,7 @@ test.each([
 ])(
   'says why there is no PDF after %i %s, and tries the PDF again',
   async (status, code, message) => {
-    const {fetch} = await openForm(() => refusal(status, code, message));
+    const {requests} = await openForm(() => refusal(status, code, message));
     fillIn();
 
     press('Download PDF');
@@ -280,19 +274,19 @@ test.each([
 
     // The message comes back under the pointer, so a double click stops here.
     press('Try again', 2);
-    expect(asked(fetch)).toStrictEqual([pdfsPath]);
+    expect(await asked(requests)).toStrictEqual([pdfsPath]);
     press('Try again');
-    expect(asked(fetch)).toStrictEqual([pdfsPath, pdfsPath]);
+    expect(await asked(requests)).toStrictEqual([pdfsPath, pdfsPath]);
     await screen.findByText(message);
 
     press('Download Word file');
     await screen.findByText('Offer.docx downloaded.');
-    expect(asked(fetch).at(-1)).toBe(documentsPath);
+    expect((await asked(requests)).at(-1)).toBe(documentsPath);
   },
 );
 
 test.each([
-  ['the connection is lost', async () => Promise.reject(new TypeError('lost'))],
+  ['the connection is lost', () => Response.error()],
   ['a Word file comes instead', () => documentResponse()],
 ])('says that the app did not respond when %s', async (_name, makePdf) => {
   await openForm(makePdf);
@@ -307,13 +301,11 @@ test.each([
 });
 
 test('gives up on a PDF when the drawer closes', async () => {
-  let signal: AbortSignal | null | undefined;
-  let finish: ((response: Response) => void) | undefined;
-  await openForm(async (init) => {
-    signal = init.signal;
-    return new Promise((resolve) => {
-      finish = resolve;
-    });
+  let signal: AbortSignal | undefined;
+  const pdf = later();
+  await openForm(async (sent) => {
+    signal = sent.signal;
+    return pdf.answer;
   });
   fillIn();
   press('Download PDF');
@@ -321,7 +313,7 @@ test('gives up on a PDF when the drawer closes', async () => {
   await goTo('#/');
   await discardAnswers();
   await waitFor(() => expect(signal?.aborted).toBe(true));
-  finish?.(pdfResponse());
+  pdf.send(pdfResponse());
 
   await waitFor(() =>
     expect(screen.queryByText('Offer', {selector: 'h1'})).toBeNull(),
@@ -330,12 +322,7 @@ test('gives up on a PDF when the drawer closes', async () => {
 });
 
 test('says that closing stops a PDF that waits for its turn', async () => {
-  await openForm(
-    async () =>
-      new Promise(() => {
-        // Its turn never comes.
-      }),
-  );
+  await openForm(noAnswer);
   fillIn();
   press('Download PDF');
 
@@ -350,19 +337,14 @@ test('says that closing stops a PDF that waits for its turn', async () => {
 });
 
 test('lets the question go when the PDF arrives', async () => {
-  let finish: ((response: Response) => void) | undefined;
-  await openForm(
-    async () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
+  const pdf = later();
+  await openForm(async () => pdf.answer);
   fillIn();
   press('Download PDF');
   await goTo('#/');
   await question();
 
-  finish?.(pdfResponse());
+  pdf.send(pdfResponse());
 
   await screen.findByText('Offer.pdf downloaded.');
   await waitFor(() =>
@@ -375,7 +357,7 @@ test('lets the question go when the PDF arrives', async () => {
 });
 
 test('gives up the question about a PDF’s blank fields for closing', async () => {
-  const {fetch} = await openForm();
+  const {requests} = await openForm();
   write('Client', 'Ada');
   press('Download PDF');
   await screen.findByRole('dialog', {name: 'Download with 1 blank field?'});
@@ -388,7 +370,7 @@ test('gives up the question about a PDF’s blank fields for closing', async () 
     within(dialog).getByRole('button', {name: 'Keep editing', hidden: true}),
   );
   expect(screen.queryByText('Download with 1 blank field?')).toBeNull();
-  expect(asked(fetch)).toStrictEqual([]);
+  expect(await asked(requests)).toStrictEqual([]);
 });
 
 test.each(['Download PDF', 'Download Word file'])(

@@ -22,7 +22,7 @@ afterEach(resetPage);
 
 const invoice = summary('Invoice');
 
-type Answer = (init: RequestInit) => Response | Promise<Response>;
+type Answer = () => Response | Promise<Response>;
 
 interface Library {
   deletion?: Answer;
@@ -36,11 +36,11 @@ async function openGallery({
   restore = () => restoredAnswer(invoice),
   list = () => listOf(invoice),
 }: Library = {}) {
-  const gallery = renderGallery((request, init) => {
+  const gallery = renderGallery((request) => {
     if (request.startsWith('DELETE')) {
-      return deletion(init);
+      return deletion();
     }
-    return request.startsWith('POST') ? restore(init) : list();
+    return request.startsWith('POST') ? restore() : list();
   });
   await screen.findByRole('button', {name: 'Delete Invoice'});
   return gallery;
@@ -67,14 +67,16 @@ async function deleteInvoice() {
 }
 
 test('moves the template to the recycle bin without asking', async () => {
-  const {fetch, announce} = await openGallery();
+  const {requests, announce} = await openGallery();
 
   await deleteInvoice();
 
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(message().textContent).toContain('You can restore it for 30 days.');
   expect(card()).toBeNull();
-  expect(fetch.mock.calls.at(-1)?.[0]).toBe('/api/templates/id%20of%20Invoice');
+  expect((await requests()).at(-1)?.path).toBe(
+    '/api/templates/id%2Fof%20Invoice',
+  );
   await waitFor(() => expect(hasFocus(message())).toBe(true));
   await waitFor(() =>
     expect(announce.mock.calls.at(-1)?.[0]).toContain(
@@ -84,15 +86,15 @@ test('moves the template to the recycle bin without asking', async () => {
 });
 
 test('brings the card back with "Undo"', async () => {
-  const {fetch} = await openGallery();
+  const {requests} = await openGallery();
   await deleteInvoice();
 
   press('Undo');
 
   await screen.findByText('"Invoice" is back.');
   expect(card()).not.toBeNull();
-  expect(fetch.mock.calls.at(-1)?.[0]).toBe(
-    '/api/recycle-bin/id%20of%20Invoice/restore',
+  expect((await requests()).at(-1)?.path).toBe(
+    '/api/recycle-bin/id%2Fof%20Invoice/restore',
   );
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('link', {name: 'Invoice'}))).toBe(true),
@@ -215,7 +217,7 @@ test('announces a failed deletion ahead of other speech', async () => {
 
 test('does not claim to know what an unanswered deletion did', async () => {
   let isThere = true;
-  const {fetch} = await openGallery({
+  const {requests} = await openGallery({
     deletion: noAnswer,
     list: () => (isThere ? listOf(invoice) : listOf()),
   });
@@ -229,7 +231,7 @@ test('does not claim to know what an unanswered deletion did', async () => {
   await screen.findByText('Couldn\'t confirm that "Invoice" was deleted.');
   // The list is asked for again, so that it shows what happened.
   await waitFor(() => expect(card()).toBeNull());
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(await requests()).toHaveLength(3);
   // The card that had focus is gone with that answer.
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),
@@ -237,12 +239,12 @@ test('does not claim to know what an unanswered deletion did', async () => {
 });
 
 test('sends one request for a button pressed again', async () => {
-  const {fetch} = await openGallery({deletion: noAnswer});
+  const {requests} = await openGallery({deletion: noAnswer});
 
   press('Delete Invoice');
   press('Delete Invoice');
 
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await requests()).toHaveLength(2);
   expect(
     screen
       .getByRole('button', {name: 'Delete Invoice'})
@@ -251,11 +253,11 @@ test('sends one request for a button pressed again', async () => {
 });
 
 test('takes no notice of the second click of a double click', async () => {
-  const {fetch} = await openGallery();
+  const {requests} = await openGallery();
 
   press('Delete Invoice', 2);
 
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 });
 
 test('keeps the second click of a double click from following a link', async () => {

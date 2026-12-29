@@ -6,8 +6,8 @@ import {afterEach, expect, test, vi} from 'vitest';
 import {listOf, refusal, summary} from '../api-answers.test-helper';
 import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
 
-afterEach(() => {
-  resetPage();
+afterEach(async () => {
+  await resetPage();
   vi.restoreAllMocks();
 });
 
@@ -36,19 +36,19 @@ async function openGallery() {
   function answerWith(next: () => Response) {
     answer = next;
   }
-  const {fetch} = renderGallery(() => answer());
+  const {requests} = renderGallery(() => answer());
   await screen.findByRole('link', {name: 'Invoice'});
   // The effect that follows the first list must not run after a test's focus.
   await act(settle);
-  return {fetch, answerWith};
+  return {requests, answerWith};
 }
 
 test('loads the list again when the tab is shown again', async () => {
-  const {fetch, answerWith} = await openGallery();
+  const {requests, answerWith} = await openGallery();
   answerWith(() => listOf(summary('Offer'), summary('Invoice')));
 
   await turnTab('hidden');
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
   await turnTab('visible');
 
   await expect(
@@ -58,12 +58,12 @@ test('loads the list again when the tab is shown again', async () => {
 });
 
 test('keeps the cards when the list cannot be loaded again', async () => {
-  const {fetch, answerWith} = await openGallery();
+  const {requests, answerWith} = await openGallery();
   answerWith(() => refusal(503, 'The store is busy.'));
 
   await turnTab('visible');
 
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await requests()).toHaveLength(2);
   expect(screen.getByRole('link', {name: 'Invoice'})).toBeDefined();
   expect(screen.queryByText('The store is busy.')).toBeNull();
 });
@@ -94,7 +94,7 @@ test('leaves focus on a card that is still there', async () => {
 });
 
 test('asks for nothing while a dialog is open over the gallery', async () => {
-  const {fetch} = await openGallery();
+  const {requests} = await openGallery();
   fireEvent.click(
     screen.getByRole('button', {name: /^Fingerprint .* of Invoice$/u}),
   );
@@ -102,5 +102,5 @@ test('asks for nothing while a dialog is open over the gallery', async () => {
 
   await turnTab('visible');
 
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 });

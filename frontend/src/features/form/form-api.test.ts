@@ -1,4 +1,8 @@
+// @vitest-environment jsdom
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+
+import {later} from '@/features/templates/api-answers.test-helper';
+import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
 
 import {createDocument, loadFormTemplate} from './form-api';
 
@@ -49,25 +53,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
-function answerWith(respond: () => Response) {
-  const fetch = vi.fn<typeof globalThis.fetch>(() =>
-    Promise.resolve().then(respond),
-  );
-  vi.stubGlobal('fetch', fetch);
-  return fetch;
-}
-
-/** Answers only when told to, whether or not the request was aborted. */
+/** Answers only when told to. */
 function answerLate() {
-  let resolve!: (response: Response) => void;
-  const promise = new Promise<Response>((done) => {
-    resolve = done;
-  });
-  vi.stubGlobal('fetch', () => promise);
-  return resolve;
+  const late = later();
+  serveApi(async () => late.answer);
+  return late.send;
 }
 
 function documentResponse(body = 'bytes', type = wordType) {
@@ -95,7 +87,7 @@ const requests = [
 ];
 
 test('reads a template with every kind of field, in its order', async () => {
-  const fetch = answerWith(() => Response.json(template));
+  serveApi(() => Response.json(template));
 
   await expect(loadFormTemplate(id, neverAborted())).resolves.toStrictEqual({
     kind: 'ok',
@@ -136,10 +128,9 @@ test('reads a template with every kind of field, in its order', async () => {
       ],
     },
   });
-  expect(fetch).toHaveBeenCalledWith(
-    `/api/templates/${id}`,
-    expect.objectContaining({method: 'GET'}),
-  );
+  expect(
+    (await sentRequests()).map(({method, path}) => [method, path]),
+  ).toStrictEqual([['GET', `/api/templates/${id}`]]);
 });
 
 test.each([
@@ -174,7 +165,7 @@ test.each([
     {...template, fields: [{...fields[2], allows_other: 'yes'}]},
   ],
 ])('does not use a template with %s', async (_name, body) => {
-  answerWith(() => Response.json(body));
+  serveApi(() => Response.json(body));
 
   await expect(loadFormTemplate(id, neverAborted())).resolves.toStrictEqual({
     kind: 'unanswered',
@@ -182,7 +173,7 @@ test.each([
 });
 
 test('sends the answers and gives the bytes that came', async () => {
-  const fetch = answerWith(() => documentResponse('PK bytes'));
+  serveApi(() => documentResponse('PK bytes'));
   const answers = {'name:a': 'Ada', 'name:d': true};
 
   const result = await createDocument(
@@ -195,20 +186,20 @@ test('sends the answers and gives the bytes that came', async () => {
   await expect(result.kind === 'ok' ? result.data.text() : '').resolves.toBe(
     'PK bytes',
   );
-  const [url, init] = fetch.mock.lastCall ?? [];
-  expect(url).toBe(`/api/templates/${id}/documents`);
-  expect(init?.method).toBe('POST');
-  expect(init?.headers).toStrictEqual({'content-type': 'application/json'});
-  await expect(new Response(init?.body).json()).resolves.toStrictEqual({
-    answers,
+  const sent = (await sentRequests()).at(-1);
+  expect(sent?.path).toBe(`/api/templates/${id}/documents`);
+  expect(sent?.method).toBe('POST');
+  expect(Object.fromEntries(sent?.headers ?? [])).toStrictEqual({
+    'content-type': 'application/json',
   });
+  expect(JSON.parse((await sent?.text()) ?? 'null')).toStrictEqual({answers});
 });
 
 test.each([
   ['another content type', () => documentResponse('<html>', 'text/html')],
   ['an empty body', () => documentResponse('')],
 ])('does not take %s for a document', async (_name, respond) => {
-  answerWith(respond);
+  serveApi(respond);
 
   await expect(
     createDocument({id, format: 'word'}, {}, neverAborted()),
@@ -232,7 +223,7 @@ test.each(
 )(
   '$name: reports the refusal $status $code with its message',
   async ({send, status, code}) => {
-    answerWith(() => Response.json({code, message: 'Why.'}, {status}));
+    serveApi(() => Response.json({code, message: 'Why.'}, {status}));
 
     await expect(send(neverAborted())).resolves.toStrictEqual({
       kind: 'refused',
@@ -244,7 +235,7 @@ test.each(
 );
 
 test.each(requests)('$name: a lost connection is no answer', async ({send}) => {
-  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('lost')));
+  serveApi(() => Response.error());
 
   await expect(send(neverAborted())).resolves.toStrictEqual({
     kind: 'unanswered',
@@ -278,11 +269,12 @@ test.each(requests)(
 );
 
 test.each(requests)(
-  '$name: a late answer after leaving is only cancelled',
+  '$name: a request that is left is reported as cancelled',
   async ({send, success}) => {
     const answer = answerLate();
     const leaving = new AbortController();
     const result = send(leaving.signal);
+    await sentRequests();
 
     leaving.abort();
     answer(success());
