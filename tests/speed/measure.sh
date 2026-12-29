@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs one measurement by its name: whole_app, page, growth or people. people
-# takes the address of a running app. page needs Node.js 22.18 or later.
+# Runs whole_app, page, capacity, growth or people. Only people takes an app
+# address. The page and capacity measurements need Node.js 22.18 or later.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
