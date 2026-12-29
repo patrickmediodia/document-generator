@@ -2,12 +2,12 @@
 import {useState} from 'react';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {deleteForGood} from '@/api/sdk.gen';
 import {unlessRunning} from '@/components/unless-running';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
 import {useTemplateLists} from '../template-lists';
-import {purgeTemplate} from './bin-api';
 
 interface Purge {
   isDeleting: boolean;
@@ -73,4 +73,8 @@ export function usePurge(
     dismiss: reset,
     confirm: () => unlessRunning(client, {mutationKey}, mutate),
   };
+}
+
+async function purgeTemplate(id: string): Promise<void> {
+  await deleteForGood({path: {template_id: id}, throwOnError: true});
 }

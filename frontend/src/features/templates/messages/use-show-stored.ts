@@ -4,7 +4,6 @@
  */
 import {useEffect, useRef} from 'react';
 
-import {isDeleted} from '@/lib/is-deleted';
 import {failureOf} from '@/lib/api-failure';
 import {getTemplate} from '@/api/sdk.gen';
 import type {TemplateName} from '@/api/types.gen';
@@ -87,4 +86,13 @@ export function useShowStored({
       })
       .finally(check.stop);
   };
+}
+
+const deletedCodes: ReadonlySet<string> = new Set([
+  'template_not_found',
+  'template_in_recycle_bin',
+]);
+
+function isDeleted(code: string): boolean {
+  return deletedCodes.has(code);
 }

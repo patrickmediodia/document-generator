@@ -1,7 +1,7 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
 import {useImperativeHandle, useRef, useState} from 'react';
-import type {ReactElement} from 'react';
+import type {ReactElement, RefObject} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {isUnsaved, startValues} from './answers';
@@ -12,7 +12,6 @@ import {FormActions} from './download/form-actions';
 import {useDownload} from './download/use-download';
 import {FormField} from './fields/form-field';
 import {useLastField} from './fields/use-last-field';
-import {hasHalfDate} from './fields/has-half-date';
 import {FormHeader} from './form-header';
 import type {BinOutcome} from './use-restore-template';
 import type {FormTemplate} from './form-template';
@@ -152,5 +151,13 @@ export function TemplateForm({
         }}
       />
     </form>
+  );
+}
+
+/** A date box can hold part of a date before the form knows about it. */
+function hasHalfDate(formRef: RefObject<HTMLFormElement | null>): boolean {
+  return [...(formRef.current?.elements ?? [])].some(
+    (element) =>
+      element instanceof HTMLInputElement && element.validity.badInput,
   );
 }

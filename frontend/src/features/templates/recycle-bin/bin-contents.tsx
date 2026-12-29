@@ -13,7 +13,6 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 
 import {BinRow} from './bin-row';
 import type {RowActions} from './bin-row';
-import {formatSize} from '../format-size';
 import type {ListState} from '../use-server-list';
 
 const useStyles = makeStyles({
@@ -93,4 +92,17 @@ export function BinContents({
       </ul>
     </>
   );
+}
+
+const units = ['KB', 'MB', 'GB'] as const;
+
+function formatSize(bytes: number): string {
+  let size = bytes / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  const digits = new Intl.NumberFormat('en', {maximumFractionDigits: 1});
+  return `${digits.format(size)} ${units[unit] ?? 'GB'}`;
 }
