@@ -272,7 +272,9 @@ test('removes an old result when an answer changes', async () => {
 
   write('Client', 'Grace');
 
-  expect(screen.queryByText('Offer.docx downloaded.')).toBeNull();
+  await waitFor(() =>
+    expect(screen.queryByText('Offer.docx downloaded.')).toBeNull(),
+  );
 });
 
 test('says that a template is in the recycle bin', async () => {
@@ -308,7 +310,7 @@ test('keeps the answers when a download fails again after a deletion', async () 
   );
   fillIn();
   press('Download Word file');
-  await screen.findByText('This template was deleted.');
+  await screen.findByText('"Offer" was deleted for good.');
 
   press('Download Word file');
 
@@ -432,7 +434,9 @@ test('closes the success message, and returns to Download', async () => {
 
   press('Dismiss');
 
-  expect(screen.queryByText('Offer.docx downloaded.')).toBeNull();
+  await waitFor(() =>
+    expect(screen.queryByText('Offer.docx downloaded.')).toBeNull(),
+  );
   expect(hasFocus(button('Download Word file'))).toBe(true);
 });
 
@@ -517,4 +521,17 @@ test('promises no answers that were cleared during a download', async () => {
   await screen.findByText('Offer.docx downloaded.');
   expect(screen.getByText(/browser's downloads/u)).toBeDefined();
   expect(screen.queryByText(/still here/u)).toBeNull();
+});
+
+test('dismisses a failed download without losing answers', async () => {
+  await openForm(library(fields, () => Response.error()));
+  fillIn();
+  press('Download Word file');
+  await screen.findByText("Couldn't make the document.");
+  press('Dismiss');
+  expect(hasFocus(button('Download Word file'))).toBe(true);
+  await waitFor(() =>
+    expect(screen.queryByText("Couldn't make the document.")).toBeNull(),
+  );
+  expect(textbox('Client').value).toBe('Ada');
 });

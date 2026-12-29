@@ -475,6 +475,8 @@ test('closes the message of a PDF, and returns to its button', async () => {
 
   press('Dismiss');
 
-  expect(screen.queryByText('Offer.pdf downloaded.')).toBeNull();
+  await waitFor(() =>
+    expect(screen.queryByText('Offer.pdf downloaded.')).toBeNull(),
+  );
   expect(hasFocus(button('Download PDF'))).toBe(true);
 });

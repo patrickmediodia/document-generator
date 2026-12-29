@@ -176,6 +176,10 @@ test('says that it was deleted for good when the restore is too late', async () 
   press('Restore template');
 
   await screen.findByText('"Offer" was deleted for good.');
+  expect(messageText()).toContain(
+    'If you still have the Word file, upload it again. Copy any answers you need before you leave.',
+  );
+  expect(screen.getByRole('link', {name: 'Back to templates'})).toBeDefined();
   expect(client().value).toBe('Ada');
   expect(screen.queryByRole('button', {name: 'Restore template'})).toBeNull();
 });
@@ -185,7 +189,7 @@ test('can try a failed restore again', async () => {
 
   press('Restore template');
 
-  await screen.findByText("Couldn't restore the template.");
+  await screen.findByText('Couldn\'t restore "Offer".');
   expect(messageText()).toContain('The disk is full.');
   expect(screen.getByRole('button', {name: 'Try again'})).toBeDefined();
 });
@@ -197,7 +201,7 @@ test('announces a failed restore ahead of other speech', async () => {
 
   await waitFor(() =>
     expect(announce).toHaveBeenCalledWith(
-      expect.stringContaining("Couldn't restore the template."),
+      expect.stringContaining('Couldn\'t restore "Offer".'),
       {priority: 'high'},
     ),
   );
@@ -252,7 +256,7 @@ test('hears the answer to a second try while the person types', async () => {
     },
   });
   press('Restore template');
-  await screen.findByText("Couldn't restore the template.");
+  await screen.findByText('Couldn\'t restore "Offer".');
   press('Try again');
 
   fireEvent.change(client(), {target: {value: 'Grace'}});
@@ -306,3 +310,21 @@ test.each([
     ).toBe(false);
   },
 );
+
+test('says an unanswered restore is unconfirmed', async () => {
+  await downloadTooLate({restore: () => Response.error()});
+  press('Restore template');
+  await screen.findByText('Couldn\'t confirm that "Offer" was restored.');
+  expect(messageText()).toContain("The app didn't respond.");
+});
+
+test('says the same at the address of a binned template', async () => {
+  openStory({binnedAtStart: true, restore: () => Response.error()});
+  await screen.findByRole('button', {name: 'Restore template'});
+  press('Restore template');
+  expect(
+    await screen.findByText(
+      "Restore it to use it. Couldn't confirm that it was restored. The app didn't respond.",
+    ),
+  ).toBeDefined();
+});

@@ -2,6 +2,7 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
+import {recordAnnouncements} from '../helpers/announced';
 import {expectNoViolations} from '../helpers/axe';
 import {storedUpload, addDocument, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
@@ -211,6 +212,12 @@ test.describe(() => {
     page,
     request,
   }) => {
+    const urgent: string[] = [];
+    await recordAnnouncements(page, (text, priority) => {
+      if (priority === 'high') {
+        urgent.push(text);
+      }
+    });
     const id = await add(request, 'Invoice');
     await fillIn(page, 'Invoice');
     await bin(request, id);
@@ -219,6 +226,9 @@ test.describe(() => {
     await expect(message(page)).toContainText(
       "This template is in the recycle bin. The document can't be made. Your answers are still here.",
     );
+    await expect
+      .poll(() => urgent.join(' '))
+      .toContain('Your answers are still here.,Restore template');
     await expectNoViolations(page);
     await button(page, 'Restore template').press('Enter');
 

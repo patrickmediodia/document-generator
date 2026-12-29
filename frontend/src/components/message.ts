@@ -1,5 +1,5 @@
 /* Describes a message and keeps the latest one for its page. */
-import {useMemo, useState} from 'react';
+import {useCallback, useMemo, useState} from 'react';
 
 type MessageLink =
   {to: '/'} | {to: '/templates/$templateId'; params: {templateId: string}};
@@ -22,8 +22,18 @@ export interface LatestMessage<Value> {
   replace: (id: number, message: Value) => void;
   clear: (which?: (message: Value) => boolean) => void;
 }
+
 export function useLatestMessage<Value>(initial?: Value): LatestMessage<Value> {
   const [state, setState] = useState({id: 0, message: initial});
+  const clear = useCallback(
+    (which?: (message: Value) => boolean) =>
+      setState((last) =>
+        which && (last.message === undefined || !which(last.message))
+          ? last
+          : {id: last.id, message: undefined},
+      ),
+    [],
+  );
   return useMemo(
     () => ({
       ...state,
@@ -34,13 +44,8 @@ export function useLatestMessage<Value>(initial?: Value): LatestMessage<Value> {
             ? {id: id + 1, message}
             : last,
         ),
-      clear: (which?: (message: Value) => boolean) =>
-        setState((last) =>
-          which && last.message !== undefined && !which(last.message)
-            ? last
-            : {id: last.id, message: undefined},
-        ),
+      clear,
     }),
-    [state],
+    [state, clear],
   );
 }

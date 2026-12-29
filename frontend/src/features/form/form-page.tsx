@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import type {ReactElement} from 'react';
 
-import {useBinViews} from './bin-views';
+import {TemplateInBin, TemplatePurged} from './template-in-bin';
 import type {Closing} from './close-question';
 import {FormLoading, LoadFailed, TemplateNotFound} from './form-states';
 import {TemplateForm} from './template-form';
@@ -16,7 +16,6 @@ interface FormPageProps {
 
 export function FormPage({templateId, closing}: FormPageProps): ReactElement {
   const {loading, retry} = useFormTemplate(templateId);
-  const {InBin, Purged} = useBinViews();
   // What a restore from here has to say over the form that it brings.
   const [restored, setRestored] = useState<BinOutcome>();
   switch (loading.status) {
@@ -34,7 +33,7 @@ export function FormPage({templateId, closing}: FormPageProps): ReactElement {
       return <LoadFailed reason={loading.reason} onRetry={retry} />;
     case 'binned':
       return (
-        <InBin
+        <TemplateInBin
           templateId={templateId}
           sameName={loading.sameName}
           onRestored={(outcome) => {
@@ -44,7 +43,7 @@ export function FormPage({templateId, closing}: FormPageProps): ReactElement {
         />
       );
     case 'purged':
-      return <Purged />;
+      return <TemplatePurged />;
     case 'notFound':
       return <TemplateNotFound />;
     case 'loading':

@@ -14,9 +14,7 @@ import type {FormField} from '../form-template';
 import {BlankFieldsDialog} from './blank-fields-dialog';
 import {BottomBar} from './bottom-bar';
 import {ConfirmDialog} from './confirm-dialog';
-import {DownloadMessage} from './download-message';
-import type {FormTemplateRef} from './recycle-bin-message';
-import {isBinOutcome, useBinViews} from '../bin-views';
+import {describeOutcome} from './describe-outcome';
 import type {useDownload} from './use-download';
 
 interface FormActionsProps {
@@ -24,7 +22,7 @@ interface FormActionsProps {
   answers: Answers;
   unfinishedDates: ReadonlySet<string>;
   download: ReturnType<typeof useDownload>;
-  template: FormTemplateRef;
+  templateName: string;
   /** A question about the whole form has come up, which ends this one's. */
   isInterrupted: boolean;
   onClear: () => void;
@@ -70,51 +68,43 @@ function ClearQuestion({buttonRef, onClose, onClear}: ClearQuestionProps) {
   );
 }
 
-interface LatestMessageProps {
-  download: ReturnType<typeof useDownload>;
-  template: FormTemplateRef;
-  answers: Answers;
-  buttonRefs: ReturnType<typeof useDownloadRefs>;
-  onRetry: () => void;
+interface FeedbackProps extends Pick<
+  FormActionsProps,
+  'download' | 'answers' | 'templateName'
+> {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  retry: () => void;
 }
 
-/** How the last download or restore went, if there is something to say. */
-function LatestMessage({
-  download: {result, format, dismiss},
-  template,
+function Feedback({
+  download,
   answers,
-  buttonRefs,
-  onRetry,
-}: LatestMessageProps) {
-  const {Message} = useBinViews();
-
-  /** The message goes away, so focus cannot stay in it. */
-  function leave(next: () => void) {
-    buttonRefs[format].current?.focus();
-    next();
-  }
-
-  if (!result) {
-    return null;
-  }
-  const {id, outcome} = result;
-  // A new element for every result, so that each one is announced.
-  return isBinOutcome(outcome) ? (
-    <Message
-      key={id}
-      outcome={outcome}
-      template={template}
-      keepsAnswers={hasAnswers(answers)}
-      onDismiss={() => leave(dismiss)}
-    />
-  ) : (
-    <DownloadMessage
-      key={id}
-      outcome={outcome}
-      format={format}
-      answers={answers}
-      onRetry={() => leave(onRetry)}
-      onDismiss={() => leave(dismiss)}
+  templateName,
+  buttonRef,
+  retry,
+}: FeedbackProps) {
+  const {outcome, format} = download;
+  return (
+    <MessageArea
+      id={download.id}
+      message={
+        outcome &&
+        describeOutcome(outcome, {format, name: templateName, answers})
+      }
+      disableDismiss={download.isRestoring}
+      isBusy={() => download.isRestoring}
+      onDismiss={() => {
+        buttonRef.current?.focus();
+        download.dismiss();
+      }}
+      onAction={(action) => {
+        if (action === 'restore') {
+          download.restore();
+        } else {
+          buttonRef.current?.focus();
+          retry();
+        }
+      }}
     />
   );
 }
@@ -124,7 +114,7 @@ export function FormActions({
   answers,
   unfinishedDates,
   download,
-  template,
+  templateName,
   isInterrupted,
   onClear,
 }: FormActionsProps): ReactElement {
@@ -132,7 +122,7 @@ export function FormActions({
   const [asked, setAsked] = useState<
     {blanksBefore: DocumentFormat} | 'clear'
   >();
-  const {result, preparing, format, send, report} = download;
+  const {outcome, preparing, format, send, report} = download;
   const blanks = blankFields(fields, answers);
   const downloadRefs = useDownloadRefs();
   const clearRef = useRef<HTMLButtonElement>(null);
@@ -141,7 +131,7 @@ export function FormActions({
   }
 
   function start(chosen: DocumentFormat) {
-    if (preparing !== undefined) {
+    if (preparing !== undefined || download.restoreRunning()) {
       return;
     }
     const wrong = fields.filter(
@@ -178,16 +168,16 @@ export function FormActions({
       <BottomBar
         blankCount={blanks.length}
         message={
-          <LatestMessage
+          <Feedback
             download={download}
-            template={template}
             answers={answers}
-            buttonRefs={downloadRefs}
-            onRetry={() => start(format)}
+            templateName={templateName}
+            buttonRef={downloadRefs[format]}
+            retry={() => start(format)}
           />
         }
         // It cannot work until the template is restored.
-        isBlocked={result?.outcome.kind === 'binned'}
+        isBlocked={outcome?.kind === 'binned'}
         preparing={preparing}
         onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
         onDownload={start}
@@ -212,7 +202,6 @@ export function FormActions({
           buttonRef={clearRef}
           onClose={close}
           onClear={() => {
-            // A running restore's message stays, to hear its answer.
             download.dismissStale();
             onClear();
             focusAfterClosing(fields[0]);
