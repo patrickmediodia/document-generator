@@ -29,7 +29,7 @@ export function DateControl({
 
   // A partial date can change without an input event. Escape may arrive before keyup.
   function checkAtKey({currentTarget}: KeyboardEvent<HTMLInputElement>) {
-    if (currentTarget.validity.badInput || value === null) {
+    if (currentTarget.validity.badInput !== (value === null)) {
       onTyping(true);
       check(currentTarget);
     }

@@ -108,7 +108,7 @@ export function TemplateForm({
         className={styles.body}
         onFocus={(event) => lastField.note(event.target)}
       >
-        <div key={clearCount} className={styles.fields}>
+        <div key={clearCount} className={styles.fields} inert={isAsked}>
           {fields.map((field) => (
             <FormField
               key={field.id}
