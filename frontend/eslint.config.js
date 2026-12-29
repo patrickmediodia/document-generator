@@ -8,6 +8,7 @@ import {
   dataImports,
   featureImports,
   fluentOnly,
+  formOnly,
   lazyImport,
   moduleSyntax,
   noApp,
@@ -96,25 +97,32 @@ export default defineConfig(
     ignores: testFiles,
     rules: restrictImports(dataImports, [oneMessageArea]),
   },
-  {
-    files: ['src/features/**/*.{ts,tsx}'],
-    ignores: testFiles,
-    rules: {
-      ...restrictImports([...featureImports, noApp, noOtherFeatures]),
-      ...restrictSyntax(...applicationSyntax, lazyImport),
-    },
-  },
-  // A relative path that leaves the feature leads to another one.
-  ...[1, 2, 3].map((depth) => ({
-    files: [`src/features/${'*/'.repeat(depth)}*.{ts,tsx}`],
-    ignores: testFiles,
-    rules: restrictImports([
-      ...featureImports,
-      noApp,
-      noOtherFeatures,
-      {regex: `^(\\.\\./){${depth}}`, message: noOtherFeatures.message},
-    ]),
-  })),
+  ...['*', 'form'].flatMap((feature) => {
+    const root = `src/features/${feature}/`;
+    const patterns = [...featureImports, noApp, noOtherFeatures];
+    if (feature !== 'form') {
+      patterns.push(formOnly);
+    }
+    return [
+      {
+        files: [`${root}**/*.{ts,tsx}`],
+        ignores: testFiles,
+        rules: {
+          ...restrictImports(patterns),
+          ...restrictSyntax(...applicationSyntax, lazyImport),
+        },
+      },
+      // A relative path that leaves the feature leads to another one.
+      ...[1, 2, 3].map((depth) => ({
+        files: [`${root}${'*/'.repeat(depth - 1)}*.{ts,tsx}`],
+        ignores: testFiles,
+        rules: restrictImports([
+          ...patterns,
+          {regex: `^(\\.\\./){${depth}}`, message: noOtherFeatures.message},
+        ]),
+      })),
+    ];
+  }),
   {
     files: ['src/components/**/*.{ts,tsx}'],
     ignores: testFiles,
@@ -146,6 +154,11 @@ export default defineConfig(
     files: testFiles,
     ...unitTests,
     rules: {...unitTests.rules, ...restrictImports([fluentOnly], [])},
+  },
+  {
+    files: testFiles,
+    ignores: ['src/features/form/**'],
+    rules: restrictImports([fluentOnly, formOnly], []),
   },
   {files: ['src/**/*.spec.{ts,tsx}'], ...specNamedUnitTests},
   {

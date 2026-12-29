@@ -77,9 +77,15 @@ export const applicationImports = [
 const dataPackages = approvedPackages(
   String.raw`|@tanstack/react-(query|router)$`,
 );
+export const formOnly = {
+  regex: '^react-hook-form$',
+  message: 'Only features/form/ uses React Hook Form.',
+};
 export const featureImports = [
   ...everywhere,
-  dataPackages,
+  approvedPackages(
+    String.raw`|@tanstack/react-(query|router)$|react-hook-form$`,
+  ),
   {
     regex: '^@tanstack/react-router$',
     message: 'Only routes/, app/ and components/ use the router.',
@@ -95,6 +101,15 @@ export function restrictImports(
 }
 
 export const moduleSyntax = [
+  {
+    selector:
+      ':matches(ImportDeclaration, ImportExpression)[source.value="react-hook-form/devtools"]',
+    message: 'Keep the form developer tools out of the app.',
+  },
+  {
+    selector: 'ImportExpression[source.value="react-hook-form"]',
+    message: 'Import React Hook Form directly in features/form/.',
+  },
   {
     selector: 'ExportAllDeclaration, ExportNamedDeclaration[declaration=null]',
     message: 'Export where the code is defined. Do not re-export.',

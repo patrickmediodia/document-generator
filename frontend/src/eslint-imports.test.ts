@@ -7,6 +7,27 @@ const feature = 'src/features/a/a.tsx';
 
 const faults: Fault[] = [
   {
+    fault: 'React Hook Form in another feature',
+    file: feature,
+    code: "import {useForm} from 'react-hook-form';",
+    rule: 'no-restricted-imports',
+    message: 'Only features/form/',
+  },
+  {
+    fault: 'the form developer tools in a form',
+    file: 'src/features/form/fields/a.tsx',
+    code: "import {DevTool} from 'react-hook-form/devtools';",
+    rule: 'no-restricted-syntax',
+    message: 'developer tools',
+  },
+  {
+    fault: 'the form developer tools loaded on demand',
+    file: 'src/app/a.tsx',
+    code: "void import('react-hook-form/devtools');",
+    rule: 'no-restricted-syntax',
+    message: 'developer tools',
+  },
+  {
     fault: 'a message bar in a feature',
     file: feature,
     code: "import {MessageBar as Bar} from '@fluentui/react-components';",
@@ -179,6 +200,17 @@ test.each(['src/app/a.tsx', 'src/routes/a.tsx', 'src/components/a.tsx'])(
   'lint lets %s use the router',
   async (file) => {
     const code = "import {useRouter} from '@tanstack/react-router';";
+    const rule = 'no-restricted-imports';
+    expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
+  },
+  lintTimeout,
+);
+
+test(
+  'lint lets the form control its fields',
+  async () => {
+    const file = 'src/features/form/fields/a.tsx';
+    const code = "import {useController} from 'react-hook-form';";
     const rule = 'no-restricted-imports';
     expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
   },
