@@ -33,7 +33,7 @@ export function TemplateView(): ReactElement {
         </MenuButton>
       </MenuTrigger>
       <MenuPopover>
-        {/* Override Fluent’s default label from the trigger, which includes the selected name. */}
+        {/* Fluent otherwise lets the trigger name override aria-label. */}
         <MenuList aria-label="Template view" aria-labelledby={undefined}>
           {(['Gallery', 'Table'] as const).map((name) => (
             <MenuItemRadio

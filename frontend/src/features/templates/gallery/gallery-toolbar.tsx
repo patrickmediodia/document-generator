@@ -37,7 +37,6 @@ const useStyles = makeStyles({
 interface GalleryToolbarProps {
   headingRef: Ref<HTMLHeadingElement>;
   moreButtonRef: Ref<HTMLButtonElement>;
-  /** Search, upload and layout controls. */
   children: ReactNode;
 }
 

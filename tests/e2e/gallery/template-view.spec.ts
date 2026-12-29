@@ -8,8 +8,7 @@ function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
 
-// The icons are decorative and therefore have no accessible name.
-async function iconPaths(control: Locator) {
+async function decorativeIconPaths(control: Locator) {
   return control.evaluate((element) =>
     Array.from(element.querySelectorAll('svg path'), (path) =>
       path.getAttribute('d'),
@@ -30,12 +29,14 @@ async function checkView(page: Page, name: string) {
   await expect(menu.getByRole('menuitemradio', {checked: false})).toHaveCount(
     1,
   );
-  const [icon, chevron] = await iconPaths(view);
+  const [icon, chevron] = await decorativeIconPaths(view);
   expect(icon).toBeTruthy();
   expect(chevron).toBeTruthy();
-  expect(await iconPaths(selected)).toContain(icon);
+  expect(await decorativeIconPaths(selected)).toContain(icon);
   expect(
-    await iconPaths(menu.getByRole('menuitemradio', {checked: false})),
+    await decorativeIconPaths(
+      menu.getByRole('menuitemradio', {checked: false}),
+    ),
   ).not.toContain(icon);
   await page.keyboard.press('Escape');
   await expect(view).toBeFocused();
