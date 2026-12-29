@@ -162,7 +162,7 @@ def test_last_template(
     _login(site, issuer)
     for content in [
         stores.LETTER,
-        documents.docx(documents.paragraph("Second")),
+        documents.docx(documents.paragraph("{{second}}")),
     ]:
         template = api_models.Template.model_validate_json(
             stores.upload(site, content).content
@@ -171,7 +171,10 @@ def test_last_template(
     assert site.delete(f"/api/recycle-bin/{template.id}").status_code == 204
     people = "SELECT subject FROM people"
     assert stores.query(data_directory, people) == [("subject-1",)]
-    stores.query(data_directory, "UPDATE templates SET bin_days = 30")
+    stores.query(
+        data_directory,
+        "UPDATE templates SET bin_days = 30, bin_day_counted = '2026-11-30'",
+    )
     bins.day_count(data_directory, bins.Clock()).run()
     assert not stores.query(data_directory, people)
 
