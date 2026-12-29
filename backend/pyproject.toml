@@ -17,6 +17,7 @@ dev = [
     "datamodel-code-generator>=0.115.0",
     "httpx2>=2,<3",
     "hypothesis>=6.178.0,<7",
+    "import-linter>=2.18,<3",
     "mypy>=2.5,<3",
     "psycopg[binary]>=3.3,<4",
     "pylint>=4,<5",
@@ -117,8 +118,7 @@ extend-select = [
 "**/app/processing/limited_process.py" = ["S101"]
 # Starlette passes handlers arguments that not all of them need.
 "**/app/web/exception_handlers.py" = ["ARG001"]
-# The database package imports SQLAlchemy, and its sqlite/ folder sqlite3, as
-# database-imports.toml checks.
+# Import Linter checks the database package and its SQLite adapter.
 "**/app/library/database/**" = ["TID251"]
 # The tests of the database, and of what only its SQLite does.
 "**/tests/**/test_database.py" = ["TID251"]
@@ -185,7 +185,7 @@ extend-select = [
 converter_service.msg = "The app and the converter never import each other."
 sqlite3.msg = "Only library/database/ knows SQLite. Call its operations."
 sqlalchemy.msg = "Only library/database/ knows SQLAlchemy. Call its operations."
-alembic.msg = "Only library/database/ knows Alembic. Call its operations."
+alembic.msg = "Do not import Alembic."
 
 [tool.ruff.lint.isort]
 force-single-line = true
@@ -206,3 +206,64 @@ convention = "google"
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
+
+[tool.importlinter]
+root_packages = ["app", "converter_service", "converter.tests"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The app and the converter never import each other"
+type = "independence"
+modules = ["app", "converter_service"]
+
+[[tool.importlinter.contracts]]
+name = "The converter's tests do not import the app"
+type = "forbidden"
+source_modules = ["converter.tests"]
+forbidden_modules = ["app"]
+allow_indirect_imports = true
+ignored_imports = [
+    # Fill a template as the app does to look at its PDF.
+    "converter.tests.test_drawn -> app.**",
+    # Check links in accepted files against the upload policy.
+    "converter.tests.test_links -> app.**",
+]
+
+[[tool.importlinter.contracts]]
+name = "Processing, library and Word code do not import the web layer"
+type = "forbidden"
+source_modules = ["app.processing", "app.library", "app.word"]
+forbidden_modules = ["app.main", "app.routers", "app.web"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Library and Word code do not import processing"
+type = "forbidden"
+source_modules = ["app.library", "app.word"]
+forbidden_modules = ["app.processing"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Word code is independent of the library, settings and web frameworks"
+type = "forbidden"
+source_modules = ["app.word"]
+forbidden_modules = [
+    "app.backup", "app.config", "app.library", "fastapi", "starlette",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only the database package uses SQLAlchemy and no module uses Alembic"
+type = "forbidden"
+source_modules = ["app", "converter_service", "converter.tests"]
+forbidden_modules = ["sqlalchemy", "alembic"]
+allow_indirect_imports = true
+ignored_imports = ["app.library.database.** -> sqlalchemy"]
+
+[[tool.importlinter.contracts]]
+name = "Only the SQLite adapter uses sqlite3"
+type = "forbidden"
+source_modules = ["app", "converter_service", "converter.tests"]
+forbidden_modules = ["sqlite3"]
+allow_indirect_imports = true
+ignored_imports = ["app.library.database.sqlite.* -> sqlite3"]

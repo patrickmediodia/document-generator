@@ -1,5 +1,6 @@
-"""Checks that the rules on which folder imports what refuse a wrong import."""
+"""Checks the backend's import rules on copies with planted imports."""
 
+import os
 import pathlib
 import shutil
 import subprocess
@@ -8,121 +9,147 @@ import sys
 import pytest
 
 BACKEND = pathlib.Path(__file__).resolve().parents[3] / "backend"
-SETTINGS = (
-    "pyproject.toml",
-    "word-imports.toml",
-    "converter-imports.toml",
-    "library-imports.toml",
-    "processing-imports.toml",
-    "database-imports.toml",
-)
-# The settings and the folder of each of Ruff's runs in check-static.sh.
-EVERYTHING = ("pyproject.toml", ".")
-WORD = ("word-imports.toml", "api/app/word")
-CONVERTER = ("converter-imports.toml", "converter")
-LIBRARY = ("library-imports.toml", "api/app/library")
-PROCESSING = ("processing-imports.toml", "api/app/processing")
-DATABASE = ("database-imports.toml", "api/app/library/database")
+WORD = "api/app/word"
+LIBRARY = "api/app/library"
+DATABASE = "api/app/library/database"
+PROCESSING = "api/app/processing"
+SERVICE = "converter/converter_service"
+TESTS = "converter/tests"
+
+FORBIDDEN = [
+    ("api/app", "import converter_service"),
+    (DATABASE, "import sqlite3"),
+    (DATABASE, "import converter_service"),
+    (WORD, "from app.web import uploads"),
+    (WORD, "from app.routers import pdfs"),
+    (WORD, "from app.library import bin_days"),
+    (WORD, "from app.backup import save"),
+    (WORD, "from app.processing import hourly"),
+    (WORD, "from app import main"),
+    (f"{WORD}/fields", "from app import config"),
+    (WORD, "import fastapi"),
+    (WORD, "import starlette"),
+    (WORD, "import sqlite3"),
+    (WORD, "import sqlalchemy"),
+    (WORD, "import alembic"),
+    (WORD, "import converter_service"),
+    (LIBRARY, "from app.web import guard"),
+    (LIBRARY, "from app.processing import hourly"),
+    (LIBRARY, "import app.main"),
+    (LIBRARY, "import app.routers"),
+    (PROCESSING, "import app.web"),
+    (PROCESSING, "import app.main"),
+    (PROCESSING, "import app.routers"),
+    (SERVICE, "import app"),
+    (SERVICE, "import sqlite3"),
+    (SERVICE, "import sqlalchemy"),
+    (SERVICE, "import alembic"),
+    (TESTS, "from app import errors"),
+    (TESTS, "import sqlalchemy"),
+    (TESTS, "import sqlite3"),
+    (TESTS, "import alembic"),
+    (f"{TESTS}/inside", "import app.word"),
+]
 
 
-def _lint(
-    project: pathlib.Path, run: tuple[str, str], file: str, code: str
-) -> subprocess.CompletedProcess[str]:
-    """Runs one of the check's Ruff runs on one planted file.
+def _lint(project: pathlib.Path) -> subprocess.CompletedProcess[str]:
+    """Runs the import contracts in a copy of the backend.
 
     Returns:
-        The completed Ruff process with its findings.
+        The process with its findings.
     """
-    for name in SETTINGS:
-        shutil.copy(BACKEND / name, project / name)
-    path = project / file
-    path.parent.mkdir(parents=True)
-    path.write_text(f'"""Planted."""\n\n{code}\n', encoding="utf-8")
-    settings, folder = run
-    command = [sys.executable, "-m", "ruff", "check", "--no-cache"]
-    command += ["--config", settings, "--select", "TID251", folder]
+    command = pathlib.Path(sys.executable).with_name("lint-imports")
     return subprocess.run(
-        command, cwd=project, capture_output=True, text=True, check=False
+        [command, "--no-logo", "--no-cache", "pyproject.toml"],
+        cwd=project,
+        env={**os.environ, "PYTHONPATH": "api:converter"},
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
-@pytest.mark.parametrize(
-    ("run", "file", "code"),
-    [
-        (EVERYTHING, "api/app/library/planted.py", "import sqlite3"),
-        (EVERYTHING, "api/app/library/planted.py", "import sqlalchemy"),
-        (EVERYTHING, "api/app/backup/planted.py", "from sqlalchemy import orm"),
-        (EVERYTHING, "api/app/web/planted.py", "import alembic"),
-        (DATABASE, "api/app/library/database/planted.py", "import sqlite3"),
-        (WORD, "api/app/word/planted.py", "import sqlalchemy"),
-        (CONVERTER, "converter/converter_service/planted.py", "import alembic"),
-        (EVERYTHING, "api/app/planted.py", "import converter_service"),
-        (WORD, "api/app/word/planted.py", "from app.web import uploads"),
-        (WORD, "api/app/word/planted.py", "from app.routers import pdfs"),
-        (WORD, "api/app/word/planted.py", "from app.library import bin_days"),
-        (WORD, "api/app/word/planted.py", "from app.backup import save"),
-        (WORD, "api/app/word/planted.py", "from app.processing import hourly"),
-        (WORD, "api/app/word/planted.py", "from app import main"),
-        (WORD, "api/app/word/fields/planted.py", "from app import config"),
-        (WORD, "api/app/word/planted.py", "import fastapi"),
-        (WORD, "api/app/word/planted.py", "import starlette"),
-        (WORD, "api/app/word/planted.py", "import sqlite3"),
-        (WORD, "api/app/word/planted.py", "import converter_service"),
-        (LIBRARY, "api/app/library/planted.py", "from app.web import guard"),
-        (LIBRARY, "api/app/library/planted.py", "from app.processing import x"),
-        (PROCESSING, "api/app/processing/planted.py", "from app.web import x"),
-        (CONVERTER, "converter/tests/planted.py", "from app import errors"),
-        (CONVERTER, "converter/converter_service/planted.py", "import app"),
-        (CONVERTER, "converter/converter_service/planted.py", "import sqlite3"),
-    ],
-)
-def test_refuses_a_wrong_import(
-    tmp_path: pathlib.Path, run: tuple[str, str], file: str, code: str
-) -> None:
-    """Each banned import fails its run."""
-    result = _lint(tmp_path, run, file, code)
-    assert result.returncode != 0, result.stdout + result.stderr
-    assert "TID251" in result.stdout, result.stdout + result.stderr
+def test_import_contracts(tmp_path: pathlib.Path) -> None:
+    """Comments that silence other tools cannot hide a forbidden import."""
+    shutil.copy(BACKEND / "pyproject.toml", tmp_path)
+    for folder in ("api/app", "converter"):
+        shutil.copytree(
+            BACKEND / folder,
+            tmp_path / folder,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    for folder, code in [
+        (DATABASE, "import sqlalchemy"),
+        (f"{DATABASE}/sqlite", "import sqlite3"),
+        (SERVICE, "from converter_service import messages"),
+        (WORD, "from app import api_models, errors"),
+        (TESTS, "import json"),
+        (LIBRARY, "from app.word import results"),
+        (PROCESSING, "from app.library import template_library"),
+    ]:
+        (tmp_path / folder / "allowed.py").write_text(code, encoding="utf-8")
+    clean = _lint(tmp_path)
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+
+    for number, (folder, code) in enumerate(FORBIDDEN):
+        module = tmp_path / folder / f"planted_{number}.py"
+        module.write_text(
+            f"# ruff: noqa\n{code}  # noqa: TID251\n", encoding="utf-8"
+        )
+    result = _lint(tmp_path)
+    assert result.returncode == 1, result.stdout + result.stderr
+    for number, fault in enumerate(FORBIDDEN):
+        assert f"planted_{number} ->" in result.stdout, (fault, result.stdout)
+
+
+def test_package_markers() -> None:
+    """Import Linter skips unmarked subfolders of regular packages."""
+    for folder in ("api/app", SERVICE):
+        root = BACKEND / folder
+        for path in root.rglob("*.py"):
+            for parent in path.relative_to(root).parents:
+                marker = root / parent / "__init__.py"
+                assert marker.is_file(), f"Add {marker} to check {path}"
+
+
+def test_converter_modules_are_in_scope() -> None:
+    """Every converter file belongs to a checked package."""
+    for path in (BACKEND / "converter").rglob("*.py"):
+        assert path.is_relative_to(BACKEND / SERVICE) or path.is_relative_to(
+            BACKEND / TESTS
+        ), f"Add {path} to the import checks"
 
 
 @pytest.mark.parametrize(
-    ("run", "file", "code"),
+    ("folder", "code", "expected"),
     [
-        (
-            EVERYTHING,
-            "api/app/library/database/planted.py",
-            "import sqlalchemy",
-        ),
-        (
-            EVERYTHING,
-            "api/app/library/database/sqlite/planted.py",
-            "import sqlite3",
-        ),
-        (
-            DATABASE,
-            "api/app/library/database/sqlite/planted.py",
-            "import sqlite3",
-        ),
-        (DATABASE, "api/app/library/database/planted.py", "import sqlalchemy"),
-        (
-            EVERYTHING,
-            "converter/converter_service/planted.py",
-            "from converter_service import messages",
-        ),
-        (WORD, "api/app/word/planted.py", "from app import api_models"),
-        (WORD, "api/app/word/planted.py", "from app import errors"),
-        (CONVERTER, "converter/tests/planted.py", "import json"),
-        (LIBRARY, "api/app/library/planted.py", "from app.word import results"),
-        (
-            PROCESSING,
-            "api/app/processing/planted.py",
-            "from app.library import template_library",
-        ),
+        (LIBRARY, "import sqlite3", 1),
+        (LIBRARY, "import sqlalchemy", 1),
+        ("api/app/backup", "from sqlalchemy import orm", 1),
+        ("api/app/web", "import alembic", 1),
+        ("api/app", "import converter_service", 1),
+        (TESTS, "import sqlalchemy", 1),
+        (DATABASE, "import sqlalchemy", 0),
+        (f"{DATABASE}/sqlite", "import sqlite3", 0),
+        (SERVICE, "from converter_service import messages", 0),
     ],
 )
-def test_accepts_a_right_import(
-    tmp_path: pathlib.Path, run: tuple[str, str], file: str, code: str
+def test_ruff_import_bans(
+    tmp_path: pathlib.Path, folder: str, code: str, expected: int
 ) -> None:
-    """What a folder may import passes its run."""
-    result = _lint(tmp_path, run, file, code)
-    assert result.returncode == 0, result.stdout + result.stderr
+    """The general Ruff check also covers tests and scripts."""
+    shutil.copy(BACKEND / "pyproject.toml", tmp_path)
+    path = tmp_path / folder / "planted.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(code, encoding="utf-8")
+    command = [sys.executable, "-m", "ruff", "check", "--ignore-noqa"]
+    result = subprocess.run(
+        [*command, "--config", "pyproject.toml", "--select", "TID251", "."],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == expected, result.stdout + result.stderr
+    if expected:
+        assert "TID251" in result.stdout, result.stdout + result.stderr

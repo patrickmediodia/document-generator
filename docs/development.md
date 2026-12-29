@@ -97,7 +97,7 @@ lockfile changes.
 
 | Command | Coverage | On your own computer |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, first-line, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), Import Linter, strict mypy, Pylint, ShellCheck, shfmt, first-line, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
@@ -177,7 +177,10 @@ Each `ruff check` run of the static checks has `--ignore-noqa`, so a comment tha
 turns off a lint rule, such as `noqa` or `ruff: disable`, cannot hide a fault.
 Comments for import sorting (`isort`) and formatting (`fmt`, `yapf`) are not
 covered. [A test](../scripts/ci/tests/test_ruff_noqa.py) checks for the option.
-Give a new run the option and a planted fault there.
+Give a new run the option and a planted fault there. For Import Linter, add
+a case to [the import tests](../scripts/ci/tests/test_import_rules.py). They
+plant forbidden imports in a copy of the backend and check that comments
+cannot hide them.
 
 ### Kinds of tests
 
@@ -417,10 +420,13 @@ relative path starts from the folder where you run the command. Developing needs
 ### Repository checks
 
 [`check-static.sh`](../scripts/check-static.sh) holds the command of each static
-check: the repository's own checks, then ESLint and its companions, Ruff, mypy
-and Pylint. Ruff also checks what the [backend's folders](http-api.md#backend-layout)
-and the converter may not import, such as SQLAlchemy outside
-`library/database/`. To run one of the checks, copy its lines. Run them from the
+check. [Import Linter](https://import-linter.readthedocs.io/) checks which
+[backend folders](http-api.md#backend-layout) may import each other. Give each
+folder under `api/app/` or `converter/converter_service/` an `__init__.py` so
+the check sees it. Ruff also checks imports in tests and scripts. Both tools
+read [pyproject.toml](../backend/pyproject.toml).
+
+To run one of the checks, copy its lines. Run them from the
 repository root, or from `backend/` those that follow the script's `cd backend`,
 after the variables that they use.
 [`test-unit.sh`](../scripts/test-unit.sh) holds the commands of Vitest and pytest.

@@ -18,17 +18,7 @@ container=../tests/container
 speed=../tests/speed
 uv run --locked ruff check --ignore-noqa --config pyproject.toml . "$plugins" \
   "$checkers" "$container" "$speed"
-# What may not import what, for the folders that have rules of their own.
-uv run --locked ruff check --ignore-noqa --config word-imports.toml \
-  --select TID251 api/app/word
-uv run --locked ruff check --ignore-noqa --config converter-imports.toml \
-  --select TID251 converter
-uv run --locked ruff check --ignore-noqa --config library-imports.toml \
-  --select TID251 api/app/library
-uv run --locked ruff check --ignore-noqa --config processing-imports.toml \
-  --select TID251 api/app/processing
-uv run --locked ruff check --ignore-noqa --config database-imports.toml \
-  --select TID251 api/app/library/database
+PYTHONPATH=api:converter uv run --locked lint-imports --no-logo --no-cache pyproject.toml
 uv run --locked ruff format --config pyproject.toml --check . "$plugins" \
   "$checkers" "$container" "$speed"
 uv run --locked ruff check --ignore-noqa --config pyproject.toml \
