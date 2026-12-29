@@ -98,7 +98,8 @@ and reviews, and meet any added ones.
 - **Rated higher.** Apply the stricter checks and reviews without asking, and
   [renew affected evidence](verification.md#renew-evidence). Return to
   [initial approval](approvals.md#initial-approval) only if the change exceeds
-  the approved mandate or is now Critical.
+  the approved mandate, is now Critical, or is now above Standard and the
+  [orchestrator approved its plan](approvals.md#delegated-approval-of-ticket-plans).
 - **Rated lower.** Keep the approved level unless the designated human agrees to
   lower it.
 - **Disputed.** A reviewer or the orchestrator may disagree with a rating. The
