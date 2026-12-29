@@ -13,8 +13,8 @@ verification. Keep its credentials in memory only.
 2. Tab through the form. Check focus, accessible names and activation with
    the keyboard.
 3. Choose Microsoft. Check that only the loopback stand-in receives the
-   authorization request. Expect **Sign-in canceled. Try again.**
-   Retry and check that the app's
+   authorization request. Check what the native refusal shows, then retry.
+   Check that the app's
    `/api/session` still reports a null person.
 4. Try an unknown username, then a known username with an incorrect
    password. Expect the same error at the same step. Check the announcement

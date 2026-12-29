@@ -244,9 +244,9 @@ the whole instance. Its Microsoft stand-in always refuses access.
 ### Limits of the trial
 
 - Both source flows refuse access. No Microsoft tenant, account linking or
-  live provider error has been tested. The stand-in supplies the cancellation
-  message. Authentik can display a provider's error description verbatim.
-  Never substitute real source settings.
+  live provider error has been tested. The native page displays the standard
+  OAuth cancellation code. Authentik can display a provider's error
+  description verbatim. Never substitute real source settings.
 - WebAuthn setup follows the local password. Enrollment creates an account
   without groups or a session. Approve membership separately.
 - The [administrator recovery link](#recover-authentik) signs someone in
