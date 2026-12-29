@@ -12,7 +12,7 @@ import type {ResultHandlers} from './results/result-action';
 import {useResult} from './results/use-result';
 import {useShowStored} from './results/use-show-stored';
 import {useUpload} from './upload/use-upload';
-import type {TemplateLists} from './template-lists';
+import {useTemplateLists} from './template-lists';
 import type {GalleryRefs} from './use-gallery-refs';
 
 interface GalleryActions {
@@ -29,15 +29,15 @@ interface GalleryActions {
 
 export function useGalleryActions(
   refs: GalleryRefs,
-  {
-    addToGallery: add,
-    removeFromGallery: remove,
-    forgetFromGallery: forget,
-  }: TemplateLists,
   /** Makes sure that no search hides a card. */
   onReveal: () => void,
 ): GalleryActions {
   const {result, show, replace, clear} = useResult();
+  const {
+    addToGallery: add,
+    removeFromGallery: remove,
+    dropFoundGone,
+  } = useTemplateLists();
   const deletion = useDelete({show, onDeleted: remove});
   /** Those that "Undo" was pressed for, until they are back. */
   const undoneRef = useRef(new Set<string>());
@@ -69,7 +69,7 @@ export function useGalleryActions(
     refs,
     result,
     onReveal,
-    remove: forget,
+    remove: dropFoundGone,
     replace,
   });
 

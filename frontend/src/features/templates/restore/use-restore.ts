@@ -31,7 +31,6 @@ export function useRestore({
     send: restoreTemplate,
     onSuccess(details, template) {
       const {name} = details.summary;
-      // Also after the person has left the page that asked.
       addToGallery(details.summary);
       onRestored(details, template);
       const templateId = template.id;

@@ -8,9 +8,8 @@ import type {RefObject} from 'react';
 import {cardLinkId} from './gallery/card-link-id';
 
 /**
- * Once the gallery is shown and its list has arrived, focuses the card's link,
- * or the heading if the card is gone. That happens once each time the gallery is
- * shown. Focus that the person has moved meanwhile stays where it is.
+ * Once the gallery is ready, focuses the card's link, or the heading if the
+ * card is gone. Focus that the person has moved meanwhile stays where it is.
  */
 export function useReturnedFocus(
   {isShown, isSettled}: {isShown: boolean; isSettled: boolean},

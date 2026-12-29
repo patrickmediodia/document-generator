@@ -24,7 +24,7 @@ import {useGalleryRefs} from './use-gallery-refs';
 import {useKeptFocus} from './use-kept-focus';
 import {useFileDrop} from './upload/use-file-drop';
 import {useTemplateDialogs} from './use-template-dialogs';
-import {galleryQuery, useTemplateLists} from './template-lists';
+import {galleryQuery} from './template-lists';
 import {useServerList} from './use-server-list';
 
 const useStyles = makeStyles({
@@ -80,12 +80,10 @@ export function GalleryPage({
     isCovered,
   });
   useFocusFromBin(binVisits, binLinkRef);
-  // Focus goes back once the form is gone and the list is here.
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);
-  const lists = useTemplateLists();
   const {result, clear, upload, deleting, handlers, pending} =
-    useGalleryActions(refs, lists, () => setSearch(''));
+    useGalleryActions(refs, () => setSearch(''));
   useForgetBehindBin(isBehindBin, clear);
   const takesDrops =
     !isCovered && list.status === 'ready' && upload.fileName === undefined;

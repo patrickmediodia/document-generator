@@ -26,10 +26,8 @@ interface UploadOptions {
   onFinish: (message: ResultMessage, added?: TemplateSummary) => void;
 }
 
-/** A file to send, and what ends the sending. */
 interface Sending {
   upload: Upload;
-  /** An earlier attempt to send this file got no answer. */
   afterNoAnswer: boolean;
   signal: AbortSignal;
 }
@@ -51,7 +49,6 @@ export function useUpload({
   const client = useQueryClient();
   const {refresh} = useTemplateLists();
   const sentRef = useRef<AbortController>(null);
-  // Leaving the page gives up on the upload.
   useEffect(() => () => sentRef.current?.abort(), []);
   const {announce} = useAnnounce();
   const {mutate, isPending, variables} = useMutation({
@@ -59,8 +56,8 @@ export function useUpload({
     mutationFn: async ({upload, signal}: Sending) =>
       uploadTemplate(upload, signal),
     onSuccess(data, {upload, afterNoAnswer}) {
-      // A template in the recycle bin gets no card.
-      const added = data.deletedAt === undefined ? data.summary : undefined;
+      const isBinned = data.deletedAt !== undefined;
+      const added = isBinned ? undefined : data.summary;
       const result = {kind: 'ok', data} as const;
       onFinish(describeUpload(upload, result, afterNoAnswer), added);
     },

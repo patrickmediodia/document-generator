@@ -26,7 +26,6 @@ export type BinOutcome = (
 };
 
 interface Restoring {
-  /** The name that the template had, if the form knows one. */
   oldName: string | undefined;
   signal: AbortSignal;
 }
@@ -66,7 +65,6 @@ export function useRestoreTemplate(
         onDone({kind: 'restoreFailed', reason});
       }
     },
-    // The gallery and the recycle bin both show what became of it.
     onSettled() {
       askAgain(client, listTemplatesQueryKey());
       askAgain(client, listRecycleBinQueryKey());

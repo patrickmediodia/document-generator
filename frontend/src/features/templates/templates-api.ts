@@ -18,10 +18,8 @@ export interface Upload {
   contentType: WordContentType;
 }
 
-/*
- * The client's check passes an answer that is either kind of template, so one
- * that was stored already is checked as a stored one.
- */
+// The client's check passes either kind of template, so a stored one is checked
+// again as one.
 async function readUpload(
   answer: Template,
   {status}: Response,
@@ -29,7 +27,6 @@ async function readUpload(
   if (status === 201) {
     return readUploadedTemplate(answer, false);
   }
-  // 200: the file was stored already.
   const stored = await vStoredTemplate['~standard'].validate(answer);
   if (status !== 200 || stored.issues) {
     throw new ApiFailure({kind: 'unanswered'});

@@ -99,15 +99,12 @@ interface DownloadTarget {
   restored: Outcome | undefined;
 }
 
-/** A document to ask for. */
 interface Asked {
   format: DocumentFormat;
-  /** The answers in the form, which the message about the file keeps. */
   answers: Answers;
   signal: AbortSignal;
 }
 
-/** Makes one document at a time, and gives up on it when the form is left. */
 function useDocument({
   templateId,
   templateName,

@@ -1,7 +1,4 @@
-/*
- * Changes one template on the server, with one request at a time for each
- * template, and tells which templates one is running for.
- */
+/* Changes templates on the server, with one request at a time for each. */
 import {
   useMutation,
   useMutationState,
@@ -24,9 +21,7 @@ interface TemplateMutationOptions<Data> {
 }
 
 export interface TemplateMutation {
-  /** The templates that a request is running for. */
   pending: ReadonlySet<string>;
-  /** Ignored while one runs for this template. */
   run: (template: TemplateName) => void;
 }
 

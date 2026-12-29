@@ -1,16 +1,8 @@
-/*
- * Keeps focus on the page when a list from the server takes away what had it,
- * such as after a return to the tab.
- */
+/* Keeps focus on the page when a new list takes away what had it. */
 import {useEffect, useEffectEvent, useRef} from 'react';
 import type {RefObject} from 'react';
 
-/**
- * Focus stays put while something is open over the page. Otherwise it goes to
- * the heading if what had it has gone.
- */
 export function useKeptFocus(
-  /** When the server's list last arrived. */
   arrivedAt: number,
   isCovered: boolean,
   headingRef: RefObject<HTMLHeadingElement | null>,

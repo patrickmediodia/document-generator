@@ -19,12 +19,6 @@ interface Shown {
   upload: Upload;
 }
 
-/** What "Show template" was pressed for. */
-interface Asked extends Shown {
-  /** The number of the message that was on screen. */
-  shownResult: number | undefined;
-}
-
 interface ShowStoredOptions {
   refs: GalleryRefs;
   /** The message on screen. */
@@ -58,13 +52,9 @@ export function useShowStored({
     }
   });
 
-  /** Says so if the template turns out not to be in the gallery. */
-  function tellIfGone(
-    error: unknown,
-    {template: {id, name}, upload, shownResult}: Asked,
-  ) {
+  function tellIfGone(error: unknown, {template: {id, name}, upload}: Shown) {
     const failure = failureOf(error);
-    if (failure.kind !== 'refused' || shownResult === undefined) {
+    if (failure.kind !== 'refused' || onScreen === undefined) {
       return;
     }
     if (!isDeleted(failure.code)) {
@@ -76,7 +66,7 @@ export function useShowStored({
     const focused = document.activeElement;
     focusedRef.current = gallery?.contains(focused) === true ? focused : null;
     remove(id);
-    replace(shownResult, {kind: 'gone', name, inRecycleBin, upload});
+    replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
   }
 
   return (shown) => {
@@ -87,11 +77,10 @@ export function useShowStored({
       markedCardRef.current?.focus({preventScroll: true});
     });
 
-    const asked = {...shown, shownResult: onScreen?.id};
     // Not a query: a form that opens meanwhile must not wait for this answer.
     getTemplate({
       path: {template_id: shown.template.id},
       throwOnError: true,
-    }).catch((error: unknown) => tellIfGone(error, asked));
+    }).catch((error: unknown) => tellIfGone(error, shown));
   };
 }

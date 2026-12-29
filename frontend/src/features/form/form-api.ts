@@ -8,7 +8,6 @@ import type {Answers} from './answers';
 /** The kinds of file that a form can be downloaded as. */
 export type DocumentFormat = 'word' | 'pdf';
 
-/** How each kind is asked for, and what comes back. */
 const documentRequests = {
   word: {
     operation: 'createDocument',
@@ -29,7 +28,6 @@ export async function createDocument(
 ): Promise<Blob> {
   const {operation, mediaType} = documentRequests[format];
   const {data, response} = await api[operation]({
-    // The answer is a file, not JSON.
     parseAs: 'blob',
     body: {answers},
     path: {template_id: id},
