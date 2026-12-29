@@ -137,9 +137,7 @@ test('asks before deleting for good, and keeps focus', async ({
 
   await opener.press('Enter');
   await button(page, 'Delete for good').press('Enter');
-  await expect(message(page)).toContainText(
-    '"Invoice" was deleted for good.',
-  );
+  await expect(message(page)).toContainText('"Invoice" was deleted for good.');
   await expect(heading(page, 'Offer')).toBeFocused();
 });
 
@@ -285,9 +283,7 @@ test('ignores a late upload about a template deleted for good', async ({
   const finish = await openBinDuringUpload(page);
   await button(page, 'Delete for good: Offer').click();
   await button(page, 'Delete for good').click();
-  await expect(message(page)).toContainText(
-    '"Offer" was deleted for good.',
-  );
+  await expect(message(page)).toContainText('"Offer" was deleted for good.');
   await expectNoBinMessageOnReturn(page, await finish());
 });
 

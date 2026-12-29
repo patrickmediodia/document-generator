@@ -2,7 +2,7 @@ import {expect} from '@playwright/test';
 import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
 import {wordUpload} from '../helpers/files';
-import {addTemplates, test} from '../helpers/library';
+import {libraryMessage, addTemplates, test} from '../helpers/library';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 /** Tabs to the next control, which must be this one and must look focused. */
@@ -42,6 +42,8 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
   await expectNextStop(page, page.getByRole('link', {name: 'Recycle bin'}));
   await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, search);
+  await expectNextStop(page, button(page, 'Gallery'));
+  await expectNextStop(page, button(page, 'Table'));
   await expectNextStop(page, cardLink(page, 'Invoice'));
   await expectNextStop(page, fingerprint(page, 'Invoice'));
   await expectNextStop(page, button(page, 'Delete Invoice'));
@@ -85,7 +87,7 @@ test('clears a search without matches and dismisses a message', async ({
     await chooser
   ).setFiles(wordUpload('Notes.docx', '{{a}}', '{{b', '{{c', '{{d', '{{e'));
   await button(page, 'Show all 4 items').press('Enter');
-  await expect(page.getByRole('group')).toBeFocused();
+  await expect(libraryMessage(page)).toBeFocused();
   await button(page, 'Dismiss').press('Enter');
   await expect(button(page, 'Upload')).toBeFocused();
 });
@@ -138,3 +140,27 @@ test.describe(() => {
     await expect(button(page, 'Upload')).toBeFocused();
   });
 });
+
+for (const width of [320, 1280]) {
+  test(`tabs through Table and returns to the right name at ${width}px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 720});
+    await openTwo(page, request);
+    await page.getByRole('searchbox').fill('o');
+    await button(page, 'Table').press('Enter');
+    await expectNextStop(page, cardLink(page, 'Invoice'));
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('heading', {level: 1, name: 'Invoice'}),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(cardLink(page, 'Invoice')).toBeFocused();
+    await expect(page.getByRole('searchbox')).toHaveValue('o');
+    await expectNextStop(page, fingerprint(page, 'Invoice'));
+    await expectNextStop(page, button(page, 'Delete Invoice'));
+    await expectNextStop(page, cardLink(page, 'Offer'));
+  });
+}

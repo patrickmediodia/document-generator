@@ -2,22 +2,20 @@
 import type {ReactElement} from 'react';
 import {LoadingTemplates} from './loading-templates';
 import type {TemplateSummary} from '../template-answers';
-import type {CardActions} from './template-card';
+import type {TemplateResults} from './template-controls';
 import {TemplateGrid} from './template-grid';
 import {TemplateTable} from './template-table';
 import type {View} from '../gallery-context';
-import type {MarkedCard} from './template-grid';
 import {EmptyLibrary, LoadFailed, NoMatches} from './template-states';
 import type {ListState} from '../use-server-list';
 
-interface TemplateCollectionProps extends CardActions {
+interface TemplateCollectionProps extends Omit<TemplateResults, 'templates'> {
   view: View;
   list: ListState<TemplateSummary>;
   /** The templates that match the search. */
   matches: TemplateSummary[];
   search: string;
   onClearSearch: () => void;
-  marked: MarkedCard;
   onRetry: () => void;
 }
 
@@ -29,7 +27,7 @@ export function TemplateCollection({
   search,
   onClearSearch,
   onRetry,
-  ...cards
+  ...actions
 }: TemplateCollectionProps): ReactElement {
   if (list.status === 'loading') {
     return <LoadingTemplates />;
@@ -44,7 +42,7 @@ export function TemplateCollection({
     return <NoMatches search={search} onClear={onClearSearch} />;
   }
   if (view === 'Table') {
-    return <TemplateTable templates={matches} />;
+    return <TemplateTable {...actions} templates={matches} />;
   }
-  return <TemplateGrid {...cards} templates={matches} />;
+  return <TemplateGrid {...actions} templates={matches} />;
 }

@@ -375,3 +375,26 @@ test.describe('at 200% zoom', () => {
     }
   });
 });
+
+test.describe('touch', () => {
+  test.use({hasTouch: true});
+  for (const width of [320, 1280]) {
+    test(`reaches row actions with a long name at ${width}px`, async ({
+      page,
+      request,
+    }) => {
+      await addTemplates(request, longestName);
+      await page.setViewportSize({width, height: 720});
+      await page.goto('/');
+      await page.getByRole('button', {name: 'Table'}).tap();
+      const table = page.getByRole('table');
+      await expect(table.getByRole('link')).toHaveText(longestName);
+      await expectNothingClipped(page);
+      await table.getByRole('button', {name: /^Fingerprint /u}).tap();
+      await page.getByRole('button', {name: 'Close'}).tap();
+      await table.getByRole('button', {name: /^Delete /u}).tap();
+      await page.getByRole('button', {name: 'Undo'}).tap();
+      await expect(table.getByRole('link')).toBeFocused();
+    });
+  }
+});
