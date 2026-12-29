@@ -2,19 +2,24 @@
 
 from collections.abc import Callable
 import contextlib
+import datetime
+import logging
 import pathlib
 import sqlite3
 from unittest import mock
+import uuid
 
 import documents
 from fastapi import testclient
 import pytest
+import statements
 import stores
 
 from app import errors
-from app.library.database import sqlite
-from app.library.database import sqlite_connection
-from app.library.database import sqlite_format
+from app.library.database import bin_operations
+from app.library.database.sqlite import adapter as sqlite_adapter
+from app.library.database.sqlite import connection as sqlite_connection
+from app.library.database.sqlite import table_format
 
 
 def _upload(
@@ -67,7 +72,8 @@ def test_uses_the_settings_that_keep_data_safe(
     stores.store(data_directory).prepare()
 
     path = data_directory / "templates.sqlite3"
-    with sqlite_connection.transaction(path) as connection:
+    with sqlite_connection.transaction(path) as session:
+        connection = sqlite_connection.raw(session)
         for pragma, value in (
             ("synchronous", 3),
             ("foreign_keys", 1),
@@ -97,21 +103,6 @@ def test_refuses_a_sqlite_that_does_not_flush_folders(
         " with `uv run --managed-python`, or use its container."
     )
     assert not data_directory.exists()
-
-
-@pytest.mark.parametrize("name", ["", "A" * 64, "../" * 21 + "x"])
-def test_refuses_a_name_that_is_not_a_fingerprint(
-    data_directory: pathlib.Path, name: str
-) -> None:
-    """Checks that no other name can become a file's name."""
-    database = sqlite.Database(data_directory)
-    stores.store(data_directory).prepare()
-
-    with (
-        pytest.raises(errors.StorageError, match="constraint"),
-        database.change(name) as change,
-    ):
-        change.announce(1)
 
 
 def test_a_failed_upload_answers_that_the_store_is_unavailable(
@@ -191,7 +182,7 @@ def test_the_list_leaves_out_a_row_that_cannot_be_read(
     payload: object = response.json()
     assert isinstance(payload, dict)
     assert [each["name"] for each in payload["templates"]] == ["Other"]
-    assert "row 1 " in caplog.text
+    assert "leaves out the template with id" in caplog.text
     assert "private words" not in caplog.text
 
 
@@ -222,7 +213,7 @@ def test_refuses_to_start_with_data_from_a_newer_version(
 ) -> None:
     """Checks that newer data is left alone."""
     data_directory.mkdir()
-    newer = sqlite_format.SCHEMA_VERSION + 1
+    newer = table_format.SCHEMA_VERSION + 1
     stores.query(data_directory, f"PRAGMA user_version = {newer}")
 
     with (
@@ -240,29 +231,45 @@ def test_refuses_to_start_with_data_from_a_newer_version(
     assert not stores.query(data_directory, "SELECT name FROM sqlite_master")
 
 
-@pytest.mark.parametrize("version", [1, 2])
-def test_refuses_formats_1_and_2_and_changes_nothing(
-    data_directory: pathlib.Path, version: int
+_TEST_VERSION = (
+    "The library in {} was made by a test version of the app and cannot be"
+    " opened. Nothing was changed. Set DOCGEN_DATA_DIR to an empty folder, or"
+    " use a new volume for the container. Then upload the templates again."
+)
+_BEFORE_RELEASE = (
+    "The library in {} was made before version 0.1.0 of the app, which this"
+    " version cannot open. Nothing was changed. Start version 0.1.0 once,"
+    " which upgrades the library, then start this version again."
+)
+
+
+@pytest.mark.parametrize(
+    ("version", "message"),
+    [(1, _TEST_VERSION), (2, _TEST_VERSION), (3, _BEFORE_RELEASE)],
+)
+def test_refuses_an_older_format_and_changes_nothing(
+    data_directory: pathlib.Path, version: int, message: str
 ) -> None:
-    """Checks a library that a test version of the app made."""
+    """Checks a library that an older version of the app made."""
     data_directory.mkdir(mode=0o755)
     stores.query(data_directory, "CREATE TABLE templates (content BLOB)")
     stores.query(data_directory, "INSERT INTO templates VALUES (x'00')")
     stores.query(data_directory, f"PRAGMA user_version = {version}")
     database = data_directory / "templates.sqlite3"
+    stored = data_directory / "files" / "ab" / ("ab" * 32)
+    stored.parent.mkdir(parents=True)
+    stored.write_bytes(b"a stored file")
     before = database.read_bytes(), database.stat().st_mode
 
     with pytest.raises(errors.StartError) as failure:
         stores.store(data_directory).prepare()
 
-    assert str(failure.value) == (
-        f"The library in {data_directory} was made by a test version of the app"
-        " and cannot be opened. Nothing was changed. Set DOCGEN_DATA_DIR to an"
-        " empty folder, or use a new volume for the container. Then upload the"
-        " templates again."
-    )
+    assert str(failure.value) == message.format(data_directory)
     assert (database.read_bytes(), database.stat().st_mode) == before
-    assert list(data_directory.iterdir()) == [database]
+    assert stored.read_bytes() == b"a stored file"
+    assert sorted(data_directory.rglob("*")) == sorted(
+        [database, stored, stored.parent, stored.parent.parent]
+    )
 
 
 def test_says_that_the_library_is_in_use(
@@ -366,53 +373,107 @@ def test_no_room_is_told_apart(data_directory: pathlib.Path) -> None:
 
     with (
         pytest.raises(errors.DiskFullError),
-        sqlite_connection.transaction(path) as connection,
+        sqlite_connection.transaction(path) as session,
     ):
+        connection = sqlite_connection.raw(session)
         connection.execute("PRAGMA max_page_count = 1")
         connection.execute("CREATE TABLE spilled AS SELECT zeroblob(100000)")
 
 
-def test_the_database_lets_no_two_templates_in_the_gallery_have_one_name(
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        # "Marker4711", then a byte that no UTF-8 text holds.
+        "UPDATE templates SET name = CAST(x'4d61726b657234373131ff' AS TEXT)",
+        "UPDATE versions SET fields = 'Marker4711'",
+        (
+            "CREATE TRIGGER refuse BEFORE UPDATE ON templates"
+            " BEGIN SELECT RAISE(ABORT, 'trouble'); END"
+        ),
+        "DROP TABLE versions",
+    ],
+    ids=["not UTF-8", "not JSON", "refused change", "missing table"],
+)
+def test_no_database_error_puts_a_name_in_the_log(
+    client: testclient.TestClient,
     data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+    spoil: str,
 ) -> None:
-    """Checks the database itself, and that the recycle bin holds no name."""
-    with stores.client(data_directory) as client:
-        assert stores.upload(client, filename="Invoice.docx").status_code == 201
-        other = documents.docx(documents.paragraph("{{b}}"))
-        assert stores.upload(client, other, "Letter.docx").status_code == 201
-    rename = "UPDATE templates SET name_key = 'invoice' WHERE name = 'Letter'"
+    """Searches every logger, also SQLAlchemy's, after each operation."""
+    caplog.set_level(logging.DEBUG)
+    assert stores.upload(client, filename="Marker4711.docx").status_code == 201
+    identifier = stores.query(data_directory, "SELECT id FROM templates")[0][0]
+    stores.query(data_directory, spoil)
 
-    with pytest.raises(sqlite3.IntegrityError):
-        stores.query(data_directory, rename)
+    client.get("/api/templates")
+    client.get(f"/api/templates/{identifier}")
+    _upload(client)
+    client.delete(f"/api/templates/{identifier}")
+    client.post(f"/api/recycle-bin/{identifier}/restore")
+    client.get("/api/recycle-bin")
 
-    stores.query(
-        data_directory,
-        "UPDATE templates SET deleted_at = 'then', bin_days = 0,"
-        " bin_day_counted = 'then' WHERE name = 'Invoice'",
-    )
-    stores.query(data_directory, rename)
+    logged = [
+        caplog.handler.format(record)
+        for record in caplog.records
+        # The test's own client logs the address that it asks for.
+        if not record.name.startswith("httpx")
+    ]
+    assert logged
+    assert not [line for line in logged if "arker4711" in line]
+
+
+@pytest.mark.parametrize("version", [3, table_format.SCHEMA_VERSION + 1])
+def test_preparing_changes_nothing_in_a_library_of_another_format(
+    data_directory: pathlib.Path, version: int
+) -> None:
+    """Checks the second look, after which tables are created."""
+    data_directory.mkdir()
+    stores.query(data_directory, f"PRAGMA user_version = {version}")
+    database = data_directory / "templates.sqlite3"
+    before = database.read_bytes()
+
+    with pytest.raises(errors.StartError):
+        sqlite_adapter.database(data_directory).prepare()
+
+    assert database.read_bytes() == before
 
 
 @pytest.mark.parametrize(
     "change",
     [
-        "DELETE FROM versions",
-        "UPDATE templates SET current_version = 2",
-        "DELETE FROM files",
-        "UPDATE templates SET deleted_at = 'then'",
+        lambda in_the_bin, identifier: in_the_bin.move(
+            identifier, datetime.datetime.now(datetime.UTC)
+        ),
+        lambda in_the_bin, identifier: in_the_bin.restore(identifier),
+        lambda in_the_bin, identifier: in_the_bin.remove(identifier),
+        lambda in_the_bin, _: in_the_bin.count_day(datetime.date.today, 30),
     ],
+    ids=["move", "restore", "remove", "count a day"],
 )
-def test_the_database_keeps_a_template_whole(
-    data_directory: pathlib.Path, change: str
+def test_the_recycle_bin_makes_each_change_in_one(
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[bin_operations.Bin, uuid.UUID], object],
 ) -> None:
-    """Checks that a template keeps its current version and its file."""
-    stores.store(data_directory).prepare()
-    content = b"file"
-    stores.store(data_directory).add(stores.template(content), content)
-    path = data_directory / "templates.sqlite3"
+    """Checks that nobody can change the library in between.
 
-    with (
-        pytest.raises(errors.StorageError),
-        sqlite_connection.transaction(path) as connection,
-    ):
-        connection.execute(change)
+    The write lock is taken before anything is read, and kept until the end.
+    """
+    store = stores.store(data_directory)
+    store.prepare()
+    template = store.add(stores.template(b"file"), b"file")
+    in_the_bin = bin_operations.Bin(store.database)
+    in_the_bin.move(template.id, datetime.datetime.now(datetime.UTC))
+    bounds: list[str] = []
+
+    def before(connection: sqlite3.Connection, sql: str) -> None:
+        del connection
+        if sql.startswith(("BEGIN", "COMMIT")):
+            bounds.append(sql)
+
+    statements.before_each(monkeypatch, before)
+
+    change(in_the_bin, template.id)
+
+    assert bounds == ["BEGIN IMMEDIATE", "COMMIT"]

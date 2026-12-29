@@ -17,7 +17,7 @@ from app import api_models
 from app import config
 from app.library import file_folder
 from app.library import template_store
-from app.library.database import sqlite
+from app.library.database.sqlite import adapter as sqlite_adapter
 from app.word import check
 from app.word import results
 
@@ -47,7 +47,7 @@ def main() -> None:
         raise TypeError(found.message)
     directory = config.read_settings().data_directory
     files = file_folder.FileFolder(directory)
-    database = sqlite.Database(directory)
+    database = sqlite_adapter.database(directory)
     store = template_store.TemplateStore(
         database, files, config.read_library_limit()
     )

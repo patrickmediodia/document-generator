@@ -35,7 +35,7 @@ def _count(data: bytes, name: str) -> int:
     [
         _OLD + _EQUATION,
         _LOST + _OLD,
-        _OLD + "<w:altChunk/>",
+        _OLD + "<w:contentPart/>",
         f"<w:tc>{_OLD}{_EQUATION}</w:tc>",
         _OLD + f"<w:ins>{_LOST}</w:ins>",
         f"<w:p>{_EQUATION}{_RUN}</w:p>",
@@ -46,7 +46,7 @@ def test_a_changed_answer_leaves_nothing_old(content: str) -> None:
     data = filled.fill(_control(content), {"name:a": "NEW"})
 
     assert _shown(data) == "NEW"
-    assert not filled.find(filled.part(data), ".//w:altChunk")
+    assert not filled.find(filled.part(data), ".//w:contentPart")
 
 
 @pytest.mark.parametrize(

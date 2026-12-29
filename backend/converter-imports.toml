@@ -2,6 +2,8 @@
 [lint.flake8-tidy-imports.banned-api]
 app.msg = "The app and the converter never import each other."
 sqlite3.msg = "Only library/database/ knows SQLite."
+sqlalchemy.msg = "Only library/database/ knows SQLAlchemy."
+alembic.msg = "Only library/database/ knows Alembic."
 
 [lint.per-file-ignores]
 # It fills a template as the app does, to look at its PDF.

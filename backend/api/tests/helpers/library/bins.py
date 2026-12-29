@@ -11,7 +11,7 @@ from app import errors
 from app.library import bin_days
 from app.library import recycle_bin
 from app.library import template_store
-from app.library.database import sqlite_bin
+from app.library.database import bin_operations
 
 START = datetime.datetime(2026, 12, 1, 12, tzinfo=datetime.UTC)
 
@@ -45,7 +45,7 @@ def of(
         The recycle bin.
     """
     return recycle_bin.RecycleBin(
-        sqlite_bin.Bin(store.database), store.cleanup, clock or Clock()
+        bin_operations.Bin(store.database), store.cleanup, clock or Clock()
     )
 
 
@@ -59,7 +59,7 @@ def day_count(
     """
     store = stores.store(directory)
     return bin_days.DayCount(
-        sqlite_bin.Bin(store.database), store.cleanup, clock
+        bin_operations.Bin(store.database), store.cleanup, clock
     )
 
 

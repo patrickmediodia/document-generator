@@ -4,12 +4,17 @@ import pathlib
 import sqlite3
 import typing
 
+import sqlalchemy as sa
+from sqlalchemy import orm
+
 from app import errors
-from app.library.database import sqlite
-from app.library.database import sqlite_connection
-from app.library.database import sqlite_format
-from app.library.database import sqlite_rows
-from app.library.database import sqlite_soundness
+from app.library.database import operations
+from app.library.database import rows
+from app.library.database import tables
+from app.library.database import values
+from app.library.database.sqlite import connection
+from app.library.database.sqlite import soundness
+from app.library.database.sqlite import table_format
 
 
 class Listing(typing.NamedTuple):
@@ -21,26 +26,65 @@ class Listing(typing.NamedTuple):
     """
 
     templates: int
-    files: list[sqlite.StoredFile]
+    files: list[values.StoredFile]
 
 
-def _problem(connection: sqlite3.Connection) -> str:
+def _problem(raw: sqlite3.Connection) -> str:
     """Looks for what keeps a database from being a sound library.
 
     Returns:
         What is wrong, or nothing.
     """
-    version = sqlite_format.read_version(connection)
-    if version > sqlite_format.SCHEMA_VERSION:
-        return "a newer version of the app made it"
-    # An older copy is restored as it is, and the next start upgrades it.
-    if version < sqlite_format.OLDEST_VERSION:
-        return "it is not a library of this version of the app"
-    if not sqlite_format.has_only_its_tables(connection):
+    version = table_format.read_version(raw)
+    if version != table_format.SCHEMA_VERSION:
+        return table_format.unopened_reason(version)
+    if not table_format.has_only_its_tables(raw):
         return "it is not a library that the app made"
-    if not sqlite_soundness.is_sound(connection):
+    if not soundness.is_sound(raw):
         return "its database is damaged"
     return ""
+
+
+def _decoded(value: object) -> str:
+    if not isinstance(value, bytes):
+        raise TypeError("a text did not arrive as bytes")
+    return value.decode()
+
+
+def _unreadable_templates(session: orm.Session) -> list[str]:
+    """Names each row that does not read back as a whole template.
+
+    Returns:
+        The number and ID of each such row. Nothing else that a row holds, as
+        it is private.
+    """
+    # Text arrives as bytes, so that one that is not UTF-8 fails its own row
+    # and not the whole query.
+    raw = connection.raw(session)
+    raw.text_factory = bytes
+    number: sa.ColumnClause[int] = sa.literal_column("templates.rowid")
+    every_version = sa.select(
+        number,
+        tables.Template.id,
+        tables.Template.name,
+        tables.Version.uploaded_at,
+        tables.Version.sha256,
+        tables.Version.fields,
+        tables.Version.notices,
+    ).join(tables.Version, tables.Version.template_id == tables.Template.id)
+    unreadable = []
+    # One row at a time: the details of all of them may not fit in the backup
+    # command's memory.
+    one_at_a_time = every_version.execution_options(yield_per=1)
+    for row, identifier, *values_of_row in session.execute(one_at_a_time):
+        try:
+            found = (identifier, *values_of_row)
+            rows.template([_decoded(each) for each in found])
+        except RecursionError, TypeError, ValueError:
+            shown = operations.shown_id(identifier)
+            unreadable.append(f"row {row} (id {shown!r:.38})")
+    raw.text_factory = str
+    return unreadable
 
 
 def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
@@ -57,28 +101,36 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
     Raises:
         BackupError: It is damaged, not a library of this version, or holds a
             template that cannot be read.
+        StartError: It is the library itself, and of a format that a start
+            refuses. The message says what to do.
     """
     try:
-        with sqlite_connection.transaction(
-            path, writable=writable
-        ) as connection:
-            problem = _problem(connection)
+        with connection.transaction(path, writable=writable) as session:
+            if writable:
+                # The advice for a copy would have the owner restore over the
+                # library.
+                table_format.require_openable(
+                    connection.raw(session), path.parent
+                )
+            problem = _problem(connection.raw(session))
             if problem:
                 raise errors.BackupError(problem)
             # Details that the app could not show.
-            unreadable = sqlite_rows.unreadable_templates(connection)
+            unreadable = _unreadable_templates(session)
             if unreadable:
-                rows = ", ".join(unreadable)
+                named = ", ".join(unreadable)
                 raise errors.BackupError(
                     "these templates cannot be read, perhaps because a newer"
-                    f" version of the app made them: {rows}"
+                    f" version of the app made them: {named}"
                 )
             return Listing(
-                sqlite.count_templates(connection),
-                sqlite.used_files(connection),
+                operations.count_templates(session),
+                operations.used_files(session),
             )
     except errors.UnreadableDatabaseError as error:
         raise errors.BackupError(f"its database is damaged: {error}") from error
+    except errors.StartError:
+        raise
     except errors.StorageError as error:
         raise errors.BackupError(
             f"its database cannot be read: {error}"
@@ -87,8 +139,8 @@ def read(path: pathlib.Path, *, writable: bool = False) -> Listing:
 
 def _count(path: pathlib.Path) -> int | None:
     try:
-        with sqlite_connection.transaction(path) as connection:
-            return sqlite.count_templates(connection)
+        with connection.transaction(path) as session:
+            return operations.count_templates(session)
     except errors.StorageError:
         return None
 
@@ -123,9 +175,10 @@ def settle(path: pathlib.Path) -> int | None:
     templates: int | None = 0
     if path.exists():
         try:
-            with sqlite_connection.transaction(path) as connection:
+            with connection.transaction(path) as session:
                 # Reading makes SQLite undo an interrupted change.
-                connection.execute("SELECT count(*) FROM sqlite_master")
+                query = "SELECT count(*) FROM sqlite_master"
+                connection.raw(session).execute(query)
         except errors.StorageError as error:
             journal = _beside(path, "-journal") or _beside(path, "-wal")
             damaged = isinstance(error, errors.UnreadableDatabaseError)

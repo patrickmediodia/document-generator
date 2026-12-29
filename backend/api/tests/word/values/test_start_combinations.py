@@ -15,7 +15,7 @@ _BESIDE = {
     "nothing": "",
     "run": "<w:r><w:t>oldrun</w:t></w:r>",
     "equation": f"<m:oMath {_MATH}><m:r><m:t>oldmath</m:t></m:r></m:oMath>",
-    "chunk": "<w:altChunk/>",
+    "chunk": "<w:contentPart/>",
 }
 _AROUND = {
     "nothing": "{0}",

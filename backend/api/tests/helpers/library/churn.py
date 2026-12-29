@@ -17,7 +17,7 @@ import stores
 
 from app import errors
 from app.library import template_store
-from app.library.database import sqlite
+from app.library.database import values
 
 _FILES = [bytes([number]) * 20_000 for number in range(3)]
 _THREADS = 4
@@ -38,7 +38,7 @@ def _use_one(store: template_store.TemplateStore, number: int) -> bool:
     template = stores.template(content)
     identifier = store.add(template, content).id
     found = store.content(identifier)
-    assert isinstance(found, sqlite.Binned) or found in (None, content)
+    assert isinstance(found, values.Binned) or found in (None, content)
     if number % 3:
         bins.remove(store, identifier)
     else:

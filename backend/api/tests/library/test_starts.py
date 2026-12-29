@@ -13,7 +13,7 @@ import stores
 
 from app import errors
 from app.library import file_folder
-from app.library.database import sqlite_format
+from app.library.database.sqlite import table_format
 
 _CONTENT = b"content"
 
@@ -292,8 +292,8 @@ def _disk_full_while_saving(monkeypatch: pytest.MonkeyPatch) -> None:
         del connection
         raise errors.DiskFullError("database or disk is full")
 
-    monkeypatch.setattr(sqlite_format, "create", no_room)
-    monkeypatch.setattr(sqlite_format, "lacks_nothing", lambda _: False)
+    monkeypatch.setattr(table_format, "create", no_room)
+    monkeypatch.setattr(table_format, "lacks_nothing", lambda _: False)
 
 
 def _disk_full_while_making_folders(

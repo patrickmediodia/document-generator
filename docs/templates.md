@@ -111,8 +111,7 @@ the server's local access log.
 ## When the app does not start
 
 The message says what to do. A refused start changes no template or file. A
-library that can be read is opened also on a full disk, unless it must be
-upgraded first.
+library that can be read is opened also on a full disk.
 
 | Reason | What to do |
 | --- | --- |
@@ -123,28 +122,27 @@ upgraded first.
 | `files` is not a folder | Move it away, and put the library's folder there |
 | Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
 | A newer version of the app wrote the library | Start that version |
-| The library cannot be upgraded | Make room on its disk, see [a damaged database](containers.md#a-damaged-database), or see [what to do about a template](containers.md#when-an-update-cannot-upgrade-the-library) |
+| The library was made before version 0.1.0 | Start version 0.1.0 once, which upgrades it, then start this version again |
 | A test version of the app made the library | Choose an empty directory and upload the templates again |
 | SQLite cannot flush folders, as in some systems' own Python | Use the Python that uv installs, or the app's container |
 
 ## Updating and going back
 
-The library has a format number, now 4. The first start of this version upgrades
-a library in format 3, in one change, and an older version cannot open it after
-that. So before you update, stop the app and save a copy. Run from source, in
-`backend/api/`:
+The library has a format number, now 4, as in version 0.1.0. This version changes
+nothing in such a library or its copies. Before you update, stop the app and save
+a copy. Run from source, in `backend/api/`:
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
-For a version from before `save`, run that command in the new version's
-`backend/api/` before its first start, with `DOCGEN_DATA_DIR` naming the library.
-`save` does not upgrade it.
+To go back to version 0.1.0, stop the app and start that version. It has every
+template, also those added since the update.
 
-To go back, stop the app, restore that copy with the newer version, and only then
-start the older one. The restore deletes the templates that were added since the
-copy was saved, so first save those in a copy of their own:
+A version that stores the library another way cannot open it. To go back to one,
+stop the app, restore a copy that was saved before the update, and only then
+start the older version. The restore deletes the templates that were added since
+the copy was saved, so first save those in a copy of their own:
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 20261225-090000
@@ -152,6 +150,11 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 2
 
 `save` prints the copy's name. A container has
 [its own steps](containers.md#go-back).
+
+A library in format 3, from before version 0.1.0, is refused and left as it is.
+Start version 0.1.0 once, which upgrades it, then start this version. A copy in
+that format is refused too: restore it with version 0.1.0, start that, and save
+again.
 
 Formats 1 and 2, of test versions of the app, are not upgraded: the files were
 inside the database, and no library with real templates is in either. Before
@@ -324,8 +327,8 @@ remove in Word.
   password-protected files and Strict Open XML.
 - Damaged files.
 - Files with macros.
-- Files with a document type declaration, embedded OLE or ActiveX objects or
-  imported file chunks.
+- Files with a document type declaration, embedded OLE or ActiveX objects,
+  controls, imported file chunks or sub-documents.
 
 ## Content rules
 
@@ -333,8 +336,10 @@ remove in Word.
 | --- | --- |
 | Parts of the document | Only [listed kinds](../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
 | Linked pictures and other linked content | Refused |
+| Labels of parts | A header, footer or link must use a relationship of its own type, and only a link can use a link's type. Only the attached template can use the attached template's type. A part whose type means XML is checked as XML, whatever its name |
+| Paths between parts | Written plainly: no empty or `.` step, `..` only at the start and never above the package, and no backslash, `#` or `?`. A path to an XML part uses only the letters A to Z, digits, `.`, `_` and `-`, with no step named `_rels`. A file that stores a part under a name with a backslash or an empty, `.` or `..` step counts as damaged |
 | Attached template | A path that starts with a drive letter, or `file:///` followed by a drive letter or by one of the folders `Applications`, `Library`, `Users`, `Volumes`, `private`, `data`, `home`, `media`, `mnt`, `opt`, `root`, `run`, `srv`, `tmp`, `usr` or `var`, in any case. Web and network addresses and Windows device paths are refused, as are `file:///` paths with `.` or `..` |
-| Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
+| Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative and empty links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
 | Word fields | Only [listed codes](../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
 | Online video | Refused, as it holds web page code |
 | Mail merge data source | Refused |

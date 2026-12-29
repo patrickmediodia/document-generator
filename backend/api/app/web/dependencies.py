@@ -20,8 +20,8 @@ from app.library import library_use
 from app.library import recycle_bin
 from app.library import template_library
 from app.library import template_store
-from app.library.database import sqlite
-from app.library.database import sqlite_bin
+from app.library.database import bin_operations
+from app.library.database.sqlite import adapter as sqlite_adapter
 from app.processing import checking
 from app.processing import document_maker
 from app.processing import hourly
@@ -68,7 +68,7 @@ def get_store(
     """
     directory = settings.data_directory
     store = template_store.TemplateStore(
-        sqlite.Database(directory),
+        sqlite_adapter.database(directory),
         file_folder.FileFolder(directory),
         limit_bytes,
     )
@@ -129,7 +129,7 @@ async def use_recycle_bin(
     Yields:
         The recycle bin. No day is counted after the block that uses it.
     """
-    database = sqlite_bin.Bin(store.database)
+    database = bin_operations.Bin(store.database)
     count = bin_days.DayCount(database, store.cleanup, clock)
     async with hourly.Hourly(
         count.run,

@@ -5,6 +5,7 @@ import hashlib
 import pathlib
 import subprocess
 import sys
+import tracemalloc
 
 import backups
 import bins
@@ -13,6 +14,7 @@ import stores
 
 from app.backup import __main__ as command_line
 from app.library import file_folder
+from app.library.database.sqlite import connection as sqlite_connection
 
 _FIRST = b"first"
 _SECOND = b"second"
@@ -336,3 +338,78 @@ def test_refuses_to_restore_while_a_save_runs(
 
     assert restored.code == 1, restored.output
     assert backups.contents(folders.data) == {_FIRST, _SECOND}
+
+
+def test_the_database_is_copied_while_the_library_is_held(
+    folders: backups.Folders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that no template can come or go before the copy is made.
+
+    A later copy could list a file that was not copied.
+    """
+    backups.add(folders.data, _FIRST)
+    copy_database = sqlite_connection.copy_database
+    held = []
+
+    def copy(source: pathlib.Path, target: pathlib.Path) -> None:
+        held.append(stores.is_held(folders.data))
+        copy_database(source, target)
+
+    monkeypatch.setattr(sqlite_connection, "copy_database", copy)
+
+    folders.save()
+
+    assert held == [True]
+
+
+@pytest.mark.parametrize("command", [["check", "library"], ["save"]])
+def test_holds_the_details_of_one_template_at_a_time(
+    folders: backups.Folders, command: list[str]
+) -> None:
+    """Checks that memory does not grow with what all templates say.
+
+    The command has 256 MB in its container, and the details of a large
+    library take more than that.
+    """
+    templates, size = 20, 500_000
+    backups.add(folders.data, *(bytes([n]) for n in range(templates)))
+    # An empty list, written with much room in it.
+    stores.query(
+        folders.data,
+        "UPDATE versions SET notices = ?",
+        "[" + " " * size + "]",
+    )
+
+    tracemalloc.start()
+    try:
+        ran = folders.run(*command)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert ran.code == 0, ran.output
+    assert peak < templates * size // 2
+
+
+@pytest.mark.parametrize(
+    ("version", "advice"),
+    [
+        (3, "Start version 0.1.0 once, which upgrades the library"),
+        (99, "a newer version of the app wrote it. Start that version"),
+    ],
+)
+def test_checking_a_library_of_another_format_says_what_a_start_says(
+    folders: backups.Folders, version: int, advice: str
+) -> None:
+    """Checks that nobody is told to restore an old copy over the library."""
+    backups.add(folders.data, _FIRST)
+    stores.query(folders.data, f"PRAGMA user_version = {version}")
+    database = folders.data / "templates.sqlite3"
+    before = database.read_bytes()
+
+    ran = folders.run("check", "library")
+
+    assert ran.code == 1
+    assert advice in ran.output
+    assert "Restore" not in ran.output
+    assert database.read_bytes() == before

@@ -48,6 +48,13 @@ FAULTS = {
         "import app.web",
         "",
     ),
+    ("database-imports.toml", "TID251"): (
+        "api/app/library/database",
+        "TID251",
+        "",
+        "import sqlite3",
+        "",
+    ),
     ("pyproject.toml", "PLR1702,DOC201,DOC501"): (
         "api/app",
         "DOC201",

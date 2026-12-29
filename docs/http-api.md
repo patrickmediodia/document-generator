@@ -68,14 +68,19 @@ guide, with absolute imports.
 | `library/file_cleanup.py` | Removing the files that no template uses |
 | `library/restore_marker.py` | Remembering that a restore has not finished |
 | `library/file_folder.py` | The files on disk, each named by its fingerprint |
-| `library/database/` | Keeping templates in a database. Only this package may import `sqlite3`, which lint enforces |
-| `library/database/sqlite.py` | The operations on templates and the list of files in SQLite |
-| `library/database/sqlite_bin.py` | The operations of the recycle bin in SQLite |
-| `library/database/sqlite_connection.py` | Opening SQLite with the settings that keep data safe |
-| `library/database/sqlite_format.py` | The SQLite tables of each format, and which can be opened |
-| `library/database/sqlite_upgrade.py` | Creating a new library, or upgrading an older one, at a start |
-| `library/database/sqlite_rows.py` | Reading stored rows back as templates |
-| `library/database/sqlite_soundness.py` | Saying whether a database is damaged |
+| `library/database/` | Keeping templates in a database. Only this package may import SQLAlchemy or Alembic, which lint enforces |
+| `library/database/operations.py` | The operations on templates and the list of their files |
+| `library/database/bin_operations.py` | The operations on the templates of the recycle bin |
+| `library/database/tables.py` | The classes that the tables are mapped to |
+| `library/database/rows.py` | Reading stored rows back as templates |
+| `library/database/values.py` | The plain values that the operations give their callers |
+| `library/database/adapter.py` | What the operations need from the database that they run on |
+| `library/database/sqlite/` | What only SQLite does. Only this folder may import `sqlite3`, which lint enforces |
+| `library/database/sqlite/adapter.py` | Running the operations on the library's file, and its first start |
+| `library/database/sqlite/connection.py` | Opening SQLite with the settings that keep data safe, and copying it |
+| `library/database/sqlite/table_format.py` | The SQLite tables, and which format can be opened |
+| `library/database/sqlite/inspection.py` | Checking a database, and settling one that is replaced |
+| `library/database/sqlite/soundness.py` | Saying whether a database is damaged |
 | `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |
 | `word/fill.py` | The program that fills one document in its own process |
@@ -89,6 +94,12 @@ guide, with absolute imports.
 Imports go one way: `web/` uses `processing/`, which uses `library/`, which uses
 `word/`. Lint fails when one of the last three imports from a part before it, and
 when the app and the converter import each other.
+
+The app reaches its library through SQLAlchemy and keeps it in SQLite. Only
+`web/dependencies.py` and `backup/` choose SQLite, and saved copies are SQLite
+files. The operations also run on Postgres, but only in the
+[tests](development.md#tests-on-postgres): the app ships no adapter for it, and
+power cuts, damage and backups are not tested there.
 
 The store, the work queue and the document programs are
 [lifespan dependencies](https://fastapi.tiangolo.com/advanced/lifespan/): each
