@@ -18,15 +18,20 @@ import stores
 
 from app import api_models
 from app import errors
+from app.library.database import values
 
 _NAMES = (
     "files",
+    "people",
+    "sqlite_autoindex_people_1",
+    "sqlite_autoindex_people_2",
     "sqlite_autoindex_templates_1",
     "sqlite_autoindex_versions_1",
     "sqlite_schema",
     "templates",
     "templates_name_key",
     "templates_updated_at",
+    "templates_uploaded_by",
     "versions",
     "versions_sha256",
 )
@@ -66,7 +71,14 @@ def _library(tmp_path_factory: pytest.TempPathFactory) -> _Library:
             early = (directory / "templates.sqlite3").read_bytes()
         content = f"file {number}".encode()
         doomed = stores.template(content, f"Template {number} " + "x" * 100)
-        store.add(doomed, content)
+        # Give each upload a new owner so the ownership pages change too.
+        owner = values.Account(
+            issuer="https://example.org",
+            subject=str(number),
+            name=f"Owner {number}",
+            is_administrator=False,
+        )
+        store.add(doomed, content, owner)
         files[doomed.sha256] = content
     bins.of(store).move(doomed.id)
     # The clean-up has work to do: the record of an upload that was stopped.
