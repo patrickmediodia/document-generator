@@ -59,6 +59,9 @@ _PICTURES = {
     "empty": b"",
 }
 
+_PNG = _PICTURES["png"]
+_TEXT = b"plain text"
+
 _OTHERS = {
     "pdf": _PDF,
     "pdf-after-a-line": b"\n" + _PDF,
@@ -121,19 +124,32 @@ def test_refuses_every_other_start(content: bytes, kind: str) -> None:
     _refuses_the_picture(_with(content, kind))
 
 
+_picture_cases = pytest.mark.parametrize(
+    "content", [_PDF, _TEXT, _PNG], ids=["pdf", "text", "png"]
+)
+
+
+def _check_picture(data: bytes, content: bytes) -> None:
+    if content == _PNG:
+        assert packages.open_package(data)
+    else:
+        _refuses_the_picture(data)
+
+
 @pytest.mark.parametrize(
     "name",
     ["word/media/a.pdf", "word/media/a.bin", "word/media/a", "custom/a.dat"],
 )
-def test_judges_a_picture_whatever_its_name(name: str) -> None:
+@_picture_cases
+def test_judges_a_picture_whatever_its_name(name: str, content: bytes) -> None:
     """Checks that neither the name nor the place decides."""
     data = documents.docx(
-        parts={name: _PDF},
+        parts={name: content},
         links=(("image", f"/{name}"),),
         types={name: "application/pdf"},
     )
 
-    _refuses_the_picture(data)
+    _check_picture(data, content)
 
 
 @pytest.mark.parametrize(
@@ -147,37 +163,44 @@ def test_judges_a_picture_whatever_its_name(name: str) -> None:
     ],
     ids=["older-picture", "unused"],
 )
-def test_refuses_a_pdf_picture_however_it_is_placed(body: str) -> None:
+@_picture_cases
+def test_judges_a_picture_however_it_is_placed(
+    body: str, content: bytes
+) -> None:
     """Checks an older kind of picture and one that nothing shows."""
     data = documents.docx(
-        body, parts={"word/a.png": _PDF}, links=(("image", "a.png"),)
+        body, parts={"word/a.png": content}, links=(("image", "a.png"),)
     )
 
-    _refuses_the_picture(data)
+    _check_picture(data, content)
 
 
-def test_refuses_a_pdf_picture_in_a_header() -> None:
+@_picture_cases
+def test_judges_a_picture_in_a_header(content: bytes) -> None:
     """Checks the pictures of every part, not only the main one."""
     data = documents.docx(
         parts={
             "word/h.xml": documents.part("hdr", "<w:p/>"),
             "word/_rels/h.xml.rels": documents.relationships(("image", "a")),
-            "word/a": _PDF,
+            "word/a": content,
         },
         links=(("header", "h.xml"),),
     )
 
-    _refuses_the_picture(data)
+    _check_picture(data, content)
 
 
-def test_judges_both_spellings_of_an_escaped_name() -> None:
+@pytest.mark.parametrize("name", ["word/a b.png", "word/a%20b.png"])
+@_picture_cases
+def test_judges_both_spellings_of_an_escaped_name(
+    name: str, content: bytes
+) -> None:
     """Checks two parts that one path could mean to different programs."""
-    data = documents.docx(
-        parts={"word/a b.png": _PICTURES["png"], "word/a%20b.png": _PDF},
-        links=(("image", "a%20b.png"),),
-    )
+    parts = {"word/a b.png": _PNG, "word/a%20b.png": _PNG}
+    parts[name] = content
+    data = documents.docx(parts=parts, links=(("image", "a%20b.png"),))
 
-    _refuses_the_picture(data)
+    _check_picture(data, content)
 
 
 def test_accepts_a_picture_that_is_missing() -> None:
