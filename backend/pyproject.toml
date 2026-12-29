@@ -15,6 +15,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "datamodel-code-generator>=0.115.0",
+    "grimp>=3.21,<4",
     "httpx2>=2,<3",
     "hypothesis>=6.178.0,<7",
     "import-linter>=2.18,<3",

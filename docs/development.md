@@ -421,10 +421,18 @@ relative path starts from the folder where you run the command. Developing needs
 
 [`check-static.sh`](../scripts/check-static.sh) holds the command of each static
 check. [Import Linter](https://import-linter.readthedocs.io/) checks which
-[backend folders](http-api.md#backend-layout) may import each other. Give each
-folder under `api/app/` or `converter/converter_service/` an `__init__.py` so
-the check sees it. Ruff also checks imports in tests and scripts. Both tools
-read [pyproject.toml](../backend/pyproject.toml).
+[backend folders](http-api.md#backend-layout) may import each other. Ruff also
+checks imports in tests and scripts. Both tools read
+[pyproject.toml](../backend/pyproject.toml).
+
+The unit tests check that Import Linter sees every Python file under
+`api/app/` and `converter/`. Use names like `example.py` in these folders.
+Import Linter skips names with extra dots, type stubs and notebooks.
+
+Put converter code in `converter/converter_service/` or `converter/tests/`.
+Give each Python folder under `api/app/` and `converter/converter_service/`
+an `__init__.py`. Converter tests can use namespace packages without this file.
+Once a folder has one, its Python subfolders need one too.
 
 To run one of the checks, copy its lines. Run them from the
 repository root, or from `backend/` those that follow the script's `cd backend`,

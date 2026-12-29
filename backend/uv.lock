@@ -140,6 +140,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "datamodel-code-generator" },
+    { name = "grimp" },
     { name = "httpx2" },
     { name = "hypothesis" },
     { name = "import-linter" },
@@ -172,6 +173,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "datamodel-code-generator", specifier = ">=0.115.0" },
+    { name = "grimp", specifier = ">=3.21,<4" },
     { name = "httpx2", specifier = ">=2,<3" },
     { name = "hypothesis", specifier = ">=6.178.0,<7" },
     { name = "import-linter", specifier = ">=2.18,<3" },

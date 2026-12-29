@@ -5,7 +5,9 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tomllib
 
+import grimp
 import pytest
 
 BACKEND = pathlib.Path(__file__).resolve().parents[3] / "backend"
@@ -102,22 +104,37 @@ def test_import_contracts(tmp_path: pathlib.Path) -> None:
         assert f"planted_{number} ->" in result.stdout, (fault, result.stdout)
 
 
-def test_package_markers() -> None:
-    """Import Linter skips unmarked subfolders of regular packages."""
+def test_import_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Grimp must see every Python file in the trees Ruff used to check."""
+    roots = {
+        "app": BACKEND / "api",
+        "converter_service": BACKEND / "converter",
+        "converter": BACKEND,
+    }
+    for root in roots.values():
+        monkeypatch.syspath_prepend(root)
     for folder in ("api/app", SERVICE):
-        root = BACKEND / folder
-        for path in root.rglob("*.py"):
-            for parent in path.relative_to(root).parents:
-                marker = root / parent / "__init__.py"
-                assert marker.is_file(), f"Add {marker} to check {path}"
+        marker = BACKEND / folder / "__init__.py"
+        assert marker.is_file(), f"Restore {marker} to keep a regular package"
 
+    with (BACKEND / "pyproject.toml").open("rb") as config:
+        packages = tomllib.load(config)["tool"]["importlinter"]["root_packages"]
+    graph = grimp.build_graph(*packages, cache_dir=None)
+    checked = set()
+    for module in graph.modules:
+        parts = module.split(".")
+        path = roots[parts[0]].joinpath(*parts)
+        checked.add(
+            path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
+        )
 
-def test_converter_modules_are_in_scope() -> None:
-    """Every converter file belongs to a checked package."""
-    for path in (BACKEND / "converter").rglob("*.py"):
-        assert path.is_relative_to(BACKEND / SERVICE) or path.is_relative_to(
-            BACKEND / TESTS
-        ), f"Add {path} to the import checks"
+    for folder in ("api/app", "converter"):
+        for path in (BACKEND / folder).rglob("*"):
+            if path.suffix in {".py", ".pyi", ".ipynb"}:
+                assert path in checked, (
+                    f"Import Linter skips {path}. Use a name like example.py "
+                    "in a checked package and add missing __init__.py files."
+                )
 
 
 @pytest.mark.parametrize(
