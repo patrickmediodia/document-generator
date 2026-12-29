@@ -5,9 +5,9 @@ import collections
 import documents
 from lxml import etree
 
-from app.word.fields import fields
-from app.word.fields import place_finder
-from app.word.fields import places
+from app.word.fields import field_list
+from app.word.places import place_finder
+from app.word.places import places
 
 UNNAMED = documents.control(documents.TEXT)
 
@@ -95,7 +95,7 @@ def test_keeps_what_an_upload_lists() -> None:
         documents.paragraph_run("{{a}} {{") + documents.control(documents.TEXT)
     )
 
-    scan = fields.scan([_part(body)])
+    scan = field_list.scan([_part(body)])
 
     assert [(f.root.id, f.root.occurrences) for f in scan.fields] == [
         ("name:a", 1),

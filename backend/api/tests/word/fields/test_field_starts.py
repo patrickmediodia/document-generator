@@ -4,7 +4,7 @@ import documents
 import pytest
 import start_documents as built
 
-from app.word.fields import fields
+from app.word.fields import field_list
 
 _UNSHOWABLE = "can't show"
 _DIFFERING = "do not all say the same"
@@ -183,4 +183,4 @@ def test_notices_stay_within_their_limit() -> None:
 
     found = built.scan(documents.docx(body))
 
-    assert len(found.notices) == fields.MAX_NOTICES
+    assert len(found.notices) == field_list.MAX_NOTICES

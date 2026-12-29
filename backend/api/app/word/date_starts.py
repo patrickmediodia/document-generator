@@ -6,7 +6,7 @@ import re
 from app import api_models
 from app.word import results
 from app.word.fields import date_styles
-from app.word.fields import fields
+from app.word.fields import field_list
 from app.word.fields import notices
 from app.word.fields import starts
 from app.word.values import dates
@@ -113,6 +113,6 @@ def settle(scan: results.Accepted) -> results.Accepted:
     return scan.model_copy(
         update={
             "fields": described,
-            "notices": fields.arrange(to_check + added, left_out),
+            "notices": field_list.arrange(to_check + added, left_out),
         }
     )

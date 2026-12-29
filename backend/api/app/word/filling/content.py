@@ -5,7 +5,7 @@ import copy
 from lxml import etree
 
 from app.word import markup
-from app.word.fields import prompts
+from app.word.places import prompts
 
 _P = f"{markup.WORD}p"
 _T = f"{markup.WORD}t"

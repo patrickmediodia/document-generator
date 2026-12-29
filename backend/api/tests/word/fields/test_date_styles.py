@@ -8,7 +8,7 @@ from app import errors
 from app.word import check
 from app.word import results
 from app.word.fields import date_styles
-from app.word.fields import fields
+from app.word.fields import field_list
 
 
 def _date(picture: str = "d MMMM yyyy", lid: str = "", run: str = "") -> str:
@@ -97,6 +97,6 @@ def test_limits_the_number_of_styles(monkeypatch: pytest.MonkeyPatch) -> None:
     part = etree.fromstring(documents.part("document", f"<w:p>{body}</w:p>"))
 
     with pytest.raises(errors.RefusedError) as refusal:
-        fields.scan([part])
+        field_list.scan([part])
 
     assert refusal.value.code == "contents_too_large"

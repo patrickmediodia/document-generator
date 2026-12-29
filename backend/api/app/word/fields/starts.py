@@ -10,10 +10,10 @@ from lxml import etree
 import pydantic
 
 from app.word import markup
-from app.word.fields import controls
-from app.word.fields import markers
-from app.word.fields import places
-from app.word.fields import prompts
+from app.word.places import controls
+from app.word.places import markers
+from app.word.places import places
+from app.word.places import prompts
 from app.word.rules import elements
 from app.word.rules import tracked_changes
 from app.word.values import answers

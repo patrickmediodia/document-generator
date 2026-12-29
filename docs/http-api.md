@@ -98,7 +98,8 @@ guide, with absolute imports.
 | `word/opening.py` | Checking a Word file and opening the parts that can hold fields |
 | `word/date_starts.py` | Deciding the starting value of each date field after the check |
 | `word/package/` | Opening a Word file: its zip, parts and XML |
-| `word/fields/` | Finding fields, their starting values and what stays as it is |
+| `word/fields/` | Listing fields, their starting values and what stays as it is |
+| `word/places/` | Finding the places where a value goes in a document |
 | `word/values/` | Checking answers and writing them as Word does |
 | `word/filling/` | Writing answers into a checked document |
 | `word/rules/` | What a document can hold |

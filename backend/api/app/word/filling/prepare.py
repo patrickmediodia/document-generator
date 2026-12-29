@@ -6,8 +6,8 @@ from app import api_models
 from app.word import date_starts
 from app.word import results
 from app.word.fields import date_styles
-from app.word.fields import places
 from app.word.filling import order
+from app.word.places import places
 from app.word.values import answers
 from app.word.values import dates
 from app.word.values import run_text

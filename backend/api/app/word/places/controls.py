@@ -9,9 +9,9 @@ from lxml import etree
 
 from app import api_models
 from app.word import markup
-from app.word.fields import names
-from app.word.fields import places
-from app.word.fields import prompts
+from app.word.places import names
+from app.word.places import places
+from app.word.places import prompts
 from app.word.values import checkbox_symbols
 
 REMOVED = (f"{markup.WORD}del", f"{markup.WORD}moveFrom")

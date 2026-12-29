@@ -3,7 +3,7 @@
 Each is the code and message of a `RefusedError`, and says what was found and
 what to do. No message repeats an address or text from the document. Refusals
 about the list of fields are worded in fields/notices.py, except the limit on
-their number, which fields/fields.py words.
+their number, which fields/field_list.py words.
 """
 
 from app import api_models

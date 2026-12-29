@@ -4,8 +4,8 @@ from collections.abc import Collection, Sequence
 
 from app import api_models
 from app.word.fields import left_names
-from app.word.fields import places
 from app.word.fields import starts
+from app.word.places import places
 
 _QUOTE_LENGTH = 60
 # Notices about what was taken in but may need a change.
