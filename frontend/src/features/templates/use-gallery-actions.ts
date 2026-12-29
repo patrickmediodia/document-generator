@@ -30,7 +30,7 @@ export function useGalleryActions(
   /** Makes sure that no search hides a card. */
   onReveal: () => void,
 ): GalleryActions {
-  const {id, show, replace, clear} = useGallerySession().messages;
+  const {show, clear} = useGallerySession().messages;
   const {
     addToGallery: add,
     removeFromGallery: remove,
@@ -64,10 +64,8 @@ export function useGalleryActions(
   });
   const showStored = useShowStored({
     refs,
-    id,
     onReveal,
     remove: dropFoundGone,
-    replace,
   });
 
   function onAction(action: GalleryAction) {

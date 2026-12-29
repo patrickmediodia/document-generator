@@ -164,10 +164,21 @@ test.describe(() => {
   });
 });
 
+async function recordUrgent(page: Page) {
+  const urgent: string[] = [];
+  await recordAnnouncements(page, (text, priority) => {
+    if (priority === 'high') {
+      urgent.push(text);
+    }
+  });
+  return urgent;
+}
+
 test('offers to restore an uploaded file, the current one first', async ({
   page,
   request,
 }) => {
+  const urgent = await recordUrgent(page);
   const old = await addDocument(
     request,
     'Invoice',
@@ -183,6 +194,9 @@ test('offers to restore an uploaded file, the current one first', async ({
     'Another template is called "Invoice" now, and may have replaced it.',
   );
   await expectNoViolations(page);
+  await expect
+    .poll(() => urgent.join(' '))
+    .toContain('Show current Restore old');
   await button(page, 'Show current').press('Enter');
   await expect(heading(page, 'Invoice')).toBeFocused();
   await button(page, 'Restore old').press('Enter');
@@ -191,6 +205,180 @@ test('offers to restore an uploaded file, the current one first', async ({
   );
   await expect(message(page)).toBeFocused();
   await expect(heading(page, 'Invoice (2)')).toBeVisible();
+});
+
+async function holdAnswer(page: Page, path: string) {
+  let notify: () => void;
+  let release: () => void;
+  const sent = new Promise<void>((resolve) => {
+    notify = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    path,
+    async (route) => {
+      const response = await route.fetch();
+      notify();
+      await held;
+      await route.fulfill({response});
+    },
+    {times: 1},
+  );
+  return {sent, release: () => release()};
+}
+
+const copy = storedUpload('Offer', 'Copy.docx');
+const inBin = 'This template is in the recycle bin.';
+
+async function visitGallery(page: Page) {
+  const said = await recordAnnouncements(page);
+  await bin(
+    page.request,
+    await addDocument(page.request, 'Offer', copy.buffer),
+  );
+  await page.goto('/');
+  await expect(button(page, 'Upload')).toBeEnabled();
+  return said;
+}
+
+async function expectNoBinMessageOnReturn(page: Page, said: string[]) {
+  said.length = 0;
+  await page.goBack();
+  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(message(page)).toHaveCount(0);
+  expect(said.join(' ')).not.toContain(inBin);
+}
+
+async function openBinDuringUpload(page: Page) {
+  const said = await visitGallery(page);
+  const upload = await holdAnswer(page, '/api/templates?*');
+  await chooseFile(page, copy);
+  await upload.sent;
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  return async () => {
+    const finished = page.waitForResponse('/api/templates?*');
+    upload.release();
+    await finished;
+    return said;
+  };
+}
+
+async function restoreInBin(page: Page, name: string) {
+  await button(page, `Restore ${name}`).click();
+  await expect(message(page)).toContainText(`"${name}" is back.`);
+}
+
+test('ignores a late upload about a restored template', async ({page}) => {
+  const finish = await openBinDuringUpload(page);
+  await restoreInBin(page, 'Offer');
+  await expectNoBinMessageOnReturn(page, await finish());
+});
+
+test('ignores a late upload about a template deleted for good', async ({
+  page,
+}) => {
+  const finish = await openBinDuringUpload(page);
+  await button(page, 'Delete for good: Offer').click();
+  await button(page, 'Delete for good').click();
+  await expect(message(page)).toContainText('"Offer" was deleted for good.');
+  await expectNoBinMessageOnReturn(page, await finish());
+});
+
+test('keeps a late upload after a different template leaves the bin', async ({
+  page,
+  request,
+}) => {
+  await bin(request, await add(request, 'Invoice'));
+  const finish = await openBinDuringUpload(page);
+  await restoreInBin(page, 'Invoice');
+  const said = await finish();
+  await page.goBack();
+  await expect(button(page, 'Restore')).toBeVisible();
+  await expect.poll(() => said.join(' ')).toContain(inBin);
+});
+
+test('forgets an upload after a gallery restore finishes in the bin', async ({
+  page,
+}) => {
+  const said = await visitGallery(page);
+  const restore = await holdAnswer(page, '/api/recycle-bin/*/restore');
+  await chooseFile(page, copy);
+  await button(page, 'Restore').click();
+  await restore.sent;
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await expect(heading(page, 'The recycle bin is empty.')).toBeVisible();
+  const refreshed = page.waitForResponse('/api/recycle-bin');
+  restore.release();
+  await refreshed;
+  await expectNoBinMessageOnReturn(page, said);
+  await expect(heading(page, 'Offer')).toBeVisible();
+});
+
+async function returnDuringRestore(page: Page) {
+  await add(page.request, 'Agreement');
+  await visitGallery(page);
+  await chooseFile(page, copy);
+  await expect(button(page, 'Restore')).toBeVisible();
+  const restore = await holdAnswer(page, '/api/recycle-bin/*/restore');
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await button(page, 'Restore Offer').click();
+  await restore.sent;
+  await page.goBack();
+  await expect(button(page, 'Dismiss')).toBeVisible();
+  return async () => {
+    restore.release();
+    await expect(heading(page, 'Offer')).toBeVisible();
+    await expect(message(page)).toHaveCount(0);
+  };
+}
+
+test('focuses Upload when a late restore clears a focused message', async ({
+  page,
+}) => {
+  const finish = await returnDuringRestore(page);
+  await button(page, 'Dismiss').focus();
+  await finish();
+  await expect(button(page, 'Upload')).toBeFocused();
+});
+
+test('keeps search focus when a late restore clears a message', async ({
+  page,
+}) => {
+  const finish = await returnDuringRestore(page);
+  const search = page.getByRole('searchbox');
+  await search.fill('Off');
+  await finish();
+  await expect(search).toBeFocused();
+});
+
+test.describe(() => {
+  test.use(causesErrors(errorStatus(404)));
+
+  test('ignores a late Show answer about a restored template', async ({
+    page,
+    request,
+  }) => {
+    const said = await recordAnnouncements(page);
+    const id = await addDocument(request, 'Offer', copy.buffer);
+    await page.goto('/');
+    await chooseFile(page, copy);
+    await expect(button(page, 'Show template')).toBeVisible();
+    await bin(request, id);
+    const check = await holdAnswer(page, '/api/templates/*');
+    await button(page, 'Show template').click();
+    await check.sent;
+    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await restoreInBin(page, 'Offer');
+    const answer = page.waitForResponse('/api/templates/*');
+    check.release();
+    expect((await answer).status()).toBe(404);
+    await page.goBack();
+    await expect(heading(page, 'Offer')).toBeVisible();
+    await expect(button(page, 'Show template')).toBeVisible();
+    expect(said.join(' ')).not.toContain('has just been moved');
+  });
 });
 
 /** Opens a template's form in the drawer, and fills its one field. */
@@ -212,12 +400,7 @@ test.describe(() => {
     page,
     request,
   }) => {
-    const urgent: string[] = [];
-    await recordAnnouncements(page, (text, priority) => {
-      if (priority === 'high') {
-        urgent.push(text);
-      }
-    });
+    const urgent = await recordUrgent(page);
     const id = await add(request, 'Invoice');
     await fillIn(page, 'Invoice');
     await bin(request, id);

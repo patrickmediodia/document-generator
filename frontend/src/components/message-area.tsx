@@ -92,6 +92,12 @@ function useMessageFocus<Action>({
   useLayoutEffect(() => {
     focus();
   }, [id]);
+  const visible = message !== undefined;
+  useLayoutEffect(() => {
+    if (!visible && ref.current?.contains(document.activeElement) === true) {
+      fallbackRef?.current?.focus();
+    }
+  }, [visible, fallbackRef]);
   return {barRef: useMergedRefs(track, ref, resultRef), ref};
 }
 
@@ -208,7 +214,9 @@ export function MessageArea<Action>(props: Props<Action>): ReactElement {
               />
             }
           >
-            {buttons}
+            {buttons?.flatMap((button, index) =>
+              index === 0 ? [button] : [' ', button],
+            )}
           </MessageBarActions>
         </MessageBar>
       ) : (

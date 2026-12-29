@@ -22,6 +22,8 @@ export function GalleryMessages({
   pending,
   onAction,
 }: GalleryMessagesProps): ReactElement {
+  const onArrival =
+    message?.focusSearch === true ? refs.searchRef : refs.resultRef;
   return (
     <>
       {uploadingFile !== undefined && (
@@ -31,9 +33,7 @@ export function GalleryMessages({
         id={id}
         message={message}
         resultRef={refs.resultRef}
-        fallbackRef={
-          message?.focusSearch === true ? refs.searchRef : refs.resultRef
-        }
+        fallbackRef={message ? onArrival : refs.uploadButtonRef}
         scroll="nearest"
         onAction={onAction}
         isBusy={(action) =>

@@ -4,6 +4,7 @@ import type {TemplateName} from '@/api/types.gen';
 import {restored, failed, purged} from '../messages/describe-change';
 import type {GalleryMessage, RestoreAction} from '../messages/gallery-message';
 import type {TemplateDetails} from '../template-answers';
+import {useGallerySession} from '../gallery-context';
 import {useTemplateLists} from '../template-lists';
 import {restoreTemplate} from '../templates-api';
 import {useTemplateMutation} from '../use-template-mutation';
@@ -25,18 +26,21 @@ export function useRestore({
   onPurged,
   show,
 }: RestoreOptions): Restore {
+  const {leftBin} = useGallerySession().messages;
   const {addToGallery} = useTemplateLists();
   const {pending, run} = useTemplateMutation({
     action: 'restore',
     send: restoreTemplate,
     onSuccess(details, template) {
       const {name} = details.summary;
+      leftBin(template.id);
       addToGallery(details.summary);
       onRestored(details, template);
       show(restored(template, name));
     },
     onError(failure, template) {
       if (failure.kind === 'refused' && failure.code === 'template_not_found') {
+        leftBin(template.id);
         onPurged(template.id);
         show(purged(template.name));
       } else {

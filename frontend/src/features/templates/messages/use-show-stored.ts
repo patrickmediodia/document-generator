@@ -9,7 +9,7 @@ import {failureOf} from '@/lib/api-failure';
 import {getTemplate} from '@/api/sdk.gen';
 import type {TemplateName} from '@/api/types.gen';
 
-import type {GalleryMessage} from './gallery-message';
+import {useGallerySession} from '../gallery-context';
 import {missingTemplate} from './describe-upload';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
@@ -22,21 +22,17 @@ interface Shown {
 
 interface ShowStoredOptions {
   refs: GalleryRefs;
-  /** The message on screen. */
-  id: number;
   /** Makes sure that nothing hides the card. */
   onReveal: () => void;
   remove: (templateId: string) => void;
-  replace: (resultId: number, message: GalleryMessage) => void;
 }
 
 export function useShowStored({
   refs: {markedCardRef, resultRef, headingRef},
-  id: shownId,
   onReveal,
   remove,
-  replace,
 }: ShowStoredOptions): (shown: Shown) => void {
+  const {id: shownId, replace, watchBin} = useGallerySession().messages;
   // What had focus in the gallery when a card was removed, until it leaves the
   // page.
   const focusedRef = useRef<Element>(null);
@@ -79,9 +75,16 @@ export function useShowStored({
     });
 
     // Not a query: a form that opens meanwhile must not wait for this answer.
+    const check = watchBin();
     getTemplate({
       path: {template_id: shown.template.id},
       throwOnError: true,
-    }).catch((error: unknown) => tellIfGone(error, shown));
+    })
+      .catch((error: unknown) => {
+        if (!check.removed.has(shown.template.id)) {
+          tellIfGone(error, shown);
+        }
+      })
+      .finally(check.stop);
   };
 }

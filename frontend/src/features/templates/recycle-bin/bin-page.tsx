@@ -132,7 +132,6 @@ export function BinPage(): ReactElement {
   const lists = useTemplateLists();
   const {headingRef, removeRow} = useRemoval(lists.removeFromBin, resultRef);
   function remove(templateId: string) {
-    messages.clear((current) => current.binnedId === templateId);
     removeRow(templates, templateId);
   }
   const restoring = useRestore({
@@ -154,6 +153,7 @@ export function BinPage(): ReactElement {
   function answered(kind: 'removedForGood' | 'leftBin') {
     if (doomed) {
       setDoomed(undefined);
+      messages.leftBin(doomed.id);
       remove(doomed.id);
       show(leftBin(doomed.name, kind === 'removedForGood'));
     }
