@@ -340,3 +340,38 @@ test('leaves a double click on text to select a word', async () => {
 
   expect(fireEvent.mouseDown(text, {detail: 2})).toBe(true);
 });
+
+test('a 403 not_permitted ends deletion even if the permission refresh fails', async () => {
+  let reads = 0;
+  const {requests} = await openGallery({
+    deletion: () =>
+      refusal(403, 'Only the uploader can delete.', 'not_permitted'),
+    list: () => (++reads === 1 ? listOf(invoice) : Response.error()),
+  });
+  press('Delete Invoice');
+  await screen.findByText('Only the uploader can delete.');
+  await waitFor(() => expect(reads).toBe(2));
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+  expect(screen.queryByRole('button', {name: 'Delete Invoice'})).toBeNull();
+  expect(card()).not.toBeNull();
+  expect(
+    (await sent(requests)).filter((request) => request.startsWith('DELETE')),
+  ).toHaveLength(1);
+});
+
+test('keeps retry for other 403 responses only while permission lasts', async () => {
+  let allowed = true;
+  const gallery = await openGallery({
+    deletion: () => refusal(403, 'Check the source.', 'request_not_allowed'),
+    list: () => listOf({...invoice, may_delete: allowed}),
+  });
+  press('Delete Invoice');
+  await screen.findByText('Check the source.');
+  expect(screen.getByRole('button', {name: 'Try again'})).toBeDefined();
+  allowed = false;
+  gallery.comeBack();
+  await waitFor(() =>
+    expect(screen.queryByRole('button', {name: 'Delete Invoice'})).toBeNull(),
+  );
+  expect(screen.queryByRole('button', {name: 'Try again'})).toBeNull();
+});

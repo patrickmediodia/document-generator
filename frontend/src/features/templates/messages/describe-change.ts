@@ -53,6 +53,14 @@ export function leftBin(name: string, removed: boolean): GalleryMessage<never> {
       };
 }
 
+export function denied(name: string, reason: string): GalleryMessage<never> {
+  return {
+    about: 'change',
+    intent: 'error',
+    ...changeFailed('delete', name, reason),
+  };
+}
+
 export function failed<Kind extends 'delete' | 'restore'>(
   kind: Kind,
   template: TemplateName,

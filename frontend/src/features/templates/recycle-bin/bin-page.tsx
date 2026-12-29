@@ -7,7 +7,7 @@ import {
   useMergedRefs,
 } from '@fluentui/react-components';
 import {ArrowLeftRegular} from '@fluentui/react-icons';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {use, useCallback, useEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
 import type {DeletedTemplate} from '@/api/types.gen';
@@ -15,6 +15,7 @@ import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 import {AppButton} from '@/components/app-links';
 
+import {SignedIn} from '../signed-in';
 import {BinContents} from './bin-contents';
 import {binQuery, useTemplateLists} from '../template-lists';
 import {nameId} from './bin-name-id';
@@ -22,7 +23,7 @@ import {PurgeDialog} from './purge-dialog';
 import {useRestore} from '../restore/use-restore';
 import {MessageArea} from '@/components/message-area';
 import {useLatestMessage} from '@/components/message';
-import {leftBin} from '../messages/describe-change';
+import {denied, leftBin} from '../messages/describe-change';
 import type {GalleryMessage, RestoreAction} from '../messages/gallery-message';
 import {useGallerySession} from '../gallery-context';
 import {useKeptFocus} from '../use-kept-focus';
@@ -129,6 +130,12 @@ export function BinPage(): ReactElement {
   const isCovered = doomed !== undefined;
   const bin = useServerList({query: binQuery, isCovered});
   const {templates} = bin;
+  if (
+    doomed &&
+    !templates.some((item) => item.id === doomed.id && item.may_delete)
+  ) {
+    setDoomed(undefined);
+  }
   const lists = useTemplateLists();
   const {headingRef, removeRow} = useRemoval(lists.removeFromBin, resultRef);
   function remove(templateId: string) {
@@ -174,8 +181,10 @@ export function BinPage(): ReactElement {
       </h1>
       <Body1>
         Deleted templates stay here for 30 days and can be restored. They still
-        take up space. Everyone who uses the app can restore them or delete them
-        for good.
+        take up space.{' '}
+        {use(SignedIn)
+          ? 'Anyone signed in can restore them. Only the uploader or an administrator can delete them for good.'
+          : 'Everyone who uses the app can restore them or delete them for good.'}
       </Body1>
       <MessageArea
         className={styles.message}
@@ -207,6 +216,10 @@ export function BinPage(): ReactElement {
             setDoomed(undefined);
             // An attempt without an answer may have changed the bin.
             lists.refresh();
+          }}
+          onDenied={(reason) => {
+            setDoomed(undefined);
+            show(denied(doomed.name, reason));
           }}
           onPurged={() => answered('removedForGood')}
           onLeftBin={() => answered('leftBin')}

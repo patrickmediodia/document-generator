@@ -19,6 +19,7 @@ import {AppLink} from '@/components/app-links';
 import {cardLinkId} from './card-link-id';
 import {useCardStyles} from './card-styles';
 import {formatDate} from '../format-date';
+import {Uploader} from '../uploader';
 import {shortFingerprint} from '../short-fingerprint';
 import type {TemplateSummary} from '../template-answers';
 
@@ -145,6 +146,7 @@ export function TemplateCard({
         <Caption1 className={styles.detail}>
           Uploaded <time dateTime={uploadedAt}>{formatDate(uploadedAt)}</time>
         </Caption1>
+        <Uploader name={template.uploaded_by} />
         <Caption1 className={styles.detail}>
           Fingerprint{' '}
           <Link
@@ -160,16 +162,18 @@ export function TemplateCard({
           </Link>
         </Caption1>
       </div>
-      <Tooltip content="Delete" relationship="inaccessible">
-        <Button
-          className={styles.delete}
-          appearance="subtle"
-          icon={<DeleteRegular />}
-          aria-label={`Delete ${name}`}
-          disabledFocusable={deleting.has(template.id)}
-          onClick={() => onDelete(template)}
-        />
-      </Tooltip>
+      {template.may_delete && (
+        <Tooltip content="Delete" relationship="inaccessible">
+          <Button
+            className={styles.delete}
+            appearance="subtle"
+            icon={<DeleteRegular />}
+            aria-label={`Delete ${name}`}
+            disabledFocusable={deleting.has(template.id)}
+            onClick={() => onDelete(template)}
+          />
+        </Tooltip>
+      )}
     </Card>
   );
 }

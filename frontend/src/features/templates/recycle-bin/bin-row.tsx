@@ -15,6 +15,7 @@ import {belowSmall} from '@/components/breakpoints';
 
 import {nameId} from './bin-name-id';
 import {formatDate} from '../format-date';
+import {Uploader} from '../uploader';
 
 const useStyles = makeStyles({
   row: {
@@ -93,6 +94,7 @@ function Row({
         <Caption1 className={styles.detail}>
           Deleted on <time dateTime={deletedAt}>{formatDate(deletedAt)}</time>
         </Caption1>
+        <Uploader name={template.uploaded_by} />
         <Caption1 className={styles.detail}>
           {`Removed for good ${removedIn(daysLeft)}`}
         </Caption1>
@@ -105,14 +107,16 @@ function Row({
         >
           {isRestoring ? 'Restoring…' : 'Restore'}
         </Button>
-        <Button
-          {...restoreFocusTarget}
-          appearance="subtle"
-          aria-label={`Delete for good: ${name}`}
-          onClick={() => onPurge(template)}
-        >
-          Delete for good
-        </Button>
+        {template.may_delete && (
+          <Button
+            {...restoreFocusTarget}
+            appearance="subtle"
+            aria-label={`Delete for good: ${name}`}
+            onClick={() => onPurge(template)}
+          >
+            Delete for good
+          </Button>
+        )}
       </div>
     </li>
   );

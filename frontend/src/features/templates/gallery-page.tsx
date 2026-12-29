@@ -100,6 +100,7 @@ export function GalleryPage({
         )}
       </GalleryToolbar>
       <GalleryMessages
+        templates={templates}
         uploadingFile={upload.fileName}
         refs={refs}
         result={messages}

@@ -3,18 +3,44 @@
 How to keep templates and fill them in. The [README](../README.md) shows how to
 start the app and make a template.
 
+## Sign in on a shared computer
+
+If the app asks you to sign in, select **Sign in**. Finish in the new tab,
+then return to the first one. If the page still asks you to sign in, select
+**Check again**.
+
+If your session ends while you fill in a form, keep the tab open. Sign in
+again with the same account to recover your answers, then try your download
+again. Reloading the page, signing in with another account or a change to the
+server's account key discards unsent answers.
+
+On a shared computer, follow these steps before you leave.
+
+1. Save any documents you need.
+2. Select **Sign out** and confirm. This clears unsent answers in every open
+   tab. If the app cannot confirm sign-out, select **Retry sign-out**.
+3. Sign out of your sign-in provider too. Signing out of Document Studio
+   leaves that session open.
+4. Close the browser.
+
 ## Your templates
 
 The page shows each template as a card with its name, how many fields the app
-found and when you uploaded it.
+found and when someone uploaded it. When sign-in is on, the gallery and
+recycle bin also show who uploaded it. Uploading the same file again keeps
+the original uploader.
 
 - **Find** one by typing part of its name in the search box.
 - **Add** one with **Upload**, or by dropping a `.docx` or `.dotx` file anywhere
   on the page. Upload one file at a time. If the app left anything in the
   document as it was, it lists it once, after the upload.
 - **Delete** one with the button on its card. It goes to the recycle bin, and
-  the message has "Undo". For 30 days, everyone can restore it from "Recycle
-  bin" or delete it there for good.
+  the message has "Undo". Anyone can restore it from the **Recycle bin** for
+  30 days. To remove it sooner, select **Delete for good** there.
+
+With sign-in on, only the uploader or an administrator can delete a template
+or delete it for good. If the uploader is unknown, ask an administrator.
+With sign-in off, anyone who can reach the app can do both.
 
 When something fails, the page says why and what to do next. It follows your
 system's light or dark setting, and everything works by keyboard.

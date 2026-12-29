@@ -49,8 +49,10 @@ password are refused. [Using the app](docs/using.md) covers the rest.
 
 - Everything stays on the computer that runs the app. It keeps your templates, but
   not your answers or finished documents.
-- **There is no login.** Anyone who can reach the app can see, use and delete every
-  template, so do not open it to a network or the internet.
+- **Sign-in is off by default.** Anyone who can reach the app in this mode
+  can see, use and delete every template. Keep it off the network and the
+  internet. If your installation requires sign-in, see
+  [using a shared computer](docs/using.md#sign-in-on-a-shared-computer).
 - A deleted template stays in the recycle bin for 30 days, and everyone can restore
   it. After that it can still leave traces on the disk, so encrypt the disk if your
   documents are private. See [deleting](docs/templates.md#deleting).

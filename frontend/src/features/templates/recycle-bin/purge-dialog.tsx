@@ -30,15 +30,17 @@ const useStyles = makeStyles({
 interface PurgeDialogProps {
   template: DeletedTemplate;
   onCancel: () => void;
+  onDenied: (reason: string) => void;
   onPurged: () => void;
   /** The bin no longer has it. */
   onLeftBin: () => void;
 }
 
-/** Asks before deleting for good, and stays open until that has happened. */
+/** Asks before deleting for good, and keeps recoverable failures in the dialog. */
 export function PurgeDialog({
   template,
   onCancel,
+  onDenied,
   onPurged,
   onLeftBin,
 }: PurgeDialogProps): ReactElement {
@@ -46,6 +48,7 @@ export function PurgeDialog({
   const layout = useDialogStyles();
   const confirmRef = useRef<HTMLButtonElement>(null);
   const {isDeleting, failure, confirm, dismiss, id} = usePurge(template.id, {
+    onDenied,
     onPurged,
     onLeftBin,
   });

@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {later} from '@/features/templates/api-answers.test-helper';
+import {later, summary} from '@/features/templates/api-answers.test-helper';
 import * as api from '@/api/sdk.gen';
 import {ended} from '@/lib/ended.test-helper';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
@@ -187,3 +187,36 @@ test('rechecks a list on resume, even if the original list was fresh', async () 
   await sentRequests();
   expect(reads).toBe(2);
 });
+
+test.each(['/', '/recycle-bin'])(
+  'shows uploader names as text and identifies unknown uploaders on %s',
+  async (route) => {
+    stubColorScheme(false);
+    window.history.replaceState(null, '', route);
+    const templates = [
+      summary('Invoice'),
+      {...summary('Offer'), uploaded_by: '<Alex>', may_delete: false},
+    ].map((template) => ({
+      ...template,
+      deleted_at: template.uploaded_at,
+      days_left: 7,
+      size: 500,
+    }));
+    serveApi(
+      () => Response.json({templates}),
+      () => Response.json({sign_in: true, person}),
+    );
+    render(<App />);
+    await screen.findByText('Invoice', {}, {timeout: 10000});
+    expect(screen.getByText('<Alex>')).toBeDefined();
+    expect(screen.getByText('Uploader unknown')).toBeDefined();
+    expect(screen.queryByRole('button', {name: /Delete.*Offer/u})).toBeNull();
+    expect(
+      screen.getByRole('button', {name: /Delete.*Invoice/u}),
+    ).toBeDefined();
+    expect(
+      screen.queryAllByRole('button', {name: 'Restore Offer'}),
+    ).toHaveLength(route === '/recycle-bin' ? 1 : 0);
+    expect(screen.queryByText(/everyone.*delete them for good/iu)).toBeNull();
+  },
+);
