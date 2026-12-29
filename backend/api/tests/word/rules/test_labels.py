@@ -27,12 +27,6 @@ _THUMBNAIL = (
 )
 
 
-def _refused(data: bytes) -> tuple[api_models.ErrorCode, str]:
-    with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
-    return caught.value.code, caught.value.message
-
-
 def _refuses(data: bytes, named: str) -> None:
     with pytest.raises(errors.RefusedError) as caught:
         packages.open_package(data)
@@ -279,16 +273,17 @@ def test_is_not_misled_by_relationships_that_no_part_has() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "target"),
+    ("kind", "target", "named"),
     [
-        ("header", "a.rels"),
-        ("comments", "a.rels"),
-        ("image", "a.rels"),
-        ("image", "b.rels"),
+        ("header", "a.rels", "imported file"),
+        ("comments", "a.rels", "imported file"),
+        # As a picture, it is XML that is not a drawing.
+        ("image", "a.rels", "picture"),
+        ("image", "b.rels", "imported file"),
     ],
 )
 def test_checks_a_relationships_part_as_content_too(
-    kind: str, target: str
+    kind: str, target: str, named: str
 ) -> None:
     """Checks a part that could be read both ways, linked or not."""
     data = documents.docx(
@@ -296,9 +291,7 @@ def test_checks_a_relationships_part_as_content_too(
         links=((kind, target),),
     )
 
-    # As a picture, it is XML that is not a drawing.
-    pictured = (kind, target) == ("image", "a.rels")
-    _refuses(data, "picture" if pictured else "imported file")
+    _refuses(data, named)
 
 
 def test_refuses_a_target_that_names_its_own_folder() -> None:
@@ -371,25 +364,33 @@ def test_checks_such_a_part_that_another_part_links_to() -> None:
     _refuses(data, "imported file")
 
 
+_PNG = b"\x89PNG\r\n\x1a\n"
+
+
 @pytest.mark.parametrize(
-    "kind",
+    ("kind", "content"),
     [
-        "image",
-        "font",
-        "printerSettings",
-        "http://schemas.microsoft.com/office/2007/relationships/hdphoto",
-        "http://schemas.microsoft.com/office/2007/relationships/customData",
+        ("image", _PNG),
+        ("font", b"\0\1"),
+        ("printerSettings", b"\0\1"),
         (
-            "http://schemas.openxmlformats.org/package/2006/relationships/"
-            "metadata/thumbnail"
+            "http://schemas.microsoft.com/office/2007/relationships/hdphoto",
+            _PNG,
+        ),
+        (
+            "http://schemas.microsoft.com/office/2007/relationships/customData",
+            b"\0\1",
+        ),
+        (
+            _THUMBNAIL,
+            b"\0\1",
         ),
     ],
 )
-def test_leaves_a_part_that_its_label_says_is_binary(kind: str) -> None:
+def test_leaves_a_part_that_its_label_says_is_binary(
+    kind: str, content: bytes
+) -> None:
     """Checks the types whose parts are not XML."""
-    # A picture must also start as one.
-    pictures = ("image", "/hdphoto")
-    content = b"\x89PNG\r\n\x1a\n" if kind.endswith(pictures) else b"\0\1"
     data = documents.docx(
         parts={_UNNAMED: content},
         links=((kind, "a.bin"),),
@@ -573,10 +574,7 @@ def test_refuses_a_part_that_no_rule_reads_in_a_drawing(
     kind: str, body: str
 ) -> None:
     """Checks charts, diagrams and pictures under each unread label."""
-    code, message = _refused(_used(body, kind))
-
-    assert code == Code.UNSAFE_CONTENT
-    assert "labelled" in message
+    _refuses(_used(body, kind), "labelled")
 
 
 def _chart(body: str) -> bytes:
@@ -608,10 +606,7 @@ def _chart(body: str) -> bytes:
 @pytest.mark.parametrize("body", _DRAWN.values(), ids=_DRAWN.keys())
 def test_refuses_a_workbook_in_a_drawing(body: str) -> None:
     """Checks the one place that can hold a workbook."""
-    code, message = _refused(_chart(body))
-
-    assert code == Code.UNSAFE_CONTENT
-    assert "labelled" in message
+    _refuses(_chart(body), "labelled")
 
 
 def test_accepts_a_workbook_as_the_data_of_a_chart() -> None:
@@ -676,10 +671,7 @@ def _diagram(kind: str, *, pictured: bool = False) -> bytes:
 )
 def test_refuses_a_diagram_drawing_under_an_unread_label(kind: str) -> None:
     """Checks the one name that a diagram's data gives in the document."""
-    code, message = _refused(_diagram(kind))
-
-    assert code == Code.UNSAFE_CONTENT
-    assert "labelled" in message
+    _refuses(_diagram(kind), "labelled")
 
 
 @pytest.mark.parametrize("pictured", [False, True], ids=["alone", "pictured"])

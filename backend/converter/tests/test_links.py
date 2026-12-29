@@ -22,8 +22,7 @@ _DGM = f'xmlns:dgm="{_DRAWING}diagram"'
 _DIAGRAM_DRAWING = (
     "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing"
 )
-# The one address that the documents link to, so that the reading is known to
-# find links.
+# A link that must arrive, which shows that the reading finds links.
 _ALLOWED = "https://example.org/allowed"
 _FIELD = "{{name}}"
 
@@ -74,49 +73,27 @@ def _emf(pdf: bytes) -> bytes:
     Returns:
         The picture.
     """
-    described = struct.pack(
-        "<II4iIIIII",
-        0x43494447,
-        0x40000004,
-        0,
-        0,
-        299,
-        199,
-        1,
-        0x50444620,
-        1,
-        len(pdf),
-        80,
+    held = pdf + b"\0" * (-len(pdf) % 4)
+    described = b"".join(
+        (
+            struct.pack("<II", 0x43494447, 0x40000004),
+            struct.pack("<4i", 0, 0, 299, 199),
+            struct.pack("<III", 1, 0x50444620, 1),
+            struct.pack("<II", len(pdf), 80),
+            held,
+        )
     )
-    described += pdf + b"\0" * (-len(pdf) % 4)
     comment = struct.pack("<III", 70, 12 + len(described), len(described))
     end = struct.pack("<IIIII", 14, 20, 0, 0, 20)
     size = 88 + len(comment) + len(described) + len(end)
-    header = struct.pack(
-        "<II4i4iIIIIHHIII2i2i",
-        1,
-        88,
-        0,
-        0,
-        299,
-        199,
-        0,
-        0,
-        10500,
-        7000,
-        0x464D4520,
-        0x10000,
-        size,
-        3,
-        1,
-        0,
-        0,
-        0,
-        0,
-        1920,
-        1080,
-        508,
-        286,
+    header = b"".join(
+        (
+            struct.pack("<II", 1, 88),
+            struct.pack("<4i4i", 0, 0, 299, 199, 0, 0, 10500, 7000),
+            struct.pack("<IIII", 0x464D4520, 0x10000, size, 3),
+            struct.pack("<HHIII", 1, 0, 0, 0, 0),
+            struct.pack("<2i2i", 1920, 1080, 508, 286),
+        )
     )
     return header + comment + described + end
 
@@ -197,8 +174,7 @@ def _diagram() -> bytes:
 
 def test_only_allowed_links_reach_a_pdf() -> None:
     """Checks pictures that hold other files, a chart and a diagram."""
-    # No rule looks inside these pictures, so the converter must not copy a
-    # link out of them.
+    # No rule looks inside these pictures.
     accepted = {
         "PDF in an EMF": _pictured(_emf(_pdf())),
         "PDF in a drawing": _pictured(_svg(_pdf())),
