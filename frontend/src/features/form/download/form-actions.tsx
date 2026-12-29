@@ -5,6 +5,8 @@
 import {useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
+import {MessageArea} from '@/components/message-area';
+
 import {blankFields, problemOf} from '../answer-checks';
 import {hasAnswers} from '../answers';
 import type {Answers} from '../answers';
