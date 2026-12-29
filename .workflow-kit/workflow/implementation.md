@@ -112,6 +112,15 @@ When you change code:
 - Explain targeted suppressions.
 - Never write comments or docstrings about history or backwards compatibility.
   Describe what the code does now.
+- Treat the need for a comment as a sign that the implementation should change.
+  Rename, split, add a type or share a helper until the code explains itself.
+- Keep a comment only for a reason that no code change can show, such as a bug in
+  a library, a platform limit, or a security or data safety constraint. Give the
+  reason, not what the code does. This applies even where a style guide asks for
+  comments on tricky code.
+- The two rules above do not cover other comments that a project, style guide or
+  tool requires, such as docstrings, file descriptions, shell function headers
+  and suppression reasons.
 
 ### Python
 
