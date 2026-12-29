@@ -8,7 +8,7 @@ from container_checks import documents
 from container_checks import failures
 from container_checks import stack
 
-# Too little for three heavy checks at once.
+# Too little for two heavy checks at once.
 _SMALL = """\
 services:
   app:

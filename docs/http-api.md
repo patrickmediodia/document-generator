@@ -47,7 +47,9 @@ guide, with absolute imports.
 | `web/early_answers.py` | Answering before a body has arrived, then taking in the rest |
 | `processing/` | Giving work its turn, and running the programs that do it |
 | `processing/uploads.py` | Reading a request's body within its limits |
-| `processing/work_queue.py` | Giving each upload and filling its place and turn |
+| `processing/work_queue.py` | Giving work its place and turn, first come, first served |
+| `processing/upload_queue.py` | Giving an upload its place, file and turn |
+| `processing/departure.py` | Waiting for a request's client to leave |
 | `processing/checking.py` | Running the check and filling programs and reading their answers |
 | `processing/limited_process.py` | Running a program in a new process, within limits |
 | `processing/document_maker.py` | Making a filled document from a stored template |
@@ -101,7 +103,7 @@ files. The operations also run on Postgres, but only in the
 [tests](development.md#tests-on-postgres): the app ships no adapter for it, and
 power cuts, damage and backups are not tested there.
 
-The store, the work queue and the document programs are
+The store, the two work queues and the document programs are
 [lifespan dependencies](https://fastapi.tiangolo.com/advanced/lifespan/): each
 application creates its own at startup. Tests replace settings and the clock
 through `app.dependency_overrides`, and start the application before calling it.

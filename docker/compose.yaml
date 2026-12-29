@@ -56,10 +56,11 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    # Room for three heavy document checks at once.
-    mem_limit: 2560m
-    memswap_limit: 2560m
-    pids_limit: 64
+    # Room for two heavy checks and four heavy fillings at once, and more. A
+    # ceiling, not memory that is set aside.
+    mem_limit: 5g
+    memswap_limit: 5g
+    pids_limit: 128
     restart: unless-stopped
     # Longer than an upload and its check can take.
     stop_grace_period: 70s

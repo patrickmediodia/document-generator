@@ -17,7 +17,8 @@ _IN_MEMORY = (
     *(pathlib.PurePosixPath("/", name) for name in ("run", "tmp", "var/tmp")),
     *(pathlib.PurePosixPath("/dev", name) for name in ("mqueue", "shm")),
 )
-_MEMORY_BYTES = 2560 * 1024 * 1024
+_MEMORY_BYTES = 5 * 1024 * 1024 * 1024
+_MOST_PROCESSES = 128
 
 
 def _other_address() -> str:
@@ -77,7 +78,7 @@ def _set_up(app: stack.Stack) -> None:
         "ReadonlyRootfs": True,
         "Memory": _MEMORY_BYTES,
         "MemorySwap": _MEMORY_BYTES,
-        "PidsLimit": 64,
+        "PidsLimit": _MOST_PROCESSES,
     }
     for key, value in expected.items():
         failures.require(

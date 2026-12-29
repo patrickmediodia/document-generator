@@ -66,6 +66,9 @@ class _Programs:
         self.running: set[bytes] = set()
         self._gates: dict[bytes, asyncio.Event] = {}
         self.held: set[bytes] = set()
+        # One gate for each filling that has started, if they are held.
+        self.hold_fillings = False
+        self.fillings: list[asyncio.Event] = []
 
     async def check(self, content: bytes) -> results.Accepted:
         """Records the start of a check and waits if the document is held.
@@ -84,6 +87,28 @@ class _Programs:
     def finish(self, content: bytes) -> None:
         """Lets a held check end."""
         self._gates[content].set()
+
+    async def find_fields(self, content: bytes) -> results.Accepted:
+        """Records the start of a filling and waits if fillings are held.
+
+        Returns:
+            One field.
+        """
+        del content
+        gate = asyncio.Event()
+        self.fillings.append(gate)
+        if self.hold_fillings:
+            await gate.wait()
+        return _RESULT
+
+    async def fill(self, content: bytes, written: object) -> bytes:
+        """Stands for the filled document.
+
+        Returns:
+            The template's own file.
+        """
+        del written
+        return content
 
 
 class _Upload:
@@ -160,7 +185,9 @@ class _Upload:
             The status and the error code, or an empty string.
         """
         await self.task
-        payload: object = json.loads(self._body) if self._body else {}
+        # A document that was made is not JSON.
+        is_json = self.headers.get("content-type") == "application/json"
+        payload: object = json.loads(self._body) if is_json else {}
         assert isinstance(payload, dict)
         self.message = str(payload.get("message", ""))
         return self.status, str(payload.get("code", ""))
@@ -206,17 +233,41 @@ class _App:
         await _settle(blocked)
         return upload
 
+    async def template(self) -> str:
+        """Stores a template to make documents from.
+
+        Returns:
+            Its ID.
+        """
+        assert await (await self.send(b"template")).answer() == (201, "")
+        return str((await self._summaries())[0].id)
+
+    async def fill(self, template: str) -> _Upload:
+        """Asks for a document, with every answer left blank.
+
+        Returns:
+            The request, with its body sent.
+        """
+        path = f"/api/templates/{template}/documents"
+        request = self.upload("application/json", path)
+        request.send(b'{"answers": {}}')
+        await _settle()
+        return request
+
+    async def _summaries(self) -> list[api_models.TemplateSummary]:
+        store = dependencies.get_store(
+            self.application.dependency_overrides[dependencies.get_settings](),
+            config.read_library_limit(),
+        )
+        return await asyncio.to_thread(store.summaries)
+
     async def stored(self) -> int:
         """Counts the templates.
 
         Returns:
             The count.
         """
-        store = dependencies.get_store(
-            self.application.dependency_overrides[dependencies.get_settings](),
-            config.read_library_limit(),
-        )
-        return len(await asyncio.to_thread(store.summaries))
+        return len(await self._summaries())
 
 
 def _run(
@@ -237,15 +288,12 @@ def _run(
         runner.run(run())
 
 
-def test_the_app_has_the_published_limits() -> None:
-    """Checks the numbers that the other tests count to."""
-    assert work_queue.PLACES == 16
-    assert work_queue.TURNS == 3
+def test_gives_a_body_the_published_time() -> None:
+    """Checks the number that the arrival tests count to."""
     assert uploads.BODY_SECONDS == 30
-    assert work_queue.WAIT_SECONDS == 10
 
 
-def test_checks_three_at_once_in_the_order_the_bodies_arrived(
+def test_checks_two_at_once_in_the_order_the_bodies_arrived(
     data_directory: pathlib.Path,
 ) -> None:
     """Checks the turns."""
@@ -260,15 +308,15 @@ def test_checks_three_at_once_in_the_order_the_bodies_arrived(
             started[number].send(contents[number])
             await _settle()
 
-        assert app.programs.started == [contents[n] for n in order[:3]]
+        assert app.programs.started == [contents[n] for n in order[:2]]
 
         for count, number in enumerate(order):
             app.programs.finish(contents[number])
             assert await started[number].answer() == (201, "")
             await _settle()
-            assert len(app.programs.running) <= 3
+            assert len(app.programs.running) <= 2
             assert app.programs.started == [
-                contents[n] for n in order[: min(6, count + 4)]
+                contents[n] for n in order[: min(6, count + 3)]
             ]
 
     _run(data_directory, test)
@@ -329,7 +377,7 @@ def test_waits_up_to_ten_seconds_for_a_turn(
     """Checks the wait just before and at its limit."""
 
     async def test(app: _App) -> None:
-        busy = [bytes([number]) for number in range(3)]
+        busy = [bytes([number]) for number in range(2)]
         app.programs.held.update(busy)
         running = [await app.send(content) for content in busy]
         early = await app.send(b"early")
@@ -358,11 +406,11 @@ def test_waits_up_to_ten_seconds_for_a_turn(
 
 
 async def _assert_all_free(app: _App) -> None:
-    """Takes all sixteen places and all three turns."""
+    """Takes all sixteen places and both turns."""
     contents = [bytes([100 + number]) for number in range(16)]
     app.programs.held.update(contents)
     sent = [await app.send(content) for content in contents]
-    assert app.programs.running == set(contents[:3])
+    assert app.programs.running == set(contents[:2])
     assert not any(upload.status for upload in sent)
     for content, upload in zip(contents, sent, strict=True):
         app.programs.finish(content)
@@ -376,7 +424,7 @@ def test_drops_an_upload_whose_sender_left_before_its_turn(
     """Checks that it is neither checked nor stored, and holds nothing."""
 
     async def test(app: _App) -> None:
-        busy = [bytes([number]) for number in range(3)]
+        busy = [bytes([number]) for number in range(2)]
         app.programs.held.update(busy)
         running = [await app.send(content) for content in busy]
         gone = await app.send(b"gone")
@@ -388,7 +436,7 @@ def test_drops_an_upload_whose_sender_left_before_its_turn(
         await gone.answer()
 
         assert b"gone" not in app.programs.started
-        assert await app.stored() == 3
+        assert await app.stored() == 2
         await _assert_all_free(app)
 
     _run(data_directory, test)
@@ -416,10 +464,10 @@ def test_frees_everything_after_a_sender_leaves_during_its_check(
 def test_keeps_no_turn_for_one_who_stopped_waiting(
     data_directory: pathlib.Path,
 ) -> None:
-    """Checks that all three turns come back after waits run out."""
+    """Checks that both turns come back after waits run out."""
 
     async def test(app: _App) -> None:
-        busy = [bytes([number]) for number in range(3)]
+        busy = [bytes([number]) for number in range(2)]
         app.programs.held.update(busy)
         running = [await app.send(content) for content in busy]
         gone = await app.send(b"gone")
@@ -428,7 +476,7 @@ def test_keeps_no_turn_for_one_who_stopped_waiting(
         for content, upload in zip(busy, running, strict=True):
             app.programs.finish(content)
             await upload.answer()
-        again = [bytes([number]) for number in range(3, 6)]
+        again = [bytes([number]) for number in range(2, 4)]
         app.programs.held.update(again)
         started = [await app.send(content) for content in again]
 
@@ -584,7 +632,7 @@ def test_nothing_holds_a_document_before_it_is_accepted(
 def test_keeps_the_turn_until_the_template_is_stored(
     data_directory: pathlib.Path,
 ) -> None:
-    """Checks that at most three started write at once."""
+    """Checks that at most two started write at once."""
     release = threading.Event()
     writing: list[object] = []
     real = asyncio.run(dependencies.get_clock())
@@ -599,15 +647,153 @@ def test_keeps_the_turn_until_the_template_is_stored(
             clock
         )
         started = [
-            await app.send(bytes([number]), writing) for number in range(4)
+            await app.send(bytes([number]), writing) for number in range(3)
         ]
 
-        assert len(app.programs.started) == 3
-        assert len(writing) == 3
+        assert len(app.programs.started) == 2
+        assert len(writing) == 2
 
         release.set()
         for upload in started:
             assert await upload.answer() == (201, "")
+
+    _run(data_directory, test)
+
+
+def test_a_full_upload_queue_holds_up_no_document(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that a document is made while every upload place is taken."""
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        app.programs.held.update(bytes([number]) for number in range(16))
+        uploads_held = [await app.send(bytes([n])) for n in range(16)]
+
+        made = await app.fill(template)
+
+        assert made.status == 200
+        for number, upload in enumerate(uploads_held):
+            app.programs.finish(bytes([number]))
+            await upload.answer()
+            await _settle()
+
+    _run(data_directory, test)
+
+
+def test_fills_four_at_once_and_holds_fifty_four(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the turns, the places and the longest wait for documents."""
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        app.programs.hold_fillings = True
+        requests = [await app.fill(template) for _ in range(54)]
+        assert len(app.programs.fillings) == 4
+        assert not any(request.status for request in requests)
+
+        extra = await app.fill(template)
+
+        assert await extra.answer() == (503, "server_busy")
+        assert extra.message == (
+            "Many documents are being made just now. Try again in a minute."
+        )
+        # First come, first served.
+        for number in range(5):
+            app.programs.fillings[number].set()
+            await _settle()
+            assert [r.status for r in requests[: number + 2]] == [
+                *[200] * (number + 1),
+                0,
+            ]
+        await _pass(9.999)
+        assert not requests[-1].status
+        await _pass(0.001)
+        for request in requests[9:]:
+            assert await request.answer() == (503, "server_busy")
+        for gate in app.programs.fillings[5:]:
+            gate.set()
+        for request in requests[:9]:
+            assert await request.answer() == (200, "")
+
+    _run(data_directory, test)
+
+
+def test_a_full_document_queue_holds_up_no_upload(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks that an upload is checked while every document place is taken."""
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        app.programs.hold_fillings = True
+        held = [await app.fill(template) for _ in range(54)]
+
+        upload = await app.send(b"new")
+
+        assert await upload.answer() == (201, "")
+        app.programs.hold_fillings = False
+        for gate in app.programs.fillings:
+            gate.set()
+        for request in held:
+            assert await request.answer() == (200, "")
+
+    _run(data_directory, test)
+
+
+def test_an_upload_whose_sender_leaves_frees_its_place_at_once(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the place of one who left, while every turn stays taken."""
+
+    async def test(app: _App) -> None:
+        held = [bytes([number]) for number in range(16)]
+        app.programs.held.update(held)
+        sent = [await app.send(content) for content in held]
+
+        sent[2].disconnect()
+        await _settle()
+
+        assert sent[2].task.done()
+        next_upload = await app.send(b"next")
+        assert not next_upload.status
+        # From now on, every check ends as soon as it starts.
+        app.programs.held.clear()
+        for content in held[:2]:
+            app.programs.finish(content)
+        for upload in sent:
+            await upload.answer()
+        assert await next_upload.answer() == (201, "")
+        assert held[2] not in app.programs.started
+
+    _run(data_directory, test)
+
+
+def test_one_who_stops_waiting_for_a_document_frees_the_place_at_once(
+    data_directory: pathlib.Path,
+) -> None:
+    """Checks the place of one who left, while every turn stays taken."""
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        app.programs.hold_fillings = True
+        sent = [await app.fill(template) for _ in range(54)]
+
+        sent[4].disconnect()
+        await _settle()
+
+        assert sent[4].task.done()
+        next_request = await app.fill(template)
+        assert not next_request.status
+        app.programs.hold_fillings = False
+        for gate in app.programs.fillings:
+            gate.set()
+        assert await next_request.answer() == (200, "")
+        for request in [*sent[:4], *sent[5:]]:
+            assert await request.answer() == (200, "")
+        # One made no document: that of the one who left.
+        assert len(app.programs.fillings) == 54
 
     _run(data_directory, test)
 
