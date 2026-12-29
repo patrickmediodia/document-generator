@@ -67,15 +67,12 @@ function useMessageFocus<Action>({
 }: Props<Action>) {
   const ref = useRef<HTMLDivElement>(null);
   const hadFocusRef = useRef(false);
-  const track = useCallback(
-    (bar: HTMLDivElement | null) => {
-      if (!bar) {
-        hadFocusRef.current =
-          ref.current?.contains(document.activeElement) === true;
-      }
-    },
-    [],
-  );
+  const track = useCallback((bar: HTMLDivElement | null) => {
+    if (!bar) {
+      hadFocusRef.current =
+        ref.current?.contains(document.activeElement) === true;
+    }
+  }, []);
   const focus = useEffectEvent(() => {
     const bar = ref.current;
     if (!message || !bar) {
@@ -188,7 +185,7 @@ export function MessageArea<Action>(props: Props<Action>): ReactElement {
             {message.text !== undefined && <span>{message.text}</span>}
             {lists.map(({title, items}) => (
               <div key={title}>
-                {title}
+                {` ${title}`}
                 <ul className={styles.list}>
                   {items.map(({item, key}) => (
                     <li key={key}>{item}</li>

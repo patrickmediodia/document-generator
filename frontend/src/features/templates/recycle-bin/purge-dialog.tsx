@@ -8,11 +8,11 @@ import {
   DialogSurface,
   DialogTitle,
   makeStyles,
-  MessageBar,
-  MessageBarBody,
-  MessageBarTitle,
   tokens,
+  useMergedRefs,
 } from '@fluentui/react-components';
+import {useRef} from 'react';
+import {MessageArea} from '@/components/message-area';
 import type {ReactElement} from 'react';
 
 import type {DeletedTemplate} from '@/api/types.gen';
@@ -26,11 +26,6 @@ import {usePurge} from './use-purge';
 const useStyles = makeStyles({
   failure: {marginBlockStart: tokens.spacingVerticalM},
 });
-
-/** On a short screen, shows a new failure with the buttons under it. */
-function bringIntoView(element: HTMLElement | null) {
-  element?.scrollIntoView({block: 'center'});
-}
 
 interface PurgeDialogProps {
   template: DeletedTemplate;
@@ -49,7 +44,8 @@ export function PurgeDialog({
 }: PurgeDialogProps): ReactElement {
   const styles = useStyles();
   const layout = useDialogStyles();
-  const {isDeleting, failure, confirm} = usePurge(template.id, {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const {isDeleting, failure, confirm, dismiss, id} = usePurge(template.id, {
     onPurged,
     onLeftBin,
   });
@@ -73,24 +69,31 @@ export function PurgeDialog({
             {
               "Nobody can bring it back. The Word file on your computer isn't affected."
             }
-            {failure !== undefined && (
-              <div ref={bringIntoView} className={styles.failure}>
-                <MessageBar intent="error" layout="multiline">
-                  <MessageBarBody>
-                    <MessageBarTitle>
-                      {"Couldn't delete the template for good."}{' '}
-                    </MessageBarTitle>
-                    {failure}
-                  </MessageBarBody>
-                </MessageBar>
-              </div>
-            )}
+            <MessageArea
+              className={styles.failure}
+              scroll="center"
+              id={id}
+              message={
+                failure === undefined
+                  ? undefined
+                  : {
+                      intent: 'error',
+                      title: "Couldn't delete the template for good.",
+                      text: failure,
+                    }
+              }
+              onDismiss={() => {
+                confirmRef.current?.focus();
+                dismiss();
+              }}
+            />
           </DialogContent>
           <DialogActions>
             <Button disabledFocusable={isDeleting} onClick={onCancel}>
               Cancel
             </Button>
             <Button
+              ref={useMergedRefs(confirmRef)}
               appearance="primary"
               disabledFocusable={isDeleting}
               onClick={confirm}

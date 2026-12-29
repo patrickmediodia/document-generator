@@ -73,6 +73,14 @@ export function renderPage(
   element: ReactElement,
 ): RenderedPage & {client: QueryClient} {
   stubColorScheme(false);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn<() => void>();
+      unobserve = vi.fn<() => void>();
+      disconnect = vi.fn<() => void>();
+    },
+  );
   const announce = vi.fn<(message: string) => void>();
   Object.assign(document, {ariaNotify: announce});
   vi.stubGlobal('scrollTo', vi.fn());
@@ -103,7 +111,14 @@ export function renderPage(
 /** jsdom moves nothing, so this stands in for the start of a movement. */
 export function standInForMovements(): void {
   Object.assign(Element.prototype, {
-    animate: () => ({cancel: () => undefined}),
+    animate() {
+      const animation = {
+        cancel: () => undefined,
+        onfinish: null as (() => void) | null,
+      };
+      queueMicrotask(() => animation.onfinish?.());
+      return animation;
+    },
   });
 }
 

@@ -9,7 +9,8 @@ import {failureOf} from '@/lib/api-failure';
 import {getTemplate} from '@/api/sdk.gen';
 import type {TemplateName} from '@/api/types.gen';
 
-import type {ResultMessage} from './result-message';
+import type {GalleryMessage} from './gallery-message';
+import {missingTemplate} from './describe-upload';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
 
@@ -22,16 +23,16 @@ interface Shown {
 interface ShowStoredOptions {
   refs: GalleryRefs;
   /** The message on screen. */
-  result: {id: number} | undefined;
+  id: number;
   /** Makes sure that nothing hides the card. */
   onReveal: () => void;
   remove: (templateId: string) => void;
-  replace: (resultId: number, message: ResultMessage) => void;
+  replace: (resultId: number, message: GalleryMessage) => void;
 }
 
 export function useShowStored({
   refs: {markedCardRef, resultRef, headingRef},
-  result: onScreen,
+  id: shownId,
   onReveal,
   remove,
   replace,
@@ -54,7 +55,7 @@ export function useShowStored({
 
   function tellIfGone(error: unknown, {template: {id, name}, upload}: Shown) {
     const failure = failureOf(error);
-    if (failure.kind !== 'refused' || onScreen === undefined) {
+    if (failure.kind !== 'refused') {
       return;
     }
     if (!isDeleted(failure.code)) {
@@ -66,7 +67,7 @@ export function useShowStored({
     const focused = document.activeElement;
     focusedRef.current = gallery?.contains(focused) === true ? focused : null;
     remove(id);
-    replace(onScreen.id, {kind: 'gone', name, inRecycleBin, upload});
+    replace(shownId, missingTemplate({id, name}, upload, inRecycleBin));
   }
 
   return (shown) => {

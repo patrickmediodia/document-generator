@@ -11,8 +11,8 @@ import {isolated} from '@/lib/isolate-name';
 import {failureOf} from '@/lib/api-failure';
 
 import {checkFiles} from './check-files';
-import {describeUpload} from './describe-upload';
-import type {ResultMessage} from '../results/result-message';
+import {describeUpload} from '../messages/describe-upload';
+import type {GalleryMessage} from '../messages/gallery-message';
 import type {TemplateSummary} from '../template-answers';
 import {useTemplateLists} from '../template-lists';
 import {uploadTemplate} from '../templates-api';
@@ -26,7 +26,7 @@ const mutationKey = ['upload'];
 interface UploadOptions {
   refs: GalleryRefs;
   onStart: () => void;
-  onFinish: (message: ResultMessage, added?: TemplateSummary) => void;
+  onFinish: (message: GalleryMessage, added?: TemplateSummary) => void;
 }
 
 interface Sending extends Upload {

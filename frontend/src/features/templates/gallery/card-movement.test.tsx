@@ -72,7 +72,11 @@ async function openGallery({columns = 3, reducedMotion = false} = {}) {
     return listOf(...templates.filter(({id}) => !binned.has(id)));
   });
   if (reducedMotion) {
-    vi.stubGlobal('matchMedia', () => ({matches: true}));
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn<() => void>(),
+      removeEventListener: vi.fn<() => void>(),
+    }));
   }
   layOut(columns);
   const movements = recordMovements();

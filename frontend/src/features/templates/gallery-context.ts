@@ -1,12 +1,12 @@
 /* Shares the search and the last result between visits to the gallery. */
 import {createContext, use} from 'react';
 
-import type {useResult} from './results/use-result';
+import type {useGalleryMessages} from './messages/use-gallery-messages';
 
 interface Session {
   search: string;
   setSearch: (value: string) => void;
-  messages: ReturnType<typeof useResult>;
+  messages: ReturnType<typeof useGalleryMessages>;
   fromBin: boolean;
 }
 

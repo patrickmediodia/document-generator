@@ -14,7 +14,7 @@ import type {ReactElement, ReactNode} from 'react';
 import {isolated} from '@/lib/isolate-name';
 import {useMessageStyles} from '@/components/message-styles';
 import {AppButton} from '@/components/app-links';
-import {backWords, deletedForGoodWords} from '@/lib/restore-words';
+import {backWords, deletedForGoodWords} from '@/lib/template-words';
 import type {TemplateName} from '@/api/types.gen';
 
 import {useRestoreTemplate} from '../use-restore-template';

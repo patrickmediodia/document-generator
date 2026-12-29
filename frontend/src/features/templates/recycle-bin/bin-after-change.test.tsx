@@ -12,6 +12,7 @@ import {
   summary,
 } from '../api-answers.test-helper';
 import {renderPage, resetPage} from '../gallery.test-helper';
+import {GallerySession} from '../gallery-session';
 import {BinPage} from './bin-page';
 
 afterEach(resetPage);
@@ -40,7 +41,9 @@ async function openBin(change: () => Response) {
   const list = firstAnswerOnly(() => Response.json({templates: [invoice]}));
   const page = renderPage(
     async (request) => (request === 'GET /api/recycle-bin' ? list() : change()),
-    <BinPage />,
+    <GallerySession inBin>
+      <BinPage />
+    </GallerySession>,
   );
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
   return page;

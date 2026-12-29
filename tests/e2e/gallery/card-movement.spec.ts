@@ -98,6 +98,7 @@ async function missedButtons(page: Page, time: number) {
 for (const [width, height] of [
   [1280, 720],
   [390, 844],
+  [320, 720],
 ] as const) {
   test(`gives each click to the card that is seen there at ${width} px`, async ({
     page,

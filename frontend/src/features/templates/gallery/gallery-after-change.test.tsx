@@ -267,7 +267,7 @@ test('asks again for a list that runs as a template is found gone', async () => 
 
   press('Show template');
 
-  await screen.findByText('"Invoice" has just been deleted.');
+  await screen.findByText('"Invoice" was deleted for good.');
   const sent = await listsAsked(requests);
   expect(sent).toHaveLength(before + 1);
   expect(sent.at(-2)?.signal.aborted).toBe(true);

@@ -12,6 +12,7 @@ import {
   summary,
 } from '../api-answers.test-helper';
 import {hasFocus, renderPage, resetPage} from '../gallery.test-helper';
+import {GallerySession} from '../gallery-session';
 import {BinPage} from './bin-page';
 
 afterEach(resetPage);
@@ -67,7 +68,9 @@ async function openBin({
       bin.note(request, answer);
       return answer;
     },
-    <BinPage />,
+    <GallerySession inBin>
+      <BinPage />
+    </GallerySession>,
   );
   await waitFor(() =>
     expect(screen.queryByText('Loading the recycle bin…')).toBeNull(),
@@ -314,7 +317,9 @@ test('keeps the question open with the reason when deleting fails', async () => 
 
   await act(() => vi.advanceTimersByTimeAsync(10_000));
 
-  expect(screen.getByText("The app didn't respond. Try again.")).toBeDefined();
+  expect(screen.getByText("The app didn't respond.")).toBeDefined();
+  fireEvent.click(screen.getByLabelText('Dismiss'));
+  expect(hasFocus(confirm)).toBe(true);
   // One deletion for two clicks, and then the list.
   expect(await sent(requests)).toStrictEqual([
     'GET /api/recycle-bin',

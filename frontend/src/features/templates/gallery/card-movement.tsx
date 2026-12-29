@@ -7,7 +7,7 @@ import {Component} from 'react';
 import type {RefObject} from 'react';
 
 import {cardLinkId} from './card-link-id';
-import type {useResult} from '../results/use-result';
+import type {GalleryMessage} from '../messages/gallery-message';
 
 const {durationFast, durationNormal, durationGentle, durationSlow} =
   motionTokens;
@@ -26,7 +26,10 @@ const small = 'scale(0.92)';
 const unseen = {opacity: 0, pointerEvents: 'none'};
 const seen = {opacity: 1, pointerEvents: 'auto'};
 
-type Result = ReturnType<typeof useResult>['result'];
+interface Result {
+  id: number;
+  message: GalleryMessage | undefined;
+}
 
 /** A card's place on screen, and in its grid. */
 interface Place {
@@ -52,8 +55,7 @@ interface Movement {
 
 /** Whether a new message says that a card has left or come back. */
 function tellsOfMove(next: Result, last: Result): boolean {
-  const kind = next?.message.kind;
-  return next?.id !== last?.id && (kind === 'binned' || kind === 'restored');
+  return next.id !== last.id && next.message?.movesCards === true;
 }
 
 function placesOf(page: Element): Map<Element, Place> {
@@ -109,16 +111,21 @@ function makeRoom(page: Element, message: Element, before: Before): Movement[] {
   }
   const rect = page.getBoundingClientRect();
   const blocks = [...page.children];
-  return blocks.slice(blocks.indexOf(message) + 1).flatMap((element) => {
-    const was = before.blocks.get(element);
-    const room = was === undefined ? 0 : was - topIn(rect, element);
-    if (Math.abs(room) <= 1) {
-      return [];
-    }
-    const frames = [{transform: `translateY(${room}px)`}, {transform: 'none'}];
-    const timing = {duration: durationGentle, easing: settle};
-    return [{element, frames, timing}];
-  });
+  return blocks
+    .slice(blocks.findIndex((block) => block.contains(message)) + 1)
+    .flatMap((element) => {
+      const was = before.blocks.get(element);
+      const room = was === undefined ? 0 : was - topIn(rect, element);
+      if (Math.abs(room) <= 1) {
+        return [];
+      }
+      const frames = [
+        {transform: `translateY(${room}px)`},
+        {transform: 'none'},
+      ];
+      const timing = {duration: durationGentle, easing: settle};
+      return [{element, frames, timing}];
+    });
 }
 
 /**
@@ -184,11 +191,9 @@ function moveCard(
 
 /** The card of the template that "Undo" or "Restore" has brought back. */
 function cardThatIsBack(result: Result): Element | null | undefined {
-  return result?.message.kind === 'restored'
-    ? document
-        .getElementById(cardLinkId(result.message.templateId))
-        ?.closest('li')
-    : null;
+  return result.message?.card === undefined
+    ? null
+    : document.getElementById(cardLinkId(result.message.card))?.closest('li');
 }
 
 /**

@@ -1,8 +1,8 @@
 /* Brings templates back from the recycle bin, and says how that went. */
 import type {TemplateName} from '@/api/types.gen';
 
-import {failureMessage} from '../results/failure-message';
-import type {ResultMessage} from '../results/result-message';
+import {restored, failed, purged} from '../messages/describe-change';
+import type {GalleryMessage, RestoreAction} from '../messages/gallery-message';
 import type {TemplateDetails} from '../template-answers';
 import {useTemplateLists} from '../template-lists';
 import {restoreTemplate} from '../templates-api';
@@ -12,7 +12,7 @@ interface RestoreOptions {
   onRestored: (details: TemplateDetails, asked: TemplateName) => void;
   /** It was deleted for good meanwhile. */
   onPurged: (templateId: string) => void;
-  show: (message: ResultMessage) => void;
+  show: (message: GalleryMessage<RestoreAction>) => void;
 }
 
 interface Restore {
@@ -33,15 +33,14 @@ export function useRestore({
       const {name} = details.summary;
       addToGallery(details.summary);
       onRestored(details, template);
-      const templateId = template.id;
-      show({kind: 'restored', templateId, oldName: template.name, name});
+      show(restored(template, name));
     },
     onError(failure, template) {
       if (failure.kind === 'refused' && failure.code === 'template_not_found') {
         onPurged(template.id);
-        show({kind: 'purged', name: template.name});
+        show(purged(template.name));
       } else {
-        show(failureMessage('restore', template, failure));
+        show(failed('restore', template, failure));
       }
     },
   });

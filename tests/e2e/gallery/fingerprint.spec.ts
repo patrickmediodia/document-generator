@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
+import {holdRequests} from '../helpers/hold-requests';
 import {chooseFile} from '../helpers/files';
 import {
   addTemplates,
@@ -115,6 +116,30 @@ test('shows the stored template to someone who uploads it again', async ({
 test.describe(() => {
   test.use(causesErrors(errorStatus(404)));
 
+  test('keeps a newer upload after a late Show template answer', async ({
+    page,
+    request,
+  }) => {
+    await addTemplates(request, 'Invoice');
+    await page.goto('/');
+    await chooseFile(page, invoice);
+    await expect(button(page, 'Show template')).toBeVisible();
+    const release = await holdRequests(page, '/api/templates/*');
+    const sent = page.waitForRequest('/api/templates/*');
+    await button(page, 'Show template').click();
+    const url = (await sent).url();
+    const id = url.slice(url.lastIndexOf('/') + 1);
+    await deleteForGood(request, id);
+    await chooseFile(page, storedUpload('Offer', 'Offer.docx'));
+    const uploaded = page.getByText('Offer uploaded.');
+    await expect(uploaded).toBeVisible();
+    const answer = page.waitForResponse(url);
+    release();
+    expect((await answer).status()).toBe(404);
+    await expect(page.getByRole('link', {name: 'Invoice'})).toBeHidden();
+    await expect(uploaded).toBeVisible();
+  });
+
   test('offers to upload again when the template was just deleted', async ({
     page,
     request,
@@ -130,7 +155,7 @@ test.describe(() => {
     await button(page, 'Show template').press('Enter');
 
     await expect(page.getByRole('group')).toContainText(
-      '"Invoice" has just been deleted. You can upload your file again.',
+      '"Invoice" was deleted for good. You can upload your file again.',
     );
     await expect(page.getByRole('group')).toBeFocused();
     await button(page, 'Upload again').press('Enter');
@@ -153,6 +178,12 @@ test('says that the file is in the recycle bin', async ({page, request}) => {
     'This template is in the recycle bin. It is called "Invoice" and was deleted on',
   );
   await expect(page.getByRole('heading', {name: 'Invoice'})).toHaveCount(0);
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await button(page, 'Restore Invoice').click();
+  await expect(page.getByText('"Invoice" is back.')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('link', {name: 'Invoice'})).toBeVisible();
+  await expect(page.getByRole('group')).toHaveCount(0);
 });
 
 test.describe(() => {

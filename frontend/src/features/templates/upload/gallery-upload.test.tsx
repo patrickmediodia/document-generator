@@ -121,7 +121,7 @@ test('puts the new template first and clears the search', async () => {
   expect(screen.queryByRole('progressbar')).toBeNull();
 
   fireEvent.click(button('Dismiss'));
-  expect(screen.queryByText('Lease uploaded.')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('Lease uploaded.')).toBeNull());
   expect(hasFocus(button('Upload'))).toBe(true);
 });
 
@@ -249,7 +249,7 @@ test('offers to try again when an upload gets no usable answer', async () => {
       'The template may have been saved. You can try again: the same file is never stored twice.',
     ),
   ).toBeDefined();
-  expect(screen.queryByText('Lease uploaded.')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('Lease uploaded.')).toBeNull());
 
   failing = false;
   fireEvent.click(button('Try again'));
