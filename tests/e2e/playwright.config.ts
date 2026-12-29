@@ -39,7 +39,8 @@ const servers = [
   },
 ];
 
-export default defineConfig({
+const browserTests = defineConfig({
+  testIgnore: '**/sign-in/**',
   testDir: '.',
   workers: 1,
   // Rendering differs between computers, so only CI compares screenshots, and
@@ -93,3 +94,23 @@ export default defineConfig({
   ],
   webServer: runningApp === undefined ? servers : [],
 });
+
+export default process.env.DOCGEN_TEST_SIGN_IN === '1'
+  ? defineConfig({
+      testDir: 'sign-in',
+      // Firefox can take over 30 seconds for two full sign-ins under load.
+      timeout: 60_000,
+      workers: 1,
+      use: {baseURL: process.env.DOCGEN_PUBLIC_ADDRESS ?? ''},
+      projects: [
+        {name: 'chromium'},
+        {name: 'firefox', use: {browserName: 'firefox'}},
+      ],
+      webServer: {
+        cwd: '../../backend/api',
+        command:
+          'uv run --locked uvicorn app.main:app --no-access-log --host 127.0.0.1 --port 18557',
+        port: 18557,
+      },
+    })
+  : browserTests;

@@ -1,0 +1,40 @@
+# Gives the browser tests two namesakes, an administrator and an outsider.
+issuer: http://127.0.0.1:18556
+storage:
+  type: memory
+web:
+  http: 127.0.0.1:18556
+oauth2:
+  skipApprovalScreen: true
+staticClients:
+  - id: studio
+    name: Studio
+    secret: dex-trial-only
+    redirectURIs: [http://localhost:18557/api/session/callback]
+    backchannelLogoutURI: http://localhost:18557/api/session/backchannel-logout
+enablePasswordDB: true
+staticPasswords:
+  - email: member@example.org
+    username: member
+    name: Sam
+    userID: '1'
+    groups: [members]
+    hash: &password '$2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W'
+  - email: other@example.org
+    username: other
+    name: Sam
+    userID: '2'
+    groups: [members]
+    hash: *password
+  - email: admin@example.org
+    username: admin
+    name: Alex
+    userID: '3'
+    groups: [members, administrators]
+    hash: *password
+  - email: outsider@example.org
+    username: outsider
+    name: Pat
+    userID: '4'
+    groups: [administrators]
+    hash: *password
