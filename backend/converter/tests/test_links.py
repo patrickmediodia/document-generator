@@ -2,10 +2,12 @@
 
 import base64
 import struct
+import zlib
 
 import containers
 import documents
 import filled
+import pdf_reading
 import samples
 import steps
 
@@ -172,9 +174,20 @@ def _diagram() -> bytes:
     )
 
 
+def test_reads_links_and_actions_from_plain_and_compressed_objects() -> None:
+    """Checks the reader independently of the converter."""
+    plain = f"/S /URI /URI ({_ALLOWED})".encode()
+    packed = zlib.compress(b"/S/Named /N/NextPage")
+
+    assert pdf_reading.acts(plain + b"\nstream\n" + packed) == {
+        "links": [_ALLOWED],
+        "actions": ["Named", "URI"],
+    }
+
+
 def test_only_allowed_links_reach_a_pdf() -> None:
     """Checks pictures that hold other files, a chart and a diagram."""
-    # No rule looks inside these pictures.
+    # The upload checks the outer picture, not the file it embeds.
     accepted = {
         "PDF in an EMF": _pictured(_emf(_pdf())),
         "PDF in a drawing": _pictured(_svg(_pdf())),
@@ -204,7 +217,6 @@ def test_only_allowed_links_reach_a_pdf() -> None:
             seconds=300,
         )[1:]
 
-    links: dict[str, object] = {}
     for name, answer in zip(accepted, answers, strict=True):
         described = answer.get("described")
         assert isinstance(described, dict), (name, answer)
@@ -212,5 +224,9 @@ def test_only_allowed_links_reach_a_pdf() -> None:
         assert all(
             addresses.is_allowed_link(str(link)) for link in described["links"]
         ), (name, described["links"])
-        links[name] = described["links"]
-    assert links["diagram"] == [_ALLOWED]
+        words = " ".join(described["pages"]).split()
+        if name == "chart":
+            assert "North" in words and "South" in words
+        if name == "diagram":
+            assert "Boxed" in words
+            assert described["links"] == [_ALLOWED]
