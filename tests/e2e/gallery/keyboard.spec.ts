@@ -109,12 +109,14 @@ test.describe(() => {
   test.use(causesErrors(errorStatus(503), noAnswer));
 
   test('keeps focus through failed uploads', async ({page}) => {
-    await page.route('/api/templates?*', (route) =>
-      route.fulfill({
+    let attempts = 0;
+    await page.route('/api/templates?*', (route) => {
+      attempts += 1;
+      return route.fulfill({
         status: 503,
-        json: {code: 'server_busy', message: 'Busy.'},
-      }),
-    );
+        json: {code: 'server_busy', message: `Busy on attempt ${attempts}.`},
+      });
+    });
     await page.goto('/');
     const chooser = page.waitForEvent('filechooser');
     await button(page, 'Upload').press('Enter');
@@ -122,6 +124,7 @@ test.describe(() => {
 
     await button(page, 'Try again').press('Enter');
     await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+    await expect(page.getByText('Busy on attempt 2.')).toBeVisible();
 
     await page.unroute('/api/templates?*');
     await page.route('/api/templates?*', (route) => route.abort());
