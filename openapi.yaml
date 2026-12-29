@@ -20,6 +20,14 @@ paths:
       summary: List Templates
       description: Returns every template that can be read, newest first.
       operationId: list_templates
+      parameters:
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       responses:
         '200':
           description: Successful Response
@@ -27,8 +35,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TemplateList'
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -52,6 +67,13 @@ paths:
           minLength: 1
           maxLength: 255
           title: Filename
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       requestBody:
         required: true
         content:
@@ -76,8 +98,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Template'
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -120,6 +149,13 @@ paths:
           type: string
           format: uuid
           title: Template Id
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       responses:
         '200':
           description: Successful Response
@@ -127,8 +163,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Template'
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -164,11 +207,25 @@ paths:
           type: string
           format: uuid
           title: Template Id
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       responses:
         '204':
           description: Successful Response
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -204,6 +261,13 @@ paths:
           type: string
           format: uuid
           title: Template Id
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       requestBody:
         required: true
         content:
@@ -218,8 +282,15 @@ paths:
               schema:
                 type: string
                 format: binary
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -268,6 +339,13 @@ paths:
           type: string
           format: uuid
           title: Template Id
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       requestBody:
         required: true
         content:
@@ -282,8 +360,15 @@ paths:
               schema:
                 type: string
                 format: binary
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -325,6 +410,14 @@ paths:
       summary: List Recycle Bin
       description: Returns every readable deleted template, the last deleted first.
       operationId: list_recycle_bin
+      parameters:
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       responses:
         '200':
           description: Successful Response
@@ -332,8 +425,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RecycleBin'
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -358,11 +458,25 @@ paths:
           type: string
           format: uuid
           title: Template Id
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       responses:
         '204':
           description: Successful Response
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -400,6 +514,13 @@ paths:
           type: string
           format: uuid
           title: Template Id
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
       responses:
         '200':
           description: Successful Response
@@ -407,8 +528,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Template'
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -431,8 +559,157 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/session:
+    get:
+      summary: Get Session
+      description: Says whether sign-in is on, and who is signed in. It needs no
+        sign-in.
+      operationId: get_session_api_session_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '403':
+          description: The request came from another host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/session/login:
+    get:
+      summary: Start Sign In
+      description: For a browser to open, not to fetch. Leads to the provider,
+        and in the end to the page at `/`. If signing in fails, the page's
+        address has `sign_in` with `failed`, `not_allowed` or `unavailable`.
+        Without sign-in, it leads to the page at once.
+      operationId: start_sign_in_api_session_login_get
+      responses:
+        '303':
+          description: The provider's address, or the page's.
+        '403':
+          description: The request came from another host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/session/callback:
+    get:
+      summary: Finish Sign In
+      description: Where the provider sends the browser back to. Only the provider
+        uses it.
+      operationId: finish_sign_in_api_session_callback_get
+      responses:
+        '303':
+          description: The page's address.
+        '403':
+          description: The request came from another host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/session/logout:
+    post:
+      summary: Sign Out
+      description: Ends this browser's session in the app, if there is one. The
+        session at the provider stays.
+      operationId: sign_out_api_session_logout_post
+      parameters:
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/session/backchannel-logout:
+    post:
+      summary: End Sessions
+      description: Ends the sessions that a signed logout token names. Only the
+        provider uses it, as OpenID Connect Back-Channel Logout 1.0 says.
+      operationId: end_sessions_api_session_backchannel_logout_post
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                logout_token:
+                  title: Logout Token
+                  type: string
+              required:
+              - logout_token
+      responses:
+        '200':
+          description: The sessions have ended, or there were none.
+        '400':
+          description: The token is missing, invalid or was used before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The request came from another host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The request is over 16 KB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
+    Session:
+      title: Session
+      type: object
+      properties:
+        sign_in:
+          title: Sign In
+          type: boolean
+          description: Whether this app asks people to sign in.
+        person:
+          anyOf:
+          - $ref: '#/components/schemas/Person'
+          - type: 'null'
+          description: Who is signed in, if anyone.
+      required:
+      - sign_in
+      - person
+    Person:
+      title: Person
+      type: object
+      properties:
+        name:
+          title: Name
+          type: string
+        is_administrator:
+          title: Is Administrator
+          type: boolean
+        account_tag:
+          title: Account Tag
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Opaque account comparison value for this app. Gives no access.
+      required:
+      - name
+      - is_administrator
+      - account_tag
     HealthResponse:
       title: HealthResponse
       type: object
@@ -597,6 +874,8 @@ components:
       enum:
       - invalid_request
       - request_not_allowed
+      - login_required
+      - account_changed
       - template_not_found
       - template_in_recycle_bin
       - file_too_large

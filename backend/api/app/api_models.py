@@ -14,6 +14,17 @@ from pydantic import RootModel
 from pydantic import StrictBool
 
 
+class Person(BaseModel):
+    name: str = Field(..., title="Name")
+    is_administrator: StrictBool = Field(..., title="Is Administrator")
+    account_tag: str = Field(
+        ...,
+        description="Opaque account comparison value for this app. Gives no access.",
+        pattern="^[0-9a-f]{64}$",
+        title="Account Tag",
+    )
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok"] = Field(..., title="Status")
 
@@ -60,6 +71,8 @@ class DocumentRequest(BaseModel):
 class ErrorCode(StrEnum):
     INVALID_REQUEST = "invalid_request"
     REQUEST_NOT_ALLOWED = "request_not_allowed"
+    LOGIN_REQUIRED = "login_required"
+    ACCOUNT_CHANGED = "account_changed"
     TEMPLATE_NOT_FOUND = "template_not_found"
     TEMPLATE_IN_RECYCLE_BIN = "template_in_recycle_bin"
     FILE_TOO_LARGE = "file_too_large"
@@ -132,6 +145,17 @@ class TextField(BaseModel):
         "",
         description="The text that the template's control holds, or empty.",
         title="Start",
+    )
+
+
+class Session(BaseModel):
+    sign_in: StrictBool = Field(
+        ...,
+        description="Whether this app asks people to sign in.",
+        title="Sign In",
+    )
+    person: Person | None = Field(
+        ..., description="Who is signed in, if anyone."
     )
 
 

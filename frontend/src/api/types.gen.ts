@@ -6,6 +6,42 @@ export type ClientOptions = {
 };
 
 /**
+ * Session
+ */
+export type Session = {
+  /**
+   * Sign In
+   *
+   * Whether this app asks people to sign in.
+   */
+  sign_in: boolean;
+  /**
+   * Who is signed in, if anyone.
+   */
+  person: Person | null;
+};
+
+/**
+ * Person
+ */
+export type Person = {
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Is Administrator
+   */
+  is_administrator: boolean;
+  /**
+   * Account Tag
+   *
+   * Opaque account comparison value for this app. Gives no access.
+   */
+  account_tag: string;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -164,6 +200,8 @@ export type ErrorResponse = {
 export type ErrorCode =
   | 'invalid_request'
   | 'request_not_allowed'
+  | 'login_required'
+  | 'account_changed'
   | 'template_not_found'
   | 'template_in_recycle_bin'
   | 'file_too_large'
@@ -437,6 +475,12 @@ export type HealthResponse2 = HealthResponses[keyof HealthResponses];
 
 export type ListTemplatesData = {
   body?: never;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path?: never;
   query?: never;
   url: '/api/templates';
@@ -444,7 +488,11 @@ export type ListTemplatesData = {
 
 export type ListTemplatesErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -467,6 +515,12 @@ export type ListTemplatesResponse =
 
 export type UploadTemplateData = {
   body: Blob | File;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path?: never;
   query: {
     /**
@@ -479,7 +533,11 @@ export type UploadTemplateData = {
 
 export type UploadTemplateErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -519,6 +577,12 @@ export type UploadTemplateResponse =
 
 export type DeleteTemplateData = {
   body?: never;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path: {
     /**
      * Template Id
@@ -531,7 +595,11 @@ export type DeleteTemplateData = {
 
 export type DeleteTemplateErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -563,6 +631,12 @@ export type DeleteTemplateResponse =
 
 export type GetTemplateData = {
   body?: never;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path: {
     /**
      * Template Id
@@ -575,7 +649,11 @@ export type GetTemplateData = {
 
 export type GetTemplateErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -606,6 +684,12 @@ export type GetTemplateResponse =
 
 export type CreateDocumentData = {
   body: DocumentRequest;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path: {
     /**
      * Template Id
@@ -618,7 +702,11 @@ export type CreateDocumentData = {
 
 export type CreateDocumentErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -658,6 +746,12 @@ export type CreateDocumentResponse =
 
 export type CreatePdfData = {
   body: DocumentRequest;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path: {
     /**
      * Template Id
@@ -670,7 +764,11 @@ export type CreatePdfData = {
 
 export type CreatePdfErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -708,6 +806,12 @@ export type CreatePdfResponse = CreatePdfResponses[keyof CreatePdfResponses];
 
 export type ListRecycleBinData = {
   body?: never;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path?: never;
   query?: never;
   url: '/api/recycle-bin';
@@ -715,7 +819,11 @@ export type ListRecycleBinData = {
 
 export type ListRecycleBinErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -739,6 +847,12 @@ export type ListRecycleBinResponse =
 
 export type DeleteForGoodData = {
   body?: never;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path: {
     /**
      * Template Id
@@ -751,7 +865,11 @@ export type DeleteForGoodData = {
 
 export type DeleteForGoodErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -782,6 +900,12 @@ export type DeleteForGoodResponse =
 
 export type RestoreTemplateData = {
   body?: never;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
   path: {
     /**
      * Template Id
@@ -794,7 +918,11 @@ export type RestoreTemplateData = {
 
 export type RestoreTemplateErrors = {
   /**
-   * The request came from another website or host.
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -823,3 +951,134 @@ export type RestoreTemplateResponses = {
 
 export type RestoreTemplateResponse =
   RestoreTemplateResponses[keyof RestoreTemplateResponses];
+
+export type GetSessionApiSessionGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/session';
+};
+
+export type GetSessionApiSessionGetErrors = {
+  /**
+   * The request came from another host.
+   */
+  403: ErrorResponse;
+};
+
+export type GetSessionApiSessionGetError =
+  GetSessionApiSessionGetErrors[keyof GetSessionApiSessionGetErrors];
+
+export type GetSessionApiSessionGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: Session;
+};
+
+export type GetSessionApiSessionGetResponse =
+  GetSessionApiSessionGetResponses[keyof GetSessionApiSessionGetResponses];
+
+export type StartSignInApiSessionLoginGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/session/login';
+};
+
+export type StartSignInApiSessionLoginGetErrors = {
+  /**
+   * The request came from another host.
+   */
+  403: ErrorResponse;
+};
+
+export type StartSignInApiSessionLoginGetError =
+  StartSignInApiSessionLoginGetErrors[keyof StartSignInApiSessionLoginGetErrors];
+
+export type FinishSignInApiSessionCallbackGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/session/callback';
+};
+
+export type FinishSignInApiSessionCallbackGetErrors = {
+  /**
+   * The request came from another host.
+   */
+  403: ErrorResponse;
+};
+
+export type FinishSignInApiSessionCallbackGetError =
+  FinishSignInApiSessionCallbackGetErrors[keyof FinishSignInApiSessionCallbackGetErrors];
+
+export type SignOutApiSessionLogoutPostData = {
+  body?: never;
+  headers?: {
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/session/logout';
+};
+
+export type SignOutApiSessionLogoutPostErrors = {
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
+   */
+  403: ErrorResponse;
+};
+
+export type SignOutApiSessionLogoutPostError =
+  SignOutApiSessionLogoutPostErrors[keyof SignOutApiSessionLogoutPostErrors];
+
+export type SignOutApiSessionLogoutPostResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type SignOutApiSessionLogoutPostResponse =
+  SignOutApiSessionLogoutPostResponses[keyof SignOutApiSessionLogoutPostResponses];
+
+export type EndSessionsApiSessionBackchannelLogoutPostData = {
+  body: {
+    /**
+     * Logout Token
+     */
+    logout_token: string;
+  };
+  path?: never;
+  query?: never;
+  url: '/api/session/backchannel-logout';
+};
+
+export type EndSessionsApiSessionBackchannelLogoutPostErrors = {
+  /**
+   * The token is missing, invalid or was used before.
+   */
+  400: ErrorResponse;
+  /**
+   * The request came from another host.
+   */
+  403: ErrorResponse;
+  /**
+   * The request is over 16 KB.
+   */
+  413: ErrorResponse;
+};
+
+export type EndSessionsApiSessionBackchannelLogoutPostError =
+  EndSessionsApiSessionBackchannelLogoutPostErrors[keyof EndSessionsApiSessionBackchannelLogoutPostErrors];
+
+export type EndSessionsApiSessionBackchannelLogoutPostResponses = {
+  /**
+   * The sessions have ended, or there were none.
+   */
+  200: unknown;
+};
