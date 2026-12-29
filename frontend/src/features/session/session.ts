@@ -115,11 +115,11 @@ export class TabSession {
         ? undefined
         : new BroadcastChannel('document-session');
     const cover = () => {
-      if (
-        this.state.person &&
-        ['open', 'checking'].includes(this.state.phase)
-      ) {
-        this.inactive = true;
+      if (!this.state.person) {
+        return;
+      }
+      this.inactive = true;
+      if (['open', 'checking'].includes(this.state.phase)) {
         this.revision += 1;
         lockWork();
         this.update({phase: 'checking'});
