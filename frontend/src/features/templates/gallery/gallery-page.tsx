@@ -6,26 +6,26 @@ import type {ReactElement} from 'react';
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {keepsFocusThroughSeries} from '@/components/repeated-presses';
 
-import {CardMovement} from './gallery/card-movement';
-import {DropOverlay} from './upload/drop-overlay';
-import {GalleryToolbar} from './gallery/gallery-toolbar';
-import {GalleryMessages} from './messages/gallery-messages';
-import {searchTemplates} from './gallery/search-templates';
-import {TemplateCollection} from './gallery/template-collection';
-import {TemplateCount} from './gallery/template-count';
+import {CardMovement} from './card-movement';
+import {DropOverlay} from '../upload/drop-overlay';
+import {GalleryToolbar} from './gallery-toolbar';
+import {GalleryMessages} from '../messages/gallery-messages';
+import {searchTemplates} from './search-templates';
+import {TemplateCollection} from './template-collection';
+import {TemplateCount} from './template-count';
 import {TemplateDialogs} from './template-dialogs';
-import {TemplateSearch} from './gallery/template-search';
-import {TemplateView} from './gallery/template-view';
-import {UploadButton} from './upload/upload-button';
+import {TemplateSearch} from './template-search';
+import {TemplateView} from './template-view';
+import {UploadButton} from '../upload/upload-button';
 import {useFocusFromBin, useReturnedFocus} from './focus-returned-card';
-import {useGallerySession} from './gallery-context';
+import {useGallerySession} from '../gallery-context';
 import {useGalleryActions} from './use-gallery-actions';
 import {useGalleryRefs} from './use-gallery-refs';
-import {useKeptFocus} from './use-kept-focus';
-import {useFileDrop} from './upload/use-file-drop';
+import {useKeptFocus} from '../use-kept-focus';
+import {useFileDrop} from '../upload/use-file-drop';
 import {useTemplateDialogs} from './use-template-dialogs';
-import {galleryQuery} from './template-lists';
-import {useServerList} from './use-server-list';
+import {galleryQuery} from '../template-lists';
+import {useServerList} from '../use-server-list';
 
 const useStyles = makeStyles({
   page: {

@@ -9,7 +9,7 @@ import {
   noContent,
   restoredAnswer,
   summary,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {
   galleryMessage,
   hasFocus,

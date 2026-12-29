@@ -1,7 +1,7 @@
 // Plants faults for the rules in eslint/query.js.
 import {expect, test} from 'vitest';
 
-import {type Fault, lintTimeout, reportsFor} from './eslint.test-helper';
+import {type Fault, lintTimeout, reportsFor} from './lint.test-helper';
 
 const fault: Fault = {
   fault: 'a query whose key and function are passed separately',

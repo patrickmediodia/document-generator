@@ -31,8 +31,8 @@ import {specNamedUnitTests, unitTests} from './eslint/tests.js';
 import {notTypeScript, typedCode} from './eslint/typescript.js';
 
 const typescriptFiles = ['**/*.{ts,tsx}'];
-const sourceFiles = ['src/**/*.{ts,tsx}'];
-const testFiles = ['src/**/*.{test,test-helper}.{ts,tsx}'];
+const sourceFiles = ['{src,eslint}/**/*.{ts,tsx}'];
+const testFiles = ['{src,eslint}/**/*.{test,test-helper}.{ts,tsx}'];
 const otherScriptFiles = ['**/*.{js,cjs,mjs,jsx,cts,mts}'];
 const lintFiles = ['eslint.config.js', 'eslint/*.js'];
 
@@ -165,7 +165,7 @@ export default defineConfig(
     ignores: ['src/features/form/**'],
     rules: restrictImports([fluentOnly, formOnly], []),
   },
-  {files: ['src/**/*.spec.{ts,tsx}'], ...specNamedUnitTests},
+  {files: ['{src,eslint}/**/*.spec.{ts,tsx}'], ...specNamedUnitTests},
   {
     // Only TypeScript gets every rule. Last, so that nothing overrides it.
     files: otherScriptFiles,

@@ -7,7 +7,7 @@ import {
   reportsFor,
   lint,
   type Sample,
-} from './eslint.test-helper';
+} from './lint.test-helper';
 
 const feature = 'src/features/a/a.tsx';
 

@@ -12,7 +12,7 @@ import {
   restoredAnswer,
   summary,
   summaryIn,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {
   galleryMessage,
   hasFocus,

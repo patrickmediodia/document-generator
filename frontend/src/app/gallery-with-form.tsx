@@ -5,7 +5,7 @@ import {useEffect, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {formTemplateQuery} from '@/features/form/form-template-query';
-import {GalleryPage} from '@/features/templates/gallery-page';
+import {GalleryPage} from '@/features/templates/gallery/gallery-page';
 
 import {FormDrawer} from './form-drawer';
 import {LazyFormPage} from './lazy-form-page';
