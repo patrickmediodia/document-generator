@@ -90,7 +90,7 @@ def _generate_client(client: pathlib.Path) -> None:
         [
             str(tools / "prettier"),
             "--config",
-            str(frontend / ".prettierrc.json"),
+            str(frontend / "package.json"),
             "--write",
             str(client),
         ],

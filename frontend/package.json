@@ -15,6 +15,39 @@
     "build": "npm run typecheck && vite build",
     "test": "vitest run --testTimeout=30000"
   },
+  "prettier": {
+    "printWidth": 80,
+    "tabWidth": 2,
+    "useTabs": false,
+    "singleQuote": true,
+    "semi": true,
+    "bracketSpacing": false,
+    "trailingComma": "all"
+  },
+  "knip": {
+    "entry": ["eslint/browser-tests.js", "openapi/openapi-ts.config.ts"],
+    "include": [
+      "files",
+      "dependencies",
+      "unlisted",
+      "binaries",
+      "unresolved",
+      "exports",
+      "types",
+      "enumMembers",
+      "namespaceMembers",
+      "duplicates",
+      "cycles"
+    ],
+    "rules": {
+      "cycles": "error"
+    },
+    "ignoreDependencies": ["@redocly/cli"],
+    "ignore": ["src/routeTree.gen.ts"],
+    "ignoreIssues": {
+      "src/api/**": ["files", "exports", "types", "enumMembers", "duplicates"]
+    }
+  },
   "dependencies": {
     "@fluentui/react-components": "^9.75.3",
     "@fluentui/react-icons": "^2.0.348",

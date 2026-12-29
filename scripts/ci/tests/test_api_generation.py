@@ -27,7 +27,7 @@ def _api_project(tmp_path: pathlib.Path) -> pathlib.Path:
         "scripts/api-model-header.txt",
         "frontend/openapi/redocly.yaml",
         "frontend/openapi/openapi-ts.config.ts",
-        "frontend/.prettierrc.json",
+        "frontend/package.json",
         "backend/pyproject.toml",
     ):
         target = tmp_path / name
