@@ -9,7 +9,7 @@ import documents
 import filled
 import pytest
 
-from app.word.package import packages
+from app.word import opening
 
 LINKS = (("settings", "settings.xml"), ("styles", "styles.xml"))
 TEMPLATE_LINK = documents.relationships(
@@ -77,7 +77,7 @@ def test_the_result_passes_the_upload_checks() -> None:
     """Checks what filling writes with the checks of an upload."""
     data = filled.fill(_template(), {"name:a": "x"})
 
-    assert packages.open_package(data)
+    assert opening.open_package(data)
 
 
 def _renamed_by_a_field() -> bytes:

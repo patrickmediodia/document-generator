@@ -7,8 +7,8 @@ import pytest
 from app import errors
 from app.word import check
 from app.word import results
+from app.word.fields import date_styles
 from app.word.fields import fields
-from app.word.values import date_styles
 
 
 def _date(picture: str = "d MMMM yyyy", lid: str = "", run: str = "") -> str:

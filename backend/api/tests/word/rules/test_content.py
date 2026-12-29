@@ -8,7 +8,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word.package import packages
+from app.word import opening
 from app.word.rules import workbooks
 
 Code = api_models.ErrorCode
@@ -26,12 +26,12 @@ _VML = (
 
 
 def _accepts(data: bytes) -> None:
-    assert packages.open_package(data)
+    assert opening.open_package(data)
 
 
 def _refuses(data: bytes, named: str) -> None:
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     assert caught.value.code == Code.UNSAFE_CONTENT
     assert named in caught.value.message
     assert "invalid" not in caught.value.message
@@ -362,7 +362,7 @@ def test_refuses_a_chart_workbook_declared_as_macro_enabled() -> None:
     )
 
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(_chart({"[Content_Types].xml": types}))
+        opening.open_package(_chart({"[Content_Types].xml": types}))
 
     assert caught.value.code == Code.CONTAINS_MACROS
 
@@ -375,7 +375,7 @@ def test_limits_the_expanded_size_of_a_chart_workbook() -> None:
 
     _accepts(_chart({"a.bin": "a" * limit}))
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(_chart({"a.bin": "a" * (limit + 1)}))
+        opening.open_package(_chart({"a.bin": "a" * (limit + 1)}))
 
     assert caught.value.code == Code.CONTENTS_TOO_LARGE
 

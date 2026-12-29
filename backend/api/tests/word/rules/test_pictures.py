@@ -8,7 +8,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word.package import packages
+from app.word import opening
 from app.word.package import xml_reading
 
 Code = api_models.ErrorCode
@@ -85,7 +85,7 @@ _OTHERS = {
 
 def _refusal(data: bytes) -> tuple[api_models.ErrorCode, str]:
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     return caught.value.code, caught.value.message
 
 
@@ -114,7 +114,7 @@ def _with(
 @pytest.mark.parametrize("content", _PICTURES.values(), ids=_PICTURES.keys())
 def test_accepts_each_listed_format(content: bytes, kind: str) -> None:
     """Checks the start of each format that a picture can have."""
-    assert packages.open_package(_with(content, kind))
+    assert opening.open_package(_with(content, kind))
 
 
 @pytest.mark.parametrize("kind", ["image", _HDPHOTO], ids=["image", "hdphoto"])
@@ -131,7 +131,7 @@ _picture_cases = pytest.mark.parametrize(
 
 def _check_picture(data: bytes, content: bytes) -> None:
     if content == _PNG:
-        assert packages.open_package(data)
+        assert opening.open_package(data)
     else:
         _refuses_the_picture(data)
 
@@ -207,7 +207,7 @@ def test_accepts_a_picture_that_is_missing() -> None:
     """Checks a link to no part, which draws nothing."""
     data = documents.docx(links=(("image", "../NULL"),))
 
-    assert packages.open_package(data)
+    assert opening.open_package(data)
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,6 @@
 """Checks the backend's import rules on copies with planted imports."""
 
+import itertools
 import os
 import pathlib
 import shutil
@@ -101,6 +102,20 @@ def test_import_contracts(tmp_path: pathlib.Path) -> None:
             stream.write(f"\n{code}\n")
     clean = _lint(tmp_path)
     assert clean.returncode == 0, clean.stdout + clean.stderr
+
+    for cycle in ("ab", "xyz"):
+        for source, target in itertools.pairwise(cycle + cycle[0]):
+            folder = tmp_path / WORD / source
+            folder.mkdir()
+            (folder / "__init__.py").touch()
+            (folder / "planted.py").write_text(
+                f"import app.word.{target}  # noqa\n", encoding="utf-8"
+            )
+        result = _lint(tmp_path)
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "No cycles are allowed in app.word" in result.stdout
+        for source in cycle:
+            shutil.rmtree(tmp_path / WORD / source)
 
     for number, (folder, code) in enumerate(FORBIDDEN):
         module = tmp_path / folder / f"planted_{number}.py"

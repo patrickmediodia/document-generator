@@ -16,6 +16,7 @@ from app import api_models
 from app.word import check
 from app.word import fill
 from app.word import markup
+from app.word import opening
 from app.word import results
 from app.word.fields import controls
 from app.word.fields import names
@@ -23,7 +24,6 @@ from app.word.fields import notices
 from app.word.fields import place_finder
 from app.word.fields import places
 from app.word.filling import prepare
-from app.word.package import packages
 
 _FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
 _FILES = int(os.environ.get("DAMAGE_FILES", "5000"))
@@ -49,7 +49,7 @@ def _has_a_field_in_a_control(content: bytes) -> bool:
         isinstance(found, places.Place)
         and not found.slices
         and not found.second_form
-        for found in place_finder.find(packages.open_package(content))
+        for found in place_finder.find(opening.open_package(content))
     )
 
 
@@ -63,7 +63,7 @@ def _boxes_with_markers(content: bytes) -> set[str]:
         The ids that they can have as fields.
     """
     boxes = set()
-    for part in packages.open_package(content):
+    for part in opening.open_package(content):
         for node in part.iter(f"{markup.WORD}sdt"):
             box = controls.read(node)
             if box is None or not box.is_rich:

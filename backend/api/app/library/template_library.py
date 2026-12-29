@@ -13,9 +13,9 @@ from app import api_models
 from app import errors
 from app.library import template_store
 from app.library.database import values
+from app.word import date_starts
 from app.word import results
 from app.word.fields import list_text
-from app.word.values import date_starts
 
 
 def _template_name(filename: str) -> str:
