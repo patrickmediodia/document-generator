@@ -30,8 +30,8 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  resetApp();
+afterEach(async () => {
+  await resetApp();
   vi.restoreAllMocks();
 });
 
@@ -235,13 +235,13 @@ test('asks about a date typed in part', async () => {
 });
 
 test('asks while a document is made, and cancels it on discard', async () => {
-  let signal: AbortSignal | null | undefined;
+  let signal: AbortSignal | undefined;
   await openForm(
     library(
       fields,
-      async (init) =>
+      async (sent) =>
         new Promise(() => {
-          signal = init.signal;
+          signal = sent.signal;
         }),
     ),
   );
@@ -278,9 +278,7 @@ const endings = {
   arrives: () => documentResponse(),
   'is refused': () =>
     Response.json({code: 'refused', message: 'No.'}, {status: 422}),
-  'gets no answer': () => {
-    throw new TypeError('Failed to fetch');
-  },
+  'gets no answer': () => Response.error(),
   'finds the template deleted': () =>
     Response.json(
       {code: 'template_not_found', message: 'Gone.'},

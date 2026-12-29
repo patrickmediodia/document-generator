@@ -6,7 +6,7 @@ Python API built with [FastAPI](https://fastapi.tiangolo.com/).
 ## Run from source
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
-[Node.js](https://nodejs.org/) 22.12 or later (20.19+ also works). Start the API
+[Node.js](https://nodejs.org/) 22.19 or later. Start the API
 in one terminal.
 
 ```sh
@@ -99,7 +99,7 @@ lockfile changes.
 | --- | --- | --- |
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), strict mypy, Pylint, ShellCheck, shfmt, first-line, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
-| `./scripts/test-browser.sh` | The production build and its size, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
+| `./scripts/test-browser.sh` | The production build, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
 | `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` or its image |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `tests/proofs/` or the field rules, if Lean is installed |
@@ -257,9 +257,8 @@ other requests.
 
 ### Browser tests
 
-The script builds the app and checks the [page size](#page-size), so a failed
-build or a page over the limit stops it before any test. CI runs the same
-script. Playwright has these projects:
+The script builds the app, so a failed build stops it before any test. CI runs
+the same script. Playwright has these projects:
 
 | Project | What serves the page | Tests | Runs |
 | --- | --- | --- | --- |
@@ -398,25 +397,6 @@ Run only some tests by naming their files:
 
 `test-unit.sh` runs pytest in 4 processes side by side. The pytest command above
 runs one test after the other, which is easier to debug.
-
-#### Page size
-
-The browser test script fails when the build's JavaScript and CSS, compressed,
-are over a limit in
-[`check_page_size.py`](../scripts/ci/check_page_size.py):
-
-- 185 kB for what the browser loads when the app first opens.
-- 30 kB for each part that loads later, such as the form.
-
-The limits are separate so that opening the app stays quick, while code that
-only some visits need loads when it is needed. A part's size is everything it
-adds to the first load. Raise a limit only with a reason in the pull request.
-
-After `npm run build`, run it alone from the repository root:
-
-```sh
-uv run --project backend --locked python scripts/ci/check_page_size.py frontend/dist
-```
 
 ### Try the build
 

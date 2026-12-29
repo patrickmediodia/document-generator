@@ -43,7 +43,7 @@ test('shows a card for each template in the order of the API', async () => {
 
 test('announces loading and shows placeholders after one second', async () => {
   vi.useFakeTimers();
-  const {announce} = renderGallery(async (_request, init) => noAnswer(init));
+  const {announce} = renderGallery(noAnswer);
 
   expect(screen.getByText('Loading templates…')).toBeDefined();
   expect(announce.mock.calls[0]?.[0]).toBe('Loading templates…');
@@ -129,7 +129,7 @@ test.each([
 
 test('fails after ten seconds without an answer', async () => {
   vi.useFakeTimers();
-  renderGallery(async (_request, init) => noAnswer(init));
+  renderGallery(noAnswer);
 
   await act(() => vi.advanceTimersByTimeAsync(10_000));
 
@@ -138,14 +138,11 @@ test('fails after ten seconds without an answer', async () => {
   ).toBeDefined();
 });
 
-test('cancels the request when the page is left', () => {
-  const signals: AbortSignal[] = [];
-  const {unmount} = renderGallery(async (_request, init) => {
-    signals.push(...(init.signal ? [init.signal] : []));
-    return noAnswer(init);
-  });
+test('cancels the request when the page is left', async () => {
+  const {requests, unmount} = renderGallery(noAnswer);
+  const sent = await requests();
 
   unmount();
 
-  expect(signals.map((signal) => signal.aborted)).toStrictEqual([true]);
+  expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
 });

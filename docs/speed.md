@@ -124,5 +124,3 @@ No check in CI has a limit in seconds, because they differ from run to run.
   compares how long two sizes take, also of one paragraph with many names, and
   fails if four times the size takes over 8 times as long. Neither notices a
   library call that becomes slower by the same factor for every size.
-- The [page size check](development.md#page-size) limits what the first load and
-  the form bring.

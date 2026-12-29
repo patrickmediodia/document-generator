@@ -3,6 +3,7 @@
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
+import {later} from '@/features/templates/api-answers.test-helper';
 import {hasFocus} from '@/features/templates/gallery.test-helper';
 
 import {
@@ -16,15 +17,6 @@ import {
 } from './form.test-helper';
 
 afterEach(resetApp);
-
-/** An answer that arrives when the test sends it. */
-function later() {
-  let send: (answer: Response) => void = () => undefined;
-  const answer = new Promise<Response>((resolve) => {
-    send = resolve;
-  });
-  return {answer, send: (response: Response) => send(response)};
-}
 
 const fields = [text('Client')];
 const currentId = '6f2b7c1e-0000-4000-8000-000000000002';

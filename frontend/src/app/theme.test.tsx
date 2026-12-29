@@ -6,9 +6,10 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {App} from './app';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
+import {serveApi, unmountPage} from '@/lib/api-server.test-helper';
 
-afterEach(() => {
-  cleanup();
+afterEach(async () => {
+  await unmountPage(cleanup);
   vi.unstubAllGlobals();
 });
 
@@ -24,7 +25,7 @@ function appliedToken(name: string): string | undefined {
 }
 
 function renderApp() {
-  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({templates: []})));
+  serveApi(() => Response.json({templates: []}));
   render(<App />);
 }
 

@@ -5,6 +5,7 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {appName} from '@/app-name.json';
 
+import {noAnswer} from '../templates/api-answers.test-helper';
 import {hasFocus} from '../templates/gallery.test-helper';
 import {
   goTo,
@@ -82,14 +83,14 @@ test.each(['', '#/', '#/templates', '#/templates/a/b', '#elsewhere'])(
 );
 
 test('an address with an invalid ID is not found, without a request', async () => {
-  const {fetch} = renderApp(library([]), '#/templates/nothing');
+  const {requests} = renderApp(library([]), '#/templates/nothing');
 
   await expect(
     screen.findByRole('heading', {name: 'Template not found'}),
   ).resolves.toBeDefined();
   expect(screen.getByText('It may have been deleted.')).toBeDefined();
   expect(screen.getByRole('link', {name: 'Back to templates'})).toBeDefined();
-  expect(fetch.mock.calls.map(([url]) => url)).toStrictEqual([
+  expect((await requests()).map(({path}) => path)).toStrictEqual([
     '/api/templates',
   ]);
 });
@@ -141,14 +142,10 @@ test('shows that it loads, then why it failed, and tries again', async () => {
 test('gives up on loading after 10 seconds', async () => {
   vi.useFakeTimers();
   renderApp(
-    (request, init) =>
+    (request) =>
       request === 'GET /api/templates'
         ? listResponse([text('Name')])
-        : new Promise((_resolve, reject) => {
-            init.signal?.addEventListener('abort', () =>
-              reject(new DOMException('Aborted', 'AbortError')),
-            );
-          }),
+        : noAnswer(),
     address,
   );
   // Lets the form's code arrive.

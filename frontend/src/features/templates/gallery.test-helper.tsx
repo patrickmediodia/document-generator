@@ -10,11 +10,14 @@ import type {Mock} from 'vitest';
 import type {ReactElement} from 'react';
 
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
+import {
+  sentRequests,
+  serveApi,
+  unmountPage,
+} from '@/lib/api-server.test-helper';
+import type {Api} from '@/lib/api-server.test-helper';
 
 import {GalleryPage} from './gallery-page';
-
-/** Answers a request, named like "GET /api/templates". */
-type Api = (request: string, init: RequestInit) => Response | Promise<Response>;
 
 /** A file as a browser might give it, without a type. */
 export function wordFile(name: string, size = 4): File {
@@ -44,7 +47,7 @@ export function markedCards(): string[] {
 interface RenderedPage {
   /** What a screen reader was told to say. */
   announce: Mock<(message: string) => void>;
-  fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
+  requests: typeof sentRequests;
   unmount: () => void;
 }
 
@@ -65,10 +68,7 @@ export function renderPage(
   Object.assign(Element.prototype, {
     scrollIntoView: vi.fn<Element['scrollIntoView']>(),
   });
-  const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
-    async (url, init) => api(`${init.method ?? 'GET'} ${url}`, init),
-  );
-  vi.stubGlobal('fetch', fetch);
+  serveApi(api);
 
   function inProvider(page: ReactElement) {
     return (
@@ -80,7 +80,7 @@ export function renderPage(
   const view = render(inProvider(element));
   return {
     announce,
-    fetch,
+    requests: sentRequests,
     unmount: view.unmount,
     draw: (next) => view.rerender(inProvider(next)),
   };
@@ -102,8 +102,8 @@ export function renderGallery(api: Api): Gallery {
   return {...page, comeBack: () => draw(gallery(2))};
 }
 
-export function resetPage(): void {
-  cleanup();
+export async function resetPage(): Promise<void> {
+  await unmountPage(cleanup);
   Reflect.deleteProperty(Element.prototype, 'animate');
   vi.useRealTimers();
   vi.unstubAllGlobals();

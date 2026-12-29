@@ -70,10 +70,10 @@ test.each([
 });
 
 test('closes on Close and asks for nothing more', async () => {
-  const {fetch} = await openDialog();
+  const {requests} = await openDialog();
 
   fireEvent.click(button('Close'));
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(await requests()).toHaveLength(1);
 });
