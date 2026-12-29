@@ -406,7 +406,9 @@ test('offers keyboard recovery without saving after a failed download check', as
     },
     {times: 1},
   );
+  const checked = page.waitForResponse('/api/session');
   await page.getByRole('button', {name: 'Download Word file'}).press('Enter');
+  await checked;
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();
   await expect(page.getByRole('alert')).toContainText(
