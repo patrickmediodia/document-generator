@@ -70,9 +70,8 @@ test.each([
 
   await screen.findByText(message);
   expect(await listsAsked(requests)).toHaveLength(2);
-  expect(
-    screen.queryAllByRole('heading', {level: 2, hidden: true}),
-  ).toHaveLength(rows);
+  const row = {level: 2, name: 'Invoice', hidden: true};
+  expect(screen.queryAllByRole('heading', row)).toHaveLength(rows);
 });
 
 test.each([
@@ -98,7 +97,6 @@ test.each([
 
   await screen.findByText(message, {exact: false});
   expect(await listsAsked(requests)).toHaveLength(2);
-  expect(
-    screen.queryAllByRole('heading', {level: 2, hidden: true}),
-  ).toHaveLength(rows);
+  const row = {level: 2, name: 'Invoice', hidden: true};
+  expect(screen.queryAllByRole('heading', row)).toHaveLength(rows);
 });
