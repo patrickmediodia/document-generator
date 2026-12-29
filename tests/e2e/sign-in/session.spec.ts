@@ -326,3 +326,35 @@ test('restarts an interrupted list when the gallery code arrives late', async ({
   releaseCode();
   await expect(page.getByRole('button', {name: 'Upload'})).toBeEnabled();
 });
+
+test('a missed switch cannot release an earlier account’s document', async ({
+  page,
+  browser,
+  baseURL,
+  browserName,
+}) => {
+  await startForm(page, `Silent ${browserName}`);
+  const other = await browser.newPage({baseURL: baseURL ?? ''});
+  await other.goto('/');
+  await login(other, 'other');
+  let downloaded = false;
+  page.on('download', () => {
+    downloaded = true;
+  });
+  await page.route('**/documents', async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    await page.context().addCookies(await other.context().cookies(baseURL));
+    await route.fulfill({response});
+  });
+  await page.getByRole('button', {name: 'Download Word file'}).click();
+  await expect
+    .poll(async () =>
+      downloaded
+        ? 'downloaded'
+        : await page.getByRole('textbox', {name: 'Client'}).inputValue(),
+    )
+    .toBe('');
+  await other.close();
+  expect(downloaded).toBe(false);
+});

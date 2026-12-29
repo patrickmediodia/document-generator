@@ -4,6 +4,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useLatestMessage} from '@/components/message';
+import {workVerifier} from '@/lib/work-account';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
@@ -97,6 +98,7 @@ interface Asked {
   format: DocumentFormat;
   answers: FormValues;
   signal: AbortSignal;
+  verify: ReturnType<typeof workVerifier>;
 }
 
 function useDocument({
@@ -121,7 +123,10 @@ function useDocument({
         answersToSend(fields, answers),
         signal,
       ),
-    onSuccess(file, {format, answers}) {
+    async onSuccess(file, {format, answers, signal, verify}) {
+      if (!(await verify(signal)) || signal.aborted) {
+        return;
+      }
       const fileName = `${templateName}.${extensions[format]}`;
       saveFile(file, fileName);
       onSaved(answers);
@@ -140,7 +145,12 @@ function useDocument({
     isPreparingNow: () => client.isMutating({mutationKey}) > 0,
     make: (answers: FormValues, format: DocumentFormat) => {
       sentRef.current = new AbortController();
-      mutate({format, answers, signal: sentRef.current.signal});
+      mutate({
+        format,
+        answers,
+        verify: workVerifier(),
+        signal: sentRef.current.signal,
+      });
     },
     cancel,
   };

@@ -2,7 +2,10 @@
 import {QueryClient} from '@tanstack/react-query';
 
 import {getSessionApiSessionGetOptions} from '@/api/@tanstack/react-query.gen';
-import {signOutApiSessionLogoutPost} from '@/api/sdk.gen';
+import {
+  getSessionApiSessionGet,
+  signOutApiSessionLogoutPost,
+} from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
 import type {Person, Session} from '@/api/types.gen';
 import {lockWork, openWork, releaseWork} from '@/lib/work-account';
@@ -53,6 +56,7 @@ export class TabSession {
   private signingOut: string | undefined;
   private notify: (() => void) | undefined;
   private revision = 0;
+  private entering = true;
   private channel: BroadcastChannel | undefined;
   readonly snapshot = (): SessionState => this.state;
 
@@ -99,7 +103,20 @@ export class TabSession {
       typeof BroadcastChannel === 'undefined'
         ? undefined
         : new BroadcastChannel('document-session');
+    let inactive = false;
+    const cover = () => {
+      if (
+        this.state.person &&
+        ['open', 'checking'].includes(this.state.phase)
+      ) {
+        inactive = true;
+        this.revision += 1;
+        lockWork();
+        this.update({phase: 'checking'});
+      }
+    };
     const returned = () => {
+      inactive = false;
       if (this.state.phase === 'open' && !this.state.person) {
         return;
       }
@@ -114,6 +131,8 @@ export class TabSession {
     function visible() {
       if (document.visibilityState === 'visible') {
         returned();
+      } else {
+        cover();
       }
     }
     function restored(event: PageTransitionEvent) {
@@ -121,6 +140,8 @@ export class TabSession {
         returned();
       }
     }
+    window.addEventListener('blur', cover);
+    window.addEventListener('pagehide', cover);
     window.addEventListener('focus', returned);
     window.addEventListener('pageshow', restored);
     document.addEventListener('visibilitychange', visible);
@@ -136,16 +157,18 @@ export class TabSession {
           this.update({phase: 'signedOut'});
         } else if (event.data === 'logoutFailed') {
           this.update({phase: 'logoutFailed'});
-        } else if (event.data === 'changed') {
+        } else if (event.data === 'changed' && !inactive) {
           returned();
         }
       },
     );
-    this.check(true);
+    this.check();
     return () => {
       this.revision += 1;
       this.checks.clear();
       releaseWork();
+      window.removeEventListener('blur', cover);
+      window.removeEventListener('pagehide', cover);
       window.removeEventListener('focus', returned);
       window.removeEventListener('pageshow', restored);
       document.removeEventListener('visibilitychange', visible);
@@ -170,6 +193,32 @@ export class TabSession {
     });
   }
 
+  private async verifyDownload(signal: AbortSignal) {
+    try {
+      const {data} = await getSessionApiSessionGet({
+        signal,
+        throwOnError: true,
+      });
+      if (signal.aborted) {
+        return false;
+      }
+      if (
+        data.sign_in &&
+        data.person?.account_tag === this.state.person?.account_tag
+      ) {
+        return true;
+      }
+      lockWork();
+      this.verified(data);
+    } catch {
+      if (!signal.aborted) {
+        lockWork();
+        this.update({phase: 'failed'});
+      }
+    }
+    return false;
+  }
+
   private verified(session: Session) {
     if (!session.sign_in && session.person !== null) {
       throw new Error('Inconsistent session');
@@ -180,8 +229,10 @@ export class TabSession {
     }
     const {person} = session;
     const changed = person?.account_tag !== this.state.person?.account_tag;
-    openWork(person?.account_tag, (changedAccount) =>
-      this.interrupt(changedAccount),
+    openWork(
+      person?.account_tag,
+      (changedAccount) => this.interrupt(changedAccount),
+      (signal) => this.verifyDownload(signal),
     );
     this.update({
       phase: 'open',
@@ -191,7 +242,7 @@ export class TabSession {
     });
   }
 
-  private check(first = false) {
+  private check() {
     this.revision += 1;
     const attempt = this.revision;
     lockWork();
@@ -208,6 +259,8 @@ export class TabSession {
           return;
         }
         this.verified(session);
+        const first = this.entering;
+        this.entering = false;
         if (
           first &&
           session.sign_in &&

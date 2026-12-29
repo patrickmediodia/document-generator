@@ -4,6 +4,7 @@ import {ApiFailure, failureOf} from './api-failure';
 interface Work {
   tag: string | undefined;
   interrupt: (changed: boolean) => void;
+  verify: (signal: AbortSignal) => Promise<boolean>;
   controller: AbortController;
 }
 
@@ -17,9 +18,23 @@ export function lockWork(): void {
 export function openWork(
   tag: string | undefined,
   interrupt: Work['interrupt'],
+  verify: Work['verify'],
 ): void {
   lockWork();
-  current = {tag, interrupt, controller: new AbortController()};
+  current = {tag, interrupt, verify, controller: new AbortController()};
+}
+
+export function workVerifier(): Work['verify'] {
+  const work = current;
+  return async (signal) => {
+    if (work !== current || !work) {
+      return work === undefined && current === undefined;
+    }
+    return (
+      work.tag === undefined ||
+      work.verify(AbortSignal.any([signal, work.controller.signal]))
+    );
+  };
 }
 
 export function releaseWork(): void {

@@ -223,3 +223,61 @@ test.each([
     expect(screen.queryByText(/everyone.*delete them for good/iu)).toBeNull();
   },
 );
+
+test('keeps inactive work covered until verified on focus', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  const pending = later();
+  let checking = false;
+  serveApi(
+    () => Response.json({templates: []}),
+    () => (checking ? pending.answer : Response.json({sign_in: true, person})),
+  );
+  render(<App />);
+  await screen.findByText(person.name);
+  fireEvent.blur(window);
+  expect(screen.queryByText(person.name)).toBeNull();
+  checking = true;
+  fireEvent.focus(window);
+  await screen.findByText('Checking your session…');
+  expect(screen.queryByText(person.name)).toBeNull();
+  pending.send(Response.json({sign_in: true, person}));
+  await screen.findByText(person.name);
+});
+
+test.each(['superseded', 'failed'])(
+  'signals a sign-in after a %s first check',
+  async (result) => {
+    stubColorScheme(false);
+    window.history.replaceState(null, '', '/');
+    const pending = later();
+    let checking = true;
+    serveApi(
+      () => Response.json({templates: []}),
+      () =>
+        checking ? pending.answer : Response.json({sign_in: true, person}),
+    );
+    const sibling = new BroadcastChannel('document-session');
+    const changed = vi.fn();
+    sibling.onmessage = (event: MessageEvent<unknown>) => {
+      if (event.data === 'changed') {
+        changed();
+      }
+    };
+    try {
+      render(<App />);
+      await screen.findByText('Checking your session…');
+      await sentRequests();
+      if (result === 'failed') {
+        pending.send(Response.json({}));
+        await screen.findByRole('button', {name: 'Check again'});
+      }
+      checking = false;
+      fireEvent.focus(window);
+      await screen.findByText(person.name);
+      await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
+    } finally {
+      sibling.close();
+    }
+  },
+);
