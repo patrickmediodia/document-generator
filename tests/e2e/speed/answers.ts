@@ -14,6 +14,8 @@ export function templatesOf(count: number): TemplateSummary[] {
   return Array.from({length: count}, (_, number) => ({
     id: templateId(number),
     name: `${kinds[number % kinds.length] ?? ''} agreement ${number}`,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: '2026-12-25T01:00:00Z',
     sha256: number.toString(16).padStart(64, '0'),
     field_count: 20,

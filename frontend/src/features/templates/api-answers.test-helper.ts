@@ -4,6 +4,8 @@ import {vTemplate} from '@/api/valibot.gen';
 interface Summary {
   id: string;
   name: string;
+  may_delete: boolean;
+  uploaded_by: string | null;
   uploaded_at: string;
   sha256: string;
   field_count: number;
@@ -28,6 +30,8 @@ export function summary(name: string, fieldCount = 2): Summary {
   return {
     id: idOf(name),
     name,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: hashOf(name),
     field_count: fieldCount,
@@ -62,6 +66,8 @@ function templateBody(
   return {
     id: idOf(name),
     name,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: uploadedAt,
     sha256,
     fields: Array.from({length: fieldCount}, (_, number) => ({
@@ -133,6 +139,8 @@ export async function summaryIn(answer: Response): Promise<Summary> {
     id,
     name,
     sha256,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: uploadedAt,
     field_count: fields.length,
   };

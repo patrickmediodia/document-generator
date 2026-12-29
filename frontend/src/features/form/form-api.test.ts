@@ -59,6 +59,8 @@ const fields = [
 const template = {
   id,
   name: 'Invoice',
+  may_delete: true,
+  uploaded_by: null,
   uploaded_at: '2026-12-20T10:00:00Z',
   sha256: 'b832002d'.repeat(8),
   fields,

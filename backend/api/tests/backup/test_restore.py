@@ -4,6 +4,7 @@ from collections.abc import Callable
 import contextlib
 import pathlib
 import shutil
+import uuid
 
 import backups
 import bins
@@ -13,6 +14,7 @@ import stores
 from app import errors
 from app.library import file_folder
 from app.library import library_use
+from app.library.database import values
 
 _FIRST = b"first"
 _SECOND = b"second"
@@ -227,9 +229,21 @@ def test_says_that_there_is_no_copy_yet(folders: backups.Folders) -> None:
     assert "no copy yet" in ran.output
 
 
+def _owned_template(folders: backups.Folders) -> uuid.UUID:
+    store = stores.store(folders.data)
+    store.prepare()
+    template = stores.template(_FIRST)
+    owner = values.Account(
+        "private issuer", "private subject", "private name", False
+    )
+    store.add(template, _FIRST, owner)
+    return template.id
+
+
 @pytest.mark.parametrize(
     "spoil",
     [
+        "UPDATE people SET name = name || CAST(x'ff' AS TEXT)",
         "UPDATE versions SET fields = 'private words' WHERE rowid = 1",
         "UPDATE templates SET name = CAST(x'ff' AS TEXT) WHERE rowid = 1",
         "UPDATE versions SET uploaded_at = 'private words' WHERE rowid = 1",
@@ -239,24 +253,53 @@ def test_a_row_that_cannot_be_read_is_named(
     folders: backups.Folders, spoil: str
 ) -> None:
     """Checks the library and a copy of it, and that no copy is made."""
-    name = _saved(folders)
-    stores.query(folders.data, spoil)
-    stores.query(
-        _copy_path(folders, name).parent, spoil, name=f"{name}.sqlite3"
+    identifier = _owned_template(folders)
+    _assert_refused(folders, spoil, f"row 1 (id '{identifier}')")
+
+
+def test_uploader_without_a_template_is_refused(
+    folders: backups.Folders,
+) -> None:
+    """Rejects a person left behind when a template loses its uploader."""
+    _owned_template(folders)
+    _assert_refused(
+        folders, "UPDATE templates SET uploaded_by = NULL", "without a template"
     )
-    identifier = stores.query(
-        folders.data, "SELECT id FROM templates WHERE rowid = 1"
-    )[0][0]
 
-    checked = [folders.run("check", "library"), folders.run("check", name)]
-    saved = folders.run("save")
 
-    for ran in (*checked, saved):
+def _assert_refused(folders: backups.Folders, spoil: str, reason: str) -> None:
+    name = folders.save()
+    copy = _copy_path(folders, name)
+    stores.query(copy.parent, spoil, name=copy.name)
+    before = _everything(folders.data)
+    checked = folders.run("check", name)
+    restored = folders.run("restore", name)
+    assert _everything(folders.data) == before
+
+    stores.query(folders.data, spoil)
+    for ran in (
+        checked,
+        restored,
+        folders.run("check", "library"),
+        folders.run("save"),
+    ):
         assert ran.code == 1
-        assert f"row 1 (id '{identifier}')" in ran.output
-        assert "private words" not in ran.output
+        assert reason in ran.output
+        assert "private" not in ran.output
     assert folders.copies() == [name]
-    assert folders.run("restore", name).code == 1
+
+
+def test_uploader_with_only_a_binned_template(folders: backups.Folders) -> None:
+    """Keeps the uploader until the last template is deleted for good."""
+    identifier = _owned_template(folders)
+    recycle_bin = bins.of(stores.store(folders.data))
+    recycle_bin.move(identifier)
+    name = folders.save()
+    assert folders.run("check", name).code == 0
+    recycle_bin.delete_for_good(identifier)
+
+    assert folders.run("restore", name).code == 0
+    assert recycle_bin.entries()[0].uploaded_by == "private name"
 
 
 def test_saves_again_once_the_unreadable_template_is_deleted(

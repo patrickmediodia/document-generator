@@ -224,7 +224,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The request came from another website or host.
+          description: The request came from another website or host, or this person may not delete the template.
             Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
@@ -475,7 +475,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: The request came from another website or host.
+          description: The request came from another website or host, or this person may not delete the template.
             Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
           content:
             application/json:
@@ -875,6 +875,7 @@ components:
       - invalid_request
       - request_not_allowed
       - login_required
+      - not_permitted
       - account_changed
       - template_not_found
       - template_in_recycle_bin
@@ -950,6 +951,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notice'
+        may_delete:
+          title: May Delete
+          type: boolean
+          description: May this person delete it? Always true without sign-in.
+        uploaded_by:
+          title: Uploaded By
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The uploader's name, if the app knows it.
       required:
       - id
       - name
@@ -957,6 +968,8 @@ components:
       - sha256
       - fields
       - notices
+      - may_delete
+      - uploaded_by
     StoredTemplate:
       title: StoredTemplate
       type: object
@@ -998,6 +1011,16 @@ components:
           - $ref: '#/components/schemas/TemplateName'
           - type: 'null'
           description: The gallery's template of this name, if any.
+        may_delete:
+          title: May Delete
+          type: boolean
+          description: May this person delete it? Always true without sign-in.
+        uploaded_by:
+          title: Uploaded By
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The uploader's name, if the app knows it.
       required:
       - id
       - name
@@ -1005,6 +1028,8 @@ components:
       - sha256
       - fields
       - notices
+      - may_delete
+      - uploaded_by
     TemplateName:
       title: TemplateName
       type: object
@@ -1059,6 +1084,16 @@ components:
           title: Sha256
           type: string
           pattern: ^[0-9a-f]{64}$
+        may_delete:
+          title: May Delete
+          type: boolean
+          description: May this person delete it? Always true without sign-in.
+        uploaded_by:
+          title: Uploaded By
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The uploader's name, if the app knows it.
       required:
       - id
       - name
@@ -1066,6 +1101,8 @@ components:
       - days_left
       - size
       - sha256
+      - may_delete
+      - uploaded_by
     TemplateField:
       title: TemplateField
       oneOf:
@@ -1114,12 +1151,24 @@ components:
           title: Field Count
           type: integer
           minimum: 0
+        may_delete:
+          title: May Delete
+          type: boolean
+          description: May this person delete it? Always true without sign-in.
+        uploaded_by:
+          title: Uploaded By
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: The uploader's name, if the app knows it.
       required:
       - id
       - name
       - uploaded_at
       - sha256
       - field_count
+      - may_delete
+      - uploaded_by
     TextField:
       title: TextField
       type: object

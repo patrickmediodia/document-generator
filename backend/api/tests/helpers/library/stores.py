@@ -256,6 +256,8 @@ def template(
         The template, with a new ID, uploaded now unless a time is given.
     """
     return api_models.Template(
+        may_delete=True,
+        uploaded_by=None,
         id=uuid.uuid4(),
         name=name,
         uploaded_at=uploaded_at or datetime.datetime.now(datetime.UTC),

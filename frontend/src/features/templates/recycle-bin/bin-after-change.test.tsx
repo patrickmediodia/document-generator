@@ -20,6 +20,8 @@ afterEach(resetPage);
 const invoice = {
   id: idOf('Invoice'),
   name: 'Invoice',
+  may_delete: true,
+  uploaded_by: null,
   deleted_at: '2026-12-02T12:00:00Z',
   days_left: 7,
   size: 7,

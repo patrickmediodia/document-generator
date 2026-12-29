@@ -166,6 +166,8 @@ async function expectUploadStatesToFit(
   const created = {
     id: '00000000-0000-4000-8000-000000000001',
     name,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: 'b832002d'.repeat(8),
   };
@@ -200,6 +202,8 @@ async function expectStoredStatesToFit(
   const stored = {
     id: '00000000-0000-4000-8000-000000000002',
     name,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: 'feedc0de'.repeat(8),
   };

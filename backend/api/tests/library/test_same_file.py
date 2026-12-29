@@ -130,14 +130,19 @@ def test_uploads_and_deletions_of_one_file_at_once(
     assert deleter.result() > 0
     for response in responses:
         assert response.status_code in (200, 201), response.text
-        assert set(_object(response)) - {"deleted_at", "same_name"} == {
+        template = _object(response)
+        assert set(template) - {"deleted_at", "same_name"} == {
             "id",
             "name",
             "uploaded_at",
+            "uploaded_by",
+            "may_delete",
             "sha256",
             "fields",
             "notices",
         }
+        assert template["uploaded_by"] is None
+        assert template["may_delete"] is True
     assert not stores.templates_without_their_file(data_directory)
     assert not stores.leftovers(data_directory)
 

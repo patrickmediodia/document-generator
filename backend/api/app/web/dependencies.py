@@ -13,6 +13,8 @@ from typing import Annotated
 import fastapi
 
 from app import config
+from app.authentication import browser
+from app.authentication import installation
 from app.backup import leftovers
 from app.library import bin_days
 from app.library import file_folder
@@ -21,6 +23,7 @@ from app.library import recycle_bin
 from app.library import template_library
 from app.library import template_store
 from app.library.database import bin_operations
+from app.library.database import values
 from app.library.database.sqlite import adapter as sqlite_adapter
 from app.processing import checking
 from app.processing import document_maker
@@ -122,6 +125,15 @@ LifespanClockDep = Annotated[
 ]
 
 
+async def get_account(request: fastapi.Request) -> values.Account | None:
+    """Returns the account checked before reading this request, if enabled."""
+    site = installation.active(request)
+    return browser.account(site, request.state.session) if site else None
+
+
+AccountDep = Annotated[values.Account | None, fastapi.Depends(get_account)]
+
+
 async def use_recycle_bin(
     store: StoreDep, clock: LifespanClockDep
 ) -> AsyncIterator[recycle_bin.RecycleBin]:
@@ -218,14 +230,17 @@ DocumentProgramsDep = Annotated[
 
 
 async def get_library(
-    store: StoreDep, programs: DocumentProgramsDep, clock: ClockDep
+    store: StoreDep,
+    programs: DocumentProgramsDep,
+    clock: ClockDep,
+    account: AccountDep,
 ) -> template_library.TemplateLibrary:
     """Puts together the template library for one request.
 
     Returns:
         The library.
     """
-    return template_library.TemplateLibrary(store, programs, clock)
+    return template_library.TemplateLibrary(store, programs, clock, account)
 
 
 LibraryDep = Annotated[
