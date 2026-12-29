@@ -1,13 +1,10 @@
 /* Checks page addresses, titles and when the browser asks for each page. */
 import {expect} from '@playwright/test';
+import type {Page} from '@playwright/test';
 
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
-import {
-  addDocument,
-  addTemplates,
-  holdRequests,
-  test,
-} from '../helpers/library';
+import {holdRequests} from '../helpers/hold-requests';
+import {addDocument, addTemplates, test} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
 
@@ -35,6 +32,17 @@ test('opens saved addresses with either ending and on reload', async ({
   ).toBeVisible();
 });
 
+async function openBinWithSlowCode(page: Page) {
+  const release = await holdRequests(page, /\/recycle-bin-[^/]+\.js$/u);
+  const listed = page.waitForResponse('/api/recycle-bin');
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await listed;
+  await expect(page.getByText('Loading the recycle bin…')).toBeVisible();
+  // The list goes stale while the code is still on its way.
+  await page.clock.setFixedTime(new Date(Date.now() + 6000));
+  release();
+}
+
 test('preloads only code and asks once for each page', async ({
   page,
   request,
@@ -60,7 +68,7 @@ test('preloads only code and asks once for each page', async ({
   await page.getByRole('button', {name: 'Close'}).click();
   await expect(link).toBeFocused();
   await expect(page).toHaveTitle(app.appName);
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openBinWithSlowCode(page);
   await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
   expect(asked).toStrictEqual([
@@ -120,19 +128,50 @@ test.describe(() => {
 
 test.describe(() => {
   test.use(causesErrors(/Cannot format date/u));
-  test('keeps the app bar if drawing a card fails', async ({page, request}) => {
-    await addTemplates(request, 'Offer');
-    await page.addInitScript(() => {
-      Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
-        get() {
-          throw new Error('Cannot format date');
-        },
+  for (const path of ['/', '/recycle-bin']) {
+    test(`keeps the app bar if drawing fails at ${path}`, async ({
+      page,
+      request,
+    }) => {
+      const id = await addDocument(
+        request,
+        'Offer',
+        wordDocument('{{client}}'),
+      );
+      await request.delete(`/api/templates/${id}`);
+      await addTemplates(request, 'Invoice');
+      await page.addInitScript(() => {
+        Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
+          get() {
+            throw new Error('Cannot format date');
+          },
+        });
       });
+      await page.goto(path);
+      await expect(
+        page.getByRole('heading', {name: 'Something went wrong'}),
+      ).toBeVisible();
+      await expect(page.getByRole('banner')).toBeVisible();
     });
-    await page.goto('/');
-    await expect(
-      page.getByRole('heading', {name: 'Something went wrong'}),
-    ).toBeVisible();
-    await expect(page.getByRole('banner')).toBeVisible();
-  });
+  }
+});
+
+test('shows the bin title after discarding answers two steps back', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Offer');
+  await page.goto('/recycle-bin');
+  await page.getByRole('link', {name: 'Templates'}).click();
+  await page.getByRole('link', {name: 'Offer'}).click();
+  await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
+  await expect(page).toHaveTitle(`Offer - ${app.appName}`);
+
+  await page.evaluate(() => window.history.go(-2));
+  await page.getByRole('button', {name: 'Discard answers'}).click();
+
+  await expect(
+    page.getByRole('heading', {name: 'Recycle bin', exact: true}),
+  ).toBeVisible();
+  await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
 });

@@ -113,19 +113,26 @@ ESLint enforces the import rules.
    in `src/routes/`. Use `recycle-bin.tsx` as an example. Pages that keep the
    gallery behind the form belong under `_library/`.
 2. Export only `Route`. Give the page its title in `head`. Keep the component
-   in `features/` or `app/` so Vite can split its code. The form names the
-   tab once its template arrives or changes name.
+   in `features/` or `app/` so Vite can split its code.
 3. In the loader, start the feature's query with
    `void context.queryClient.query(options).catch(noop)` when
    `cause === 'enter'`. Let the page show loading and failures with `useQuery`.
-   Hovering over a link loads only code. Lists stay fresh for five seconds.
-   Changes invalidate them, and returning to the tab refreshes a visible list.
 4. Link with `AppLink` or `AppButton` from `components/app-links.tsx`. Pass
    `to="/templates/$templateId"` and `params={{templateId}}` for a form.
-   Only `routes/`, `app/` and `components/` import TanStack Router. Keep answers
-   out of addresses, history and browser storage.
 5. Run `npm run build` and commit `src/routeTree.gen.ts` with the route.
-   The browser test script checks the generated tree against the commit.
+
+### Route rules
+
+- Only `routes/`, `app/` and `components/` import TanStack Router.
+- Keep answers out of addresses, history and browser storage.
+- Hovering over a link loads only code.
+- On entry the loader reuses lists up to five seconds old. If the code takes
+  longer to arrive, the page still uses that result. Changes invalidate the
+  lists, and returning to the tab refreshes a visible list.
+- The form names the tab when its template arrives or changes name. Both can
+  happen after the loader returns, so the form updates only the title element
+  that its route supplied.
+- The browser test script checks the generated tree against the commit.
 
 ## Check the code
 

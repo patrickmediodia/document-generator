@@ -54,6 +54,8 @@ export function useServerList<Answer, Failed, Item, Key extends QueryKey>({
     {
       ...query,
       retryOnMount: false,
+      // The loader already checked freshness. A change can still invalidate its result.
+      refetchOnMount: (list) => list.state.isInvalidated,
       refetchOnWindowFocus: isCovered ? false : 'always',
     },
   );

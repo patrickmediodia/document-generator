@@ -7,12 +7,8 @@ import type {Page} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
-import {
-  addTemplates,
-  holdRequests,
-  storedUpload,
-  test,
-} from '../helpers/library';
+import {holdRequests} from '../helpers/hold-requests';
+import {addTemplates, storedUpload, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 async function openForm(page: Page, name: string) {

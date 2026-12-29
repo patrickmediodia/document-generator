@@ -25,6 +25,9 @@ export function useCloseForm(
   const backAtForm =
     blocker.status === 'blocked' &&
     blocker.next.pathname === blocker.current.pathname;
+  if (asked && backAtForm) {
+    setAsked(false);
+  }
 
   useEffect(() => {
     leavingRef.current = false;

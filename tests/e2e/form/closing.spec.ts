@@ -352,20 +352,29 @@ test('asks again, however often the form is kept', async ({page}) => {
   }
 });
 
-test('lets the question go on Forward to the form', async ({page}) => {
-  await openFromCard(page);
-  const before = await type(page);
-
+async function startBack(page: Page, closeFirst: boolean) {
+  if (closeFirst) {
+    await expectCloseAsks(page);
+  }
   await page.goBack();
   await expect(question(page)).toBeVisible();
-  await page.goForward();
+}
 
-  await expect(question(page)).toBeHidden();
-  await expect(client(page)).toHaveValue('Ada Lovelace');
-  await expect(page).toHaveURL(before.address);
-  await page.goBack();
-  await expect(question(page)).toBeVisible();
-});
+for (const start of ['Back', 'Close and Back']) {
+  test(`lets the question go on Forward after ${start}`, async ({page}) => {
+    await openFromCard(page);
+    const before = await type(page);
+
+    await startBack(page, start === 'Close and Back');
+    await page.goForward();
+
+    await expect(question(page)).toBeHidden();
+    await expect(client(page)).toHaveValue('Ada Lovelace');
+    await expect(page).toHaveURL(before.address);
+    await page.goBack();
+    await expect(question(page)).toBeVisible();
+  });
+}
 
 test('opens empty on Forward after a discard', async ({page}) => {
   await openFromCard(page);

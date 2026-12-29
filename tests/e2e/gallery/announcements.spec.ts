@@ -2,7 +2,8 @@ import {expect} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, wordUpload} from '../helpers/files';
-import {holdRequests, test} from '../helpers/library';
+import {holdRequests} from '../helpers/hold-requests';
+import {test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 // The file without fields is refused.

@@ -9,7 +9,6 @@ import type {ReactElement} from 'react';
 
 import {LoadingMessage} from '@/components/loading-message';
 
-/** Stands in for the page when its code does not arrive. */
 export function BinUnavailable(): ReactElement {
   return (
     <main>
