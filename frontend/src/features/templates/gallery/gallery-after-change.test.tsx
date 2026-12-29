@@ -15,6 +15,7 @@ import {
   templateAnswer,
 } from '../api-answers.test-helper';
 import {
+  galleryMessage,
   chooseFiles,
   hasFocus,
   renderGallery,
@@ -212,7 +213,7 @@ test('keeps focus when the list after a change takes its card', async () => {
   await openGallery({list});
   press('Delete Invoice');
   await screen.findByText('"Invoice" is in the recycle bin.');
-  await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
+  await waitFor(() => expect(hasFocus(galleryMessage())).toBe(true));
   const card = screen.getByRole('link', {name: 'Offer'});
   act(() => card.focus());
 

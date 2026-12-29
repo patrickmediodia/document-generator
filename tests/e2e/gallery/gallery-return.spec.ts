@@ -8,7 +8,12 @@ import type {Page} from '@playwright/test';
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
-import {addTemplates, storedUpload, test} from '../helpers/library';
+import {
+  libraryMessage,
+  addTemplates,
+  storedUpload,
+  test,
+} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 async function openForm(page: Page, name: string) {
@@ -300,7 +305,7 @@ test('forgets a deletion that finishes in the bin', async ({page}) => {
   await expect(page.getByRole('button', {name: 'Restore Offer'})).toBeVisible();
   await page.goBack();
   await expect(page.getByText('Add your first template')).toBeVisible();
-  await expect(page.getByRole('group')).toHaveCount(0);
+  await expect(libraryMessage(page)).toHaveCount(0);
 });
 
 test('shows a deletion that finishes after returning', async ({page}) => {

@@ -14,6 +14,7 @@ import {
   summaryIn,
 } from '../api-answers.test-helper';
 import {
+  galleryMessage,
   hasFocus,
   markedCards,
   renderGallery,
@@ -88,7 +89,7 @@ function card() {
 }
 
 function message() {
-  return screen.getByRole('group');
+  return galleryMessage();
 }
 
 async function deleteInvoice() {

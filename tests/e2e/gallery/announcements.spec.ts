@@ -3,7 +3,7 @@ import {expect} from '@playwright/test';
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
-import {addTemplates, test} from '../helpers/library';
+import {libraryMessage, addTemplates, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 test.describe(() => {
@@ -57,7 +57,7 @@ for (const width of [320, 1280]) {
     await expect
       .poll(() => normal.join(' '))
       .toContain('You can restore it for 30 days.,Undo');
-    await expect(page.getByRole('group')).toBeFocused();
+    await expect(libraryMessage(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(
       page.getByRole('button', {name: width === 320 ? 'Dismiss' : 'Undo'}),

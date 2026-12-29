@@ -4,7 +4,12 @@ import type {APIRequestContext, Page} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
 import {expectNoViolations} from '../helpers/axe';
-import {storedUpload, addDocument, test} from '../helpers/library';
+import {
+  libraryMessage as message,
+  storedUpload,
+  addDocument,
+  test,
+} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {chooseFile} from '../helpers/files';
 import {wordDocument} from '../helpers/word-file';
@@ -15,10 +20,6 @@ function button(page: Page, name: string) {
 
 function heading(page: Page, name: string) {
   return page.getByRole('heading', {name, exact: true});
-}
-
-function message(page: Page) {
-  return page.getByRole('group');
 }
 
 async function add(request: APIRequestContext, name: string, text = name) {
@@ -136,7 +137,9 @@ test('asks before deleting for good, and keeps focus', async ({
 
   await opener.press('Enter');
   await button(page, 'Delete for good').press('Enter');
-  await expect(message(page)).toContainText('"Invoice" was deleted for good.');
+  await expect(message(page)).toContainText(
+    '"Invoice" was deleted for good.',
+  );
   await expect(heading(page, 'Offer')).toBeFocused();
 });
 
@@ -282,7 +285,9 @@ test('ignores a late upload about a template deleted for good', async ({
   const finish = await openBinDuringUpload(page);
   await button(page, 'Delete for good: Offer').click();
   await button(page, 'Delete for good').click();
-  await expect(message(page)).toContainText('"Offer" was deleted for good.');
+  await expect(message(page)).toContainText(
+    '"Offer" was deleted for good.',
+  );
   await expectNoBinMessageOnReturn(page, await finish());
 });
 

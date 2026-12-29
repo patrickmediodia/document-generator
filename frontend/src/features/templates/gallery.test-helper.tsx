@@ -35,6 +35,10 @@ export function wordFile(name: string, size = 4): File {
   return new File([new Uint8Array(size)], name);
 }
 
+export function galleryMessage(): HTMLElement {
+  return screen.getByRole('group', {name: (name) => name !== 'Template view'});
+}
+
 export function chooseFiles(...files: File[]): void {
   fireEvent.change(screen.getByLabelText('Word file'), {target: {files}});
 }

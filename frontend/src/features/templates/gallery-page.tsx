@@ -15,6 +15,7 @@ import {TemplateCollection} from './gallery/template-collection';
 import {TemplateCount} from './gallery/template-count';
 import {TemplateDialogs} from './template-dialogs';
 import {TemplateSearch} from './gallery/template-search';
+import {TemplateView} from './gallery/template-view';
 import {UploadButton} from './upload/upload-button';
 import {useFocusFromBin, useReturnedFocus} from './focus-returned-card';
 import {useGallerySession} from './gallery-context';
@@ -65,7 +66,7 @@ export function GalleryPage({
   const pageRef = useRef<HTMLElement>(null);
   const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
     refs;
-  const {search, setSearch, fromBin, messages} = useGallerySession();
+  const {view, search, setSearch, fromBin, messages} = useGallerySession();
   const dialogs = useTemplateDialogs(!isShown);
   const isCovered = !isShown || dialogs.fingerprinted !== undefined;
   const {list, templates, arrivedAt, isSettled, reload} = useServerList({
@@ -98,6 +99,7 @@ export function GalleryPage({
         {templates.length > 0 && (
           <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
         )}
+        <TemplateView />
       </GalleryToolbar>
       <GalleryMessages
         uploadingFile={upload.fileName}
@@ -112,6 +114,7 @@ export function GalleryPage({
         isSearching={search.trim() !== ''}
       />
       <TemplateCollection
+        view={view}
         list={list}
         matches={matches}
         search={search}

@@ -41,9 +41,14 @@ test('shows a card for each template in the order of the API', async () => {
   expect(screen.getByRole('button', {name: 'Delete Apple'})).toBeDefined();
 });
 
+function chooseTable() {
+  fireEvent.click(screen.getByRole('button', {name: 'Table'}));
+}
+
 test('announces loading and shows placeholders after one second', async () => {
   vi.useFakeTimers();
   const {announce} = renderGallery(noAnswer);
+  chooseTable();
 
   expect(screen.getByText('Loading templates…')).toBeDefined();
   expect(announce.mock.calls[0]?.[0]).toBe('Loading templates…');
@@ -57,6 +62,7 @@ test('announces loading and shows placeholders after one second', async () => {
 
 test('invites the first upload when the library is empty', async () => {
   renderGallery(() => listOf());
+  chooseTable();
 
   const title = await screen.findByRole('heading', {
     name: 'Add your first template',
@@ -92,6 +98,7 @@ test('offers to clear a search that matches nothing', async () => {
   renderGallery(() => listOf(summary('Invoice')));
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
 
+  chooseTable();
   search(' zz ');
   expect(
     screen.getByRole('heading', {name: 'No templates match "zz"'}),
@@ -99,6 +106,7 @@ test('offers to clear a search that matches nothing', async () => {
   expect(screen.getByRole('status').textContent).toBe('0 of 1 template');
   fireEvent.click(screen.getByText('Clear search'));
 
+  expect(screen.getByRole('table')).toBeDefined();
   expect(cardNames()).toStrictEqual(['Invoice']);
   expect(hasFocus(screen.getByRole('searchbox'))).toBe(true);
 });
@@ -120,10 +128,12 @@ test.each([
   await screen.findByRole('heading', {name: "Couldn't load your templates"});
   expect(screen.getByRole('alert').textContent).toContain(reason);
 
+  chooseTable();
   failing = false;
   fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
 
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  expect(screen.getByRole('table')).toBeDefined();
   expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
 });
 
@@ -145,4 +155,36 @@ test('cancels the request when the page is left', async () => {
   unmount();
 
   expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
+});
+
+test('switches between cards and rows without changing the search or list', async () => {
+  const {requests} = renderGallery(() =>
+    listOf(summary('Offer B', 1), summary('Invoice'), summary('Offer A', 3)),
+  );
+  await screen.findByRole('list');
+  search('Offer');
+  expect(screen.getByRole('group', {name: 'Template view'})).toBeDefined();
+  const gallery = screen.getByRole('button', {name: 'Gallery', pressed: true});
+  const table = screen.getByRole('button', {name: 'Table', pressed: false});
+  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
+
+  fireEvent.click(table);
+  expect(table.getAttribute('aria-pressed')).toBe('true');
+  expect(gallery.getAttribute('aria-pressed')).toBe('false');
+  expect(screen.queryByRole('list')).toBeNull();
+  expect(screen.getByRole('table', {name: 'Templates'})).toBeDefined();
+  expect(
+    screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+  ).toStrictEqual(['Name', 'Fields', 'Uploaded', 'Fingerprint', 'Actions']);
+  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
+  expect(screen.getByRole('status').textContent).toBe('2 of 3 templates');
+  expect(screen.getByText('1')).toBeDefined();
+  expect(screen.getByText('3')).toBeDefined();
+  expect(screen.getAllByRole('time')).toHaveLength(2);
+
+  fireEvent.click(gallery);
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
+  expect(screen.getByRole('status').textContent).toBe('2 of 3 templates');
+  expect(await requests()).toHaveLength(1);
 });

@@ -2,17 +2,18 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
-import {addDocument, addTemplates, test} from '../helpers/library';
+import {
+  libraryMessage as message,
+  addDocument,
+  addTemplates,
+  test,
+} from '../helpers/library';
 import {waitForMotion} from '../helpers/motion';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
-}
-
-function message(page: Page) {
-  return page.getByRole('group');
 }
 
 /** Numbered names, the newest and so the first one shown last. */

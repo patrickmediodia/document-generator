@@ -25,7 +25,7 @@ const useStyles = makeStyles({
 interface GalleryToolbarProps {
   headingRef: Ref<HTMLHeadingElement>;
   binLinkRef: Ref<HTMLAnchorElement>;
-  /** The upload button, and the search box when there is something to search. */
+  /** Upload, search and layout controls. */
   children: ReactNode;
 }
 
