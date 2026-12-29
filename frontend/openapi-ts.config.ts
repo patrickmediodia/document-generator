@@ -62,14 +62,15 @@ export default defineConfig({
       name: 'valibot',
       $resolvers: {
         string(ctx) {
-          if (ctx.schema.format !== 'date-time') return undefined;
-          const {v} = ctx.plugin.imports;
+          if (ctx.schema.format !== 'date-time') {
+            return undefined;
+          }
           return [
-            $(v).attr('string').call(),
-            $(v).attr('isoTimestamp').call(),
-            $(v)
+            $(ctx.plugin.imports.v).attr('string').call(),
+            $(ctx.plugin.imports.v).attr('isoTimestamp').call(),
+            $(ctx.plugin.imports.v)
               .attr('check')
-              .call($.expr('(value) => Number.isFinite(Date.parse(value))')),
+              .call('(value) => Number.isFinite(Date.parse(value))'),
           ];
         },
         // A tab left open during an update must still take a code that it

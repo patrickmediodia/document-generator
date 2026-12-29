@@ -21,14 +21,16 @@ import {
 const address = `#/templates/${templateId}`;
 const fields = [text('Client'), text('Total'), checkbox('Paid', true)];
 
+const save = vi.fn<() => void>();
+
 beforeEach(() => {
   Object.assign(URL, {
     createObjectURL: () => 'blob:document',
     revokeObjectURL: vi.fn<(url: string) => void>(),
   });
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
-    // Nothing is saved.
-  });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+    save.mockClear(),
+  );
 });
 
 afterEach(async () => {
@@ -227,11 +229,8 @@ test('a partial download leaves the answers unsaved', async () => {
 
   fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
 
-  await screen.findByText(
-    /Couldn't make the document\.|Offer\.docx downloaded\./,
-  );
-  expect(screen.getByText("Couldn't make the document.")).toBeDefined();
-  expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  await screen.findByText("Couldn't make the document.");
+  expect(save).not.toHaveBeenCalled();
   close();
   await expect(question()).resolves.toBeDefined();
 });
@@ -583,12 +582,12 @@ function bringPageBack() {
   });
 }
 
-async function reloadWith(answer: () => Response | Promise<Response>) {
+async function reloadWith(respond: () => Response | Promise<Response>) {
   const api = library(fields);
   let restored = false;
   await openForm((request, init) =>
     restored && request === `GET /api/templates/${templateId}`
-      ? answer()
+      ? respond()
       : api(request, init),
   );
   restored = true;
@@ -607,7 +606,9 @@ test('keeps the previous template hidden after a bad reload and during retry', a
   const retry = later();
   let failed = false;
   await reloadWith(() => {
-    if (failed) return retry.answer;
+    if (failed) {
+      return retry.answer;
+    }
     failed = true;
     return Response.json({});
   });

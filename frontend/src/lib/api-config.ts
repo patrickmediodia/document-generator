@@ -13,7 +13,7 @@ async function successOf(
     const reason: unknown = await new Response(body).json();
     throw new ApiFailure(await readRefusal(status, reason));
   }
-  if (!statuses.includes(status) || (status !== 204 && !body.byteLength)) {
+  if (!statuses.includes(status) || (status !== 204 && body.byteLength === 0)) {
     throw new ApiFailure({kind: 'unanswered'});
   }
   return new Response(status === 204 ? null : body, {status, headers});
