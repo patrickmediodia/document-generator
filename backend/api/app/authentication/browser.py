@@ -59,6 +59,7 @@ async def start(request: fastapi.Request) -> fastapi.Response:
                 max_age=identity.MAX_AGE,
             )
         # A cross-site callback will not have the Strict session cookie.
+        request.session["generation"] = site.registry.generation()
         request.session["previous"] = installation.key(request)
         redirect.status_code = 303
         return redirect
@@ -109,6 +110,7 @@ async def finish(request: fastapi.Request) -> fastapi.Response:
     site.registry.close(request.session.pop("previous", ""))
     try:
         session = await _exchange(site, request)
+        cookie = site.registry.open(session, request.session["generation"])
     except PermissionError as error:
         return _clear(_error("not_allowed", error))
     except _UNAVAILABLE as error:
@@ -120,7 +122,7 @@ async def finish(request: fastapi.Request) -> fastapi.Response:
     response = responses.RedirectResponse("/", 303)
     response.set_cookie(
         registry.COOKIE,
-        site.registry.open(session),
+        cookie,
         secure=True,
         httponly=True,
         samesite="strict",

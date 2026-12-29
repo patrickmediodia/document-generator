@@ -1,5 +1,6 @@
 """Keeps live sessions and replay protection in one server process."""
 
+import asyncio
 import dataclasses
 import hashlib
 import secrets
@@ -26,6 +27,20 @@ class Session:
     expires: int
 
 
+@dataclasses.dataclass(frozen=True)
+class _Logout:
+    """Matches the identifiers in a verified logout without storing them."""
+
+    subject: str | None
+    sid: str | None
+
+    def matches(self, session: Session) -> bool:
+        """Returns whether all supplied identifiers match this session."""
+        return (
+            self.subject is None or self.subject == fingerprint(session.subject)
+        ) and (self.sid is None or self.sid == fingerprint(session.sid or ""))
+
+
 class Registry:
     """Serializes session changes and remembers used identifiers."""
 
@@ -34,6 +49,17 @@ class Registry:
         self._lock = threading.Lock()
         self._sessions: dict[str, Session] = {}
         self._used: dict[str, float] = {}
+        self._generation = 0
+        self._logouts: dict[int, _Logout] = {}
+
+    def generation(self) -> int:
+        """Returns the last logout number when the browser begins sign-in."""
+        with self._lock:
+            return self._generation
+
+    def _forget(self, generation: int) -> None:
+        with self._lock:
+            del self._logouts[generation]
 
     def _expire(self) -> None:
         now = time.time()
@@ -44,11 +70,23 @@ class Registry:
             if end <= now:
                 del self._used[key]
 
-    def open(self, session: Session) -> str:
-        """Returns a fresh cookie, expiring the oldest of twenty sessions."""
+    def open(self, session: Session, generation: int) -> str:
+        """Opens a session, expiring the oldest of twenty sessions.
+
+        Returns:
+            A fresh cookie.
+
+        Raises:
+            ValueError: The provider revoked this sign-in before it finished.
+        """
         cookie = secrets.token_urlsafe(32)
         with self._lock:
             self._expire()
+            if any(
+                number > generation and logout.matches(session)
+                for number, logout in self._logouts.items()
+            ):
+                raise ValueError
             others = [
                 key
                 for key, item in self._sessions.items()
@@ -92,9 +130,17 @@ class Registry:
             if key in self._used:
                 return False
             self._used[key] = time.time() + 181
+            logout = _Logout(
+                fingerprint(subject) if subject else None,
+                fingerprint(sid) if sid else None,
+            )
+            self._generation += 1
+            self._logouts[self._generation] = logout
+            # Cover the signed login cookie (600s) and exchange (5s).
+            asyncio.get_running_loop().call_later(
+                606, self._forget, self._generation
+            )
             for cookie, item in list(self._sessions.items()):
-                if (subject is None or item.subject == subject) and (
-                    sid is None or item.sid == sid
-                ):
+                if logout.matches(item):
                     del self._sessions[cookie]
             return True

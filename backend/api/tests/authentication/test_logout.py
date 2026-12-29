@@ -1,5 +1,7 @@
 """Verifies signed back-channel logout messages and their exact reach."""
 
+import asyncio
+
 from fastapi import testclient
 from joserfc import jwk
 from joserfc import jwt
@@ -127,3 +129,34 @@ def test_unpublished_key(
     assert issuer.key_requests == requests + 1
     assert site.get("/api/session").json()["person"]
     assert _send(site, _sign(_claims(issuer))) == 200
+
+
+@pytest.mark.parametrize(
+    ("target", "revoked"),
+    [
+        ({"sid": "first"}, True),
+        ({"sub": "subject-1"}, True),
+        ({"sid": "other"}, False),
+        ({"sid": "first", "sub": "other"}, False),
+    ],
+)
+def test_logout_during_exchange(
+    site: testclient.TestClient,
+    issuer: provider.Provider,
+    target: dict[str, str],
+    revoked: bool,
+) -> None:
+    """A logout after token issuance also covers an unfinished sign-in."""
+    claims = _claims(issuer)
+    del claims["sid"]
+    token = _sign(claims | target)
+
+    async def revoke() -> None:
+        assert await asyncio.to_thread(_send, site, token) == 200
+
+    issuer.after_issue = revoke
+    assert issuer.login(site) == ("/?sign_in=failed" if revoked else "/")
+    assert (site.get("/api/session").json()["person"] is None) == revoked
+    issuer.after_issue = None
+    issuer.claims["sid"] = "new"
+    assert issuer.login(site) == "/"

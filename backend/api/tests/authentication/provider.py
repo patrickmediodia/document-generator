@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+from collections.abc import Awaitable, Callable
 import hashlib
 import time
 import urllib.parse
@@ -24,6 +25,7 @@ class Provider:
         self.claims: dict[str, object] = {}
         self.signer = KEY
         self.key_requests = 0
+        self.after_issue: Callable[[], Awaitable[None]] | None = None
         self.challenge = ""
         self.nonce = ""
         self.token = ""
@@ -36,7 +38,10 @@ class Provider:
         """Returns an answer or waits for the caller to time out."""
         if self.silent:
             await asyncio.sleep(11)
-        return self.answer(request)
+        response = self.answer(request)
+        if self.after_issue and request.url.path.endswith("token"):
+            await self.after_issue()
+        return response
 
     def answer(self, request: httpx2.Request) -> httpx2.Response:
         """Returns one provider response.
