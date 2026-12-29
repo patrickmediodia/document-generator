@@ -17,6 +17,16 @@ function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
 
+async function switchDuringDelete(page: Page) {
+  const releaseDelete = await holdRequests(page, '/api/templates/*');
+  await button(page, 'Delete Offer').press('Enter');
+  await button(page, 'Gallery').click();
+  await expect(button(page, 'Delete Offer')).toBeDisabled();
+  await expect(button(page, 'Delete Offer 2')).toBeEnabled();
+  await button(page, 'Delete Offer').press('Enter');
+  releaseDelete();
+}
+
 test('keeps pending deletion and Undo on the right template across views', async ({
   page,
   request,
@@ -33,16 +43,10 @@ test('keeps pending deletion and Undo on the right template across views', async
   const sent: string[] = [];
   page.on('request', (req) => {
     if (req.method() !== 'GET') {
-      sent.push(req.method() + ' ' + new URL(req.url()).pathname);
+      sent.push(`${req.method()} ${new URL(req.url()).pathname}`);
     }
   });
-  const releaseDelete = await holdRequests(page, '/api/templates/*');
-  await button(page, 'Delete Offer').press('Enter');
-  await button(page, 'Gallery').click();
-  await expect(button(page, 'Delete Offer')).toBeDisabled();
-  await expect(button(page, 'Delete Offer 2')).toBeEnabled();
-  await button(page, 'Delete Offer').press('Enter');
-  releaseDelete();
+  await switchDuringDelete(page);
   await expect
     .poll(() => said.join(' '))
     .toContain('"Offer" is in the recycle bin.');

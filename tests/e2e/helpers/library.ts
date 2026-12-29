@@ -2,7 +2,7 @@
 import type {Buffer} from 'node:buffer';
 
 import {expect} from '@playwright/test';
-import type {APIRequestContext, Page} from '@playwright/test';
+import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
 import {test as base} from './page-errors';
 import {wordDocument} from './word-file';
@@ -10,7 +10,7 @@ import {wordDocument} from './word-file';
 const wordType =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-export function libraryMessage(page: Page) {
+export function libraryMessage(page: Page): Locator {
   return page
     .getByRole('group')
     .filter({has: page.getByRole('button', {name: 'Dismiss', exact: true})});

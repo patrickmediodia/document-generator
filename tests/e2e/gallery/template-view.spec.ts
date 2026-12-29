@@ -8,7 +8,7 @@ function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
 
-function storage(page: Page) {
+async function storage(page: Page) {
   return page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
 }
 
@@ -18,8 +18,7 @@ test('switches locally and starts again in Gallery after reload', async ({
 }) => {
   await addTemplates(request, 'Offer', 'Offer 2', 'Contract');
   await page.goto('/');
-  const search = page.getByRole('searchbox');
-  await search.fill('Offer');
+  await page.getByRole('searchbox').fill('Offer');
   const before = await storage(page);
   const address = page.url();
   const requests: string[] = [];
@@ -28,7 +27,7 @@ test('switches locally and starts again in Gallery after reload', async ({
     await button(page, name).press('Enter');
     await expect(button(page, name)).toBeFocused();
     await expect(page.getByRole('button', {pressed: true})).toHaveText(name);
-    await expect(search).toHaveValue('Offer');
+    await expect(page.getByRole('searchbox')).toHaveValue('Offer');
     await expect(page.getByRole('status')).toHaveText('2 of 3 templates');
     await expect(page.getByRole('heading', {level: 2})).toHaveText([
       'Offer 2',

@@ -157,6 +157,19 @@ test('cancels the request when the page is left', async () => {
   expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
 });
 
+function expectOfferRows() {
+  expect(screen.queryByRole('list')).toBeNull();
+  expect(screen.getByRole('table', {name: 'Templates'})).toBeDefined();
+  expect(
+    screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+  ).toStrictEqual(['Name', 'Fields', 'Uploaded', 'Fingerprint', 'Actions']);
+  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
+  expect(screen.getByRole('status').textContent).toBe('2 of 3 templates');
+  expect(screen.getByText('1')).toBeDefined();
+  expect(screen.getByText('3')).toBeDefined();
+  expect(screen.getAllByRole('time')).toHaveLength(2);
+}
+
 test('switches between cards and rows without changing the search or list', async () => {
   const {requests} = renderGallery(() =>
     listOf(summary('Offer B', 1), summary('Invoice'), summary('Offer A', 3)),
@@ -171,16 +184,7 @@ test('switches between cards and rows without changing the search or list', asyn
   fireEvent.click(table);
   expect(table.getAttribute('aria-pressed')).toBe('true');
   expect(gallery.getAttribute('aria-pressed')).toBe('false');
-  expect(screen.queryByRole('list')).toBeNull();
-  expect(screen.getByRole('table', {name: 'Templates'})).toBeDefined();
-  expect(
-    screen.getAllByRole('columnheader').map((cell) => cell.textContent),
-  ).toStrictEqual(['Name', 'Fields', 'Uploaded', 'Fingerprint', 'Actions']);
-  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
-  expect(screen.getByRole('status').textContent).toBe('2 of 3 templates');
-  expect(screen.getByText('1')).toBeDefined();
-  expect(screen.getByText('3')).toBeDefined();
-  expect(screen.getAllByRole('time')).toHaveLength(2);
+  expectOfferRows();
 
   fireEvent.click(gallery);
   expect(screen.queryByRole('table')).toBeNull();
