@@ -21,7 +21,7 @@ import {
 import type {Api} from '@/lib/api-server.test-helper';
 
 import {GalleryPage} from './gallery-page';
-import {templateListKey} from './template-cache';
+import {galleryQuery} from './template-lists';
 
 /** A file as a browser might give it, without a type. */
 export function wordFile(name: string, size = 4): File {
@@ -102,7 +102,7 @@ export function renderGallery(api: Api): Gallery {
     ...page,
     comeBack: () => {
       act(() => {
-        void client.invalidateQueries({queryKey: templateListKey, exact: true});
+        void client.invalidateQueries({queryKey: galleryQuery.queryKey});
       });
     },
   };

@@ -11,6 +11,7 @@ import {
   refusal,
   restoredAnswer,
   summary,
+  summaryIn,
 } from '../api-answers.test-helper';
 import {
   hasFocus,
@@ -31,20 +32,50 @@ interface Library {
   list?: () => Response;
 }
 
+/** Lists "Invoice" unless a change that was asked for has taken it away. */
+function rememberingLibrary(deletion: Answer, restore: Answer) {
+  let listed = [invoice];
+  return {
+    list: () => listOf(...listed),
+    async delete() {
+      const answer = await deletion();
+      // Also a template that was gone before is not listed any more.
+      if (answer.status === 204 || answer.status === 404) {
+        listed = [];
+      }
+      return answer;
+    },
+    async restore() {
+      const answer = await restore();
+      if (answer.ok) {
+        listed = [await summaryIn(answer)];
+      }
+      return answer;
+    },
+  };
+}
+
 /** A gallery with "Invoice" in it, ready to be deleted. */
 async function openGallery({
   deletion = noContent,
   restore = () => restoredAnswer(invoice),
-  list = () => listOf(invoice),
+  list,
 }: Library = {}) {
+  const library = rememberingLibrary(deletion, restore);
   const gallery = renderGallery((request) => {
     if (request.startsWith('DELETE')) {
-      return deletion();
+      return library.delete();
     }
-    return request.startsWith('POST') ? restore() : list();
+    return request.startsWith('POST')
+      ? library.restore()
+      : (list ?? library.list)();
   });
   await screen.findByRole('button', {name: 'Delete Invoice'});
   return gallery;
+}
+
+async function sent(requests: ReturnType<typeof renderGallery>['requests']) {
+  return (await requests()).map(({method, path}) => `${method} ${path}`);
 }
 
 /** As in a browser, where a button that is pressed has focus. */
@@ -75,9 +106,11 @@ test('moves the template to the recycle bin without asking', async () => {
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(message().textContent).toContain('You can restore it for 30 days.');
   expect(card()).toBeNull();
-  expect((await requests()).at(-1)?.path).toBe(
-    `/api/templates/${idOf('Invoice')}`,
-  );
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/templates',
+    `DELETE /api/templates/${idOf('Invoice')}`,
+    'GET /api/templates',
+  ]);
   await waitFor(() => expect(hasFocus(message())).toBe(true));
   await waitFor(() =>
     expect(announce.mock.calls.at(-1)?.[0]).toContain(
@@ -94,9 +127,13 @@ test('brings the card back with "Undo"', async () => {
 
   await screen.findByText('"Invoice" is back.');
   expect(card()).not.toBeNull();
-  expect((await requests()).at(-1)?.path).toBe(
-    `/api/recycle-bin/${idOf('Invoice')}/restore`,
-  );
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/templates',
+    `DELETE /api/templates/${idOf('Invoice')}`,
+    'GET /api/templates',
+    `POST /api/recycle-bin/${idOf('Invoice')}/restore`,
+    'GET /api/templates',
+  ]);
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('link', {name: 'Invoice'}))).toBe(true),
   );

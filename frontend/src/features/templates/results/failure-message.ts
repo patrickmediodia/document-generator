@@ -1,6 +1,6 @@
 /* What to say when a template could not be moved to or from the bin. */
 import {isolated} from '@/lib/isolate-name';
-import type {Failure} from '@/lib/request-api';
+import type {Failure} from '@/lib/api-failure';
 import type {TemplateName} from '@/api/types.gen';
 
 import type {ActionFailed} from './result-message';

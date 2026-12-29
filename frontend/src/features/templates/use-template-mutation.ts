@@ -9,13 +9,15 @@ import {
 } from '@tanstack/react-query';
 
 import type {TemplateName} from '@/api/types.gen';
-import {dataOf, failureOf} from '@/lib/request-api';
-import type {ApiResult, Failure} from '@/lib/request-api';
+import {failureOf} from '@/lib/api-failure';
+import type {Failure} from '@/lib/api-failure';
+
+import {useTemplateLists} from './template-lists';
 
 interface TemplateMutationOptions<Data> {
   /** The same for every part of the page that asks for this change. */
   action: 'delete' | 'restore';
-  send: (templateId: string, signal: AbortSignal) => Promise<ApiResult<Data>>;
+  send: (templateId: string) => Promise<Data>;
   onSuccess: (data: Data, template: TemplateName) => void;
   onError: (failure: Failure, template: TemplateName) => void;
 }
@@ -43,14 +45,16 @@ export function useTemplateMutation<Data>({
   onError,
 }: TemplateMutationOptions<Data>): TemplateMutation {
   const client = useQueryClient();
+  const {refresh} = useTemplateLists();
   const mutationKey = [action];
   const {mutate} = useMutation({
     mutationKey,
     // Leaving the page does not end a change that has been asked for.
-    mutationFn: async ({id}: TemplateName) =>
-      dataOf(await send(id, new AbortController().signal)),
+    mutationFn: async ({id}: TemplateName) => send(id),
     onSuccess,
     onError: (error, template) => onError(failureOf(error), template),
+    // Also after a failure, as what became of the template is not known.
+    onSettled: () => refresh(),
   });
   const running = useMutationState({
     filters: {mutationKey, status: 'pending'},

@@ -41,17 +41,35 @@ interface Bin {
   purge?: Answer;
 }
 
+/** Lists "Invoice" and "Offer", without the one that a change took out. */
+function rememberingBin() {
+  let rows = [deleted('Invoice'), deleted('Offer', 1)];
+  return {
+    list: () => binOf(...rows),
+    note(request: string, answer: Response) {
+      // Also a template that was gone before is not listed any more.
+      if (answer.ok || answer.status === 404) {
+        rows = rows.filter(({id}) => !request.includes(id));
+      }
+    },
+  };
+}
+
 async function openBin({
-  list = () => binOf(deleted('Invoice'), deleted('Offer', 1)),
+  list,
   restore = () => restoredAnswer(summary('Invoice')),
   purge = noContent,
 }: Bin = {}) {
+  const bin = rememberingBin();
   const page = renderPage(
-    (request) => {
+    async (request) => {
       if (request === 'GET /api/recycle-bin') {
-        return list();
+        return (list ?? bin.list)();
       }
-      return request.startsWith('DELETE') ? purge() : restore();
+      const change = request.startsWith('DELETE') ? purge : restore;
+      const answer = await change();
+      bin.note(request, answer);
+      return answer;
     },
     <BinPage />,
   );
@@ -59,6 +77,10 @@ async function openBin({
     expect(screen.queryByText('Loading the recycle bin…')).toBeNull(),
   );
   return page;
+}
+
+async function sent(requests: ReturnType<typeof renderPage>['requests']) {
+  return (await requests()).map(({method, path}) => `${method} ${path}`);
 }
 
 /** As in a browser, where a button that is pressed has focus. */
@@ -145,9 +167,11 @@ test('takes a restored template out of the list', async () => {
 
   await screen.findByText('"Invoice" is back.');
   expect(names()).toStrictEqual(['Offer']);
-  expect((await requests()).at(-1)?.path).toBe(
-    `/api/recycle-bin/${idOf('Invoice')}/restore`,
-  );
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/recycle-bin',
+    `POST /api/recycle-bin/${idOf('Invoice')}/restore`,
+    'GET /api/recycle-bin',
+  ]);
   await waitFor(() =>
     expect(
       hasFocus(screen.getByRole('heading', {level: 2, name: 'Offer'})),
@@ -247,9 +271,11 @@ test('deletes for good after a question', async () => {
   await screen.findByText('"Invoice" was deleted for good.');
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(names()).toStrictEqual(['Offer']);
-  expect((await requests()).at(-1)?.path).toBe(
-    `/api/recycle-bin/${idOf('Invoice')}`,
-  );
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/recycle-bin',
+    `DELETE /api/recycle-bin/${idOf('Invoice')}`,
+    'GET /api/recycle-bin',
+  ]);
 });
 
 test('brings the list up to date if the template has left the bin', async () => {
@@ -284,7 +310,12 @@ test('keeps the question open with the reason when deleting fails', async () => 
   await act(() => vi.advanceTimersByTimeAsync(10_000));
 
   expect(screen.getByText("The app didn't respond. Try again.")).toBeDefined();
-  expect(await requests()).toHaveLength(2);
+  // One deletion for two clicks, and then the list.
+  expect(await sent(requests)).toStrictEqual([
+    'GET /api/recycle-bin',
+    `DELETE /api/recycle-bin/${idOf('Invoice')}`,
+    'GET /api/recycle-bin',
+  ]);
   expect(screen.getByText('Delete "Invoice" for good?')).toBeDefined();
 });
 

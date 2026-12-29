@@ -1,4 +1,6 @@
 /* The answers that a fake API gives in tests. */
+import {vTemplate} from '@/api/valibot.gen';
+
 interface Summary {
   id: string;
   name: string;
@@ -106,6 +108,36 @@ export async function noAnswer(): Promise<Response> {
   return new Promise(() => {
     // The server never answers.
   });
+}
+
+/** Answers the first request for a list, and none after it. */
+export function firstAnswerOnly(list: () => Response): () => Promise<Response> {
+  let isAsked = false;
+  return async () => {
+    if (isAsked) {
+      return noAnswer();
+    }
+    isAsked = true;
+    return list();
+  };
+}
+
+/** What the list says of a template, taken from an answer that carries it. */
+export async function summaryIn(answer: Response): Promise<Summary> {
+  const checked = await vTemplate['~standard'].validate(
+    await answer.clone().json(),
+  );
+  if (checked.issues) {
+    throw new Error('The answer carries no template.');
+  }
+  const {id, name, fields, sha256, uploaded_at: uploadedAt} = checked.value;
+  return {
+    id,
+    name,
+    sha256,
+    uploaded_at: uploadedAt,
+    field_count: fields.length,
+  };
 }
 
 interface Later {

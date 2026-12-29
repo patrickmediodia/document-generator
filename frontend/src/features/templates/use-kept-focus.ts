@@ -10,8 +10,8 @@ import type {RefObject} from 'react';
  * the heading if what had it has gone.
  */
 export function useKeptFocus(
-  /** A new number each time the server's list arrives. */
-  answer: number | undefined,
+  /** When the server's list last arrived. */
+  arrivedAt: number,
   isCovered: boolean,
   headingRef: RefObject<HTMLHeadingElement | null>,
 ): void {
@@ -44,5 +44,5 @@ export function useKeptFocus(
 
   useEffect(() => {
     keepFocus();
-  }, [answer]);
+  }, [arrivedAt]);
 }

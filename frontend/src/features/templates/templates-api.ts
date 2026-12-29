@@ -1,16 +1,12 @@
-/* The requests the gallery makes. */
+/* The changes that the gallery asks the API for. */
+import * as api from '@/api/sdk.gen';
 import type {Template} from '@/api/types.gen';
 import {vStoredTemplate} from '@/api/valibot.gen';
-import {requestApi} from '@/lib/request-api';
-import type {ApiResult} from '@/lib/request-api';
-import {requestRestore} from '@/lib/restore-template';
+import {fetchWithin} from '@/lib/api-config';
+import {ApiFailure, dropIfLeft} from '@/lib/api-failure';
 
 import {readTemplate, readUploadedTemplate} from './template-answers';
-import type {
-  TemplateDetails,
-  TemplateSummary,
-  UploadedTemplate,
-} from './template-answers';
+import type {TemplateDetails, UploadedTemplate} from './template-answers';
 
 export type WordContentType =
   | 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -22,32 +18,6 @@ export interface Upload {
   contentType: WordContentType;
 }
 
-export async function listTemplates(
-  signal: AbortSignal,
-): Promise<ApiResult<TemplateSummary[]>> {
-  return requestApi({
-    send: async (api, options) => api.listTemplates(options),
-    expectedStatuses: [200],
-    timeLimitMs: 10_000,
-    signal,
-    read: ({templates}) => templates,
-  });
-}
-
-export async function getTemplate(
-  id: string,
-  signal: AbortSignal,
-): Promise<ApiResult<TemplateDetails>> {
-  return requestApi({
-    send: async (api, options) =>
-      api.getTemplate({...options, path: {template_id: id}}),
-    expectedStatuses: [200],
-    timeLimitMs: 10_000,
-    signal,
-    read: readTemplate,
-  });
-}
-
 /*
  * The client's check passes an answer that is either kind of template, so one
  * that was stored already is checked as a stored one.
@@ -55,53 +25,44 @@ export async function getTemplate(
 async function readUpload(
   answer: Template,
   {status}: Response,
-): Promise<UploadedTemplate | undefined> {
-  if (status !== 200) {
+): Promise<UploadedTemplate> {
+  if (status === 201) {
     return readUploadedTemplate(answer, false);
   }
+  // 200: the file was stored already.
   const stored = await vStoredTemplate['~standard'].validate(answer);
-  return stored.issues ? undefined : readUploadedTemplate(answer, true);
+  if (status !== 200 || stored.issues) {
+    throw new ApiFailure({kind: 'unanswered'});
+  }
+  return readUploadedTemplate(answer, true);
 }
 
 export async function uploadTemplate(
   {file, contentType}: Upload,
   signal: AbortSignal,
-): Promise<ApiResult<UploadedTemplate>> {
-  return requestApi({
-    send: async (api, options) =>
-      api.uploadTemplate({
-        ...options,
-        body: file,
-        headers: {'Content-Type': contentType},
-        query: {filename: file.name},
-      }),
-    // 200: the file was stored already.
-    expectedStatuses: [201, 200],
-    timeLimitMs: 60_000,
+): Promise<UploadedTemplate> {
+  const {data, response} = await api.uploadTemplate({
+    body: file,
+    headers: {'Content-Type': contentType},
+    query: {filename: file.name},
+    fetch: fetchWithin(60_000),
     signal,
-    read: readUpload,
+    throwOnError: true,
   });
+  const uploaded = await readUpload(data, response);
+  dropIfLeft(signal);
+  return uploaded;
 }
 
-export async function deleteTemplate(
-  id: string,
-  signal: AbortSignal,
-): Promise<ApiResult<null>> {
-  return requestApi({
-    send: async (api, options) =>
-      api.deleteTemplate({...options, path: {template_id: id}}),
-    expectedStatuses: [204],
-    timeLimitMs: 10_000,
-    signal,
-    // The status is the whole answer.
-    read: () => null,
-  });
+export async function deleteTemplate(id: string): Promise<void> {
+  await api.deleteTemplate({path: {template_id: id}, throwOnError: true});
 }
 
 /** Gives the template as it is in the gallery again. */
-export async function restoreTemplate(
-  id: string,
-  signal: AbortSignal,
-): Promise<ApiResult<TemplateDetails>> {
-  return requestRestore(id, signal, readTemplate);
+export async function restoreTemplate(id: string): Promise<TemplateDetails> {
+  const {data} = await api.restoreTemplate({
+    path: {template_id: id},
+    throwOnError: true,
+  });
+  return readTemplate(data);
 }

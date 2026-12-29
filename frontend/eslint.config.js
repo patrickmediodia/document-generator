@@ -6,6 +6,7 @@ import {fluentNameSyntax, htmlProperties} from './eslint/components.js';
 import {
   applicationImports,
   dataImports,
+  featureImports,
   fluentOnly,
   lazyImport,
   moduleSyntax,
@@ -93,7 +94,7 @@ export default defineConfig(
     files: ['src/features/**/*.{ts,tsx}'],
     ignores: testFiles,
     rules: {
-      ...restrictImports([...dataImports, noApp, noOtherFeatures]),
+      ...restrictImports([...featureImports, noApp, noOtherFeatures]),
       ...restrictSyntax(...applicationSyntax, lazyImport),
     },
   },
@@ -102,7 +103,7 @@ export default defineConfig(
     files: [`src/features/${'*/'.repeat(depth)}*.{ts,tsx}`],
     ignores: testFiles,
     rules: restrictImports([
-      ...dataImports,
+      ...featureImports,
       noApp,
       noOtherFeatures,
       {regex: `^(\\.\\./){${depth}}`, message: noOtherFeatures.message},

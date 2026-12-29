@@ -5,8 +5,10 @@
  */
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
+import {listTemplates} from '@/api/sdk.gen';
+
 import {serveApi} from './api-server.test-helper';
-import {requestApi} from './request-api';
+import {ended} from './ended.test-helper';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -24,13 +26,7 @@ function sendIgnoringAbort(signal: AbortSignal) {
     answer = resolve;
   });
   vi.stubGlobal('fetch', () => held);
-  const result = requestApi({
-    send: async (api, options) => api.listTemplates(options),
-    expectedStatuses: [200],
-    timeLimitMs: 10_000,
-    signal,
-    read: () => null,
-  });
+  const result = ended(listTemplates({signal, throwOnError: true}));
   return {result, answer: () => answer(Response.json({templates: []}))};
 }
 
@@ -53,15 +49,9 @@ test('drops an answer that comes after the caller has left', async () => {
   await expect(result).resolves.toStrictEqual({kind: 'cancelled'});
 });
 
-/** Asks with a reader that takes anything it is given. */
-async function sendTakingAnything() {
-  return requestApi({
-    send: async (api, options) => api.listTemplates(options),
-    expectedStatuses: [200],
-    timeLimitMs: 10_000,
-    signal: new AbortController().signal,
-    read: () => 'read',
-  });
+/** Asks for the list, whose answer the generated client checks. */
+async function askForList() {
+  return ended(listTemplates({throwOnError: true}));
 }
 
 test.each([
@@ -70,28 +60,26 @@ test.each([
   ['bytes of no kind', () => new Response(new Uint8Array([1]))],
   ['nothing', () => new Response('', {headers: {'content-length': '0'}})],
   ['JSON of the wrong shape', () => Response.json({})],
+  ['a status without content', () => new Response(null, {status: 204})],
 ])('never reads a success that is %s', async (_name, answer) => {
   vi.useRealTimers();
   serveApi(answer);
 
-  await expect(sendTakingAnything()).resolves.toStrictEqual({
+  await expect(askForList()).resolves.toStrictEqual({
     kind: 'unanswered',
   });
 });
 
 test('has no usable answer when reading it fails', async () => {
   vi.useRealTimers();
-  serveApi(() => Response.json({templates: []}));
+  const broken = new ReadableStream({
+    start(stream) {
+      stream.error(new Error('The answer did not all arrive.'));
+    },
+  });
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response(broken)));
 
-  await expect(
-    requestApi({
-      send: async (api, options) => api.listTemplates(options),
-      expectedStatuses: [200],
-      timeLimitMs: 10_000,
-      signal: new AbortController().signal,
-      read: () => Promise.reject(new Error('The file did not all arrive.')),
-    }),
-  ).resolves.toStrictEqual({kind: 'unanswered'});
+  await expect(askForList()).resolves.toStrictEqual({kind: 'unanswered'});
 });
 
 test('keeps a refusal whose other name is not one', async () => {
@@ -99,7 +87,7 @@ test('keeps a refusal whose other name is not one', async () => {
   const body = {code: 'x', message: 'Why.', same_name: {id: 'no UUID'}};
   serveApi(() => Response.json(body, {status: 409}));
 
-  await expect(sendTakingAnything()).resolves.toStrictEqual({
+  await expect(askForList()).resolves.toStrictEqual({
     kind: 'refused',
     status: 409,
     code: 'x',

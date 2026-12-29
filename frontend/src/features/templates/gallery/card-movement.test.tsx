@@ -4,6 +4,7 @@ import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
+  idOf,
   listOf,
   noContent,
   restoredAnswer,
@@ -58,13 +59,17 @@ function recordMovements() {
 }
 
 async function openGallery({columns = 3, reducedMotion = false} = {}) {
+  const binned = new Set<string>();
   renderGallery((request) => {
     if (request.startsWith('DELETE')) {
+      binned.add(request.slice(request.lastIndexOf('/') + 1));
       return noContent();
     }
-    return request.startsWith('POST')
-      ? restoredAnswer(summary('Invoice'))
-      : listOf(...templates);
+    if (request.startsWith('POST')) {
+      binned.delete(idOf('Invoice'));
+      return restoredAnswer(summary('Invoice'));
+    }
+    return listOf(...templates.filter(({id}) => !binned.has(id)));
   });
   if (reducedMotion) {
     vi.stubGlobal('matchMedia', () => ({matches: true}));

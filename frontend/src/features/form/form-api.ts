@@ -1,10 +1,9 @@
 /* The requests the form makes. */
-import {requestApi} from '@/lib/request-api';
-import type {ApiResult} from '@/lib/request-api';
+import * as api from '@/api/sdk.gen';
+import {fetchWithin} from '@/lib/api-config';
+import {ApiFailure, dropIfLeft} from '@/lib/api-failure';
 
 import type {Answers} from './answers';
-import {readFormTemplate} from './form-template';
-import type {FormTemplate} from './form-template';
 
 /** The kinds of file that a form can be downloaded as. */
 export type DocumentFormat = 'word' | 'pdf';
@@ -22,42 +21,25 @@ const documentRequests = {
   {operation: string; mediaType: string}
 >;
 
-export async function loadFormTemplate(
-  id: string,
-  signal: AbortSignal,
-): Promise<ApiResult<FormTemplate>> {
-  return requestApi({
-    send: async (api, options) =>
-      api.getTemplate({...options, path: {template_id: id}}),
-    expectedStatuses: [200],
-    timeLimitMs: 10_000,
-    signal,
-    read: readFormTemplate,
-  });
-}
-
 /** Asks for the document of one kind that the answers fill. */
 export async function createDocument(
   {id, format}: {id: string; format: DocumentFormat},
   answers: Answers,
   signal: AbortSignal,
-): Promise<ApiResult<Blob>> {
+): Promise<Blob> {
   const {operation, mediaType} = documentRequests[format];
-  return requestApi({
-    send: async (api, options) =>
-      api[operation]({
-        ...options,
-        // The answer is a file, not JSON.
-        parseAs: 'blob',
-        body: {answers},
-        path: {template_id: id},
-      }),
-    expectedStatuses: [200],
-    timeLimitMs: 60_000,
+  const {data, response} = await api[operation]({
+    // The answer is a file, not JSON.
+    parseAs: 'blob',
+    body: {answers},
+    path: {template_id: id},
+    fetch: fetchWithin(60_000),
     signal,
-    read: (file, response) =>
-      response.headers.get('content-type') === mediaType && file.size > 0
-        ? file
-        : undefined,
+    throwOnError: true,
   });
+  dropIfLeft(signal);
+  if (response.headers.get('content-type') !== mediaType) {
+    throw new ApiFailure({kind: 'unanswered'});
+  }
+  return data;
 }

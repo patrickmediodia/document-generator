@@ -3,8 +3,8 @@ import {useAnnounce} from '@fluentui/react-components';
 import {useMutation} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
-import {dataOf, failureOf} from '@/lib/request-api';
-import type {Failure} from '@/lib/request-api';
+import {failureOf} from '@/lib/api-failure';
+import type {Failure} from '@/lib/api-failure';
 
 import {answersToSend} from '../answers';
 import type {Answers} from '../answers';
@@ -122,12 +122,10 @@ function useDocument({
     // The answers are kept no longer than the form.
     gcTime: 0,
     mutationFn: async ({format, answers, signal}: Asked) =>
-      dataOf(
-        await createDocument(
-          {id: templateId, format},
-          answersToSend(fields, answers),
-          signal,
-        ),
+      createDocument(
+        {id: templateId, format},
+        answersToSend(fields, answers),
+        signal,
       ),
     onSuccess(file, {format, answers}) {
       const fileName = `${templateName}.${extensions[format]}`;

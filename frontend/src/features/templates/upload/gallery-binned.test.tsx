@@ -11,6 +11,7 @@ import {
   restoredAnswer,
   summary,
   templateAnswer,
+  summaryIn,
 } from '../api-answers.test-helper';
 import {
   chooseFiles,
@@ -79,13 +80,15 @@ async function uploadBinned(
   sameName: ReturnType<typeof summary> | null,
   restored = invoice,
 ) {
-  const list = sameName ? [sameName, other] : [other];
-  renderGallery((request) => {
+  let list = sameName ? [sameName, other] : [other];
+  renderGallery(async (request) => {
     if (request.startsWith('POST /api/templates?')) {
       return binnedAnswer(invoice, deletedAt, sameName);
     }
     if (request.startsWith('POST')) {
-      return restoredAnswer(restored);
+      const answer = restoredAnswer(restored);
+      list = [await summaryIn(answer), ...list];
+      return answer;
     }
     return request === 'GET /api/templates'
       ? listOf(...list)

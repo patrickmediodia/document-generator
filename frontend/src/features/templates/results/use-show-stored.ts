@@ -2,15 +2,14 @@
  * Does what "Show template" asks: moves to the card, then finds out whether the
  * template is still there.
  */
-import {useMutation} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 
 import {isDeleted} from '@/lib/is-deleted';
-import {dataOf, failureOf} from '@/lib/request-api';
+import {failureOf} from '@/lib/api-failure';
+import {getTemplate} from '@/api/sdk.gen';
 import type {TemplateName} from '@/api/types.gen';
 
 import type {ResultMessage} from './result-message';
-import {getTemplate} from '../templates-api';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
 
@@ -61,7 +60,7 @@ export function useShowStored({
 
   /** Says so if the template turns out not to be in the gallery. */
   function tellIfGone(
-    error: Error,
+    error: unknown,
     {template: {id, name}, upload, shownResult}: Asked,
   ) {
     const failure = failureOf(error);
@@ -80,12 +79,6 @@ export function useShowStored({
     replace(shownResult, {kind: 'gone', name, inRecycleBin, upload});
   }
 
-  const {mutate: lookUp} = useMutation({
-    mutationFn: async ({template}: Asked) =>
-      dataOf(await getTemplate(template.id, new AbortController().signal)),
-    onError: tellIfGone,
-  });
-
   return (shown) => {
     onReveal();
     // After the page has drawn a card that a search was hiding.
@@ -94,6 +87,11 @@ export function useShowStored({
       markedCardRef.current?.focus({preventScroll: true});
     });
 
-    lookUp({...shown, shownResult: onScreen?.id});
+    const asked = {...shown, shownResult: onScreen?.id};
+    // Not a query: a form that opens meanwhile must not wait for this answer.
+    getTemplate({
+      path: {template_id: shown.template.id},
+      throwOnError: true,
+    }).catch((error: unknown) => tellIfGone(error, asked));
   };
 }

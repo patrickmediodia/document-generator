@@ -1,12 +1,13 @@
 /* Loads the template that a form is for. */
 import {useQuery} from '@tanstack/react-query';
 
+import {getTemplateOptions} from '@/api/@tanstack/react-query.gen';
 import type {TemplateName} from '@/api/types.gen';
 import {isTemplateId} from '@/lib/addresses';
-import {dataOf, failureOf} from '@/lib/request-api';
-import type {Failure} from '@/lib/request-api';
+import {failureOf} from '@/lib/api-failure';
+import type {Failure} from '@/lib/api-failure';
 
-import {loadFormTemplate} from './form-api';
+import {readFormTemplate} from './form-template';
 import type {FormTemplate} from './form-template';
 
 type Loading =
@@ -37,9 +38,8 @@ export function useFormTemplate(templateId: string): {
 } {
   const isId = isTemplateId(templateId);
   const {data, error, isFetchedAfterMount, isPending, refetch} = useQuery({
-    queryKey: ['templates', templateId],
-    queryFn: async ({signal}) =>
-      dataOf(await loadFormTemplate(templateId, signal)),
+    ...getTemplateOptions({path: {template_id: templateId}}),
+    select: readFormTemplate,
     enabled: isId,
     // A form reads its template anew, and shows nothing older.
     gcTime: 0,

@@ -1,10 +1,29 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, expect, onTestFinished, test, vi} from 'vitest';
 
+import {client} from '@/api/client.gen';
+import {getTemplate} from '@/api/sdk.gen';
 import {later} from '@/features/templates/api-answers.test-helper';
 import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {ended} from '@/lib/ended.test-helper';
 
-import {createDocument, loadFormTemplate} from './form-api';
+import * as formApi from './form-api';
+import {readFormTemplate} from './form-template';
+
+async function createDocument(
+  ...asked: Parameters<typeof formApi.createDocument>
+) {
+  return ended(formApi.createDocument(...asked));
+}
+
+/* As the form's query asks for its template, and reads it. */
+async function loadFormTemplate(id: string, signal: AbortSignal) {
+  return ended(
+    getTemplate({path: {template_id: id}, signal, throwOnError: true}).then(
+      ({data}) => readFormTemplate(data),
+    ),
+  );
+}
 
 const id = '6f2b7c1e-0000-4000-8000-000000000001';
 const wordType =
@@ -235,6 +254,20 @@ test.each([
   ).resolves.toStrictEqual({
     kind: 'unanswered',
   });
+});
+
+test('drops a document that is left while its answer is read', async () => {
+  serveApi(() => documentResponse());
+  const leaving = new AbortController();
+  const interceptor = client.interceptors.response.use((response) => {
+    leaving.abort();
+    return response;
+  });
+  onTestFinished(() => client.interceptors.response.eject(interceptor));
+
+  await expect(
+    createDocument({id, format: 'word'}, {}, leaving.signal),
+  ).resolves.toStrictEqual({kind: 'cancelled'});
 });
 
 const refusals = [

@@ -1,17 +1,52 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, expect, onTestFinished, test, vi} from 'vitest';
 
+import {client} from '@/api/client.gen';
+import * as api from '@/api/sdk.gen';
 import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
+import {ended} from '@/lib/ended.test-helper';
 
 import {later} from './api-answers.test-helper';
-import {purgeTemplate} from './recycle-bin/bin-api';
-import {
-  deleteTemplate,
-  getTemplate,
-  listTemplates,
-  restoreTemplate,
-  uploadTemplate,
-} from './templates-api';
+import {readTemplate} from './template-answers';
+import {uploadTemplate as sendUpload} from './templates-api';
+
+/*
+ * The requests as the page's queries and changes send them: through the
+ * generated functions, with the client's settings.
+ */
+function callFor(id: string, signal: AbortSignal) {
+  return {path: {template_id: id}, signal, throwOnError: true} as const;
+}
+
+async function uploadTemplate(...asked: Parameters<typeof sendUpload>) {
+  return ended(sendUpload(...asked));
+}
+
+async function listTemplates(signal: AbortSignal) {
+  return ended(
+    api
+      .listTemplates({signal, throwOnError: true})
+      .then(({data}) => data.templates),
+  );
+}
+
+async function getTemplate(id: string, signal: AbortSignal) {
+  return ended(
+    api.getTemplate(callFor(id, signal)).then(({data}) => readTemplate(data)),
+  );
+}
+
+async function deleteTemplate(id: string, signal: AbortSignal) {
+  return ended(api.deleteTemplate(callFor(id, signal)).then(() => null));
+}
+
+async function restoreTemplate(id: string, signal: AbortSignal) {
+  return ended(api.restoreTemplate(callFor(id, signal)));
+}
+
+async function purgeTemplate(id: string, signal: AbortSignal) {
+  return ended(api.deleteForGood(callFor(id, signal)));
+}
 
 const summary = {
   id: '6f2b7c1e-0000-4000-8000-000000000001',
@@ -146,6 +181,21 @@ test('tells a stored file from a new one by the status', async () => {
   await expect(
     uploadTemplate(invoiceUpload(), neverAborted()),
   ).resolves.toMatchObject({kind: 'ok', data: {wasStored: true}});
+});
+
+test('drops an upload that is left while its answer is checked', async () => {
+  serveApi(() => Response.json(created, {status: 201}));
+  const leaving = new AbortController();
+  // After the answer has arrived, and before it has been checked.
+  const interceptor = client.interceptors.response.use((response) => {
+    leaving.abort();
+    return response;
+  });
+  onTestFinished(() => client.interceptors.response.eject(interceptor));
+
+  await expect(
+    uploadTemplate(invoiceUpload(), leaving.signal),
+  ).resolves.toStrictEqual({kind: 'cancelled'});
 });
 
 test('reads when a stored template was deleted', async () => {

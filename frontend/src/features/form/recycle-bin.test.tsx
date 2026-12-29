@@ -127,6 +127,20 @@ test('puts what to do before "Dismiss" for the keyboard', async () => {
   expect(names).toStrictEqual(['Restore template', 'Dismiss']);
 });
 
+test('asks for the list after a restore in the form', async () => {
+  const {requests} = await downloadTooLate();
+  async function lists() {
+    return (await requests()).filter(({path}) => path === '/api/templates')
+      .length;
+  }
+  const before = await lists();
+
+  press('Restore template');
+
+  await screen.findByText('"Offer" is back.');
+  expect(await lists()).toBe(before + 1);
+});
+
 test('takes the new name of a restored template', async () => {
   await downloadTooLate({sameName: 'Offer', restoredName: 'Offer (2)'});
 

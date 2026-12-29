@@ -55,7 +55,13 @@ export default defineConfig({
   },
   plugins: [
     // The page sends to its own address, which it learns when it runs.
-    {name: '@hey-api/client-fetch', baseUrl: false},
+    {
+      name: '@hey-api/client-fetch',
+      baseUrl: false,
+      // The client takes its other settings from there. A relative path would
+      // be read from the output's folder, which a check moves.
+      runtimeConfigPath: '@/lib/api-config',
+    },
     '@hey-api/typescript',
     {
       name: 'valibot',
@@ -67,5 +73,12 @@ export default defineConfig({
     },
     // Checks what the server answers, never what the page sends.
     {name: '@hey-api/sdk', validator: {request: false, response: 'valibot'}},
+    // Keys and requests of what the page reads. Changes are written by hand,
+    // because their messages need more than the request holds.
+    {
+      name: '@tanstack/react-query',
+      infiniteQueryOptions: false,
+      mutationOptions: false,
+    },
   ],
 });

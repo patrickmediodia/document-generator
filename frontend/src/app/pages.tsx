@@ -6,7 +6,7 @@ import {useCallback, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {useLeaveWarning} from '@/features/form/use-leave-warning';
-import {useTemplateCache} from '@/features/templates/template-cache';
+import {useTemplateLists} from '@/features/templates/template-lists';
 
 import {FormDrawer} from './form-drawer';
 import {GalleryPlace} from './gallery-place';
@@ -23,7 +23,7 @@ export function Pages(): ReactElement {
     [],
   );
   const {openId, leftId, showsBin, binVisits, galleryVisit, ...address} =
-    usePageAddress(hasSomethingToLose, useTemplateCache().refresh);
+    usePageAddress(hasSomethingToLose, useTemplateLists().refresh);
   const {isAsking, close, stay, leave} = address;
   useLeaveWarning(openId !== undefined, hasSomethingToLose);
   const [restoreCount, setRestoreCount] = useState(0);

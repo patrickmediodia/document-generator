@@ -4,12 +4,13 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 
 import {isolated} from '@/lib/isolate-name';
-import {dataOf, failureOf} from '@/lib/request-api';
+import {failureOf} from '@/lib/api-failure';
 
 import {checkFiles} from './check-files';
 import {describeUpload} from './describe-upload';
 import type {ResultMessage} from '../results/result-message';
 import type {TemplateSummary} from '../template-answers';
+import {useTemplateLists} from '../template-lists';
 import {uploadTemplate} from '../templates-api';
 import type {Upload} from '../templates-api';
 import type {GalleryRefs} from '../use-gallery-refs';
@@ -47,6 +48,7 @@ export function useUpload({
   onFinish,
 }: UploadOptions): UploadControl {
   const client = useQueryClient();
+  const {refresh} = useTemplateLists();
   const sentRef = useRef<AbortController>(null);
   // Leaving the page gives up on the upload.
   useEffect(() => () => sentRef.current?.abort(), []);
@@ -54,7 +56,7 @@ export function useUpload({
   const {mutate, isPending, variables} = useMutation({
     mutationKey,
     mutationFn: async ({upload, signal}: Sending) =>
-      dataOf(await uploadTemplate(upload, signal)),
+      uploadTemplate(upload, signal),
     onSuccess(data, {upload, afterNoAnswer}) {
       // A template in the recycle bin gets no card.
       const added = data.deletedAt === undefined ? data.summary : undefined;
@@ -67,6 +69,7 @@ export function useUpload({
         onFinish(describeUpload(upload, failure, afterNoAnswer));
       }
     },
+    onSettled: () => refresh(),
   });
 
   // Asked anew, as the page may not be drawn since the last file.

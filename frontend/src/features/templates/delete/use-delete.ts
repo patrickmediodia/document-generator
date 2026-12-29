@@ -8,8 +8,6 @@ import {useTemplateMutation} from '../use-template-mutation';
 
 interface DeleteOptions {
   onDeleted: (templateId: string) => void;
-  /** What became of the template is not known. */
-  onFailed: () => void;
   show: (message: ResultMessage) => void;
 }
 
@@ -18,7 +16,7 @@ interface Delete {
   delete: (template: TemplateName) => void;
 }
 
-export function useDelete({onDeleted, onFailed, show}: DeleteOptions): Delete {
+export function useDelete({onDeleted, show}: DeleteOptions): Delete {
   const {pending, run} = useTemplateMutation({
     action: 'delete',
     send: deleteTemplate,
@@ -32,7 +30,6 @@ export function useDelete({onDeleted, onFailed, show}: DeleteOptions): Delete {
         show({kind: 'purged', name: template.name});
       } else {
         show(failureMessage('delete', template, failure));
-        onFailed();
       }
     },
   });

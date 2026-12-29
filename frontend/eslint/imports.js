@@ -22,8 +22,14 @@ function approvedPackages(more = '') {
   };
 }
 const noApiClient = {
-  regex: '(^|/)api/(client|core|sdk)',
-  message: 'Only lib/ imports the generated client. Send requests through it.',
+  regex: '(^|/)api/(client|core)',
+  message:
+    'Only lib/ sets up the generated client. Call the functions in api/sdk.gen.',
+};
+/** Only features, and lib/, send requests. */
+const noRequests = {
+  regex: String.raw`(^|/)api/(sdk\.gen|@tanstack/)`,
+  message: 'Ask the server from a feature.',
 };
 export const noPackages = {
   regex: String.raw`^(?!\.|@/)`,
@@ -60,12 +66,18 @@ const oneProvider = {
   message: 'Keep one FluentProvider, in app/.',
 };
 const everywhere = [fluentOnly, noStylesheets, noTestCode, noApiClient];
-export const applicationImports = [...everywhere, approvedPackages()];
-/** For app/, components/ and features/, which also load the server's data. */
-export const dataImports = [
+export const applicationImports = [
+  ...everywhere,
+  noRequests,
+  approvedPackages(),
+];
+/** For features/, which ask the server for its data and change it. */
+export const featureImports = [
   ...everywhere,
   approvedPackages(String.raw`|@tanstack/react-query$`),
 ];
+/** For app/ and components/, which use the data but send nothing. */
+export const dataImports = [...featureImports, noRequests];
 
 export function restrictImports(patterns, paths = [oneProvider]) {
   return {'no-restricted-imports': ['error', {paths, patterns}]};

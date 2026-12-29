@@ -1,9 +1,10 @@
 /* Deletes one template in the bin for good. */
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
-import {dataOf, failureOf} from '@/lib/request-api';
-import type {Failure} from '@/lib/request-api';
+import {failureOf} from '@/lib/api-failure';
+import type {Failure} from '@/lib/api-failure';
 
+import {useTemplateLists} from '../template-lists';
 import {purgeTemplate} from './bin-api';
 
 interface Purge {
@@ -42,18 +43,19 @@ export function usePurge(
   {onPurged, onLeftBin}: PurgeOptions,
 ): Purge {
   const client = useQueryClient();
+  const {refresh} = useTemplateLists();
   const mutationKey = ['purge', templateId];
   const {mutate, isPending, error} = useMutation({
     mutationKey,
     // Leaving the page does not end a deletion that has been confirmed.
-    mutationFn: async () =>
-      dataOf(await purgeTemplate(templateId, new AbortController().signal)),
+    mutationFn: async () => purgeTemplate(templateId),
     onSuccess: () => onPurged(),
     onError(failed) {
       if (hasLeftBin(failureOf(failed))) {
         onLeftBin();
       }
     },
+    onSettled: () => refresh(),
   });
 
   return {
