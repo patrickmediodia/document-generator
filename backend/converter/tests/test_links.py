@@ -40,12 +40,15 @@ def _pdf() -> bytes:
         b"/S /JavaScript /JS (app.alert\\(1\\))",
         b"/S /Launch /F (program.exe)",
     ]
+    drawn = b"1 0 0 rg 20 80 60 40 re f"
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Annots ["
-        + b" ".join(b"%d 0 R" % (4 + i) for i in range(len(targets)))
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] "
+        b"/Contents 4 0 R /Annots ["
+        + b" ".join(b"%d 0 R" % (5 + i) for i in range(len(targets)))
         + b"] >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(drawn), drawn),
         *(
             b"<< /Type /Annot /Subtype /Link /Rect [%d 20 %d 60] /A << %s >> >>"
             % (20 + 50 * i, 60 + 50 * i, target)
