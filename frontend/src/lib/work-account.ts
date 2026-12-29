@@ -7,7 +7,6 @@ interface Work {
   controller: AbortController;
 }
 
-// The generated client is shared by the whole tab. A null work item locks it.
 let current: Work | null | undefined;
 
 export function lockWork(): void {

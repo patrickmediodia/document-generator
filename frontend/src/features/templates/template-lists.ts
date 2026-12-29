@@ -85,7 +85,6 @@ export function useTemplateLists(): TemplateLists {
     },
     removeFromBin: (templateId) => edit(binQuery.queryKey, without(templateId)),
     revokeDeletion(templateId) {
-      // Keep stale controls off the page even when the refresh fails.
       function deny<Item extends {id: string; may_delete: boolean}>(
         templates: Item[],
       ) {

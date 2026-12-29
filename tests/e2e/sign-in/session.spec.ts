@@ -169,7 +169,6 @@ test.describe('refusals', () => {
     browserName,
   }) => {
     await startForm(page, `Race ${browserName}`);
-    // Simulate a new cookie without a broadcast or a focus event.
     const other = await browser.newPage({baseURL: baseURL ?? ''});
     await other.goto('/');
     await login(other, 'other');

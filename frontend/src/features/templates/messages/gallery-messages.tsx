@@ -21,7 +21,6 @@ function permitted(
   message: GalleryMessage | undefined,
   templates: TemplateSummary[],
 ): GalleryMessage | undefined {
-  // A later list can revoke permission while a retry is on screen.
   if (!message?.actions) {
     return message;
   }

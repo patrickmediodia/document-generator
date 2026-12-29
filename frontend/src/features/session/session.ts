@@ -42,7 +42,6 @@ function signInResult() {
   }
 }
 
-/** The root subscribes once. A newer check or sign-out supersedes any late reply. */
 export class TabSession {
   private readonly checks = new QueryClient();
   private state: SessionState = {

@@ -36,7 +36,6 @@ interface PurgeDialogProps {
   onLeftBin: () => void;
 }
 
-/** Asks before deleting for good, and keeps recoverable failures in the dialog. */
 export function PurgeDialog({
   template,
   onCancel,
