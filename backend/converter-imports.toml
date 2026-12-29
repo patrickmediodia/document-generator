@@ -8,3 +8,5 @@ alembic.msg = "Only library/database/ knows Alembic."
 [lint.per-file-ignores]
 # It fills a template as the app does, to look at its PDF.
 "converter/tests/test_drawn.py" = ["TID251"]
+# It converts only what the app accepts, and judges links as uploads do.
+"converter/tests/test_links.py" = ["TID251"]

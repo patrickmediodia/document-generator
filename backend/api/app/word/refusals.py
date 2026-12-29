@@ -58,6 +58,10 @@ MISLABELLED = _unsafe(
     "has a part that is not what it is labelled as",
     "Save it in Word as a new file",
 )
+PICTURE = _unsafe(
+    "holds a picture in a format that is not allowed, such as PDF",
+    "Replace it with a PNG or JPEG picture in Word",
+)
 EXTRA_PART = _unsafe(
     "holds an add-in pane, toolbar or other extra part that is not allowed",
     "Remove it in Word, or copy the text into a new document",

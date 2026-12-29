@@ -1,5 +1,7 @@
 """Parses one XML part without reading anything outside it."""
 
+import codecs
+import re
 from xml.parsers import expat
 
 from lxml import etree
@@ -9,6 +11,12 @@ from app.word import refusals
 
 # `parse` does not check this: its callers do, before they call it.
 MAX_XML_BYTES = 20 * 1024 * 1024
+_UTF16_MARKS = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+_DECLARATION = re.compile(
+    r"""\ufeff?<\?xml version=["']1\.\d["'] encoding=["']([\w.-]+)["']""",
+    re.ASCII,
+)
+_NAMES_AN_ENCODING = re.compile(r"encoding\s*=", re.IGNORECASE)
 
 
 class _TypeDeclaredError(Exception):
@@ -36,6 +44,27 @@ def _declares_type(data: bytes) -> bool:
     return False
 
 
+def _has_allowed_encoding(data: bytes) -> bool:
+    """Checks the bytes and any encoding declaration against the same codec.
+
+    Returns:
+        True for UTF-8, or UTF-16 with its mark, that declares just that or
+        names no encoding anywhere.
+    """
+    codec = "utf-16" if data.startswith(_UTF16_MARKS) else "utf-8"
+    try:
+        text = data.decode(codec)
+    except UnicodeDecodeError:
+        return False
+    # UTF-32 and UTF-16 without its mark can pass as UTF-8 or UTF-16.
+    if "\0" in text:
+        return False
+    declared = _DECLARATION.match(text)
+    if declared:
+        return declared[1].lower() == codec
+    return _NAMES_AN_ENCODING.search(text) is None
+
+
 def parse(data: bytes) -> etree._Element:
     """Parses one XML part without reading anything outside it.
 
@@ -43,8 +72,8 @@ def parse(data: bytes) -> etree._Element:
         The part's root element.
 
     Raises:
-        errors.RefusedError: The part is not XML, declares a type or is beyond
-            the parser's limits.
+        errors.RefusedError: The part is not XML, declares a type, can be read
+            in two ways or is beyond the parser's limits.
     """
     parser = etree.XMLParser(
         resolve_entities=False, no_network=True, load_dtd=False
@@ -61,4 +90,6 @@ def parse(data: bytes) -> etree._Element:
         raise errors.RefusedError(*refusals.DAMAGED) from error
     if root.getroottree().docinfo.doctype:
         raise errors.RefusedError(*refusals.TYPE_DECLARED)
+    if not _has_allowed_encoding(data):
+        raise errors.RefusedError(*refusals.DAMAGED)
     return root

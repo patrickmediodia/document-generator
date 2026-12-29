@@ -18,8 +18,10 @@ from app.word.package import archive
 from app.word.package import parts
 from app.word.package import xml_reading
 from app.word.rules import part_types
+from app.word.rules import pictures
 from app.word.rules import relationship_uses
 from app.word.rules import relationships
+from app.word.rules import svg_pictures
 from app.word.rules import workbooks
 from app.word.rules import xml_parts
 
@@ -114,13 +116,47 @@ def _xml_targets(root: etree._Element) -> Iterator[str]:
             yield node.get("Target", "")
 
 
-class _Labels(NamedTuple):
-    """What the relationships say that the other parts are."""
+def _picture_names(source: str, root: etree._Element) -> Iterator[str]:
+    """Finds the parts that the relationships of one part say are pictures.
 
-    # The types of each part's relationships, by the part and their IDs.
-    used: dict[str, dict[str, frozenset[str]]]
-    # The parts that a relationship's type says are XML.
+    Yields:
+        The lower-case name of each, in both readings of a "%" escape.
+    """
+    targets = [
+        node.get("Target", "")
+        for node in parts.relationship_elements(root)
+        if relationships.leads_to_picture(node)
+    ]
+    yield from parts.linked_names(source, targets)
+    escaped = (target for target in targets if "%" in target)
+    yield from parts.linked_names(source, escaped, decoded=False)
+
+
+def _checked_pictures(
+    package: archive.Archive, names: Iterable[str]
+) -> set[str]:
+    """Checks the format of each picture.
+
+    Returns:
+        The names of those that are XML.
+    """
+    found: set[str] = set()
+    for name in names:
+        start = package.start(name, pictures.START_BYTES)
+        if pictures.is_xml(start):
+            found.add(name)
+        else:
+            pictures.check_binary(start)
+    return found
+
+
+class _Labels(NamedTuple):
+    """What the relationships say that the other parts are, by part name."""
+
+    types_by_id: dict[str, dict[str, frozenset[str]]]
+    linked_from: dict[str, list[str]]
     xml: set[str]
+    pictures: set[str]
 
 
 def _check_relationship_parts(
@@ -141,7 +177,7 @@ def _check_relationship_parts(
     Raises:
         errors.RefusedError: A relationship or a workbook is not allowed.
     """
-    found = _Labels({}, set())
+    found = _Labels({}, {}, set(), set())
     shared: dict[frozenset[str], frozenset[str]] = {}
     checked: set[str] = set()
     for name in package.names:
@@ -152,10 +188,14 @@ def _check_relationship_parts(
         targets = _checked_workbook_targets(root, source, types.get(source))
         linked = parts.linked_names(source, targets)
         _check_workbooks(package, linked, checked)
+        xml = list(parts.linked_names(source, _xml_targets(root)))
+        found.xml.update(xml)
         # Only the list in the _rels folder beside a part is that part's.
         if name == parts.rels_name(source):
-            found.used[source] = _types_by_id(root, shared)
-        found.xml.update(parts.linked_names(source, _xml_targets(root)))
+            found.types_by_id[source] = _types_by_id(root, shared)
+            for part in xml:
+                found.linked_from.setdefault(part, []).append(source)
+        found.pictures.update(package.names & _picture_names(source, root))
         left.read(name, root, has_fields=False)
     return found
 
@@ -186,20 +226,41 @@ def _check_parts(
     kept: dict[str, etree._Element] = {}
     # A part is judged by its relationships, so they are all read first.
     labels = _check_relationship_parts(package, types, left)
-    read = wanted | labels.xml
+    drawings = _checked_pictures(package, labels.pictures)
+    read = wanted | labels.xml | drawings
     _check_xml_size(package, types, read)
     for name in package.names:
         if name in read or parts.is_xml(name, types[name]):
             root = xml_reading.parse(package.read(name))
+            if name in drawings and root.tag != svg_pictures.ROOT:
+                raise errors.RefusedError(*refusals.PICTURE)
             # A relationships part too, as it can be linked to as content.
             xml_parts.check(name, root)
-            relationship_uses.check(root, labels.used.get(name, {}))
+            relationship_uses.check(
+                root,
+                labels.types_by_id.get(name, {}),
+                [
+                    labels.types_by_id[s]
+                    for s in labels.linked_from.get(name, ())
+                ],
+            )
             # Its links were read above.
             if name in wanted or not name.endswith(".rels"):
                 left.read(name, root, has_fields=name in wanted)
             if name in wanted:
                 kept[name] = root
     return [kept[name] for name in field_parts]
+
+
+def _refuse_pdfs(package: archive.Archive) -> None:
+    """Refuses a document with a PDF among its parts.
+
+    Raises:
+        errors.RefusedError: A part is a PDF.
+    """
+    for name in package.names:
+        if pictures.is_pdf(package.start(name, pictures.START_BYTES)):
+            raise errors.RefusedError(*refusals.PICTURE)
 
 
 def _field_parts(
@@ -246,6 +307,7 @@ def open_package(
         with zipfile.ZipFile(io.BytesIO(data)) as zipped:
             package = archive.Archive(zipped)
             package.verify()
+            _refuse_pdfs(package)
             found = left or left_reading.Reading()
             return _field_parts(package, found)
     except (

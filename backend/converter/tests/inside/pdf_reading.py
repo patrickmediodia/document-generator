@@ -1,10 +1,13 @@
 """Describes a PDF by what Poppler's tools find in it."""
 
+import contextlib
 import hashlib
 import pathlib
+import re
 import subprocess
 import tempfile
 import unicodedata
+import zlib
 
 _DOTS_PER_INCH = 144
 _DOTS_PER_POINT = _DOTS_PER_INCH / 72
@@ -27,11 +30,11 @@ def _rows(listing: str) -> list[list[str]]:
 
 
 def describe(pdf: bytes) -> dict[str, object]:
-    """Reads the text of each page, the fonts and the pictures.
+    """Reads the text of each page, the fonts, the pictures and the links.
 
     Returns:
         The words of each page, the names of the fonts without their subset
-        prefix and "Regular", and the size of each picture.
+        prefix and "Regular", the size of each picture, and what `acts` finds.
     """
     with tempfile.TemporaryDirectory() as folder:
         path = pathlib.Path(folder, "result.pdf")
@@ -49,6 +52,39 @@ def describe(pdf: bytes) -> dict[str, object]:
         "pictures": [
             [int(row[3]), int(row[4])] for row in images if row[2] == "image"
         ],
+        **acts(pdf),
+    }
+
+
+def _unpacked(pdf: bytes) -> bytes:
+    """Puts what each compressed stream holds after the file.
+
+    Returns:
+        The bytes to search, as objects can be in such a stream.
+    """
+    found = [pdf]
+    for start in re.finditer(rb"stream\r?\n", pdf):
+        with contextlib.suppress(zlib.error):
+            found.append(zlib.decompressobj().decompress(pdf[start.end() :]))
+    return b"\n".join(found)
+
+
+def acts(pdf: bytes) -> dict[str, object]:
+    """Finds what clicking or opening the PDF can do.
+
+    Returns:
+        The addresses of its links, and the types of its actions.
+    """
+    searched = _unpacked(pdf)
+    addresses = re.findall(rb"/URI ?\((.*?)(?<!\\)\)", searched)
+    types = re.findall(
+        rb"/S ?/(URI|JavaScript|Launch|GoToR|GoToE|SubmitForm|ImportData|"
+        rb"Rendition|Named)\b",
+        searched,
+    )
+    return {
+        "links": sorted({address.decode("latin-1") for address in addresses}),
+        "actions": sorted({kind.decode() for kind in types}),
     }
 
 
