@@ -1,0 +1,11 @@
+# Keeps the WebAuthn trial and its invitation links private on localhost.
+name: studio-branded-trial
+services:
+  server:
+    environment:
+      AUTHENTIK_WEB__BASE_URL: http://localhost:18559
+    logging: {driver: none}
+  worker:
+    environment:
+      AUTHENTIK_WEB__BASE_URL: http://localhost:18559
+    logging: {driver: none}
