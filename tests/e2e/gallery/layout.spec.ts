@@ -82,7 +82,6 @@ const longNames = {
   'with spaces': `${'Supplier agreement renewal '.repeat(9).slice(0, 229)}x`,
 };
 
-/** A template that only a made-up answer to an upload knows about. */
 interface Invented {
   id: string;
   name: string;

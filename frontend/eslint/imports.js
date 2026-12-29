@@ -14,7 +14,6 @@ export const fluentOnly = {
   message:
     'Import Fluent UI v9 from @fluentui/react-components or @fluentui/react-icons.',
 };
-/** Forbids every package but these and those that the pattern adds. */
 function approvedPackages(more = '') {
   return {
     regex: String.raw`^(?!\.|@/|react$|react-dom(/client)?$|@fluentui/${more})`,
@@ -26,7 +25,6 @@ const noApiClient = {
   message:
     'Only lib/ sets up the generated client. Call the functions in api/sdk.gen.',
 };
-/** Only features, and lib/, send requests. */
 const noRequests = {
   regex: String.raw`(^|/)api/(sdk\.gen|@tanstack/)`,
   message: 'Ask the server from a feature.',
@@ -71,12 +69,10 @@ export const applicationImports = [
   noRequests,
   approvedPackages(),
 ];
-/** For features/, which ask the server for its data and change it. */
 export const featureImports = [
   ...everywhere,
   approvedPackages(String.raw`|@tanstack/react-query$`),
 ];
-/** For app/ and components/, which use the data but send nothing. */
 export const dataImports = [...featureImports, noRequests];
 
 export function restrictImports(patterns, paths = [oneProvider]) {

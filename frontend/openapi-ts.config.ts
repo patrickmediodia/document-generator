@@ -1,10 +1,6 @@
-/*
- * Says how Hey API writes the types, client and answer checks in src/api/ from
- * openapi.yaml.
- */
+/* How Hey API writes src/api/ from openapi.yaml. */
 import {$, defineConfig} from '@hey-api/openapi-ts';
 
-/** The fields of a form, whose every property the API always sends. */
 const fieldSchemas = [
   'TextField',
   'DateField',
@@ -18,8 +14,9 @@ interface FieldSchema {
 }
 
 /*
- * The contract leaves a property with a default out of "required", because the
- * backend also reads templates that were stored without it.
+ * The API always sends every property of a form's field. The contract leaves one
+ * with a default out of "required", because the backend also reads templates
+ * that were stored without it.
  */
 function requireEveryProperty(schema: FieldSchema): void {
   const properties = schema.properties ?? {};
@@ -31,7 +28,6 @@ function requireEveryProperty(schema: FieldSchema): void {
   }
 }
 
-// Hey API loads its configuration from the default export.
 export default defineConfig({
   // From the project's root, where generate_api.py runs.
   input: 'openapi.yaml',
@@ -58,8 +54,8 @@ export default defineConfig({
     {
       name: '@hey-api/client-fetch',
       baseUrl: false,
-      // The client takes its other settings from there. A relative path would
-      // be read from the output's folder, which a check moves.
+      // A relative path would be read from the output's folder, which a check
+      // moves.
       runtimeConfigPath: '@/lib/api-config',
     },
     '@hey-api/typescript',
@@ -71,10 +67,10 @@ export default defineConfig({
         enum: (ctx) => $(ctx.plugin.imports.v).attr('string').call(),
       },
     },
-    // Checks what the server answers, never what the page sends.
+    // A check of what the page sends would drop all answers in a form.
     {name: '@hey-api/sdk', validator: {request: false, response: 'valibot'}},
-    // Keys and requests of what the page reads. Changes are written by hand,
-    // because their messages need more than the request holds.
+    // Changes are written by hand, because their messages need more than the
+    // request holds.
     {
       name: '@tanstack/react-query',
       infiniteQueryOptions: false,

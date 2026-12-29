@@ -13,7 +13,6 @@ from yaml import nodes
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODELS = pathlib.Path("backend/api/app/api_models.py")
-# The frontend's types, client and answer checks.
 CLIENT = pathlib.Path("frontend/src/api")
 
 
