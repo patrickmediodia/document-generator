@@ -212,9 +212,7 @@ export function BinPage(): ReactElement {
             lists.refresh();
           }}
           onPurged={() => answered('removedForGood')}
-          onLeftBin={() => {
-            answered('leftBin');
-          }}
+          onLeftBin={() => answered('leftBin')}
         />
       )}
     </main>

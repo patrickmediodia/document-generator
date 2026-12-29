@@ -50,7 +50,7 @@ export function usePurge(
     mutationKey,
     // Leaving the page does not end a deletion that has been confirmed.
     mutationFn: async () => purgeTemplate(templateId),
-    onSuccess: () => onPurged(),
+    onSuccess: onPurged,
     onError(failed) {
       if (hasLeftBin(failureOf(failed))) {
         onLeftBin();
