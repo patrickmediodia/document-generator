@@ -6,9 +6,9 @@ from lxml import etree
 
 from app import api_models
 from app.word import markup
-from app.word.fields import controls
-from app.word.fields import markers
-from app.word.fields import places
+from app.word.places import controls
+from app.word.places import markers
+from app.word.places import places
 
 _EQUATION = f"{markup.MATH}oMath"
 _RUN = f"{markup.MATH}r"

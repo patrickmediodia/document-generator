@@ -12,8 +12,8 @@ from app import api_models
 from app import errors
 from app.word import markup
 from app.word import opening
-from app.word.fields import equation_text
-from app.word.fields import fields
+from app.word.fields import field_list
+from app.word.places import equation_text
 
 _MATH = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 _MESSAGE = (
@@ -46,8 +46,8 @@ def _braces(*arguments: str) -> str:
     return _brackets("{", "}", *arguments)
 
 
-def _scan(body: str) -> fields.Scan:
-    return fields.scan(opening.open_package(documents.docx(body)))
+def _scan(body: str) -> field_list.Scan:
+    return field_list.scan(opening.open_package(documents.docx(body)))
 
 
 def _notices(body: str) -> list[tuple[api_models.NoticeCode, str]]:

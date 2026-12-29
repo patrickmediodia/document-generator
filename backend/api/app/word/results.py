@@ -6,7 +6,7 @@ import pydantic
 
 from app import api_models
 from app.word.fields import date_styles
-from app.word.fields import fields as field_scan
+from app.word.fields import field_list
 
 MAX_MESSAGE_LENGTH = 1_000
 _Code = api_models.ErrorCode
@@ -17,16 +17,16 @@ class Accepted(pydantic.BaseModel, extra="forbid"):
 
     fields: Annotated[
         list[api_models.TemplateField],
-        pydantic.Field(min_length=1, max_length=field_scan.MAX_FIELDS),
+        pydantic.Field(min_length=1, max_length=field_list.MAX_FIELDS),
     ]
     notices: Annotated[
         list[api_models.Notice],
-        pydantic.Field(max_length=field_scan.MAX_NOTICES),
+        pydantic.Field(max_length=field_list.MAX_NOTICES),
     ]
     # What filling needs: how many places each field fills, and how dates are
     # written.
     place_counts: Annotated[
-        dict[str, int], pydantic.Field(max_length=field_scan.MAX_FIELDS)
+        dict[str, int], pydantic.Field(max_length=field_list.MAX_FIELDS)
     ] = pydantic.Field(default_factory=dict)
     dates: Annotated[
         list[date_styles.DateUse],
@@ -34,7 +34,7 @@ class Accepted(pydantic.BaseModel, extra="forbid"):
     ] = pydantic.Field(default_factory=list)
     # The fields whose controls have different titles.
     differing_titles: Annotated[
-        list[str], pydantic.Field(max_length=field_scan.MAX_FIELDS)
+        list[str], pydantic.Field(max_length=field_list.MAX_FIELDS)
     ] = pydantic.Field(default_factory=list)
 
 

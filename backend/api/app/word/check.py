@@ -12,7 +12,7 @@ from app.word import refusals
 from app.word import results
 from app.word import sample
 from app.word.fields import date_styles
-from app.word.fields import fields
+from app.word.fields import field_list
 from app.word.fields import left_reading
 from app.word.isolation import isolated
 
@@ -33,7 +33,7 @@ def examine(content: bytes) -> results.Result:
         left = left_reading.Reading()
         roots = opening.open_package(content, left)
         language = date_styles.document_language(content)
-        scan = fields.scan(roots, language, left)
+        scan = field_list.scan(roots, language, left)
     except errors.RefusedError as refused:
         return results.refused(refused.code, refused.message)
     except MemoryError:

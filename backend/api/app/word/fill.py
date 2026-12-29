@@ -10,10 +10,10 @@ from app import errors
 from app.word import refusals
 from app.word import results
 from app.word import sample
-from app.word.fields import places
 from app.word.filling import order
 from app.word.filling import package
 from app.word.isolation import isolated
+from app.word.places import places
 
 # Ends a filling that nobody waits for any more.
 ALARM_SECONDS = 14
