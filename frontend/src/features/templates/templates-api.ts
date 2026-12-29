@@ -28,7 +28,7 @@ async function readUpload(
     return readUploadedTemplate(answer, false);
   }
   const stored = await vStoredTemplate['~standard'].validate(answer);
-  if (status !== 200 || stored.issues) {
+  if (stored.issues) {
     throw new ApiFailure({kind: 'unanswered'});
   }
   return readUploadedTemplate(answer, true);
@@ -42,7 +42,7 @@ export async function uploadTemplate(
     body: file,
     headers: {'Content-Type': contentType},
     query: {filename: file.name},
-    fetch: fetchWithin(60_000),
+    fetch: fetchWithin(60_000, [200, 201]),
     signal,
     throwOnError: true,
   });

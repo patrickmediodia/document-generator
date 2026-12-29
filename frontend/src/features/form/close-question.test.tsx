@@ -210,6 +210,31 @@ test('closes freely after a download, and asks again after a change', async () =
   await expectClosed();
 });
 
+test('a partial download leaves the answers unsaved', async () => {
+  await openForm(
+    library(
+      fields,
+      () =>
+        new Response('part', {
+          status: 206,
+          headers: documentResponse().headers,
+        }),
+    ),
+  );
+  write('Client', 'Ada');
+  write('Total', '12');
+
+  fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+
+  await screen.findByText(
+    /Couldn't make the document\.|Offer\.docx downloaded\./,
+  );
+  expect(screen.getByText("Couldn't make the document.")).toBeDefined();
+  expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+  close();
+  await expect(question()).resolves.toBeDefined();
+});
+
 test('asks when an answer is taken back after a download', async () => {
   await openForm();
   write('Client', 'Ada');

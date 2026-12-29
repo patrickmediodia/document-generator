@@ -3,13 +3,8 @@ import type {CreateClientConfig} from '@/api/client.gen';
 
 import {ApiFailure, readRefusal} from './api-failure';
 
-/** Only a deletion is answered without content. */
-function isEmpty(method: string, status: number, body: ArrayBuffer): boolean {
-  return status === 204 ? method !== 'DELETE' : body.byteLength === 0;
-}
-
 async function successOf(
-  method: string,
+  statuses: readonly number[],
   response: Response,
   body: ArrayBuffer,
 ): Promise<Response> {
@@ -18,13 +13,16 @@ async function successOf(
     const reason: unknown = await new Response(body).json();
     throw new ApiFailure(await readRefusal(status, reason));
   }
-  if (isEmpty(method, status, body)) {
+  if (!statuses.includes(status) || (status !== 204 && !body.byteLength)) {
     throw new ApiFailure({kind: 'unanswered'});
   }
   return new Response(status === 204 ? null : body, {status, headers});
 }
 
-export function fetchWithin(timeLimitMs: number): typeof fetch {
+export function fetchWithin(
+  timeLimitMs: number,
+  statuses: readonly number[] = [200],
+): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
     const limit = new AbortController();
@@ -37,7 +35,11 @@ export function fetchWithin(timeLimitMs: number): typeof fetch {
       // one again through a blob: URL, which is a request of its own.
       const body = await response.arrayBuffer();
       signal.throwIfAborted();
-      return await successOf(request.method, response, body);
+      return await successOf(
+        request.method === 'DELETE' ? [204] : statuses,
+        response,
+        body,
+      );
     } catch (error) {
       if (request.signal.aborted) {
         throw new ApiFailure({kind: 'cancelled'});

@@ -138,6 +138,27 @@ test.each(requests)('reads the answer to $name', async (request) => {
   });
 });
 
+test.each([
+  {
+    name: 'list',
+    send: listTemplates,
+    body: {templates: [summary]},
+    status: 201,
+  },
+  {
+    name: 'restore',
+    send: (signal: AbortSignal) => restoreTemplate(summary.id, signal),
+    body: created,
+    status: 201,
+  },
+])('rejects status $status for $name', async ({send, body, status}) => {
+  serveApi(() => Response.json(body, {status}));
+
+  await expect(send(neverAborted())).resolves.toStrictEqual({
+    kind: 'unanswered',
+  });
+});
+
 test('sends the file unchanged, with its name and content type', async () => {
   serveApi(() => Response.json(created, {status: 201}));
   const upload = invoiceUpload();

@@ -254,6 +254,19 @@ test.each([
   });
 });
 
+test.each([
+  ['word', wordType],
+  ['pdf', 'application/pdf'],
+] as const)('rejects partial %s files', async (format, type) => {
+  serveApi(
+    () => new Response('part', {status: 206, headers: {'content-type': type}}),
+  );
+
+  await expect(
+    createDocument({id, format}, {}, neverAborted()),
+  ).resolves.toStrictEqual({kind: 'unanswered'});
+});
+
 test('drops a document that is left while its answer is read', async () => {
   serveApi(() => documentResponse());
   const leaving = new AbortController();
