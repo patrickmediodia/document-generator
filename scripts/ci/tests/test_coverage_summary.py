@@ -110,7 +110,7 @@ def test_report_without_lines_fails(tmp_path: pathlib.Path) -> None:
         ("page", "covered", 9),
         ("page", "covered", -1),
         ("page", "total", 2.5),
-        ("page", "total", "::error::private"),
+        pytest.param("page", "total", "::error::private", id="command"),
     ],
 )
 def test_invalid_counts(

@@ -74,6 +74,13 @@ def _page_row(path: pathlib.Path) -> str:
     return f"| Page | {lines} | {branches} |"
 
 
+def _validate_indexes(folder: pathlib.Path) -> None:
+    for name in ("page/index.html", "backend/html/index.html"):
+        index = folder / name
+        if not index.is_file() or not index.stat().st_size:
+            raise _InvalidReportError(f"missing or empty {name}")
+
+
 _READ_ERRORS = (OSError, ValueError, RecursionError)
 
 
@@ -89,10 +96,7 @@ def main() -> int:
             _backend_row(folder / "backend" / "totals.json"),
             _page_row(folder / "page" / "coverage-summary.json"),
         ]
-        for name in ("page/index.html", "backend/html/index.html"):
-            index = folder / name
-            if not index.is_file() or not index.stat().st_size:
-                raise _InvalidReportError(f"missing or empty {name}")
+        _validate_indexes(folder)
     except _READ_ERRORS:
         print(
             "Check both coverage reports for readable JSON and HTML.",
