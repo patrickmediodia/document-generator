@@ -117,11 +117,17 @@ interface Page {
 /** Goes to an address, as a link or the Back button does. */
 export async function goTo(address: string): Promise<void> {
   await act(async () => {
-    const moved = new Promise((resolve) => {
-      window.addEventListener('popstate', resolve, {once: true});
-    });
-    window.location.hash = address;
-    await moved;
+    // A browser traversal, unlike history.pushState, goes through blockers.
+    History.prototype.pushState.call(
+      window.history,
+      {__TSR_index: window.history.length},
+      '',
+      address,
+    );
+    window.dispatchEvent(
+      new PopStateEvent('popstate', {state: window.history.state}),
+    );
+    await Promise.resolve();
   });
 }
 
@@ -151,7 +157,11 @@ export function renderApp(api: Api, address = ''): Page {
     scrollIntoView: vi.fn<Element['scrollIntoView']>(),
   });
   serveApi(api);
-  window.history.replaceState(null, '', `/${address}`);
+  window.history.replaceState(
+    {__TSR_index: window.history.length - 1},
+    '',
+    address || '/',
+  );
   render(<App />);
   return {announce, requests: sentRequests};
 }

@@ -18,7 +18,7 @@ import {
   text,
 } from './form.test-helper';
 
-const address = `#/templates/${templateId}`;
+const address = `/templates/${templateId}`;
 const fields = [text('Client'), text('Total'), checkbox('Paid', true)];
 
 const save = vi.fn<() => void>();
@@ -69,7 +69,7 @@ async function answer(label: 'Keep editing' | 'Discard answers') {
 
 async function expectClosed() {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(window.location.hash).toBe('#/');
+  expect(window.location.pathname).toBe('/');
 }
 
 function expectNoQuestion() {
@@ -132,7 +132,7 @@ test('asks in the plan’s words, with Keep editing in focus', async () => {
   ]);
   const keep = within(dialog).getByRole('button', {name: 'Keep editing'});
   await waitFor(() => expect(hasFocus(keep)).toBe(true));
-  expect(window.location.hash).toBe(address);
+  expect(window.location.pathname).toBe(address);
 });
 
 test('has no moment in which Discard answers takes a key', async () => {
@@ -393,7 +393,7 @@ test('lets the question go when the document arrives', async () => {
   await waitFor(expectNoQuestion);
   await screen.findByText('Offer.docx downloaded.');
   await waitFor(() => expect(hasFocus(textbox('Total'))).toBe(true));
-  expect(window.location.hash).toBe(address);
+  expect(window.location.pathname).toBe(address);
 });
 
 test('goes back to the form when the document arrives after a move', async () => {
@@ -401,12 +401,12 @@ test('goes back to the form when the document arrives after a move', async () =>
   write('Client', 'Ada');
   write('Total', '12');
   await made.send();
-  await goTo('#/');
+  await goTo('/');
   await question();
 
   await made.end('arrives');
 
-  await waitFor(() => expect(window.location.hash).toBe(address));
+  await waitFor(() => expect(window.location.pathname).toBe(address));
   await waitFor(expectNoQuestion);
 });
 
@@ -462,7 +462,7 @@ test.each(['is refused', 'gets no answer'] as const)(
     await made.end(ending);
 
     await waitFor(expectNoQuestion);
-    expect(window.location.hash).toBe(address);
+    expect(window.location.pathname).toBe(address);
   },
 );
 
@@ -499,7 +499,6 @@ test('leaves out the download when the template is deleted', async () => {
   await screen.findByText('This template was deleted.');
 
   fireEvent.click(screen.getByRole('link', {name: 'Back to templates'}));
-  await goTo('#/');
 
   const dialog = await question();
   expect(
@@ -531,7 +530,7 @@ test('offers the download again once a binned template is restored', async () =>
   await screen.findByText('Offer.docx downloaded.');
   write('Client', 'Grace');
 
-  await goTo('#/');
+  await goTo('/');
 
   const dialog = await question();
   expect(
@@ -547,10 +546,10 @@ test('asks on an address for the gallery, and goes back on keep editing', async 
   write('Client', 'Ada');
   const go = vi.spyOn(window.history, 'go');
 
-  await goTo('#/');
+  await goTo('/');
   await answer('Keep editing');
 
-  await waitFor(() => expect(window.location.hash).toBe(address));
+  await waitFor(() => expect(window.location.pathname).toBe(address));
   expect(go).not.toHaveBeenCalledWith(0);
   expect(textbox('Client').value).toBe('Ada');
   expectNoQuestion();
@@ -566,7 +565,7 @@ test('asks on another template’s address, and opens it on discard', async () =
   );
   write('Client', 'Ada');
 
-  await goTo(`#/templates/${other}`);
+  await goTo(`/templates/${other}`);
   expect(screen.queryByText('Invoice', {selector: 'h1'})).toBeNull();
   await answer('Discard answers');
 

@@ -18,7 +18,7 @@ import {
   text,
 } from './form.test-helper';
 
-const address = `#/templates/${templateId}`;
+const address = `/templates/${templateId}`;
 
 afterEach(resetApp);
 
@@ -46,7 +46,7 @@ test('going back focuses the card, and restores the title', async () => {
   await goTo(address);
   await heading('Offer');
 
-  await goTo('#/');
+  await goTo('/');
 
   const link = await screen.findByRole('link', {name: 'Offer'});
   await waitFor(() => expect(hasFocus(link)).toBe(true));
@@ -65,13 +65,13 @@ test('going back to a card that is gone focuses the heading', async () => {
   await heading('Offer');
   templates = Response.json({templates: []});
 
-  await goTo('#/');
+  await goTo('/');
 
   const top = await screen.findByRole('heading', {name: 'Templates'});
   await waitFor(() => expect(hasFocus(top)).toBe(true));
 });
 
-test.each(['', '#/', '#/templates', '#/templates/a/b', '#elsewhere'])(
+test.each(['', '/', '/#elsewhere'])(
   'the address "%s" shows the gallery',
   async (other) => {
     renderApp(library([text('Name')]), other);
@@ -82,8 +82,21 @@ test.each(['', '#/', '#/templates', '#/templates/a/b', '#elsewhere'])(
   },
 );
 
+test.each(['/templates', '/templates/a/b', '/elsewhere'])(
+  'the address "%s" offers the gallery',
+  async (other) => {
+    renderApp(library([]), other);
+    await screen.findByRole('heading', {name: 'Page not found'});
+    expect(
+      screen
+        .getByRole('link', {name: 'Back to templates'})
+        .getAttribute('href'),
+    ).toBe('/');
+  },
+);
+
 test('an address with an invalid ID is not found, without a request', async () => {
-  const {requests} = renderApp(library([]), '#/templates/nothing');
+  const {requests} = renderApp(library([]), '/templates/nothing');
 
   await expect(
     screen.findByRole('heading', {name: 'Template not found'}),
@@ -166,7 +179,7 @@ function close() {
 /** Waits until the address is the gallery's and the form's drawer is gone. */
 async function expectClosed() {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(window.location.hash).toBe('#/');
+  expect(window.location.pathname).toBe('/');
 }
 
 test('opens in a drawer over the gallery, named by the template', async () => {
@@ -183,7 +196,7 @@ test('opens in a drawer over the gallery, named by the template', async () => {
 test('the Close button goes back to the gallery that the form was opened from', async () => {
   renderApp(library([text('Name')]));
   await screen.findByRole('link', {name: 'Offer'});
-  await goTo(address);
+  fireEvent.click(screen.getByRole('link', {name: 'Offer'}));
   await screen.findByLabelText('Close');
   const back = vi.spyOn(window.history, 'back');
 
@@ -192,7 +205,7 @@ test('the Close button goes back to the gallery that the form was opened from', 
   fireEvent.click(button);
   fireEvent.click(button);
 
-  await waitFor(() => expect(window.location.hash).toBe(''));
+  await waitFor(() => expect(window.location.pathname).toBe('/'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const link = screen.getByText('Offer', {selector: 'a'});
   await waitFor(() => expect(hasFocus(link)).toBe(true));
@@ -236,7 +249,7 @@ test.each([
   fireEvent.click(close());
 
   await expectClosed();
-  expect(window.location.hash).toBe('#/');
+  expect(window.location.pathname).toBe('/');
 });
 
 test('a fingerprint dialog that a form covered does not come back', async () => {
@@ -248,7 +261,7 @@ test('a fingerprint dialog that a form covered does not come back', async () => 
   await goTo(address);
   await heading('Offer');
 
-  await goTo('#/');
+  await goTo('/');
 
   await expectClosed();
   expect(

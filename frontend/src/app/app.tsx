@@ -12,7 +12,8 @@ import type {ReactElement} from 'react';
 
 import {AppBar} from './app-bar';
 import {ErrorBoundary} from './error-boundary';
-import {Pages} from './pages';
+import {createAppRouter} from './router';
+import {RouterProvider} from '@tanstack/react-router';
 import {createQueryClient} from './query-client';
 import {useSystemTheme} from './use-system-theme';
 
@@ -33,6 +34,7 @@ export function App(): ReactElement {
   const styles = useStyles();
   const theme = useSystemTheme();
   const [queryClient] = useState(createQueryClient);
+  const [router] = useState(() => createAppRouter(queryClient));
 
   return (
     <FluentProvider theme={theme}>
@@ -41,7 +43,7 @@ export function App(): ReactElement {
           <QueryClientProvider client={queryClient}>
             <div className={styles.window}>
               <AppBar />
-              <Pages />
+              <RouterProvider router={router} />
             </div>
           </QueryClientProvider>
         </AriaLiveAnnouncer>

@@ -14,7 +14,7 @@ import {
   text,
 } from './form.test-helper';
 
-const address = `#/templates/${templateId}`;
+const address = `/templates/${templateId}`;
 const cities = ['Leeds', 'London', 'Paris'];
 
 afterEach(resetApp);

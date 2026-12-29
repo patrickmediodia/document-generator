@@ -29,7 +29,7 @@ export async function openForm(
   fields: FormFields = everyKind,
 ): Promise<string> {
   const id = await addDocument(request, 'Offer', formDocument(fields));
-  const address = `/#/templates/${id}`;
+  const address = `/templates/${id}`;
   await page.goto(address);
   await expectForm(page, 'Offer');
   return address;

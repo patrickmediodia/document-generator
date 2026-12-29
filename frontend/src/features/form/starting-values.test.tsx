@@ -14,7 +14,7 @@ import {
   text,
 } from './form.test-helper';
 
-const address = `#/templates/${templateId}`;
+const address = `/templates/${templateId}`;
 const cities = ['Leeds', 'London', 'Paris'];
 const terms = 'Thirty days.\nNo discount.';
 const fields = [
@@ -114,7 +114,7 @@ test('has nothing to lose while the values are untouched', async () => {
   expect(control('City').value).toBe('paris');
   expect(asksBeforeLeaving()).toBe(false);
   fireEvent.click(screen.getByLabelText('Close'));
-  await waitFor(() => expect(window.location.hash).toBe('#/'));
+  await waitFor(() => expect(window.location.pathname).toBe('/'));
   expect(screen.queryByText('Close without saving?')).toBeNull();
 });
 

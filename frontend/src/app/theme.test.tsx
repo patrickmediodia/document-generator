@@ -32,19 +32,21 @@ function renderApp() {
 test.each([
   {scheme: 'light', dark: false, theme: webLightTheme},
   {scheme: 'dark', dark: true, theme: webDarkTheme},
-])('uses the $scheme theme on first render', ({dark, theme}) => {
+])('uses the $scheme theme on first render', async ({dark, theme}) => {
   stubColorScheme(dark);
 
   renderApp();
+  await screen.findByRole('main');
 
   expect(appliedToken('colorNeutralBackground2')).toBe(
     theme.colorNeutralBackground2,
   );
 });
 
-test('follows a change of the system color preference', () => {
+test('follows a change of the system color preference', async () => {
   const colorScheme = stubColorScheme(false);
   renderApp();
+  await screen.findByRole('main');
 
   act(() => colorScheme.set(true));
   expect(appliedToken('colorNeutralBackground2')).toBe(
@@ -57,9 +59,10 @@ test('follows a change of the system color preference', () => {
   );
 });
 
-test('stops listening for preference changes when unmounted', () => {
+test('stops listening for preference changes when unmounted', async () => {
   const colorScheme = stubColorScheme(false);
   renderApp();
+  await screen.findByRole('main');
   expect(colorScheme.listenerCount()).toBeGreaterThan(0);
 
   cleanup();

@@ -15,7 +15,6 @@ import {
   noContent,
   refusal,
 } from '@/features/templates/api-answers.test-helper';
-import {recycleBinAddress} from '@/lib/addresses';
 
 afterEach(resetApp);
 
@@ -48,14 +47,14 @@ async function leaveWhileAsking(button: string) {
       return Response.json({templates: []});
     }
     return held.answer;
-  }, recycleBinAddress);
+  }, '/recycle-bin');
   fireEvent.click(await screen.findByRole('button', {name: button}));
   const confirm = screen.queryByRole('button', {name: 'Delete for good'});
   if (confirm) {
     fireEvent.click(confirm);
   }
   await page.requests();
-  await goTo('#/');
+  await goTo('/');
   await screen.findByText('Add your first template');
   return {...page, send: held.send};
 }

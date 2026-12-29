@@ -158,5 +158,5 @@ test('points to the recycle bin when the library is full', async () => {
   await screen.findByText(full);
   expect(
     screen.getByRole('link', {name: 'Recycle bin'}).getAttribute('href'),
-  ).toBe('#/recycle-bin');
+  ).toBe('/recycle-bin');
 });

@@ -120,7 +120,7 @@ test('asks before deleting for good, and keeps focus', async ({
 }) => {
   await bin(request, await add(request, 'Offer'));
   await bin(request, await add(request, 'Invoice'));
-  await page.goto('/#/recycle-bin');
+  await page.goto('/recycle-bin');
   const opener = button(page, 'Delete for good: Invoice');
 
   await opener.focus();
@@ -148,7 +148,7 @@ test.describe(() => {
   }) => {
     const id = await add(request, 'Offer');
     await bin(request, id);
-    await page.goto('/#/recycle-bin');
+    await page.goto('/recycle-bin');
     await expect(heading(page, 'Offer')).toBeVisible();
     await request.post(`/api/recycle-bin/${id}/restore`);
 
@@ -270,7 +270,7 @@ test.describe(() => {
   }) => {
     const id = await add(request, 'Invoice');
     await bin(request, id);
-    await page.goto(`/#/templates/${id}`);
+    await page.goto(`/templates/${id}`);
     await expect(
       heading(page, 'This template is in the recycle bin'),
     ).toBeFocused();
@@ -301,7 +301,7 @@ for (const [name, media] of [
     await bin(request, await add(request, long));
     await page.setViewportSize({width: 320, height: 480});
     await page.emulateMedia(media);
-    await page.goto('/#/recycle-bin');
+    await page.goto('/recycle-bin');
     await expect(heading(page, long)).toBeVisible();
     await expectNoViolations(page);
     expect(await isWiderThanWindow(page)).toBe(false);

@@ -12,7 +12,6 @@ import {
   templateId,
   text,
 } from '@/features/form/form.test-helper';
-import {templateAddress} from '@/lib/addresses';
 
 import {createQueryClient} from './query-client';
 
@@ -66,7 +65,7 @@ test('keeps no answer once the form is closed', async () => {
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
     () => undefined,
   );
-  renderApp(library([text('Client')]), templateAddress(templateId));
+  renderApp(library([text('Client')]), `/templates/${templateId}`);
   const field = await screen.findByRole('textbox', {name: 'Client'});
   fireEvent.change(field, {target: {value: answer}});
   fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
@@ -75,7 +74,7 @@ test('keeps no answer once the form is closed', async () => {
   // The download holds them while the form is open.
   expect(keptBy(client)).toContain(answer);
 
-  await goTo('#/');
+  await goTo('/');
 
   await waitFor(() => expect(keptBy(client)).not.toContain(answer));
 });

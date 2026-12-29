@@ -14,7 +14,7 @@ import {
 import {DeleteRegular, DocumentTextRegular} from '@fluentui/react-icons';
 
 import {countsOncePerPress} from '@/components/repeated-presses';
-import {templateAddress} from '@/lib/addresses';
+import {AppLink} from '@/components/app-links';
 
 import {cardLinkId} from './card-link-id';
 import {useCardStyles} from './card-styles';
@@ -128,13 +128,16 @@ export function TemplateCard({
           className={styles.name}
           {...(isMarked && {ref: markedRef, tabIndex: -1})}
         >
-          <Link
+          <AppLink
             id={cardLinkId(template.id)}
             className={styles.link}
-            href={templateAddress(template.id)}
+            to="/templates/$templateId"
+            params={{templateId: template.id}}
+            state={{fromGallery: true}}
+            resetScroll={false}
           >
             {name}
-          </Link>
+          </AppLink>
         </Subtitle2>
         <Caption1 className={styles.detail}>
           {fieldCount === 1 ? '1 field' : `${fieldCount} fields`}

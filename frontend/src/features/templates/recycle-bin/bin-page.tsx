@@ -1,7 +1,6 @@
 /* The recycle bin's page: restore templates, or delete them for good. */
 import {
   Body1,
-  Button,
   makeStyles,
   tokens,
   typographyStyles,
@@ -12,10 +11,9 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 
 import type {DeletedTemplate} from '@/api/types.gen';
-import {appName} from '@/app-name.json';
 import {belowLarge, belowSmall} from '@/components/breakpoints';
 import {keepsFocusThroughSeries} from '@/components/repeated-presses';
-import {galleryAddress} from '@/lib/addresses';
+import {AppButton} from '@/components/app-links';
 
 import {BinContents} from './bin-contents';
 import {binQuery, useTemplateLists} from '../template-lists';
@@ -143,13 +141,7 @@ export function BinPage(): ReactElement {
   const titleRef = useMergedRefs(headingRef);
 
   useEffect(() => {
-    const before = document.title;
-    document.title = `Recycle bin - ${appName}`;
-    window.scrollTo({top: 0});
     headingRef.current?.focus();
-    return () => {
-      document.title = before;
-    };
   }, [headingRef]);
 
   /** Ends the question, which has led to this message. */
@@ -163,15 +155,14 @@ export function BinPage(): ReactElement {
 
   return (
     <main className={styles.page} {...keepsFocusThroughSeries}>
-      <Button
-        as="a"
+      <AppButton
         className={styles.back}
         appearance="transparent"
         icon={<ArrowLeftRegular />}
-        href={galleryAddress}
+        to="/"
       >
         Templates
-      </Button>
+      </AppButton>
       <h1 ref={titleRef} tabIndex={-1} className={styles.heading}>
         Recycle bin
       </h1>

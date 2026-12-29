@@ -7,7 +7,7 @@ import type {ReactElement} from 'react';
 import {isolated} from '@/lib/isolate-name';
 import {CenteredState} from '@/components/centered-state';
 import {countsOncePerPress} from '@/components/repeated-presses';
-import {galleryAddress, templateAddress} from '@/lib/addresses';
+import {AppButton} from '@/components/app-links';
 import type {TemplateName} from '@/api/types.gen';
 
 import {StateFrame} from './form-states';
@@ -25,13 +25,9 @@ const useStyles = makeStyles({
 
 function BackToTemplates({isMain}: {isMain: boolean}) {
   return (
-    <Button
-      as="a"
-      appearance={isMain ? 'primary' : 'secondary'}
-      href={galleryAddress}
-    >
+    <AppButton appearance={isMain ? 'primary' : 'secondary'} to="/">
       Back to templates
-    </Button>
+    </AppButton>
   );
 }
 
@@ -72,13 +68,13 @@ function Choices({sameName, isRestoring, onRestore}: ChoicesProps) {
     <div className={styles.actions} {...countsOncePerPress}>
       {sameName ? (
         <>
-          <Button
-            as="a"
+          <AppButton
             appearance="primary"
-            href={templateAddress(sameName.id)}
+            to="/templates/$templateId"
+            params={{templateId: sameName.id}}
           >
             Open current
-          </Button>
+          </AppButton>
           {restoreButton}
         </>
       ) : (

@@ -1,7 +1,7 @@
 /* Loads the template that a form is for. */
 import {useQuery} from '@tanstack/react-query';
 
-import {getTemplateOptions} from '@/api/@tanstack/react-query.gen';
+import {formTemplateQuery} from './form-template-query';
 import type {TemplateName} from '@/api/types.gen';
 import {isTemplateId} from '@/lib/addresses';
 import {failureOf} from '@/lib/api-failure';
@@ -37,23 +37,17 @@ export function useFormTemplate(templateId: string): {
   retry: () => void;
 } {
   const isId = isTemplateId(templateId);
-  const {data, error, isFetchedAfterMount, isFetching, isSuccess, refetch} =
-    useQuery({
-      ...getTemplateOptions({path: {template_id: templateId}}),
-      select: readFormTemplate,
-      enabled: isId,
-      // A form reads its template anew, and shows nothing older.
-      gcTime: 0,
-      refetchOnMount: 'always',
-      // What the person has put in the form stays.
-      refetchOnWindowFocus: false,
-    });
+  const {data, error, isPending, isFetching, isSuccess, refetch} = useQuery({
+    ...formTemplateQuery(templateId),
+    select: readFormTemplate,
+    enabled: isId,
+  });
 
   function toState(): Loading {
     if (!isId) {
       return {status: 'notFound'};
     }
-    if (!isFetchedAfterMount || isFetching) {
+    if (isPending || isFetching) {
       return {status: 'loading'};
     }
     return isSuccess

@@ -16,7 +16,7 @@ const useStyles = makeStyles({
   },
 });
 
-function ErrorPage() {
+export function ErrorPage() {
   const styles = useStyles();
 
   return (

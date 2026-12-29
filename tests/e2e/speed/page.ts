@@ -33,7 +33,7 @@ interface Times {
 interface Subject {
   name: string;
   count: number;
-  hash: string;
+  path: string;
   /** Matches one element for each of what is counted. */
   item: string;
   box: string;
@@ -55,7 +55,9 @@ async function answer(route: Route, count: number) {
       },
     });
   } else {
-    const file = pathname === '/' ? '/index.html' : pathname;
+    const file = route.request().isNavigationRequest()
+      ? '/index.html'
+      : pathname;
     await route.fulfill({
       path: join(build, file),
       // The page's own policy does not matter for its speed.
@@ -65,8 +67,8 @@ async function answer(route: Route, count: number) {
 }
 
 /** Waits until everything is drawn, and gives the time since the start. */
-async function timeOpening(page: Page, {hash, item, count}: Subject) {
-  await page.goto(`${address}/${hash}`);
+async function timeOpening(page: Page, {path, item, count}: Subject) {
+  await page.goto(`${address}${path}`);
   await page.waitForFunction(
     ([selector, expected]) =>
       document.querySelectorAll(selector).length >= expected,
@@ -144,14 +146,14 @@ const subjects = [
   ...[10, 100, 1000].map((count) => ({
     name: `gallery, ${count} templates`,
     count,
-    hash: '#/',
+    path: '/',
     item: 'main ul > li',
     box: 'input[type=search], input[role=searchbox]',
   })),
   ...[10, 100, 500].map((count) => ({
     name: `form, ${count} fields`,
     count,
-    hash: `#/templates/${templateId(0)}`,
+    path: `/templates/${templateId(0)}`,
     item: '[data-field-id]',
     box: '[data-field-id] textarea',
   })),

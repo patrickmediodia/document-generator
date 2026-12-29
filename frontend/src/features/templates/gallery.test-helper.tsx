@@ -4,6 +4,12 @@ import {
   FluentProvider,
   webLightTheme,
 } from '@fluentui/react-components';
+import {
+  RouterContextProvider,
+  createRouter,
+  createMemoryHistory,
+  createRootRoute,
+} from '@tanstack/react-router';
 import {QueryClientProvider} from '@tanstack/react-query';
 import type {QueryClient} from '@tanstack/react-query';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
@@ -76,10 +82,18 @@ export function renderPage(
   serveApi(api);
 
   const client = createQueryClient();
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory(),
+  });
   const view = render(
     <FluentProvider theme={webLightTheme}>
       <AriaLiveAnnouncer>
-        <QueryClientProvider client={client}>{element}</QueryClientProvider>
+        <QueryClientProvider client={client}>
+          <RouterContextProvider router={router}>
+            {element}
+          </RouterContextProvider>
+        </QueryClientProvider>
       </AriaLiveAnnouncer>
     </FluentProvider>,
   );

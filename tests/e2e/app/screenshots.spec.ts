@@ -69,7 +69,7 @@ async function openBin(page: Page) {
   await page.route('/api/recycle-bin', (route) =>
     route.fulfill({json: {templates: binned}}),
   );
-  await page.goto('/#/recycle-bin');
+  await page.goto('/recycle-bin');
   await expect(page.getByRole('listitem')).toHaveCount(2);
 }
 
@@ -165,7 +165,7 @@ async function openFixedForm(page: Page) {
       json: {...template(1, name, 5), fields: formFields, notices: []},
     }),
   );
-  await page.goto(`/#/templates/${id}`);
+  await page.goto(`/templates/${id}`);
   await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
 }
 

@@ -17,7 +17,7 @@ import type {ReactElement, ReactNode} from 'react';
 import {CenteredState} from '@/components/centered-state';
 import {LoadingMessage} from '@/components/loading-message';
 import {useLongWait} from '@/components/use-long-wait';
-import {galleryAddress} from '@/lib/addresses';
+import {AppButton} from '@/components/app-links';
 
 import {DrawerTop} from './form-header';
 
@@ -105,9 +105,9 @@ export function TemplateNotFound(): ReactElement {
         role="alert"
         icon={<DocumentDismissRegular />}
         action={
-          <Button as="a" appearance="primary" href={galleryAddress}>
+          <AppButton appearance="primary" to="/">
             Back to templates
-          </Button>
+          </AppButton>
         }
       >
         It may have been deleted.

@@ -18,7 +18,7 @@ function card(page: Page, name: string) {
 async function expectGallery(page: Page) {
   await expect(drawer(page)).toBeHidden();
   await expect(page.getByRole('heading', {name: 'Templates'})).toBeVisible();
-  expect(new URL(page.url()).hash).toMatch(/^(?:#\/)?$/u);
+  expect(new URL(page.url()).pathname).toBe('/');
 }
 
 /** Opens the gallery with another page before it, then a form from its card. */
@@ -78,7 +78,7 @@ test('stays open through a double click on a card', async ({page}) => {
   await expectForm(page, 'Offer');
   // A drawer that took the second click as a close has slid away by now.
   await waitForMotion(page);
-  await expect(page).toHaveURL(/#\/templates\//u);
+  await expect(page).toHaveURL(/\/templates\//u);
   await expectForm(page, 'Offer');
 });
 
@@ -114,7 +114,7 @@ test('goes back after a reload of a form opened from its card', async ({
 test('focuses the name when Forward overtakes the closing', async ({page}) => {
   await openFromCard(page);
   await page.getByRole('button', {name: 'Close'}).click();
-  await page.waitForURL((url) => url.hash === '');
+  await page.waitForURL((url) => url.pathname === '/');
 
   await page.goForward();
 
@@ -183,7 +183,7 @@ test.describe(() => {
   test.use(causesErrors(errorStatus(404)));
 
   test('closes on Escape when the template is gone', async ({page}) => {
-    await page.goto('/#/templates/00000000-0000-4000-8000-000000000000');
+    await page.goto('/templates/00000000-0000-4000-8000-000000000000');
     await expect(
       page.getByRole('heading', {name: 'This template was deleted for good'}),
     ).toBeFocused();

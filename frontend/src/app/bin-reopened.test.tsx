@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* Checks what the recycle bin shows when it is opened again. */
 import {screen} from '@testing-library/react';
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
 
 import {later} from '@/features/templates/api-answers.test-helper';
 import {
@@ -12,7 +12,6 @@ import {
   templateId,
   text,
 } from '@/features/form/form.test-helper';
-import {recycleBinAddress} from '@/lib/addresses';
 
 afterEach(resetApp);
 
@@ -42,12 +41,13 @@ test('opens with the rows that it had, while it asks for new ones', async () => 
     }
     asked += 1;
     return asked === 1 ? binOf('Invoice') : held.answer;
-  }, recycleBinAddress);
+  }, '/recycle-bin');
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
-  await goTo('#/');
+  await goTo('/');
   await screen.findByRole('link', {name: 'Offer'});
 
-  await goTo(recycleBinAddress);
+  vi.setSystemTime(Date.now() + 6000);
+  await goTo('/recycle-bin');
   await screen.findByRole('heading', {level: 1, name: 'Recycle bin'});
 
   expect(row('Invoice')).not.toBeNull();

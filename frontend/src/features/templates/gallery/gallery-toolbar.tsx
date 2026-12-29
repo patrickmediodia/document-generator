@@ -1,6 +1,5 @@
 /* The gallery's heading, the way to the recycle bin and its controls. */
 import {
-  Button,
   makeStyles,
   tokens,
   typographyStyles,
@@ -10,7 +9,7 @@ import {BinRecycleRegular} from '@fluentui/react-icons';
 import type {ReactElement, ReactNode, Ref} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
-import {recycleBinAddress} from '@/lib/addresses';
+import {AppButton} from '@/components/app-links';
 
 const useStyles = makeStyles({
   toolbar: {
@@ -50,15 +49,14 @@ export function GalleryToolbar({
       <h1 ref={headingRef} tabIndex={-1} className={styles.heading}>
         Templates
       </h1>
-      <Button
-        as="a"
+      <AppButton
         ref={linkRef}
         appearance="subtle"
         icon={<BinRecycleRegular />}
-        href={recycleBinAddress}
+        to="/recycle-bin"
       >
         Recycle bin
-      </Button>
+      </AppButton>
       {children}
     </div>
   );
