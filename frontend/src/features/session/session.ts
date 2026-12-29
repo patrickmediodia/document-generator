@@ -1,0 +1,238 @@
+/* Checks this tab's session and decides whether its work can resume. */
+import {QueryClient} from '@tanstack/react-query';
+
+import {getSessionApiSessionGetOptions} from '@/api/@tanstack/react-query.gen';
+import {signOutApiSessionLogoutPost} from '@/api/sdk.gen';
+import {fetchWithin} from '@/lib/api-config';
+import type {Person, Session} from '@/api/types.gen';
+import {lockWork, openWork, releaseWork} from '@/lib/work-account';
+
+type Phase =
+  | 'checking'
+  | 'failed'
+  | 'welcome'
+  | 'open'
+  | 'leaving'
+  | 'logoutFailed'
+  | 'signedOut';
+export interface SessionState {
+  phase: Phase;
+  person: Person | null;
+  generation: number;
+  message: string | undefined;
+}
+
+function signInResult() {
+  const url = new URL(window.location.href);
+  const result = url.searchParams.get('sign_in');
+  if (result === null) {
+    return undefined;
+  }
+  url.searchParams.delete('sign_in');
+  window.history.replaceState(window.history.state, '', url);
+  switch (result) {
+    case 'not_allowed':
+      return 'This account doesn’t have access. Ask your administrator for access.';
+    case 'unavailable':
+      return 'The sign-in service is unavailable. Try again later.';
+    case 'failed':
+      return 'We couldn’t sign you in. Try signing in again.';
+    default:
+      return undefined;
+  }
+}
+
+/** The root subscribes once. A newer check or sign-out supersedes any late reply. */
+export class TabSession {
+  private readonly checks = new QueryClient();
+  private state: SessionState = {
+    phase: 'checking',
+    person: null,
+    generation: 0,
+    message: undefined,
+  };
+  private signingOut: string | undefined;
+  private notify: (() => void) | undefined;
+  private revision = 0;
+  private channel: BroadcastChannel | undefined;
+  readonly snapshot = (): SessionState => this.state;
+
+  readonly retry = (): void => {
+    if (this.state.phase === 'logoutFailed' && this.signingOut !== undefined) {
+      this.signOut();
+    } else {
+      this.check();
+    }
+  };
+  readonly signOut = (): void => {
+    const tag = this.state.person?.account_tag ?? this.signingOut;
+    if (tag === undefined || this.state.phase === 'leaving') {
+      return;
+    }
+    this.signingOut = tag;
+    this.discard();
+    const attempt = this.revision;
+    this.channel?.postMessage('leaving');
+    void signOutApiSessionLogoutPost({
+      headers: {'X-Document-Account': tag},
+      fetch: fetchWithin(10000, [204]),
+      throwOnError: true,
+    })
+      .then(() => {
+        if (attempt === this.revision) {
+          this.signingOut = undefined;
+          this.update({phase: 'signedOut'});
+          this.channel?.postMessage('signedOut');
+        }
+      })
+      .catch(() => {
+        if (attempt === this.revision) {
+          this.update({phase: 'logoutFailed'});
+          this.channel?.postMessage('logoutFailed');
+        }
+      });
+  };
+
+  readonly subscribe = (onChange: () => void): (() => void) => {
+    this.notify = onChange;
+    this.state = {...this.state, message: this.state.message ?? signInResult()};
+    this.channel =
+      typeof BroadcastChannel === 'undefined'
+        ? undefined
+        : new BroadcastChannel('document-session');
+    const returned = () => {
+      if (this.state.phase === 'open' && !this.state.person) {
+        return;
+      }
+      if (
+        this.state.phase === 'leaving' ||
+        this.state.phase === 'logoutFailed'
+      ) {
+        return;
+      }
+      this.check();
+    };
+    function visible() {
+      if (document.visibilityState === 'visible') {
+        returned();
+      }
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) {
+        returned();
+      }
+    }
+    window.addEventListener('focus', returned);
+    window.addEventListener('pageshow', restored);
+    document.addEventListener('visibilitychange', visible);
+    this.channel?.addEventListener(
+      'message',
+      (event: MessageEvent<unknown>) => {
+        if (event.data === 'leaving') {
+          this.signingOut = this.state.person?.account_tag;
+          this.discard();
+        } else if (event.data === 'signedOut') {
+          this.discard();
+          this.signingOut = undefined;
+          this.update({phase: 'signedOut'});
+        } else if (event.data === 'logoutFailed') {
+          this.update({phase: 'logoutFailed'});
+        } else if (event.data === 'changed') {
+          returned();
+        }
+      },
+    );
+    this.check(true);
+    return () => {
+      this.revision += 1;
+      this.checks.clear();
+      releaseWork();
+      window.removeEventListener('focus', returned);
+      window.removeEventListener('pageshow', restored);
+      document.removeEventListener('visibilitychange', visible);
+      this.channel?.close();
+    };
+  };
+  private update(change: Partial<SessionState>) {
+    this.state = {...this.state, ...change};
+    this.notify?.();
+  }
+
+  private interrupt(changed: boolean) {
+    if (changed) {
+      this.check();
+      return;
+    }
+    this.revision += 1;
+    lockWork();
+    this.update({
+      phase: 'welcome',
+      message: 'Your session ended. Sign in with the same account to continue.',
+    });
+  }
+
+  private verified(session: Session) {
+    if (!session.sign_in && session.person !== null) {
+      throw new Error('Inconsistent session');
+    }
+    if (session.sign_in && !session.person) {
+      this.update({phase: 'welcome'});
+      return;
+    }
+    const {person} = session;
+    const changed = person?.account_tag !== this.state.person?.account_tag;
+    openWork(person?.account_tag, (changedAccount) =>
+      this.interrupt(changedAccount),
+    );
+    this.update({
+      phase: 'open',
+      person,
+      generation: this.state.generation + Number(changed),
+      message: undefined,
+    });
+  }
+
+  private check(first = false) {
+    this.revision += 1;
+    const attempt = this.revision;
+    lockWork();
+    this.update({phase: 'checking'});
+    this.checks.clear();
+    void this.checks
+      .query({
+        ...getSessionApiSessionGetOptions(),
+        retry: false,
+        networkMode: 'always',
+      })
+      .then((session) => {
+        if (attempt !== this.revision) {
+          return;
+        }
+        this.verified(session);
+        if (
+          first &&
+          session.sign_in &&
+          (session.person || this.state.message !== undefined)
+        ) {
+          this.channel?.postMessage('changed');
+        }
+      })
+      .catch(() => {
+        if (attempt === this.revision) {
+          this.update({phase: 'failed'});
+        }
+      });
+  }
+
+  private discard() {
+    this.revision += 1;
+    lockWork();
+    this.checks.clear();
+    this.update({
+      phase: 'leaving',
+      generation: this.state.generation + 1,
+      person: null,
+      message: undefined,
+    });
+  }
+}

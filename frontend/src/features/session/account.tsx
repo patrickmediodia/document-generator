@@ -1,0 +1,76 @@
+/* Shows the current account and asks before discarding work across tabs. */
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogSurface,
+  DialogTitle,
+  DialogTrigger,
+  makeStyles,
+  tokens,
+} from '@fluentui/react-components';
+import type {ReactElement} from 'react';
+import {appName} from '@/app-name.json';
+
+import {useDialogStyles} from '@/components/dialog-styles';
+import {countsOncePerPress} from '@/components/repeated-presses';
+
+const useStyles = makeStyles({
+  name: {
+    marginInlineStart: 'auto',
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  exit: {flexShrink: 0},
+  detail: {overflowWrap: 'anywhere', color: tokens.colorNeutralForeground2},
+});
+
+export function Account({
+  name,
+  signOut,
+}: {
+  name: string;
+  signOut: () => void;
+}): ReactElement {
+  const styles = useStyles();
+  const layout = useDialogStyles();
+  return (
+    <>
+      <bdi className={styles.name} title={name}>
+        {name}
+      </bdi>
+      <Dialog>
+        <DialogTrigger disableButtonEnhancement>
+          <Button className={styles.exit} appearance="subtle">
+            Sign out
+          </Button>
+        </DialogTrigger>
+        <DialogSurface className={layout.surface} {...countsOncePerPress}>
+          <DialogBody className={layout.body}>
+            <DialogTitle>Sign out of {appName}?</DialogTitle>
+            <DialogContent className={styles.detail}>
+              <p>
+                Signed in as <bdi>{name}</bdi>. Signing out discards unsent
+                answers in all open tabs.
+              </p>
+              Your provider stays signed in. On a shared computer, also sign out
+              of your provider and close the browser.
+            </DialogContent>
+            <DialogActions>
+              <DialogTrigger action="close" disableButtonEnhancement>
+                <Button>Cancel</Button>
+              </DialogTrigger>
+              <Button appearance="primary" onClick={signOut}>
+                Sign out
+              </Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
+    </>
+  );
+}

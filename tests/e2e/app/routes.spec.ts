@@ -62,7 +62,7 @@ test('preloads only code and asks once for each page', async ({
   const code = page.waitForResponse(/\/form-page-[^/]+\.js$/u);
   await link.hover();
   await code;
-  expect(asked).toStrictEqual(['/api/templates']);
+  expect(asked).toStrictEqual(['/api/session', '/api/templates']);
   await link.click();
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
   await page.getByRole('button', {name: 'Close'}).click();
@@ -72,6 +72,7 @@ test('preloads only code and asks once for each page', async ({
   await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
   expect(asked).toStrictEqual([
+    '/api/session',
     '/api/templates',
     expect.stringMatching(/^\/api\/templates\//u),
     '/api/templates',

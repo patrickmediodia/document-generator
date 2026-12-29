@@ -1,20 +1,32 @@
-/* Checks the API with a test form and a real sign-in at Dex. */
+/* Checks the API with the app and a real sign-in at Dex. */
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
+import {chooseFile, wordUpload} from '../helpers/files';
 import {errorStatus, test} from '../helpers/page-errors';
 
-async function login(page: Page, account: string) {
-  const tab = page.context().waitForEvent('page');
-  await page.getByRole('link', {name: 'Sign in'}).click();
-  const provider = await tab;
+async function signInAtDex(provider: Page, account: string) {
   await provider.getByLabel('Email Address').fill(`${account}@example.org`);
   await provider.getByLabel('Password').fill('password');
   await provider.getByRole('button', {name: 'Login'}).click();
-  await provider.waitForURL(
-    account === 'outsider' ? '/?sign_in=not_allowed' : '/',
-  );
+  if (account === 'outsider') {
+    await expect(provider.getByRole('alert')).toContainText('access');
+  } else {
+    await expect(
+      provider.getByRole('button', {name: 'Sign out'}),
+    ).toBeVisible();
+  }
   await provider.close();
+}
+
+async function login(page: Page, account: string) {
+  const tab = page.context().waitForEvent('page');
+  await page
+    .getByRole('link', {name: 'Sign in (opens a new tab)'})
+    .press('Enter');
+  const provider = await tab;
+  expect(await provider.evaluate(() => window.opener === null)).toBe(true);
+  await signInAtDex(provider, account);
 }
 
 function parsePerson(user: unknown) {
@@ -65,6 +77,16 @@ async function member(page: Page) {
 async function switchDexAccount(page: Page) {
   // Keep the app session while asking Dex to prompt for another account.
   await page.context().clearCookies({domain: '127.0.0.1'});
+  const tab = await page.context().newPage();
+  await tab.goto('/api/session/login');
+  return tab;
+}
+
+async function startForm(page: Page, name: string) {
+  await login(page, 'member');
+  await chooseFile(page, wordUpload(`${name}.docx`, `${name} {{Client}}`));
+  await page.getByRole('link', {name, exact: true}).click();
+  await page.getByRole('textbox', {name: 'Client'}).fill('Unsent');
 }
 
 test.beforeEach(async ({page}) => {
@@ -74,8 +96,6 @@ test.beforeEach(async ({page}) => {
 test('resumes the first tab after signing in from the second', async ({
   page,
 }) => {
-  const answer = page.getByLabel('Answer');
-  await answer.fill('Unsent');
   await login(page, 'member');
   const tag = await member(page);
   const status = await page.evaluate(async (account) => {
@@ -85,7 +105,7 @@ test('resumes the first tab after signing in from the second', async ({
     return response.status;
   }, tag);
   expect(status).toBe(200);
-  await expect(answer).toHaveValue('Unsent');
+  await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
 });
 
 test('even administrators need membership and a refusal ends the old session', async ({
@@ -93,8 +113,7 @@ test('even administrators need membership and a refusal ends the old session', a
 }) => {
   await login(page, 'admin');
   expect((await person(page))?.admin).toBe(true);
-  await switchDexAccount(page);
-  await login(page, 'outsider');
+  await signInAtDex(await switchDexAccount(page), 'outsider');
   const signedOut = (await person(page)) === null;
   expect(signedOut).toBe(true);
 });
@@ -119,8 +138,7 @@ test.describe('refusals', () => {
   test('refuses work checked before a namesake signed in', async ({page}) => {
     await login(page, 'member');
     const tag = await member(page);
-    await switchDexAccount(page);
-    await login(page, 'other');
+    await signInAtDex(await switchDexAccount(page), 'other');
     const replacement = await member(page);
     expect(sameAccount(replacement, tag)).toBe(false);
     const result = await page.evaluate(async (account) => {
@@ -143,6 +161,29 @@ test.describe('refusals', () => {
     expect(sameAccount(await member(page), replacement)).toBe(true);
   });
 
+  test('a missed notification cannot submit the form under a namesake', async ({
+    page,
+    browser,
+    baseURL,
+    browserName,
+  }) => {
+    await startForm(page, `Race ${browserName}`);
+    // Simulate a new cookie without a broadcast or a focus event.
+    const other = await browser.newPage({baseURL: baseURL ?? ''});
+    await other.goto('/');
+    await login(other, 'other');
+    const replacement = await other.context().cookies(baseURL);
+    await page.context().addCookies(replacement);
+    await other.close();
+    const refused = page.waitForResponse('**/documents');
+    await page.getByRole('button', {name: 'Download Word file'}).click();
+    const response = await refused;
+    expect(response.status()).toBe(403);
+    const data: unknown = await response.json();
+    expect(data).toMatchObject({code: 'account_changed'});
+    await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
+  });
+
   test('refuses a POST from a second origin on the same site', async ({
     page,
   }) => {
@@ -163,4 +204,101 @@ test.describe('refusals', () => {
     expect(data).toMatchObject({code: 'request_not_allowed'});
     await member(page);
   });
+});
+
+test.describe('an expired session', () => {
+  test.use({
+    expectedErrors: async ({browserName}, use) => {
+      await use(browserName === 'chromium' ? [errorStatus(401)] : []);
+    },
+  });
+  test('resumes the form without resending the download', async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await startForm(page, `Recovery ${browserName}`);
+    const url = page.url();
+    let downloads = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/documents')) {
+        downloads += 1;
+      }
+    });
+    await context.clearCookies();
+    const button = page.getByRole('button', {name: 'Download Word file'});
+    await button.press('Enter');
+    const link = page.getByRole('link', {name: /Sign in/u});
+    await expect(link).toBeFocused();
+    const field = page.getByRole('textbox', {name: 'Client'});
+    await expect(field).toBeHidden();
+    await login(page, 'member');
+    await expect(field).toHaveValue('Unsent');
+    await expect(page).toHaveURL(url);
+    await expect(
+      page.getByRole('heading', {level: 1, name: `Recovery ${browserName}`}),
+    ).toBeFocused();
+    const kept = await page.evaluate(() =>
+      JSON.stringify([localStorage, sessionStorage, window.history.state]),
+    );
+    expect(kept).not.toContain('Unsent');
+    expect(kept).not.toMatch(/[a-f0-9]{64}/u);
+    expect(downloads).toBe(1);
+    const download = page.waitForEvent('download');
+    await button.press('Enter');
+    await download;
+    expect(downloads).toBe(2);
+  });
+});
+
+test('sign-out clears open work in other tabs, including for the same account', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await startForm(page, `Exit ${browserName}`);
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
+  const dialog = tab.getByRole('dialog');
+  await expect(dialog).toContainText('provider');
+  await dialog.getByRole('button', {name: 'Sign out'}).press('Enter');
+  await expect(tab.getByRole('status')).toContainText('signed out');
+  await expect(page.getByRole('link', {name: /Sign in/u})).toBeVisible();
+  await context.clearCookies({domain: '127.0.0.1'});
+  await login(page, 'member');
+  await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
+});
+
+test('clears answers on a switch to a namesake during a download', async ({
+  page,
+  browserName,
+}) => {
+  await startForm(page, `Switch ${browserName}`);
+  const saved: string[] = [];
+  page.on('download', (file) => saved.push(file.suggestedFilename()));
+  let hold!: () => void;
+  const held = new Promise<void>((resolve) => {
+    hold = resolve;
+  });
+  let resume!: () => void;
+  const release = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route('**/documents', async (route) => {
+    const response = await route.fetch();
+    hold();
+    await release;
+    await route.fulfill({response});
+  });
+  await page.getByRole('button', {name: 'Download Word file'}).click();
+  await held;
+  await signInAtDex(await switchDexAccount(page), 'other');
+  await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
+  resume();
+  await page.unrouteAll({behavior: 'wait'});
+  await page.goBack();
+  await page.goForward();
+  await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
+  expect(saved).toStrictEqual([]);
 });

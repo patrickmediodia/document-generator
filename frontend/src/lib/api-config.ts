@@ -1,6 +1,7 @@
 /* Sets up the generated client's requests and the failures that they throw. */
 import type {CreateClientConfig} from '@/api/client.gen';
 
+import {bindWork, requestFailure} from './work-account';
 import {ApiFailure, readRefusal} from './api-failure';
 
 async function successOf(
@@ -25,12 +26,24 @@ export function fetchWithin(
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
+    const work = bindWork(request);
     const limit = new AbortController();
     // Not AbortSignal.timeout, which fake timers don't drive.
     const timer = setTimeout(() => limit.abort(), timeLimitMs);
     try {
-      const signal = AbortSignal.any([request.signal, limit.signal]);
-      const response = await fetch(request, {signal});
+      const signal = AbortSignal.any([
+        request.signal,
+        limit.signal,
+        ...(work ? [work.controller.signal] : []),
+      ]);
+      const response = await fetch(request, {
+        signal,
+        cache: 'no-store',
+        redirect: 'error',
+      });
+      if (response.status === 401 && !signal.aborted) {
+        work?.interrupt(false);
+      }
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.
       const body = await response.arrayBuffer();
@@ -41,12 +54,7 @@ export function fetchWithin(
         body,
       );
     } catch (error) {
-      if (request.signal.aborted) {
-        throw new ApiFailure({kind: 'cancelled'});
-      }
-      throw error instanceof ApiFailure
-        ? error
-        : new ApiFailure({kind: 'unanswered'});
+      throw requestFailure(work, request, error);
     } finally {
       clearTimeout(timer);
     }

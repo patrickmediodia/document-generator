@@ -1,0 +1,189 @@
+// @vitest-environment jsdom
+/* Checks that the app only opens a route for a verified session. */
+import {
+  within,
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import {afterEach, expect, test, vi} from 'vitest';
+
+import {later} from '@/features/templates/api-answers.test-helper';
+import * as api from '@/api/sdk.gen';
+import {ended} from '@/lib/ended.test-helper';
+import {stubColorScheme} from '@/components/color-scheme.test-helper';
+import {
+  sentRequests,
+  serveApi,
+  unmountPage,
+} from '@/lib/api-server.test-helper';
+
+import {App} from './app';
+
+afterEach(async () => {
+  await unmountPage(cleanup);
+  vi.unstubAllGlobals();
+});
+
+test('waits on a direct link and retries a malformed session before opening it', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/recycle-bin');
+  const pending = later();
+  let session = pending.answer;
+  serveApi(
+    () => Response.json({templates: []}),
+    () => session,
+  );
+  render(<App />);
+  await screen.findByText('Checking your session…');
+  expect(await sentRequests()).toHaveLength(0);
+  pending.send(Response.json({sign_in: false}));
+  const retry = await screen.findByRole('button', {name: 'Check again'});
+  expect(await sentRequests()).toHaveLength(0);
+  session = Promise.resolve(Response.json({sign_in: false, person: null}));
+  fireEvent.click(retry);
+  await screen.findByRole('heading', {name: 'Recycle bin'}, {timeout: 10000});
+  expect((await sentRequests()).map(({path}) => path)).toStrictEqual([
+    '/api/recycle-bin',
+  ]);
+});
+
+test.each([
+  ['not_allowed', /ask.*access/iu],
+  ['failed', /couldn’t sign you in/iu],
+  ['unavailable', /try again later/iu],
+])(
+  'handles %s once and never starts a private request',
+  async (result, message) => {
+    stubColorScheme(false);
+    window.history.replaceState(null, '', `/?sign_in=${result}`);
+    serveApi(
+      () => Response.error(),
+      () => Response.json({sign_in: true, person: null}),
+    );
+    render(<App />);
+    const link = await screen.findByRole('link', {
+      name: 'Sign in (opens a new tab)',
+    });
+    expect(link.getAttribute('href')).toBe('/api/session/login');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(screen.getByRole('alert').textContent).toMatch(message);
+    expect(screen.getByRole('heading', {name: 'How it works'})).toBeDefined();
+    expect(window.location.search).toBe('');
+    expect(await sentRequests()).toHaveLength(0);
+  },
+);
+
+const person = {
+  name: 'Sam',
+  account_tag: 'a'.repeat(64),
+  is_administrator: false,
+};
+
+const path = {template_id: '6f2b7c1e-0000-4000-8000-000000000001'};
+const body = {answers: {}};
+const requests = {
+  gallery: () => api.listTemplates(),
+  bin: () => api.listRecycleBin(),
+  upload: () =>
+    api.uploadTemplate({body: new Blob(), query: {filename: 'Sample.docx'}}),
+  open: () => api.getTemplate({path}),
+  word: () => api.createDocument({path, body}),
+  pdf: () => api.createPdf({path, body}),
+  delete: () => api.deleteTemplate({path}),
+  restore: () => api.restoreTemplate({path}),
+  purge: () => api.deleteForGood({path}),
+};
+
+test.each(Object.entries(requests))(
+  'binds %s to the original account and locks on 401',
+  async (_name, send) => {
+    stubColorScheme(false);
+    window.history.replaceState(null, '', '/');
+    let expired = false;
+    serveApi(
+      () =>
+        expired
+          ? new Response(null, {status: 401})
+          : Response.json({templates: []}),
+      () => Response.json({sign_in: true, person}),
+    );
+    render(<App />);
+    await screen.findByRole(
+      'heading',
+      {name: 'Add your first template'},
+      {timeout: 10000},
+    );
+    expired = true;
+    await act(async () => {
+      await ended<unknown>(send());
+    });
+    const last = (await sentRequests()).at(-1);
+    const matches =
+      last?.headers.get('X-Document-Account') === person.account_tag;
+    expect(matches).toBe(true);
+    await screen.findByRole('link', {name: /Sign in/u});
+    expect(
+      screen.queryByRole('heading', {name: 'Add your first template'}),
+    ).toBeNull();
+  },
+);
+
+test('stays locked on unconfirmed sign-out and retries for the original account', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  let status = 200;
+  serveApi(
+    (name) =>
+      name === 'POST /api/session/logout'
+        ? new Response(null, {status})
+        : Response.json({templates: []}),
+    () => Response.json({sign_in: true, person}),
+  );
+  render(<App />);
+  const exit = await screen.findByRole('button', {name: 'Sign out'});
+  fireEvent.click(exit);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Sign out'}));
+  const retry = await screen.findByRole('button', {name: 'Retry sign-out'});
+  expect(screen.getByRole('alert').textContent).toContain('couldn’t confirm');
+  expect(screen.queryByText(person.name)).toBeNull();
+  fireEvent.focus(window);
+  expect(screen.queryByText(person.name)).toBeNull();
+  status = 204;
+  fireEvent.click(retry);
+  await screen.findByText(/You’re signed out/u);
+  const attempts = (await sentRequests()).filter((request) =>
+    request.path.endsWith('/logout'),
+  );
+  expect(attempts).toHaveLength(2);
+  expect(
+    attempts.every(
+      ({headers}) => headers.get('X-Document-Account') === person.account_tag,
+    ),
+  ).toBe(true);
+});
+
+test('rechecks a list on resume, even if the original list was fresh', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  let reads = 0;
+  serveApi(
+    () => {
+      reads += 1;
+      return Response.json({templates: []});
+    },
+    () => Response.json({sign_in: true, person}),
+  );
+  render(<App />);
+  const title = {name: 'Add your first template'};
+  await screen.findByRole('heading', title, {timeout: 10000});
+  expect(reads).toBe(1);
+  fireEvent.focus(window);
+  await screen.findByRole('heading', title, {timeout: 10000});
+  await sentRequests();
+  expect(reads).toBe(2);
+});

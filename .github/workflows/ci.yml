@@ -114,6 +114,7 @@ jobs:
       - *setup-node
       - *setup-uv
       - *install-backend
+      - *install-frontend
       - *install-browser-tests
       - run: ./scripts/ci/install-browsers.sh --system-packages chromium firefox
       - run: ./scripts/test-sign-in.sh

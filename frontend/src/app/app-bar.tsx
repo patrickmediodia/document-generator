@@ -1,6 +1,11 @@
 /* The bar over every page, with the app's name. */
-import type {ReactElement} from 'react';
-import {Body1Strong, makeStyles, tokens} from '@fluentui/react-components';
+import type {ReactElement, ReactNode} from 'react';
+import {
+  Body1Strong,
+  makeStyles,
+  tokens,
+  useModalAttributes,
+} from '@fluentui/react-components';
 import {DocumentTextRegular} from '@fluentui/react-icons';
 
 import {appName} from '@/app-name.json';
@@ -22,16 +27,19 @@ const useStyles = makeStyles({
     [belowLarge]: {paddingInline: tokens.spacingHorizontalXXL},
     [belowSmall]: {paddingInline: tokens.spacingHorizontalL},
   },
-  icon: {fontSize: '24px', color: tokens.colorBrandForeground1},
+  icon: {flexShrink: 0, fontSize: '24px', color: tokens.colorBrandForeground1},
 });
 
-export function AppBar(): ReactElement {
+export function AppBar({children}: {children: ReactNode}): ReactElement {
+  // Keep Fluent’s focus manager alive when a session check hides a modal.
+  useModalAttributes();
   const styles = useStyles();
 
   return (
     <header className={styles.bar}>
       <DocumentTextRegular className={styles.icon} />
       <Body1Strong>{appName}</Body1Strong>
+      {children}
     </header>
   );
 }

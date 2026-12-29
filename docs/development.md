@@ -365,7 +365,7 @@ keep ports 18556 and 18557 free. From the repository root run
 ```
 
 Dex uses host networking and disposable accounts. The script starts the API
-with a temporary library and a [test form](../tests/sign-in/client/index.html).
+with a temporary library and the built page.
 It runs both browsers without traces or screenshots. The regular browser
 suite excludes these specs. For a manual check with a second provider, follow
 the [authentik trial](authentik.md#run-a-local-trial).
