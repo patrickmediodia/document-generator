@@ -206,3 +206,17 @@ def test_hourly(
         ):
             assert time.monotonic() < deadline
             time.sleep(0.02)
+
+
+@pytest.mark.usefixtures("issuer")
+def test_without_startup(data_directory: pathlib.Path) -> None:
+    """Fails closed if the ASGI server skips startup."""
+    client = testclient.TestClient(
+        apps.create(data_directory),
+        base_url="http://localhost",
+        raise_server_exceptions=False,
+    )
+    for method, path in _protected():
+        response = client.request(method, path, content=b"bad")
+        assert response.status_code == 500
+        assert response.headers["cache-control"] == "no-store"

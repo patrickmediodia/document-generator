@@ -21,9 +21,8 @@ def test_serves_the_page_and_its_script(
     build_directory: pathlib.Path, path: str, content_type: str, body: str
 ) -> None:
     """Checks that each file of the build arrives with its type."""
-    client = testclient.TestClient(main.create_app(build_directory))
-
-    response = client.get(path)
+    with testclient.TestClient(main.create_app(build_directory)) as client:
+        response = client.get(path)
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith(content_type)
@@ -45,10 +44,9 @@ def test_unknown_paths_are_not_found(
 ) -> None:
     """Checks that neither the page nor a file outside the build is served."""
     (build_directory.parent / "secret.txt").write_text("no", encoding="utf-8")
-    client = testclient.TestClient(main.create_app(build_directory))
-
-    # A browser asks for a page like this when someone opens an address.
-    response = client.get(path, headers={"accept": "text/html"})
+    with testclient.TestClient(main.create_app(build_directory)) as client:
+        # A browser asks for a page like this when someone opens an address.
+        response = client.get(path, headers={"accept": "text/html"})
 
     assert response.status_code == 404
 
@@ -56,12 +54,14 @@ def test_unknown_paths_are_not_found(
 @pytest.mark.parametrize("accept", ["text/html", "*/*"])
 def test_api_routing(build_directory: pathlib.Path, accept: str) -> None:
     """Checks that the page leaves method errors and redirects to the API."""
-    client = testclient.TestClient(
+    with testclient.TestClient(
         main.create_app(build_directory), headers={"accept": accept}
-    )
-
-    assert client.get("/api/templates/id/documents").status_code == 405
-    assert client.get("/api/health/", follow_redirects=False).status_code == 307
+    ) as client:
+        assert client.get("/api/templates/id/documents").status_code == 405
+        assert (
+            client.get("/api/health/", follow_redirects=False).status_code
+            == 307
+        )
 
 
 def test_missing_folder_stops_startup(tmp_path: pathlib.Path) -> None:
@@ -83,9 +83,8 @@ def test_without_a_folder_there_is_only_the_api(
 ) -> None:
     """Checks that a build lying nearby is not served unless it is named."""
     monkeypatch.chdir(build_directory.parent)
-    client = testclient.TestClient(main.create_app())
-
-    response = client.get("/")
+    with testclient.TestClient(main.create_app()) as client:
+        response = client.get("/")
 
     assert response.status_code == 404
 

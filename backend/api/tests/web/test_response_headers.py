@@ -211,7 +211,7 @@ def test_unexpected_errors_still_reach_the_server(
     application.add_api_route("/api/fail", _fail)
     client = testclient.TestClient(application, base_url="http://localhost")
 
-    with pytest.raises(ValueError, match="unexpected"):
+    with client, pytest.raises(ValueError, match="unexpected"):
         client.get("/api/fail")
 
 
@@ -223,5 +223,5 @@ def test_a_failure_midway_is_not_answered_twice(
     application.add_api_route("/api/fail-midway", _fail_midway)
     client = testclient.TestClient(application, base_url="http://localhost")
 
-    with pytest.raises(ValueError, match="unexpected"):
+    with client, pytest.raises(ValueError, match="unexpected"):
         client.get("/api/fail-midway")
