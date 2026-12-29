@@ -129,14 +129,14 @@ export function FormActions({
 }: FormActionsProps): ReactElement {
   // A question about blank fields keeps the kind of file that it is asked for.
   const [asked, setAsked] = useState<
-    {blanksBefore: DocumentFormat} | 'clear'
+    {blanksBefore: DocumentFormat; blanks: FormField[]} | 'clear'
   >();
   const {outcome, preparing, format, send, report} = download;
   const {isDirty} = useFormState({control});
-  const {blanks, changed} = useWatch({
+  const {blankCount, changed} = useWatch({
     control,
     compute: (values) => ({
-      blanks: blankFields(fields, values),
+      blankCount: blankFields(fields, values).length,
       changed: hasAnswers(fields, values),
     }),
   });
@@ -152,8 +152,9 @@ export function FormActions({
     }
     void handleSubmit(
       (values) => {
+        const blanks = blankFields(fields, values);
         if (blanks.length > 0) {
-          setAsked({blanksBefore: chosen});
+          setAsked({blanksBefore: chosen, blanks});
         } else {
           send(values, chosen);
         }
@@ -179,7 +180,7 @@ export function FormActions({
   return (
     <>
       <BottomBar
-        blankCount={blanks.length}
+        blankCount={blankCount}
         message={
           <Feedback
             download={download}
@@ -200,8 +201,8 @@ export function FormActions({
       />
       {typeof asked === 'object' && (
         <BlankFieldsDialog
-          fields={blanks}
-          onKeepEditing={() => focusAfterClosing(blanks[0])}
+          fields={asked.blanks}
+          onKeepEditing={() => focusAfterClosing(asked.blanks[0])}
           onDownload={() => {
             close();
             send(getValues(), asked.blanksBefore);
