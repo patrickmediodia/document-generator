@@ -29,6 +29,8 @@ import {countsOncePerPress} from './repeated-presses';
 
 const useStyles = makeStyles({
   group: {':empty': {display: 'none'}},
+  // Fluent measures the unwrapped line before it can move the buttons.
+  bar: {overflowX: 'clip'},
   body: {overflowWrap: 'anywhere'},
   list: {
     marginBlock: tokens.spacingVerticalXS,
@@ -174,6 +176,7 @@ export function MessageArea<Action>(props: Props<Action>): ReactElement {
         <MessageBar
           key={id}
           ref={barRef}
+          className={styles.bar}
           tabIndex={-1}
           intent={message.intent}
           layout={narrow || lists.length > 0 ? 'multiline' : 'auto'}
