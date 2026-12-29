@@ -152,6 +152,7 @@ lockfile changes.
 | `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), Import Linter, strict mypy, Pylint, ShellCheck, shfmt, first-line, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
+| `./scripts/test-sign-in.sh` | [Sign-in with Dex](#sign-in-tests) in Chromium and Firefox | For changes to sign-in, on Linux with Docker |
 | `./scripts/test-container.sh` | The [container](#container-checks): its build, limits, updates, logs and the main journey | With Podman, for changes to `docker/` or how the app starts and stops |
 | `./scripts/test-converter.sh` | The [converter](#converter): builds its images and tests them in containers | With Podman, for changes to `backend/converter/` or its image |
 | `./scripts/check-proofs.sh` | The Lean proof and its comparison with the app's [field code rule](verification.md). Needs Lean | For changes to `tests/proofs/` or the field rules, if Lean is installed |
@@ -189,6 +190,7 @@ CI's checks are named in groups:
 | `Tests / arm` | `test-arm.sh` |
 | `Tests / browser` | `test-browser.sh` |
 | `Tests / proofs` | `check-proofs.sh` |
+| `Tests / sign-in with Dex` | `test-sign-in.sh` |
 | `Tests / unit` | `test-unit.sh` |
 
 Two of them run only on GitHub, for every pull request:
@@ -247,6 +249,7 @@ CI runs each of these on every pull request.
 | [Random requests](#random-requests) | `test_random_requests.py` | `test-unit.sh` | [Run its test function](#random-requests) |
 | [Lean comparison](verification.md) | `test_field_model.py`, `tests/proofs/` | `check-proofs.sh`, in the `Tests / proofs` job | See [replay a failure](verification.md#replay-a-failure) |
 | [Browser tests](#browser-tests), with screenshots | `tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
+| [Sign-in tests](#sign-in-tests) | `tests/e2e/sign-in/` | `test-sign-in.sh` | Use the same script |
 | [Container checks](#container-checks) | `tests/container/` | `test-container.sh` | Run the script |
 | [Growth tests](speed.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
 | [Converter tests](#converter) | `backend/converter/tests/` | `test-converter.sh` | Run the script |
@@ -309,6 +312,22 @@ uv run --locked python -m pytest api/tests/routers/test_random_requests.py::test
 
 A change to the contract, to the app's code or to a locked package may draw
 other requests.
+
+### Sign-in tests
+
+On Linux with Docker, curl and the [source dependencies](#run-from-source),
+keep ports 18556 and 18557 free. From the repository root run
+
+```sh
+./scripts/ci/install-browsers.sh chromium firefox
+./scripts/test-sign-in.sh
+```
+
+Dex uses host networking and disposable accounts. The script starts the API
+with a temporary library and a [test form](../tests/sign-in/client/index.html).
+It runs both browsers without traces or screenshots. The regular browser
+suite excludes these specs. For a manual check with a second provider, follow
+the [authentik trial](authentik.md#run-a-local-trial).
 
 ### Browser tests
 
