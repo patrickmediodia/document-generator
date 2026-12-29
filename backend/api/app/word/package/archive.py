@@ -99,6 +99,15 @@ class Archive:
             raise errors.RefusedError(*refusals.DAMAGED)
         return b"".join(self._chunks(name))
 
+    def start(self, name: str, length: int) -> bytes:
+        """Reads how an entry starts, without expanding the rest.
+
+        Returns:
+            Its first bytes, at most as many as asked for.
+        """
+        with self._zipped.open(self._entries[name]) as source:
+            return source.read(length)
+
     def verify(self) -> None:
         """Reads every entry once, to find damage."""
         for name in self._entries:

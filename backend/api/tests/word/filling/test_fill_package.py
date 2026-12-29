@@ -1,7 +1,13 @@
 """Tests the package that filling writes."""
 
+import io
+import struct
+import zipfile
+import zlib
+
 import documents
 import filled
+import pytest
 
 from app.word.package import packages
 
@@ -72,3 +78,67 @@ def test_the_result_passes_the_upload_checks() -> None:
     data = filled.fill(_template(), {"name:a": "x"})
 
     assert packages.open_package(data)
+
+
+def _renamed_by_a_field() -> bytes:
+    """Builds an archive whose Unicode path field renames its main part.
+
+    Returns:
+        The archive's bytes.
+    """
+    written = documents.docx(documents.paragraph("GOOD {{a}}"))
+    named, renamed = "word/other.xml", "word/document.xml"
+    field = renamed.encode()
+    buffer = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(written)) as source,
+        zipfile.ZipFile(buffer, "w") as output,
+    ):
+        for entry in source.infolist():
+            copied = zipfile.ZipInfo(entry.filename)
+            if entry.filename == renamed:
+                copied = zipfile.ZipInfo(named)
+                checksum = zlib.crc32(named.encode())
+                copied.extra = struct.pack(
+                    "<HHBI", 0x7075, 5 + len(field), 1, checksum
+                )
+                copied.extra += field
+            output.writestr(copied, source.read(entry))
+    return buffer.getvalue()
+
+
+def _with_two_directories() -> bytes:
+    """Puts one whole archive after another.
+
+    Returns:
+        The bytes, which two programs can read in two ways.
+    """
+    return documents.docx(documents.paragraph("OTHER {{a}}")) + documents.docx(
+        documents.paragraph("GOOD {{a}}")
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [_renamed_by_a_field(), _with_two_directories()],
+    ids=["renaming-field", "two-directories"],
+)
+def test_writes_one_plain_archive_of_what_was_read(source: bytes) -> None:
+    """Checks that only one reading of an odd archive reaches what is made."""
+    data = filled.fill(source, {"name:a": "x"})
+
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        entries = archive.infolist()
+        assert [entry.orig_filename for entry in entries] == [
+            "[Content_Types].xml",
+            "_rels/.rels",
+            "word/document.xml",
+        ]
+        assert not any(entry.extra or entry.comment for entry in entries)
+    # One directory and three entries, with nothing before or between them.
+    assert data.startswith(b"PK\x03\x04")
+    assert data.count(b"PK\x05\x06") == 1
+    assert data.count(b"PK\x03\x04") == len(entries)
+    text = filled.entries(data)["word/document.xml"]
+    assert b"GOOD x" in text
+    assert b"OTHER" not in text

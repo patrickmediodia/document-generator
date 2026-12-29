@@ -2,8 +2,10 @@
 
 from collections.abc import Iterator, Sequence
 from concurrent import futures
+import io
 import itertools
 import time
+import zipfile
 
 import containers
 import pdf_reading
@@ -129,6 +131,32 @@ def test_text_pages_and_pictures() -> None:
         described = _described(result)
         assert described["pages"] == pages, name
         assert described["pictures"] == pictures, name
+
+
+def _relisted_in_utf_16(data: bytes) -> bytes:
+    """Writes the document's own relationship list in UTF-16.
+
+    Returns:
+        The changed package.
+    """
+    packed = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(data)) as source,
+        zipfile.ZipFile(packed, "w") as target,
+    ):
+        for name in source.namelist():
+            content = source.read(name)
+            if name == "word/_rels/document.xml.rels":
+                content = content.decode().encode("utf-16")
+            target.writestr(name, content)
+    return packed.getvalue()
+
+
+def test_a_picture_listed_in_utf_16_is_drawn() -> None:
+    """The other encoding that uploads accept."""
+    (result,) = _convert(_relisted_in_utf_16(CERTIFICATE))
+
+    assert _described(result)["pictures"] == [list(PHOTO)]
 
 
 def test_equations_and_charts() -> None:
