@@ -5,7 +5,7 @@
 import {useEffect, useRef} from 'react';
 import type {RefObject} from 'react';
 
-import {cardLinkId} from './gallery/card-link-id';
+import {cardLinkId} from './card-link-id';
 
 /**
  * Once the gallery is ready, focuses the card's link, or the heading if the

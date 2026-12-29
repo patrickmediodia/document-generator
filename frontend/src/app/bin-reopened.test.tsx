@@ -3,7 +3,7 @@
 import {screen} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {later} from '@/features/templates/api-answers.test-helper';
+import {later} from '@/lib/api-answers.test-helper';
 import {
   goTo,
   listResponse,

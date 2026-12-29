@@ -3,7 +3,7 @@ import {afterEach, beforeEach, expect, onTestFinished, test, vi} from 'vitest';
 
 import {client} from '@/api/client.gen';
 import {getTemplate} from '@/api/sdk.gen';
-import {later} from '@/features/templates/api-answers.test-helper';
+import {later} from '@/lib/api-answers.test-helper';
 import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
 import {ended} from '@/lib/ended.test-helper';
 

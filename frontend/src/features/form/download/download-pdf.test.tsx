@@ -4,8 +4,8 @@
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
-import {later, noAnswer} from '../templates/api-answers.test-helper';
-import {hasFocus} from '../templates/gallery.test-helper';
+import {later, noAnswer} from '@/lib/api-answers.test-helper';
+import {hasFocus} from '../../templates/gallery.test-helper';
 import {
   date,
   documentResponse,
@@ -15,7 +15,7 @@ import {
   resetApp,
   templateId,
   text,
-} from './form.test-helper';
+} from '../form.test-helper';
 
 const fields = [text('Client'), text('Total')];
 const documentsPath = `/api/templates/${templateId}/documents`;

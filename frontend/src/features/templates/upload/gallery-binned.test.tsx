@@ -12,7 +12,7 @@ import {
   summary,
   templateAnswer,
   summaryIn,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {
   chooseFiles,
   hasFocus,

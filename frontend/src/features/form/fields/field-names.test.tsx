@@ -9,7 +9,7 @@ import {
   resetApp,
   templateId,
   text,
-} from './form.test-helper';
+} from '../form.test-helper';
 
 afterEach(resetApp);
 

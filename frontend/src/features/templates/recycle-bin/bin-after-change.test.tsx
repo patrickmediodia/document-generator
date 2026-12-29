@@ -10,7 +10,7 @@ import {
   refusal,
   restoredAnswer,
   summary,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {renderPage, resetPage} from '../gallery.test-helper';
 import {GallerySession} from '../gallery-session';
 import {BinPage} from './bin-page';

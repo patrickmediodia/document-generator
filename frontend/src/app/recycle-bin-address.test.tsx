@@ -14,7 +14,7 @@ import {
   resetApp,
   text,
 } from '@/features/form/form.test-helper';
-import {noContent} from '@/features/templates/api-answers.test-helper';
+import {noContent} from '@/lib/api-answers.test-helper';
 import {
   hasFocus,
   standInForMovements,

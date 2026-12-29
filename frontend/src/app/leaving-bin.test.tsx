@@ -10,11 +10,7 @@ import {
   templateId,
   text,
 } from '@/features/form/form.test-helper';
-import {
-  later,
-  noContent,
-  refusal,
-} from '@/features/templates/api-answers.test-helper';
+import {later, noContent, refusal} from '@/lib/api-answers.test-helper';
 
 afterEach(resetApp);
 

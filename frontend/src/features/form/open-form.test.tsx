@@ -5,7 +5,7 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {appName} from '@/app-name.json';
 
-import {noAnswer} from '../templates/api-answers.test-helper';
+import {noAnswer} from '@/lib/api-answers.test-helper';
 import {hasFocus} from '../templates/gallery.test-helper';
 import {
   goTo,

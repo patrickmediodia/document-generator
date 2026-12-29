@@ -12,7 +12,7 @@ import type {TemplateName} from '@/api/types.gen';
 import {useGallerySession} from '../gallery-context';
 import {missingTemplate} from './describe-upload';
 import type {Upload} from '../templates-api';
-import type {GalleryRefs} from '../use-gallery-refs';
+import type {GalleryRefs} from '../gallery/use-gallery-refs';
 
 /** A template in the gallery that an uploaded file led to. */
 interface Shown {

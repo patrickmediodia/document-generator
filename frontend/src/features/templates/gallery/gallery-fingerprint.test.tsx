@@ -3,7 +3,7 @@
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {hashOf, listOf, summary} from '../api-answers.test-helper';
+import {hashOf, listOf, summary} from '@/lib/api-answers.test-helper';
 import {renderGallery, resetPage} from '../gallery.test-helper';
 
 afterEach(resetPage);
