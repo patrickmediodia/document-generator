@@ -8,7 +8,7 @@
   },
   "scripts": {
     "lint": "../../frontend/node_modules/.bin/eslint --max-warnings=0 . && ../../frontend/node_modules/.bin/knip",
-    "format:check": "../../frontend/node_modules/.bin/prettier --config ../../frontend/.prettierrc.json --check \"**/*.{js,ts,tsx}\"",
+    "format:check": "../../frontend/node_modules/.bin/prettier --config ../../frontend/package.json --check \"**/*.{js,ts,tsx}\"",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "typecheck": "../../frontend/node_modules/.bin/tsc --noEmit"
   },

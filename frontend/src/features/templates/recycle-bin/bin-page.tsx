@@ -20,7 +20,7 @@ import {BinContents} from './bin-contents';
 import {binQuery, useTemplateLists} from '../template-lists';
 import {nameId} from './bin-name-id';
 import {PurgeDialog} from './purge-dialog';
-import {useRestore} from '../restore/use-restore';
+import {useRestore} from '../use-restore';
 import {MessageArea} from '@/components/message-area';
 import {useLatestMessage} from '@/components/message';
 import {denied, leftBin} from '../messages/describe-change';

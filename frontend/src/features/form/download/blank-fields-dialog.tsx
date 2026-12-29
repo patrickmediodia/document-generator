@@ -3,7 +3,7 @@ import {Card, makeStyles, tokens} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 
 import type {FormField} from '../form-template';
-import {ConfirmDialog} from './confirm-dialog';
+import {ConfirmDialog} from '../confirm-dialog';
 
 const useStyles = makeStyles({
   list: {

@@ -5,7 +5,7 @@
  */
 import {useRef, useState} from 'react';
 
-import type {TemplateSummary} from './template-answers';
+import type {TemplateSummary} from '../template-answers';
 
 export interface TemplateDialogState {
   /** The template whose hash is on show. */

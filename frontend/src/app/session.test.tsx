@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {later, summary} from '@/features/templates/api-answers.test-helper';
+import {later, summary} from '@/lib/api-answers.test-helper';
 import * as api from '@/api/sdk.gen';
 import {ended} from '@/lib/ended.test-helper';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';

@@ -13,8 +13,11 @@ PYTHON_SCOPES = (
     pathlib.Path("scripts/ci/tests"),
     pathlib.Path("backend/converter/tests"),
 )
-VITEST_SCOPE = pathlib.Path("frontend/src")
-PLAYWRIGHT_SCOPE = pathlib.Path("tests/e2e")
+FRONTEND_SCOPES = (
+    pathlib.Path("frontend/src"),
+    pathlib.Path("frontend/eslint"),
+    pathlib.Path("tests/e2e"),
+)
 # Defaults from the locked pytest, Vitest and Playwright versions.
 PYTEST_EXCLUDED_DIRS = (
     "*.egg",
@@ -61,9 +64,7 @@ def outside_test_scope(path: pathlib.Path) -> bool:
     if path.match("test_*.py") or path.match("*_test.py"):
         return outside_pytest_scope(path)
     if FRONTEND_TEST.search(path.name):
-        if path.is_relative_to(VITEST_SCOPE) or path.is_relative_to(
-            PLAYWRIGHT_SCOPE
-        ):
+        if any(path.is_relative_to(scope) for scope in FRONTEND_SCOPES):
             # Vitest and Playwright also skip `.git`, which Git never tracks.
             return "node_modules" in path.parts[:-1]
         return True

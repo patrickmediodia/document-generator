@@ -10,7 +10,7 @@ import {
   lintTimeout,
   reportsFor,
   type Sample,
-} from './eslint.test-helper';
+} from './lint.test-helper';
 
 const browserTests = join(import.meta.dirname, '../../tests/e2e');
 

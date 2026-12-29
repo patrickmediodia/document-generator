@@ -1,7 +1,7 @@
 /* Moves templates to the recycle bin, and says how that went. */
 import type {TemplateName} from '@/api/types.gen';
 
-import {denialReason} from './denied';
+import {denialReason} from '../denied';
 import {useTemplateLists} from '../template-lists';
 import {deleted, denied, failed, purged} from '../messages/describe-change';
 import type {GalleryMessage} from '../messages/gallery-message';

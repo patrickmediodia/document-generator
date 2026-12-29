@@ -2,13 +2,13 @@
 import {useState} from 'react';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {deleteForGood} from '@/api/sdk.gen';
 import {unlessRunning} from '@/components/unless-running';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
-import {denialReason} from '../delete/denied';
+import {denialReason} from '../denied';
 import {useTemplateLists} from '../template-lists';
-import {purgeTemplate} from './bin-api';
 
 interface Purge {
   isDeleting: boolean;
@@ -42,6 +42,10 @@ function reasonOf(error: Error | null): string | undefined {
   return failure.kind === 'refused'
     ? failure.message
     : "The app didn't respond.";
+}
+
+async function purgeTemplate(id: string): Promise<void> {
+  await deleteForGood({path: {template_id: id}, throwOnError: true});
 }
 
 export function usePurge(

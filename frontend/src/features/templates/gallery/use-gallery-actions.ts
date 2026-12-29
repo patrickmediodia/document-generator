@@ -4,15 +4,15 @@
  */
 import {useRef, useState} from 'react';
 
-import {useDelete} from './delete/use-delete';
+import {useDelete} from './use-delete';
 import {useFocusRestoredCard} from './focus-returned-card';
 import type {RestoredCard} from './focus-returned-card';
-import {useRestore} from './restore/use-restore';
-import type {GalleryAction} from './messages/gallery-message';
-import {useGallerySession} from './gallery-context';
-import {useShowStored} from './messages/use-show-stored';
-import {useUpload} from './upload/use-upload';
-import {useTemplateLists} from './template-lists';
+import {useRestore} from '../use-restore';
+import type {GalleryAction} from '../messages/gallery-message';
+import {useGallerySession} from '../gallery-context';
+import {useShowStored} from '../messages/use-show-stored';
+import {useUpload} from '../upload/use-upload';
+import {useTemplateLists} from '../template-lists';
 import type {GalleryRefs} from './use-gallery-refs';
 
 interface GalleryActions {

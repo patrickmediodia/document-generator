@@ -16,7 +16,7 @@ import type {DocumentFormat} from '../form-api';
 import type {FormField} from '../form-template';
 import {BlankFieldsDialog} from './blank-fields-dialog';
 import {BottomBar} from './bottom-bar';
-import {ConfirmDialog} from './confirm-dialog';
+import {ConfirmDialog} from '../confirm-dialog';
 import {describeOutcome} from './describe-outcome';
 import type {useDownload} from './use-download';
 
