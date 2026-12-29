@@ -132,35 +132,30 @@ def _picture_names(source: str, root: etree._Element) -> Iterator[str]:
     yield from parts.linked_names(source, escaped, decoded=False)
 
 
-def _drawings(package: archive.Archive, names: Iterable[str]) -> Iterator[str]:
-    """Judges how each picture starts.
+def _checked_pictures(
+    package: archive.Archive, names: Iterable[str]
+) -> set[str]:
+    """Checks the format of each picture.
 
-    Args:
-        package: The document.
-        names: The pictures that it holds.
-
-    Yields:
-        The name of each picture that is XML, so must be a drawing.
-
-    Raises:
-        errors.RefusedError: A picture is not in an allowed format.
+    Returns:
+        The names of those that are XML.
     """
+    found: set[str] = set()
     for name in names:
-        if pictures.is_drawing(package.start(name, pictures.START_BYTES)):
-            yield name
+        start = package.start(name, pictures.START_BYTES)
+        pictures.check(start)
+        if pictures.is_xml(start):
+            found.add(name)
+    return found
 
 
 class _Labels(NamedTuple):
-    """What the relationships say that the other parts are."""
+    """What the relationships say that the other parts are, by part name."""
 
-    # The types of each part's relationships, by the part and their IDs.
-    used: dict[str, dict[str, frozenset[str]]]
-    # The parts that a relationship's type says are XML.
+    types_by_id: dict[str, dict[str, frozenset[str]]]
+    linked_from: dict[str, list[str]]
     xml: set[str]
-    # The parts that link to each of those, by the linked part.
-    linkers: dict[str, list[str]]
-    # The pictures that are XML, so must be drawings.
-    drawings: set[str]
+    pictures: set[str]
 
 
 def _check_relationship_parts(
@@ -181,10 +176,9 @@ def _check_relationship_parts(
     Raises:
         errors.RefusedError: A relationship or a workbook is not allowed.
     """
-    found = _Labels({}, set(), {}, set())
+    found = _Labels({}, {}, set(), set())
     shared: dict[frozenset[str], frozenset[str]] = {}
     checked: set[str] = set()
-    shown: set[str] = set()
     for name in package.names:
         if not name.endswith(".rels"):
             continue
@@ -197,17 +191,11 @@ def _check_relationship_parts(
         found.xml.update(xml)
         # Only the list in the _rels folder beside a part is that part's.
         if name == parts.rels_name(source):
-            found.used[source] = _types_by_id(root, shared)
+            found.types_by_id[source] = _types_by_id(root, shared)
             for part in xml:
-                found.linkers.setdefault(part, []).append(source)
-        # A name can be long, so those of no part are not kept.
-        shown.update(
-            name
-            for name in _picture_names(source, root)
-            if name in package.names
-        )
+                found.linked_from.setdefault(part, []).append(source)
+        found.pictures.update(package.names & _picture_names(source, root))
         left.read(name, root, has_fields=False)
-    found.drawings.update(_drawings(package, shown))
     return found
 
 
@@ -237,19 +225,23 @@ def _check_parts(
     kept: dict[str, etree._Element] = {}
     # A part is judged by its relationships, so they are all read first.
     labels = _check_relationship_parts(package, types, left)
-    read = wanted | labels.xml | labels.drawings
+    drawings = _checked_pictures(package, labels.pictures)
+    read = wanted | labels.xml | drawings
     _check_xml_size(package, types, read)
     for name in package.names:
         if name in read or parts.is_xml(name, types[name]):
             root = xml_reading.parse(package.read(name))
-            if name in labels.drawings and root.tag != svg_pictures.ROOT:
+            if name in drawings and root.tag != svg_pictures.ROOT:
                 raise errors.RefusedError(*refusals.PICTURE)
             # A relationships part too, as it can be linked to as content.
             xml_parts.check(name, root)
             relationship_uses.check(
                 root,
-                labels.used.get(name, {}),
-                [labels.used[s] for s in labels.linkers.get(name, ())],
+                labels.types_by_id.get(name, {}),
+                [
+                    labels.types_by_id[s]
+                    for s in labels.linked_from.get(name, ())
+                ],
             )
             # Its links were read above.
             if name in wanted or not name.endswith(".rels"):

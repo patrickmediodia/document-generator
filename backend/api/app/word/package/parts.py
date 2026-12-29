@@ -20,16 +20,17 @@ _TYPES = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 _FIELD_PARTS = tuple(
     _OFFICE + name for name in ("header", "footer", "footnotes", "endnotes")
 )
-# The "." or ".." steps that a normalized path can start with.
 _LEADING_STEPS = re.compile(r"\.\Z|(?:\.\.(?:/|\Z))*")
 
 
 class _Folder:
-    """The folder of a part, to which normalized paths are joined."""
+    """The folder of a part, to which normalized paths are joined.
+
+    Its name can be long, so it is only cut where a step ends, and not
+    normalized again for each path.
+    """
 
     def __init__(self, source: str) -> None:
-        # Normalizing a long name again for each target takes too long, so
-        # it is only cut where a step ends.
         self._name = posixpath.join(posixpath.dirname(source), "")
         self._ends = [0, *(m.end() for m in re.finditer("/", self._name))]
 

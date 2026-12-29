@@ -80,7 +80,6 @@ _LISTED = (
 )
 
 
-# The types whose parts are drawn as pictures.
 PICTURE_KINDS = frozenset(
     (
         f"{_OFFICE}image",

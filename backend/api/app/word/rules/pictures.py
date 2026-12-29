@@ -13,46 +13,40 @@ from app.word import refusals
 
 # More than the header of a compressed metafile takes.
 START_BYTES = 1024
-# A byte order mark and white space can come before the first tag.
 _XML = re.compile(rb"(?:\xef\xbb\xbf|\xff\xfe|\xfe\xff)?[\0 \t\r\n]*<")
-# A placeable or plain WMF, or an EMF with its signature.
-_METAFILE = re.compile(
-    rb"\xd7\xcd\xc6\x9a"
-    rb"|[\x01\x02]\x00\x09\x00"
-    rb"|\x01\x00\x00\x00.{36} EMF",
-    re.DOTALL,
-)
-# Enough of a metafile to hold the EMF signature.
-_METAFILE_BYTES = 44
-_GZIP = b"\x1f\x8b"
+_METAFILES = {
+    "EMF": rb"\x01\x00\x00\x00.{36} EMF",
+    "WMF": rb"[\x01\x02]\x00\x09\x00",
+    "placeable WMF": rb"\xd7\xcd\xc6\x9a",
+}
+_EMF_SIGNATURE_END = 44
+_RASTERS = {
+    "BMP": rb"BM",
+    "GIF": rb"GIF8[79]a",
+    "ICO": rb"\x00\x00\x01\x00",
+    "JPEG": rb"\xff\xd8\xff",
+    "JPEG 2000": rb"\x00\x00\x00\x0cjP  \r\n\x87\n",
+    "JPEG 2000 codestream": rb"\xff\x4f\xff\x51",
+    "JPEG XR": rb"II\xbc[\x00\x01]",
+    "PCX": rb"\n[\x00\x02-\x05][\x00\x01]",
+    "PNG": rb"\x89PNG\r\n\x1a\n",
+    "TIFF": rb"II\*\x00|MM\x00\*",
+    "WebP": rb"RIFF.{4}WEBP",
+}
+_METAFILE = re.compile(b"|".join(_METAFILES.values()), re.DOTALL)
+_RASTER = re.compile(b"|".join(_RASTERS.values()), re.DOTALL)
 _GZIP_WINDOW = 16 + zlib.MAX_WBITS
-_RASTER = re.compile(
-    rb"\x89PNG\r\n\x1a\n"
-    rb"|\xff\xd8\xff"  # JPEG
-    rb"|GIF8[79]a"
-    rb"|BM"
-    rb"|II\*\x00|MM\x00\*"  # TIFF
-    rb"|II\xbc[\x00\x01]"  # JPEG XR
-    rb"|RIFF.{4}WEBP"
-    rb"|\x00\x00\x01\x00"  # ICO
-    rb"|\n[\x00\x02-\x05][\x00\x01]"  # PCX
-    rb"|\x00\x00\x00\x0cjP  \r\n\x87\n|\xff\x4f\xff\x51",  # JPEG 2000
-    re.DOTALL,
-)
 
 
 def _is_compressed_metafile(start: bytes) -> bool:
-    """Unpacks a few bytes of a gzip stream, as compressed EMF and WMF are.
+    """Tells whether a metafile is in a gzip stream.
 
     Returns:
-        True if a metafile starts in it.
+        True if one is.
     """
-    if not start.startswith(_GZIP):
-        return False
+    unpacker = zlib.decompressobj(_GZIP_WINDOW)
     try:
-        unpacked = zlib.decompressobj(_GZIP_WINDOW).decompress(
-            start, _METAFILE_BYTES
-        )
+        unpacked = unpacker.decompress(start, _EMF_SIGNATURE_END)
     except zlib.error:
         return False
     return _METAFILE.match(unpacked) is not None
@@ -70,28 +64,31 @@ def is_pdf(start: bytes) -> bool:
     return start.startswith(b"%PDF-")
 
 
-def is_drawing(start: bytes) -> bool:
-    """Refuses a picture that is not in an allowed format.
-
-    An empty picture draws nothing, so it is allowed.
-
-    Args:
-        start: The picture's first bytes, `START_BYTES` of them if it has that
-            many.
+def is_xml(start: bytes) -> bool:
+    """Tells whether a picture is XML, which only an SVG drawing can be.
 
     Returns:
-        True if it is XML, which only an SVG drawing can be.
+        True if it is.
+    """
+    return _XML.match(start) is not None
+
+
+def check(start: bytes) -> None:
+    """Refuses a picture that is not in an allowed format.
+
+    XML passes, to be judged as a drawing, and so does an empty picture, which
+    draws nothing.
+
+    Args:
+        start: The picture's first `START_BYTES` bytes.
 
     Raises:
         errors.RefusedError: It starts as no allowed format does.
     """
-    if _XML.match(start):
-        return True
-    if not (
-        not start
+    if start and not (
+        is_xml(start)
         or _RASTER.match(start)
         or _METAFILE.match(start)
         or _is_compressed_metafile(start)
     ):
         raise errors.RefusedError(*refusals.PICTURE)
-    return False
