@@ -288,6 +288,22 @@ export const vGetTemplatePath = v.object({
  */
 export const vGetTemplateResponse = vTemplate;
 
+export const vGetThumbnailHeaders = v.object({
+  'X-Thumbnail': v.literal('1'),
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
+export const vGetThumbnailPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * A PNG of at most 512 by 512 pixels and 128 KiB.
+ */
+export const vGetThumbnailResponse = v.string();
+
 export const vCreateDocumentBody = vDocumentRequest;
 
 export const vCreateDocumentHeaders = v.object({

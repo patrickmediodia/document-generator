@@ -36,6 +36,9 @@ import type {
   GetTemplateData,
   GetTemplateErrors,
   GetTemplateResponses,
+  GetThumbnailData,
+  GetThumbnailErrors,
+  GetThumbnailResponses,
   HealthData,
   HealthResponses,
   ListRecycleBinData,
@@ -63,6 +66,7 @@ import {
   vDeleteTemplateResponse,
   vGetSessionApiSessionGetResponse,
   vGetTemplateResponse,
+  vGetThumbnailResponse,
   vHealthResponse2,
   vListRecycleBinResponse,
   vListTemplatesResponse,
@@ -183,6 +187,25 @@ export const getTemplate = <ThrowOnError extends boolean = false>(
     responseValidator: async (data) =>
       await v.parseAsync(vGetTemplateResponse, data),
     url: '/api/templates/{template_id}',
+    ...options,
+  });
+
+/**
+ * Get Thumbnail
+ *
+ * Returns the first page of the active template as uploaded, without filling any fields.
+ */
+export const getThumbnail = <ThrowOnError extends boolean = false>(
+  options: Options<GetThumbnailData, ThrowOnError>,
+): RequestResult<GetThumbnailResponses, GetThumbnailErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetThumbnailResponses,
+    GetThumbnailErrors,
+    ThrowOnError
+  >({
+    responseValidator: async (data) =>
+      await v.parseAsync(vGetThumbnailResponse, data),
+    url: '/api/templates/{template_id}/thumbnail',
     ...options,
   });
 

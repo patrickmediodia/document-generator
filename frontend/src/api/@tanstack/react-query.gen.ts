@@ -8,6 +8,7 @@ import {
   finishSignInApiSessionCallbackGet,
   getSessionApiSessionGet,
   getTemplate,
+  getThumbnail,
   health,
   listRecycleBin,
   listTemplates,
@@ -23,6 +24,9 @@ import type {
   GetTemplateData,
   GetTemplateError,
   GetTemplateResponse,
+  GetThumbnailData,
+  GetThumbnailError,
+  GetThumbnailResponse,
   HealthData,
   HealthResponse2,
   ListRecycleBinData,
@@ -154,6 +158,33 @@ export const getTemplateOptions = (options: Options<GetTemplateData>) =>
       return data;
     },
     queryKey: getTemplateQueryKey(options),
+  });
+
+export const getThumbnailQueryKey = (options: Options<GetThumbnailData>) =>
+  createQueryKey('getThumbnail', options);
+
+/**
+ * Get Thumbnail
+ *
+ * Returns the first page of the active template as uploaded, without filling any fields.
+ */
+export const getThumbnailOptions = (options: Options<GetThumbnailData>) =>
+  queryOptions<
+    GetThumbnailResponse,
+    GetThumbnailError,
+    GetThumbnailResponse,
+    ReturnType<typeof getThumbnailQueryKey>
+  >({
+    queryFn: async ({queryKey, signal}) => {
+      const {data} = await getThumbnail({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getThumbnailQueryKey(options),
   });
 
 export const listRecycleBinQueryKey = (options?: Options<ListRecycleBinData>) =>

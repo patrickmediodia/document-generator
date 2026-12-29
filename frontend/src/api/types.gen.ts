@@ -731,6 +731,64 @@ export type GetTemplateResponses = {
 export type GetTemplateResponse =
   GetTemplateResponses[keyof GetTemplateResponses];
 
+export type GetThumbnailData = {
+  body?: never;
+  headers: {
+    'X-Thumbnail': '1';
+    /**
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
+     */
+    'X-Document-Account'?: string;
+  };
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}/thumbnail';
+};
+
+export type GetThumbnailErrors = {
+  /**
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID, or it is in the recycle bin.
+   */
+  404: ErrorResponse;
+  /**
+   * The request is invalid or the template cannot be converted.
+   */
+  422: ErrorResponse;
+  /**
+   * The file of the template is missing or damaged.
+   */
+  500: ErrorResponse;
+  /**
+   * The template store or converter is unavailable, too many requests are waiting, or a download interrupted the thumbnail.
+   */
+  503: ErrorResponse;
+};
+
+export type GetThumbnailError = GetThumbnailErrors[keyof GetThumbnailErrors];
+
+export type GetThumbnailResponses = {
+  /**
+   * A PNG of at most 512 by 512 pixels and 128 KiB.
+   */
+  200: Blob | File;
+};
+
+export type GetThumbnailResponse =
+  GetThumbnailResponses[keyof GetThumbnailResponses];
+
 export type CreateDocumentData = {
   body: DocumentRequest;
   headers?: {

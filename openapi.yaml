@@ -248,6 +248,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}/thumbnail:
+    get:
+      summary: Get Thumbnail
+      description: Returns the first page of the active template as uploaded, without filling any fields.
+      operationId: get_thumbnail
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      - in: header
+        name: X-Thumbnail
+        required: true
+        schema:
+          type: string
+          const: '1'
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+      responses:
+        '200':
+          description: A PNG of at most 512 by 512 pixels and 128 KiB.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                const: nosniff
+            Cross-Origin-Resource-Policy:
+              required: true
+              schema:
+                type: string
+                const: same-origin
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID, or it is in the recycle bin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is invalid or the template cannot be converted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The file of the template is missing or damaged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store or converter is unavailable, too many
+            requests are waiting, or a download interrupted the thumbnail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/templates/{template_id}/documents:
     post:
       summary: Create Document
