@@ -20,6 +20,8 @@ function binOf(...names: string[]) {
     templates: names.map((name) => ({
       id: templateId,
       name,
+      may_delete: true,
+      uploaded_by: null,
       deleted_at: '2026-12-02T12:00:00Z',
       days_left: 7,
       size: 7,

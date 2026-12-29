@@ -48,6 +48,8 @@ async function answer(route: Route, count: number) {
       json: {
         id: templateId(0),
         name: 'Lease',
+        may_delete: true,
+        uploaded_by: null,
         uploaded_at: '2026-12-25T01:00:00Z',
         sha256: '0'.repeat(64),
         fields: fieldsOf(count),

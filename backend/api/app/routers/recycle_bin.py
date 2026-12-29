@@ -41,6 +41,7 @@ def list_recycle_bin(
     openapi_extra=error_responses.ACCOUNT,
     status_code=204,
     responses={
+        403: error_responses.DELETE_FORBIDDEN,
         404: error_responses.error(
             "The recycle bin has no template with this ID."
         ),

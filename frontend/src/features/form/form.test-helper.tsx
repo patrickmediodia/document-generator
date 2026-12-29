@@ -64,6 +64,8 @@ export function templateResponse(fields: Field[], name = 'Offer'): Response {
   return Response.json({
     id: templateId,
     name,
+    may_delete: true,
+    uploaded_by: null,
     uploaded_at: '2026-12-20T12:00:00Z',
     sha256: 'ab'.repeat(32),
     fields,
@@ -77,6 +79,8 @@ export function listResponse(fields: Field[], name = 'Offer'): Response {
       {
         id: templateId,
         name,
+        may_delete: true,
+        uploaded_by: null,
         uploaded_at: '2026-12-20T12:00:00Z',
         sha256: 'ab'.repeat(32),
         field_count: fields.length,

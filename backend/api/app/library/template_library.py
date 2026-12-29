@@ -98,6 +98,8 @@ class TemplateLibrary:
     ) -> Uploaded:
         scan = date_starts.settle(scan)
         template = api_models.Template(
+            may_delete=True,
+            uploaded_by=None,
             id=uuid.uuid4(),
             name=_template_name(filename),
             uploaded_at=self._clock(),
