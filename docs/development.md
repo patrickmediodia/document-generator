@@ -107,6 +107,30 @@ frontend/src/
 
 ESLint enforces the import rules.
 
+### Add a form field or a check
+
+Keep answers in [React Hook Form](https://react-hook-form.com/docs) inside
+`features/form/`. Omit HTML `name` attributes to discourage autofill.
+Never store answers in the browser or load the form developer tools.
+
+For a new field type, [define the API first](http-api.md).
+
+1. Set `start` in [form-template.ts](../frontend/src/features/form/form-template.ts).
+   Use generated names like `f0`. Dots and brackets in Word IDs would create
+   nested values. Keep the IDs for the API.
+2. In [form-field.tsx](../frontend/src/features/form/fields/form-field.tsx),
+   pass `value`, `onChange`, `onBlur` and `ref` from
+   [useController](https://react-hook-form.com/docs/usecontroller) to the Fluent control.
+3. Check how [answers.ts](../frontend/src/features/form/answers.ts) sends cleared values.
+
+For a new check, return a message or `undefined` from `problemOf` in
+[answer-checks.ts](../frontend/src/features/form/answer-checks.ts).
+Unchanged template values always pass. Blanks listed by `blankFields` need
+confirmation. A partial date (`null`) blocks the download.
+
+Test defaults, edits and clearing. Wait for validation before checking messages
+and focus at each limit. In a browser, check keyboard use and the downloaded file.
+
 ### Add a message
 
 1. Describe the event with a [`Message`](../frontend/src/components/message.ts)

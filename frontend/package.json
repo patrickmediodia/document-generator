@@ -22,6 +22,7 @@
     "@tanstack/react-router": "1.172.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-hook-form": "7.94.0",
     "valibot": "^1.6.0"
   },
   "devDependencies": {

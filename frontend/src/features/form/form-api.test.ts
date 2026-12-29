@@ -114,6 +114,7 @@ test('reads a template with every kind of field, in its order', async () => {
       fields: [
         {
           id: 'name:a',
+          name: 'f0',
           label: 'A',
           occurrences: 2,
           type: 'text',
@@ -121,6 +122,7 @@ test('reads a template with every kind of field, in its order', async () => {
         },
         {
           id: 'name:b',
+          name: 'f1',
           label: 'B',
           occurrences: 1,
           type: 'date',
@@ -128,6 +130,7 @@ test('reads a template with every kind of field, in its order', async () => {
         },
         {
           id: 'name:c',
+          name: 'f2',
           label: 'C',
           occurrences: 1,
           type: 'choice',
@@ -137,10 +140,11 @@ test('reads a template with every kind of field, in its order', async () => {
         },
         {
           id: 'name:d',
+          name: 'f3',
           label: 'D',
           occurrences: 1,
           type: 'checkbox',
-          checked: true,
+          start: true,
           differs: false,
         },
       ],

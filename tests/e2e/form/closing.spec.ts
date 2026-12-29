@@ -7,6 +7,7 @@ import type {Page} from '@playwright/test';
 
 import {chooseFile} from '../helpers/files';
 import {expectForm, openForm} from '../helpers/form-template';
+import {holdRequests} from '../helpers/hold-requests';
 import {
   addDocument,
   addTemplates,
@@ -634,4 +635,81 @@ test.describe(() => {
 
     await expectGallery(page);
   });
+});
+
+test('asks on Back in the same instant as typing', async ({page}) => {
+  await openFromCard(page);
+  await client(page).evaluate((box) => {
+    box.addEventListener('input', () => window.history.back(), {once: true});
+  });
+  await client(page).press('a');
+
+  await button(page, 'Keep editing').click();
+  await expect(client(page)).toHaveValue('a');
+  await expect(client(page)).toBeFocused();
+});
+
+async function downloadAndGoBack(page: Page) {
+  const word = button(page, 'Download Word file');
+  await word.evaluate((element) => {
+    element.addEventListener('click', () => window.history.back(), {
+      once: true,
+    });
+  });
+  await word.click();
+}
+
+test('keeps focus in the close question on immediate Back with an invalid date', async ({
+  page,
+}) => {
+  await openFromCard(page);
+  await client(page).fill('Ada');
+  const date = page.getByLabel('Start date');
+  const error = page.getByText('Enter a real date, or clear it');
+  await date.focus();
+  await page.keyboard.type('12');
+  await client(page).click();
+  await expect(error).toBeVisible();
+
+  await downloadAndGoBack(page);
+
+  await expect(button(page, 'Keep editing')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Close without saving?')).toBeHidden();
+  await expect(date).toBeFocused();
+  await expect(error).toBeVisible();
+  expect(
+    await date.evaluate(
+      (input) => input instanceof HTMLInputElement && input.validity.badInput,
+    ),
+  ).toBe(true);
+  await expect(client(page)).toHaveValue('Ada');
+  const sent = (await page.requests()).filter((r) =>
+    r.url().endsWith('/documents'),
+  );
+  expect(sent).toHaveLength(0);
+});
+
+test('asks on immediate Back during a download and keeps later edits', async ({
+  page,
+}) => {
+  await addDocument(page.request, 'Offer', formDocument({checkbox: ['Paid']}));
+  await page.goto('/');
+  await card(page, 'Offer').click();
+  const release = await holdRequests(page, '/api/templates/*/documents');
+  await downloadAndGoBack(page);
+  await button(page, 'Keep editing').click();
+  const paid = page.getByRole('checkbox', {name: 'Paid'});
+  await paid.check();
+
+  const saving = page.waitForEvent('download');
+  release();
+  await saving;
+
+  await expect(
+    page.getByText(/This file doesn't include your latest changes/u),
+  ).toBeVisible();
+  await button(page, 'Close').click();
+  await button(page, 'Keep editing').click();
+  await expect(paid).toBeChecked();
 });

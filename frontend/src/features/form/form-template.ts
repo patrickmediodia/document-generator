@@ -3,6 +3,8 @@ import type {Template, TemplateField} from '@/api/types.gen';
 
 interface FieldBase {
   id: string;
+  /** A simple form name, since Word IDs can look like nested paths. */
+  name: string;
   label: string;
   /** How many places in the document the answer fills. */
   occurrences: number;
@@ -11,7 +13,7 @@ interface FieldBase {
 interface CheckboxField extends FieldBase {
   type: 'checkbox';
   /** Whether the template has the box ticked. */
-  checked: boolean;
+  start: boolean;
   /** Whether the template ticks only some of its places. */
   differs: boolean;
 }
@@ -44,12 +46,12 @@ export interface FormTemplate {
   fields: FormField[];
 }
 
-function toFormField(field: TemplateField): FormField {
+function toFormField(field: TemplateField, index: number): FormField {
   const {id, label, occurrences} = field;
-  const base = {id, label, occurrences};
+  const base = {id, label, occurrences, name: `f${index}`};
   if (field.type === 'checkbox') {
     const {type, checked, differs} = field;
-    return {...base, type, checked, differs};
+    return {...base, type, start: checked, differs};
   }
   const {type, start} = field;
   if (type !== 'choice') {

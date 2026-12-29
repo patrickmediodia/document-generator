@@ -33,7 +33,8 @@ export function ComboboxControl({
   value,
   start,
   options,
-  onAnswer,
+  onChange,
+  onBlur,
   ...field
 }: ComboboxControlProps &
   Omit<ComboboxProps, keyof ComboboxControlProps>): ReactElement {
@@ -70,11 +71,11 @@ export function ComboboxControl({
       selectedOptions={options.includes(value) ? [value] : []}
       onChange={(event) => {
         setTyped(event.target.value);
-        onAnswer(event.target.value);
+        onChange(event.target.value);
       }}
       onOptionSelect={(event, data) => {
         if (isChoice(event)) {
-          onAnswer(data.optionValue ?? '');
+          onChange(data.optionValue ?? '');
           close();
         }
       }}
@@ -83,8 +84,9 @@ export function ComboboxControl({
         const listed =
           value === start ? undefined : listSpelling(options, value);
         if (listed !== undefined && listed !== value) {
-          onAnswer(listed);
+          onChange(listed);
         }
+        onBlur();
       }}
     >
       {keyed(matches).map(({key, option}) => (

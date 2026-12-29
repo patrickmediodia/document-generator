@@ -1,6 +1,7 @@
-/* What the control of every kind of field is given. */
-
+/* The controlled props passed to each Fluent field. */
 export interface ControlProps<Value> {
   value: Value;
-  onAnswer: (value: Value) => void;
+  onChange: (value: Value) => void;
+  onBlur: () => void;
+  ref: (element: HTMLElement | null) => void;
 }

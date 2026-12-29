@@ -7,6 +7,48 @@ const feature = 'src/features/a/a.tsx';
 
 const faults: Fault[] = [
   {
+    fault: 'React Hook Form in another feature',
+    file: feature,
+    code: "import {useForm} from 'react-hook-form';",
+    rule: 'no-restricted-imports',
+    message: 'Only features/form/',
+  },
+  {
+    fault: 'the form developer tools in a form',
+    file: 'src/features/form/fields/a.tsx',
+    code: "import {DevTool} from 'react-hook-form/devtools';",
+    rule: 'no-restricted-syntax',
+    message: 'developer tools',
+  },
+  {
+    fault: 'the form developer tools loaded on demand',
+    file: 'src/app/a.tsx',
+    code: "void import('react-hook-form/devtools');",
+    rule: 'no-restricted-syntax',
+    message: 'developer tools',
+  },
+  {
+    fault: 'React Hook Form in the build configuration',
+    file: 'vite.config.ts',
+    code: "import {useForm} from 'react-hook-form';",
+    rule: 'no-restricted-imports',
+    message: 'Only features/form/',
+  },
+  {
+    fault: 'React Hook Form loaded with a template literal',
+    file: 'src/app/a.tsx',
+    code: 'void import(`react-hook-form`);',
+    rule: 'no-restricted-syntax',
+    message: 'Import React Hook Form directly',
+  },
+  {
+    fault: 'the form developer tools loaded in a form test',
+    file: 'src/features/form/a.test.tsx',
+    code: 'void import(`react-hook-form/devtools`);',
+    rule: 'no-restricted-syntax',
+    message: 'developer tools',
+  },
+  {
     fault: 'a message bar in a feature',
     file: feature,
     code: "import {MessageBar as Bar} from '@fluentui/react-components';",
@@ -180,6 +222,28 @@ test.each(['src/app/a.tsx', 'src/routes/a.tsx', 'src/components/a.tsx'])(
   async (file) => {
     const code = "import {useRouter} from '@tanstack/react-router';";
     const rule = 'no-restricted-imports';
+    expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
+  },
+  lintTimeout,
+);
+
+test(
+  'lint lets the form control its fields',
+  async () => {
+    const file = 'src/features/form/fields/a.tsx';
+    const code = "import {useController} from 'react-hook-form';";
+    const rule = 'no-restricted-imports';
+    expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
+  },
+  lintTimeout,
+);
+
+test(
+  'lint lets the app load a local module with a template literal',
+  async () => {
+    const file = 'src/app/a.tsx';
+    const code = 'void import(`./form`);';
+    const rule = 'no-restricted-syntax';
     expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
   },
   lintTimeout,

@@ -1,6 +1,6 @@
 /* Asks for the document, saves it, and remembers how that went. */
 import {useAnnounce} from '@fluentui/react-components';
-import {useMutation} from '@tanstack/react-query';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useLatestMessage} from '@/components/message';
@@ -8,7 +8,7 @@ import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
 import {answersToSend} from '../answers';
-import type {Answers} from '../answers';
+import type {FormValues} from '../answers';
 import {createDocument} from '../form-api';
 import type {DocumentFormat} from '../form-api';
 import type {FormField} from '../form-template';
@@ -19,8 +19,7 @@ import {saveFile} from './save-file';
 export type Outcome =
   /** The form has fields to correct, so nothing was sent. */
   | {kind: 'invalid'; count: number}
-  /** The file holds these answers, which may have changed meanwhile. */
-  | {kind: 'saved'; fileName: string; answers: Answers}
+  | {kind: 'saved'; fileName: string}
   | {kind: 'failed'; reason: string | undefined}
   | BinOutcome;
 
@@ -51,6 +50,7 @@ interface Download {
   id: number;
   outcome: Outcome | undefined;
   isPreparing: boolean;
+  isPreparingNow: () => boolean;
   /**
    * The kind of file being made. Null while a restore runs, whose answer a
    * download would replace, so none can be asked for either.
@@ -63,7 +63,7 @@ interface Download {
   format: DocumentFormat;
   /** The template turned out to be deleted. */
   isGone: boolean;
-  send: (answers: Answers, format: DocumentFormat) => void;
+  send: (answers: FormValues, format: DocumentFormat) => void;
   report: (outcome: Outcome) => void;
   /** Takes the result off the screen. */
   dismiss: () => void;
@@ -88,14 +88,14 @@ interface DownloadTarget {
   templateId: string;
   templateName: string;
   fields: readonly FormField[];
-  onSaved: (answers: Answers) => void;
+  onSaved: (answers: FormValues) => void;
   /** What to say from the start. */
   restored: Outcome | undefined;
 }
 
 interface Asked {
   format: DocumentFormat;
-  answers: Answers;
+  answers: FormValues;
   signal: AbortSignal;
 }
 
@@ -109,7 +109,10 @@ function useDocument({
   const sentRef = useRef<AbortController>(null);
   const cancel = useCallback(() => sentRef.current?.abort(), []);
   useEffect(() => cancel, [cancel]);
+  const client = useQueryClient();
+  const mutationKey = ['document', templateId];
   const {mutate, isPending} = useMutation({
+    mutationKey,
     // The answers are kept no longer than the form.
     gcTime: 0,
     mutationFn: async ({format, answers, signal}: Asked) =>
@@ -122,7 +125,7 @@ function useDocument({
       const fileName = `${templateName}.${extensions[format]}`;
       saveFile(file, fileName);
       onSaved(answers);
-      report({kind: 'saved', fileName, answers});
+      report({kind: 'saved', fileName});
     },
     onError(error) {
       const failure = failureOf(error);
@@ -134,7 +137,8 @@ function useDocument({
 
   return {
     isPreparing: isPending,
-    make: (answers: Answers, format: DocumentFormat) => {
+    isPreparingNow: () => client.isMutating({mutationKey}) > 0,
+    make: (answers: FormValues, format: DocumentFormat) => {
       sentRef.current = new AbortController();
       mutate({format, answers, signal: sentRef.current.signal});
     },
@@ -176,7 +180,7 @@ export function useDownload({
     },
   );
 
-  const {isPreparing, make, cancel} = useDocument({
+  const {isPreparing, isPreparingNow, make, cancel} = useDocument({
     templateId,
     templateName,
     fields,
@@ -188,6 +192,7 @@ export function useDownload({
     id,
     outcome,
     isPreparing,
+    isPreparingNow,
     preparing: preparingOf(isRestoring, isPreparing, format),
     isRestoring,
     restore: () => restore(templateName),
@@ -195,6 +200,9 @@ export function useDownload({
     format,
     isGone,
     send(answers, asked) {
+      if (isPreparingNow()) {
+        return;
+      }
       clear();
       setFormat(asked);
       announce('Preparing…', {polite: true});

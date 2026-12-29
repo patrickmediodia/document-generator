@@ -17,7 +17,7 @@ export function DropdownControl({
   value,
   label,
   options,
-  onAnswer,
+  onChange,
   ...field
 }: DropdownControlProps &
   Omit<DropdownProps, keyof DropdownControlProps>): ReactElement {
@@ -32,7 +32,7 @@ export function DropdownControl({
       placeholder="Choose an option"
       value={value}
       selectedOptions={value === '' ? [] : [value]}
-      onOptionSelect={(_event, data) => onAnswer(data.optionValue ?? '')}
+      onOptionSelect={(_event, data) => onChange(data.optionValue ?? '')}
     >
       {keyed(options).map(({key, option}) => (
         <Option key={key}>{option}</Option>

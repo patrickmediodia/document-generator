@@ -4,14 +4,15 @@
  */
 import {useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
+import {useFormState, useWatch} from 'react-hook-form';
+import type {UseFormReturn} from 'react-hook-form';
 
 import {MessageArea} from '@/components/message-area';
 
-import {blankFields, problemOf} from '../answer-checks';
+import {blankFields} from '../answer-checks';
 import {hasAnswers} from '../answers';
-import type {Answers} from '../answers';
+import type {FormValues} from '../answers';
 import type {DocumentFormat} from '../form-api';
-import {focusField} from '../fields/focus-field';
 import type {FormField} from '../form-template';
 import {BlankFieldsDialog} from './blank-fields-dialog';
 import {BottomBar} from './bottom-bar';
@@ -21,8 +22,8 @@ import type {useDownload} from './use-download';
 
 interface FormActionsProps {
   fields: readonly FormField[];
-  answers: Answers;
-  unfinishedDates: ReadonlySet<string>;
+  form: UseFormReturn<FormValues>;
+  checkingDownloadRef: RefObject<boolean>;
   download: ReturnType<typeof useDownload>;
   templateName: string;
   /** A question about the whole form has come up, which ends this one's. */
@@ -37,7 +38,7 @@ function useDownloadRefs() {
   return {word: wordRef, pdf: pdfRef};
 }
 
-/** Focuses a button once a dialog has let go of focus. */
+// Fluent does not restore button focus after a mouse click in Firefox.
 function focusLater(ref: RefObject<HTMLButtonElement | null>) {
   requestAnimationFrame(() => ref.current?.focus());
 }
@@ -57,7 +58,6 @@ function ClearQuestion({buttonRef, onClose, onClear}: ClearQuestionProps) {
       goOnLabel="Clear"
       onStay={() => {
         onClose();
-        // As for the download.
         focusLater(buttonRef);
       }}
       onGoOn={onClear}
@@ -72,15 +72,18 @@ function ClearQuestion({buttonRef, onClose, onClear}: ClearQuestionProps) {
 
 interface FeedbackProps extends Pick<
   FormActionsProps,
-  'download' | 'answers' | 'templateName'
+  'download' | 'templateName'
 > {
+  hasAnswers: boolean;
+  hasLaterChanges: boolean;
   buttonRef: RefObject<HTMLButtonElement | null>;
   retry: () => void;
 }
 
 function Feedback({
   download,
-  answers,
+  hasAnswers: keepsAnswers,
+  hasLaterChanges,
   templateName,
   buttonRef,
   retry,
@@ -91,7 +94,12 @@ function Feedback({
       id={download.id}
       message={
         outcome &&
-        describeOutcome(outcome, {format, name: templateName, answers})
+        describeOutcome(outcome, {
+          format,
+          name: templateName,
+          hasAnswers: keepsAnswers,
+          hasLaterChanges,
+        })
       }
       disableDismiss={download.isRestoring}
       isBusy={() => download.isRestoring}
@@ -111,21 +119,33 @@ function Feedback({
   );
 }
 
-export function FormActions({
-  fields,
-  answers,
-  unfinishedDates,
-  download,
-  templateName,
-  isInterrupted,
-  onClear,
-}: FormActionsProps): ReactElement {
-  // A question about blank fields keeps the kind of file that it is asked for.
-  const [asked, setAsked] = useState<
-    {blanksBefore: DocumentFormat} | 'clear'
-  >();
+type Question = {blanksBefore: DocumentFormat; blanks: FormField[]} | 'clear';
+
+function useAnswerSummary({fields, form: {control}}: FormActionsProps) {
+  const {isDirty} = useFormState({control});
+  const {blankCount, changed} = useWatch({
+    control,
+    compute: (values) => ({
+      blankCount: blankFields(fields, values).length,
+      changed: hasAnswers(fields, values),
+    }),
+  });
+  return {isDirty, blankCount, changed};
+}
+
+export function FormActions(props: FormActionsProps): ReactElement {
+  const {
+    fields,
+    checkingDownloadRef,
+    form: {getValues, handleSubmit, setFocus},
+    download,
+    templateName,
+    isInterrupted,
+    onClear,
+  } = props;
+  const [asked, setAsked] = useState<Question>();
   const {outcome, preparing, format, send, report} = download;
-  const blanks = blankFields(fields, answers);
+  const {isDirty, blankCount, changed} = useAnswerSummary(props);
   const downloadRefs = useDownloadRefs();
   const clearRef = useRef<HTMLButtonElement>(null);
   if (isInterrupted && asked !== undefined) {
@@ -133,22 +153,27 @@ export function FormActions({
   }
 
   function start(chosen: DocumentFormat) {
-    if (preparing !== undefined || download.restoreRunning()) {
+    if (
+      checkingDownloadRef.current ||
+      preparing !== undefined ||
+      download.restoreRunning()
+    ) {
       return;
     }
-    const wrong = fields.filter(
-      ({id, type}) =>
-        problemOf(type, answers[id], unfinishedDates.has(id)) !== undefined,
-    );
-    const [first] = wrong;
-    if (first) {
-      report({kind: 'invalid', count: wrong.length});
-      focusField(first.id);
-    } else if (blanks.length > 0) {
-      setAsked({blanksBefore: chosen});
-    } else {
-      send(answers, chosen);
-    }
+    const blanks = blankFields(fields, getValues());
+    checkingDownloadRef.current = blanks.length === 0;
+    void handleSubmit(
+      (values) => {
+        if (blanks.length > 0) {
+          setAsked({blanksBefore: chosen, blanks});
+        } else {
+          send(values, chosen);
+        }
+      },
+      (errors) => report({kind: 'invalid', count: Object.keys(errors).length}),
+    )().finally(() => {
+      checkingDownloadRef.current = false;
+    });
   }
 
   function close() {
@@ -160,7 +185,7 @@ export function FormActions({
     close();
     requestAnimationFrame(() => {
       if (field) {
-        focusField(field.id);
+        setFocus(field.name);
       }
     });
   }
@@ -168,11 +193,12 @@ export function FormActions({
   return (
     <>
       <BottomBar
-        blankCount={blanks.length}
+        blankCount={blankCount}
         message={
           <Feedback
             download={download}
-            answers={answers}
+            hasAnswers={changed}
+            hasLaterChanges={isDirty}
             templateName={templateName}
             buttonRef={downloadRefs[format]}
             retry={() => start(format)}
@@ -181,19 +207,18 @@ export function FormActions({
         // It cannot work until the template is restored.
         isBlocked={outcome?.kind === 'binned'}
         preparing={preparing}
-        onClear={hasAnswers(answers) ? () => setAsked('clear') : undefined}
+        onClear={changed ? () => setAsked('clear') : undefined}
         onDownload={start}
         downloadRefs={downloadRefs}
         clearRef={clearRef}
       />
       {typeof asked === 'object' && (
         <BlankFieldsDialog
-          fields={blanks}
-          onKeepEditing={() => focusAfterClosing(blanks[0])}
+          fields={asked.blanks}
+          onKeepEditing={() => focusAfterClosing(asked.blanks[0])}
           onDownload={() => {
             close();
-            send(answers, asked.blanksBefore);
-            // Fluent does not do this after a mouse click in Firefox.
+            send(getValues(), asked.blanksBefore);
             focusLater(downloadRefs[asked.blanksBefore]);
           }}
           onDismiss={close}

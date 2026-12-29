@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {fireEvent, screen} from '@testing-library/react';
+import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
 import {
@@ -89,11 +89,11 @@ test('takes 10,000 characters, and says at once that more is too long', async ()
 
   write(notes, 'a'.repeat(10_001));
 
-  expect(screen.getByRole('alert').textContent).toContain(error);
+  expect((await screen.findByRole('alert')).textContent).toContain(error);
   expect(notes.getAttribute('aria-invalid')).toBe('true');
   expect(notes.value).toHaveLength(10_001);
   write(notes, 'a');
-  expect(screen.queryByText(error)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(error)).toBeNull());
 });
 
 test('shows an unfinished date on leaving, until it is fixed', async () => {
@@ -107,7 +107,7 @@ test('shows an unfinished date on leaving, until it is fixed', async () => {
 
   expect(screen.queryByText(error)).toBeNull();
   fireEvent.blur(start);
-  expect(screen.getByRole('alert').textContent).toContain(error);
+  expect((await screen.findByRole('alert')).textContent).toContain(error);
 
   isBad = false;
   write(start, '2026-12-24');
@@ -134,7 +134,7 @@ test('keeps a date message away while the date is corrected', async () => {
   expect(screen.queryByText(error)).toBeNull();
 
   fireEvent.blur(start);
-  expect(screen.getByRole('alert').textContent).toContain(error);
+  expect((await screen.findByRole('alert')).textContent).toContain(error);
 });
 
 test('asks for a four-digit year once the date field is left', async () => {
@@ -146,24 +146,24 @@ test('asks for a four-digit year once the date field is left', async () => {
   write(start, '0026-01-05');
   expect(screen.queryByText(error)).toBeNull();
   fireEvent.blur(start);
-  expect(screen.getByRole('alert').textContent).toContain(error);
+  expect((await screen.findByRole('alert')).textContent).toContain(error);
 
   write(start, '1898-05-14');
   fireEvent.blur(start);
-  expect(screen.queryByText(error)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(error)).toBeNull());
 
   write(start, '1000-01-01');
   fireEvent.blur(start);
-  expect(screen.queryByText(error)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(error)).toBeNull());
 
   write(start, '0999-12-31');
   fireEvent.blur(start);
-  expect(screen.getByRole('alert').textContent).toContain(error);
+  expect((await screen.findByRole('alert')).textContent).toContain(error);
 
   write(start, '');
   write(textbox('Note'), '0026-01-05');
   fireEvent.blur(textbox('Note'));
-  expect(screen.queryByText(error)).toBeNull();
+  await waitFor(() => expect(screen.queryByText(error)).toBeNull());
 });
 
 test('offers no year of more than four digits', async () => {
