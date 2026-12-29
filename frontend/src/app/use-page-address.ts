@@ -69,33 +69,26 @@ function leaves(shown: string | undefined) {
   return shown !== undefined && templateIdIn(window.location.hash) !== shown;
 }
 
-/**
- * Keeps the page that is on screen, and calls onReturn for an address that
- * leaves a form or the recycle bin, before the page is drawn anew.
- */
 function useShownPage(onReturn: () => void) {
   const [page, setPage] = useState(() => nextPage(window.location.hash));
   // Read by listeners, which can run again before the page is drawn anew.
-  const shownRef = useRef(page.openId);
-  const addressRef = useRef(window.location.hash);
+  const pageRef = useRef(page);
   function showPage(address: string) {
-    shownRef.current = templateIdIn(address);
-    setPage((before) => nextPage(address, before));
-    const last = nextPage(addressRef.current);
-    addressRef.current = address;
-    if (nextPage(address, last).galleryVisit > last.galleryVisit) {
+    const before = pageRef.current;
+    pageRef.current = nextPage(address, before);
+    setPage(pageRef.current);
+    if (pageRef.current.galleryVisit > before.galleryVisit) {
       onReturn();
     }
   }
-  return {page, shownRef, showPage};
+  return {page, pageRef, showPage};
 }
 
 export function usePageAddress(
   hasSomethingToLose: () => boolean,
-  /** The address has left a form or the recycle bin. */
   onReturn: () => void,
 ): PageAddress {
-  const {page, shownRef, showPage} = useShownPage(onReturn);
+  const {page, pageRef, showPage} = useShownPage(onReturn);
   const [isAsking, setIsAsking] = useState(false);
   const [entries] = useState(createHistoryEntries);
   const formEntryRef = useRef(0);
@@ -132,7 +125,7 @@ export function usePageAddress(
     if (!isNewAddress && moveRef.current === undefined) {
       return;
     }
-    const shown = shownRef.current;
+    const shown = pageRef.current.openId;
     if (moveRef.current === 'returning' && shown !== undefined) {
       arrive(shown);
       return;
@@ -186,7 +179,7 @@ export function usePageAddress(
     },
     stay() {
       setIsAsking(false);
-      const shown = shownRef.current;
+      const shown = pageRef.current.openId;
       if (shown === undefined || templateIdIn(window.location.hash) === shown) {
         return;
       }
@@ -198,7 +191,7 @@ export function usePageAddress(
     },
     leave() {
       setIsAsking(false);
-      if (templateIdIn(window.location.hash) === shownRef.current) {
+      if (templateIdIn(window.location.hash) === pageRef.current.openId) {
         takeAway();
       } else {
         show();

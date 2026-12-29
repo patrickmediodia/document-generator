@@ -1,8 +1,8 @@
 /* Makes the client that keeps the server's data, with the app's defaults. */
 import {notifyManager, QueryClient} from '@tanstack/react-query';
 
-// By default, Query's news waits for a timer and can reach the page a redraw
-// after the app's own state. Tests with fake timers need no timer for it either.
+// Query's own timer can bring its news a redraw after the app's state, and
+// tests with fake timers would have to drive it.
 notifyManager.setScheduler(queueMicrotask);
 
 export function createQueryClient(): QueryClient {

@@ -1,7 +1,4 @@
-/*
- * Sets up the generated client: where it sends, how long it waits, and what it
- * throws when a request ends without data.
- */
+/* Sets up the generated client's requests and the failures that they throw. */
 import type {CreateClientConfig} from '@/api/client.gen';
 
 import {ApiFailure, readRefusal} from './api-failure';
@@ -11,11 +8,6 @@ function isEmpty(method: string, status: number, body: ArrayBuffer): boolean {
   return status === 204 ? method !== 'DELETE' : body.byteLength === 0;
 }
 
-/**
- * A successful answer with all of its body, or else the failure that it is.
- *
- * @throws ApiFailure for a refusal, or for a success without content.
- */
 async function successOf(
   method: string,
   response: Response,
@@ -32,7 +24,6 @@ async function successOf(
   return new Response(status === 204 ? null : body, {status, headers});
 }
 
-/** A `fetch` that waits this long for the whole answer. */
 export function fetchWithin(timeLimitMs: number): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
@@ -40,15 +31,12 @@ export function fetchWithin(timeLimitMs: number): typeof fetch {
     // Not AbortSignal.timeout, which fake timers don't drive.
     const timer = setTimeout(() => limit.abort(), timeLimitMs);
     try {
-      const response = await fetch(request, {
-        signal: AbortSignal.any([request.signal, limit.signal]),
-      });
+      const signal = AbortSignal.any([request.signal, limit.signal]);
+      const response = await fetch(request, {signal});
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.
       const body = await response.arrayBuffer();
-      // An answer that comes after either does not count.
-      request.signal.throwIfAborted();
-      limit.signal.throwIfAborted();
+      signal.throwIfAborted();
       return await successOf(request.method, response, body);
     } catch (error) {
       if (request.signal.aborted) {
@@ -63,7 +51,6 @@ export function fetchWithin(timeLimitMs: number): typeof fetch {
   };
 }
 
-/** The generated client calls this once, to learn its settings. */
 export const createClientConfig: CreateClientConfig = (config) => ({
   ...config,
   baseUrl: window.location.origin,

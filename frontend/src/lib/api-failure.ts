@@ -2,7 +2,6 @@
 import type {TemplateName} from '@/api/types.gen';
 import {vErrorResponse, vTemplateName} from '@/api/valibot.gen';
 
-/** How a request ended without data. */
 export type Failure =
   | {
       kind: 'refused';
@@ -16,7 +15,6 @@ export type Failure =
   | {kind: 'unanswered'}
   | {kind: 'cancelled'};
 
-/** What a request throws when it ends without data. */
 export class ApiFailure extends Error {
   readonly failure: Failure;
 
@@ -27,16 +25,11 @@ export class ApiFailure extends Error {
   }
 }
 
-/** How the request behind a thrown error ended. Unknown errors say nothing. */
 export function failureOf(error: unknown): Failure {
   return error instanceof ApiFailure ? error.failure : {kind: 'unanswered'};
 }
 
-/**
- * Drops an answer whose caller has left while it was being checked.
- *
- * @throws ApiFailure if the signal has aborted.
- */
+/** Drops an answer whose caller has left while it was being checked. */
 export function dropIfLeft(signal: AbortSignal): void {
   if (signal.aborted) {
     throw new ApiFailure({kind: 'cancelled'});
@@ -49,7 +42,6 @@ async function readSameName(value: unknown): Promise<TemplateName | undefined> {
   return checked.issues ? undefined : checked.value;
 }
 
-/** Reads the API's reason for refusing, if the body has one. */
 export async function readRefusal(
   status: number,
   body: unknown,
