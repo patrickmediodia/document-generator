@@ -18,8 +18,10 @@ from app.word.package import archive
 from app.word.package import parts
 from app.word.package import xml_reading
 from app.word.rules import part_types
+from app.word.rules import pictures
 from app.word.rules import relationship_uses
 from app.word.rules import relationships
+from app.word.rules import svg_pictures
 from app.word.rules import workbooks
 from app.word.rules import xml_parts
 
@@ -114,6 +116,40 @@ def _xml_targets(root: etree._Element) -> Iterator[str]:
             yield node.get("Target", "")
 
 
+def _picture_names(source: str, root: etree._Element) -> Iterator[str]:
+    """Finds the parts that the relationships of one part say are pictures.
+
+    Yields:
+        The lower-case name of each, in both readings of a "%" escape.
+    """
+    targets = [
+        node.get("Target", "")
+        for node in parts.relationship_elements(root)
+        if relationships.leads_to_picture(node)
+    ]
+    yield from parts.linked_names(source, targets)
+    escaped = (target for target in targets if "%" in target)
+    yield from parts.linked_names(source, escaped, decoded=False)
+
+
+def _drawings(package: archive.Archive, names: Iterable[str]) -> Iterator[str]:
+    """Judges how each picture starts.
+
+    Args:
+        package: The document.
+        names: The pictures that it holds.
+
+    Yields:
+        The name of each picture that is XML, so must be a drawing.
+
+    Raises:
+        errors.RefusedError: A picture is not in an allowed format.
+    """
+    for name in names:
+        if pictures.is_drawing(package.start(name, pictures.START_BYTES)):
+            yield name
+
+
 class _Labels(NamedTuple):
     """What the relationships say that the other parts are."""
 
@@ -121,6 +157,10 @@ class _Labels(NamedTuple):
     used: dict[str, dict[str, frozenset[str]]]
     # The parts that a relationship's type says are XML.
     xml: set[str]
+    # The parts that link to each of those, by the linked part.
+    linkers: dict[str, list[str]]
+    # The pictures that are XML, so must be drawings.
+    drawings: set[str]
 
 
 def _check_relationship_parts(
@@ -141,9 +181,10 @@ def _check_relationship_parts(
     Raises:
         errors.RefusedError: A relationship or a workbook is not allowed.
     """
-    found = _Labels({}, set())
+    found = _Labels({}, set(), {}, set())
     shared: dict[frozenset[str], frozenset[str]] = {}
     checked: set[str] = set()
+    shown: set[str] = set()
     for name in package.names:
         if not name.endswith(".rels"):
             continue
@@ -152,11 +193,21 @@ def _check_relationship_parts(
         targets = _checked_workbook_targets(root, source, types.get(source))
         linked = parts.linked_names(source, targets)
         _check_workbooks(package, linked, checked)
+        xml = list(parts.linked_names(source, _xml_targets(root)))
+        found.xml.update(xml)
         # Only the list in the _rels folder beside a part is that part's.
         if name == parts.rels_name(source):
             found.used[source] = _types_by_id(root, shared)
-        found.xml.update(parts.linked_names(source, _xml_targets(root)))
+            for part in xml:
+                found.linkers.setdefault(part, []).append(source)
+        # A name can be long, so those of no part are not kept.
+        shown.update(
+            name
+            for name in _picture_names(source, root)
+            if name in package.names
+        )
         left.read(name, root, has_fields=False)
+    found.drawings.update(_drawings(package, shown))
     return found
 
 
@@ -186,14 +237,20 @@ def _check_parts(
     kept: dict[str, etree._Element] = {}
     # A part is judged by its relationships, so they are all read first.
     labels = _check_relationship_parts(package, types, left)
-    read = wanted | labels.xml
+    read = wanted | labels.xml | labels.drawings
     _check_xml_size(package, types, read)
     for name in package.names:
         if name in read or parts.is_xml(name, types[name]):
             root = xml_reading.parse(package.read(name))
+            if name in labels.drawings and root.tag != svg_pictures.ROOT:
+                raise errors.RefusedError(*refusals.PICTURE)
             # A relationships part too, as it can be linked to as content.
             xml_parts.check(name, root)
-            relationship_uses.check(root, labels.used.get(name, {}))
+            relationship_uses.check(
+                root,
+                labels.used.get(name, {}),
+                [labels.used[s] for s in labels.linkers.get(name, ())],
+            )
             # Its links were read above.
             if name in wanted or not name.endswith(".rels"):
                 left.read(name, root, has_fields=name in wanted)

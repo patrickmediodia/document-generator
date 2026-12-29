@@ -284,7 +284,9 @@ def test_checks_a_relationships_part_as_content_too(
         links=((kind, target),),
     )
 
-    _refuses(data, "imported file")
+    # As a picture, it is XML that is not a drawing.
+    pictured = (kind, target) == ("image", "a.rels")
+    _refuses(data, "picture" if pictured else "imported file")
 
 
 def test_refuses_a_target_that_names_its_own_folder() -> None:
@@ -373,8 +375,11 @@ def test_checks_such_a_part_that_another_part_links_to() -> None:
 )
 def test_leaves_a_part_that_its_label_says_is_binary(kind: str) -> None:
     """Checks the types whose parts are not XML."""
+    # A picture must also start as one.
+    pictures = ("image", "/hdphoto")
+    content = b"\x89PNG\r\n\x1a\n" if kind.endswith(pictures) else b"\0\1"
     data = documents.docx(
-        parts={_UNNAMED: b"\0\1"},
+        parts={_UNNAMED: content},
         links=((kind, "a.bin"),),
         types={_UNNAMED: "application/octet-stream"},
     )

@@ -21,11 +21,19 @@ _FIELD_PARTS = tuple(
 )
 
 
-def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
+def linked_names(
+    source: str, targets: Iterable[str], *, decoded: bool = True
+) -> Iterator[str]:
     """Finds the parts that relationships of one part point to.
 
     Targets that differ only in spelling are resolved once, because the
     source's name can be long and a target can be repeated many times.
+
+    Args:
+        source: The part's name.
+        targets: The targets as the relationships write them.
+        decoded: Whether "%" escapes stand for other characters. LibreOffice
+            opens a picture by the name as it is written.
 
     Yields:
         The lower-case name each distinct target points to.
@@ -33,7 +41,8 @@ def linked_names(source: str, targets: Iterable[str]) -> Iterator[str]:
     folder = posixpath.join("/", posixpath.dirname(source))
     seen: set[str] = set()
     for target in targets:
-        path = posixpath.normpath(urllib.parse.unquote(target)).lower()
+        written = urllib.parse.unquote(target) if decoded else target
+        path = posixpath.normpath(written).lower()
         if path not in seen:
             seen.add(path)
             joined = posixpath.join(folder, path)

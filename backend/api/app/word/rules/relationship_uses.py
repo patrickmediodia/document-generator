@@ -4,13 +4,14 @@ LibreOffice finds the part that an element names by the relationship's ID
 alone, so the type says what a part is only if the element agrees.
 """
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 
 from lxml import etree
 
 from app import errors
 from app.word import markup
 from app.word import refusals
+from app.word.rules import relationships
 
 _OFFICE = f"{markup.OFFICE_RELATIONSHIPS}/"
 _LINK = f"{_OFFICE}hyperlink"
@@ -24,6 +25,22 @@ _NEEDED = {
     "headerReference": f"{_OFFICE}header",
     "footerReference": f"{_OFFICE}footer",
 }
+_FONT = ("embedRegular", "embedBold", "embedItalic", "embedBoldItalic")
+# The only elements that can use each type whose parts no rule reads.
+_UNREAD: dict[str, tuple[str, ...]] = {
+    **dict.fromkeys(
+        relationships.NOT_XML
+        - relationships.PICTURE_KINDS
+        - {_LINK, _TEMPLATE},
+        (),
+    ),
+    f"{_OFFICE}font": _FONT,
+    f"{_OFFICE}package": ("externalData",),
+    f"{_OFFICE}printerSettings": ("printerSettings",),
+}
+# A diagram's data names its drawing so, in the list of the part that shows
+# the diagram.
+_DRAWING_NAME = "relId"
 # How the attributes that name a relationship start.
 _RELATIONSHIP_ATTRIBUTES = (
     f"{{{markup.OFFICE_RELATIONSHIPS}}}",
@@ -46,32 +63,63 @@ def _fits(element: str, kind: str) -> bool:
     needed = _NEEDED.get(element)
     if needed is not None:
         return kind == needed
+    if kind in _UNREAD:
+        return element in _UNREAD[kind]
     return kind != _LINK and (
         kind != _TEMPLATE or element == "attachedTemplate"
     )
 
 
-def check(root: etree._Element, kinds: Mapping[str, Collection[str]]) -> None:
+def _judge(element: str, kinds: Collection[str]) -> None:
+    """Refuses an element that cannot use each of these types.
+
+    Raises:
+        errors.RefusedError: It needs another type.
+    """
+    if not all(_fits(element, kind) for kind in kinds):
+        raise errors.RefusedError(*refusals.MISLABELLED)
+
+
+def _uses(root: etree._Element) -> tuple[set[tuple[str, str]], set[str]]:
+    """Finds the relationships that a part names, each once.
+
+    Returns:
+        Each element with the ID it names, and the IDs that name the drawings
+        of diagrams.
+    """
+    named: set[tuple[str, str]] = set()
+    drawings: set[str] = set()
+    for node in root.iter(etree.Element):
+        for attribute, key in node.items():
+            if attribute == _DRAWING_NAME:
+                drawings.add(str(key))
+            elif str(attribute).startswith(_RELATIONSHIP_ATTRIBUTES):
+                named.add((etree.QName(node).localname, str(key)))
+    return named, drawings
+
+
+def check(
+    root: etree._Element,
+    own: Mapping[str, Collection[str]],
+    shown_by: Sequence[Mapping[str, Collection[str]]],
+) -> None:
     """Refuses a part that uses a relationship as something it is not.
 
     Args:
         root: The part's root element.
-        kinds: The types of the part's relationships, by their IDs.
+        own: The types of the part's relationships, by their IDs.
+        shown_by: The same for each part that links to this one.
 
     Raises:
         errors.RefusedError: An element needs another type.
     """
-    if not kinds:
+    # A large drawing has nothing to judge.
+    if not own and not shown_by:
         return
-    # A part can use one relationship a great many times.
-    judged: set[tuple[str, str]] = set()
-    for node in root.iter(etree.Element):
-        for attribute, key in node.items():
-            if str(attribute).startswith(_RELATIONSHIP_ATTRIBUTES):
-                element = etree.QName(node).localname
-                use = (element, str(key))
-                if use not in judged:
-                    types = kinds.get(use[1], ())
-                    if not all(_fits(element, kind) for kind in types):
-                        raise errors.RefusedError(*refusals.MISLABELLED)
-                    judged.add(use)
+    named, drawings = _uses(root)
+    for element, key in named:
+        _judge(element, own.get(key, ()))
+    for kinds in shown_by:
+        # Goes through the smaller of the two, however long the other is.
+        for key in kinds.keys() & drawings:
+            _judge(_DRAWING_NAME, kinds[key])

@@ -80,8 +80,15 @@ _LISTED = (
 )
 
 
+# The types whose parts are drawn as pictures.
+PICTURE_KINDS = frozenset(
+    (
+        f"{_OFFICE}image",
+        "http://schemas.microsoft.com/office/2007/relationships/hdphoto",
+    )
+)
 # The listed types whose parts are not XML.
-_NOT_XML = (
+NOT_XML = (
     _all(_OFFICE, "image font printerSettings package hyperlink")
     | {_TEMPLATE}
     | _all(
@@ -108,7 +115,19 @@ def leads_to_xml(node: etree._Element) -> bool:
     Returns:
         True if it does.
     """
-    return node.get("Type", "") not in _NOT_XML
+    return node.get("Type", "") not in NOT_XML
+
+
+def leads_to_picture(node: etree._Element) -> bool:
+    """Tells whether a relationship's type means that its part is a picture.
+
+    Args:
+        node: One Relationship element that is allowed.
+
+    Returns:
+        True if it does.
+    """
+    return node.get("Type", "") in PICTURE_KINDS
 
 
 def folder_depth(source: str) -> int:
@@ -179,7 +198,7 @@ def _check_inside(kind: str, target: str, depth: int) -> None:
             raise errors.RefusedError(*refusals.LINK)
     elif addresses.is_address(target):
         raise errors.RefusedError(*refusals.LINKED_CONTENT)
-    elif not _is_plain(target, depth, xml=kind not in _NOT_XML):
+    elif not _is_plain(target, depth, xml=kind not in NOT_XML):
         raise errors.RefusedError(*refusals.MISLABELLED)
 
 
