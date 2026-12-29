@@ -5,8 +5,8 @@ import hmac
 import time
 
 from app import api_models
-from app.sign_in import registry
-from app.sign_in import settings
+from app.authentication import registry
+from app.authentication import settings
 
 MAX_AGE = 43200
 

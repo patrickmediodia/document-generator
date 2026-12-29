@@ -13,8 +13,8 @@ from joserfc import jwk
 from joserfc import jwt
 
 from app import api_models
+from app.authentication import installation
 from app.processing import uploads
-from app.sign_in import installation
 from app.web import exception_handlers
 
 _EVENT = "http://schemas.openid.net/event/backchannel-logout"

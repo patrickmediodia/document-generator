@@ -9,7 +9,7 @@ from fastapi import testclient
 import httpx2
 import pytest
 
-from signin import provider
+from authentication import provider
 
 
 @pytest.fixture(name="issuer")

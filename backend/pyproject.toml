@@ -284,13 +284,13 @@ type = "acyclic_siblings"
 ancestors = ["app.word"]
 
 [[tool.importlinter.contracts]]
-name = "Only sign_in contacts the identity provider"
+name = "Only authentication contacts the identity provider"
 type = "forbidden"
 source_modules = ["app", "converter_service", "converter.tests"]
 forbidden_modules = ["authlib", "joserfc", "httpx2"]
 allow_indirect_imports = true
 ignored_imports = [
-    "app.sign_in.** -> authlib",
-    "app.sign_in.** -> joserfc",
-    "app.sign_in.** -> httpx2",
+    "app.authentication.** -> authlib",
+    "app.authentication.** -> joserfc",
+    "app.authentication.** -> httpx2",
 ]

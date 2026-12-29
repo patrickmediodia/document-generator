@@ -15,7 +15,7 @@ import stores
 from app import api_models
 from app import main
 from app.processing import hourly
-from signin import provider
+from authentication import provider
 
 
 def _protected() -> list[tuple[str, str]]:

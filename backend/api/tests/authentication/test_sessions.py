@@ -11,7 +11,7 @@ from fastapi import testclient
 import pytest
 
 from app import api_models
-from signin import provider
+from authentication import provider
 
 
 def test_disabled(client: testclient.TestClient) -> None:

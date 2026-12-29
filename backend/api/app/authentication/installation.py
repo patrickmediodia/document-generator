@@ -8,8 +8,8 @@ import secrets
 from authlib.integrations import starlette_client
 import fastapi
 
-from app.sign_in import registry
-from app.sign_in import settings
+from app.authentication import registry
+from app.authentication import settings
 
 
 class Installation:

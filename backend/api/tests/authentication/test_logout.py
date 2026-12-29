@@ -4,7 +4,7 @@ from fastapi import testclient
 from joserfc import jwk
 from joserfc import jwt
 
-from signin import provider
+from authentication import provider
 
 _PATH = "/api/session/backchannel-logout"
 _EVENT = "http://schemas.openid.net/event/backchannel-logout"

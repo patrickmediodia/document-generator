@@ -8,7 +8,7 @@ from starlette import types
 from starlette.middleware import sessions
 
 from app import api_models
-from app.sign_in import installation
+from app.authentication import installation
 from app.web import exception_handlers
 
 

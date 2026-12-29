@@ -5,14 +5,14 @@ import pathlib
 import fastapi
 
 from app import config
+from app.authentication import access
+from app.authentication import installation
 from app.routers import documents
 from app.routers import health
 from app.routers import pdfs
 from app.routers import recycle_bin
 from app.routers import session
 from app.routers import templates
-from app.sign_in import access
-from app.sign_in import installation
 from app.web import early_answers
 from app.web import exception_handlers
 from app.web import response_headers

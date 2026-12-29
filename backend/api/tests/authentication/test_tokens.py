@@ -8,7 +8,7 @@ from joserfc import jwk
 import pytest
 
 from app import api_models
-from signin import provider
+from authentication import provider
 
 
 def test_wrong_claims(

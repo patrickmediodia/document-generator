@@ -12,9 +12,9 @@ import httpx2
 from joserfc import errors as jose_errors
 
 from app import api_models
-from app.sign_in import identity
-from app.sign_in import installation
-from app.sign_in import registry
+from app.authentication import identity
+from app.authentication import installation
+from app.authentication import registry
 
 _LOG = logging.getLogger("uvicorn.error")
 _UNAVAILABLE = (TimeoutError, httpx2.HTTPError)

@@ -3,9 +3,9 @@
 import fastapi
 
 from app import api_models
+from app.authentication import browser
+from app.authentication import logout
 from app.routers import error_responses
-from app.sign_in import browser
-from app.sign_in import logout
 from app.web import local_source
 
 router = fastapi.APIRouter(
