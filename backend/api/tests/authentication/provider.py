@@ -2,7 +2,6 @@
 
 import asyncio
 import base64
-from collections.abc import Awaitable, Callable
 import hashlib
 import time
 import urllib.parse
@@ -25,7 +24,6 @@ class Provider:
         self.claims: dict[str, object] = {}
         self.signer = KEY
         self.key_requests = 0
-        self.after_issue: Callable[[], Awaitable[None]] | None = None
         self.challenge = ""
         self.nonce = ""
         self.token = ""
@@ -34,12 +32,15 @@ class Provider:
         self.silent = False
         self.now = int(time.time())
 
+    async def after_issue(self) -> None:
+        """Lets tests interleave a logout before delivery of a token."""
+
     async def respond(self, request: httpx2.Request) -> httpx2.Response:
         """Returns an answer or waits for the caller to time out."""
         if self.silent:
             await asyncio.sleep(11)
         response = self.answer(request)
-        if self.after_issue and request.url.path.endswith("token"):
+        if request.url.path.endswith("token"):
             await self.after_issue()
         return response
 

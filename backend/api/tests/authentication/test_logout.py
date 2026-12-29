@@ -145,6 +145,7 @@ def test_logout_during_exchange(
     issuer: provider.Provider,
     target: dict[str, str],
     revoked: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A logout after token issuance also covers an unfinished sign-in."""
     claims = _claims(issuer)
@@ -154,9 +155,9 @@ def test_logout_during_exchange(
     async def revoke() -> None:
         assert await asyncio.to_thread(_send, site, token) == 200
 
-    issuer.after_issue = revoke
-    assert issuer.login(site) == ("/?sign_in=failed" if revoked else "/")
+    with monkeypatch.context() as patch:
+        patch.setattr(issuer, "after_issue", revoke)
+        assert issuer.login(site) == ("/?sign_in=failed" if revoked else "/")
     assert (site.get("/api/session").json()["person"] is None) == revoked
-    issuer.after_issue = None
     issuer.claims["sid"] = "new"
     assert issuer.login(site) == "/"
