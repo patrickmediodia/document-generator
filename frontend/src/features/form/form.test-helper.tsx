@@ -129,9 +129,7 @@ export async function goTo(address: string): Promise<void> {
       '',
       address,
     );
-    window.dispatchEvent(
-      new PopStateEvent('popstate', {state: window.history.state}),
-    );
+    window.dispatchEvent(new PopStateEvent('popstate'));
     await Promise.resolve();
   });
 }
@@ -165,7 +163,7 @@ export function renderApp(api: Api, address = ''): Page {
   window.history.replaceState(
     {__TSR_index: window.history.length - 1, __TSR_key: 'start'},
     '',
-    address || '/',
+    address === '' ? '/' : address,
   );
   render(<App />);
   return {announce, requests: sentRequests};

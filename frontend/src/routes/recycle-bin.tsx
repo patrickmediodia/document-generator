@@ -9,7 +9,9 @@ import {binQuery} from '@/features/templates/template-lists';
 
 export const Route = createFileRoute('/recycle-bin')({
   loader: ({context, cause}) => {
-    if (cause === 'enter') void context.queryClient.query(binQuery).catch(noop);
+    if (cause === 'enter') {
+      void context.queryClient.query(binQuery).catch(noop);
+    }
   },
   head: () => ({meta: [{title: `Recycle bin - ${appName}`}]}),
   pendingComponent: BinLoading,

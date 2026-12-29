@@ -1,5 +1,5 @@
 /* Keeps the gallery's state while another page shows. */
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 
 import {GalleryContext} from './gallery-context';
@@ -24,9 +24,9 @@ export function GallerySession({
       messages.clear();
     }
   }
-  return (
-    <GalleryContext value={{search, setSearch, messages, fromBin}}>
-      {children}
-    </GalleryContext>
+  const session = useMemo(
+    () => ({search, setSearch, messages, fromBin}),
+    [search, messages, fromBin],
   );
+  return <GalleryContext value={session}>{children}</GalleryContext>;
 }

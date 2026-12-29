@@ -4,10 +4,14 @@ import type {ButtonProps, LinkProps} from '@fluentui/react-components';
 import {createLink} from '@tanstack/react-router';
 import type {Ref} from 'react';
 
-type Anchor = {ref?: Ref<HTMLAnchorElement>};
+// Fluent needs callback refs on anchors with React 19.3 types.
+interface Anchor {
+  ref?: Ref<HTMLAnchorElement>;
+}
 function LinkAnchor({ref, ...props}: Extract<LinkProps, {as?: 'a'}> & Anchor) {
   return <Link {...props} as="a" ref={useMergedRefs(ref)} />;
 }
+
 function ButtonAnchor({
   ref,
   ...props

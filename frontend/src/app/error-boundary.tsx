@@ -2,7 +2,7 @@
 import {Button, makeStyles, tokens} from '@fluentui/react-components';
 import {ErrorCircleRegular} from '@fluentui/react-icons';
 import {Component} from 'react';
-import type {ReactNode} from 'react';
+import type {ReactElement, ReactNode} from 'react';
 
 import {CenteredState} from '@/components/centered-state';
 
@@ -16,7 +16,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function ErrorPage() {
+export function ErrorPage(): ReactElement {
   const styles = useStyles();
 
   return (

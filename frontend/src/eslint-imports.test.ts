@@ -52,7 +52,7 @@ const faults: Fault[] = [
     file: 'src/features/a/a.ts',
     code: "void import('./b');",
     rule: 'no-restricted-syntax',
-    message: 'Only app/ loads code on demand',
+    message: 'Only app/ and routes/ load code on demand',
   },
   {
     fault: 'another Fluent package',
@@ -76,9 +76,16 @@ const faults: Fault[] = [
     message: 'A new package',
   },
   {
+    fault: 'the router inside a feature',
+    file: feature,
+    code: "import {useRouter} from '@tanstack/react-router';",
+    rule: 'no-restricted-imports',
+    message: 'Only routes/, app/ and components/',
+  },
+  {
     fault: 'another TanStack package',
     file: 'src/app/a.tsx',
-    code: "import {a} from '@tanstack/react-router';",
+    code: "import {a} from '@tanstack/react-table';",
     rule: 'no-restricted-imports',
     message: 'A new package',
   },
@@ -141,6 +148,16 @@ test.each(['src/app/a.tsx', 'src/components/a.tsx', feature])(
       "import {useQuery} from '@tanstack/react-query';",
       "import type {Template} from '@/api/types.gen';",
     ].join('\n');
+    const rule = 'no-restricted-imports';
+    expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
+  },
+  lintTimeout,
+);
+
+test.each(['src/app/a.tsx', 'src/routes/a.tsx', 'src/components/a.tsx'])(
+  'lint lets %s use the router',
+  async (file) => {
+    const code = "import {useRouter} from '@tanstack/react-router';";
     const rule = 'no-restricted-imports';
     expect(await reportsFor({fault: '', file, code, rule})).toStrictEqual([]);
   },

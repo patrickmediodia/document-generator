@@ -1,5 +1,5 @@
 /* Holds the message about the last thing done. */
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 
 import type {ResultMessage} from './result-message';
 
@@ -18,15 +18,18 @@ export function useResult(): Result {
   });
   const {id, message} = state;
 
-  return {
-    result: message && {id, message},
-    show: (next) => setState((last) => ({id: last.id + 1, message: next})),
-    replace: (shown, next) =>
-      setState((last) =>
-        last.id === shown && last.message
-          ? {id: shown + 1, message: next}
-          : last,
-      ),
-    clear: () => setState((last) => ({id: last.id})),
-  };
+  return useMemo<Result>(
+    () => ({
+      result: message && {id, message},
+      show: (next) => setState((last) => ({id: last.id + 1, message: next})),
+      replace: (shown, next) =>
+        setState((last) =>
+          last.id === shown && last.message
+            ? {id: shown + 1, message: next}
+            : last,
+        ),
+      clear: () => setState((last) => ({id: last.id})),
+    }),
+    [id, message],
+  );
 }

@@ -213,38 +213,44 @@ test.describe(() => {
   });
 });
 
-for (const when of ['in the bin', 'after returning']) {
-  test(`keeps an upload that finishes ${when}`, async ({page, request}) => {
-    const said = await recordAnnouncements(page);
-    await addTemplates(request, 'Invoice');
-    await page.goto('/');
-    const release = await holdRequests(page);
-    await chooseFile(page, wordUpload('Offer.docx'));
-    await page.getByRole('searchbox').fill('Inv');
-    await page.getByRole('link', {name: 'Recycle bin'}).click();
-    await expect(
-      page.getByRole('heading', {name: 'The recycle bin is empty.'}),
-    ).toBeVisible();
-    await expect(page.getByLabel('Search templates')).toHaveCount(0);
+async function openBinDuringUpload(page: Page) {
+  const said = await recordAnnouncements(page);
+  await addTemplates(page.request, 'Invoice');
+  await page.goto('/');
+  const release = await holdRequests(page);
+  await chooseFile(page, wordUpload('Offer.docx'));
+  await page.getByRole('searchbox').fill('Inv');
+  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await expect(
+    page.getByRole('heading', {name: 'The recycle bin is empty.'}),
+  ).toBeVisible();
+  await expect(page.getByLabel('Search templates')).toHaveCount(0);
 
-    if (when === 'in the bin') {
-      const refreshed = page.waitForResponse('/api/recycle-bin');
-      release();
-      await refreshed;
-      expect(said.join('\n')).not.toContain('Offer uploaded.');
-    }
-    await page.goBack();
-    await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
-    if (when === 'after returning') {
-      await expect(page.getByRole('searchbox')).toHaveValue('Inv');
-      await expect(page.getByText('Uploading Offer.docx')).toBeVisible();
-      release();
-    }
-
-    await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
-    await expect.poll(() => said.join('\n')).toContain('Offer uploaded.');
-  });
+  return {release, said};
 }
+
+test('keeps an upload that finishes in the bin', async ({page}) => {
+  const {release, said} = await openBinDuringUpload(page);
+  const refreshed = page.waitForResponse('/api/recycle-bin');
+  release();
+  await refreshed;
+  expect(said.join('\n')).not.toContain('Offer uploaded.');
+  await page.goBack();
+  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
+  await expect.poll(() => said.join('\n')).toContain('Offer uploaded.');
+});
+
+test('keeps an upload that finishes after returning', async ({page}) => {
+  const {release, said} = await openBinDuringUpload(page);
+  await page.goBack();
+  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(page.getByRole('searchbox')).toHaveValue('Inv');
+  await expect(page.getByText('Uploading Offer.docx')).toBeVisible();
+  release();
+  await expect(page.getByRole('link', {name: 'Offer'})).toBeVisible();
+  await expect.poll(() => said.join('\n')).toContain('Offer uploaded.');
+});
 
 test('returns to the same search, scroll position and card before the list arrives', async ({
   page,

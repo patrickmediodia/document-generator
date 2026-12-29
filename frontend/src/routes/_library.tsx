@@ -7,8 +7,9 @@ import {galleryQuery} from '@/features/templates/template-lists';
 
 export const Route = createFileRoute('/_library')({
   loader: ({context, cause}) => {
-    if (cause === 'enter')
+    if (cause === 'enter') {
       void context.queryClient.query(galleryQuery).catch(noop);
+    }
   },
   component: GalleryWithForm,
 });

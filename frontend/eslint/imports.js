@@ -43,7 +43,7 @@ const noTestCode = {
 };
 export const noApp = {
   regex: String.raw`^(@|\.\.(/\.\.)*)/(app|main)(/|$)`,
-  message: 'Only main.tsx and app/ import from app/.',
+  message: 'Only main.tsx, routes/ and app/ import from app/.',
 };
 export const noFeatures = {
   regex: '(^|/)features/',
@@ -69,11 +69,18 @@ export const applicationImports = [
   noRequests,
   approvedPackages(),
 ];
+const dataPackages = approvedPackages(
+  String.raw`|@tanstack/react-(query|router)$`,
+);
 export const featureImports = [
   ...everywhere,
-  approvedPackages(String.raw`|@tanstack/react-query$`),
+  dataPackages,
+  {
+    regex: '^@tanstack/react-router$',
+    message: 'Only routes/, app/ and components/ use the router.',
+  },
 ];
-export const dataImports = [...featureImports, noRequests];
+export const dataImports = [...everywhere, dataPackages, noRequests];
 
 export function restrictImports(patterns, paths = [oneProvider]) {
   return {'no-restricted-imports': ['error', {paths, patterns}]};
@@ -88,7 +95,7 @@ export const moduleSyntax = [
 
 export const lazyImport = {
   selector: 'ImportExpression',
-  message: 'Only app/ loads code on demand.',
+  message: 'Only app/ and routes/ load code on demand.',
 };
 
 export const noReactCode = {

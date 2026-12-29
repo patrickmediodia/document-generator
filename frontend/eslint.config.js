@@ -20,6 +20,7 @@ import {
   restrictImports,
 } from './eslint/imports.js';
 import {confusingGlobals, everyFile} from './eslint/javascript.js';
+import {routes} from './eslint/router.js';
 import {queries} from './eslint/query.js';
 import {components, fastRefresh} from './eslint/react.js';
 import {requestGlobals, requestProperties} from './eslint/requests.js';
@@ -40,7 +41,7 @@ const applicationSyntax = [...styleSyntax, ...fluentNameSyntax];
 
 export default defineConfig(
   // src/api/ is generated from openapi.yaml.
-  globalIgnores(['dist/', 'src/api/']),
+  globalIgnores(['dist/', 'src/api/', 'src/routeTree.gen.ts']),
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
@@ -68,6 +69,7 @@ export default defineConfig(
   },
   {files: sourceFiles, ...components},
   {files: sourceFiles, ...queries},
+  {files: sourceFiles, ...routes},
   {
     files: sourceFiles,
     ignores: testFiles,
@@ -88,7 +90,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/app/**/*.{ts,tsx}'],
+    files: ['src/{app,routes}/**/*.{ts,tsx}'],
     ignores: testFiles,
     rules: restrictImports(dataImports, []),
   },

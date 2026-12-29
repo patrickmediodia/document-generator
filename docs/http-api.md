@@ -24,6 +24,15 @@ HTTP responses and consumer behavior, including relevant failure cases. Run
 the static generation check and the affected tests before handoff. CI runs every
 suite.
 
+## Page addresses
+
+Start each new API path with `/api/`. With a built frontend, FastAPI gives
+the app's `index.html` for HTML requests to page addresses such as
+`/templates/ID` and `/recycle-bin`. The app shows “Page not found” for an
+unknown page. The fallback excludes `/api`, `/assets` and everything under
+them. Missing files there return 404 with `Cache-Control: no-store`. A client
+that does not ask for HTML still gets 404 for an unknown page.
+
 ## Backend layout
 
 The backend follows FastAPI's

@@ -7,13 +7,13 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {QueryClientProvider} from '@tanstack/react-query';
+import {RouterProvider} from '@tanstack/react-router';
 import {useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {AppBar} from './app-bar';
 import {ErrorBoundary} from './error-boundary';
 import {createAppRouter} from './router';
-import {RouterProvider} from '@tanstack/react-router';
 import {createQueryClient} from './query-client';
 import {useSystemTheme} from './use-system-theme';
 

@@ -27,21 +27,24 @@ export function GalleryWithForm(): ReactElement {
   useEffect(() => {
     let previous = history.location.pathname;
     return history.subscribe(({location: {pathname}}) => {
-      if (previous !== pathname && pathname !== '/')
+      if (previous !== pathname && pathname !== '/') {
         setVisit((count) => count + 1);
+      }
       previous = pathname;
     });
   }, [history]);
   usePageRestore(() => {
     closing.onStay();
-    if (openId) {
+    if (openId !== undefined) {
       client.removeQueries({queryKey: formTemplateQuery(openId).queryKey});
       setVisit((count) => count + 1);
     }
   });
 
   const [drawn, setDrawn] = useState(openId);
-  if (openId !== undefined && openId !== drawn) setDrawn(openId);
+  if (openId !== undefined && openId !== drawn) {
+    setDrawn(openId);
+  }
   const [leftId, setLeftId] = useState<string>();
   return (
     <>

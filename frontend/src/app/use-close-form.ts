@@ -31,7 +31,9 @@ export function useCloseForm(
   }, [visit]);
   useEffect(() => {
     // Forward while Back is waiting already returned to the form. Reset would reload it.
-    if (backAtForm) blocker.proceed();
+    if (backAtForm) {
+      blocker.proceed();
+    }
   }, [backAtForm, blocker]);
 
   function stay() {
@@ -39,12 +41,14 @@ export function useCloseForm(
     blocker.reset?.();
   }
   function leave() {
-    if (leavingRef.current) return;
+    if (leavingRef.current) {
+      return;
+    }
     leavingRef.current = true;
     setAsked(false);
     if (blocker.status === 'blocked') {
       blocker.proceed();
-    } else if (router.state.location.state.fromGallery) {
+    } else if (router.state.location.state.fromGallery === true) {
       router.history.back({ignoreBlocker: true});
     } else {
       void router.navigate({
@@ -56,8 +60,11 @@ export function useCloseForm(
     }
   }
   function close() {
-    if (wouldLose()) setAsked(true);
-    else leave();
+    if (wouldLose()) {
+      setAsked(true);
+    } else {
+      leave();
+    }
   }
   return {
     close,

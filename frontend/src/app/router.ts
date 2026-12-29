@@ -6,7 +6,9 @@ import {routeTree} from '@/routeTree.gen';
 
 import {ErrorPage} from './error-boundary';
 
-export function createAppRouter(queryClient: QueryClient) {
+export function createAppRouter(
+  queryClient: QueryClient,
+): ReturnType<typeof createRouter<typeof routeTree>> {
   return createRouter({
     routeTree,
     context: {queryClient},

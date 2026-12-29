@@ -99,6 +99,13 @@ async function expectCloseAsks(page: Page) {
   await expect(question(page)).toBeVisible();
 }
 
+async function returnFromDiscard(page: Page, fromBin = false) {
+  if (fromBin) {
+    await page.getByRole('link', {name: 'Templates'}).click();
+  }
+  await expectGallery(page);
+}
+
 const ways = [
   {way: 'Close', close: (page: Page) => button(page, 'Close').click()},
   {way: 'Escape', close: (page: Page) => page.keyboard.press('Escape')},
@@ -159,10 +166,7 @@ for (const {way, close, isDeeper} of ways) {
     await close(page);
     await button(page, 'Discard answers').click();
 
-    if (isDeeper) {
-      await page.getByRole('link', {name: 'Templates'}).click();
-    }
-    await expectGallery(page);
+    await returnFromDiscard(page, isDeeper);
     await card(page, 'Offer').click();
     await expect(client(page)).toHaveValue('');
   });
@@ -219,7 +223,11 @@ for (const delay of [0, 10, 100, 400]) {
     await page.evaluate(async (gap) => {
       for (let i = 0; i < 3; i += 1) {
         window.history.back();
-        if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+        if (gap > 0) {
+          await new Promise<void>((resolve) => {
+            setTimeout(resolve, gap);
+          });
+        }
       }
     }, delay);
     await button(page, 'Keep editing').click();
@@ -234,7 +242,9 @@ test('asks again on Back just after Keep editing', async ({page}) => {
   await type(page);
   await button(page, 'Close').click();
   await button(page, 'Keep editing').evaluate((element) => {
-    if (element instanceof HTMLButtonElement) element.click();
+    if (element instanceof HTMLButtonElement) {
+      element.click();
+    }
     window.history.back();
   });
   await expect(page).toHaveURL('/');
@@ -362,7 +372,9 @@ test('opens empty on Forward after a discard', async ({page}) => {
   await type(page);
   await page.goBack();
   await button(page, 'Discard answers').evaluate((element) => {
-    if (element instanceof HTMLButtonElement) element.click();
+    if (element instanceof HTMLButtonElement) {
+      element.click();
+    }
     window.history.forward();
   });
 

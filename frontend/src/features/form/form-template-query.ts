@@ -3,7 +3,9 @@ import {queryOptions} from '@tanstack/react-query';
 
 import {getTemplateOptions} from '@/api/@tanstack/react-query.gen';
 
-export function formTemplateQuery(templateId: string) {
+export function formTemplateQuery(
+  templateId: string,
+): ReturnType<typeof getTemplateOptions> {
   return queryOptions({
     ...getTemplateOptions({path: {template_id: templateId}}),
     staleTime: Infinity,

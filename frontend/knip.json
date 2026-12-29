@@ -17,6 +17,7 @@
     "cycles": "error"
   },
   "ignoreDependencies": ["@redocly/cli"],
+  "ignore": ["src/routeTree.gen.ts"],
   "ignoreIssues": {
     "src/api/**": ["files", "exports", "types", "enumMembers", "duplicates"]
   }

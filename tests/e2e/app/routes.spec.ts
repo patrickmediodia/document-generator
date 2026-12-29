@@ -14,6 +14,8 @@ test('opens saved addresses with either ending and on reload', async ({
   for (const [path, name] of [
     ['/', 'Templates'],
     ['/recycle-bin', 'Recycle bin'],
+    ['/recycle-bin/', 'Recycle bin'],
+    [`/templates/${id}/`, 'Offer'],
     [`/templates/${id}`, 'Offer'],
   ] as const) {
     const heading = page.getByRole('heading', {name, level: 1, exact: true});
@@ -21,10 +23,6 @@ test('opens saved addresses with either ending and on reload', async ({
     await expect(heading).toBeVisible();
     await page.reload();
     await expect(heading).toBeVisible();
-    if (path !== '/') {
-      await page.goto(path + '/');
-      await expect(heading).toBeVisible();
-    }
   }
   await page.goto('/#/recycle-bin');
   await expect(
@@ -38,9 +36,11 @@ test('preloads only code and asks once for each page', async ({
 }) => {
   await addTemplates(request, 'Offer');
   const asked: string[] = [];
-  page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if (path.startsWith('/api/')) asked.push(path);
+  page.on('request', (sent) => {
+    const path = new URL(sent.url()).pathname;
+    if (path.startsWith('/api/')) {
+      asked.push(path);
+    }
   });
   await page.goto('/');
   const link = page.getByRole('link', {name: 'Offer'});
@@ -66,9 +66,11 @@ test('preloads only code and asks once for each page', async ({
   ]);
 });
 
-test('starts bin data before its code arrives', async ({page}) => {
+test('starts bin data before its code arrives and retries only on request', async ({
+  page,
+}) => {
   await page.goto('/');
-  let release = () => {};
+  let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -76,11 +78,20 @@ test('starts bin data before its code arrives', async ({page}) => {
     await held;
     await route.continue();
   });
+  await page.route(
+    '/api/recycle-bin',
+    async (route) => route.fulfill({json: {templates: null}}),
+    {times: 1},
+  );
   const listed = page.waitForResponse('/api/recycle-bin');
   await page.getByRole('link', {name: 'Recycle bin'}).click();
   await listed;
   await expect(page.getByText('Loading the recycle bin…')).toBeVisible();
   release();
+  await expect(page.getByRole('alert')).toContainText(
+    "Couldn't load the recycle bin",
+  );
+  await page.getByRole('button', {name: 'Try again'}).click();
   await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
 });
 
@@ -94,7 +105,9 @@ test.describe(() => {
   test('reloads once if the bin code never arrives', async ({page}) => {
     let loads = 0;
     page.on('request', (sent) => {
-      if (sent.isNavigationRequest()) loads += 1;
+      if (sent.isNavigationRequest()) {
+        loads += 1;
+      }
     });
     await page.route(/\/recycle-bin-[^/]+\.js$/u, async (route) =>
       route.abort(),
