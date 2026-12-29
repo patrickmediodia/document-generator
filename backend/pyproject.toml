@@ -274,3 +274,8 @@ forbidden_modules = ["sqlite3"]
 allow_indirect_imports = true
 allowed_imports = ["app.library.database.sqlite -> sqlite3"]
 ignored_imports = ["app.library.database.sqlite.** -> sqlite3"]
+
+[[tool.importlinter.contracts]]
+name = "The folders of word/ do not need each other in circles"
+type = "acyclic_siblings"
+ancestors = ["app.word"]

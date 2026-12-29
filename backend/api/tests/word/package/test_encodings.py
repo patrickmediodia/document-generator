@@ -7,7 +7,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word.package import packages
+from app.word import opening
 
 _ROOT = documents.relationships()
 _MARK = codecs.BOM_UTF8
@@ -90,14 +90,14 @@ _REFUSED = {
 
 def _refusal(data: bytes) -> api_models.ErrorCode:
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     return caught.value.code
 
 
 @pytest.mark.parametrize("part", _ACCEPTED.values(), ids=_ACCEPTED.keys())
 def test_accepts_utf_8_and_marked_utf_16(part: bytes) -> None:
     """Checks the ways in which Word and others write XML."""
-    assert packages.open_package(_listed(part))
+    assert opening.open_package(_listed(part))
 
 
 @pytest.mark.parametrize("part", _REFUSED.values(), ids=_REFUSED.keys())

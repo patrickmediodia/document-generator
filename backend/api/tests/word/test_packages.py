@@ -16,7 +16,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word.package import packages
+from app.word import opening
 
 Code = api_models.ErrorCode
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -28,7 +28,7 @@ def _text(root: etree._Element) -> str:
 
 def _refusal(data: bytes) -> api_models.ErrorCode:
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     assert caught.value.message
     return caught.value.code
 
@@ -54,7 +54,7 @@ def test_returns_body_then_headers_footers_and_notes() -> None:
         ),
     )
 
-    found = [_text(root) for root in packages.open_package(data)]
+    found = [_text(root) for root in opening.open_package(data)]
 
     assert found == [
         "body",
@@ -206,7 +206,7 @@ def test_accepts_templates() -> None:
         documents.paragraph("body"), main_type=documents.TEMPLATE_MAIN
     )
 
-    assert [_text(root) for root in packages.open_package(data)] == ["body"]
+    assert [_text(root) for root in opening.open_package(data)] == ["body"]
 
 
 def _with_entries(count: int) -> bytes:
@@ -268,7 +268,7 @@ def test_refuses_packages_over_a_limit(data: bytes) -> None:
 )
 def test_accepts_packages_at_a_limit(data: bytes) -> None:
     """Checks that the limits themselves are allowed."""
-    assert len(packages.open_package(data)) == 1
+    assert len(opening.open_package(data)) == 1
 
 
 @pytest.mark.parametrize(
@@ -431,7 +431,7 @@ def test_accepts_hyperlinks_and_the_attached_template() -> None:
         )
     )
 
-    assert len(packages.open_package(data)) == 1
+    assert len(opening.open_package(data)) == 1
 
 
 def _workbook(parts: dict[str, str]) -> bytes:
@@ -458,7 +458,7 @@ def test_accepts_a_chart_with_an_embedded_workbook() -> None:
     """Checks the ordinary way Word stores a chart's data."""
     data = _chart(_workbook({"xl/workbook.xml": "<workbook/>"}))
 
-    assert len(packages.open_package(data)) == 1
+    assert len(opening.open_package(data)) == 1
 
 
 @pytest.mark.parametrize(
@@ -586,7 +586,7 @@ def test_accepts_ordinary_field_codes() -> None:
         + _complex_field(" MACROBUTTON NoMacro [Click here] ")
     )
 
-    assert len(packages.open_package(documents.docx(body))) == 1
+    assert len(opening.open_package(documents.docx(body))) == 1
 
 
 def test_reading_opens_no_connection_or_file(tmp_path: pathlib.Path) -> None:
@@ -683,7 +683,7 @@ def test_checks_a_workbook_once_however_often_it_is_linked(
 
     monkeypatch.setattr(zipfile.ZipFile, "open", record)
 
-    packages.open_package(data)
+    opening.open_package(data)
 
     # To find damage, to see how it starts and to look inside.
     assert opened.count(workbook) == 3
@@ -707,7 +707,7 @@ def test_does_not_copy_a_content_type_for_each_entry() -> None:
 
     tracemalloc.start()
     try:
-        packages.open_package(data)
+        opening.open_package(data)
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
@@ -742,7 +742,7 @@ def test_does_not_split_a_long_part_name_for_each_link(
 
     monkeypatch.setattr(posixpath, "dirname", record)
 
-    assert len(packages.open_package(data)) == 1
+    assert len(opening.open_package(data)) == 1
     assert sum(lengths) < 20 * len(main)
 
 
@@ -775,5 +775,5 @@ def test_does_not_resolve_a_long_part_name_for_each_link(
 
     monkeypatch.setattr(posixpath, "normpath", record)
 
-    assert len(packages.open_package(data)) == 2
+    assert len(opening.open_package(data)) == 2
     assert sum(lengths) < 10 * len(main)

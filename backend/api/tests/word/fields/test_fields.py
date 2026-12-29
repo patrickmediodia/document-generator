@@ -9,15 +9,15 @@ import pytest
 
 from app import api_models
 from app import errors
+from app.word import opening
 from app.word.fields import fields
-from app.word.package import packages
 
 Code = api_models.ErrorCode
 Notice = api_models.NoticeCode
 
 
 def _scan(data: bytes) -> fields.Scan:
-    return fields.scan(packages.open_package(data))
+    return fields.scan(opening.open_package(data))
 
 
 def _fields(body: str) -> list[dict[str, object]]:
@@ -506,9 +506,7 @@ def test_a_date_format_that_is_too_long_is_not_published() -> None:
     """Checks that a format cannot make the answer large."""
     date = f'<w:date><w:dateFormat w:val="{"d" * 101}"/></w:date>'
     scan = fields.scan(
-        packages.open_package(
-            documents.docx(documents.control(date, tag="day"))
-        )
+        opening.open_package(documents.docx(documents.control(date, tag="day")))
     )
 
     [field] = scan.fields

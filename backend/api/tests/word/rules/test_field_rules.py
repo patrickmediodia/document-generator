@@ -10,18 +10,18 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word.package import packages
+from app.word import opening
 
 Code = api_models.ErrorCode
 
 
 def _accepts(data: bytes) -> None:
-    assert packages.open_package(data)
+    assert opening.open_package(data)
 
 
 def _refuses(data: bytes, named: str) -> None:
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     assert caught.value.code == Code.UNSAFE_CONTENT
     assert named in caught.value.message
     assert "invalid" not in caught.value.message

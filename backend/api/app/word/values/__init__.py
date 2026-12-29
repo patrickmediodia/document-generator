@@ -1,1 +1,1 @@
-"""What a field holds at first, and how an answer is written."""
+"""Checks answers and writes them as Word does."""

@@ -11,10 +11,10 @@ from app import api_models
 from app import errors
 from app.word import markup
 from app.word.fields import places
+from app.word.fields import starts
 from app.word.package import archive
 from app.word.package import parts
 from app.word.package import xml_reading
-from app.word.values import starts
 
 MAX_PICTURE_LENGTH = 100
 MAX_LANGUAGE_LENGTH = 35

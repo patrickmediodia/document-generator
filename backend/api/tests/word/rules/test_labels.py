@@ -5,7 +5,7 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word.package import packages
+from app.word import opening
 from app.word.package import xml_reading
 
 Code = api_models.ErrorCode
@@ -29,7 +29,7 @@ _THUMBNAIL = (
 
 def _refuses(data: bytes, named: str) -> None:
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     assert caught.value.code == Code.UNSAFE_CONTENT
     assert named in caught.value.message
 
@@ -252,8 +252,8 @@ def test_accepts_each_element_with_its_own_label() -> None:
         ),
     )
 
-    assert packages.open_package(data)
-    assert packages.open_package(_settings("attachedTemplate"))
+    assert opening.open_package(data)
+    assert opening.open_package(_settings("attachedTemplate"))
 
 
 def test_is_not_misled_by_relationships_that_no_part_has() -> None:
@@ -397,7 +397,7 @@ def test_leaves_a_part_that_its_label_says_is_binary(
         types={_UNNAMED: "application/octet-stream"},
     )
 
-    assert packages.open_package(data)
+    assert opening.open_package(data)
 
 
 def test_counts_such_a_part_toward_the_xml_limit() -> None:
@@ -413,7 +413,7 @@ def test_counts_such_a_part_toward_the_xml_limit() -> None:
     )
 
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     assert caught.value.code == Code.CONTENTS_TOO_LARGE
 
 
@@ -472,7 +472,7 @@ def test_refuses_a_link_inside_the_file_without_a_place(target: str) -> None:
 @pytest.mark.parametrize("target", ["#top", " &#9;&#10;&#13;#_Toc1 "])
 def test_accepts_a_place_with_xml_white_space_around_it(target: str) -> None:
     """Checks the four characters that XML takes for white space."""
-    assert packages.open_package(documents.docx(links=(("hyperlink", target),)))
+    assert opening.open_package(documents.docx(links=(("hyperlink", target),)))
 
 
 def _online_picture(entry: tuple[str, str] | tuple[str, str, str]) -> bytes:
@@ -497,7 +497,7 @@ def test_accepts_the_source_address_of_an_online_picture() -> None:
     """Checks a picture that Word took from the web."""
     address = ("hyperlink", "https://example.invalid/a.png", "External")
 
-    assert packages.open_package(_online_picture(address))
+    assert opening.open_package(_online_picture(address))
 
 
 @pytest.mark.parametrize(
@@ -613,7 +613,7 @@ def test_accepts_a_workbook_as_the_data_of_a_chart() -> None:
     """Checks the element made for it."""
     body = f'<c:externalData {_R} r:id="r0"/>'
 
-    assert packages.open_package(_chart(body))
+    assert opening.open_package(_chart(body))
 
 
 @pytest.mark.parametrize(("kind", "element"), _OWN)
@@ -627,7 +627,7 @@ def test_accepts_such_a_part_with_the_element_made_for_it(
         links=((kind, "a.bin"),),
     )
 
-    assert packages.open_package(data)
+    assert opening.open_package(data)
 
 
 def _diagram(kind: str, *, pictured: bool = False) -> bytes:
@@ -679,4 +679,4 @@ def test_accepts_a_diagram_with_its_drawing(*, pictured: bool) -> None:
     """Checks that the data's own relationships do not stand for its drawing."""
     kind = f"{_MS}2007/relationships/diagramDrawing"
 
-    assert packages.open_package(_diagram(kind, pictured=pictured))
+    assert opening.open_package(_diagram(kind, pictured=pictured))

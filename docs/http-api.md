@@ -86,9 +86,11 @@ guide, with absolute imports.
 | `word/` | Word files and the values that fill them, with no knowledge of HTTP or storage |
 | `word/check.py` | The program that checks one document in its own process |
 | `word/fill.py` | The program that fills one document in its own process |
+| `word/opening.py` | Checking a Word file and opening the parts that can hold fields |
+| `word/date_starts.py` | Deciding the starting value of each date field after the check |
 | `word/package/` | Opening a Word file: its zip, parts and XML |
-| `word/fields/` | Finding the fields of a document, and what stays as it is |
-| `word/values/` | What a field holds at first, and how an answer is written |
+| `word/fields/` | Finding fields, their starting values and what stays as it is |
+| `word/values/` | Checking answers and writing them as Word does |
 | `word/filling/` | Writing answers into a checked document |
 | `word/rules/` | What a document can hold |
 | `word/isolation/` | Locking down the process that works on a document |
@@ -96,7 +98,8 @@ guide, with absolute imports.
 Imports go one way: `web/` uses `processing/`, which uses `library/`, which uses
 `word/`. Lint fails when one of the last three imports from a part before it, and
 when the app and the converter service import each other. Only the converter
-tests for rendering and links may import the app.
+tests for rendering and links may import the app. Lint also rejects cycles
+between folders or files in `word/`, even through other imports.
 
 The app reaches its library through SQLAlchemy and keeps it in SQLite. Only
 `web/dependencies.py` and `backup/` choose SQLite, and saved copies are SQLite

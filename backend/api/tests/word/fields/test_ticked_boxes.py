@@ -10,8 +10,8 @@ import pytest
 import stores
 
 from app import api_models
+from app.word import opening
 from app.word.fields import fields
-from app.word.package import packages
 
 _TICKED = ("1", "true", "on")
 # A state without a value, which is then true.
@@ -46,7 +46,7 @@ def _checked(value: str) -> str:
 
 
 def _scan(body: str) -> fields.Scan:
-    return fields.scan(packages.open_package(documents.docx(body)))
+    return fields.scan(opening.open_package(documents.docx(body)))
 
 
 def _ticks(scan: fields.Scan) -> dict[str, bool]:

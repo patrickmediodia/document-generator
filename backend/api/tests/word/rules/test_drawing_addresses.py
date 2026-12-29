@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 import pytest
 
 from app import errors
-from app.word.package import packages
+from app.word import opening
 
 _WEB = "http://example.invalid/a"
 _NAMESPACES = (
@@ -29,7 +29,7 @@ def _svg(content: str) -> bytes:
 
 def _refused(data: bytes) -> bool:
     try:
-        packages.open_package(data)
+        opening.open_package(data)
     except errors.RefusedError as error:
         assert "drawing" in error.message
         return True

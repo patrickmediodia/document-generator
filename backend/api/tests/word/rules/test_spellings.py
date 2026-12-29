@@ -5,14 +5,14 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.word.package import packages
+from app.word import opening
 
 Code = api_models.ErrorCode
 
 
 def _refuses(data: bytes, named: str) -> None:
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(data)
+        opening.open_package(data)
     assert caught.value.code == Code.UNSAFE_CONTENT
     assert named in caught.value.message
 
@@ -80,7 +80,7 @@ def test_refuses_a_target_that_is_not_written_plainly(
 ) -> None:
     """Checks that only a target read alike by every program is followed."""
     with pytest.raises(errors.RefusedError):
-        packages.open_package(_found_by(way, target))
+        opening.open_package(_found_by(way, target))
 
 
 @pytest.mark.parametrize("kind", ["image", "comments", "numbering"])
@@ -133,7 +133,7 @@ def test_names_a_folder_for_relationships_as_the_reason(kind: str) -> None:
 )
 def test_accepts_a_plainly_written_target(kind: str, target: str) -> None:
     """Checks the spellings that documents use."""
-    assert packages.open_package(documents.docx(links=((kind, target),)))
+    assert opening.open_package(documents.docx(links=((kind, target),)))
 
 
 @pytest.mark.parametrize(
@@ -150,10 +150,10 @@ def test_accepts_a_plainly_written_target(kind: str, target: str) -> None:
 def test_refuses_an_entry_whose_name_is_not_plain(name: str) -> None:
     """Checks names that a program could take for another part's."""
     with pytest.raises(errors.RefusedError) as caught:
-        packages.open_package(documents.docx(parts={name: "<a/>"}))
+        opening.open_package(documents.docx(parts={name: "<a/>"}))
     assert caught.value.code == Code.DAMAGED_FILE
 
 
 def test_accepts_an_entry_for_a_folder() -> None:
     """Checks the entries that some programs add for folders."""
-    assert packages.open_package(documents.docx(parts={"word/": b""}))
+    assert opening.open_package(documents.docx(parts={"word/": b""}))

@@ -22,10 +22,10 @@ from app import errors
 from app.processing import checking
 from app.web import dependencies
 from app.word import check
+from app.word import opening
 from app.word import results
 from app.word import sample
 from app.word.isolation import limits
-from app.word.package import packages
 
 Code = api_models.ErrorCode
 PROBES = pathlib.Path(__file__).resolve().parents[1] / "helpers/word/probes.py"
@@ -365,7 +365,7 @@ def test_does_not_report_a_limit_of_the_process_as_damage(
     monkeypatch.setattr(zipfile.ZipFile, "open", fail)
 
     with pytest.raises(OSError):
-        packages.open_package(GOOD)
+        opening.open_package(GOOD)
 
 
 def test_stops_a_slow_document_at_the_time_limit() -> None:
