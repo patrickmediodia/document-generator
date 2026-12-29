@@ -25,20 +25,21 @@ import type {TemplateResults} from './template-controls';
 
 const narrow = '@media (max-width: 679px)';
 
+const screenReaderOnlyHeaders = {
+  position: 'absolute',
+  clipPath: 'inset(50%)',
+  width: 'max-content',
+  height: '1px',
+  overflow: 'hidden',
+} as const;
+
 const useStyles = makeStyles({
   table: {
     '& th': {fontWeight: tokens.fontWeightSemibold, height: '44px'},
     '& td': {paddingBlock: tokens.spacingVerticalSNudge},
     [narrow]: {
       display: 'block',
-      // Keep column headers for screen readers without a wide header row.
-      '& thead': {
-        position: 'absolute',
-        clipPath: 'inset(50%)',
-        width: 'max-content',
-        height: '1px',
-        overflow: 'hidden',
-      },
+      '& thead': screenReaderOnlyHeaders,
       '& thead tr': {display: 'grid'},
       '& th': {width: 'auto'},
       '& tbody': {display: 'block'},
