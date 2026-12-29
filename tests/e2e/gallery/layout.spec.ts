@@ -377,6 +377,25 @@ test.describe('at 200% zoom', () => {
   });
 });
 
+async function useToolbarByTouch(page: Page) {
+  const more = page.getByRole('button', {name: 'More', exact: true});
+  const view = page.getByRole('button', {name: 'View, Gallery'});
+  for (const trigger of [view, more]) {
+    await trigger.tap();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeInViewport({ratio: 1});
+    await expectNothingClipped(page);
+    await page.getByRole('heading', {level: 1}).tap();
+    await expect(menu).toBeHidden();
+  }
+  await more.tap();
+  await page.getByRole('menuitem', {name: 'Recycle bin'}).tap();
+  await page.getByRole('link', {name: 'Templates'}).tap();
+  await expect(more).toBeFocused();
+  await view.tap();
+  await page.getByRole('menuitemradio', {name: 'Table'}).tap();
+}
+
 test.describe('touch', () => {
   test.use({hasTouch: true});
   for (const width of [320, 1280]) {
@@ -387,22 +406,7 @@ test.describe('touch', () => {
       await addTemplates(request, longestName);
       await page.setViewportSize({width, height: 720});
       await page.goto('/');
-      const more = page.getByRole('button', {name: 'More', exact: true});
-      const view = page.getByRole('button', {name: 'View, Gallery'});
-      for (const trigger of [view, more]) {
-        await trigger.tap();
-        const menu = page.getByRole('menu');
-        await expect(menu).toBeInViewport({ratio: 1});
-        await expectNothingClipped(page);
-        await page.getByRole('heading', {level: 1}).tap();
-        await expect(menu).toBeHidden();
-      }
-      await more.tap();
-      await page.getByRole('menuitem', {name: 'Recycle bin'}).tap();
-      await page.getByRole('link', {name: 'Templates'}).tap();
-      await expect(more).toBeFocused();
-      await view.tap();
-      await page.getByRole('menuitemradio', {name: 'Table'}).tap();
+      await useToolbarByTouch(page);
       const table = page.getByRole('table');
       await expect(table.getByRole('link')).toHaveText(longestName);
       await expectNothingClipped(page);

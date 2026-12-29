@@ -45,6 +45,20 @@ async function storage(page: Page) {
   return page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
 }
 
+async function expectFilteredView(page: Page, name: string) {
+  await page.getByRole('button', {name: /^View, /u}).press('Space');
+  await page.getByRole('menuitemradio', {name}).press('Enter');
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(button(page, `View, ${name}`)).toBeFocused();
+  await checkView(page, name);
+  await expect(page.getByRole('searchbox')).toHaveValue('Offer');
+  await expect(page.getByRole('status')).toHaveText('2 of 3 templates');
+  await expect(page.getByRole('heading', {level: 2})).toHaveText([
+    'Offer 2',
+    'Offer',
+  ]);
+}
+
 test('switches locally and starts again in Gallery after reload', async ({
   page,
   request,
@@ -58,17 +72,7 @@ test('switches locally and starts again in Gallery after reload', async ({
   const requests: string[] = [];
   page.on('request', (sent) => requests.push(sent.url()));
   for (const name of ['Table', 'Gallery', 'Table']) {
-    await page.getByRole('button', {name: /^View, /u}).press('Space');
-    await page.getByRole('menuitemradio', {name}).press('Enter');
-    await expect(page.getByRole('menu')).toBeHidden();
-    await expect(button(page, `View, ${name}`)).toBeFocused();
-    await checkView(page, name);
-    await expect(page.getByRole('searchbox')).toHaveValue('Offer');
-    await expect(page.getByRole('status')).toHaveText('2 of 3 templates');
-    await expect(page.getByRole('heading', {level: 2})).toHaveText([
-      'Offer 2',
-      'Offer',
-    ]);
+    await expectFilteredView(page, name);
     expect(page.url()).toBe(address);
     expect(await storage(page)).toBe(before);
   }

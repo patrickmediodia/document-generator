@@ -174,6 +174,22 @@ for (const width of [320, 1280]) {
   });
 }
 
+async function expectViewKeys(page: Page) {
+  const view = button(page, 'View, Gallery');
+  await page.keyboard.press('Space');
+  const gallery = page.getByRole('menuitemradio', {name: 'Gallery'});
+  await expect(gallery).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitemradio', {name: 'Table'})).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(gallery).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(view).toBeFocused();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(gallery).toBeFocused();
+}
+
 for (const width of [320, 1280]) {
   test(`dismisses toolbar menus and tabs onward at ${width}px`, async ({
     page,
@@ -186,20 +202,7 @@ for (const width of [320, 1280]) {
     await expectNextStop(page, page.getByRole('searchbox'));
     await expectNextStop(page, button(page, 'Upload'));
     await expectNextStop(page, view);
-    await page.keyboard.press('Space');
-    const gallery = page.getByRole('menuitemradio', {name: 'Gallery'});
-    await expect(gallery).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(
-      page.getByRole('menuitemradio', {name: 'Table'}),
-    ).toBeFocused();
-    await page.keyboard.press('ArrowUp');
-    await expect(gallery).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(view).toBeFocused();
-    await expect(page.getByRole('menu')).toBeHidden();
-    await page.keyboard.press('Enter');
-    await expect(gallery).toBeFocused();
+    await expectViewKeys(page);
     await expectNextStop(page, more);
     await expect(page.getByRole('menu')).toBeHidden();
     await page.keyboard.press('Space');
