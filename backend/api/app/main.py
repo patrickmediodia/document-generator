@@ -15,6 +15,17 @@ from app.web import exception_handlers
 from app.web import response_headers
 
 
+async def _refuse_api(request: fastapi.Request) -> None:
+    """Keeps unknown API paths out of the page fallback.
+
+    Raises:
+        HTTPException: The request is for the API.
+    """
+    path = request.url.path
+    if path == "/api" or path.startswith("/api/"):
+        raise fastapi.HTTPException(status_code=404)
+
+
 def create_app(
     frontend_directory: pathlib.Path | None = None,
 ) -> fastapi.FastAPI:
@@ -61,15 +72,21 @@ def create_app(
     application.include_router(pdfs.router)
     application.include_router(recycle_bin.router)
     if frontend_directory is not None:
-        # The page has one address, so any other unknown path stays a 404.
-        application.frontend(
-            "/", directory=frontend_directory, fallback=None, check_dir=True
-        )
+        if not frontend_directory.is_dir():
+            raise RuntimeError(
+                f"The frontend folder '{frontend_directory}' does not exist."
+            )
         if not (frontend_directory / "index.html").is_file():
             raise RuntimeError(
                 f"The frontend folder '{frontend_directory}' has no "
                 "index.html. Build the frontend first."
             )
+        page = fastapi.APIRouter(dependencies=[fastapi.Depends(_refuse_api)])
+        page.frontend("/", directory=frontend_directory, fallback="index.html")
+        page.frontend(
+            "/assets", directory=frontend_directory / "assets", fallback=None
+        )
+        application.include_router(page)
     return application
 
 
