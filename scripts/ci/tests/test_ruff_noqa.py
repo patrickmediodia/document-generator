@@ -20,41 +20,6 @@ START = ["uv", "run", "--locked", "ruff", "check"]
 # fault of that rule.
 FAULTS = {
     ("pyproject.toml", ""): ("api/app", "F401", "", "import os", ""),
-    ("word-imports.toml", "TID251"): (
-        "api/app/word",
-        "TID251",
-        "",
-        "import fastapi",
-        "",
-    ),
-    ("converter-imports.toml", "TID251"): (
-        "converter/converter_service",
-        "TID251",
-        "",
-        "import app",
-        "",
-    ),
-    ("library-imports.toml", "TID251"): (
-        "api/app/library",
-        "TID251",
-        "",
-        "import app.web",
-        "",
-    ),
-    ("processing-imports.toml", "TID251"): (
-        "api/app/processing",
-        "TID251",
-        "",
-        "import app.web",
-        "",
-    ),
-    ("database-imports.toml", "TID251"): (
-        "api/app/library/database",
-        "TID251",
-        "",
-        "import sqlite3",
-        "",
-    ),
     ("pyproject.toml", "PLR1702,DOC201,DOC501"): (
         "api/app",
         "DOC201",

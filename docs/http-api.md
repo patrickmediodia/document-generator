@@ -70,7 +70,7 @@ guide, with absolute imports.
 | `library/file_cleanup.py` | Removing the files that no template uses |
 | `library/restore_marker.py` | Remembering that a restore has not finished |
 | `library/file_folder.py` | The files on disk, each named by its fingerprint |
-| `library/database/` | Keeping templates in a database. Only this package may import SQLAlchemy or Alembic, which lint enforces |
+| `library/database/` | Keeping templates in a database. Only this package may import SQLAlchemy. No app or converter module may import Alembic |
 | `library/database/operations.py` | The operations on templates and the list of their files |
 | `library/database/bin_operations.py` | The operations on the templates of the recycle bin |
 | `library/database/tables.py` | The classes that the tables are mapped to |
@@ -95,7 +95,8 @@ guide, with absolute imports.
 
 Imports go one way: `web/` uses `processing/`, which uses `library/`, which uses
 `word/`. Lint fails when one of the last three imports from a part before it, and
-when the app and the converter import each other.
+when the app and the converter service import each other. Only the converter
+tests for rendering and links may import the app.
 
 The app reaches its library through SQLAlchemy and keeps it in SQLite. Only
 `web/dependencies.py` and `backup/` choose SQLite, and saved copies are SQLite
