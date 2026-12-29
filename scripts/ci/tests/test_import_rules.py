@@ -105,10 +105,10 @@ def test_import_contracts(tmp_path: pathlib.Path) -> None:
 
     for cycle in ("ab", "xyz"):
         for source, target in itertools.pairwise(cycle + cycle[0]):
-            folder = tmp_path / WORD / source
-            folder.mkdir()
-            (folder / "__init__.py").touch()
-            (folder / "planted.py").write_text(
+            sibling = tmp_path / WORD / source
+            sibling.mkdir()
+            (sibling / "__init__.py").touch()
+            (sibling / "planted.py").write_text(
                 f"import app.word.{target}  # noqa\n", encoding="utf-8"
             )
         result = _lint(tmp_path)
