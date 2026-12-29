@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import {fireEvent, screen} from '@testing-library/react';
+import {act, fireEvent, screen} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
 import {listOf, noAnswer, refusal, summary} from '../api-answers.test-helper';
@@ -103,7 +103,10 @@ test('ignores a drop when the list failed', async () => {
 
 test('ignores a drop during an upload', async () => {
   const {requests} = await openLibrary();
-  chooseFiles(wordFile('First.docx'));
+  await act(async () => {
+    chooseFiles(wordFile('First.docx'));
+    await Promise.resolve();
+  });
 
   expect(dragAndDrop()).toStrictEqual(ignored);
   expect(await requests()).toHaveLength(2);

@@ -27,7 +27,7 @@ export function useResult(): Result {
             ? {id: shown + 1, message: next}
             : last,
         ),
-      clear: () => setState((last) => ({id: last.id})),
+      clear: () => setState((last) => (last.message ? {id: last.id} : last)),
     };
   }, [state]);
 }

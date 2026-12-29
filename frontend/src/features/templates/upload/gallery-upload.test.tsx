@@ -81,8 +81,12 @@ test('names the file and keeps search working during an upload', async () => {
   const {announce, requests} = await openLibrary(noAnswer);
   button('Upload').focus();
 
-  chooseFiles(wordFile('Lease.docx'));
-  chooseFiles(wordFile('Second.docx'));
+  await act(async () => {
+    chooseFiles(wordFile('Lease.docx'));
+    chooseFiles(wordFile('Second.docx'));
+    // Query tells React about the upload in a microtask.
+    await Promise.resolve();
+  });
 
   expect(screen.getByText('Uploading Lease.docx')).toBeDefined();
   const progress = screen.getByRole('progressbar');
