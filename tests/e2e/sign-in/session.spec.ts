@@ -452,11 +452,7 @@ test('late sign-out confirmation preserves answers entered after recovery', asyn
   await expect(field).toHaveValue('');
 });
 
-test('a late sign-out keeps a blurred form covered until a fresh check on focus', async ({
-  page,
-  browserName,
-}) => {
-  await startForm(page, `Covered ${browserName}`);
+async function expectCoveredUntilFocus(page: Page) {
   const field = page.getByRole('textbox', {name: 'Client'});
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expect(field).toBeHidden();
@@ -472,7 +468,39 @@ test('a late sign-out keeps a blurred form covered until a fresh check on focus'
   await expect(field).toBeHidden();
   release();
   await expect(field).toHaveValue('Unsent');
+}
+
+test('a late sign-out keeps a blurred form covered until a fresh check on focus', async ({
+  page,
+  browserName,
+}) => {
+  await startForm(page, `Covered ${browserName}`);
+  await expectCoveredUntilFocus(page);
 });
+
+for (const {result, json, text} of [
+  {result: 'failed', json: {}, text: 'Couldn’t check your session'},
+  {result: 'expired', json: {sign_in: true, person: null}, text: 'Sign in'},
+]) {
+  test(`a late sign-out keeps work covered after a second blur (session ${result})`, async ({
+    page,
+    browserName,
+  }) => {
+    await startForm(page, `Return ${result} ${browserName}`);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(page.getByRole('textbox', {name: 'Client'})).toBeHidden();
+    await page.route(
+      '/api/session',
+      async (route) => {
+        await route.fulfill({json});
+      },
+      {times: 1},
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByText(text, {exact: true})).toBeVisible();
+    await expectCoveredUntilFocus(page);
+  });
+}
 
 test.describe('sign-out retry', () => {
   test.use({
