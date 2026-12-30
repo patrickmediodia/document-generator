@@ -392,13 +392,8 @@ async function fillIn(page: Page, name: string) {
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada Lovelace');
 }
 
-test.describe(() => {
+test.describe('deleted template', {tag: '@no-firefox'}, () => {
   test.use(causesErrors(errorStatus(404)));
-  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-  test.skip(
-    ({browserName}) => browserName === 'firefox',
-    'Firefox does not log an answer with an error status.',
-  );
 
   test('restores the template of an open form and keeps the answers', async ({
     page,
