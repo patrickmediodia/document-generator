@@ -235,7 +235,7 @@ test('sends the answers and gives the bytes that came', async () => {
   );
 
   expect(result.kind).toBe('ok');
-  await expect(result.kind === 'ok' ? result.data.text() : '').resolves.toBe(
+  await expect(result.kind === 'ok' ? result.data?.text() : '').resolves.toBe(
     'PK bytes',
   );
   const sent = (await sentRequests()).at(-1);
