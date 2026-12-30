@@ -425,6 +425,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}/preview:
+    post:
+      summary: Preview Template
+      description: Renders a blank PDF without field defaults, storage or an attachment.
+      operationId: preview_template
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewRequest'
+      responses:
+        '200':
+          description: The blank template for in-memory viewing.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                const: nosniff
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The request came from another website or host.
+            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID, or it is in the recycle bin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: The answers are too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request or an answer was rejected, or the document cannot
+            be made into a PDF.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The file of the template is missing or damaged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The template store is unavailable, too many documents are
+            being made, documents cannot be filled just now, or no converter is connected.
+            With sign-in on, server_busy also applies if two outputs across
+            both formats are already active, from admission through transfer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/downloads/{request_id}:
     get:
       summary: Get Attachment
@@ -955,6 +1047,20 @@ components:
       - occurrences
       - type
       - date_format
+    EmptyAnswers:
+      title: EmptyAnswers
+      type: object
+      properties: {}
+      additionalProperties: false
+    PreviewRequest:
+      title: PreviewRequest
+      type: object
+      properties:
+        answers:
+          $ref: '#/components/schemas/EmptyAnswers'
+      required:
+      - answers
+      additionalProperties: false
     DocumentRequest:
       title: DocumentRequest
       type: object
