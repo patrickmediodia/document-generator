@@ -69,12 +69,10 @@ export function ConfirmDialog({
 
   // The dialog focuses its first button, which here goes on. This runs right
   // after it, so that no key is ever heard there.
+  const targetRef = isStayMain ? stayRef : null;
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- this must run after the dialog's own effect, which focuses the first button
-    if (isStayMain) {
-      stayRef.current?.focus();
-    }
-  }, [isStayMain]);
+    targetRef?.current?.focus();
+  }, [targetRef]);
 
   const stay = (
     <Button

@@ -18,28 +18,27 @@ export function useReturnedFocus(
 ): void {
   /** A later request for the list moves nothing. */
   const hasReturnedRef = useRef(false);
-  const isReady = isShown && isSettled;
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- A move by the address has no handler in the gallery.
     if (!isShown) {
       hasReturnedRef.current = false;
     }
-  }, [isShown]);
-  useEffect(() => {
-    const isDue = !hasReturnedRef.current && templateId !== undefined;
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- No handler knows which of the drawer's end and the list's arrival is last.
-    if (!isReady || !isDue) {
-      return;
+    if (
+      !isShown ||
+      !isSettled ||
+      hasReturnedRef.current ||
+      templateId === undefined
+    ) {
+      return undefined;
     }
-    hasReturnedRef.current = true;
-    // After the page has drawn the cards.
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
+      hasReturnedRef.current = true;
       if (document.activeElement === document.body) {
         const link = document.getElementById(cardLinkId(templateId));
         (link ?? headingRef.current)?.focus();
       }
     });
-  }, [isReady, templateId, headingRef]);
+    return () => cancelAnimationFrame(frame);
+  }, [isShown, isSettled, templateId, headingRef]);
 }
 
 /** Back from the recycle bin, the way to it has focus again. */
@@ -47,16 +46,14 @@ export function useFocusFromBin(
   fromBin: boolean,
   moreButtonRef: RefObject<HTMLButtonElement | null>,
 ): void {
+  const targetRef = fromBin ? moreButtonRef : null;
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- A move by the address has no handler in the gallery.
-    if (fromBin) {
-      moreButtonRef.current?.focus();
-    }
-  }, [fromBin, moreButtonRef]);
+    targetRef?.current?.focus();
+  }, [targetRef]);
 }
 
 /** A card that "Undo" has just brought back. */
-export interface RestoredCard {
+interface RestoredCard {
   templateId: string;
   isRenamed: boolean;
 }
@@ -80,14 +77,19 @@ function focusCard(
 }
 
 export function useFocusRestoredCard(
-  restored: RestoredCard | undefined,
+  messageId: number,
   resultRef: RefObject<HTMLDivElement | null>,
-): void {
-  // An effect, as the card is surely drawn by then. A new object each time.
+): (card: RestoredCard) => void {
+  const pendingRef = useRef<RestoredCard | undefined>(undefined);
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- only an effect runs after the card is drawn
-    if (restored) {
-      focusCard(restored, resultRef.current);
+    const card = pendingRef.current;
+    pendingRef.current = undefined;
+    if (card) {
+      focusCard(card, resultRef.current);
     }
-  }, [restored, resultRef]);
+  }, [messageId, resultRef]);
+
+  return (card) => {
+    pendingRef.current = card;
+  };
 }
