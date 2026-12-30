@@ -53,6 +53,25 @@ uv run --project backend --locked python scripts/ci/generate_api.py --check
 The same check runs in `./scripts/check-static.sh` locally and in CI. The page
 accepts codes that it does not know.
 
+## Receiving a generated file
+
+With sign-in off, read the binary Word or PDF response directly. With
+sign-in on, use the generated client to read the POST as a stream.
+Follow the [response contract](../../openapi.yaml) for both formats.
+
+1. On `ready`, keep the response open. Verify the original account again.
+2. Within 15 seconds of readiness, navigate a same-origin iframe to the
+   attachment using the supplied ID. Only the browser's native navigation
+   can provide the required request metadata. The original live session
+   must claim the file. Another login for the same person cannot claim it.
+3. Treat `released` as confirmation of authorization only. The browser can
+   still block or cancel the save. On `expired`, interruption or uncertainty,
+   check browser downloads before a manual retry. Never replay a submission
+   automatically.
+
+Keep IDs and file URLs out of logs. [Check the proxy](../security/authentication.md#check-signed-in-downloads)
+before deploying a matched API and page.
+
 ## Page addresses
 
 Start each new API path with `/api/`. With a built frontend, FastAPI gives
@@ -81,6 +100,9 @@ guide, with absolute imports.
 | `web/dependencies.py` | What operations receive, as `Annotated` aliases |
 | `web/exception_handlers.py` | Errors turned into the contract's error body |
 | `web/local_source.py` | Refusing requests from other hosts and websites |
+| `authentication/downloads.py` | Limiting live outputs and assigning each file to one transfer |
+| `web/delivery.py` | Sending a generated file locally or reporting signed-in status |
+| `web/attachment.py` | Claiming and sending a file to the authenticated browser |
 | `web/request_guard.py` | Refusing a document request before its body is parsed |
 | `web/early_answers.py` | Answering before a body has arrived, then taking in the rest |
 | `processing/` | Giving work its turn, and running the programs that do it |

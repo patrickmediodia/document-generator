@@ -3,7 +3,8 @@
 **Keep sign-in off and the app private to this computer** until the uploader
 rules and [matching page](https://github.com/patrickmediodia/document-studio/issues/220)
 are ready. This version lets you [test the API](authentik.md#run-a-local-trial).
-An older page cannot send the account check that the API requires.
+Deploy the matching page and API together. Older clients that expect the
+file in a signed-in POST response cannot download it.
 
 ## Prepare a shared installation
 
@@ -13,9 +14,11 @@ An older page cannot send the account check that the API requires.
    Only administrators will then be able to delete earlier templates.
 2. Give the app one HTTPS address on the private network. Run one process,
    with one replica. Keep the container port on loopback.
-3. Configure the proxy to preserve `Host`, `Origin` and `Sec-Fetch-Site`.
-   Disable caching and access logs for the API. Exclude callback URLs,
-   cookies, account tags, headers and bodies from diagnostics and traces.
+3. Configure the proxy to preserve `Host`, `Origin`, `Sec-Fetch-Site`,
+   `Sec-Fetch-Mode` and `Sec-Fetch-Dest` as sent by the browser.
+   Disable caching and access logs for the API. Exclude callback and download
+   URLs, request IDs, cookies, account tags, headers and bodies from diagnostics
+   and traces.
    When running from source, add `--no-access-log` to uvicorn.
 4. Check DNS, certificates and connectivity in both directions. The app
    must reach the issuer and its endpoints. The provider's worker must
@@ -64,7 +67,8 @@ uses Docker Compose from the repository root.
 
 6. Check `/api/session` in a fresh browser at the public address. Expect
    `sign_in` true and `person` null. Check that `/api/templates` returns 401.
-   Complete the [access checks](authentik.md#check-access) before sharing.
+   Complete the [access checks](authentik.md#check-access) and
+   [download checks](#check-signed-in-downloads) before sharing.
    A healthy `/api/health` proves neither sign-in nor provider availability.
 
 ### Settings and provider requirements
@@ -84,6 +88,30 @@ uses Docker Compose from the repository root.
   and file permissions. A wrong secret or group can pass startup and fail
   at login. For [backup](../deployment/containers.md#save) use the base file alone, even
   if the sign-in settings are broken.
+
+## Check signed-in downloads
+
+1. Allow concurrent requests through the proxy. Disable response buffering,
+   caching, compression, retries and redirects for generation and downloads.
+   Preserve the app's security headers. The page permits a frame only under
+   `/api/downloads/` at the configured HTTPS address. The same rule uses the
+   configured loopback origin for local HTTP tests.
+2. Sign in through the proxy with a test account. Fill a sample template
+   with invented answers. Request Word and PDF separately.
+3. Check that the browser starts each file request while its generation
+   POST is still open. Confirm the file contents. Never save network traces.
+   If status lines arrive together after 15 seconds or the frame is blocked,
+   keep access off and check buffering, security headers and proxy limits.
+
+Each generation request holds one of two places until the transfer ends.
+Two Word results can hold 96 MiB in memory, plus generation and network
+overhead. A third request can return 503. A blocked send times out after
+60 seconds.
+
+Before updating or reverting, block new requests, let active transfers
+finish and keep shared access and sign-in off. Switch both components
+together. This download change needs no library migration. To undo it,
+restore the previous matching format 5 build and keep sign-in off.
 
 ## End access
 
@@ -108,6 +136,9 @@ Require a separate browser profile for each person. Never share a profile,
 even with private windows. Recommend separate operating system accounts
 and ask people to lock their screens. Anyone at an unlocked desktop may
 open another profile or read files in a shared downloads folder.
+
+A file requested before an account change can finish downloading afterward.
+Protect your downloads folder and lock your computer when you leave.
 
 If a session changes silently, answers already on screen in a continuously
 active tab can stay visible indefinitely. Give everyone the
