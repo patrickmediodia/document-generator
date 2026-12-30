@@ -30,11 +30,14 @@ def _current() -> sa.Select[str, int, str]:
     )
 
 
-def batch(database: operations.Database, after: str) -> list[Version]:
+def batch(
+    database: operations.Database, after: str | bytes
+) -> tuple[str | bytes, list[Version]] | None:
     """Reads a page of committed uploads.
 
     Returns:
-        Up to 32 active versions after the cursor.
+        The last stored key and valid versions from up to 32 rows, or None
+        when there are no more rows.
     """
     query = (
         _current()
@@ -43,10 +46,20 @@ def batch(database: operations.Database, after: str) -> list[Version]:
         .limit(32)
     )
     with database.reading() as session:
-        return [
-            Version(uuid.UUID(key), number, digest)
-            for key, number, digest in session.execute(query)
-        ]
+        rows = session.execute(query).all()
+    if not rows:
+        return None
+    versions = []
+    for key, number, digest in rows:
+        if not isinstance(key, str):
+            continue
+        try:
+            identifier = uuid.UUID(key)
+        except ValueError:
+            continue
+        if str(identifier) == key:
+            versions.append(Version(identifier, number, digest))
+    return rows[-1][0], versions
 
 
 def current(session: orm.Session, identifier: uuid.UUID) -> Version | None:

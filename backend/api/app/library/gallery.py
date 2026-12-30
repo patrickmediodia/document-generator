@@ -107,11 +107,11 @@ class Gallery:
 
     async def _scan(self, folder: int, render: Render) -> int:
         count = 0
-        after = ""
-        while batch := await _disk(
+        after: str | bytes = ""
+        while page := await _disk(
             gallery_queue.batch, self.store.database, after
         ):
-            after = str(batch[-1].identifier)
+            after, batch = page
             for version in batch:
                 with contextlib.suppress(OSError, errors.StorageError):
                     count += await self._prepare(folder, version, render)

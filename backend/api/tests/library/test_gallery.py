@@ -58,6 +58,32 @@ def test_reconcile(
     render.assert_awaited_once_with(winner, stores.LETTER)
 
 
+def test_damaged_ids(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A full page of unreadable IDs cannot hide a later upload."""
+    for number in range(32):
+        content = bytes([number])
+        store.add(stores.template(content), content)
+    winner = store.add(stores.template(stores.LETTER), stores.LETTER).id
+    stores.query(
+        data_directory,
+        "UPDATE templates SET id = '!' || id WHERE id != ?",
+        str(winner),
+    )
+    stores.query(
+        data_directory,
+        "UPDATE versions SET template_id = '!' || template_id "
+        "WHERE template_id != ?",
+        str(winner),
+    )
+    worker = gallery.Gallery(stores.store(data_directory), data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 1
+    render.assert_awaited_once_with(winner, stores.LETTER)
+    assert worker.read(winner) == _PDF
+
+
 @pytest.mark.parametrize("detached", [False, True])
 def test_failed_revocation(
     store: template_store.TemplateStore,
