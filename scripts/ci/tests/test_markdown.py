@@ -126,7 +126,5 @@ def test_image_path(project: pathlib.Path, target: str) -> None:
     (project / "README.md").write_text(f"# Here\n\n![diagram]({target})")
     result = _run(project)
     assert result.returncode == 1
-    assert (
-        f"README.md: {target or '(empty image destination)'}: fix"
-        in result.stderr
-    )
+    label = target or "(empty image destination)"
+    assert f"README.md: {label}: fix" in result.stderr
