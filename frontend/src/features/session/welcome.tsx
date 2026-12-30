@@ -16,8 +16,7 @@ import {
 import {useState} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 import {appName} from '@/app-name.json';
-
-import illustration from './document.svg?no-inline';
+import illustration from '@/components/document.svg?no-inline';
 
 const small = '@media (max-width: 740px)';
 const useStyles = makeStyles({
