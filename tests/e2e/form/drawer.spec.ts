@@ -6,6 +6,7 @@ import {expectForm, openForm} from '../helpers/form-template';
 import {addTemplates, test} from '../helpers/library';
 import {waitForMotion} from '../helpers/motion';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
+import {openPendingPreview} from '../helpers/hold-requests';
 
 function drawer(page: Page) {
   return page.getByRole('dialog');
@@ -26,7 +27,7 @@ async function openFromCard(page: Page) {
   await addTemplates(page.request, 'Invoice');
   await page.goto('about:blank');
   await page.goto('/');
-  await card(page, 'Invoice').click();
+  await openPendingPreview(page, () => card(page, 'Invoice').click());
   await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Invoice');
 }
@@ -73,7 +74,9 @@ test('stays open through a double click on a card', async ({page}) => {
   await addTemplates(page.request, 'Invoice', 'Offer');
   await page.goto('/');
 
-  await card(page, 'Offer').dblclick({delay: 100});
+  await openPendingPreview(page, () =>
+    card(page, 'Offer').dblclick({delay: 100}),
+  );
   await expect(
     page.getByRole('dialog', {name: 'Preview of Offer'}),
   ).toBeVisible();
@@ -134,7 +137,7 @@ test('focuses the title while a later form loads', async ({page}) => {
   // The template never arrives. The form's code has been loaded by now.
   await page.route('/api/templates/*', () => undefined);
 
-  await card(page, 'Invoice').click();
+  await openPendingPreview(page, () => card(page, 'Invoice').click());
   await page.getByRole('button', {name: 'Use this template'}).click();
 
   await expect(

@@ -9,6 +9,7 @@ import {expectForm} from '../helpers/form-template';
 import {addDocument, test} from '../helpers/library';
 import {differingDocument, valuedDocument} from '../helpers/starting-template';
 import {bodyOf, textOf} from '../helpers/word-file';
+import {openPendingPreview} from '../helpers/hold-requests';
 
 async function openTemplate(
   page: Page,
@@ -125,7 +126,7 @@ test.describe(() => {
     const link = page.getByRole('link', {name: 'Offer', exact: true});
     await expect(link).toHaveAttribute('href', `/templates/${id}`);
     const entries = await page.evaluate(() => window.history.length);
-    await link.tap();
+    await openPendingPreview(page, () => link.tap());
     await expect(
       page.getByRole('dialog', {name: 'Preview of Offer'}),
     ).toBeVisible();

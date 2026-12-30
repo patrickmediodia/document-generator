@@ -4,7 +4,7 @@ import type {Page} from '@playwright/test';
 
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 import {openRecycleBin} from '../helpers/toolbar';
-import {holdRequests} from '../helpers/hold-requests';
+import {holdRequests, openPendingPreview} from '../helpers/hold-requests';
 import {addDocument, addTemplates, test} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
@@ -69,7 +69,7 @@ test('preloads only code and asks once for each page', async ({
   await link.hover();
   await code;
   expect(asked).toStrictEqual(['/api/templates']);
-  await link.click();
+  await openPendingPreview(page, () => link.click());
   await page.getByRole('button', {name: 'Use this template'}).click();
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
   await page.getByRole('button', {name: 'Close'}).click();
@@ -80,7 +80,8 @@ test('preloads only code and asks once for each page', async ({
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
   expect(asked).toStrictEqual([
     '/api/templates',
-    expect.stringMatching(/^\/api\/templates\//u),
+    expect.stringMatching(/^\/api\/templates\/[^/]+\/pdfs$/u),
+    expect.stringMatching(/^\/api\/templates\/[^/]+$/u),
     '/api/templates',
     '/api/recycle-bin',
   ]);
@@ -173,7 +174,9 @@ test('shows the bin title after discarding answers two steps back', async ({
   await addTemplates(request, 'Offer');
   await page.goto('/recycle-bin');
   await page.getByRole('link', {name: 'Templates'}).click();
-  await page.getByRole('link', {name: 'Offer'}).click();
+  await openPendingPreview(page, () =>
+    page.getByRole('link', {name: 'Offer'}).click(),
+  );
   await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);

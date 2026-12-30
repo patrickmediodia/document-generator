@@ -15,3 +15,13 @@ export async function holdRequests(
   });
   return () => letGo();
 }
+
+/** Open a card without a converter, leaving its preview pending until exit. */
+export async function openPendingPreview(
+  page: Page,
+  activate: () => Promise<void>,
+): Promise<void> {
+  const pdf = '/api/templates/*/pdfs';
+  await page.route(pdf, () => undefined, {times: 1});
+  await Promise.all([page.waitForRequest(pdf), activate()]);
+}

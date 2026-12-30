@@ -7,11 +7,10 @@ import {
   DialogSurface,
   DialogTitle,
   makeStyles,
-  Spinner,
   tokens,
   useMergedRefs,
 } from '@fluentui/react-components';
-import {useEffect, useRef} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
@@ -19,6 +18,8 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 import {isolated} from '@/lib/isolate-name';
 
 import {useOpenForm} from '@/components/form-link';
+import {PreviewFingerprint} from './preview-fingerprint';
+import {TemplatePreview} from './template-preview';
 import type {TemplateSummary} from '../template-answers';
 
 const useStyles = makeStyles({
@@ -78,10 +79,11 @@ export function PreviewDialog({
 }: PreviewProps): ReactElement {
   const styles = useStyles();
   const navigateToForm = useOpenForm(template.id);
+  const [attempt, setAttempt] = useState(0);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
-  }, []);
+  }, [attempt]);
 
   function openForm() {
     onLeave();
@@ -106,10 +108,15 @@ export function PreviewDialog({
           className={styles.title}
         >{`Preview of ${isolated(template.name)}`}</DialogTitle>
         <div className={styles.details}>
+          <PreviewFingerprint key={attempt} template={template} />
           <Caption1>Fields are blank in this preview.</Caption1>
         </div>
         <div className={styles.reader}>
-          <Spinner label="Making the preview…" />
+          <TemplatePreview
+            key={attempt}
+            templateId={template.id}
+            onRetry={() => setAttempt(attempt + 1)}
+          />
         </div>
         <DialogActions className={styles.actions}>
           <Button ref={useMergedRefs(closeRef)} onClick={onClose}>

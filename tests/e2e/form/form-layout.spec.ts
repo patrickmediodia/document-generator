@@ -11,6 +11,7 @@ import {
 import {addDocument, addTemplates, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {formDocument} from '../helpers/word-file';
+import {openPendingPreview} from '../helpers/hold-requests';
 
 // The longest labels that a template can give are near 100 characters.
 const long =
@@ -274,7 +275,9 @@ test('opens from anywhere on a card but its buttons', async ({
     await expect(page.getByRole('dialog')).toBeHidden();
   }
 
-  await page.mouse.click(card.x + 20, card.y + 20);
+  await openPendingPreview(page, () =>
+    page.mouse.click(card.x + 20, card.y + 20),
+  );
   await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Invoice');
 });

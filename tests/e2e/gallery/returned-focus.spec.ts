@@ -3,7 +3,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {expectForm} from '../helpers/form-template';
-import {holdRequests} from '../helpers/hold-requests';
+import {holdRequests, openPendingPreview} from '../helpers/hold-requests';
 import {addTemplates, test} from '../helpers/library';
 
 function button(page: Page, name: string) {
@@ -50,7 +50,7 @@ test.beforeEach(async ({page, request}) => {
 for (const [way, close] of Object.entries(ways)) {
   test(`returns to the opened card after ${way}`, async ({page}) => {
     await tabTo(page, 'Offer');
-    await page.keyboard.press('Enter');
+    await openPendingPreview(page, () => page.keyboard.press('Enter'));
     await button(page, 'Use this template').press('Enter');
     await expectForm(page, 'Offer');
 
@@ -68,7 +68,7 @@ test('returns to the card after a fingerprint was looked at', async ({
   await button(page, 'Close').click();
   await expect(fingerprint(page, 'Invoice')).toBeFocused();
 
-  await cardLink(page, 'Offer').click();
+  await openPendingPreview(page, () => cardLink(page, 'Offer').click());
   await page.getByRole('button', {name: 'Use this template'}).press('Enter');
   await expectForm(page, 'Offer');
   await page.keyboard.press('Escape');
@@ -108,7 +108,7 @@ for (const [exit, close] of Object.entries(previewExits)) {
     await link.scrollIntoViewIfNeeded();
     const top = await page.evaluate(() => window.scrollY);
     expect(top).toBeGreaterThan(0);
-    await link.press('Enter');
+    await openPendingPreview(page, () => link.press('Enter'));
     await expect(
       page.getByRole('dialog', {name: 'Preview of Report', exact: true}),
     ).toBeVisible();
@@ -126,7 +126,7 @@ test('focuses the gallery heading when a pending deletion removes the previewed 
 }) => {
   const release = await holdRequests(page, '/api/templates/*');
   await button(page, 'Delete Offer').click();
-  await cardLink(page, 'Offer').click();
+  await openPendingPreview(page, () => cardLink(page, 'Offer').click());
   await expect(
     page.getByRole('dialog', {name: 'Preview of Offer'}),
   ).toBeVisible();
