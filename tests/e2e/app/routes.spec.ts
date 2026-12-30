@@ -24,6 +24,14 @@ test('opens saved addresses with either ending and on reload', async ({
     const heading = page.getByRole('heading', {name, level: 1, exact: true});
     await page.goto(path);
     await expect(heading).toBeVisible();
+    const banner = page.getByRole('banner', {includeHidden: true});
+    const logo = banner.getByAltText('', {exact: true});
+    await expect(logo).toBeVisible();
+    const origin = await logo.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      return new URL(image.currentSrc).origin;
+    });
+    expect(origin).toBe(new URL(page.url()).origin);
     await page.reload();
     await expect(heading).toBeVisible();
   }

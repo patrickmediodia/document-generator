@@ -1,10 +1,10 @@
 /* The bar over every page, with the app's name. */
 import type {ReactElement} from 'react';
 import {Body1Strong, makeStyles, tokens} from '@fluentui/react-components';
-import {DocumentTextRegular} from '@fluentui/react-icons';
 
 import {appName} from '@/app-name.json';
 import {belowLarge, belowSmall} from '@/components/breakpoints';
+import illustration from '@/components/document.svg?no-inline';
 
 const useStyles = makeStyles({
   bar: {
@@ -22,7 +22,12 @@ const useStyles = makeStyles({
     [belowLarge]: {paddingInline: tokens.spacingHorizontalXXL},
     [belowSmall]: {paddingInline: tokens.spacingHorizontalL},
   },
-  icon: {fontSize: '24px', color: tokens.colorBrandForeground1},
+  logo: {
+    width: '36px',
+    height: '36px',
+    flexShrink: 0,
+    marginInline: '-6px',
+  },
 });
 
 export function AppBar(): ReactElement {
@@ -30,7 +35,7 @@ export function AppBar(): ReactElement {
 
   return (
     <header className={styles.bar}>
-      <DocumentTextRegular className={styles.icon} />
+      <img alt="" src={illustration} className={styles.logo} />
       <Body1Strong>{appName}</Body1Strong>
     </header>
   );
