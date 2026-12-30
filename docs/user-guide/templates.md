@@ -1,7 +1,7 @@
 # Templates
 
 The API keeps Word templates and the fields found in them, and fills them. See
-[openapi.yaml](../openapi.yaml) for the operations. It has no login, so it accepts
+[openapi.yaml](../../openapi.yaml) for the operations. With [sign-in off](../security/authentication.md), it accepts
 requests only for `localhost`, `127.0.0.1` or `[::1]`, and refuses uploads,
 deletions and filling from other websites. The development and preview servers do not let
 pages from other origins read its responses. Keep the server bound to
@@ -12,7 +12,7 @@ pages from other origins read its responses. Keep the server bound to
 Run from source, the app keeps the library in `backend/data`, which Git ignores.
 Set `DOCGEN_DATA_DIR` to use another directory. A relative path starts from the
 directory the server is started in. The server creates the directory. A
-[container](containers.md) keeps the library in its volume.
+[container](../deployment/containers.md) keeps the library in its volume.
 
 ```text
 data/
@@ -33,7 +33,7 @@ removes what an interrupted upload, deletion, save or restore left behind.
 The app removes no file while its database is damaged. It checks that before each
 clean-up that has something to remove. What can be read still works, and the
 server's log says what to do: see
-[a damaged database](containers.md#a-damaged-database).
+[a damaged database](../deployment/containers.md#a-damaged-database).
 
 If a file is damaged or missing all the same, filling its template fails with
 `template_file_damaged`, while the list and the other templates work. The
@@ -43,25 +43,24 @@ template keeps its name and date.
 If the database holds a template that cannot be read, the list leaves it out and
 shows the others. The server's log names its row. A newer version of the app may
 have made it, so delete nothing yet: see
-[when save makes no copy](containers.md#when-save-makes-no-copy).
+[when save makes no copy](../deployment/containers.md#when-save-makes-no-copy).
 
-To save, check or restore the library, see
-[the container's commands](containers.md#save). Run from source, the same
-commands work in `backend/api/`, with `DOCGEN_BACKUP_DIR` naming the folder:
-
-```sh
-DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
-```
+For [backups](../deployment/containers.md#save) and
+[restores](../deployment/containers.md#restore), follow the container guide.
+It also covers [running from source](../deployment/containers.md#from-source).
 
 Copying the data directory by hand is safe only while the app is stopped. A copy
 made while it runs can mix old and new.
+
+For [startup errors](../deployment/containers.md#when-the-app-does-not-start),
+see the message in the log.
 
 ## Room for templates
 
 The stored files may take 50 GB together. `DOCGEN_LIBRARY_LIMIT_GB` sets another
 whole number of gigabytes above 0, and any other value stops the start. It is a
 safety limit: the names and fields in the database do not count. A container
-takes it from [`docker/.env`](containers.md#install). An upload is
+takes it from [`docker/.env`](../deployment/containers.md#install). An upload is
 refused with status 503 and nothing of it is stored in two cases:
 
 | Code | When | What to do |
@@ -84,7 +83,7 @@ In the page, the message after deleting has "Undo". The gallery's "Recycle
 bin" lists what is in it, and restores or deletes for good. Restoring is also
 offered after uploading a file that is in the bin, in an open form of a deleted
 template and at its address. If another template has its name by then, the page
-offers that one first. See [openapi.yaml](../openapi.yaml) for
+offers that one first. See [openapi.yaml](../../openapi.yaml) for
 `/api/recycle-bin`.
 
 The app counts the days that it runs on: each hour, the first time one hour
@@ -108,59 +107,13 @@ To remove every template, stop the server and delete the data directory, and the
 folder that `files` links to if it is a link. The uploaded file name appears in
 the server's local access log.
 
-## When the app does not start
-
-The message says what to do. A refused start changes no template or file. A
-library that can be read is opened also on a full disk.
-
-| Reason | What to do |
-| --- | --- |
-| `DOCGEN_LIBRARY_LIMIT_GB` is not a whole number above 0 | Correct it, or leave it unset |
-| The library cannot be opened | Check that the app can read and write it and that its disk has room, or [restore](containers.md#restore) a saved copy |
-| The database belongs to something else | Choose an empty directory, or a new volume for the container |
-| Another copy of the app holds the library | Stop it, or wait |
-| `files` is not a folder | Move it away, and put the library's folder there |
-| Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
-| A newer version of the app wrote the library | Start that version |
-| The library was made before version 0.1.0 | Start version 0.1.0 once, which upgrades it, then start this version again |
-| A test version of the app made the library | Choose an empty directory and upload the templates again |
-| SQLite cannot flush folders, as in some systems' own Python | Use the Python that uv installs, or the app's container |
-
 ## Updating and going back
 
-The library has a format number, now 4, as in version 0.1.0. This version changes
-nothing in such a library or its copies. Before you update, stop the app and save
-a copy. Run from source, in `backend/api/`:
+[Save a copy before updating](../deployment/containers.md#update).
+Check the [library format](../deployment/containers.md#library-formats)
+before [going back](../deployment/containers.md#go-back). Restoring an
+older copy deletes later templates.
 
-```sh
-DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
-```
-
-To go back to version 0.1.0, stop the app and start that version. It has every
-template, also those added since the update.
-
-A version that stores the library another way cannot open it. To go back to one,
-stop the app, restore a copy that was saved before the update, and only then
-start the older version. The restore deletes the templates that were added since
-the copy was saved, so first save those in a copy of their own:
-
-```sh
-DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 20261225-090000
-```
-
-`save` prints the copy's name. A container has
-[its own steps](containers.md#go-back).
-
-A library in format 3, from before version 0.1.0, is refused and left as it is.
-Start version 0.1.0 once, which upgrades it, then start this version. A copy in
-that format is refused too: restore it with version 0.1.0, start that, and save
-again.
-
-Formats 1 and 2, of test versions of the app, are not upgraded: the files were
-inside the database, and no library with real templates is in either. Before
-updating from one, stop the app and keep a copy of its directory. Then start with
-an empty directory and upload the templates again. To go back to such a version,
-start it with the old directory.
 A version that does not know a notice of a template, such as one about
 equations, a field that starts empty, different titles or names that were left,
 answers 503 `storage_unavailable` when that template is opened or uploaded
@@ -176,10 +129,6 @@ good and upload the file again. The same applies to a stored check box that
 holds more than its symbol: it can no longer be filled, and the template's
 documents answer 422 `invalid_answers` until then. Keep the Word file first: the
 app doesn't give it back.
-
-A container keeps its library in a volume. The app does not start on a volume
-that a test version made. `docker compose -f docker/compose.yaml down --volumes` removes it, with every
-template in it.
 
 ## Fingerprints
 
@@ -334,7 +283,7 @@ remove in Word.
 
 | Content | Rule |
 | --- | --- |
-| Parts of the document | Only [listed kinds](../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
+| Parts of the document | Only [listed kinds](../../backend/api/app/word/rules/relationships.py). Add-in panes, toolbars and unknown kinds are refused |
 | Linked pictures and other linked content | Refused |
 | Labels of parts | A header, footer or link must use a relationship of its own type, and only a link, or the note of where an online picture came from, can use a link's type. Only the attached template can use the attached template's type. A part whose type means XML is checked as XML, whatever its name. A font is used only as a font, a chart's workbook only as its data and printer settings only as such. Thumbnails, signatures and custom data are not used by any element. A diagram's drawing follows the same rules |
 | Pictures | A picture must start as PNG, JPEG, GIF, BMP, TIFF, EMF, WMF, compressed EMF or WMF, SVG, WebP, ICO, PCX, JPEG 2000 or JPEG XR, whatever its name. PDF, EPS and every other format are refused: replace such a picture with a PNG or JPEG. A picture written as XML must be an SVG drawing, which gets the SVG rules below. An empty or missing picture is accepted |
@@ -343,7 +292,7 @@ remove in Word.
 | Paths between parts | Written plainly: no empty or `.` step, `..` only at the start and never above the package, and no backslash, `#` or `?`. A path to an XML part uses only the letters A to Z, digits, `.`, `_` and `-`, with no step named `_rels`. A file that stores a part under a name with a backslash or an empty, `.` or `..` step counts as damaged |
 | Attached template | A path that starts with a drive letter, or `file:///` followed by a drive letter or by one of the folders `Applications`, `Library`, `Users`, `Volumes`, `private`, `data`, `home`, `media`, `mnt`, `opt`, `root`, `run`, `srv`, `tmp`, `usr` or `var`, in any case. Web and network addresses and Windows device paths are refused, as are `file:///` paths with `.` or `..` |
 | Links | `http`, `https`, `mailto`, `tel` and places in the document. Links to files, shared folders and other schemes are refused, as are relative and empty links. In a link field, only spaces, tabs and line breaks can part words outside quotes |
-| Word fields | Only [listed codes](../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
+| Word fields | Only [listed codes](../../backend/api/app/word/rules/field_codes.py). Codes that fetch, embed or print outside content are not listed, and neither is a code that another field supplies. `MACROBUTTON` is allowed. The document cannot hold a macro, but a double-click on the button can run a Word command, or a macro already on the reader's computer |
 | Online video | Refused, as it holds web page code |
 | Mail merge data source | Refused |
 | Addresses in VML shapes and SVG pictures | Refused unless they point inside the document. In SVG, this covers stylesheets, `url()` in any attribute, attributes that are addresses, and other attributes and animated values that start with one. Names of namespaces, labels, notes of where a picture was exported and metadata are not addresses |
@@ -512,7 +461,7 @@ readers of it took 0.8 GB.
 
 On Linux, such a process can only compute, read its input and write its answer.
 It asks the system for memory and the time, and ends. Every other system call
-[is refused](../backend/api/app/word/isolation/system_calls.py), by a filter that Linux calls
+[is refused](../../backend/api/app/word/isolation/system_calls.py), by a filter that Linux calls
 seccomp. So it cannot open, delete or change a file, connect, start a program,
 or signal or read another process. It turns the filter on, confirms that it
 works, and only then reads the document. It also has limits on memory and

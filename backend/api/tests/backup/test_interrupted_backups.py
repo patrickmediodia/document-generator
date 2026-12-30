@@ -129,7 +129,10 @@ def test_files_stay_after_a_restore_while_the_database_is_damaged(
             pass
         assert len(list(folders.data.glob("files/??/*"))) == 3
         assert (folders.data / _MARKER).exists()
-        assert '"A damaged database" in docs/containers.md' in caplog.text
+        assert (
+            '"A damaged database" in docs/deployment/containers.md'
+            in caplog.text
+        )
 
     ran = folders.run("restore", saved)
     assert ran.code == 0, ran.output

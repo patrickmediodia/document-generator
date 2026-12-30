@@ -23,7 +23,7 @@ failure state. Leave out images that prove nothing new.
 
 1. Commit first. Run the real app from a clean checkout of the commit under
    review, following "Run from source" and "Browser tests" in
-   `docs/development.md`. Check
+   `docs/development/getting-started.md`. Check
    that the ports you capture serve this checkout and not another one. Do not use
    mockups.
 2. Use synthetic data only. Cause failures for real where you can, for example by
