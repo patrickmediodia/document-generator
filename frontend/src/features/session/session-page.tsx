@@ -1,5 +1,5 @@
 /* Gives people the next step when their work is unavailable. */
-import {Button} from '@fluentui/react-components';
+import {Button, makeStyles} from '@fluentui/react-components';
 import {LockClosedRegular} from '@fluentui/react-icons';
 import type {ReactElement} from 'react';
 import {appName} from '@/app-name.json';
@@ -9,6 +9,16 @@ import {LoadingMessage} from '@/components/loading-message';
 
 import type {SessionState} from './session';
 import {Welcome} from './welcome';
+
+const useStyles = makeStyles({
+  wait: {
+    flexGrow: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    textAlign: 'center',
+  },
+});
 
 function alertOf(message: string | undefined) {
   return message === undefined ? undefined : <p role="alert">{message}</p>;
@@ -52,6 +62,7 @@ function LockedPage({
   message: string | undefined;
   retry: () => void;
 }): ReactElement {
+  const styles = useStyles();
   const again = <Button onClick={retry}>Check again</Button>;
   switch (phase) {
     case 'signedOut':
@@ -66,13 +77,20 @@ function LockedPage({
           retry={again}
         />
       );
-    case 'leaving':
-      return <LoadingMessage message="Signing out…" />;
     case 'unconfirmed':
     case 'logoutFailed':
       return <SignOutFailure phase={phase} retry={retry} />;
     case 'checking':
-      return <LoadingMessage message="Checking your session…" />;
+    case 'leaving':
+      return (
+        <div className={styles.wait}>
+          <LoadingMessage
+            message={
+              phase === 'checking' ? 'Checking your session…' : 'Signing out…'
+            }
+          />
+        </div>
+      );
     case 'failed':
       return (
         <CenteredState
