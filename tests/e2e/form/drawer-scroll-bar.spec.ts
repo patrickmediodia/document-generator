@@ -44,7 +44,7 @@ test('holds the gallery still behind a form opened by its address', async ({
   ).toBeVisible();
   const before = await title.boundingBox();
 
-  function overflow() {
+  async function overflow() {
     return page.evaluate(
       () => getComputedStyle(document.documentElement).overflowY,
     );
