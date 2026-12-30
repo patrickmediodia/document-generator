@@ -144,12 +144,7 @@ export function GalleryPage({
       {invitesDrop && <DropOverlay />}
       <TemplateDialogs {...dialogs} />
       {/* Last, so that the message is on the page when the cards move. */}
-      <CardMovement
-        key={view}
-        result={messages}
-        pageRef={pageRef}
-        messageRef={refs.resultRef}
-      />
+      <CardMovement key={view} pageRef={pageRef} messageRef={refs.resultRef} />
     </main>
   );
 }
