@@ -15,10 +15,11 @@ file beside its `compose.yaml`, in the main folder.
 
 ## Install
 
-For Docker, run the [start command](../../README.md#start-the-app).
-For Podman 5 with `docker-compose`, start its socket first with
-`systemctl --user enable --now podman.socket`. In that command and those
-below, replace `docker compose` with `podman compose`.
+On Podman 5 with `docker-compose`, start the socket first with
+`systemctl --user enable --now podman.socket`. Use `podman compose` in
+place of `docker compose` throughout.
+
+Run the [start command](../../README.md#start-the-app).
 
 The first build downloads LibreOffice and fonts for the four
 [PDF converters](../user-guide/pdf.md#what-runs). Allow a few minutes
@@ -46,13 +47,13 @@ loginctl enable-linger
 This was not tried with a reboot. If the app is not back after one, start it
 with `podman compose -f docker/compose.yaml start`.
 
-The library holds up to 50 GB. To change that, put a line such as
+To change the [library limit](../user-guide/templates.md#room-for-templates), put a line such as
 `DOCGEN_LIBRARY_LIMIT_GB=200`, with a whole number, into a file named `.env`
 in `docker/`, beside `compose.yaml`, then run the install command again.
 **Compose does not read a `.env` file in the app's main folder, and gives no
 warning:** every setting in it goes back to its default, and the limit to 50 GB.
 A value that is set only in a shell is lost with it: the next `up` from another
-shell goes back to 50. See [room for templates](../user-guide/templates.md#room-for-templates).
+shell goes back to the default.
 
 The volume has no size limit of its own: it fills the disk that holds the data
 of Docker or Podman, usually the system disk. To use another disk, move that
@@ -127,8 +128,8 @@ For an app run [from source](#from-source), follow the source steps instead.
 4. Run the install command in the new folder.
 
 If you update a folder in place instead, as with `git pull`, move a `.env` file
-from the main folder into `docker/` before the install command. There it is
-ignored without a warning: the library's limit, the port and the backup folder
+from the main folder into `docker/` before the install command. Compose silently ignores
+a file left in the main folder, so the library's limit, the port and the backup folder
 go back to their defaults.
 
 Templates stay, in a volume named `documents-generator_templates`, whichever
@@ -155,9 +156,10 @@ The app refuses volumes from test versions.
 ### From source
 
 Before updating, stop the app and save a copy from `backend/api/`.
-Use the same [backup precautions](#save) and [checks](#check).
-Replace `docker compose -f docker/compose.yaml run --rm backup` in the
-commands with `uv run --locked python -m app.backup`. For example,
+Use a private backup folder on another disk that your user can write to.
+For [save](#save), [check](#check) and [restore](#restore), replace
+`docker compose -f docker/compose.yaml run --rm backup` with
+`uv run --locked python -m app.backup`. Set `DOCGEN_BACKUP_DIR` each time.
 
 ```sh
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
@@ -182,8 +184,8 @@ open a template, it changes nothing: do both steps.
 
 Where the newer version changed how the library is stored, to go back means to
 put back the copy that you saved before the update, **and only then start the
-older version**. The restore deletes templates that were added since that copy;
-step 1 saves them in a copy of their own.
+older version**. The restore deletes templates that were added since that copy.
+Step 1 saves them in a copy of their own.
 
 1. In the **newer** version's folder, which has these commands:
 

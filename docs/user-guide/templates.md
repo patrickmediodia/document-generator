@@ -52,6 +52,9 @@ It also covers [running from source](../deployment/containers.md#from-source).
 Copying the data directory by hand is safe only while the app is stopped. A copy
 made while it runs can mix old and new.
 
+For [startup errors](../deployment/containers.md#when-the-app-does-not-start),
+see the message in the log.
+
 ## Room for templates
 
 The stored files may take 50 GB together. `DOCGEN_LIBRARY_LIMIT_GB` sets another
@@ -103,9 +106,6 @@ library keep deleted templates, also those of the recycle bin.
 To remove every template, stop the server and delete the data directory, and the
 folder that `files` links to if it is a link. The uploaded file name appears in
 the server's local access log.
-
-For [startup errors](../deployment/containers.md#when-the-app-does-not-start),
-see the message in the log.
 
 ## Updating and going back
 

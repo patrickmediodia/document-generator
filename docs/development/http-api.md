@@ -40,8 +40,11 @@ The command validates the contract with
 and writes the page's [types, client, queries and answer checks](../../frontend/src/api)
 with [Hey API](https://heyapi.dev/), as
 [its settings](../../frontend/openapi/openapi-ts.config.ts) say. It formats the outputs
-with the project's locked formatters. Commit them with contract changes. The following command checks for invalid specifications and
-missing, stale or left-over outputs without rewriting tracked files.
+with the project's locked formatters. Commit them with contract changes.
+Keep backend routes aligned with the generated models.
+
+This command checks for invalid specifications and missing, stale or left-over
+outputs without rewriting tracked files.
 
 ```sh
 uv run --project backend --locked python scripts/ci/generate_api.py --check
