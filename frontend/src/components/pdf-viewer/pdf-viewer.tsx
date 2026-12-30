@@ -44,6 +44,11 @@ const useStyles = makeStyles({
     '& .pdfViewer .page.loadingIcon::after': {backgroundImage: 'none'},
   },
 });
+async function loadAdapter() {
+  const adapter = await import('./adapter');
+  return adapter.openPdf;
+}
+
 export function PdfViewer({bytes, onReady, onFailure}: Props): ReactElement {
   const [label, setLabel] = useState('');
   const readerRef = useRef<Reader | null>(null);
@@ -59,14 +64,10 @@ export function PdfViewer({bytes, onReady, onFailure}: Props): ReactElement {
     if (!bytes) {
       return undefined;
     }
-    return readerRef.current?.load(
-      import('./adapter').then((module) => module.openPdf),
-      bytes,
-      {
-        ready: () => callbacksRef.current.ready(),
-        failure: () => callbacksRef.current.failure(),
-      },
-    );
+    return readerRef.current?.load(loadAdapter(), bytes, {
+      ready: () => callbacksRef.current.ready(),
+      failure: () => callbacksRef.current.failure(),
+    });
   }, [bytes]);
   const styles = useStyles();
   return (
