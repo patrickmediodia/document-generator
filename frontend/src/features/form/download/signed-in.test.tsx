@@ -3,7 +3,7 @@
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {idOf} from '@/lib/api-answers.test-helper';
+import {idOf, later} from '@/lib/api-answers.test-helper';
 import {
   library,
   renderApp,
@@ -25,7 +25,10 @@ const requested = 'Download requested. Check your browser’s downloads.';
 
 afterEach(resetApp);
 
-async function open(response: Response, session = signedIn) {
+async function open(
+  response: Response,
+  session: () => Response | Promise<Response> = signedIn,
+) {
   const read = library([text('Client')]);
   const page = renderApp(
     (name, request) =>
@@ -179,4 +182,79 @@ test.each(['preparation', 'claim'])('limits the %s wait', async (phase) => {
   vi.useRealTimers();
   await screen.findByText(uncertain, {}, {timeout: 5000});
   expect(screen.queryByTitle('Document download')).toBeNull();
+});
+
+test('offers manual recovery after a failed check at readiness', async () => {
+  const {send, response} = stream();
+  const check = vi.fn<typeof signedIn>(signedIn);
+  const {requests} = await open(response, check);
+  check.mockImplementationOnce(() => new Response(null, {status: 503}));
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  send(ready);
+  const retry = await screen.findByRole('button', {name: 'Check again'});
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByTitle('Document download')).toBeNull();
+  fireEvent.click(retry);
+  await screen.findByText(uncertain, {}, {timeout: 10000});
+  expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(1);
+});
+
+test('rejects a release that arrives before the readiness check finishes', async () => {
+  const {send, end, response} = stream();
+  const check = vi.fn<() => Response | Promise<Response>>(signedIn);
+  const {requests} = await open(response, check);
+  const pending = later();
+  check.mockImplementationOnce(() => pending.answer);
+  const initial = check.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  send(ready);
+  await waitFor(() => expect(check).toHaveBeenCalledTimes(initial + 1));
+  send('released\n');
+  end();
+  await requests();
+  pending.send(signedIn());
+  await screen.findByText(uncertain, {}, {timeout: 10000});
+  expect(screen.queryByText(requested)).toBeNull();
+  expect(screen.queryByTitle('Document download')).toBeNull();
+});
+
+test('drops an interrupted claim and rechecks on return without replay', async () => {
+  const {send, response} = stream();
+  const check = vi.fn<typeof signedIn>(signedIn);
+  const {requests} = await open(response, check);
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  send(ready);
+  await screen.findByTitle('Document download');
+  const initial = check.mock.calls.length;
+  fireEvent.blur(window);
+  await requests();
+  expect(screen.queryByTitle('Document download')).toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  fireEvent.focus(window);
+  await screen.findByRole('textbox', {name: 'Client'});
+  expect(check).toHaveBeenCalledTimes(initial + 1);
+  expect(screen.queryByText(requested)).toBeNull();
+  expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(1);
+});
+
+test('discards on account_changed even when rechecking fails', async () => {
+  const check = vi.fn<typeof signedIn>(signedIn);
+  const {requests} = await open(
+    Response.json(
+      {code: 'account_changed', message: 'Account changed.'},
+      {status: 403},
+    ),
+    check,
+  );
+  check.mockImplementationOnce(() => new Response(null, {status: 503}));
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  const retry = await screen.findByRole('button', {name: 'Check again'});
+  expect(screen.queryByRole('textbox')).toBeNull();
+  fireEvent.click(retry);
+  const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Client',
+  });
+  expect(field.value).toBe('');
+  expect(screen.queryByTitle('Document download')).toBeNull();
+  expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(1);
 });

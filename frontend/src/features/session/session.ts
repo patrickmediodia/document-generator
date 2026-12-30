@@ -223,7 +223,7 @@ export class TabSession {
     });
   }
 
-  private async verifyDownload(signal: AbortSignal) {
+  private async verifyDownload(signal: AbortSignal, unconfirmed: () => void) {
     try {
       const {data} = await getSessionApiSessionGet({
         signal,
@@ -238,9 +238,11 @@ export class TabSession {
       ) {
         return true;
       }
+      unconfirmed();
       this.verified(data);
     } catch {
       if (!signal.aborted) {
+        unconfirmed();
         lockWork();
         this.update({phase: 'failed'});
       }
@@ -276,7 +278,7 @@ export class TabSession {
     openWork(
       person?.account_tag,
       (reason) => this.interrupt(reason),
-      (signal) => this.verifyDownload(signal),
+      (signal, unconfirmed) => this.verifyDownload(signal, unconfirmed),
     );
     this.update({
       phase: 'open',

@@ -2,6 +2,7 @@
 import {expect} from '@playwright/test';
 import type {Browser, Page} from '@playwright/test';
 
+import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
 import {errorStatus, test} from '../helpers/page-errors';
@@ -577,4 +578,67 @@ test.describe('sign-out retry', () => {
     await expect(retry).toBeFocused();
     await expect(field).toHaveValue('Fresh');
   });
+});
+
+async function expireFirstRequest(page: Page) {
+  let posts = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/documents')) {
+      posts += 1;
+    }
+  });
+  await page.route(
+    '**/documents',
+    async (route) => {
+      await route.fulfill({contentType: 'text/plain', body: 'expired\n'});
+    },
+    {times: 1},
+  );
+  return () => posts;
+}
+
+async function retryDownload(page: Page, browserName: string) {
+  const retry = page.getByRole('button', {name: 'Try again'});
+  const download = page.waitForEvent('download');
+  await retry.press('Enter');
+  const file = await download;
+  expect(await file.failure()).toBeNull();
+  expect(file.suggestedFilename()).toBe(`Handoff ${browserName}.docx`);
+}
+
+test('checks browser downloads before a manual retry on a narrow screen', async ({
+  page,
+  browserName,
+}) => {
+  const said = await recordAnnouncements(page);
+  await page.reload();
+  await page.setViewportSize({width: 320, height: 568});
+  await expect(page.getByRole('main')).toContainText(
+    'Protect your downloads folder',
+  );
+  await startForm(page, `Handoff ${browserName}`);
+  const count = await expireFirstRequest(page);
+  await page.getByRole('button', {name: 'Download Word file'}).press('Enter');
+  const warning = page.getByText(
+    'We couldn’t confirm the download. Check your browser’s downloads before trying again.',
+  );
+  await expect(warning).toBeInViewport();
+  const retry = page.getByRole('button', {name: 'Try again'});
+  await expect(retry).toBeInViewport();
+  await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue(
+    'Unsent',
+  );
+  await expect
+    .poll(() => said.join(' '))
+    .toContain('We couldn’t confirm the download.');
+  expect(count()).toBe(1);
+  await retryDownload(page, browserName);
+  await expect(
+    page.getByText('Download requested. Check your browser’s downloads.'),
+  ).toBeInViewport();
+  expect(count()).toBe(2);
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('dialog', {name: 'Close without saving?'}),
+  ).toBeVisible();
 });

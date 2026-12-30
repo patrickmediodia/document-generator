@@ -17,14 +17,17 @@ function navigate(id: string) {
 async function readLine(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   length: number,
-  prefix = '',
+  first = reader.read(),
 ): Promise<string> {
-  const {value, done} = await reader.read();
-  if (done || value.length > length - prefix.length) {
+  const {value, done} = await first;
+  if (done || !value.length || value.length > length) {
     throw new Error('Invalid download status');
   }
-  const line = prefix + String.fromCharCode(...value);
-  return line.length === length ? line : readLine(reader, length, line);
+  const chunk = String.fromCharCode(...value);
+  if (chunk.length === length) {
+    return chunk;
+  }
+  return chunk + (await readLine(reader, length - chunk.length));
 }
 
 async function readReady(reader: ReadableStreamDefaultReader<Uint8Array>) {
@@ -59,20 +62,31 @@ function readStatus(response: Response, active: AbortSignal) {
   return reader;
 }
 
+interface Handoff {
+  signal: AbortSignal;
+  verify: (signal: AbortSignal) => Promise<boolean>;
+}
+
 async function claim(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   id: string,
-  signal: AbortSignal,
+  {signal, active, verify}: Handoff & {active: AbortSignal},
 ) {
+  // A terminal status before navigation cannot confirm this request.
+  const first = reader.read();
+  if (!(await Promise.race([first.then(() => false), verify(active)]))) {
+    throw new Error('Download not ready');
+  }
+  active.throwIfAborted();
   const frame = navigate(id);
   try {
     if (
-      (await readLine(reader, 9)) !== 'released\n' ||
+      (await readLine(reader, 9, first)) !== 'released\n' ||
       !(await reader.read()).done
     ) {
       throw new Error('Unconfirmed download');
     }
-    signal.throwIfAborted();
+    active.throwIfAborted();
     // Authorization can precede the browser receiving the attachment headers.
     signal.addEventListener('abort', () => frame.remove(), {once: true});
   } catch (error) {
@@ -83,10 +97,7 @@ async function claim(
 
 export async function requestAttachment(
   post: (signal: AbortSignal) => Promise<Response>,
-  {
-    signal,
-    verify,
-  }: {signal: AbortSignal; verify: (signal: AbortSignal) => Promise<boolean>},
+  {signal, verify}: Handoff,
   prepare: number,
 ): Promise<void> {
   const limit = new AbortController();
@@ -101,12 +112,7 @@ export async function requestAttachment(
     clearTimeout(timer);
     timer = setTimeout(expire, 15_000);
     active.throwIfAborted();
-    if (!(await verify(active))) {
-      throw new Error('Session not verified');
-    }
-    active.throwIfAborted();
-    await claim(reader, id, signal);
-    active.throwIfAborted();
+    await claim(reader, id, {signal, active, verify});
   } catch (error) {
     if (limit.signal.aborted) {
       throw new Error('Download timed out', {cause: error});

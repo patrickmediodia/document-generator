@@ -176,7 +176,9 @@ function useDocument({
       mutate({
         format,
         answers,
-        ...downloadWork(sentRef.current.signal),
+        ...downloadWork(sentRef.current.signal, () =>
+          report({kind: 'uncertain'}),
+        ),
       });
     },
     cancel,

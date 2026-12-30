@@ -4,7 +4,7 @@ import {ApiFailure, failureOf} from './api-failure';
 interface Work {
   tag: string | undefined;
   interrupt: (reason: 'ended' | 'changed' | 'uncertain') => void;
-  verify: (signal: AbortSignal) => Promise<boolean>;
+  verify: (signal: AbortSignal, unconfirmed: () => void) => Promise<boolean>;
   controller: AbortController;
 }
 
@@ -26,11 +26,14 @@ export function openWork(
 
 export interface DownloadWork {
   signal: AbortSignal;
-  verify: Work['verify'] | undefined;
+  verify: ((signal: AbortSignal) => Promise<boolean>) | undefined;
   recheck?: () => void;
 }
 
-export function downloadWork(cancel: AbortSignal): DownloadWork {
+export function downloadWork(
+  cancel: AbortSignal,
+  unconfirmed: () => void,
+): DownloadWork {
   const work = current;
   if (work === null) {
     return {signal: AbortSignal.abort(), verify: undefined};
@@ -38,7 +41,10 @@ export function downloadWork(cancel: AbortSignal): DownloadWork {
   return {
     signal: work ? AbortSignal.any([cancel, work.controller.signal]) : cancel,
     recheck: () => work?.interrupt('uncertain'),
-    verify: work?.tag === undefined ? undefined : work.verify,
+    verify:
+      work?.tag === undefined
+        ? undefined
+        : (signal) => work.verify(signal, unconfirmed),
   };
 }
 
