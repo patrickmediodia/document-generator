@@ -30,7 +30,7 @@ Nor does the document have a separator or end with no field open, or
 instruction text outside a field's instruction.
 
 The statement is `accepted_iff_every_version_safe` in
-[`Proof.lean`](../tests/proofs/FieldCodes/Proof.lean). The build fails if the proof is
+[`Proof.lean`](../../tests/proofs/FieldCodes/Proof.lean). The build fails if the proof is
 unfinished or uses more than Lean's three standard axioms.
 
 To judge what it is worth, read what a safe version is, and ask whether it
@@ -102,8 +102,8 @@ root:
 ```
 
 The `Tests / proofs` job in CI runs the first one, with the Lean version that
-[`lean-toolchain`](../tests/proofs/lean-toolchain) names. To change the version, also
-change the checksum in [`install-lean.sh`](../scripts/ci/install-lean.sh).
+[`lean-toolchain`](../../tests/proofs/lean-toolchain) names. To change the version, also
+change the checksum in [`install-lean.sh`](../../scripts/ci/install-lean.sh).
 
 ## Replay a failure
 
@@ -119,7 +119,7 @@ The same commit draws the same inputs, so running the test again repeats it.
 
 `test_damaged_uploads.py` damages small documents that are built in code. A number
 decides the document and the damage. Every pull request tries numbers 0 to 4999,
-and the [weekly workflow](../.github/workflows/damaged-files.yml) tries 200,000
+and the [weekly workflow](../../.github/workflows/damaged-files.yml) tries 200,000
 new ones. It does not test the memory and time limits, which have their own
 tests.
 
@@ -136,7 +136,7 @@ four exceptions. In each, the finished document is right.
   the marker between them is filled. The copy is refused if a field of another
   kind has that name.
 
-[`test-damaged-files.sh`](../scripts/test-damaged-files.sh) is what the weekly
+[`test-damaged-files.sh`](../../scripts/test-damaged-files.sh) is what the weekly
 workflow runs. To repeat a failure, run this in `backend/` with the number it
 names:
 

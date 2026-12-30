@@ -20,7 +20,8 @@ def _log_kept(kept: str, error: Exception) -> None:
     if isinstance(error, errors.UnreadableDatabaseError):
         _LOGGER.error(
             "%s kept, and nothing is cleaned up, because the library's database"
-            ' is damaged: %s. See "A damaged database" in docs/containers.md.',
+            ' is damaged: %s. See "A damaged database" in'
+            " docs/deployment/containers.md.",
             kept,
             error,
         )

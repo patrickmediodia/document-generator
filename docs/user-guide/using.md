@@ -1,7 +1,20 @@
 # Using the app
 
-How to keep templates and fill them in. The [README](../README.md) shows how to
-start the app and make a template.
+[Start the app and make a template](../../README.md#start-the-app).
+Keep it private to this computer with sign-in off.
+
+## Add fields in Word
+
+You can combine [names in double braces](../../README.md#make-a-template)
+with content controls from Word's Developer tab.
+
+| In Word | In the form |
+| --- | --- |
+| Plain or rich text | Text box |
+| Date picker | Date |
+| Drop-down list | List of choices |
+| Combo box | List of choices, or type your own |
+| Check box | Check box |
 
 ## Sign in on a shared computer
 
@@ -66,7 +79,7 @@ some places starts unticked and says so in the form.
 
 - **Download** with **Download Word file** or **Download PDF**. If fields are
   blank, the app lists them first, and you can download anyway or keep editing.
-  A PDF needs the app to [run in a container](containers.md), and its
+  A PDF needs the app to [run in a container](../deployment/containers.md), and its
   lines and pages [can differ from Word](pdf.md).
 - **Start again** with **Clear answers**, which asks first.
 - **Close** when you are done. If the form holds changes that you have not
@@ -79,11 +92,6 @@ ask.
 
 ## Files that the app accepts
 
-Templates can be `.docx` or `.dotx` files up to 10 MB, with up to 500 fields and
-20,000 list options in all their fields together, holding up to 1 million
-characters. Unpacked, a file can hold up to
-100 MB, of which 20 MB can be text markup (XML). Files with macros, password
-protection, embedded objects or content that reaches outside the document, such
-as linked pictures or links to shared folders, are refused. Web, email and phone
-links are fine. See
-[templates](templates.md) for every limit and refusal.
+Check the [upload limits](templates.md#accepted-files-and-limits) and
+[content rules](templates.md#content-rules) before you upload. The app
+refuses files with macros, passwords, embedded objects or linked pictures.
