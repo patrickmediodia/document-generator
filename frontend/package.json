@@ -53,6 +53,7 @@
     "@fluentui/react-icons": "^2.0.348",
     "@tanstack/react-query": "5.109.0",
     "@tanstack/react-router": "1.172.1",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "7.94.0",
