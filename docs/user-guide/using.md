@@ -18,6 +18,12 @@ with content controls from Word's Developer tab.
 
 ## Sign in on a shared computer
 
+You can use any authorized device and open several tabs for the same account.
+On a shared computer, **use a separate browser profile for each person**.
+Never share a profile, even in a private window. We recommend separate
+operating system accounts too. Anyone at an unlocked desktop can open
+another profile or find files in a shared downloads folder.
+
 If the app asks you to sign in, select **Sign in**. Finish in the new tab,
 then return to the first one. If the page still asks you to sign in, select
 **Check again**.
@@ -27,13 +33,17 @@ again with the same account to recover your answers, then try your download
 again. Reloading the page, signing in with another account or a change to the
 server's account key discards unsent answers.
 
+If the account changes silently while you stay in a tab, answers already
+on screen can stay visible until the app detects the change. There’s no
+time limit on how long that can take.
+
 On a shared computer, follow these steps before you leave.
 
 1. Save any documents you need.
 2. Select **Sign out** and confirm. This clears unsent answers in every open
-   tab. If the app cannot confirm sign-out, select **Retry sign-out** in the
-   tab where you started. In other tabs, select **Check again** to see whether
-   you’re still signed in.
+   tab in this profile. If the app cannot confirm sign-out, select
+   **Retry sign-out** in the tab where you started. In other tabs, select
+   **Check again** to see whether you’re still signed in.
 3. Sign out of your sign-in provider too. Signing out of the app
    leaves that session open.
 4. Close the browser.
@@ -43,15 +53,17 @@ On a shared computer, follow these steps before you leave.
 The page shows each template as a card with its name, how many fields the app
 found and when someone uploaded it. When sign-in is on, the gallery and
 recycle bin also show who uploaded it. Uploading the same file again keeps
-the original uploader.
+the original uploader. To see the same templates in rows, select **View**,
+then **Table**. To switch back, select **View**, then **Gallery**.
 
 - **Find** one by typing part of its name in the search box.
 - **Add** one with **Upload**, or by dropping a `.docx` or `.dotx` file anywhere
   on the page. Upload one file at a time. If the app left anything in the
   document as it was, it lists it once, after the upload.
-- **Delete** one with the button on its card. It goes to the recycle bin, and
-  the message has "Undo". Anyone can restore it from the **Recycle bin** for
-  30 days. To remove it sooner, select **Delete for good** there.
+- **Delete** one with the button on its card or row. It goes to the recycle
+  bin, and the message has "Undo".
+- To open the bin, select **More**, then **Recycle bin**. Anyone can restore
+  a template for 30 days. To remove it sooner, select **Delete for good**.
 
 With sign-in on, only the uploader or an administrator can delete a template
 or delete it for good. If the uploader is unknown, ask an administrator.
@@ -62,8 +74,8 @@ system's light or dark setting, and everything works by keyboard.
 
 ## Fill in a template
 
-Select a card to open its form beside the templates. Close it with **Close**,
-Escape, a click beside it or your browser's Back button. The form has its own
+Select a template’s name to open its form beside the templates. Close it with
+**Close**, Escape, a click beside it or your browser's Back button. It has its own
 address, so you can bookmark it or open it in a new tab. Each field appears
 once, in the order of the document, and one used in several places says how
 often.

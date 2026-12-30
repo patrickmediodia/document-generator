@@ -99,8 +99,21 @@ uses Docker Compose from the repository root.
 
 Sessions live in memory for at most 12 hours from login at the provider,
 even during use. There is no idle timeout. App sign-out leaves authentik
-and Microsoft signed in. On shared computers use a private browser window,
-sign out of all three and close every private window.
+and Microsoft signed in.
+
+## Shared computers
+
+Allow any authorized device and multiple tabs for the same account.
+Require a separate browser profile for each person. Never share a profile,
+even with private windows. Recommend separate operating system accounts
+and ask people to lock their screens. Anyone at an unlocked desktop may
+open another profile or read files in a shared downloads folder.
+
+If a session changes silently, answers already on screen in a continuously
+active tab can stay visible indefinitely. Give everyone the
+[shared computer instructions](../user-guide/using.md#sign-in-on-a-shared-computer).
+Before leaving, sign out of the app, authentik and Microsoft, then close
+the browser.
 
 ## If sign-in stops working
 

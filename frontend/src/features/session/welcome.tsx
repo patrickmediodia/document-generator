@@ -103,6 +103,10 @@ export function Welcome({
               Choose a template, fill in the details, and download a Word
               document or PDF.
             </p>
+            <p>
+              Sharing this computer? Each person needs a separate browser
+              profile. Never share a profile, even in a private window.
+            </p>
             {notice}
             <Button
               as="a"

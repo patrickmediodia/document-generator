@@ -51,6 +51,20 @@ test('waits on a direct link and retries a malformed session before opening it',
   ]);
 });
 
+test('explains profile isolation before sign-in on a shared computer', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  serveApi(
+    () => Response.error(),
+    () => Response.json({sign_in: true, person: null}),
+  );
+  render(<App />);
+  await screen.findByRole('link', {name: /Sign in/u});
+  expect(screen.getByRole('main').textContent).toMatch(
+    /separate browser profile.*private window/iu,
+  );
+});
+
 test.each([
   ['not_allowed', /ask.*access/iu],
   ['failed', /couldn’t sign you in/iu],
