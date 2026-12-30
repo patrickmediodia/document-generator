@@ -251,7 +251,7 @@ paths:
   /api/templates/{template_id}/documents:
     post:
       summary: Create Document
-      description: Fills a template and returns the Word document. Stores nothing.
+      description: Fills a Word template without persisting the answers or document.
       operationId: create_document
       parameters:
       - name: template_id
@@ -276,12 +276,25 @@ paths:
               $ref: '#/components/schemas/DocumentRequest'
       responses:
         '200':
-          description: The finished document.
+          description: &output_response >-
+            With sign-in off, the finished file. With sign-in on, an ASCII
+            text/plain stream only. After generation the server immediately
+            flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent
+            of identity. Keep the POST open and navigate an iframe to
+            /api/downloads/{request_id} using that ID within 15 seconds of
+            readiness. The final line is `released\n` on claim or `expired\n`
+            on expiry if still connected. Each \n is one LF. Release confirms
+            authorization only. The browser can still block or cancel the save.
+            Disconnect, cancellation, logout, restart or failure ends any
+            pending claim. Never redirect, compress, buffer or cache this stream.
           content:
             application/vnd.openxmlformats-officedocument.wordprocessingml.document:
               schema:
                 type: string
                 format: binary
+            text/plain:
+              schema:
+                type: string
         '401':
           description: Sign-in is on, and nobody is signed in or the session has ended.
           content:
@@ -322,6 +335,8 @@ paths:
         '503':
           description: The template store is unavailable, too many documents are
             being made, or documents cannot be filled just now.
+            With sign-in on, server_busy also applies if two outputs across
+            both formats are already active, from admission through transfer.
           content:
             application/json:
               schema:
@@ -329,7 +344,7 @@ paths:
   /api/templates/{template_id}/pdfs:
     post:
       summary: Create Pdf
-      description: Fills a template and returns it as a PDF. Stores nothing.
+      description: Fills a template and converts it to PDF without persisting the answers or file.
       operationId: create_pdf
       parameters:
       - name: template_id
@@ -354,12 +369,15 @@ paths:
               $ref: '#/components/schemas/DocumentRequest'
       responses:
         '200':
-          description: The finished document as a PDF.
+          description: *output_response
           content:
             application/pdf:
               schema:
                 type: string
                 format: binary
+            text/plain:
+              schema:
+                type: string
         '401':
           description: Sign-in is on, and nobody is signed in or the session has ended.
           content:
@@ -401,6 +419,105 @@ paths:
         '503':
           description: The template store is unavailable, too many documents are
             being made, documents cannot be filled just now, or no converter is connected.
+            With sign-in on, server_busy also applies if two outputs across
+            both formats are already active, from admission through transfer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/downloads/{request_id}:
+    get:
+      summary: Get Attachment
+      description: >-
+        Navigate a same-origin iframe on the configured public host with exactly
+        one valid __Host-session cookie. No X-Document-Account header is needed.
+        Immediately before sending bytes the server atomically checks that the
+        original POST session is still live for the original account and claims
+        the file once. The ID, an account tag or a different session for the
+        same account cannot authorize release. A foreign request leaves the
+        original operation and session untouched. Never log the ID or file URL.
+        No redirects, range resumes, HEAD claims or retries. Errors carry no
+        file or Content-Disposition header.
+      operationId: get_attachment
+      parameters:
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Request Id
+      - name: Sec-Fetch-Site
+        in: header
+        required: true
+        schema:
+          type: string
+          const: same-origin
+      - name: Sec-Fetch-Mode
+        in: header
+        required: true
+        schema:
+          type: string
+          const: navigate
+      - name: Sec-Fetch-Dest
+        in: header
+        required: true
+        schema:
+          type: string
+          const: iframe
+      - name: Origin
+        in: header
+        required: false
+        description: Must match the configured public origin when present.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The claimed file in the format requested by the POST.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                const: nosniff
+            Content-Disposition:
+              required: true
+              description: >-
+                Use attachment with a safe template filename, the matching
+                .docx or .pdf extension and UTF-8 filename*. Never use answers.
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: login_required when there is no single live session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: request_not_allowed for a refused host, origin or navigation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >-
+            If sign-in is off or the ID is invalid, unknown, foreign, expired
+            or used, return attachment_unavailable with the message
+            "This download is unavailable."
           content:
             application/json:
               schema:
@@ -877,6 +994,7 @@ components:
       - login_required
       - not_permitted
       - account_changed
+      - attachment_unavailable
       - template_not_found
       - template_in_recycle_bin
       - file_too_large
