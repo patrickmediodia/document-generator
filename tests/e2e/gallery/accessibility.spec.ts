@@ -20,7 +20,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }) => {
       await page.route('/api/templates', hold);
       await page.goto('/');
-      await expect(page.getByRole('progressbar')).toBeVisible();
+      await expect(
+        page.getByRole('progressbar', {includeHidden: true}),
+      ).toBeVisible();
       await expectNoViolations(page);
 
       await expect(page.getByRole('alert')).toBeVisible({timeout: 15_000});

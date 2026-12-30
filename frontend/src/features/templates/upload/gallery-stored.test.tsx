@@ -14,6 +14,7 @@ import {
   firstAnswerOnly,
 } from '@/lib/api-answers.test-helper';
 import {
+  galleryMessage,
   chooseFiles,
   hasFocus,
   markedCards,
@@ -83,7 +84,7 @@ test('says that the template is here, and marks its card', async () => {
 
   await uploadCopy();
 
-  expect(screen.getByRole('group').textContent).toContain(alreadyHere);
+  expect(galleryMessage().textContent).toContain(alreadyHere);
   expect(cardNames()).toStrictEqual(['New', 'Invoice', 'Old']);
   expect(markedCards()).toStrictEqual(['Invoice']);
   expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
@@ -108,7 +109,7 @@ test('lists the items left out, as after an upload', async () => {
 
   await uploadCopy();
 
-  const bar = within(screen.getByRole('group'));
+  const bar = within(galleryMessage());
   expect(bar.getAllByRole('listitem')).toHaveLength(3);
   fireEvent.click(button('Show all 4 items'));
   expect(bar.getAllByRole('listitem')).toHaveLength(4);
@@ -154,7 +155,7 @@ test('says so if the template was deleted for good', async () => {
   await screen.findByText('"Invoice" was deleted for good.');
   expect(screen.getByText('You can upload your file again.')).toBeDefined();
   expect(cardNames()).toStrictEqual(['New', 'Old']);
-  await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
+  await waitFor(() => expect(hasFocus(galleryMessage())).toBe(true));
 
   fireEvent.click(button('Upload again'));
 
@@ -178,7 +179,7 @@ test('keeps focus on the page when the next frame comes before the redraw', asyn
   fireEvent.click(button('Show template'));
 
   await screen.findByText('"Invoice" was deleted for good.');
-  await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
+  await waitFor(() => expect(hasFocus(galleryMessage())).toBe(true));
 });
 
 test('leaves a newer message alone when a late answer says deleted', async () => {
@@ -227,7 +228,7 @@ test('keeps focus if the answer lands before an earlier redraw ends', async () =
   upload.send(templateAnswer(201, summary('Receipt')));
 
   await waitFor(() => expect(cardNames()).not.toContain('Invoice'));
-  await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
+  await waitFor(() => expect(hasFocus(galleryMessage())).toBe(true));
 });
 
 test('keeps the card when the API cannot say whether it is there', async () => {
@@ -301,7 +302,7 @@ test.each([
   await tryAgain(answers.length);
 
   await screen.findByText('Your file is in the library.');
-  expect(screen.getByRole('group').textContent).toContain(
+  expect(galleryMessage().textContent).toContain(
     'Your file is in the library. It is called "Invoice". 3 fields found.',
   );
   expect(markedCards()).toStrictEqual(['Invoice']);
@@ -314,7 +315,7 @@ test('after a refusal alone, says the template is here', async () => {
   await tryAgain(1);
 
   await screen.findByText('This template is already here.');
-  expect(screen.getByRole('group').textContent).toContain(alreadyHere);
+  expect(galleryMessage().textContent).toContain(alreadyHere);
 });
 
 test.each([

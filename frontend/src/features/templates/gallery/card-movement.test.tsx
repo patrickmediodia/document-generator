@@ -10,7 +10,12 @@ import {
   restoredAnswer,
   summary,
 } from '@/lib/api-answers.test-helper';
-import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
+import {
+  galleryMessage,
+  hasFocus,
+  renderGallery,
+  resetPage,
+} from '../gallery.test-helper';
 
 afterEach(async () => {
   await resetPage();
@@ -124,7 +129,7 @@ test('fades a picture of the card, out of reach, and waits for nothing', async (
   expect(picture?.hasAttribute('inert')).toBe(true);
   expect(picture?.textContent).toContain('Invoice');
   expect(screen.queryByRole('link', {name: 'Invoice'})).toBeNull();
-  await waitFor(() => expect(hasFocus(screen.getByRole('group'))).toBe(true));
+  await waitFor(() => expect(hasFocus(galleryMessage())).toBe(true));
 });
 
 test('slides the cards that stay in their row', async () => {

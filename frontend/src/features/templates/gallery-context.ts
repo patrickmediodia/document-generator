@@ -1,9 +1,13 @@
-/* Shares the search and the last result between visits to the gallery. */
+/* Shares the layout, search and last result between visits to the gallery. */
 import {createContext, use} from 'react';
 
 import type {useGalleryMessages} from './messages/use-gallery-messages';
 
+export type View = 'Gallery' | 'Table';
+
 interface Session {
+  view: View;
+  setView: (view: View) => void;
   search: string;
   setSearch: (value: string) => void;
   messages: ReturnType<typeof useGalleryMessages>;

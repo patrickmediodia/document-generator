@@ -14,6 +14,7 @@ import {
   templateAnswer,
 } from '@/lib/api-answers.test-helper';
 import {
+  galleryMessage,
   chooseFiles,
   hasFocus,
   renderGallery,
@@ -186,7 +187,7 @@ test('shows every notice on request and keeps focus on the message', async () =>
 
   expect(screen.getByText('D')).toBeDefined();
   expect(screen.queryByRole('button', {name: /^Show all/u})).toBeNull();
-  expect(hasFocus(screen.getByRole('group'))).toBe(true);
+  expect(hasFocus(galleryMessage())).toBe(true);
 });
 
 test.each([413, 415, 422])(
