@@ -152,7 +152,7 @@ changes its output format, check the split before accepting new syntax.
 | Rule | Blocking check |
 | --- | --- |
 | Regenerate both files together | `./scripts/check-static.sh` compares both with fresh output |
-| Keep one class per model and preserve the HTTP contract | [Generation tests](../scripts/ci/tests/test_api_generation.py) check class identity and [API tests](../backend/api/tests/routers/test_api.py) compare FastAPI with OpenAPI |
+| Keep one class per model and preserve the HTTP contract | [Generation tests](../scripts/ci/tests/test_api_generation.py) check class identity and [API tests](../backend/api/tests/routers/test_health.py) compare FastAPI with OpenAPI |
 | Keep the full API module out of both Word processes | [Fresh process tests](../backend/api/tests/word/isolation/test_model_imports.py) check startup, success and refusal |
 
 Both generated Python files have narrow exceptions for class docstrings
