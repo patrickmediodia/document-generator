@@ -48,7 +48,16 @@ def test_disabled(client: testclient.TestClient) -> None:
 
 
 @pytest.mark.usefixtures("issuer")
-def test_frame(build_directory: pathlib.Path) -> None:
+@pytest.mark.parametrize(
+    ("path", "page"),
+    [
+        ("/", True),
+        ("/index.html", True),
+        ("/recycle-bin", True),
+        ("/assets/app.js", False),
+    ],
+)
+def test_frame(build_directory: pathlib.Path, path: str, *, page: bool) -> None:
     """Allows only the configured path on pages, preserving API protections."""
     with testclient.TestClient(
         main.create_app(build_directory), base_url=provider.ADDRESS
@@ -57,10 +66,17 @@ def test_frame(build_directory: pathlib.Path) -> None:
         policy = client.get("/api/session").headers[header]
         assert "frame-src" not in policy
         assert "frame-ancestors 'none'" in policy
-        assert (
-            client.get("/").headers[header]
-            == policy + "; frame-src " + provider.ADDRESS + "/api/downloads/"
+        if page:
+            policy += f"; frame-src {provider.ADDRESS}/api/downloads/"
+        client.headers["accept"] = "text/html"
+        first = client.get(path)
+        assert first.status_code == 200
+        assert first.headers[header] == policy
+        cached = client.get(
+            path, headers={"if-none-match": first.headers["etag"]}
         )
+        assert cached.status_code == 304
+        assert cached.headers[header] == policy
 
 
 @pytest.fixture(name="template")
