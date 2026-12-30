@@ -1,0 +1,98 @@
+// Renders PDF.js pages from private bytes without document actions or remote assets.
+import {
+  AnnotationMode,
+  getDocument,
+  PDFWorker,
+  PixelsPerInch,
+  VerbosityLevel,
+} from 'pdfjs-dist';
+import type {PDFPageProxy} from 'pdfjs-dist';
+import {EventBus, PDFPageView} from 'pdfjs-dist/web/pdf_viewer.mjs';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import 'pdfjs-dist/web/pdf_viewer.css';
+
+function pageSource(page: PDFPageProxy) {
+  const viewport = page.getViewport({scale: PixelsPerInch.PDF_TO_CSS_UNITS});
+  return {
+    ratio: viewport.height / viewport.width,
+    async draw(container: HTMLDivElement, width: number, signal: AbortSignal) {
+      const eventBus = new EventBus();
+      const view = new PDFPageView({
+        container,
+        eventBus,
+        id: page.pageNumber,
+        scale: width / viewport.width,
+        defaultViewport: viewport,
+        abortSignal: signal,
+        annotationMode: AnnotationMode.DISABLE,
+        enableAutoLinking: false,
+        enableSelectionRendering: false,
+        enableDetailCanvas: false,
+        maxCanvasPixels: 8_388_608,
+        imagesRightClickMinSize: -1,
+      });
+      signal.addEventListener('abort', () => view.destroy(), {once: true});
+      view.setPdfPage(page);
+      const text = new Promise<void>((resolve, reject) => {
+        eventBus.on(
+          'textlayerrendered',
+          ({error}: {error: unknown}) => {
+            if (error !== null) {
+              reject(new Error('Text rendering failed'));
+            } else {
+              resolve();
+            }
+          },
+          {once: true, signal},
+        );
+      });
+      await Promise.all([text, view.draw()]);
+    },
+  };
+}
+export async function openPdf(
+  bytes: Uint8Array,
+  signal: AbortSignal,
+  fail: () => void,
+) {
+  const port = new Worker(workerUrl, {type: 'module'});
+  port.addEventListener('error', fail, {signal});
+  port.addEventListener('messageerror', fail, {signal});
+  const worker = PDFWorker.create({port, verbosity: VerbosityLevel.ERRORS});
+  signal.addEventListener(
+    'abort',
+    () => {
+      worker.destroy();
+      port.terminate();
+    },
+    {once: true},
+  );
+  const task = getDocument({
+    data: bytes,
+    worker,
+    verbosity: VerbosityLevel.ERRORS,
+    enableXfa: false,
+    useWasm: false,
+    useWorkerFetch: false,
+    disableWorkerRendering: true,
+    stopAtErrors: true,
+  });
+  signal.addEventListener(
+    'abort',
+    () => {
+      void task.destroy().catch(fail);
+    },
+    {once: true},
+  );
+  const pdf = await task.promise;
+  const pages = [];
+  for (let first = 1; first <= pdf.numPages; first += 16) {
+    signal.throwIfAborted();
+    const batch = Array.from(
+      {length: Math.min(16, pdf.numPages - first + 1)},
+      (_, i) => pdf.getPage(first + i),
+    );
+    pages.push(...(await Promise.all(batch)).map(pageSource));
+  }
+  return pages;
+}
