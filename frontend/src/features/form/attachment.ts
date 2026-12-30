@@ -20,7 +20,7 @@ async function readLine(
   first = reader.read(),
 ): Promise<string> {
   const {value, done} = await first;
-  if (done || !value.length || value.length > length) {
+  if (done || value.length === 0 || value.length > length) {
     throw new Error('Invalid download status');
   }
   const chunk = String.fromCharCode(...value);

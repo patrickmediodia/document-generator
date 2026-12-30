@@ -125,36 +125,6 @@ function requested(format: DocumentFormat, later: boolean): FormMessage {
   };
 }
 
-export function describeOutcome(
-  outcome: Outcome,
-  context: Context,
-): FormMessage {
-  const {format, hasAnswers: keepsAnswers} = context;
-  switch (outcome.kind) {
-    case 'invalid':
-      return invalid(outcome.count);
-    case 'requested':
-      return requested(format, outcome.hasLaterChanges);
-    case 'uncertain':
-      return {
-        intent: 'error',
-        title:
-          'We couldn’t confirm the download. Check your browser’s downloads before trying again.',
-        actions: [{label: 'Try again', does: 'retry'}],
-      };
-    case 'saved':
-      return {
-        intent: 'success',
-        title: `${isolated(outcome.fileName)} downloaded.`,
-        text: savedText(context),
-      };
-    case 'failed':
-      return failed(format, outcome.reason, keepsAnswers);
-    default:
-      return describeBin(outcome, context);
-  }
-}
-
 function describeBin(
   outcome: BinOutcome,
   {name, hasAnswers: keepsAnswers}: Context,
@@ -171,6 +141,39 @@ function describeBin(
         actions: [{label: 'Try again', does: 'restore'}],
       };
     case 'purged':
-      return purged(name, keepsAnswers);
+      break;
   }
+  return purged(name, keepsAnswers);
+}
+
+export function describeOutcome(
+  outcome: Outcome,
+  context: Context,
+): FormMessage {
+  const {format, hasAnswers: keepsAnswers} = context;
+  if (outcome.kind === 'invalid') {
+    return invalid(outcome.count);
+  }
+  if (outcome.kind === 'requested') {
+    return requested(format, outcome.hasLaterChanges);
+  }
+  if (outcome.kind === 'uncertain') {
+    return {
+      intent: 'error',
+      title:
+        'We couldn’t confirm the download. Check your browser’s downloads before trying again.',
+      actions: [{label: 'Try again', does: 'retry'}],
+    };
+  }
+  if (outcome.kind === 'saved') {
+    return {
+      intent: 'success',
+      title: `${isolated(outcome.fileName)} downloaded.`,
+      text: savedText(context),
+    };
+  }
+  if (outcome.kind === 'failed') {
+    return failed(format, outcome.reason, keepsAnswers);
+  }
+  return describeBin(outcome, context);
 }
