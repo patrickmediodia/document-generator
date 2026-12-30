@@ -58,6 +58,13 @@ function placeholders() {
   return screen.queryByRole('progressbar', {hidden: true});
 }
 
+async function expectPlaceholdersAfterWait(elapsed = 0) {
+  await act(() => vi.advanceTimersByTimeAsync(199 - elapsed));
+  expect(placeholders()).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(placeholders()).not.toBeNull();
+}
+
 test('keeps one 200 ms wait and one announcement across switches', async () => {
   const switchAt = 100;
   vi.useFakeTimers();
@@ -66,11 +73,7 @@ test('keeps one 200 ms wait and one announcement across switches', async () => {
   chooseTable();
   expect(screen.getByText('Loading templates…')).toBeDefined();
   expect(uploadButton().disabled).toBe(true);
-  await act(() => vi.advanceTimersByTimeAsync(199 - switchAt));
-  expect(placeholders()).toBeNull();
-
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(placeholders()).not.toBeNull();
+  await expectPlaceholdersAfterWait(switchAt);
   expect(screen.queryByRole('progressbar')).toBeNull();
   fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
   fireEvent.click(screen.getByRole('menuitemradio', {name: 'Gallery'}));
@@ -86,19 +89,13 @@ test('starts a fresh wait on retry and clears placeholders for an empty list', a
   const retry = later();
   let pending = first;
   renderGallery(() => pending.answer);
-  await act(() => vi.advanceTimersByTimeAsync(199));
-  expect(placeholders()).toBeNull();
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(placeholders()).not.toBeNull();
+  await expectPlaceholdersAfterWait();
   first.send(refusal(503, 'Try later.'));
   await act(() => vi.advanceTimersByTimeAsync(10));
   expect(placeholders()).toBeNull();
   pending = retry;
   fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
-  await act(() => vi.advanceTimersByTimeAsync(199));
-  expect(placeholders()).toBeNull();
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(placeholders()).not.toBeNull();
+  await expectPlaceholdersAfterWait();
   retry.send(listOf());
   await act(() => vi.advanceTimersByTimeAsync(10));
   expect(screen.getByText('Add your first template')).toBeDefined();
