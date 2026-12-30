@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 import contextlib
 import errno
+import hashlib
 import hmac
 import os
 import pathlib
@@ -82,7 +83,11 @@ def read(
         return None
     with os.fdopen(descriptor, "rb") as record:
         status = os.fstat(descriptor)
-        if not stat.S_ISREG(status.st_mode) or status.st_size > _MAX + 32:
+        if (
+            not stat.S_ISREG(status.st_mode)
+            or status.st_size > _MAX + 64
+            or record.read(32) != hashlib.sha256(key).digest()
+        ):
             return None
         expected = record.read(32)
         content = record.read(_MAX + 1)
@@ -125,6 +130,7 @@ def stage(
     with os.fdopen(
         os.open("stage", flags, 0o600, dir_fd=folder), "wb"
     ) as record:
+        record.write(hashlib.sha256(key).digest())
         record.write(_digest(key, version, pdf))
         record.write(pdf)
         record.flush()
@@ -180,18 +186,37 @@ def claim(folder: int, identifier: uuid.UUID) -> None:
     os.close(os.open(f"{identifier}.lease", flags, 0o600, dir_fd=folder))
 
 
-def sweep(folder: int, database: operations.Database) -> None:
-    """Reclaims abandoned writes and files no longer in the library."""
+def _obsolete(folder: int, name: str, tag: bytes | None) -> bool:
+    if tag is None:
+        return True
+    flags = os.O_NOFOLLOW | os.O_NONBLOCK
+    descriptor = os.open(name, flags, dir_fd=folder)
+    try:
+        return stat.S_ISREG(os.fstat(descriptor).st_mode) and (
+            os.read(descriptor, len(tag)) != tag
+        )
+    finally:
+        os.close(descriptor)
+
+
+def sweep(
+    folder: int, database: operations.Database, directory: pathlib.Path
+) -> None:
+    """Reclaims abandoned writes, retired generations and deleted files."""
+    try:
+        tag = hashlib.sha256(generation(directory)).digest()
+    except FileNotFoundError:
+        tag = None
     for name in os.listdir(folder):
         key, _, kind = name.partition(".")
-        if name in ("stage", "retired") or (
-            re.fullmatch(r"[a-f0-9-]{36}", key)
-            and (
-                kind == "lease"
-                or (kind == "pdf" and not gallery_queue.exists(database, key))
-            )
-        ):
-            with contextlib.suppress(OSError):
+        owned = re.fullmatch(r"[a-f0-9-]{36}", key)
+        with contextlib.suppress(OSError):
+            remove = name in ("stage", "retired") or (owned and kind == "lease")
+            if owned and kind == "pdf":
+                remove = not gallery_queue.exists(database, key) or _obsolete(
+                    folder, name, tag
+                )
+            if remove:
                 os.unlink(name, dir_fd=folder)
 
 

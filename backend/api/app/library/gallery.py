@@ -90,7 +90,12 @@ class Gallery:
                 gallery_files.opened(self.directory, create=True) as folder,
             ):
                 fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                await _disk(gallery_files.sweep, folder, self.store.database)
+                await _disk(
+                    gallery_files.sweep,
+                    folder,
+                    self.store.database,
+                    self.directory,
+                )
                 if render is None:
                     return 0
                 await _disk(

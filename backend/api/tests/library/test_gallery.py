@@ -222,6 +222,29 @@ def test_recovery(
     assert "%PDF-" not in caplog.text
 
 
+def test_recovery_at_quota(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A revoked record cannot consume the last room for staging forever."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF + bytes(2 * 1024**2))
+    assert asyncio.run(worker.run_once(render)) == 1
+    folders = backups.Folders(data_directory, data_directory.parent / "backup")
+    folders.backup.mkdir()
+    name = folders.save()
+    reserved = data_directory / "gallery" / "reserved"
+    with reserved.open("wb") as file:
+        file.truncate(2 * 1024**3 - 26 * 1024**2)
+    assert folders.run("restore", name).code == 0
+    assert worker.read(original.id) is None
+    render.return_value = _PDF
+    assert asyncio.run(worker.run_once(render)) == 1
+    assert worker.read(original.id) == _PDF
+    assert reserved.exists()
+    assert store.content(original.id) == stores.LETTER
+
+
 def test_start_and_wake(
     store: template_store.TemplateStore, data_directory: pathlib.Path
 ) -> None:
