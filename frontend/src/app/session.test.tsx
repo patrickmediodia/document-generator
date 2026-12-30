@@ -64,14 +64,12 @@ test('introduces sign-in before profile guidance, steps and download safety', as
   const intro = 'Turn a template into a Word document or PDF.';
   const profile =
     'Sharing this computer? Each person needs a separate browser profile, even in a private window.';
-  expect(main.textContent).toContain(
-    intro + 'Sign in' + profile + 'How it works',
-  );
+  expect(main.textContent).toContain(`${intro}Sign in${profile}How it works`);
   expect(
     within(main)
       .getAllByRole('paragraph')
       .map((p) => p.textContent),
-  ).toEqual([
+  ).toStrictEqual([
     intro,
     profile,
     'Browse the gallery or upload a Word template.',
