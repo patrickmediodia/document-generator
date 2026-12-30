@@ -37,12 +37,15 @@ def _project(tmp_path: pathlib.Path) -> pathlib.Path:
         "docs/a b.md": (
             "# Héllo *world*!\n\nHéllo `world`\n---\n\n"
             "[first](#héllo-world) [root](/README.md) [docs](../docs/)\n"
+            "[read](../docs/#here)\n"
             "![image](pic.png) [kit](../.workflow-kit/start.md#here)\n"
             "[mail](mailto:a@example.org) [site](https://example.org/#bad)\n"
             "[url](//example.org) `[skip](missing)`\n\n"
             "```md\n[skip](missing)\n```\n"
         ),
         "docs/pic.png": "",
+        "docs/README.md": "# Here",
+        "docs/sub/file.txt": "",
         ".workflow-kit/start.md": "# Here\n\n[ignore](missing)",
         "skills/demo/SKILL.md": "[go][home]\n\n[home]: ../../README.md",
         "AGENTS.md": "[go](README.md)",
@@ -65,6 +68,8 @@ def test_valid(project: pathlib.Path) -> None:
     ("source", "target"),
     [
         ("README.md", "missing.md"),
+        ("README.md", "docs/#gone"),
+        ("README.md", "docs/sub/#here"),
         ("AGENTS.md", "docs/missing.png"),
         ("skills/demo/SKILL.md", "../../docs/a%20b.md#h%C3%A9llo-world-2"),
         ("docs/a b.md", "#missing"),

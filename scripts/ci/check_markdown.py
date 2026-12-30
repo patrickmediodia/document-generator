@@ -125,16 +125,29 @@ def _valid(
     if url.scheme or url.netloc:
         return True
     path = _resolve(source, urllib.parse.unquote(url.path))
-    if image and (not url.path or path in folders):
+    if path is None or (image and not url.path):
         return False
-    if path in folders:
-        return path is not None and stat.S_ISDIR(_mode(path))
-    if path is None or path not in tracked or not stat.S_ISREG(_mode(path)):
+    if path in folders and not image:
+        if not url.fragment:
+            return stat.S_ISDIR(_mode(path))
+        path /= "README.md"
+    return _valid_file(path, url.fragment, tracked)
+
+
+def _valid_file(
+    path: pathlib.Path, fragment: str, tracked: set[pathlib.Path]
+) -> bool:
+    """Check a tracked file and any Markdown heading in it.
+
+    Returns:
+        Whether the file and requested heading exist.
+    """
+    if path not in tracked or not stat.S_ISREG(_mode(path)):
         return False
-    if not url.fragment or path.suffix.lower() != ".md":
+    if not fragment or path.suffix.lower() != ".md":
         return True
     headings, _ = _read(path)
-    return urllib.parse.unquote(url.fragment) in headings
+    return urllib.parse.unquote(fragment) in headings
 
 
 def main() -> int:
