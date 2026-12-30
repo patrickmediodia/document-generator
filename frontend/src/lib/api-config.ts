@@ -23,6 +23,7 @@ async function successOf(
 export function fetchWithin(
   timeLimitMs: number,
   statuses: readonly number[] = [200],
+  mode: 'buffer' | 'stream' = 'buffer',
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
@@ -43,6 +44,9 @@ export function fetchWithin(
       });
       if (response.status === 401 && !signal.aborted) {
         work?.interrupt(false);
+      }
+      if (mode === 'stream' && response.status === 200) {
+        return response;
       }
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.

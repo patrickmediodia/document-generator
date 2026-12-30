@@ -1,9 +1,10 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
-import {useImperativeHandle, useRef, useState} from 'react';
+import {useContext, useImperativeHandle, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {SignedInContext} from '../templates/signed-in';
 import {isUnsaved, startValues} from './answers';
 import type {FormValues} from './answers';
 import {CloseQuestion} from './close-question';
@@ -88,8 +89,9 @@ export function TemplateForm({
     onSaved: form.resetDefaultValues,
     restored,
   });
+  const signedIn = useContext(SignedInContext);
   function unsaved() {
-    return isUnsaved(fields, getValues(), defaultValues);
+    return isUnsaved(fields, getValues(), signedIn ? undefined : defaultValues);
   }
   // Close can run before isSubmitting renders or Query sees the request.
   const checkingDownloadRef = useRef(false);

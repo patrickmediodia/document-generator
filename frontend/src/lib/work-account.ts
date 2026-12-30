@@ -24,16 +24,14 @@ export function openWork(
   current = {tag, interrupt, verify, controller: new AbortController()};
 }
 
-export function workVerifier(): Work['verify'] {
+export function downloadWork(cancel: AbortSignal) {
   const work = current;
-  return async (signal) => {
-    if (work !== current || !work) {
-      return work === undefined && current === undefined;
-    }
-    return (
-      work.tag === undefined ||
-      work.verify(AbortSignal.any([signal, work.controller.signal]))
-    );
+  if (work === null) {
+    return {signal: AbortSignal.abort(), verify: undefined};
+  }
+  return {
+    signal: work ? AbortSignal.any([cancel, work.controller.signal]) : cancel,
+    verify: work?.tag === undefined ? undefined : work.verify,
   };
 }
 

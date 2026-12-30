@@ -3,6 +3,7 @@ import * as api from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
 import {ApiFailure, dropIfLeft} from '@/lib/api-failure';
 
+import {requestAttachment} from './attachment';
 import type {Answers} from './answers';
 
 /** The kinds of file that a form can be downloaded as. */
@@ -25,13 +26,35 @@ export async function createDocument(
   {id, format}: {id: string; format: DocumentFormat},
   answers: Answers,
   signal: AbortSignal,
-): Promise<Blob> {
+  verify?: (signal: AbortSignal) => Promise<boolean>,
+): Promise<Blob | undefined> {
   const {operation, mediaType} = documentRequests[format];
+  dropIfLeft(signal);
+  const prepare = 60_000;
+  if (verify) {
+    await requestAttachment(
+      async (limited) => {
+        const {response} = await api[operation]({
+          parseAs: 'stream',
+          body: {answers},
+          path: {template_id: id},
+          fetch: fetchWithin(prepare, [200], 'stream'),
+          signal: limited,
+          throwOnError: true,
+        });
+        return response;
+      },
+      verify,
+      signal,
+      prepare,
+    );
+    return undefined;
+  }
   const {data, response} = await api[operation]({
     parseAs: 'blob',
     body: {answers},
     path: {template_id: id},
-    fetch: fetchWithin(60_000),
+    fetch: fetchWithin(prepare),
     signal,
     throwOnError: true,
   });

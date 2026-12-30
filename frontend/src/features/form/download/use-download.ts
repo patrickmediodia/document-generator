@@ -4,7 +4,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useLatestMessage} from '@/components/message';
-import {workVerifier} from '@/lib/work-account';
+import {downloadWork} from '@/lib/work-account';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
@@ -19,6 +19,7 @@ import type {BinOutcome} from '../use-restore-template';
 export type Outcome =
   /** The form has fields to correct, so nothing was sent. */
   | {kind: 'invalid'; count: number}
+  | {kind: 'requested'}
   | {kind: 'saved'; fileName: string}
   | {kind: 'failed'; reason: string | undefined}
   | BinOutcome;
@@ -28,6 +29,7 @@ const showsWhetherGone: Partial<Record<Outcome['kind'], boolean>> = {
   binned: true,
   purged: true,
   saved: false,
+  requested: false,
   restored: false,
 };
 
@@ -93,11 +95,9 @@ interface DownloadTarget {
   restored: Outcome | undefined;
 }
 
-interface Asked {
+interface Asked extends ReturnType<typeof downloadWork> {
   format: DocumentFormat;
   answers: FormValues;
-  signal: AbortSignal;
-  verify: ReturnType<typeof workVerifier>;
 }
 
 function saveFile(file: Blob, name: string): void {
@@ -125,14 +125,20 @@ function useDocument({
     mutationKey,
     // The answers are kept no longer than the form.
     gcTime: 0,
-    mutationFn: async ({format, answers, signal}: Asked) =>
+    mutationFn: async ({format, answers, signal, verify}: Asked) =>
       createDocument(
         {id: templateId, format},
         answersToSend(fields, answers),
         signal,
+        verify,
       ),
-    async onSuccess(file, {format, answers, signal, verify}) {
-      if (!(await verify(signal)) || signal.aborted) {
+    onSuccess(file, {format, answers, signal}) {
+      if (signal.aborted) {
+        return;
+      }
+      if (!file) {
+        onSaved(answers);
+        report({kind: 'requested'});
         return;
       }
       const fileName = `${templateName}.${extensions[format]}`;
@@ -156,8 +162,7 @@ function useDocument({
       mutate({
         format,
         answers,
-        verify: workVerifier(),
-        signal: sentRef.current.signal,
+        ...downloadWork(sentRef.current.signal),
       });
     },
     cancel,

@@ -119,6 +119,18 @@ export function describeOutcome(
   switch (outcome.kind) {
     case 'invalid':
       return invalid(outcome.count);
+    case 'requested':
+      return {
+        intent: 'success',
+        title: 'Download requested. Check your browser’s downloads.',
+        text: [
+          format === 'pdf' && 'Lines and pages can differ slightly from Word.',
+          context.hasLaterChanges &&
+            "This file doesn't include your latest changes.",
+        ]
+          .filter(Boolean)
+          .join(' '),
+      };
     case 'saved':
       return {
         intent: 'success',
