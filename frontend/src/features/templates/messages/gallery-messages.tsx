@@ -4,7 +4,7 @@ import type {ReactElement} from 'react';
 import {MessageArea} from '@/components/message-area';
 import type {LatestMessage} from '@/components/message';
 import {UploadProgress} from '../upload/upload-progress';
-import type {GalleryRefs} from '../use-gallery-refs';
+import type {GalleryRefs} from '../gallery/use-gallery-refs';
 import type {GalleryAction, GalleryMessage} from './gallery-message';
 
 interface GalleryMessagesProps {

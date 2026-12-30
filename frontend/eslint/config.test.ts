@@ -8,7 +8,7 @@ import {
   reportsFor,
   lint,
   type Sample,
-} from './eslint.test-helper';
+} from './lint.test-helper';
 
 /** A function that has this many paths through it. */
 function functionWithPaths(paths: number): string {

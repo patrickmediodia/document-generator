@@ -94,6 +94,7 @@ def test_valid_test_scopes(tmp_path: pathlib.Path) -> None:
         "scripts/ci/tests/test_checks.py",
         "backend/converter/tests/test_safety.py",
         "frontend/src/example.test.tsx",
+        "frontend/eslint/example.test.ts",
         "tests/e2e/example.spec.ts",
         "frontend/src/example.spec.cts",
         "tests/e2e/example.test.mjs",

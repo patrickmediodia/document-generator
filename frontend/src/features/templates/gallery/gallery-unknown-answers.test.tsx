@@ -8,7 +8,7 @@ import {
   listOf,
   refusal,
   summary,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {
   chooseFiles,
   renderGallery,

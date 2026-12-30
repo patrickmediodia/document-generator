@@ -1,13 +1,13 @@
 /* Brings templates back from the recycle bin, and says how that went. */
 import type {TemplateName} from '@/api/types.gen';
 
-import {restored, failed, purged} from '../messages/describe-change';
-import type {GalleryMessage, RestoreAction} from '../messages/gallery-message';
-import type {TemplateDetails} from '../template-answers';
-import {useGallerySession} from '../gallery-context';
-import {useTemplateLists} from '../template-lists';
-import {restoreTemplate} from '../templates-api';
-import {useTemplateMutation} from '../use-template-mutation';
+import {restored, failed, purged} from './messages/describe-change';
+import type {GalleryMessage, RestoreAction} from './messages/gallery-message';
+import type {TemplateDetails} from './template-answers';
+import {useGallerySession} from './gallery-context';
+import {useTemplateLists} from './template-lists';
+import {restoreTemplate} from './templates-api';
+import {useTemplateMutation} from './use-template-mutation';
 
 interface RestoreOptions {
   onRestored: (details: TemplateDetails, asked: TemplateName) => void;
