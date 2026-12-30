@@ -37,10 +37,10 @@ only reader.
   Fluent `-preview` or `-compat` package, without an approved plan.
 - ESLint and Knip enforce these conventions, the import rules between folders, and
   unused code. The rules are in `frontend/eslint/`, applied by
-  `frontend/eslint.config.js` and `tests/e2e/eslint.config.js`. Fix the code rather
-  than disabling a rule. If a rule is wrong for a line, disable only that rule on
-  that line and give the reason after `--`. If it is wrong for correct code in
-  general, propose a configuration change. When you add a group of rules, add a
+  `frontend/eslint.config.js` and `tests/e2e/eslint.config.js`. Remove inline
+  ESLint directives and fix the code, even if the comment gives a reason. If a
+  rule rejects correct code in general, propose a separate configuration change.
+  When you add a group of rules, add a
   planted fault to `frontend/eslint/*.test.ts`. Lint cannot see what
   Fluent components render, so also check names, focus and keyboard use in the
   browser.

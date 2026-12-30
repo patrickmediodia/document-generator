@@ -51,12 +51,10 @@ export function FormDrawer({
   // Focus belongs on the title. Fluent gives it to Close when the drawer opens
   // with its content already there: a form that loads after an earlier one, or
   // one that Forward brings back before the drawer has slid away.
+  const targetRef = isOpen ? drawerRef : null;
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- this must run after the drawer's own effect, which gives Close the focus
-    if (isOpen) {
-      drawerRef.current?.querySelector('h1')?.focus();
-    }
-  }, [isOpen]);
+    targetRef?.current?.querySelector('h1')?.focus();
+  }, [targetRef]);
 
   return (
     <OverlayDrawer

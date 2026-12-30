@@ -430,21 +430,20 @@ test('asks about a date typed in part', async ({page}) => {
   await expect(button(page, 'Keep editing')).toBeFocused();
 });
 
-test('asks about a first digit of a date before its key is up', async ({
-  page,
-  browserName,
-}) => {
-  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-  test.skip(browserName !== 'chromium', 'The others report no such part.');
-  await openFromCard(page);
-  await page.getByLabel('Start date').focus();
+test(
+  'asks about a first digit of a date before its key is up',
+  {tag: '@chromium-only'},
+  async ({page}) => {
+    await openFromCard(page);
+    await page.getByLabel('Start date').focus();
 
-  await page.keyboard.down('1');
-  await page.keyboard.press('Escape');
-  await page.keyboard.up('1');
+    await page.keyboard.down('1');
+    await page.keyboard.press('Escape');
+    await page.keyboard.up('1');
 
-  await expect(button(page, 'Keep editing')).toBeFocused();
-});
+    await expect(button(page, 'Keep editing')).toBeFocused();
+  },
+);
 
 test('closes a dialog of the form for the question', async ({page}) => {
   await openFromCard(page);
@@ -507,13 +506,8 @@ test('is left only when the browser asks, and reloads empty', async ({
   expect(asked).toBe('beforeunload');
 });
 
-test.describe(() => {
+test.describe('deleted template', {tag: '@no-firefox'}, () => {
   test.use(causesErrors(errorStatus(404)));
-  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-  test.skip(
-    ({browserName}) => browserName === 'firefox',
-    'Firefox does not log an answer with an error status.',
-  );
 
   test('leaves out the download for a deleted template', async ({page}) => {
     await openForm(page, page.request, {text: ['Client']});
@@ -601,13 +595,7 @@ test('has focus on "Clear answers" after "Cancel" by mouse', async ({page}) => {
   await expect(button(page, 'Keep editing')).toBeFocused();
 });
 
-test.describe(() => {
-  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-  test.skip(
-    ({browserName}) => browserName !== 'chromium',
-    'Only Chromium can slow its processor.',
-  );
-
+test.describe('processor throttling', {tag: '@chromium-only'}, () => {
   test('goes by the answers of the very moment on a slow processor', async ({
     page,
   }) => {
