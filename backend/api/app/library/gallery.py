@@ -56,7 +56,9 @@ class Gallery:
         self.directory = directory
         self.clock = clock
 
-    async def run(self, render: Render) -> None:
+    async def run(
+        self, render: Render, available: Callable[[], bool] = lambda: True
+    ) -> None:
         """Reconciles at startup, after commits and every 30 seconds."""
         wake = asyncio.Event()
         loop = asyncio.get_running_loop()
@@ -70,13 +72,13 @@ class Gallery:
         try:
             while True:
                 wake.clear()
-                await self.run_once(render)
+                await self.run_once(render if available() else None)
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(wake.wait(), 30)
         finally:
             self.store.on_commit = previous
 
-    async def run_once(self, render: Render) -> int:
+    async def run_once(self, render: Render | None) -> int:
         """Reconciles committed versions while holding the installation slot.
 
         Returns:
@@ -89,6 +91,8 @@ class Gallery:
             ):
                 fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 await _disk(gallery_files.sweep, folder, self.store.database)
+                if render is None:
+                    return 0
                 await _disk(
                     gallery_files.generation, self.directory, create=True
                 )

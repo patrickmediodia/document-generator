@@ -22,6 +22,16 @@ class _Request[Converter]:
     converter: asyncio.Future[Converter]
 
 
+@dataclasses.dataclass
+class Loan[Converter]:
+    """A converter borrowed until it disconnects or reports ready."""
+
+    converter: Converter
+    template: uuid.UUID
+    stop: asyncio.Timeout | None
+    returned: asyncio.Event = dataclasses.field(default_factory=asyncio.Event)
+
+
 class Dispatcher[Converter]:
     """Keeps the free converters and the requests that wait for one."""
 
@@ -32,6 +42,7 @@ class Dispatcher[Converter]:
         self._in_use: collections.Counter[uuid.UUID] = collections.Counter()
         self._connected: set[Converter] = set()
         self._waiting_bytes = 0
+        self._loan: Loan[Converter] | None = None
 
     @property
     def available(self) -> bool:
@@ -45,14 +56,40 @@ class Dispatcher[Converter]:
 
     def leave(self, converter: Converter) -> None:
         """Forgets a converter whose connection ended."""
+        self._return(converter)
         self._connected.remove(converter)
         if converter in self._idle:
             self._idle.remove(converter)
 
     def offer(self, converter: Converter) -> None:
         """Takes a converter that is free."""
+        self._return(converter)
         self._idle.append(converter)
         self._assign()
+
+    def _return(self, converter: Converter) -> None:
+        if self._loan and self._loan.converter is converter:
+            self._loan.returned.set()
+            self._loan = None
+
+    def spare(self, template: uuid.UUID) -> bool:
+        """Returns whether preparation could use an idle converter."""
+        return (
+            bool(self._idle)
+            and not self._waiting
+            and self._loan is None
+            and self._in_use[template] < self._per_template()
+        )
+
+    def borrow(
+        self, template: uuid.UUID, stop: asyncio.Timeout
+    ) -> Loan[Converter] | None:
+        """Returns a spare converter that a download can reclaim."""
+        if not self.spare(template):
+            return None
+        self._in_use[template] += 1
+        self._loan = Loan(self._idle.pop(0), template, stop)
+        return self._loan
 
     def finished(self, template: uuid.UUID) -> None:
         """Ends a template's use of a converter."""
@@ -127,6 +164,14 @@ class Dispatcher[Converter]:
         if full and not again:
             self._waiting.remove(request)
             raise FullError
+        loan = self._loan
+        if (
+            loan
+            and loan.stop
+            and not loan.stop.expired()
+            and (not self._idle or template == loan.template)
+        ):
+            loan.stop.reschedule(loop.time())
         self._waiting_bytes += size
         try:
             await asyncio.wait(
