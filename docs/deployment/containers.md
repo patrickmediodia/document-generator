@@ -302,7 +302,7 @@ import shutil
 import sys
 
 def exclude(path, names):
-    gallery = {"gallery", "gallery.key", "gallery.retired"}
+    gallery = {"gallery", "gallery.key", "gallery.key.part", "gallery.retired"}
     return gallery if path == "/data" else set()
 
 shutil.copytree("/data", sys.argv[1], symlinks=True, ignore=exclude)
