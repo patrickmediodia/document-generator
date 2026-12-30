@@ -117,15 +117,34 @@ def test_image_run(checkout: pathlib.Path, suite: str) -> None:
     )
     assert result.returncode == 17
     calls = (checkout / "docker.log").read_text().splitlines()
-    pull, run = [line for line in calls if "mcr.microsoft.com/" in line]
-    assert "@sha256:" in pull and "--pull never" in run
-    assert pull.removeprefix("pull ") in run
+    image = "mcr.microsoft.com/playwright:"
+    pull = calls[0]
+    assert pull.startswith(f"pull {image}")
     args = (checkout / "args").read_text().splitlines()
+    run = " ".join(args)
+    assert "@sha256:" in pull and "--pull never" in run
+    assert pull.removeprefix("pull ") in args
     assert args[-2:] == ["--grep", "two words"]
     assert ("-e DOCGEN_TEST_SIGN_IN" in run) == (suite == "sign-in")
     if suite == "sign-in":
         assert calls[-1] == "stop dex-id"
         assert not list(checkout.glob("tmp.*"))
+
+
+def test_browser_cache_permissions(checkout: pathlib.Path) -> None:
+    """The runner can write temporary caches under the read-only frontend."""
+    result = _run(checkout, "test-browser.sh", PLAYWRIGHT_IN_DOCKER="1")
+    assert result.returncode == 17
+    args = (checkout / "args").read_text().splitlines()
+    frontend = checkout / "frontend"
+    assert f"{frontend}:{frontend}:ro" in args
+    assert f"{os.getuid()}:{os.getgid()}" == args[args.index("--user") + 1]
+    mounts = {args[i + 1] for i, arg in enumerate(args) if arg == "--tmpfs"}
+    assert mounts == {
+        f"{frontend}/node_modules/.vite:mode=1777",
+        f"{frontend}/node_modules/.vite-temp:mode=1777",
+        f"{frontend}/.tanstack:mode=1777",
+    }
 
 
 def test_local_defaults(checkout: pathlib.Path) -> None:

@@ -37,9 +37,9 @@ if [[ ${DOCGEN_TEST_SIGN_IN:-} == 1 ]]; then
 else
   mkdir -p "$root"/frontend/{node_modules/.vite,node_modules/.vite-temp,.tanstack}
   options+=(-v "$root/frontend:$root/frontend:ro" -e BROWSER_SEED
-    --tmpfs "$root/frontend/node_modules/.vite"
-    --tmpfs "$root/frontend/node_modules/.vite-temp"
-    --tmpfs "$root/frontend/.tanstack"
+    --tmpfs "$root/frontend/node_modules/.vite:mode=1777"
+    --tmpfs "$root/frontend/node_modules/.vite-temp:mode=1777"
+    --tmpfs "$root/frontend/.tanstack:mode=1777"
     -v "$PWD/screenshots:$PWD/screenshots")
 fi
 exec docker run --rm --init --pull never --network host --shm-size=1g \
