@@ -53,6 +53,11 @@ function SignOutFailure({
   );
 }
 
+const waitMessages = {
+  checking: 'Checking your session…',
+  leaving: 'Signing out…',
+};
+
 function LockedPage({
   phase,
   message,
@@ -84,11 +89,7 @@ function LockedPage({
     case 'leaving':
       return (
         <div className={styles.wait}>
-          <LoadingMessage
-            message={
-              phase === 'checking' ? 'Checking your session…' : 'Signing out…'
-            }
-          />
+          <LoadingMessage message={waitMessages[phase]} />
         </div>
       );
     case 'failed':
