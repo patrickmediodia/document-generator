@@ -11,6 +11,7 @@ from authlib.integrations import starlette_client
 import fastapi
 from joserfc import jwk
 
+from app.authentication import downloads
 from app.authentication import registry
 from app.authentication import settings
 
@@ -23,6 +24,7 @@ class Installation:
         self.config = config
         self.cookie_key = secrets.token_urlsafe(32)
         self.registry = registry.Registry()
+        self.outputs = downloads.Outputs()
         # Authlib's debug messages can include a PKCE verifier.
         logging.getLogger("authlib.integrations.base_client.sync_app").setLevel(
             logging.WARNING

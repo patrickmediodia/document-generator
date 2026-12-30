@@ -3,8 +3,11 @@
 import re
 
 from starlette import datastructures
+from starlette import requests
 from starlette import responses
 from starlette import types
+
+from app.authentication import installation
 
 # Fluent UI adds empty style elements and fills them from script, so the only
 # style allowed beside the app's own files is the empty text, by its hash.
@@ -38,6 +41,22 @@ def _caching(path: str, status: int) -> str:
     if _HASHED_FILE.fullmatch(path) and status in {200, 206, 304}:
         return "public, max-age=31536000, immutable"
     return "no-cache"
+
+
+def _secure(
+    scope: types.Scope,
+    headers: datastructures.MutableHeaders,
+    paths_without_policy: frozenset[str],
+) -> None:
+    headers.update(_SECURITY_HEADERS)
+    if scope["path"] in paths_without_policy:
+        del headers["content-security-policy"]
+    elif headers.get("content-type", "").startswith("text/html") and (
+        site := installation.active(requests.Request(scope))
+    ):
+        headers["content-security-policy"] += (
+            f"; frame-src {site.config.address}/api/downloads/"
+        )
 
 
 class ResponseHeaders:
@@ -82,9 +101,7 @@ class ResponseHeaders:
             if message["type"] == "http.response.start":
                 started = True
                 headers = datastructures.MutableHeaders(scope=message)
-                headers.update(_SECURITY_HEADERS)
-                if scope["path"] in self._paths_without_policy:
-                    del headers["content-security-policy"]
+                _secure(scope, headers, self._paths_without_policy)
                 headers.setdefault(
                     "cache-control",
                     _caching(scope["path"], message["status"]),

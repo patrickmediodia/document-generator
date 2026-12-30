@@ -1,0 +1,423 @@
+"""Checks who may claim the output of a live generation request."""
+
+import asyncio
+from collections.abc import Iterator
+import concurrent.futures
+import contextlib
+import logging
+import pathlib
+import re
+import time
+
+import apps
+import converter_stand_in
+from fastapi import testclient
+import filled
+import httpx2
+import pytest
+from starlette import types
+import stores
+
+from app import api_models
+from app import main
+from app.authentication import downloads
+from authentication import provider
+
+_FRAME = {
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "navigate",
+    "sec-fetch-dest": "iframe",
+}
+_ANSWERS = {"answers": {"name:a": "Private"}}
+
+
+def _refused(response: httpx2.Response, status: int, code: str) -> None:
+    assert response.status_code == status
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["content-type"] == "application/json"
+    assert "content-disposition" not in response.headers
+    error = api_models.ErrorResponse.model_validate_json(response.content)
+    assert error.code.value == code
+    if status == 404:
+        assert error.message == "This download is unavailable."
+
+
+def test_disabled(client: testclient.TestClient) -> None:
+    """Has no attachments without sign-in."""
+    _refused(client.get("/api/downloads/bad"), 404, "attachment_unavailable")
+
+
+@pytest.mark.usefixtures("issuer")
+def test_frame(build_directory: pathlib.Path) -> None:
+    """Allows only the configured path on pages, preserving API protections."""
+    with testclient.TestClient(
+        main.create_app(build_directory), base_url=provider.ADDRESS
+    ) as client:
+        header = "content-security-policy"
+        policy = client.get("/api/session").headers[header]
+        assert "frame-src" not in policy
+        assert "frame-ancestors 'none'" in policy
+        assert (
+            client.get("/").headers[header]
+            == policy + "; frame-src " + provider.ADDRESS + "/api/downloads/"
+        )
+
+
+@pytest.fixture(name="template")
+def _template(site: testclient.TestClient, issuer: provider.Provider) -> str:
+    return _upload(site, issuer)
+
+
+def _upload(
+    site: testclient.TestClient,
+    issuer: provider.Provider,
+    filename: str = "Réport?.docx",
+) -> str:
+    assert issuer.login(site) == "/"
+    session = api_models.Session.model_validate_json(
+        site.get("/api/session").content
+    )
+    assert session.person
+    site.headers.update(
+        {
+            "origin": provider.ADDRESS,
+            "X-Document-Account": session.person.account_tag,
+        }
+    )
+    template = api_models.Template.model_validate_json(
+        stores.upload(site, filename=filename).content
+    )
+    return f"/api/templates/{template.id}"
+
+
+@contextlib.contextmanager
+def _ready(
+    site: testclient.TestClient, url: str
+) -> Iterator[tuple[str, Iterator[bytes]]]:
+    with site.stream("POST", url, json=_ANSWERS) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/plain")
+        assert response.headers["cache-control"] == "no-store"
+        assert "content-encoding" not in response.headers
+        assert response.headers["x-accel-buffering"] == "no"
+        stream = response.iter_bytes()
+        match = re.fullmatch(
+            rb"ready ([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-"
+            rb"[89ab][0-9a-f]{3}-[0-9a-f]{12})\n",
+            next(stream),
+        )
+        assert match
+        yield "/api/downloads/" + match[1].decode(), stream
+
+
+def test_word(site: testclient.TestClient, template: str) -> None:
+    """Releases one file with a safe UTF-8 name to the original browser."""
+    with _ready(site, template + "/documents") as (path, stream):
+        site.headers.clear()
+        file = site.get(path, headers=_FRAME)
+        assert file.status_code == 200
+        assert file.headers["content-type"] == stores.DOCX
+        assert file.headers["cache-control"] == "no-store"
+        assert file.headers["x-content-type-options"] == "nosniff"
+        assert (
+            file.headers["content-disposition"]
+            == "attachment; filename*=UTF-8''R%C3%A9port_.docx"
+        )
+        assert filled.shown(filled.part(file.content)) == "Private"
+        assert list(stream) == [b"released\n"]
+        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+
+
+def test_source(site: testclient.TestClient, template: str) -> None:
+    """Rejects missing, repeated or foreign navigation headers."""
+    with _ready(site, template + "/documents") as (path, stream):
+        site.headers.clear()
+        for header in _FRAME:
+            partial = _FRAME.copy()
+            value = partial.pop(header)
+            for headers in (
+                list(partial.items()),
+                [*_FRAME.items(), (header, value)],
+            ):
+                _refused(
+                    site.get(path, headers=headers), 403, "request_not_allowed"
+                )
+        for header in (*_FRAME, "origin", "host"):
+            _refused(
+                site.get(path, headers=_FRAME | {header: "foreign"}),
+                403,
+                "request_not_allowed",
+            )
+        assert site.head(path, headers=_FRAME).status_code != 200
+        for invalid in (
+            "bad",
+            path.split("/")[-1].replace("-", ""),
+            "00000000-0000-4000-8000-000000000000",
+        ):
+            _refused(
+                site.get("/api/downloads/" + invalid, headers=_FRAME),
+                404,
+                "attachment_unavailable",
+            )
+        for suffix in ("/", "/more"):
+            _refused(
+                site.get(path + suffix, headers=_FRAME),
+                404,
+                "attachment_unavailable",
+            )
+        _refused(
+            site.get(path, headers=_FRAME | {"range": "bytes=0-12"}),
+            404,
+            "attachment_unavailable",
+        )
+        assert site.get(path, headers=_FRAME).status_code == 200
+        assert list(stream) == [b"released\n"]
+
+
+def test_cookies(
+    site: testclient.TestClient, template: str, issuer: provider.Provider
+) -> None:
+    """Another session cannot consume the file, even for the same user."""
+    with _ready(site, template + "/documents") as (path, stream):
+        original = "__Host-session=" + site.cookies["__Host-session"]
+        site.cookies.clear()
+        for values in (
+            [],
+            ["__Host-session=bad"],
+            [original, original],
+            [original + "; " + original],
+        ):
+            headers = [
+                *_FRAME.items(),
+                *(("cookie", value) for value in values),
+            ]
+            _refused(site.get(path, headers=headers), 401, "login_required")
+        for subject in ("subject-1", "subject-2"):
+            issuer.claims["sub"] = subject
+            assert issuer.login(site) == "/"
+            _refused(
+                site.get(path, headers=_FRAME), 404, "attachment_unavailable"
+            )
+            assert site.get("/api/session").json()["person"]
+        assert (
+            site.get(path, headers=_FRAME | {"cookie": original}).status_code
+            == 200
+        )
+        assert list(stream) == [b"released\n"]
+
+
+def test_pdf(issuer: provider.Provider, data_directory: pathlib.Path) -> None:
+    """Gives the browser the converted PDF alone."""
+    with (
+        converter_stand_in.Folders(1) as folders,
+        testclient.TestClient(
+            apps.create(data_directory, converter_folders=folders.paths),
+            base_url=provider.ADDRESS,
+            follow_redirects=False,
+        ) as site,
+        converter_stand_in.converting(folders.paths[0]),
+    ):
+        template = _upload(site, issuer)
+        converter_stand_in.wait_for_converter(site)
+        with _ready(site, template + "/pdfs") as (path, stream):
+            file = site.get(path, headers=_FRAME)
+            assert file.headers["content-type"] == "application/pdf"
+            assert file.headers["content-disposition"].endswith(".pdf")
+            assert file.content == converter_stand_in.PDF
+            assert list(stream) == [b"released\n"]
+
+
+def test_stale_client(
+    site: testclient.TestClient, template: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A client that waits for a binary POST gets only an expired status."""
+    monkeypatch.setattr(downloads, "CLAIM_SECONDS", 0.1)
+    with _ready(site, template + "/documents") as (path, stream):
+        assert list(stream) == [b"expired\n"]
+        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+
+
+def test_disconnect(site: testclient.TestClient, template: str) -> None:
+    """Dropping the open stream cancels its claim and frees its place."""
+    for _ in range(3):
+        with _ready(site, template + "/documents") as (path, _stream):
+            pass
+        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+
+
+def test_logout(site: testclient.TestClient, template: str) -> None:
+    """Logout immediately ends both pending claims."""
+    with (
+        _ready(site, template + "/documents") as (first, one),
+        _ready(site, template + "/documents") as (second, two),
+    ):
+        assert first != second
+        cookie = "__Host-session=" + site.cookies["__Host-session"]
+        assert site.post("/api/session/logout").status_code == 204
+        for path, stream in ((first, one), (second, two)):
+            _refused(
+                site.get(path, headers=_FRAME | {"cookie": cookie}),
+                401,
+                "login_required",
+            )
+            assert list(stream) == [b"expired\n"]
+
+
+def test_expiry(
+    site: testclient.TestClient,
+    template: str,
+    issuer: provider.Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Applies the full session lifetime at both admission and release."""
+    url = template + "/documents"
+    with _ready(site, url) as (path, stream):
+        site.headers["cookie"] = (
+            "__Host-session=" + site.cookies["__Host-session"]
+        )
+        monkeypatch.setattr(time, "time", lambda: issuer.now + 43200)
+        _refused(site.get(path, headers=_FRAME), 401, "login_required")
+        _refused(site.post(url, json=_ANSWERS), 401, "login_required")
+        assert list(stream) == [b"expired\n"]
+
+
+def test_competing(site: testclient.TestClient, template: str) -> None:
+    """Only one simultaneous GET can release the file."""
+    with (
+        _ready(site, template + "/documents") as (path, stream),
+        concurrent.futures.ThreadPoolExecutor(max_workers=2) as workers,
+    ):
+        requests = [
+            workers.submit(site.get, path, headers=_FRAME) for _ in range(2)
+        ]
+        winner, loser = sorted(
+            (f.result() for f in requests), key=lambda r: r.status_code
+        )
+        assert winner.status_code == 200
+        _refused(loser, 404, "attachment_unavailable")
+        assert list(stream) == [b"released\n"]
+
+
+def test_capacity(site: testclient.TestClient, template: str) -> None:
+    """Counts pending and claimed results until even a stalled transfer ends."""
+    url = template + "/documents"
+    with _ready(site, url) as (first, one), _ready(site, url) as (_, two):
+        with site.stream("GET", first, headers=_FRAME) as transfer:
+            assert transfer.status_code == 200
+            assert list(one) == [b"released\n"]
+            _refused(
+                site.post(template + "/pdfs", json=_ANSWERS), 503, "server_busy"
+            )
+        with _ready(site, url):
+            assert site.post("/api/session/logout").status_code == 204
+            assert list(two) == [b"expired\n"]
+
+
+def test_restart(
+    issuer: provider.Provider, data_directory: pathlib.Path
+) -> None:
+    """A fresh server cannot honor an old cookie or pending claim."""
+    with testclient.TestClient(
+        apps.create(data_directory),
+        base_url=provider.ADDRESS,
+        follow_redirects=False,
+    ) as site:
+        template = _upload(site, issuer)
+        cookie = "__Host-session=" + site.cookies["__Host-session"]
+        with _ready(site, template + "/documents") as (path, _stream):
+            pass
+    with testclient.TestClient(
+        apps.create(data_directory),
+        base_url=provider.ADDRESS,
+        follow_redirects=False,
+    ) as restarted:
+        _refused(
+            restarted.get(path, headers=_FRAME | {"cookie": cookie}),
+            401,
+            "login_required",
+        )
+        assert issuer.login(restarted) == "/"
+        _refused(
+            restarted.get(path, headers=_FRAME), 404, "attachment_unavailable"
+        )
+
+
+def test_logs(
+    site: testclient.TestClient, template: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Keeps private details out of server logs and status headers."""
+    caplog.clear()
+    with (
+        caplog.at_level(logging.DEBUG, logger="uvicorn"),
+        _ready(site, template + "/documents") as (path, stream),
+    ):
+        file = site.get(path, headers=_FRAME)
+        assert list(stream) == [b"released\n"]
+        logs = " ".join(
+            record.getMessage()
+            for record in caplog.records
+            if not record.name.startswith("httpx")
+        )
+        for private in (
+            "Private",
+            "Sample Person",
+            site.cookies["__Host-session"],
+            site.headers["X-Document-Account"],
+            path.rsplit("/", 1)[1],
+        ):
+            assert private not in logs
+            assert private not in str(file.headers)
+
+
+async def _stall(site: testclient.TestClient, path: str) -> None:
+    async def receive() -> types.Message:
+        return {"type": "http.request", "body": b""}
+
+    async def send(message: types.Message) -> None:
+        if message["type"] == "http.response.start":
+            assert message["status"] == 200
+        else:
+            await asyncio.Event().wait()
+
+    headers = _FRAME | {
+        "host": "app.example.org",
+        "cookie": "__Host-session=" + site.cookies["__Host-session"],
+    }
+    scope: types.Scope = {
+        "type": "http",
+        "method": "GET",
+        "scheme": "https",
+        "path": path,
+        "query_string": b"",
+        "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
+        "state": dict(site.app_state),
+    }
+    await site.app(scope, receive, send)
+
+
+def test_stalled_send(
+    site: testclient.TestClient, template: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A blocked body send times out and gives its place back."""
+    assert downloads.SEND_SECONDS == 60
+    monkeypatch.setattr(downloads, "SEND_SECONDS", 0.05)
+    url = template + "/documents"
+    assert site.portal
+    with _ready(site, url) as (path, stream):
+        transfer = site.portal.start_task_soon(_stall, site, path)
+        assert list(stream) == [b"released\n"]
+        assert isinstance(transfer.exception(timeout=3), TimeoutError)
+        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+    with _ready(site, url), _ready(site, url):
+        pass
+
+
+def test_reserved_name(
+    site: testclient.TestClient, issuer: provider.Provider
+) -> None:
+    """A Windows device name cannot become the suggested file name."""
+    template = _upload(site, issuer, "NUL.docx")
+    with _ready(site, template + "/documents") as (path, stream):
+        file = site.get(path, headers=_FRAME)
+        assert file.headers["content-disposition"].endswith("'_NUL.docx")
+        assert list(stream) == [b"released\n"]

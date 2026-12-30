@@ -41,7 +41,14 @@ def test_no_session(site: testclient.TestClient) -> None:
     """Only named public operations may run without a session."""
     site.headers["Origin"] = provider.ADDRESS
     site.headers["X-Document-Account"] = "a" * 64
-    assert len(_protected()) == 9
+    assert len(_protected()) == 10
+    site.headers.update(
+        {
+            "sec-fetch-mode": "navigate",
+            "sec-fetch-site": "same-origin",
+            "sec-fetch-dest": "iframe",
+        }
+    )
     for method, path in _protected():
         response = site.request(method, path, content=b"bad")
         assert response.status_code == 401
@@ -108,6 +115,8 @@ def test_account(
     site.headers["Origin"] = provider.ADDRESS
     tag = ("X-Document-Account", second.account_tag)
     for method, path in [*_protected(), ("POST", "/api/session/logout")]:
+        if path.startswith("/api/downloads/"):
+            continue
         for headers in (
             [],
             [tag, tag],

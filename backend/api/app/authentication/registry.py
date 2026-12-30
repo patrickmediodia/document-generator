@@ -1,6 +1,8 @@
 """Keeps live sessions and replay protection in one server process."""
 
 import asyncio
+from collections.abc import Iterator
+import contextlib
 import contextvars
 import dataclasses
 import hashlib
@@ -26,6 +28,9 @@ class Session:
     sid: str | None
     person: api_models.Person
     expires: int
+    ended: asyncio.Event = dataclasses.field(
+        default_factory=asyncio.Event, compare=False
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -65,6 +70,7 @@ class Registry:
     def _remove(self, key: str) -> None:
         if entry := self._sessions.pop(key, None):
             entry[1].cancel()
+            entry[0].ended.set()
 
     def _expire(self) -> None:
         now = time.time()
@@ -112,13 +118,24 @@ class Registry:
 
     def get(self, key: str) -> Session | None:
         """Returns the session only while it is live."""
+        with self.locked(key) as session:
+            return session
+
+    @contextlib.contextmanager
+    def locked(self, key: str) -> Iterator[Session | None]:
+        """Excludes logout while a caller authorizes a one-time action.
+
+        Yields:
+            The live session or None. Never await inside the lock.
+        """
         with self._lock:
             if entry := self._sessions.get(key):
                 session, _ = entry
                 if session.expires > time.time():
-                    return session
+                    yield session
+                    return
                 self._remove(key)
-            return None
+            yield None
 
     def close(self, key: str) -> None:
         """Revokes a browser's session."""

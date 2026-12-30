@@ -7,6 +7,7 @@ import fastapi
 from app import config
 from app.authentication import access
 from app.authentication import installation
+from app.routers import attachments
 from app.routers import documents
 from app.routers import health
 from app.routers import pdfs
@@ -74,6 +75,7 @@ def create_app(
     application.include_router(health.router)
     application.include_router(session.router)
     application.include_router(templates.router)
+    application.include_router(attachments.router)
     application.include_router(documents.router)
     application.include_router(pdfs.router)
     application.include_router(recycle_bin.router)

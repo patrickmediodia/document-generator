@@ -1,12 +1,14 @@
 """Defines the operation that gives a filled template as a PDF."""
 
-import uuid
+from typing import Annotated
 
 import fastapi
 
 from app import api_models
 from app.processing.pdf import making
 from app.routers import error_responses
+from app.routers import output_responses
+from app.web import delivery
 from app.web import dependencies
 from app.web import request_guard
 
@@ -21,16 +23,14 @@ router = fastapi.APIRouter(
 @router.post(
     "/{template_id}/pdfs",
     openapi_extra=error_responses.ACCOUNT,
-    description="Fills a template and returns it as a PDF. Stores nothing.",
+    description=(
+        "Fills a template and converts it to PDF without "
+        "persisting the answers or file."
+    ),
     # A class without a media type leaves the errors described as JSON.
     response_class=fastapi.Response,
     responses={
-        200: {
-            "description": "The finished document as a PDF.",
-            "content": {
-                _PDF: {"schema": {"type": "string", "format": "binary"}}
-            },
-        },
+        200: output_responses.success(_PDF),
         **error_responses.PROTECTED,
         404: error_responses.error(
             "No template has this ID, or it is in the recycle bin."
@@ -46,12 +46,12 @@ router = fastapi.APIRouter(
         503: error_responses.error(
             "The template store is unavailable, too many documents are being "
             "made, documents cannot be filled just now, or no converter is "
-            "connected."
+            "connected." + output_responses.CAPACITY
         ),
     },
 )
 async def create_pdf(
-    template_id: uuid.UUID,
+    output: Annotated[delivery.Delivery, fastapi.Depends(delivery.reserve)],
     document: api_models.DocumentRequest,
     request: fastapi.Request,
     maker: dependencies.DocumentMakerDep,
@@ -60,11 +60,9 @@ async def create_pdf(
     """Fills a template with the answers and converts the result.
 
     Returns:
-        The PDF, which no cache may keep.
+        The local file or the status of the signed-in request.
     """
     pdf = await making.make(
-        template_id, document.answers, request, maker, converters
+        output.template_id, document.answers, request, maker, converters
     )
-    return fastapi.Response(
-        pdf, media_type=_PDF, headers={"cache-control": "no-store"}
-    )
+    return output.respond(pdf, _PDF)

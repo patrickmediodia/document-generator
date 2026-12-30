@@ -44,10 +44,23 @@ class Access:
         await app(scope, receive, send)
 
 
+def _attachment(request: fastapi.Request) -> bool:
+    return request.method == "GET" and request.scope["path"].startswith(
+        "/api/downloads/"
+    )
+
+
 def _source(request: fastapi.Request, address: str) -> bool:
     headers = request.headers
     if headers.getlist("host") != [urllib.parse.urlsplit(address).netloc]:
         return False
+    if _attachment(request):
+        return (
+            headers.getlist("origin") in ([], [address])
+            and headers.getlist("sec-fetch-site") == ["same-origin"]
+            and headers.getlist("sec-fetch-mode") == ["navigate"]
+            and headers.getlist("sec-fetch-dest") == ["iframe"]
+        )
     if (
         request.method == "GET"
         or request.scope["path"] == "/api/session/backchannel-logout"
@@ -74,6 +87,8 @@ def _denial(
             "Open the app at its public address and try again.",
             403,
         )
+    if _attachment(request):
+        return None
     if not path.startswith("/api/") or path in {
         "/api/session",
         "/api/session/login",
