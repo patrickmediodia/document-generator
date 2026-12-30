@@ -200,7 +200,7 @@ lockfile changes.
 
 | Command | Coverage | On your own computer |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), Import Linter, strict mypy, Pylint, ShellCheck, shfmt, first-line, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), Import Linter, strict mypy, Pylint, ShellCheck, shfmt, [Markdown link](#repository-checks), first-line, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-sign-in.sh` | [Sign-in with Dex](#sign-in-tests) in Chromium and Firefox | For changes to sign-in, on Linux with Docker |
@@ -226,7 +226,7 @@ stops a download that takes over 3 minutes and tries it again. After three
 attempts the job fails and names the download.
 
 CI runs these scripts with locked dependencies. Stage
-new files before running the static checks because the shell and test-scope
+new files before running the static checks because the Markdown, shell and test-scope
 checks use the Git-tracked file list.
 
 CI's checks are named in groups:
@@ -546,6 +546,22 @@ check. [Import Linter](https://import-linter.readthedocs.io/) checks which
 [backend folders](http-api.md#backend-layout) may import each other. Ruff also
 checks imports in tests and scripts. Both tools read
 [pyproject.toml](../../backend/pyproject.toml).
+
+| Documentation rule | Check |
+| --- | --- |
+| Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
+| Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |
+
+Run the link check alone from the repository root with
+`uv run --project backend --locked python scripts/ci/check_markdown.py`.
+It parses tracked `.md` files offline with markdown-it-py, including tables,
+skills and agent instructions. It skips code examples, external URLs and
+installed Workflow Kit sources. Links into the kit still count.
+
+If a link fails, stage the target or correct the path relative to the source
+file. A leading slash starts at the repository root. For a Markdown heading,
+copy its [GitHub anchor](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links),
+including any suffix such as `-1` for a repeated heading.
 
 The unit tests check that Import Linter sees every Python file under
 `api/app/` and `converter/`. Use names like `example.py` in these folders.
