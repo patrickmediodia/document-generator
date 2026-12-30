@@ -118,6 +118,7 @@ extend-select = [
 [tool.ruff.lint.per-file-ignores]
 # Generated model descriptions come from OpenAPI and become JSON Schema fields.
 "**/app/api_models.py" = ["D101"]
+"**/app/shared_models.py" = ["D101"]
 # Its assertions tell the type checker that a process's pipes exist.
 "**/app/processing/limited_process.py" = ["S101"]
 # Starlette passes handlers arguments that not all of them need.
@@ -170,6 +171,7 @@ extend-select = [
 "**/tests/**/stores.py" = ["S603", "TID251"]
 "**/tests/**/test_same_file.py" = ["S603", "S607"]
 "**/tests/**/test_system_calls.py" = ["S603"]
+"**/tests/**/test_model_imports.py" = ["S603"]
 "**/tests/**/test_any_statement.py" = ["S603"]
 # It tries what an attacker would, on what a test made, and prints the outcome.
 "**/tests/**/attacks.py" = ["S606", "T20"]

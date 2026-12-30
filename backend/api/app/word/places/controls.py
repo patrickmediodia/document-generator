@@ -7,7 +7,7 @@ import unicodedata
 
 from lxml import etree
 
-from app import api_models
+from app import shared_models
 from app.word import markup
 from app.word.places import names
 from app.word.places import places
@@ -385,7 +385,7 @@ class Control:
         return next(others, None) is not None or _symbol_count(self.content) > 1
 
     def _unsupported(self, *, holds_words: bool = False) -> places.Skipped:
-        code = api_models.NoticeCode.UNSUPPORTED_CONTROL
+        code = shared_models.NoticeCode.UNSUPPORTED_CONTROL
         return places.Skipped(code, self.label, holds_words)
 
     def _describe(self, properties: etree._Element) -> places.Place:

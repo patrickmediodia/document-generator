@@ -8,11 +8,13 @@ import subprocess
 import sys
 import tempfile
 
+import split_models
 import yaml
 from yaml import nodes
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODELS = pathlib.Path("backend/api/app/api_models.py")
+SHARED = MODELS.with_name("shared_models.py")
 CLIENT = pathlib.Path("frontend/src/api")
 
 
@@ -132,6 +134,8 @@ def _generate_models(models: pathlib.Path) -> None:
         cwd=ROOT,
         check=True,
     )
+    shared = models.with_name(SHARED.name)
+    split_models.split(models, shared)
     subprocess.run(
         [
             sys.executable,
@@ -139,11 +143,14 @@ def _generate_models(models: pathlib.Path) -> None:
             "ruff",
             "check",
             "--select",
-            "I",
+            "I,F401",
             "--fix",
+            "--config",
+            'lint.isort.known-first-party = ["app"]',
             "--config",
             "backend/pyproject.toml",
             str(models),
+            str(shared),
         ],
         cwd=ROOT,
         check=True,
@@ -157,6 +164,7 @@ def _generate_models(models: pathlib.Path) -> None:
             "--config",
             "backend/pyproject.toml",
             str(models),
+            str(shared),
         ],
         cwd=ROOT,
         check=True,
@@ -193,7 +201,7 @@ def _publish(temporary: pathlib.Path, *, check: bool) -> int:
         generated any more.
     """
     status = 0
-    for output in (MODELS, CLIENT):
+    for output in (MODELS, SHARED, CLIENT):
         destination = ROOT / output
         generated = temporary / output.name
         if check:
@@ -233,6 +241,7 @@ def main() -> int:
     except (
         OSError,
         subprocess.CalledProcessError,
+        SyntaxError,
         ValueError,
         yaml.YAMLError,
     ) as error:

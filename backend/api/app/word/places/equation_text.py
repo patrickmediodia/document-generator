@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from lxml import etree
 
-from app import api_models
+from app import shared_models
 from app.word import markup
 from app.word.places import controls
 from app.word.places import markers
@@ -104,5 +104,5 @@ def find(equation: etree._Element) -> Iterator[places.Skipped]:
     _add_pieces(equation, pieces)
     for marker in markers.read("".join(pieces)):
         yield places.Skipped(
-            api_models.NoticeCode.MARKER_IN_EQUATION, marker.name
+            shared_models.NoticeCode.MARKER_IN_EQUATION, marker.name
         )

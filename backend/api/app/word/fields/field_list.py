@@ -6,8 +6,8 @@ import dataclasses
 
 from lxml import etree
 
-from app import api_models
 from app import errors
+from app import shared_models
 from app.word.fields import date_styles
 from app.word.fields import left_names
 from app.word.fields import left_reading
@@ -26,14 +26,14 @@ MAX_TITLES = 3
 # What all fields of one template start with, so that answers stay small.
 MAX_STARTS_LENGTH = 200_000
 _TOO_MANY_FIELDS = (
-    api_models.ErrorCode.CONTENTS_TOO_LARGE,
+    shared_models.ErrorCode.CONTENTS_TOO_LARGE,
     (
         f"The document has more than {MAX_FIELDS} fields. Split it into "
         "smaller documents, then upload them."
     ),
 )
 _TOO_MANY_OPTIONS = (
-    api_models.ErrorCode.CONTENTS_TOO_LARGE,
+    shared_models.ErrorCode.CONTENTS_TOO_LARGE,
     (
         f"The document's lists have more than {MAX_OPTIONS:,} list options in "
         "all. Shorten the lists, or split the document into smaller ones, then "
@@ -46,8 +46,8 @@ _TOO_MANY_OPTIONS = (
 class Scan:
     """The fields and notices of a document."""
 
-    fields: list[api_models.TemplateField]
-    notices: list[api_models.Notice]
+    fields: list[shared_models.TemplateField]
+    notices: list[shared_models.Notice]
     # How many places each field fills, counting both forms of a text box.
     place_counts: dict[str, int]
     dates: list[date_styles.DateUse]
@@ -60,7 +60,9 @@ class _LeftOut:
     """What cannot be filled, without repeats, up to what notices show."""
 
     items: dict[places.Skipped, None] = dataclasses.field(default_factory=dict)
-    codes: set[api_models.NoticeCode] = dataclasses.field(default_factory=set)
+    codes: set[shared_models.NoticeCode] = dataclasses.field(
+        default_factory=set
+    )
 
     def add(self, skipped: places.Skipped) -> None:
         """Takes in one item."""
@@ -120,7 +122,7 @@ class _Field:
             self.first.options
         ):
             raise errors.RefusedError(
-                api_models.ErrorCode.FIELD_CONFLICT,
+                shared_models.ErrorCode.FIELD_CONFLICT,
                 notices.conflict(self.first.label),
             )
         self.count += 1
@@ -147,7 +149,7 @@ class _Field:
         """Whether some of its boxes are ticked and others are not."""
         return len(self.states) > 1
 
-    def build(self, start: str) -> api_models.TemplateField:
+    def build(self, start: str) -> shared_models.TemplateField:
         """Describes the field as the API does.
 
         Args:
@@ -183,7 +185,7 @@ class _Field:
             }
         else:
             extra = {"start": start}
-        return api_models.TemplateField.model_validate(common | extra)
+        return shared_models.TemplateField.model_validate(common | extra)
 
 
 def _check_filled_copy(
@@ -202,7 +204,7 @@ def _check_filled_copy(
         first = found_fields[key].first
         if first.kind is not places.Kind.TEXT:
             raise errors.RefusedError(
-                api_models.ErrorCode.FIELD_CONFLICT,
+                shared_models.ErrorCode.FIELD_CONFLICT,
                 notices.conflict(first.label),
             )
     kept = {key for key, field in found_fields.items() if field.in_control}
@@ -240,8 +242,8 @@ def _within_room(ordered: Sequence[_Field]) -> list[starts.Start]:
     return kept
 
 
-def _to_check(field: _Field, start: starts.Start) -> list[api_models.Notice]:
-    found: list[api_models.Notice] = []
+def _to_check(field: _Field, start: starts.Start) -> list[shared_models.Notice]:
+    found: list[shared_models.Notice] = []
     titles = field.titles.listed()
     if len(titles) > 1:
         found.append(notices.differing_titles(titles))
@@ -253,8 +255,8 @@ def _to_check(field: _Field, start: starts.Start) -> list[api_models.Notice]:
 
 
 def arrange(
-    to_check: list[api_models.Notice], left_out: list[api_models.Notice]
-) -> list[api_models.Notice]:
+    to_check: list[shared_models.Notice], left_out: list[shared_models.Notice]
+) -> list[shared_models.Notice]:
     """Limits the notices, with those to check first.
 
     They take over half of the room only when the others leave it free.
@@ -391,14 +393,14 @@ def _filled(
 
 def _described(
     ordered: Sequence[_Field],
-) -> tuple[list[api_models.TemplateField], list[api_models.Notice]]:
+) -> tuple[list[shared_models.TemplateField], list[shared_models.Notice]]:
     """Describes each field, and says which may need a change.
 
     Returns:
         The fields, and the notices about those to check.
     """
-    described: list[api_models.TemplateField] = []
-    to_check: list[api_models.Notice] = []
+    described: list[shared_models.TemplateField] = []
+    to_check: list[shared_models.Notice] = []
     for field, start in zip(ordered, _within_room(ordered), strict=True):
         described.append(field.build(start.value))
         to_check += _to_check(field, start)
@@ -451,7 +453,7 @@ def scan(
     groups = left.groups(_filled(found_fields, in_controls))
     if not found_fields:
         raise errors.RefusedError(
-            api_models.ErrorCode.NO_FIELDS,
+            shared_models.ErrorCode.NO_FIELDS,
             notices.no_fields(left_out.codes, [g.where for g in groups]),
         )
     _check_filled_copy(found_fields, boxes)

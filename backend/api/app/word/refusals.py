@@ -6,19 +6,19 @@ about the list of fields are worded in fields/notices.py, except the limit on
 their number, which fields/field_list.py words.
 """
 
-from app import api_models
 from app import errors
+from app import shared_models
 
 
-def _unsafe(found: str, remedy: str) -> tuple[api_models.ErrorCode, str]:
+def _unsafe(found: str, remedy: str) -> tuple[shared_models.ErrorCode, str]:
     return (
-        api_models.ErrorCode.UNSAFE_CONTENT,
+        shared_models.ErrorCode.UNSAFE_CONTENT,
         f"The document {found}. {remedy}, then upload the document again.",
     )
 
 
 NOT_WORD = (
-    api_models.ErrorCode.NOT_WORD_DOCUMENT,
+    shared_models.ErrorCode.NOT_WORD_DOCUMENT,
     (
         "This is not a Word document that can be used. Save it in Word as a "
         ".docx or .dotx file, without a password and not as Strict Open XML, "
@@ -26,21 +26,21 @@ NOT_WORD = (
     ),
 )
 DAMAGED = (
-    api_models.ErrorCode.DAMAGED_FILE,
+    shared_models.ErrorCode.DAMAGED_FILE,
     (
         "The file is damaged. Open it in Word, save it again as a new file, "
         "then upload that file."
     ),
 )
 TOO_LARGE = (
-    api_models.ErrorCode.CONTENTS_TOO_LARGE,
+    shared_models.ErrorCode.CONTENTS_TOO_LARGE,
     (
         "The document holds too much. Make it smaller, for example by "
         "removing pages or pictures, then upload it again."
     ),
 )
 MACROS = (
-    api_models.ErrorCode.CONTAINS_MACROS,
+    shared_models.ErrorCode.CONTAINS_MACROS,
     (
         "The document contains macros. Save it in Word as a .docx or .dotx "
         "file, which leaves macros out, then upload it."
@@ -113,7 +113,7 @@ NOT_A_CHART_WORKBOOK = _unsafe(
     "Remove it in Word",
 )
 TYPE_DECLARED = (
-    api_models.ErrorCode.UNSAFE_CONTENT,
+    shared_models.ErrorCode.UNSAFE_CONTENT,
     (
         "The document declares a document type, which is not allowed. Save it "
         "in Word as a new file, then upload that file."

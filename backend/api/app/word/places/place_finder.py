@@ -7,7 +7,7 @@ import itertools
 
 from lxml import etree
 
-from app import api_models
+from app import shared_models
 from app.word import markup
 from app.word.places import controls
 from app.word.places import equation_text
@@ -141,7 +141,7 @@ class _Walker:
             return
         text.separate(self._position, node)
         if locked:
-            code = api_models.NoticeCode.LOCKED_CONTENT
+            code = shared_models.NoticeCode.LOCKED_CONTENT
             yield places.Skipped(code, control.label)
         else:
             yield from self._place_of(control)

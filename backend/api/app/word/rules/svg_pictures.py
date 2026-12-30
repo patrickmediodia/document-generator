@@ -5,8 +5,8 @@ import sys
 
 from lxml import etree
 
-from app import api_models
 from app import errors
+from app import shared_models
 from app.word import refusals
 
 ROOT = "{http://www.w3.org/2000/svg}svg"
@@ -76,7 +76,7 @@ def local_name(name: str) -> str:
 
 def refuse_if(
     holds: object,
-    refusal: tuple[api_models.ErrorCode, str] = refusals.DRAWING,
+    refusal: tuple[shared_models.ErrorCode, str] = refusals.DRAWING,
 ) -> None:
     """Refuses the drawing, if a condition holds.
 

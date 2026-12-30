@@ -4,23 +4,23 @@ from typing import Annotated, Literal
 
 import pydantic
 
-from app import api_models
+from app import shared_models
 from app.word.fields import date_styles
 from app.word.fields import field_list
 
 MAX_MESSAGE_LENGTH = 1_000
-_Code = api_models.ErrorCode
+_Code = shared_models.ErrorCode
 
 
 class Accepted(pydantic.BaseModel, extra="forbid"):
     """What was found in a document that can be used."""
 
     fields: Annotated[
-        list[api_models.TemplateField],
+        list[shared_models.TemplateField],
         pydantic.Field(min_length=1, max_length=field_list.MAX_FIELDS),
     ]
     notices: Annotated[
-        list[api_models.Notice],
+        list[shared_models.Notice],
         pydantic.Field(max_length=field_list.MAX_NOTICES),
     ]
     # What filling needs: how many places each field fills, and how dates are
@@ -56,7 +56,7 @@ class Refused(pydantic.BaseModel, extra="forbid"):
 Result = Accepted | Refused
 
 
-def refused(code: api_models.ErrorCode, message: str) -> Refused:
+def refused(code: shared_models.ErrorCode, message: str) -> Refused:
     """Builds the answer for a document that cannot be used.
 
     Returns:

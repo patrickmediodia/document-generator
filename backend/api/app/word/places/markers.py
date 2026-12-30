@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from lxml import etree
 
-from app import api_models
+from app import shared_models
 from app.word import markup
 from app.word.places import names
 from app.word.places import places
@@ -52,7 +52,7 @@ def _malformed(rest: list[str]) -> Iterator[places.Skipped]:
     if found:
         start = max(0, min(found) - 20)
         yield places.Skipped(
-            api_models.NoticeCode.MALFORMED_MARKER,
+            shared_models.NoticeCode.MALFORMED_MARKER,
             left[start : start + _EXCERPT_LENGTH].replace("\x00", " "),
         )
 
@@ -168,7 +168,9 @@ class ParagraphText:
             first = bisect.bisect_right(starts, match.start()) - 1
             last = bisect.bisect_left(starts, match.end())
             if any(run.fixed for run in self._runs[first:last]):
-                yield places.Skipped(api_models.NoticeCode.LOCKED_CONTENT, name)
+                yield places.Skipped(
+                    shared_models.NoticeCode.LOCKED_CONTENT, name
+                )
                 continue
             yield places.Place(
                 key=f"name:{key}",
