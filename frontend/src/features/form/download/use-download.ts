@@ -14,7 +14,6 @@ import type {DocumentFormat} from '../form-api';
 import type {FormField} from '../form-template';
 import {useRestoreTemplate} from '../use-restore-template';
 import type {BinOutcome} from '../use-restore-template';
-import {saveFile} from './save-file';
 
 export type Outcome =
   /** The form has fields to correct, so nothing was sent. */
@@ -97,6 +96,15 @@ interface Asked {
   format: DocumentFormat;
   answers: FormValues;
   signal: AbortSignal;
+}
+
+function saveFile(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  // The browser reads the file after the click has been handled.
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }
 
 function useDocument({

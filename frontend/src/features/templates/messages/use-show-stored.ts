@@ -4,7 +4,6 @@
  */
 import {useEffect, useRef} from 'react';
 
-import {isDeleted} from '@/lib/is-deleted';
 import {failureOf} from '@/lib/api-failure';
 import {getTemplate} from '@/api/sdk.gen';
 import type {TemplateName} from '@/api/types.gen';
@@ -12,7 +11,7 @@ import type {TemplateName} from '@/api/types.gen';
 import {useGallerySession} from '../gallery-context';
 import {missingTemplate} from './describe-upload';
 import type {Upload} from '../templates-api';
-import type {GalleryRefs} from '../use-gallery-refs';
+import type {GalleryRefs} from '../gallery/use-gallery-refs';
 
 /** A template in the gallery that an uploaded file led to. */
 interface Shown {
@@ -25,6 +24,15 @@ interface ShowStoredOptions {
   /** Makes sure that nothing hides the card. */
   onReveal: () => void;
   remove: (templateId: string) => void;
+}
+
+const deletedCodes: ReadonlySet<string> = new Set([
+  'template_not_found',
+  'template_in_recycle_bin',
+]);
+
+function isDeleted(code: string): boolean {
+  return deletedCodes.has(code);
 }
 
 export function useShowStored({

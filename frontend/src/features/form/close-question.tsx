@@ -3,7 +3,7 @@ import {useEffect, useEffectEvent} from 'react';
 import type {ReactElement, Ref} from 'react';
 
 import {isolated} from '@/lib/isolate-name';
-import {ConfirmDialog} from './download/confirm-dialog';
+import {ConfirmDialog} from './confirm-dialog';
 
 /** What the app and a form tell each other about closing it. */
 export interface Closing {

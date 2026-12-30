@@ -9,7 +9,7 @@ import {
   noContent,
   restoredAnswer,
   summary,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
 
 afterEach(async () => {

@@ -6,7 +6,7 @@ import * as api from '@/api/sdk.gen';
 import {sentRequests, serveApi} from '@/lib/api-server.test-helper';
 import {ended} from '@/lib/ended.test-helper';
 
-import {later} from './api-answers.test-helper';
+import {later} from '@/lib/api-answers.test-helper';
 import {readTemplate} from './template-answers';
 import {uploadTemplate as sendUpload} from './templates-api';
 
