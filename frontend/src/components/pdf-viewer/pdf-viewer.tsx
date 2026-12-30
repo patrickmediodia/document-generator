@@ -2,6 +2,7 @@
 import {
   Card,
   makeStyles,
+  shorthands,
   Toolbar,
   ToolbarButton,
   tokens,
@@ -34,12 +35,8 @@ const useStyles = makeStyles({
     borderRadius: 0,
     overflow: 'auto',
     '::after': {display: 'none'},
-    ':focus-visible': {
-      outlineStyle: 'solid',
-      outlineWidth: tokens.strokeWidthThick,
-      outlineColor: tokens.colorStrokeFocus2,
-      outlineOffset: `calc(-1 * ${tokens.strokeWidthThick})`,
-    },
+    border: `${tokens.strokeWidthThick} solid transparent`,
+    ':focus-visible': shorthands.borderColor(tokens.colorStrokeFocus2),
     scrollbarGutter: 'stable',
     overflowAnchor: 'none',
     flexGrow: 1,
