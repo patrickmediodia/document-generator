@@ -6,7 +6,7 @@ import {motionTokens} from '@fluentui/react-components';
 import {useLayoutEffect, useRef} from 'react';
 import type {RefObject} from 'react';
 
-import {useGallerySession} from '../gallery-context';
+import type {useGalleryMessages} from '../messages/use-gallery-messages';
 import {cardLinkId} from './card-link-id';
 import type {GalleryMessage} from '../messages/gallery-message';
 
@@ -271,12 +271,16 @@ function move(
 }
 
 interface CardMovementProps {
+  result: ReturnType<typeof useGalleryMessages>;
   pageRef: RefObject<HTMLElement | null>;
   messageRef: RefObject<HTMLElement | null>;
 }
 
-export function CardMovement({pageRef, messageRef}: CardMovementProps): null {
-  const {beforeMove, message} = useGallerySession().messages;
+export function CardMovement({
+  result: {beforeMove, message},
+  pageRef,
+  messageRef,
+}: CardMovementProps): null {
   // Several answers may arrive before React commits the winning message.
   const snapshotsRef = useRef(new WeakMap<GalleryMessage, Before>());
   const stopRef = useRef<(() => void) | undefined>(undefined);
