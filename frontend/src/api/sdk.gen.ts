@@ -30,6 +30,9 @@ import type {
   EndSessionsApiSessionBackchannelLogoutPostResponses,
   FinishSignInApiSessionCallbackGetData,
   FinishSignInApiSessionCallbackGetErrors,
+  GetAttachmentData,
+  GetAttachmentErrors,
+  GetAttachmentResponses,
   GetSessionApiSessionGetData,
   GetSessionApiSessionGetErrors,
   GetSessionApiSessionGetResponses,
@@ -61,6 +64,7 @@ import {
   vCreatePdfResponse,
   vDeleteForGoodResponse,
   vDeleteTemplateResponse,
+  vGetAttachmentResponse,
   vGetSessionApiSessionGetResponse,
   vGetTemplateResponse,
   vHealthResponse2,
@@ -189,7 +193,7 @@ export const getTemplate = <ThrowOnError extends boolean = false>(
 /**
  * Create Document
  *
- * Fills a template and returns the Word document. Stores nothing.
+ * Fills a Word template without persisting the answers or document.
  */
 export const createDocument = <ThrowOnError extends boolean = false>(
   options: Options<CreateDocumentData, ThrowOnError>,
@@ -212,7 +216,7 @@ export const createDocument = <ThrowOnError extends boolean = false>(
 /**
  * Create Pdf
  *
- * Fills a template and returns it as a PDF. Stores nothing.
+ * Fills a template and converts it to PDF without persisting the answers or file.
  */
 export const createPdf = <ThrowOnError extends boolean = false>(
   options: Options<CreatePdfData, ThrowOnError>,
@@ -230,6 +234,25 @@ export const createPdf = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  });
+
+/**
+ * Get Attachment
+ *
+ * Navigate a same-origin iframe on the configured public host with exactly one valid __Host-session cookie. No X-Document-Account header is needed. Immediately before sending bytes the server atomically checks that the original POST session is still live for the original account and claims the file once. The ID, an account tag or a different session for the same account cannot authorize release. A foreign request leaves the original operation and session untouched. Never log the ID or file URL. No redirects, range resumes, HEAD claims or retries. Errors carry no file or Content-Disposition header.
+ */
+export const getAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<GetAttachmentData, ThrowOnError>,
+): RequestResult<GetAttachmentResponses, GetAttachmentErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetAttachmentResponses,
+    GetAttachmentErrors,
+    ThrowOnError
+  >({
+    responseValidator: async (data) =>
+      await v.parseAsync(vGetAttachmentResponse, data),
+    url: '/api/downloads/{request_id}',
+    ...options,
   });
 
 /**

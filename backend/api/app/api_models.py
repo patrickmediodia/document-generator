@@ -74,6 +74,7 @@ class ErrorCode(StrEnum):
     LOGIN_REQUIRED = "login_required"
     NOT_PERMITTED = "not_permitted"
     ACCOUNT_CHANGED = "account_changed"
+    ATTACHMENT_UNAVAILABLE = "attachment_unavailable"
     TEMPLATE_NOT_FOUND = "template_not_found"
     TEMPLATE_IN_RECYCLE_BIN = "template_in_recycle_bin"
     FILE_TOO_LARGE = "file_too_large"

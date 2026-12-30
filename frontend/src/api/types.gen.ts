@@ -203,6 +203,7 @@ export type ErrorCode =
   | 'login_required'
   | 'not_permitted'
   | 'account_changed'
+  | 'attachment_unavailable'
   | 'template_not_found'
   | 'template_in_recycle_bin'
   | 'file_too_large'
@@ -775,7 +776,7 @@ export type CreateDocumentErrors = {
    */
   500: ErrorResponse;
   /**
-   * The template store is unavailable, too many documents are being made, or documents cannot be filled just now.
+   * The template store is unavailable, too many documents are being made, or documents cannot be filled just now. With sign-in on, server_busy also applies if two outputs across both formats are already active, from admission through transfer.
    */
   503: ErrorResponse;
 };
@@ -785,7 +786,7 @@ export type CreateDocumentError =
 
 export type CreateDocumentResponses = {
   /**
-   * The finished document.
+   * With sign-in off, the finished file. With sign-in on, an ASCII text/plain stream only. After generation the server immediately flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent of identity. Keep the POST open and navigate an iframe to /api/downloads/{request_id} using that ID within 15 seconds of readiness. The final line is `released\n` on claim or `expired\n` on expiry if still connected. Each \n is one LF. Release confirms authorization only. The browser can still block or cancel the save. Disconnect, cancellation, logout, restart or failure ends any pending claim. Never redirect, compress, buffer or cache this stream.
    */
   200: Blob | File;
 };
@@ -837,7 +838,7 @@ export type CreatePdfErrors = {
    */
   500: ErrorResponse;
   /**
-   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected.
+   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. With sign-in on, server_busy also applies if two outputs across both formats are already active, from admission through transfer.
    */
   503: ErrorResponse;
 };
@@ -846,12 +847,60 @@ export type CreatePdfError = CreatePdfErrors[keyof CreatePdfErrors];
 
 export type CreatePdfResponses = {
   /**
-   * The finished document as a PDF.
+   * With sign-in off, the finished file. With sign-in on, an ASCII text/plain stream only. After generation the server immediately flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent of identity. Keep the POST open and navigate an iframe to /api/downloads/{request_id} using that ID within 15 seconds of readiness. The final line is `released\n` on claim or `expired\n` on expiry if still connected. Each \n is one LF. Release confirms authorization only. The browser can still block or cancel the save. Disconnect, cancellation, logout, restart or failure ends any pending claim. Never redirect, compress, buffer or cache this stream.
    */
   200: Blob | File;
 };
 
 export type CreatePdfResponse = CreatePdfResponses[keyof CreatePdfResponses];
+
+export type GetAttachmentData = {
+  body?: never;
+  headers: {
+    'Sec-Fetch-Site': 'same-origin';
+    'Sec-Fetch-Mode': 'navigate';
+    'Sec-Fetch-Dest': 'iframe';
+    /**
+     * Must match the configured public origin when present.
+     */
+    Origin?: string;
+  };
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string;
+  };
+  query?: never;
+  url: '/api/downloads/{request_id}';
+};
+
+export type GetAttachmentErrors = {
+  /**
+   * login_required when there is no single live session cookie.
+   */
+  401: ErrorResponse;
+  /**
+   * request_not_allowed for a refused host, origin or navigation.
+   */
+  403: ErrorResponse;
+  /**
+   * If sign-in is off or the ID is invalid, unknown, foreign, expired or used, return attachment_unavailable with the message "This download is unavailable."
+   */
+  404: ErrorResponse;
+};
+
+export type GetAttachmentError = GetAttachmentErrors[keyof GetAttachmentErrors];
+
+export type GetAttachmentResponses = {
+  /**
+   * The claimed file in the format requested by the POST.
+   */
+  200: Blob | File;
+};
+
+export type GetAttachmentResponse =
+  GetAttachmentResponses[keyof GetAttachmentResponses];
 
 export type ListRecycleBinData = {
   body?: never;
