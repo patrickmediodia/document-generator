@@ -3,6 +3,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
+import {openRecycleBin} from '../helpers/toolbar';
 import {holdRequests} from '../helpers/hold-requests';
 import {addDocument, addTemplates, test} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
@@ -35,7 +36,7 @@ test('opens saved addresses with either ending and on reload', async ({
 async function openBinWithSlowCode(page: Page) {
   const release = await holdRequests(page, /\/recycle-bin-[^/]+\.js$/u);
   const listed = page.waitForResponse('/api/recycle-bin');
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await listed;
   await expect(page.getByText('Loading the recycle bin…')).toBeVisible();
   // The list goes stale while the code is still on its way.
@@ -91,7 +92,7 @@ test('starts bin data before its code arrives and retries only on request', asyn
     {times: 1},
   );
   const listed = page.waitForResponse('/api/recycle-bin');
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await listed;
   await expect(page.getByText('Loading the recycle bin…')).toBeVisible();
   release();
@@ -178,4 +179,37 @@ test('shows the bin title after discarding answers two steps back', async ({
     page.getByRole('heading', {name: 'Recycle bin', exact: true}),
   ).toBeVisible();
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
+});
+
+test('opens the bin in a separate tab with a modified click', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name: 'More', exact: true}).click();
+  const bin = page.getByRole('menuitem', {name: 'Recycle bin'});
+  await expect(bin).toHaveAttribute('href', '/recycle-bin');
+  const opened = context.waitForEvent('page');
+  await bin.click({modifiers: ['ControlOrMeta']});
+  const other = await opened;
+  await expect(other.getByRole('heading', {level: 1})).toHaveText(
+    'Recycle bin',
+  );
+  await expect(page).toHaveURL('/');
+  await other.close();
+});
+
+test('returns to More and revisits the bin with browser history', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openRecycleBin(page);
+  const heading = page.getByRole('heading', {level: 1, name: 'Recycle bin'});
+  await expect(heading).toBeFocused();
+  await page.goBack();
+  await expect(
+    page.getByRole('button', {name: 'More', exact: true}),
+  ).toBeFocused();
+  await page.goForward();
+  await expect(heading).toBeFocused();
 });

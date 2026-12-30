@@ -2,9 +2,11 @@
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
+import {openRecycleBin} from '../helpers/toolbar';
 import {recordAnnouncements} from '../helpers/announced';
 import {expectNoViolations} from '../helpers/axe';
 import {storedUpload, addDocument, test} from '../helpers/library';
+import {libraryMessage as message} from '../helpers/library-message';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {chooseFile} from '../helpers/files';
 import {wordDocument} from '../helpers/word-file';
@@ -15,10 +17,6 @@ function button(page: Page, name: string) {
 
 function heading(page: Page, name: string) {
   return page.getByRole('heading', {name, exact: true});
-}
-
-function message(page: Page) {
-  return page.getByRole('group');
 }
 
 async function add(request: APIRequestContext, name: string, text = name) {
@@ -58,7 +56,9 @@ test('restores from the bin and returns, with the keyboard', async ({
   await page.goto('/');
   await button(page, 'Delete Invoice').press('Enter');
   await expect(message(page)).toContainText('is in the recycle bin.');
-  await page.getByRole('link', {name: 'Recycle bin'}).press('Enter');
+  await button(page, 'More').press('Enter');
+  await expect(page.getByRole('menuitem', {name: 'Recycle bin'})).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(heading(page, 'Recycle bin')).toBeFocused();
   await expect(page.getByRole('listitem')).toContainText([
     'Removed for good in 30 days',
@@ -72,7 +72,9 @@ test('restores from the bin and returns, with the keyboard', async ({
   await expectNoViolations(page);
 
   await page.getByRole('link', {name: 'Templates'}).press('Enter');
-  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(
+    page.getByRole('button', {name: 'More', exact: true}),
+  ).toBeFocused();
   await expect(heading(page, 'Invoice')).toBeVisible();
 });
 
@@ -246,7 +248,9 @@ async function visitGallery(page: Page) {
 async function expectNoBinMessageOnReturn(page: Page, said: string[]) {
   said.length = 0;
   await page.goBack();
-  await expect(page.getByRole('link', {name: 'Recycle bin'})).toBeFocused();
+  await expect(
+    page.getByRole('button', {name: 'More', exact: true}),
+  ).toBeFocused();
   await expect(message(page)).toHaveCount(0);
   expect(said.join(' ')).not.toContain(inBin);
 }
@@ -256,7 +260,7 @@ async function openBinDuringUpload(page: Page) {
   const upload = await holdAnswer(page, '/api/templates?*');
   await chooseFile(page, copy);
   await upload.sent;
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   return async () => {
     const finished = page.waitForResponse('/api/templates?*');
     upload.release();
@@ -307,7 +311,7 @@ test('forgets an upload after a gallery restore finishes in the bin', async ({
   await chooseFile(page, copy);
   await button(page, 'Restore').click();
   await restore.sent;
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await expect(heading(page, 'The recycle bin is empty.')).toBeVisible();
   const refreshed = page.waitForResponse('/api/recycle-bin');
   restore.release();
@@ -322,7 +326,7 @@ async function returnDuringRestore(page: Page) {
   await chooseFile(page, copy);
   await expect(button(page, 'Restore')).toBeVisible();
   const restore = await holdAnswer(page, '/api/recycle-bin/*/restore');
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await button(page, 'Restore Offer').click();
   await restore.sent;
   await page.goBack();
@@ -369,7 +373,7 @@ test.describe(() => {
     const check = await holdAnswer(page, '/api/templates/*');
     await button(page, 'Show template').click();
     await check.sent;
-    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await openRecycleBin(page);
     await restoreInBin(page, 'Offer');
     const answer = page.waitForResponse('/api/templates/*');
     check.release();

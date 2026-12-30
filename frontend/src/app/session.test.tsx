@@ -24,6 +24,7 @@ import {App} from './app';
 
 afterEach(async () => {
   await unmountPage(cleanup);
+  Reflect.deleteProperty(Element.prototype, 'animate');
   vi.unstubAllGlobals();
 });
 
@@ -339,3 +340,42 @@ test('checks the replacement session after a sibling failure without signing it 
   await signalFromSibling('signedOut');
   await screen.findByText(active.name);
 });
+
+test.each([
+  ['Gallery', 0],
+  ['Table', 1],
+] as const)(
+  'preserves uploader and permission details in filtered %s',
+  async (view, columns) => {
+    Object.assign(Element.prototype, {
+      animate: () => ({cancel: vi.fn<() => void>()}),
+    });
+    stubColorScheme(false);
+    window.history.replaceState(null, '', '/');
+    const templates = [
+      summary('Invoice A'),
+      {...summary('Invoice B'), uploaded_by: '<Alex>', may_delete: false},
+      summary('Offer'),
+    ];
+    serveApi(
+      () => Response.json({templates}),
+      () => Response.json({sign_in: true, person}),
+    );
+    render(<App />);
+    await screen.findByText('Invoice A', {}, {timeout: 10000});
+    fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'inv'}});
+    fireEvent.click(screen.getByRole('button', {name: 'View, Gallery'}));
+    fireEvent.click(screen.getByRole('menuitemradio', {name: view}));
+    expect(
+      screen.queryAllByRole('columnheader', {name: 'Uploaded by'}),
+    ).toHaveLength(columns);
+    expect(screen.queryByText('Offer')).toBeNull();
+    expect(screen.getByText('<Alex>')).toBeDefined();
+    expect(screen.getByText('Uploader unknown')).toBeDefined();
+    expect(screen.queryByRole('button', {name: 'Delete Invoice B'})).toBeNull();
+    expect(
+      screen.getByRole('button', {name: 'Delete Invoice A'}),
+    ).toBeDefined();
+    expect(await sentRequests()).toHaveLength(1);
+  },
+);
