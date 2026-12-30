@@ -69,7 +69,6 @@ export const typedCode = {
 
 export const notTypeScript = {
   languageOptions: {parser: tseslint.parser},
-  linterOptions: {noInlineConfig: true},
   rules: {
     'no-restricted-syntax': [
       'error',

@@ -53,6 +53,14 @@ function warningOf({
     : lost;
 }
 
+function Stay({onStay}: Pick<CloseQuestionProps, 'onStay'>): null {
+  const stay = useEffectEvent(onStay);
+  useEffect(() => {
+    stay();
+  }, []);
+  return null;
+}
+
 /**
  * Asks for as long as closing would lose something. When a download ends and
  * leaves nothing to lose, the form stays.
@@ -64,16 +72,10 @@ export function CloseQuestion({
   ...facts
 }: CloseQuestionProps): ReactElement | null {
   const isOutdated = isAsked && !facts.isMaking && !facts.hasAnswers;
-  const drop = useEffectEvent(onStay);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- a download ends, not an event of the question's, and the answer follows from what is left
-    if (isOutdated) {
-      drop();
-    }
-  }, [isOutdated]);
-
-  return isAsked && !isOutdated ? (
+  if (isOutdated) {
+    return <Stay onStay={onStay} />;
+  }
+  return isAsked ? (
     <ConfirmDialog
       title="Close without saving?"
       stayLabel="Keep editing"

@@ -1,7 +1,7 @@
 # Set up authentik and Microsoft sign-in
 
 Start with the [local trial](#run-a-local-trial). Keep the shared installation
-offline until the [app is ready](sign-in.md). The app talks only to authentik.
+offline until the [app is ready](authentication.md). The app talks only to authentik.
 Microsoft Entra ID signs people in to authentik. Each connection has its own
 client ID, secret and return address.
 
@@ -25,7 +25,7 @@ client ID, secret and return address.
    An application with no binding lets everyone in. Check there is no other
    route to a grant.
 7. Copy the provider's issuer, client ID and secret into the
-   [app settings](sign-in.md#configure-the-app).
+   [app settings](authentication.md#configure-the-app).
 
 ### Provider settings
 
@@ -90,7 +90,7 @@ then inspect `/api/session` privately. Never share responses or redirect URLs.
   group and an unassigned non-administrator. Only the first should get in.
   Disable the test member in Microsoft and verify a fresh Microsoft login
   fails. Check existing sessions separately.
-- [End access](sign-in.md#end-access) for a test member. Verify `person`
+- [End access](authentication.md#end-access) for a test member. Verify `person`
   becomes null in every browser and the next login fails. If it stays live,
   check the worker and the route to the back-channel URL.
 
@@ -128,10 +128,10 @@ Never skip a major release. Downgrades are unsupported.
 ## Run a local trial
 
 Use Docker Compose on a disposable Linux host with ports 18559–18562 free.
-The [trial](../tests/sign-in/authentik/compose.yaml) uses host networking
+The [trial](../../tests/sign-in/authentik/compose.yaml) uses host networking
 for its worker and bootstrap credentials. Never use it for real accounts.
 
-1. From the repository root, after [installing dependencies](development.md#run-from-source),
+1. From the repository root, after [installing dependencies](../development/getting-started.md#run-from-source),
    open a fresh shell with no app or Compose overrides. Set up a private
    temporary directory. Stop on errors and keep command tracing off.
 
@@ -151,7 +151,7 @@ for its worker and bootstrap credentials. Never use it for real accounts.
 2. Wait for the default flows and scope mappings to appear in the admin
    interface at <http://127.0.0.1:18559> (user `akadmin`, password
    `TRIAL_ADMIN_PASSWORD` from the private file). Apply the
-   [blueprint](../tests/sign-in/authentik/trial.yaml) once. Check for
+   [blueprint](../../tests/sign-in/authentik/trial.yaml) once. Check for
    validation errors even on exit zero.
 
    ```sh

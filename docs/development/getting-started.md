@@ -24,9 +24,10 @@ npm ci
 npm run dev
 ```
 
-Templates are then kept in `backend/data`, or in the folder that `DOCGEN_DATA_DIR`
-names. To remove them all, stop the app and delete that folder. See
-[the data directory](templates.md#data-directory).
+Keep the app private to this computer with sign-in off. See
+[the data directory](../user-guide/templates.md#data-directory) for storage
+settings. Before [deleting all templates](../user-guide/templates.md#deleting),
+stop the app.
 
 The browser tests have packages of their own, which the static checks need as
 well. They use the page's tools, so install the page's first.
@@ -37,10 +38,10 @@ well. They use the page's tools, so install the page's first.
 
 ## The app's name
 
-The name is written in [`app-name.json`](../frontend/src/app-name.json), and
+The name is written in [`app-name.json`](../../frontend/src/app-name.json), and
 the page and the tests read it from there. To rename the app, change it there
 and in the README's heading, then retake the pictures that show it.
-[`check_app_name.py`](../scripts/ci/check_app_name.py) fails when the name is
+[`check_app_name.py`](../../scripts/ci/check_app_name.py) fails when the name is
 written anywhere else.
 
 ## Frontend folders
@@ -112,7 +113,7 @@ frontend/
 - Add a folder only when it has something to hold.
 - Keep tests in the folder of the code they cover, including lint tests in
   `frontend/eslint/`. Tests of several features together go in `app/`.
-  Browser tests are in [`tests/e2e/`](../tests/e2e/).
+  Browser tests are in [`tests/e2e/`](../../tests/e2e).
 
 ESLint enforces the import rules.
 
@@ -124,16 +125,16 @@ Never store answers in the browser or load the form developer tools.
 
 For a new field type, [define the API first](http-api.md).
 
-1. Set `start` in [form-template.ts](../frontend/src/features/form/form-template.ts).
+1. Set `start` in [form-template.ts](../../frontend/src/features/form/form-template.ts).
    Use generated names like `f0`. Dots and brackets in Word IDs would create
    nested values. Keep the IDs for the API.
-2. In [form-field.tsx](../frontend/src/features/form/fields/form-field.tsx),
+2. In [form-field.tsx](../../frontend/src/features/form/fields/form-field.tsx),
    pass `value`, `onChange`, `onBlur` and `ref` from
    [useController](https://react-hook-form.com/docs/usecontroller) to the Fluent control.
-3. Check how [answers.ts](../frontend/src/features/form/answers.ts) sends cleared values.
+3. Check how [answers.ts](../../frontend/src/features/form/answers.ts) sends cleared values.
 
 For a new check, return a message or `undefined` from `problemOf` in
-[answer-checks.ts](../frontend/src/features/form/answer-checks.ts).
+[answer-checks.ts](../../frontend/src/features/form/answer-checks.ts).
 Unchanged template values always pass. Blanks listed by `blankFields` need
 confirmation. A partial date (`null`) blocks the download.
 
@@ -142,14 +143,14 @@ and focus at each limit. In a browser, check keyboard use and the downloaded fil
 
 ### Add a message
 
-1. Describe the event with a [`Message`](../frontend/src/components/message.ts)
+1. Describe the event with a [`Message`](../../frontend/src/components/message.ts)
    in `describe-upload.ts`, `describe-change.ts` or `describe-outcome.ts`.
-   Share template wording in [`template-words.ts`](../frontend/src/lib/template-words.ts).
+   Share template wording in [`template-words.ts`](../../frontend/src/lib/template-words.ts).
    Use `isolated` for names and keep server text as sent.
 2. Give each button a label and either a typed `link` or a `does` value.
    Handle the action on the page that shows the message. Keep callbacks and
    form answers out of the message.
-3. Show it through [`MessageArea`](../frontend/src/components/message-area.tsx).
+3. Show it through [`MessageArea`](../../frontend/src/components/message-area.tsx).
    Call `show` from `useLatestMessage` when the action ends. For “Show template”,
    call `replace` with the original ID so a late reply cannot replace a newer
    message. Move focus before dismissal. Keep messages until they no longer apply.
@@ -190,7 +191,7 @@ and focus at each limit. In a browser, check keyboard use and the downloaded fil
 
 CI runs each script in the first table for each pull request, so don't repeat a
 full suite on your own computer. Before handoff, run the static checks and the tests of what
-you changed, as the [project instructions](../AGENTS.md#project-implementation-and-checks)
+you changed, as the [project instructions](../../AGENTS.md#project-implementation-and-checks)
 say. The scripts are there for reproducing a failure from CI.
 
 Run them from the repository root. Repeat `npm ci` in `frontend/` or
@@ -199,7 +200,7 @@ lockfile changes.
 
 | Command | Coverage | On your own computer |
 | --- | --- | --- |
-| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), Import Linter, strict mypy, Pylint, ShellCheck, shfmt, first-line, test-scope and API contract generation checks | Before every handoff |
+| `./scripts/check-static.sh` | ESLint, Knip, Prettier, strict TypeScript, Ruff (including targeted preview rules), Import Linter, strict mypy, Pylint, ShellCheck, shfmt, [Markdown link](#repository-checks), first-line, test-scope and API contract generation checks | Before every handoff |
 | `./scripts/test-unit.sh` | Vitest and pytest, including checker regression tests and [random requests](#random-requests), with [coverage](#coverage) | Only the tests of what you changed, with the commands for [one stack](#check-one-stack) |
 | `./scripts/test-browser.sh` | The production build, then Playwright with Chromium | Only the specs that the change affects, in Chromium |
 | `./scripts/test-sign-in.sh` | [Sign-in with Dex](#sign-in-tests) in Chromium and Firefox | For changes to sign-in, on Linux with Docker |
@@ -220,12 +221,12 @@ CI's other steps are scripts too:
 A `run:` step in a workflow is one command. Put more in a script. The shell
 checker enforces this.
 
-`install-browsers.sh` uses [`download.sh`](../scripts/ci/download.sh), which
+`install-browsers.sh` uses [`download.sh`](../../scripts/ci/download.sh), which
 stops a download that takes over 3 minutes and tries it again. After three
 attempts the job fails and names the download.
 
 CI runs these scripts with locked dependencies. Stage
-new files before running the static checks because the shell and test-scope
+new files before running the static checks because the Markdown, shell and test-scope
 checks use the Git-tracked file list.
 
 CI's checks are named in groups:
@@ -256,8 +257,8 @@ Two of them run only on GitHub, for every pull request:
 Lint fails on a function with a complexity over 8. In Python it also fails on
 more than 30 statements, 12 branches, 6 returns or 5 arguments. The Python
 rules and their exemptions are in
-[`pyproject.toml`](../backend/pyproject.toml), and the page's rules are in
-[`frontend/eslint/`](../frontend/eslint/).
+[`pyproject.toml`](../../backend/pyproject.toml), and the page's rules are in
+[`frontend/eslint/`](../../frontend/eslint).
 
 Keep Vitest tests (`*.test.ts`, `*.test.tsx`) beside the source in
 `frontend/src/` or `frontend/eslint/`. Keep Playwright specs (`*.spec.ts`) in `tests/e2e/`.
@@ -273,16 +274,16 @@ for ShellCheck, shfmt and selected Ruff preview rules. The shell checker lints
 and compares formatting without running the scripts or workflow snippets. It
 checks tracked shell files and Bash run steps in tracked GitHub Actions
 workflows. Follow the
-[project coding conventions](../AGENTS.md#development-tooling) for manual review.
+[project coding conventions](../../AGENTS.md#development-tooling) for manual review.
 ShellCheck, shfmt, PyYAML and its typing stubs are development dependencies
 pinned in `backend/uv.lock`.
 
 Each `ruff check` run of the static checks has `--ignore-noqa`, so a comment that
 turns off a lint rule, such as `noqa` or `ruff: disable`, cannot hide a fault.
 Comments for import sorting (`isort`) and formatting (`fmt`, `yapf`) are not
-covered. [A test](../scripts/ci/tests/test_ruff_noqa.py) checks for the option.
+covered. [A test](../../scripts/ci/tests/test_ruff_noqa.py) checks for the option.
 Give a new run the option and a planted fault there. For Import Linter, add
-a case to [the import tests](../scripts/ci/tests/test_import_rules.py). They
+a case to [the import tests](../../scripts/ci/tests/test_import_rules.py). They
 plant forbidden imports in a copy of the backend and check that comments
 cannot hide them.
 
@@ -301,14 +302,14 @@ CI runs each of these on every pull request.
 | [Browser tests](#browser-tests), with screenshots | `tests/e2e/` | `test-browser.sh` | [Give the seed](#failures) |
 | [Sign-in tests](#sign-in-tests) | `tests/e2e/sign-in/` | `test-sign-in.sh` | Use the same script |
 | [Container checks](#container-checks) | `tests/container/` | `test-container.sh` | Run the script |
-| [Growth tests](speed.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
+| [Growth tests](performance.md#in-ci) | `backend/api/tests/word/test_word_growth.py` | `test-unit.sh` | Run the named test |
 | [Converter tests](#converter) | `backend/converter/tests/` | `test-converter.sh` | Run the script |
 
-[Speed at the app's real size](speed.md) is measured by hand, before a release.
+[Speed at the app's real size](performance.md) is measured by hand, before a release.
 
 ### Tests on Postgres
 
-[`test_database.py`](../backend/api/tests/library/database/test_database.py) runs
+[`test_database.py`](../../backend/api/tests/library/database/test_database.py) runs
 the database's operations on SQLite and on Postgres. Without Postgres its
 Postgres half is skipped, and in CI, where `CI` is set, it fails. CI's
 `Tests / unit` job starts one. To run it yourself, start a throwaway Postgres and
@@ -342,14 +343,14 @@ counted either.
 
 ### Random requests
 
-[`test_random_requests.py`](../backend/api/tests/routers/test_random_requests.py) uses
+[`test_random_requests.py`](../../backend/api/tests/routers/test_random_requests.py) uses
 [Schemathesis](https://schemathesis.readthedocs.io/) to make valid and invalid
-requests from [`openapi.yaml`](../openapi.yaml). It fails on a server error, or
+requests from [`openapi.yaml`](../../openapi.yaml). It fails on a server error, or
 on a status, content type or body that the contract does not have. A
-[stand-in](../backend/api/tests/helpers/server/converter_stand_in.py) takes the converter's place.
+[stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py) takes the converter's place.
 One template is stored, and each operation on it must succeed at least once.
 No random upload is a valid Word file, so accepted uploads are covered by
-[`test_api.py`](../backend/api/tests/routers/test_api.py).
+[`test_api.py`](../../backend/api/tests/routers/test_api.py).
 
 The requests are the same on every run of one commit. To repeat a failure, run
 the test function that it names, in `backend/`. A function runs all of its
@@ -374,10 +375,10 @@ keep ports 18556 and 18557 free. From the repository root run
 ```
 
 Dex uses host networking and disposable accounts. The script starts the API
-with a temporary library and a [test form](../tests/sign-in/client/index.html).
+with a temporary library and a [test form](../../tests/sign-in/client/index.html).
 It runs both browsers without traces or screenshots. The regular browser
 suite excludes these specs. For a manual check with a second provider, follow
-the [authentik trial](authentik.md#run-a-local-trial).
+the [authentik trial](../security/authentik.md#run-a-local-trial).
 
 ### Browser tests
 
@@ -405,8 +406,8 @@ needs Ubuntu's libraries, so it may not start on other systems.
 ./scripts/test-browser.sh --project=firefox
 ```
 
-For PDFs, [`pdf.spec.ts`](../tests/e2e/form/pdf.spec.ts) starts
-[a stand-in](../backend/api/tests/helpers/server/browser_converter.py) in the converter's place, so
+For PDFs, [`pdf.spec.ts`](../../tests/e2e/form/pdf.spec.ts) starts
+[a stand-in](../../backend/api/tests/helpers/server/browser_converter.py) in the converter's place, so
 the tests need neither LibreOffice nor a container.
 
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
@@ -434,7 +435,7 @@ test.use(causesErrors(errorStatus(503), noAnswer));
 
 #### Screenshots
 
-[`screenshots.spec.ts`](../tests/e2e/app/screenshots.spec.ts) compares the
+[`screenshots.spec.ts`](../../tests/e2e/app/screenshots.spec.ts) compares the
 gallery, also when empty or not loaded, the recycle bin, the form and their
 dialogs with the images in
 `tests/e2e/screenshots/`. Rendering differs between computers, so the
@@ -487,7 +488,7 @@ start, because a later one can hide a fault of the first. The script also checks
 that both sides of each converter's folder have `z`, which lets SELinux share
 it. CI has no SELinux, so for a change to the volumes or mounts, run the script
 also on a computer with SELinux enforcing. Compose's warning that a volume
-"should not define `bind` option" is [harmless](containers.md#install).
+"should not define `bind` option" is [harmless](../deployment/containers.md#install).
 
 For the update check, `DOCGEN_BASE_REVISION` names the version to update from.
 CI uses the pull request's base. Without it, or if that revision has no
@@ -540,11 +541,28 @@ relative path starts from the folder where you run the command. Developing needs
 
 ### Repository checks
 
-[`check-static.sh`](../scripts/check-static.sh) holds the command of each static
+[`check-static.sh`](../../scripts/check-static.sh) holds the command of each static
 check. [Import Linter](https://import-linter.readthedocs.io/) checks which
 [backend folders](http-api.md#backend-layout) may import each other. Ruff also
 checks imports in tests and scripts. Both tools read
-[pyproject.toml](../backend/pyproject.toml).
+[pyproject.toml](../../backend/pyproject.toml).
+
+| Repository rule | Check |
+| --- | --- |
+| Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
+| Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
+| Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |
+
+Run the link check alone from the repository root with
+`uv run --project backend --locked python scripts/ci/check_markdown.py`.
+It parses tracked `.md` files offline with markdown-it-py, including tables,
+skills and agent instructions. It skips code examples, external URLs and
+installed Workflow Kit sources. Links into the kit still count.
+
+If a link fails, stage the target or correct the path relative to the source
+file. A leading slash starts at the repository root. For a Markdown heading,
+copy its [GitHub anchor](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links),
+including any suffix such as `-1` for a repeated heading.
 
 The unit tests check that Import Linter sees every Python file under
 `api/app/` and `converter/`. Use names like `example.py` in these folders.
@@ -558,12 +576,12 @@ Once a folder has one, its Python subfolders need one too.
 To run one of the checks, copy its lines. Run them from the
 repository root, or from `backend/` those that follow the script's `cd backend`,
 after the variables that they use.
-[`test-unit.sh`](../scripts/test-unit.sh) holds the commands of Vitest and pytest.
+[`test-unit.sh`](../../scripts/test-unit.sh) holds the commands of Vitest and pytest.
 
-[Our mypy settings](../backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)
+[Our mypy settings](../../backend/pyproject.toml) reject explicit `Any` (`disallow_any_explicit`)
 and bare ignores (`ignore-without-code`). Strict mypy can still infer `Any` from
 `response.json()`. Treat JSON as `object` and validate it before use.
-Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend) manually.
+Review [unresolved imports, aliases and typing exemptions](../../AGENTS.md#backend) manually.
 
 ## Converter
 
@@ -571,7 +589,7 @@ Review [unresolved imports, aliases and typing exemptions](../AGENTS.md#backend)
 container without a network. `backend/api/app/processing/pdf/` is the app's side. Developing
 the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
 their tests play the converter with
-[a stand-in](../backend/api/tests/helpers/server/converter_stand_in.py). Without converters, the
+[a stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py). Without converters, the
 PDF operation answers `converter_unavailable`.
 
 **Never run the service outside a container,** also not to see it fail. It ends
@@ -585,7 +603,7 @@ CONVERTER_RUNTIME=podman ./scripts/test-converter.sh
 
 - The first build downloads LibreOffice and fonts.
 - The tests run the service in one container and play the app in a second one.
-- In the `test` image, [a stand-in](../backend/converter/tests/inside/stand_in.py) takes
+- In the `test` image, [a stand-in](../../backend/converter/tests/inside/stand_in.py) takes
   LibreOffice's place and does what each document asks, also harmful things.
 - Cambria is drawn with Caladea. Debian
   [describes it](https://packages.debian.org/trixie/fonts-crosextra-caladea) as
@@ -594,13 +612,13 @@ CONVERTER_RUNTIME=podman ./scripts/test-converter.sh
   that Debian's version is a later redesign that breaks lines elsewhere. Neither
   is checked against Cambria here.
 - To install the newest LibreOffice, set `PACKAGES_UPDATED` in the
-  [converter's Dockerfile](../docker/converter.Dockerfile) to today. Do this monthly and after a
+  [converter's Dockerfile](../../docker/converter.Dockerfile) to today. Do this monthly and after a
   Debian advisory. On `main`, a weekly job fails when the date is over 35 days
   old.
 
 ## Docker files
 
-Everything for Docker is in [`docker/`](../docker/). Both images are built from
+Everything for Docker is in [`docker/`](../../docker). Both images are built from
 the main folder, and each takes only what its `.Dockerfile.dockerignore` file
 names. Keep no `.dockerignore` in the main folder: `podman compose` would use it
 instead.
@@ -611,35 +629,5 @@ packages too. In a folder that has them, use `docker compose` with
 
 ## API contract
 
-The root [openapi.yaml](../openapi.yaml) defines the HTTP API using OpenAPI 3.1.
-Follow the [spec-first implementation workflow](http-api.md)
-for contract review before implementation and explicit review of breaking
-changes. FastAPI generates its own `/openapi.json` from the implemented routes
-and models. Tests compare that document structurally with the specification
-and exercise the actual API and its consumers.
-
-Install the locked backend and frontend dependencies as described in
-[Run from source](#run-from-source), then run this command from the repository root.
-
-```sh
-uv run --project backend --locked python scripts/ci/generate_api.py
-```
-
-The command validates the contract with
-[Redocly](https://redocly.com/docs/cli/), generates
-[Pydantic v2 models](../backend/api/app/api_models.py) using
-[datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
-and writes the page's [types, client, queries and answer checks](../frontend/src/api/)
-with [Hey API](https://heyapi.dev/), as
-[its settings](../frontend/openapi/openapi-ts.config.ts) say. It formats the outputs
-with the project's locked formatters. Commit them with contract changes, and
-never edit them. The following command checks for invalid specifications and
-missing, stale or left-over outputs without rewriting tracked files.
-
-```sh
-uv run --project backend --locked python scripts/ci/generate_api.py --check
-```
-
-The same check runs in `./scripts/check-static.sh` locally and in CI. Keep the
-backend routes aligned with the generated models. The page checks every answer
-with the generated checks, and accepts codes that it does not know.
+Before implementing API changes, follow the [spec-first workflow](http-api.md)
+to review the contract and [generate the client and models](http-api.md#generate-the-client-and-models).

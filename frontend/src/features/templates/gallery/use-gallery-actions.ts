@@ -2,11 +2,10 @@
  * What the gallery does with files and templates, and the message about how the
  * latest of it went.
  */
-import {useRef, useState} from 'react';
+import {useRef} from 'react';
 
 import {useDelete} from './use-delete';
 import {useFocusRestoredCard} from './focus-returned-card';
-import type {RestoredCard} from './focus-returned-card';
 import {useRestore} from '../use-restore';
 import type {GalleryAction} from '../messages/gallery-message';
 import {useGallerySession} from '../gallery-context';
@@ -30,7 +29,7 @@ export function useGalleryActions(
   /** Makes sure that no search hides a card. */
   onReveal: () => void,
 ): GalleryActions {
-  const {show, clear} = useGallerySession().messages;
+  const {id, show, clear} = useGallerySession().messages;
   const {
     addToGallery: add,
     removeFromGallery: remove,
@@ -38,15 +37,14 @@ export function useGalleryActions(
   } = useTemplateLists();
   const deletion = useDelete({show, onDeleted: remove});
   const undoneRef = useRef(new Set<string>());
-  const [restored, setRestored] = useState<RestoredCard>();
-  useFocusRestoredCard(restored, refs.resultRef);
+  const focusOnReturn = useFocusRestoredCard(id, refs.resultRef);
   const restoring = useRestore({
     show,
     onRestored({summary}, {name}) {
       const isRenamed = summary.name !== name;
       if (undoneRef.current.delete(summary.id)) {
         onReveal();
-        setRestored({templateId: summary.id, isRenamed});
+        focusOnReturn({templateId: summary.id, isRenamed});
       }
     },
     onPurged: remove,

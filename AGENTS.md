@@ -12,7 +12,7 @@ the guides their brief or role names.
 The root [OpenAPI 3.1 specification](openapi.yaml) is the authoritative API
 contract for both applications. Define and review contract changes before
 implementing the API, and explicitly review breaking changes and their impact
-on consumers. Follow the [spec-first workflow](docs/http-api.md) for
+on consumers. Follow the [spec-first workflow](docs/development/http-api.md) for
 generation, integration and contract testing. Commit generated models and
 types, and regenerate them from the specification whenever they need to change.
 
@@ -37,10 +37,10 @@ only reader.
   Fluent `-preview` or `-compat` package, without an approved plan.
 - ESLint and Knip enforce these conventions, the import rules between folders, and
   unused code. The rules are in `frontend/eslint/`, applied by
-  `frontend/eslint.config.js` and `tests/e2e/eslint.config.js`. Fix the code rather
-  than disabling a rule. If a rule is wrong for a line, disable only that rule on
-  that line and give the reason after `--`. If it is wrong for correct code in
-  general, propose a configuration change. When you add a group of rules, add a
+  `frontend/eslint.config.js` and `tests/e2e/eslint.config.js`. Remove inline
+  ESLint directives and fix the code, even if the comment gives a reason. If a
+  rule rejects correct code in general, propose a separate configuration change.
+  When you add a group of rules, add a
   planted fault to `frontend/eslint/*.test.ts`. Lint cannot see what
   Fluent components render, so also check names, focus and keyboard use in the
   browser.
@@ -68,7 +68,7 @@ only reader.
 - Each file starts with its job in plain words. No proof uses `sorry` or an added
   axiom. Use no library beyond Lean itself.
 - CI runs `./scripts/check-proofs.sh`. With Lean installed, also run it yourself for
-  changes to `tests/proofs/` or to the field rules. See [Verification](docs/verification.md).
+  changes to `tests/proofs/` or to the field rules. See [Verification](docs/development/verification.md).
 
 ### Development tooling
 
@@ -90,7 +90,7 @@ workflow format manually. The [locked uv dependencies](backend/uv.lock)
 include the shell tools and the YAML parser and type stubs.
 
 Stage new files before running checks that use Git's tracked file list.
-Keep tests in the [documented discovery scopes](docs/development.md#check-the-code) so
+Keep tests in the [documented discovery scopes](docs/development/getting-started.md#check-the-code) so
 the same local and CI jobs run them. Review runner discovery and exclusions
 when adding suites or changing test configuration.
 
@@ -108,10 +108,10 @@ tells you early that a change works. Don't repeat a full suite that CI runs.
 **Before handoff**, run these from the repository root:
 
 - `./scripts/check-static.sh`. For Python alone, use the
-  [checks for one stack](docs/development.md#check-one-stack).
+  [checks for one stack](docs/development/getting-started.md#check-one-stack).
 - The tests of the code that you changed, and of the code that uses it. For a
   change to the page, that includes its browser tests in Chromium. See the
-  [browser setup](docs/development.md#browser-tests).
+  [browser setup](docs/development/getting-started.md#browser-tests).
 
 **In CI**, every pull request runs all the static checks, the unit, browser,
 container and converter tests, the proofs and the dependency check. When one

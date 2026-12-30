@@ -140,7 +140,8 @@ def _restorable(local: pathlib.Path) -> inspection.Listing:
     except errors.BackupError as error:
         raise errors.BackupError(
             f"No copy was made, because it could not be restored: {error}."
-            ' See "When save makes no copy" in docs/containers.md.'
+            ' See "When save makes no copy" in'
+            " docs/deployment/containers.md."
         ) from error
 
 
@@ -256,5 +257,6 @@ def save(
     except errors.UnreadableDatabaseError as error:
         raise errors.BackupError(
             "No copy was made, because the library's database is damaged:"
-            f' {error}. See "When save makes no copy" in docs/containers.md.'
+            f' {error}. See "When save makes no copy" in'
+            " docs/deployment/containers.md."
         ) from error

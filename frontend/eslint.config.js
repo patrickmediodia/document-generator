@@ -23,7 +23,11 @@ import {
   pdfAdapterImports,
   restrictImports,
 } from './eslint/imports.js';
-import {confusingGlobals, everyFile} from './eslint/javascript.js';
+import {
+  confusingGlobals,
+  everyFile,
+  linterOptions,
+} from './eslint/javascript.js';
 import {routes} from './eslint/router.js';
 import {queries} from './eslint/query.js';
 import {components, fastRefresh} from './eslint/react.js';
@@ -46,12 +50,7 @@ const applicationSyntax = [...styleSyntax, ...fluentNameSyntax];
 export default defineConfig(
   // src/api/ is generated from openapi.yaml.
   globalIgnores(['dist/', 'src/api/', 'src/routeTree.gen.ts']),
-  {
-    linterOptions: {
-      reportUnusedDisableDirectives: 'error',
-      reportUnusedInlineConfigs: 'error',
-    },
-  },
+  {linterOptions},
   {
     files: ['**/*.{js,ts,tsx}'],
     ...everyFile,

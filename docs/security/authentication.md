@@ -20,7 +20,7 @@ An older page cannot send the account check that the API requires.
 4. Check DNS, certificates and connectivity in both directions. The app
    must reach the issuer and its endpoints. The provider's worker must
    reach the app's logout URL. Test from inside each network.
-5. [Save and check a library copy](containers.md#save) before updating.
+5. [Save and check a library copy](../deployment/containers.md#save) before updating.
    Review old templates before enabling the uploader rules. Only an
    administrator will be able to delete one without an uploader.
 
@@ -42,7 +42,7 @@ uses Docker Compose from the repository root.
    key across restarts and restores. Replacing it changes everyone's account
    tag and discards pending form work on the matching page.
 4. Add these settings to `docker/.env`. Replace the examples with your values.
-   Give absolute paths on the host. [Compose](../docker/authentication.yaml)
+   Give absolute paths on the host. [Compose](../../docker/authentication.yaml)
    mounts the files as secrets.
 
    ```dotenv
@@ -82,7 +82,7 @@ uses Docker Compose from the repository root.
 - Setting even one variable in the server environment triggers validation.
   Omit unused variables entirely. For startup errors check the named setting
   and file permissions. A wrong secret or group can pass startup and fail
-  at login. For [backup](containers.md#save) use the base file alone, even
+  at login. For [backup](../deployment/containers.md#save) use the base file alone, even
   if the sign-in settings are broken.
 
 ## End access
@@ -116,7 +116,7 @@ sign out of all three and close every private window.
   Everyone who can reach the app now has full access. New uploads will
   have no uploader. Start with both files again and repeat the checks
   before reconnecting other users.
-- To roll back, isolate the app and [go back](containers.md#go-back)
+- To roll back, isolate the app and [go back](../deployment/containers.md#go-back)
   with the page and API together. If storage changed, save the current
   library and restore the pre-update copy first. That copy lacks later edits.
   Keep versions without sign-in private to the server.

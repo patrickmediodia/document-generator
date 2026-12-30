@@ -25,7 +25,7 @@
     "trailingComma": "all"
   },
   "knip": {
-    "entry": ["eslint/browser-tests.js", "openapi/openapi-ts.config.ts"],
+    "entry": ["eslint/browser-tests.js", "check-inline-config.ts", "openapi/openapi-ts.config.ts"],
     "include": [
       "files",
       "dependencies",

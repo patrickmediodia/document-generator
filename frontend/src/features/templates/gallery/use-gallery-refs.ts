@@ -6,7 +6,7 @@ import type {RefObject} from 'react';
 export interface GalleryRefs {
   headingRef: RefObject<HTMLHeadingElement | null>;
   uploadButtonRef: RefObject<HTMLButtonElement | null>;
-  binLinkRef: RefObject<HTMLAnchorElement | null>;
+  moreButtonRef: RefObject<HTMLButtonElement | null>;
   fileInputRef: RefObject<HTMLInputElement | null>;
   searchRef: RefObject<HTMLInputElement | null>;
   resultRef: RefObject<HTMLDivElement | null>;
@@ -20,7 +20,7 @@ export function useGalleryRefs(): GalleryRefs {
   return {
     headingRef: useRef<HTMLHeadingElement>(null),
     uploadButtonRef: useRef<HTMLButtonElement>(null),
-    binLinkRef: useRef<HTMLAnchorElement>(null),
+    moreButtonRef: useRef<HTMLButtonElement>(null),
     fileInputRef,
     searchRef: useRef<HTMLInputElement>(null),
     resultRef: useRef<HTMLDivElement>(null),
