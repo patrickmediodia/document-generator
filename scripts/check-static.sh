@@ -9,6 +9,7 @@ uv run --project backend --locked python scripts/ci/check_app_name.py
 uv run --project backend --locked python scripts/ci/check_first_lines.py
 uv run --project backend --locked python scripts/ci/check_test_scopes.py
 uv run --project backend --locked python scripts/ci/check_shell.py
+node frontend/check-inline-config.ts
 uv run --project backend --locked python scripts/ci/generate_api.py --check
 npm --prefix frontend run check
 npm --prefix tests/e2e run check
