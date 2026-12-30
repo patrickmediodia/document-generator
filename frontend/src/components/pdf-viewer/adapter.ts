@@ -110,15 +110,18 @@ export async function openPdf(
     {once: true},
   );
   const pdf = await task.promise;
-  const pages = [];
-  for (let first = 1; first <= pdf.numPages; first += 16) {
+  const pages: PageSource[] = [];
+  async function loadBatch(): Promise<PageSource[]> {
     signal.throwIfAborted();
-    const batch = Array.from(
-      {length: Math.min(16, pdf.numPages - first + 1)},
-      (_, i) => pdf.getPage(first + i),
+    const remaining = pdf.numPages - pages.length;
+    if (remaining === 0) {
+      return pages;
+    }
+    const batch = Array.from({length: Math.min(16, remaining)}, (_, index) =>
+      pdf.getPage(pages.length + index + 1),
     );
-    // eslint-disable-next-line no-await-in-loop -- Bound page metadata requests and stop on cancellation between batches.
     pages.push(...(await Promise.all(batch)).map(pageSource));
+    return loadBatch();
   }
-  return pages;
+  return loadBatch();
 }

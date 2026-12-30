@@ -1,5 +1,6 @@
 // Displays a read-only PDF.
 import {
+  Card,
   makeStyles,
   Toolbar,
   ToolbarButton,
@@ -28,7 +29,9 @@ const useStyles = makeStyles({
     justifyContent: 'center',
   },
   scroll: {
-    position: 'relative',
+    display: 'block',
+    padding: 0,
+    borderRadius: 0,
     overflow: 'auto',
     scrollbarGutter: 'stable',
     overflowAnchor: 'none',
@@ -38,7 +41,7 @@ const useStyles = makeStyles({
   },
 });
 export function PdfViewer({bytes, onReady, onFailure}: Props): ReactElement {
-  const scrollRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [label, setLabel] = useState('');
   const readerRef = useRef<Reader | null>(null);
   const callbacksRef = useRef({ready: onReady, failure: onFailure});
@@ -91,12 +94,13 @@ export function PdfViewer({bytes, onReady, onFailure}: Props): ReactElement {
           Fit to width
         </ToolbarButton>
       </Toolbar>
-      <section
+      <Card
+        appearance="subtle"
+        focusMode="tab-only"
+        role="region"
         ref={scrollRef}
         aria-label="Preview"
         className={styles.scroll}
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- This scroll area needs a keyboard stop for native scrolling.
-        tabIndex={0}
       />
     </div>
   );
