@@ -1,4 +1,4 @@
-<!-- Document and pen for the welcome page. -->
+<!-- Document and pen for the welcome page and app bar. -->
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 460 460">
 <defs>
 <linearGradient id="back" x1="1" x2="0" y2="1"><stop stop-color="#86baff"/><stop offset=".5" stop-color="#3e82ed"/><stop offset="1" stop-color="#1949bc"/></linearGradient>
@@ -8,7 +8,8 @@
 <filter id="shadow" x="-80%" y="-60%" width="280%" height="270%"><feDropShadow dx="-6" dy="13" stdDeviation="12" flood-color="#173b86" flood-opacity=".26"/></filter>
 <filter id="lift" x="-200%" width="500%" height="170%"><feDropShadow dx="1" dy="6" stdDeviation="5" flood-color="#0a3a85" flood-opacity=".24"/></filter>
 </defs>
-<g fill="none" stroke="#fff" opacity=".6"><circle cx="230" cy="230" r="188"/><circle cx="230" cy="230" r="213" opacity=".55"/></g>
+<style>@media (prefers-color-scheme: dark) { #rings { display: none; } }</style>
+<g id="rings" fill="none" stroke="#fff" opacity=".6"><circle cx="230" cy="230" r="188"/><circle cx="230" cy="230" r="213" opacity=".55"/></g>
 <g transform="translate(112 98) rotate(-16 102 134)" filter="url(#shadow)"><rect width="201" height="265" rx="18" fill="url(#back)"/></g>
 <g transform="translate(127 93) rotate(-5 105 130)" filter="url(#shadow)"><rect width="201" height="265" rx="17" fill="#a9d9ff"/></g>
 <g transform="translate(134 97) rotate(7 99 130)">
