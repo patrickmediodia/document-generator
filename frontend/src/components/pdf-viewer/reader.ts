@@ -2,6 +2,7 @@
 import type {openPdf, PageSource} from './adapter';
 import {layout} from './pages';
 import type {Layout} from './pages';
+import {whileActive} from './wait';
 
 interface Callbacks {
   ready: () => void;
@@ -55,19 +56,9 @@ export class Reader {
       pages: [],
       target: -1,
     };
+    discard(this.pending);
     this.pending = next;
-    const {signal} = next.controller;
-    void source
-      .then(async (open) => {
-        signal.throwIfAborted();
-        next.pages = await open(bytes.slice(), signal, () => this.fail(next));
-        signal.throwIfAborted();
-        if (next.pages.length === 0) {
-          throw new Error('No pages');
-        }
-        this.refresh();
-      })
-      .catch(() => this.fail(next));
+    void this.prepare(next, source, bytes).catch(() => this.fail(next));
     return () => {
       if (this.pending === next) {
         this.pending = undefined;
@@ -79,6 +70,24 @@ export class Reader {
   magnify(factor: number): void {
     this.zoom =
       factor === 0 ? 1 : Math.max(0.5, Math.min(4, this.zoom * factor));
+    this.refresh();
+  }
+
+  private async prepare(
+    next: Attempt,
+    source: Promise<typeof openPdf>,
+    bytes: Uint8Array,
+  ) {
+    const {signal} = next.controller;
+    const open = await whileActive(source, signal);
+    signal.throwIfAborted();
+    const opening = open(bytes.slice(), signal, () => this.fail(next));
+    const pages = await whileActive(opening, signal);
+    next.controller.signal.throwIfAborted();
+    if (pages.length === 0) {
+      throw new Error('No pages');
+    }
+    next.pages = pages;
     this.refresh();
   }
 

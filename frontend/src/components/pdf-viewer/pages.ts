@@ -1,5 +1,6 @@
 // Reserves space in reading order but draws only the visible pages and their neighbors.
 import type {PageSource} from './adapter';
+import {whileActive} from './wait';
 
 interface Position {
   index: number;
@@ -78,8 +79,8 @@ export function layout(
     const controller = new AbortController();
     active.set(index, controller);
     const {signal} = controller;
-    void page.source
-      .draw(page.element, width, signal)
+    const drawing = page.source.draw(page.element, width, signal);
+    void whileActive(drawing, signal)
       .then(() => {
         if (!signal.aborted) {
           ready?.();
