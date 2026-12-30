@@ -36,19 +36,17 @@ const useStyles = makeStyles({
 function Workspace({signedIn}: {signedIn: boolean}): ReactElement {
   const [queryClient] = useState(createQueryClient);
   const [router] = useState(() => createAppRouter(queryClient));
+  const signedInClient = signedIn ? queryClient : undefined;
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- Activity reconnects with unchanged props only after the query observers mount again
-    if (signedIn) {
-      void queryClient.refetchQueries({
-        type: 'active',
-        queryKey: galleryQuery.queryKey,
-      });
-      void queryClient.refetchQueries({
-        type: 'active',
-        queryKey: binQuery.queryKey,
-      });
-    }
-  }, [queryClient, signedIn]);
+    void signedInClient?.refetchQueries({
+      type: 'active',
+      queryKey: galleryQuery.queryKey,
+    });
+    void signedInClient?.refetchQueries({
+      type: 'active',
+      queryKey: binQuery.queryKey,
+    });
+  }, [signedInClient]);
   return (
     <QueryClientProvider client={queryClient}>
       <SignedInContext value={signedIn}>
