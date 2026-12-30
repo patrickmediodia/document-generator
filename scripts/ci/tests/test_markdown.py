@@ -113,3 +113,15 @@ def test_deleted(project: pathlib.Path) -> None:
     assert result.returncode == 1
     assert "docs/a b.md" in result.stderr
     assert "pic.png" in result.stderr
+
+
+@pytest.mark.parametrize("target", ["docs/", "", "#here"])
+def test_image_path(project: pathlib.Path, target: str) -> None:
+    """Require a file path even when the image source has a matching heading."""
+    (project / "README.md").write_text(f"# Here\n\n![diagram]({target})")
+    result = _run(project)
+    assert result.returncode == 1
+    assert (
+        f"README.md: {target or '(empty image destination)'}: fix"
+        in result.stderr
+    )

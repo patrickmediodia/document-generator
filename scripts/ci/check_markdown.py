@@ -28,11 +28,11 @@ def _mode(path: pathlib.Path) -> int:
 
 
 @functools.cache
-def _read(path: pathlib.Path) -> tuple[set[str], list[str]]:
+def _read(path: pathlib.Path) -> tuple[set[str], list[tuple[str, bool]]]:
     """Parse a tracked Markdown file once per run.
 
     Returns:
-        Its heading anchors and outgoing links.
+        Its anchors and destinations paired with whether each is an image.
 
     Raises:
         OSError: If the path is not a regular file.
@@ -41,7 +41,10 @@ def _read(path: pathlib.Path) -> tuple[set[str], list[str]]:
         raise OSError("expected a regular file")
     blocks = _PARSER.parse(path.read_text(encoding="utf-8"))
     links = [
-        str(child.attrGet("href" if child.type == "link_open" else "src"))
+        (
+            str(child.attrGet("src" if child.type == "image" else "href")),
+            child.type == "image",
+        )
         for block in blocks
         for child in block.children or []
         if child.type in {"link_open", "image"}
@@ -110,6 +113,8 @@ def _valid(
     link: str,
     tracked: set[pathlib.Path],
     folders: set[pathlib.Path],
+    *,
+    image: bool,
 ) -> bool:
     """Check a single Markdown destination.
 
@@ -120,6 +125,8 @@ def _valid(
     if url.scheme or url.netloc:
         return True
     path = _resolve(source, urllib.parse.unquote(url.path))
+    if image and (not url.path or path in folders):
+        return False
     if path in folders:
         return path is not None and stat.S_ISDIR(_mode(path))
     if path is None or path not in tracked or not stat.S_ISREG(_mode(path)):
@@ -154,14 +161,15 @@ def main() -> int:
             )
             status = 1
             continue
-        for link in links:
+        for link, image in links:
             try:
-                valid = _valid(path, link, paths, folders)
+                valid = _valid(path, link, paths, folders, image=image)
             except OSError, ValueError:
                 valid = False
             if not valid:
+                target = link or "(empty image destination)"
                 print(
-                    f"{path}: {link}: fix the path or heading,"
+                    f"{path}: {target}: fix the path or heading,"
                     " or stage a readable target",
                     file=sys.stderr,
                 )
