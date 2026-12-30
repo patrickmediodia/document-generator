@@ -1,5 +1,5 @@
 {
-  "entry": ["eslint.config.js", "speed/page.ts"],
+  "entry": ["eslint.config.js", "speed/page.ts", "speed/capacity.ts"],
   "include": [
     "files",
     "dependencies",
@@ -16,5 +16,5 @@
   "rules": {
     "cycles": "error"
   },
-  "ignoreBinaries": ["uv"]
+  "ignoreBinaries": ["pdftotext", "uv"]
 }

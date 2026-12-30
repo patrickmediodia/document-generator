@@ -115,6 +115,49 @@ measurement needs Node.js 22.18 or later. Close other programs. The load in
 port 18600, and removes it at the end. `growth` also takes the names of the kinds
 in [`word_files.py`](../tests/speed/word_files.py). All of the data is made up.
 
+## Before adding automatic previews
+
+Measure the original form on a quiet eight-core Linux computer. Use a local
+container runtime with visible host processes, Node.js 22.18 or later,
+Chromium as above, `ps` and Poppler's `pdftotext`. Record the commit, hardware,
+CPU quota, load and tool versions. Keep these fixed for the comparison.
+
+```sh
+./tests/speed/measure.sh capacity
+```
+
+The command builds the app and four converters in the disposable Compose
+project `docgen-preview-capacity` on port 18690. It checks for existing
+data and containers first and removes the project at the end.
+
+1. Open separate visible Chromium tabs for 20 editors with distinct five-page,
+   20-field agreements. Repeat with one shared agreement. The fixture and
+   schedule use no randomness.
+2. Type one character every six seconds for five rounds. Stagger the editors
+   evenly. In each tab, wait one second after input, then send the current
+   answer to the PDF endpoint. Cancel on the next input.
+3. From two other clients, upload a new agreement and download a PDF every six
+   seconds until the last response. Check the upload ID, page count and text
+   of the download. Keep answers and PDFs in memory only.
+4. Repeat both mixes with 50 editors, adding a simultaneous edit at 36 seconds.
+
+Times are in milliseconds. Read `opened` and the initial PDF separately.
+`lag` measures the driver's delay in sending keys. `key` runs from input to
+the second animation frame. `service` includes queueing and transfer for
+successful requests. `elapsed` adds the wait after input. `within` counts
+valid PDF responses within three seconds of input. A late, cancelled, failed
+or missing response counts as a miss. There are no retries in this baseline.
+The last response per editor includes failures. The process samples every
+100 ms include startup. Summed Chromium RSS counts shared memory more than
+once. A converter counts as active while it has a child process.
+
+If fewer than 95 of either set of 100 responses arrive in time, stop.
+On other hardware, use `capacity --diagnostic` to collect both mixes even
+when late. Keep those results separate. Neither run measures rendering.
+To verify previews, repeat through the viewer, time the frame after the
+matching page paints and check recovery under pressure. Record real pauses
+from consenting testers separately from the assumed six seconds.
+
 ## In CI
 
 No check in CI has a limit in seconds, because they differ from run to run.
