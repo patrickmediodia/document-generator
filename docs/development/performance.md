@@ -49,7 +49,7 @@ one.
 | PDF | 0.8 to 0.9 s | 3 s | 1.0 to 1.4 s | 10 s | Met |
 
 **Same second:** 16 of 50 uploads, Word downloads and PDFs were done, and 34 were
-told at once to try again. That is the [limit](templates.md#checking-uploads-and-filling).
+told at once to try again. That is the [limit](../user-guide/templates.md#checking-uploads-and-filling).
 
 | | Slowest 5% | Target | |
 | --- | --- | --- | --- |
@@ -99,8 +99,8 @@ and Docker.
 
 ## Measure again
 
-Install the dependencies [to run from source](development.md#run-from-source), and
-Chromium as for the [browser tests](development.md#browser-tests). The `page`
+Install the dependencies [to run from source](getting-started.md#run-from-source), and
+Chromium as for the [browser tests](getting-started.md#browser-tests). The `page`
 measurement needs Node.js 22.18 or later. Close other programs. The load in
 `/proc/loadavg` should be under 2.
 
@@ -111,15 +111,15 @@ measurement needs Node.js 22.18 or later. Close other programs. The load in
 ```
 
 `whole_app` needs Docker, or
-[Podman's socket](development.md#container-checks). It uses a project of its own on
+[Podman's socket](getting-started.md#container-checks). It uses a project of its own on
 port 18600, and removes it at the end. `growth` also takes the names of the kinds
-in [`word_files.py`](../tests/speed/word_files.py). All of the data is made up.
+in [`word_files.py`](../../tests/speed/word_files.py). All of the data is made up.
 
 ## In CI
 
 No check in CI has a limit in seconds, because they differ from run to run.
 
-- [`test_word_growth.py`](../backend/api/tests/word/test_word_growth.py) counts the lines
+- [`test_word_growth.py`](../../backend/api/tests/word/test_word_growth.py) counts the lines
   of code that checking and filling run for each field, paragraph and so on. It
   fails when that number doubles, or grows with the document. A second test
   compares how long two sizes take, also of one paragraph with many names, and

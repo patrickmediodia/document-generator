@@ -11,57 +11,38 @@ one library of templates. A preview of the document is planned.
 
 ## Start the app
 
-You need Docker 28 or later, or Podman 5 with `docker-compose`. Run this in the
-project's folder, then open <http://127.0.0.1:8000>.
+**Keep sign-in off and the app private to this computer.** Anyone who can
+reach it can see, use and delete every template. Keep it off the network
+and the internet. See [sign-in restrictions](docs/security/authentication.md).
+
+Use Docker 28 or later, or [Podman 5 with docker-compose](docs/deployment/containers.md#install).
+The app has been tested on Linux. Windows and macOS are untested.
+
+Run this in the project's folder with Docker, then open <http://127.0.0.1:8000>.
 
 ```sh
 docker compose -f docker/compose.yaml up --build --detach --wait
 ```
 
-It is tested on Linux, not yet on Windows or macOS.
-[Running in a container](docs/containers.md) covers updates, backups and problems.
-
 ## Make a template
 
-Mark the parts to fill in, in either way or both.
-
-**Type a name in double braces** for a text box. A name used several times is
-asked once.
+In Word, type a name in double braces for each text box. The form asks
+once for each name, even if you use it several times.
 
 ```text
 This agreement is between {{company_name}} and {{client_name}}.
 ```
 
-**Add content controls** from Word's Developer tab for other kinds of field.
-
-| In Word | In the form |
-| --- | --- |
-| Plain or rich text | Text box |
-| Date picker | Date |
-| Drop-down list | List of choices |
-| Combo box | List of choices, or type your own |
-| Check box | Check box |
-
-Then upload the `.docx` or `.dotx` file, up to 10 MB. Files with macros or a
-password are refused. [Using the app](docs/using.md) covers the rest.
+Save the file as `.docx`, choose **Upload** and select the file. Open its
+card, fill in the two names and choose **Download Word file**.
+See [Using the app](docs/user-guide/using.md) for dates, lists and other fields.
 
 ## Your documents stay with you
 
 - Everything stays on the computer that runs the app. It keeps your templates, but
   not your answers or finished documents.
-- **There is no login.** Anyone who can reach the app can see, use and delete every
-  template, so do not open it to a network or the internet.
 - A deleted template stays in the recycle bin for 30 days, and everyone can restore
   it. After that it can still leave traces on the disk, so encrypt the disk if your
-  documents are private. See [deleting](docs/templates.md#deleting).
+  documents are private. See [deleting](docs/user-guide/templates.md#deleting).
 
-## Guides
-
-| Guide | For |
-| --- | --- |
-| [Using the app](docs/using.md) | Templates, forms and downloads |
-| [Running in a container](docs/containers.md) | Installing, updating and backups |
-| [Templates](docs/templates.md) | Where files are kept, and every limit |
-| [PDFs](docs/pdf.md) | How PDFs are made, and how they can differ from Word |
-| [Development](docs/development.md) | Running from source, tests and checks |
-| [How changes are made](docs/workflow-kit.md) | Contributing, with [AGENTS.md](AGENTS.md) |
+[Browse all guides](docs/README.md) for file limits, backups, recovery and development.

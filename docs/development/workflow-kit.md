@@ -2,8 +2,8 @@
 
 This project uses [Workflow Kit v0.5.2](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.5.2)
 at commit `b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de`, with `--local`.
-Follow [AGENTS.md](../AGENTS.md). Orchestrators also follow the
-[workflow index](../.workflow-kit/workflow/README.md), and workers follow their brief and role.
+Follow [AGENTS.md](../../AGENTS.md). Orchestrators also follow the
+[workflow index](../../.workflow-kit/workflow/README.md), and workers follow their brief and role.
 
 - [Set up a clone or worktree](#set-up-a-clone-or-worktree)
 - [Manage Workflow Kit](#manage-workflow-kit)
@@ -11,22 +11,22 @@ Follow [AGENTS.md](../AGENTS.md). Orchestrators also follow the
 ## How changes are made
 
 For a Lightweight change, the orchestrator follows the
-[short path](../.workflow-kit/workflow/README.md#short-path-for-lightweight-changes),
+[short path](../../.workflow-kit/workflow/README.md#short-path-for-lightweight-changes),
 with approval but no new issue, workers or independent review. A ticket plan that
 the orchestrator approves under a
-[delegated approval](../.workflow-kit/workflow/approvals.md#delegated-approval-of-ticket-plans)
+[delegated approval](../../.workflow-kit/workflow/approvals.md#delegated-approval-of-ticket-plans)
 does not take that path. For other changes,
-[plan the change](../.workflow-kit/workflow/planning.md) and obtain the
-[initial approval](../.workflow-kit/workflow/approvals.md#initial-approval) before
+[plan the change](../../.workflow-kit/workflow/planning.md) and obtain the
+[initial approval](../../.workflow-kit/workflow/approvals.md#initial-approval) before
 publishing the issue and starting implementation. Follow the
-[worktree and branch convention](../.workflow-kit/workflow/implementation.md#worktrees-and-branches),
-the [review procedure](../.workflow-kit/workflow/review.md) and the
-[final approval gate](../.workflow-kit/workflow/approvals.md#final-approval).
+[worktree and branch convention](../../.workflow-kit/workflow/implementation.md#worktrees-and-branches),
+the [review procedure](../../.workflow-kit/workflow/review.md) and the
+[final approval gate](../../.workflow-kit/workflow/approvals.md#final-approval).
 
 The PR template defaults to `Closes #...`. Repeat the keyword for each completed
 issue when merging into the default branch, for example `Closes #12, Closes #34`.
 Use `Refs #56` for partial or related work, and use only `Refs` when no issue
-should close. Follow the [merge safeguards and closure checks](../.workflow-kit/workflow/publication.md)
+should close. Follow the [merge safeguards and closure checks](../../.workflow-kit/workflow/publication.md)
 before and after merge.
 
 Every run that dispatches a worker requires verified state publication through a
@@ -60,7 +60,7 @@ to the Workflow Kit repository on GitHub.
    workflow-kit roles --apply
    ```
 
-3. Install the project's [`pr-media` skill](../skills/pr-media/SKILL.md) for both
+3. Install the project's [`pr-media` skill](../../skills/pr-media/SKILL.md) for both
    agents.
 
    ```sh
@@ -81,7 +81,7 @@ overwrites the copies, so edit only the file in `skills/`. `workflow-kit status`
 does not check them.
 
 The kit tells the main agent to run `workflow-kit roles --apply` at the
-[start of a session](../.workflow-kit/AGENTS.md#start-of-a-session), but an agent
+[start of a session](../../.workflow-kit/AGENTS.md#start-of-a-session), but an agent
 can skip it, for example when you only ask a question. Do step 2 yourself in a
 new clone or worktree. The command does not copy `pr-media`.
 
@@ -144,7 +144,7 @@ for what each does. A personal Claude Code skill with the same name takes
 priority, so remove old copies from `~/.claude/skills/`.
 
 The `pr-media` skill belongs to this project. Its only tracked copy is
-[`skills/pr-media/SKILL.md`](../skills/pr-media/SKILL.md), and
+[`skills/pr-media/SKILL.md`](../../skills/pr-media/SKILL.md), and
 [setup](#set-up-a-clone-or-worktree) copies it for each agent. Agents may invoke
 it themselves. Leave it in place when changing releases. Attaching media needs
 [GitHub CLI](https://cli.github.com/) 2.99.0 or later.
@@ -156,7 +156,7 @@ The manager does not manage this guide, the README or the project rules in
 After any release change, update them by hand.
 
 - In this guide, update the version, commit, pinned links and install commands.
-- [Development](development.md#check-the-code) names the release whose
+- [Development](getting-started.md#check-the-code) names the release whose
   contributor checks the project adopted. Change it only when the project adopts
   a later release's checks.
 - In `AGENTS.md`, check the opening paragraph on what the orchestrator and
@@ -166,6 +166,6 @@ After uninstalling, repair or remove the remaining links to `.workflow-kit/` in
 `AGENTS.md`, this guide, the README and `pr-media`. Other clones keep their
 ignored roles and skills, so follow the
 [cleanup steps](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/docs/setup/manager.md#clean-up-other-clones).
-The [MIT license](../.workflow-kit/LICENSE) also covers the check scripts adapted
+The [MIT license](../../.workflow-kit/LICENSE) also covers the check scripts adapted
 from Workflow Kit. Keep a copy of that notice if those files stay after an
 uninstall.

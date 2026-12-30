@@ -1,11 +1,12 @@
 # Running in a container
 
-[`docker/compose.yaml`](../docker/compose.yaml) builds and runs the app, locked
+[`docker/compose.yaml`](../../docker/compose.yaml) builds and runs the app, locked
 down and only for the computer it runs on. Run the commands below in the app's
 folder, the one that holds `docker/`.
 
-For a shared installation, read [Sign-in](sign-in.md) before starting.
-Starting with this file alone leaves sign-in off.
+**Keep sign-in off and the app private to this computer.** Starting with
+this file alone gives anyone who can reach the app full access. See the
+[sign-in restrictions](../security/authentication.md) before any trial.
 
 **An older version has `compose.yaml` in its main folder.** In that folder,
 leave out `-f docker/compose.yaml` from every command:
@@ -14,13 +15,15 @@ file beside its `compose.yaml`, in the main folder.
 
 ## Install
 
-With Docker 28 or later, or Podman 5 with `docker-compose`, one command builds
-and starts the app and the four converters that make [PDFs](pdf.md). Then open
-<http://127.0.0.1:8000>.
+For Docker, run the [start command](../../README.md#start-the-app).
+For Podman 5 with `docker-compose`, start its socket first with
+`systemctl --user enable --now podman.socket`. In that command and those
+below, replace `docker compose` with `podman compose`.
 
-```sh
-docker compose -f docker/compose.yaml up --build --detach --wait
-```
+The first build downloads LibreOffice and fonts for the four
+[PDF converters](../user-guide/pdf.md#what-runs). Allow a few minutes
+and an internet connection. On a smaller computer,
+[start fewer converters](#on-a-smaller-computer).
 
 When the command makes the containers, Compose warns that a "mount of type
 `volume` should not define `bind` option", several times. The warning is
@@ -29,13 +32,9 @@ harmless. It is about the option `z`, which lets
 share each converter's folder with the app. Compose has it as
 [an open fault](https://github.com/docker/compose/issues/14435).
 
-The first build downloads LibreOffice and fonts. On a smaller computer,
-[start fewer converters](pdf.md#on-a-smaller-computer).
-
 To use another port, set `DOCGEN_PORT`.
 
-On Podman, start its socket with `systemctl --user enable --now podman.socket`,
-then use `podman compose`. Without root, the app comes back after a reboot only
+On Podman, without root, the app comes back after a reboot only
 if `podman-restart.service` is enabled for your user and your user may run
 services while logged out:
 
@@ -53,13 +52,52 @@ in `docker/`, beside `compose.yaml`, then run the install command again.
 **Compose does not read a `.env` file in the app's main folder, and gives no
 warning:** every setting in it goes back to its default, and the limit to 50 GB.
 A value that is set only in a shell is lost with it: the next `up` from another
-shell goes back to 50. See [room for templates](templates.md#room-for-templates).
+shell goes back to 50. See [room for templates](../user-guide/templates.md#room-for-templates).
 
 The volume has no size limit of its own: it fills the disk that holds the data
 of Docker or Podman, usually the system disk. To use another disk, move that
 data with Docker's
 [`data-root`](https://docs.docker.com/engine/daemon/#daemon-data-directory) or
 Podman's `graphroot`.
+
+### On a smaller computer
+
+Choose the number of converters by your free memory. At most, the app takes
+5 GB and each converter 1 GB, so two converters need up to 7 GB and four up to
+9 GB. These are ceilings, not what the app and converters normally use.
+
+Two converters are enough for a few people. Name what to start, each time:
+
+```sh
+docker compose -f docker/compose.yaml up --build --detach --wait app converter-1 converter-2
+```
+
+Converters that an earlier command started keep running. Stop them once:
+
+```sh
+docker compose -f docker/compose.yaml stop converter-3 converter-4
+```
+
+For more than four, add an entry and its volume in
+[`docker/compose.yaml`](../../docker/compose.yaml), with `z` on both of its mounts
+as on the other four, add its folder to
+`DOCGEN_CONVERTER_FOLDERS` there, and make that folder in
+[`app.Dockerfile`](../../docker/app.Dockerfile).
+
+With three or more, one template uses at most two converters at once. With two,
+it uses one, so another template never waits behind it.
+
+### Without converters
+
+If the converters cannot be built, for example without a connection to Debian,
+start the app alone. Everything except PDF works.
+
+```sh
+docker compose -f docker/compose.yaml up --build --detach --wait app
+```
+
+The app never waits for a converter. PDFs work as soon as one has connected,
+also after it restarts.
 
 ## Stop, update and go back
 
@@ -71,6 +109,10 @@ Podman's `graphroot`.
   `--volumes` also deletes every template.
 
 ## Update
+
+Update at least monthly for LibreOffice security fixes. The project refreshes
+[the converter image](../../docker/converter.Dockerfile) each month.
+For an app run [from source](#from-source), follow the source steps instead.
 
 1. [Save a copy](#save) of the templates, in the old version's folder. If
    `compose.yaml` is in its main folder, leave out `-f docker/compose.yaml`. A
@@ -92,8 +134,44 @@ go back to their defaults.
 Templates stay, in a volume named `documents-generator_templates`, whichever
 folder you start from. A new version may change how the library is stored. The
 older version may then not open it any more: to go back, you need the copy that
-you saved before the update. This version stores the library as 0.1.0 does. For
-a library from before 0.1.0, see [below](#a-library-from-before-version-010).
+you saved before the update. Check the
+[library formats](#library-formats) before you switch versions.
+
+## Library formats
+
+The current format is 4, as in version 0.1.0. This version changes
+nothing in such a library or its copies. For format 3, follow the
+[upgrade steps](#a-library-from-before-version-010).
+
+Formats 1 and 2, of test versions of the app, are not upgraded. The files were
+inside the database, and no library with real templates is in either. Before
+updating from one, stop the app and keep a copy of its directory. Then start with
+an empty directory and upload the templates again. To go back to such a version,
+start it with the old directory.
+
+The app refuses volumes from test versions.
+**`docker compose -f docker/compose.yaml down --volumes` deletes every template.**
+
+### From source
+
+Before updating, stop the app and save a copy from `backend/api/`.
+Use the same [backup precautions](#save) and [checks](#check).
+Replace `docker compose -f docker/compose.yaml run --rm backup` in the
+commands with `uv run --locked python -m app.backup`. For example,
+
+```sh
+DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
+```
+
+To go back to 0.1.0, stop the app and start that version. It keeps
+later templates too. If the format changed, stop the app, save the
+current library and restore the pre-update copy **before starting the
+older version**. A restore deletes later templates. Use the name printed
+by `save` before the update.
+
+```sh
+DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 20261225-090000
+```
 
 ## Go back
 
@@ -124,7 +202,8 @@ step 1 saves them in a copy of their own.
    that `backup` is the newer one, also if you already started the older one.
 
 2. In the **older** version's folder, run the install command **of its own
-   guide**. For a version without converters, add `--remove-orphans`. A version
+   guide**. For a version without converters, add `--remove-orphans`
+   to remove their containers without changing data. A version
    with `compose.yaml` in its main folder reads `.env` there, not in `docker/`:
    move the file back, or its settings are lost.
 
@@ -309,7 +388,7 @@ Both take room until you delete them, once every template is back.
 
 ## A full disk
 
-The app refuses uploads while less than 1 GB is free, and a start then logs "The
+When the [disk limit](../user-guide/templates.md#room-for-templates) blocks uploads, startup logs "The
 disk is full, or almost full". It starts also if the disk cannot take one more
 file, and lists and fills templates. Deleting may fail there
 until you make room. Read the log with `docker compose -f docker/compose.yaml logs app`.
@@ -329,8 +408,23 @@ replaces the library, so do that only to get that copy back. Then start version
 
 ## When the app does not start
 
-`docker compose -f docker/compose.yaml logs app` says why. See
-[the messages](templates.md#when-the-app-does-not-start).
+Read `docker compose -f docker/compose.yaml logs app`.
+
+The message says what to do. A refused start changes no template or file. A
+library that can be read is opened also on a full disk.
+
+| Reason | What to do |
+| --- | --- |
+| `DOCGEN_LIBRARY_LIMIT_GB` is not a whole number above 0 | Correct it, or leave it unset |
+| The library cannot be opened | Check that the app can read and write it and that its disk has room, or [restore](#restore) a saved copy |
+| The database belongs to something else | Choose an empty directory, or a new volume for the container |
+| Another copy of the app holds the library | Stop it, or wait |
+| `files` is not a folder | Move it away, and put the library's folder there |
+| Files without a database, or a database with templates without files | Put back what is missing, or connect the disk that holds the files |
+| A newer version of the app wrote the library | Start that version |
+| The library was made before version 0.1.0 | [Upgrade with version 0.1.0](#a-library-from-before-version-010) |
+| A test version of the app made the library | Choose an empty directory and upload the templates again |
+| SQLite cannot flush folders, as in some systems' own Python | Use the Python that uv installs, or the app's container |
 
 ## What is tested
 

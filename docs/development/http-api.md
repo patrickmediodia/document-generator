@@ -1,6 +1,6 @@
 # HTTP API changes
 
-Start with [openapi.yaml](../openapi.yaml), using the
+Start with [openapi.yaml](../../openapi.yaml), using the
 [OpenAPI 3.1 standard](https://spec.openapis.org/oas/v3.1.0.html). Review the
 contract diff before implementing API changes. Identify changed operations,
 request and response shapes, status codes and media types. Explicitly review
@@ -8,21 +8,47 @@ breaking changes with their affected consumers, migration and rollback plans.
 Use the existing planning, risk and approval gates for any change in mandate.
 
 Regenerate the committed Pydantic models, and the page's types, client,
-queries and answer checks, using the [documented command](development.md#api-contract). Keep
+queries and answer checks, using the [documented command](#generate-the-client-and-models). Keep
 references within the contract file. Generated files must be reproduced by the
 locked tools, so make changes through the specification or generation tooling,
 and never edit them. Keep route handlers in handwritten code, using the
 generated definitions at the API boundary. Treat incoming JSON as unvalidated
 data: the page checks answers with the generated checks, and the backend checks
 requests with its models. The page's requests, queries and changes are
-defined as the [development guide](development.md) says.
+defined as the [development guide](getting-started.md) says.
 
 Add or update public-interface tests for the approved contract, applying TDD
-for new behavior. Compare FastAPI's independently generated OpenAPI document
-with the specification, check registered operations, and exercise actual
+for new behavior. Compare FastAPI's independently generated `/openapi.json`
+structurally with the specification, check registered operations, and exercise actual
 HTTP responses and consumer behavior, including relevant failure cases. Run
 the static generation check and the affected tests before handoff. CI runs every
 suite.
+
+## Generate the client and models
+
+Install the locked backend and frontend dependencies as described in
+[Run from source](getting-started.md#run-from-source), then run this command from the repository root.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py
+```
+
+The command validates the contract with
+[Redocly](https://redocly.com/docs/cli/), generates
+[Pydantic v2 models](../../backend/api/app/api_models.py) using
+[datamodel-code-generator](https://pypi.org/project/datamodel-code-generator/),
+and writes the page's [types, client, queries and answer checks](../../frontend/src/api)
+with [Hey API](https://heyapi.dev/), as
+[its settings](../../frontend/openapi/openapi-ts.config.ts) say. It formats the outputs
+with the project's locked formatters. Commit them with contract changes. The following command checks for invalid specifications and
+missing, stale or left-over outputs without rewriting tracked files.
+
+```sh
+uv run --project backend --locked python scripts/ci/generate_api.py --check
+```
+
+The same check runs in `./scripts/check-static.sh` locally and in CI. The page
+accepts codes that it does not know.
 
 ## Page addresses
 
@@ -114,7 +140,7 @@ between folders or files in `word/`, even through other imports.
 The app reaches its library through SQLAlchemy and keeps it in SQLite. Only
 `web/dependencies.py` and `backup/` choose SQLite, and saved copies are SQLite
 files. The operations also run on Postgres, but only in the
-[tests](development.md#tests-on-postgres): the app ships no adapter for it, and
+[tests](getting-started.md#tests-on-postgres): the app ships no adapter for it, and
 power cuts, damage and backups are not tested there.
 
 The store, the two work queues and the document programs are
