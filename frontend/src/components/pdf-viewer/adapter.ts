@@ -7,9 +7,14 @@ import {
   VerbosityLevel,
 } from 'pdfjs-dist';
 import type {PDFPageProxy} from 'pdfjs-dist';
-import {EventBus, PDFPageView} from 'pdfjs-dist/web/pdf_viewer.mjs';
+import {
+  EventBus,
+  PDFPageView,
+  StructTreeLayerBuilder,
+} from 'pdfjs-dist/web/pdf_viewer.mjs';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import 'pdfjs-dist/web/pdf_viewer.css';
+import {connectText} from './structure';
 
 function pageSource(page: PDFPageProxy) {
   const viewport = page.getViewport({scale: PixelsPerInch.PDF_TO_CSS_UNITS});
@@ -37,24 +42,32 @@ function pageSource(page: PDFPageProxy) {
         eventBus.on(
           'textlayerrendered',
           ({error}: {error: unknown}) => {
-            if (error !== null) {
-              reject(new Error('Text rendering failed'));
-            } else {
+            if (error === null) {
               resolve();
+            } else {
+              reject(new Error('Text rendering failed'));
             }
           },
           {once: true, signal},
         );
       });
       await Promise.all([text, view.draw()]);
+      const structure: unknown = view.structTreeLayer;
+      if (structure instanceof StructTreeLayerBuilder) {
+        await structure.render();
+      }
+      signal.throwIfAborted();
+      connectText(view.div);
     },
   };
 }
+export type PageSource = ReturnType<typeof pageSource>;
+
 export async function openPdf(
   bytes: Uint8Array,
   signal: AbortSignal,
   fail: () => void,
-) {
+): Promise<PageSource[]> {
   const port = new Worker(workerUrl, {type: 'module'});
   port.addEventListener('error', fail, {signal});
   port.addEventListener('messageerror', fail, {signal});
@@ -92,6 +105,7 @@ export async function openPdf(
       {length: Math.min(16, pdf.numPages - first + 1)},
       (_, i) => pdf.getPage(first + i),
     );
+    // eslint-disable-next-line no-await-in-loop -- Bound page metadata requests and stop on cancellation between batches.
     pages.push(...(await Promise.all(batch)).map(pageSource));
   }
   return pages;

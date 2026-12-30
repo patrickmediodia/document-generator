@@ -1,9 +1,28 @@
 // Reserves space in reading order but draws only the visible pages and their neighbors.
-import type {openPdf} from './adapter';
+import type {PageSource} from './adapter';
 
-type Sources = Awaited<ReturnType<typeof openPdf>>;
+interface Position {
+  index: number;
+  offset: number;
+}
 
-export function layout(sources: Sources, width: number, fail: () => void) {
+export interface Layout {
+  root: HTMLDivElement;
+  width: number;
+  position: (top: number, height: number) => Position;
+  top: (position: Position) => number;
+  clamp: (index: number) => number;
+  show: (top: number, height: number) => string;
+  render: (index: number, ready?: () => void) => void;
+  dispose: () => void;
+  clear: (index: number) => void;
+}
+
+export function layout(
+  sources: PageSource[],
+  width: number,
+  fail: () => void,
+): Layout {
   const root = document.createElement('div');
   let top = 0;
   const pages = sources.map((source) => {
@@ -25,41 +44,78 @@ export function layout(sources: Sources, width: number, fail: () => void) {
     pages[index]?.element.replaceChildren();
   }
   function dispose() {
-    for (const index of active.keys()) clear(index);
+    for (const index of active.keys()) {
+      clear(index);
+    }
   }
-  function position(scrollTop: number) {
-    const index = Math.max(
-      0,
-      pages.filter((page) => page.top <= scrollTop).length - 1,
-    );
+  function position(scrollTop: number, height = 0) {
+    let index = 0;
+    let largest = -1;
+    for (const [i, candidate] of pages.entries()) {
+      if (candidate.top > scrollTop + height) {
+        break;
+      }
+      const visible =
+        Math.min(candidate.top + candidate.height, scrollTop + height) -
+        Math.max(candidate.top, scrollTop);
+      if (visible > largest) {
+        index = i;
+        largest = visible;
+      }
+    }
     const page = pages[index];
     return {index, offset: page ? (scrollTop - page.top) / page.height : 0};
   }
-  function render(index: number, ready: () => void) {
+  function render(index: number, ready?: () => void) {
     const page = pages[index];
-    if (!page || active.has(index)) return;
+    if (!page || active.has(index)) {
+      return;
+    }
     const controller = new AbortController();
     active.set(index, controller);
     const {signal} = controller;
     void page.source
       .draw(page.element, width, signal)
       .then(() => {
-        if (!signal.aborted) ready();
+        if (!signal.aborted) {
+          ready?.();
+        }
       })
       .catch(() => {
-        if (!signal.aborted) fail();
+        if (!signal.aborted) {
+          fail();
+        }
       });
   }
   function show(scrollTop: number, height: number) {
     const first = position(scrollTop).index;
     const last = position(scrollTop + height).index;
     for (const index of active.keys()) {
-      if (index < first - 1 || index > last + 1) clear(index);
+      if (index < first - 1 || index > last + 1) {
+        clear(index);
+      }
     }
     for (let index = first - 1; index <= last + 1; index++) {
-      render(index, () => {});
+      render(index);
     }
-    return `Page ${first + 1} of ${pages.length}`;
+    return `Page ${position(scrollTop, height).index + 1} of ${pages.length}`;
   }
-  return {root, pages, show, position, render, dispose, clear, width};
+  function clamp(index: number) {
+    return Math.min(index, pages.length - 1);
+  }
+  function topFor(at: Position) {
+    const page = pages[clamp(at.index)];
+    return page ? page.top + at.offset * page.height : 0;
+  }
+  return {
+    root,
+    top: topFor,
+    clamp,
+    show,
+    position,
+    render,
+    dispose,
+    clear,
+    width,
+  };
 }

@@ -7,7 +7,8 @@ import {
 } from '@fluentui/react-components';
 import {ZoomInRegular, ZoomOutRegular} from '@fluentui/react-icons';
 import {useLayoutEffect, useRef, useState} from 'react';
-import {createReader} from './reader';
+import type {ReactElement} from 'react';
+import {Reader} from './reader';
 interface Props {
   bytes: Uint8Array | null;
   onReady: () => void;
@@ -36,29 +37,33 @@ const useStyles = makeStyles({
     '& .pdfViewer .page.loadingIcon::after': {backgroundImage: 'none'},
   },
 });
-export function PdfViewer({bytes, onReady, onFailure}: Props) {
-  const scroll = useRef<HTMLElement>(null);
+export function PdfViewer({bytes, onReady, onFailure}: Props): ReactElement {
+  const scrollRef = useRef<HTMLElement>(null);
   const [label, setLabel] = useState('');
-  const reader = useRef<ReturnType<typeof createReader> | null>(null);
-  const callbacks = useRef({ready: onReady, failure: onFailure});
+  const readerRef = useRef<Reader | null>(null);
+  const callbacksRef = useRef({ready: onReady, failure: onFailure});
   useLayoutEffect(() => {
-    callbacks.current = {ready: onReady, failure: onFailure};
+    callbacksRef.current = {ready: onReady, failure: onFailure};
   });
   useLayoutEffect(() => {
-    const host = scroll.current;
-    if (!host) return;
-    const instance = createReader(host, setLabel);
-    reader.current = instance;
-    return instance.dispose;
+    const host = scrollRef.current;
+    if (!host) {
+      return undefined;
+    }
+    const instance = new Reader(host, setLabel);
+    readerRef.current = instance;
+    return () => instance.dispose();
   }, []);
   useLayoutEffect(() => {
-    if (!bytes) return;
-    return reader.current?.load(
+    if (!bytes) {
+      return undefined;
+    }
+    return readerRef.current?.load(
       import('./adapter').then((module) => module.openPdf),
       bytes,
       {
-        ready: () => callbacks.current.ready(),
-        failure: () => callbacks.current.failure(),
+        ready: () => callbacksRef.current.ready(),
+        failure: () => callbacksRef.current.failure(),
       },
     );
   }, [bytes]);
@@ -69,24 +74,28 @@ export function PdfViewer({bytes, onReady, onFailure}: Props) {
         {label}
         <ToolbarButton
           type="button"
-          onClick={() => reader.current?.magnify(0.8)}
+          onClick={() => readerRef.current?.magnify(0.8)}
           aria-label="Zoom out"
           icon={<ZoomOutRegular />}
         />
         <ToolbarButton
           type="button"
-          onClick={() => reader.current?.magnify(1.25)}
+          onClick={() => readerRef.current?.magnify(1.25)}
           aria-label="Zoom in"
           icon={<ZoomInRegular />}
         />
-        <ToolbarButton type="button" onClick={() => reader.current?.magnify(0)}>
+        <ToolbarButton
+          type="button"
+          onClick={() => readerRef.current?.magnify(0)}
+        >
           Fit to width
         </ToolbarButton>
       </Toolbar>
       <section
-        ref={scroll}
+        ref={scrollRef}
         aria-label="Preview"
         className={styles.scroll}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- This scroll area needs a keyboard stop for native scrolling.
         tabIndex={0}
       />
     </div>

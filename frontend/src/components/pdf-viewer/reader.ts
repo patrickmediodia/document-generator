@@ -1,133 +1,161 @@
-// Promotes a replacement only when the page under the reader is ready.
-import type {openPdf} from './adapter';
+// Keeps the last readable PDF until the replacement has drawn the current page and text.
+import type {openPdf, PageSource} from './adapter';
 import {layout} from './pages';
+import type {Layout} from './pages';
 
-export function createReader(host: HTMLElement, label: (text: string) => void) {
-  let zoom = 1;
-  let resizeActive: (() => void) | undefined;
-  function width() {
-    return Math.max(1, Math.floor(host.clientWidth * zoom));
+interface Callbacks {
+  ready: () => void;
+  failure: () => void;
+}
+
+interface Attempt {
+  controller: AbortController;
+  callbacks: Callbacks;
+  pages: PageSource[];
+  view?: Layout;
+  target: number;
+}
+
+function discard(attempt: Attempt | undefined) {
+  attempt?.view?.dispose();
+  attempt?.controller.abort();
+}
+
+export class Reader {
+  private readonly host: HTMLElement;
+  private readonly label: (text: string) => void;
+  private readonly observer: ResizeObserver;
+  private current: Attempt | undefined;
+  private pending: Attempt | undefined;
+  private zoom = 1;
+
+  constructor(host: HTMLElement, label: (text: string) => void) {
+    this.host = host;
+    this.label = label;
+    this.observer = new ResizeObserver(this.refresh);
+    this.observer.observe(host);
+    host.addEventListener('scroll', this.refresh);
   }
-  function resize() {
-    resizeActive?.();
-    scroll();
+
+  dispose(): void {
+    this.observer.disconnect();
+    this.host.removeEventListener('scroll', this.refresh);
+    discard(this.pending);
+    discard(this.current);
   }
-  function magnify(factor: number) {
-    zoom = factor === 0 ? 1 : Math.max(0.5, Math.min(4, zoom * factor));
-    resize();
-  }
-  const observer = new ResizeObserver(resize);
-  observer.observe(host);
-  let current: ReturnType<typeof layout> | undefined;
-  let release: (() => void) | undefined;
-  let follow: (() => void) | undefined;
-  function scroll() {
-    if (current) label(current.show(host.scrollTop, host.clientHeight));
-    follow?.();
-  }
-  host.addEventListener('scroll', scroll);
-  function dispose() {
-    observer.disconnect();
-    host.removeEventListener('scroll', scroll);
-    release?.();
-  }
-  function load(
+
+  load(
     source: Promise<typeof openPdf>,
     bytes: Uint8Array,
-    notify: {ready: () => void; failure: () => void},
-  ) {
-    const controller = new AbortController();
-    const {signal} = controller;
-    let staged: ReturnType<typeof layout> | undefined;
-    let target = -1;
-    function stop() {
-      staged?.dispose();
-      controller.abort();
-    }
-    function fail() {
-      if (signal.aborted) return;
-      if (release === stop) {
-        host.replaceChildren();
-        current = undefined;
-        resizeActive = undefined;
-        label('');
-      } else {
-        follow = undefined;
-      }
-      stop();
-      notify.failure();
-    }
-    function track(view: ReturnType<typeof layout>) {
-      const position = current?.position(host.scrollTop) ?? {
-        index: 0,
-        offset: 0,
-      };
-      const index = Math.min(position.index, view.pages.length - 1);
-      if (target === index) return;
-      view.clear(target);
-      target = index;
-      view.render(index, () => {
-        if (signal.aborted) return;
-        const at = current?.position(host.scrollTop);
-        const page = view.pages[index];
-        if (
-          !page ||
-          Math.min(at?.index ?? 0, view.pages.length - 1) !== index
-        ) {
-          track(view);
-          return;
+    callbacks: Callbacks,
+  ): () => void {
+    const next: Attempt = {
+      controller: new AbortController(),
+      callbacks,
+      pages: [],
+      target: -1,
+    };
+    this.pending = next;
+    const {signal} = next.controller;
+    void source
+      .then(async (open) => {
+        signal.throwIfAborted();
+        next.pages = await open(bytes.slice(), signal, () => this.fail(next));
+        signal.throwIfAborted();
+        if (next.pages.length === 0) {
+          throw new Error('No pages');
         }
-        follow = undefined;
-        release?.();
-        release = stop;
-        current = view;
-        resizeActive = () => {
-          if (staged?.width !== width()) rebuild();
-        };
-        host.replaceChildren(view.root);
-        host.scrollTop = page.top + (at?.offset ?? 0) * page.height;
-        scroll();
-        notify.ready();
-      });
-    }
-    let rebuild: () => void;
-    async function start() {
-      const open = await source;
-      signal.throwIfAborted();
-      const pages = await open(bytes.slice(), signal, fail);
-      signal.throwIfAborted();
-      if (pages.length === 0) throw new Error('No pages');
-      rebuild = () => {
-        staged?.dispose();
-        target = -1;
-        const view = layout(pages, width(), fail);
-        staged = view;
-        if (release === stop) {
-          const at = current?.position(host.scrollTop);
-          current = view;
-          host.replaceChildren(view.root);
-          const page = view.pages[at?.index ?? 0];
-          if (page) host.scrollTop = page.top + (at?.offset ?? 0) * page.height;
-        } else {
-          follow = () => {
-            if (view.width !== width()) {
-              rebuild();
-            } else {
-              track(view);
-            }
-          };
-          follow();
-        }
-      };
-      rebuild();
-    }
-    void start().catch(fail);
+        this.refresh();
+      })
+      .catch(() => this.fail(next));
     return () => {
-      if (release !== stop) {
-        follow = undefined;
-        stop();
+      if (this.pending === next) {
+        this.pending = undefined;
+        discard(next);
       }
     };
   }
-  return {dispose, load, magnify};
+
+  magnify(factor: number): void {
+    this.zoom =
+      factor === 0 ? 1 : Math.max(0.5, Math.min(4, this.zoom * factor));
+    this.refresh();
+  }
+
+  private fail(attempt: Attempt) {
+    if (attempt.controller.signal.aborted) {
+      return;
+    }
+    if (this.current === attempt) {
+      this.current = undefined;
+      this.host.replaceChildren();
+      this.label('');
+    } else {
+      this.pending = undefined;
+    }
+    discard(attempt);
+    attempt.callbacks.failure();
+  }
+
+  private position() {
+    return (
+      this.current?.view?.position(
+        this.host.scrollTop,
+        this.host.clientHeight,
+      ) ?? {index: 0, offset: 0}
+    );
+  }
+
+  private size(attempt: Attempt) {
+    const width = Math.max(1, Math.floor(this.host.clientWidth * this.zoom));
+    if (attempt.view?.width !== width) {
+      attempt.view?.dispose();
+      attempt.target = -1;
+      attempt.view = layout(attempt.pages, width, () => this.fail(attempt));
+    }
+    return attempt.view;
+  }
+
+  private display(view: Layout, top: number) {
+    this.host.replaceChildren(view.root);
+    this.host.scrollTop = top;
+  }
+
+  private follow(next: Attempt) {
+    const view = this.size(next);
+    const index = view.clamp(this.position().index);
+    if (next.target === index) {
+      return;
+    }
+    view.clear(next.target);
+    next.target = index;
+    view.render(index, () => {
+      const position = this.position();
+      if (view.clamp(position.index) !== index) {
+        this.follow(next);
+        return;
+      }
+      discard(this.current);
+      this.current = next;
+      this.pending = undefined;
+      this.display(view, view.top(position));
+      this.refresh();
+      next.callbacks.ready();
+    });
+  }
+
+  private readonly refresh = () => {
+    if (this.current) {
+      const position = this.position();
+      const previous = this.current.view;
+      const view = this.size(this.current);
+      if (previous !== view) {
+        this.display(view, view.top(position));
+      }
+      this.label(view.show(this.host.scrollTop, this.host.clientHeight));
+    }
+    if (this.pending && this.pending.pages.length > 0) {
+      this.follow(this.pending);
+    }
+  };
 }
