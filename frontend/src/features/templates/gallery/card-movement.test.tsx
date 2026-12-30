@@ -289,3 +289,14 @@ test('brings the card back in the redraw that says so', async () => {
 
   expect(redraws.filter((now) => now.isTold !== now.isThere)).toStrictEqual([]);
 });
+
+test('respects focus moved to Search before Undo completes', async () => {
+  await openGallery();
+  await remove('Invoice');
+  press('Undo');
+  const search = screen.getByRole('searchbox');
+  search.focus();
+
+  await screen.findByText('"Invoice" is back.');
+  expect(hasFocus(search)).toBe(true);
+});
