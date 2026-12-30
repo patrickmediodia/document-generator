@@ -17,20 +17,59 @@ import stylesheetUrl from 'pdfjs-dist/web/pdf_viewer.css?url';
 import {connectText} from './structure';
 
 // Vite remembers failed CSS preloads and skips them on the next import.
-let stylesheet: Promise<void> | undefined;
+let stylesheet: ReturnType<typeof startStylesheet> | 'ready' | undefined;
 
-async function loadStylesheet(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = stylesheetUrl;
-    link.onload = () => resolve();
-    link.onerror = () => {
+function startStylesheet() {
+  const link = document.createElement('link');
+  const waiting = new Set<(error?: Error) => void>();
+  const pending = {link, waiting};
+  function finish(error?: Error) {
+    if (stylesheet !== pending) {
+      return;
+    }
+    stylesheet = error ? undefined : 'ready';
+    if (error) {
       link.remove();
-      stylesheet = undefined;
-      reject(new Error('Viewer stylesheet failed to load'));
-    };
-    document.head.append(link);
+    }
+    for (const notify of waiting) {
+      notify(error);
+    }
+  }
+  link.rel = 'stylesheet';
+  link.href = stylesheetUrl;
+  link.onload = () => finish();
+  link.onerror = () => finish(new Error('Viewer stylesheet failed to load'));
+  document.head.append(link);
+  return pending;
+}
+
+async function loadStylesheet(signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  stylesheet ??= startStylesheet();
+  if (stylesheet === 'ready') {
+    return;
+  }
+  const pending = stylesheet;
+  return new Promise((resolve, reject) => {
+    const listeners = new AbortController();
+    function notify(error?: Error) {
+      listeners.abort();
+      pending.waiting.delete(notify);
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
+    }
+    function cancel() {
+      notify();
+      if (pending.waiting.size === 0) {
+        pending.link.remove();
+        stylesheet = undefined;
+      }
+    }
+    pending.waiting.add(notify);
+    signal.addEventListener('abort', cancel, {signal: listeners.signal});
   });
 }
 
@@ -86,8 +125,7 @@ export async function openPdf(
   signal: AbortSignal,
   fail: () => void,
 ): Promise<PageSource[]> {
-  stylesheet ??= loadStylesheet();
-  await stylesheet;
+  await loadStylesheet(signal);
   signal.throwIfAborted();
   const port = new Worker(workerUrl, {type: 'module'});
   port.addEventListener('error', fail, {signal});
