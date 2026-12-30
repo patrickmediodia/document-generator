@@ -53,6 +53,14 @@ uv run --project backend --locked python scripts/ci/generate_api.py --check
 The same check runs in `./scripts/check-static.sh` locally and in CI. The page
 accepts codes that it does not know.
 
+## Previewing a blank template
+
+For a signed-in gallery preview, send `{"answers":{}}` to
+`POST /api/templates/{template_id}/preview` with the original account header.
+Keep the PDF in memory. It includes static template text and leaves every
+field blank. Each attempt uses one conversion and shares the two signed-in
+output slots with downloads. The local gallery continues to use `/pdfs`.
+
 ## Receiving a generated file
 
 With sign-in off, read the binary Word or PDF response directly. With
@@ -102,6 +110,7 @@ guide, with absolute imports.
 | `web/local_source.py` | Refusing requests from other hosts and websites |
 | `authentication/downloads.py` | Limiting live outputs and assigning each file to one transfer |
 | `web/delivery.py` | Sending a generated file locally or reporting signed-in status |
+| `web/preview.py` | Holding a preview slot and checking the session at release |
 | `web/attachment.py` | Claiming and sending a file to the authenticated browser |
 | `web/request_guard.py` | Refusing a document request before its body is parsed |
 | `web/early_answers.py` | Answering before a body has arrived, then taking in the rest |

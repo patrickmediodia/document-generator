@@ -1,6 +1,7 @@
-"""Defines the operation that gives a filled template as a PDF."""
+"""Defines PDF downloads and blank previews."""
 
 from typing import Annotated
+import uuid
 
 import fastapi
 
@@ -10,6 +11,7 @@ from app.routers import error_responses
 from app.routers import output_responses
 from app.web import delivery
 from app.web import dependencies
+from app.web import preview
 from app.web import request_guard
 
 _PDF = "application/pdf"
@@ -18,6 +20,27 @@ _PDF = "application/pdf"
 router = fastapi.APIRouter(
     prefix="/api/templates", route_class=request_guard.GuardedRoute
 )
+
+
+_ERRORS = {
+    **error_responses.PROTECTED,
+    404: error_responses.error(
+        "No template has this ID, or it is in the recycle bin."
+    ),
+    413: error_responses.error("The answers are too large."),
+    422: error_responses.error(
+        "The request or an answer was rejected, or the document cannot be "
+        "made into a PDF."
+    ),
+    500: error_responses.error(
+        "The file of the template is missing or damaged."
+    ),
+    503: error_responses.error(
+        "The template store is unavailable, too many documents are being "
+        "made, documents cannot be filled just now, or no converter is "
+        "connected." + output_responses.CAPACITY
+    ),
+}
 
 
 @router.post(
@@ -31,23 +54,7 @@ router = fastapi.APIRouter(
     response_class=fastapi.Response,
     responses={
         200: output_responses.success(_PDF),
-        **error_responses.PROTECTED,
-        404: error_responses.error(
-            "No template has this ID, or it is in the recycle bin."
-        ),
-        413: error_responses.error("The answers are too large."),
-        422: error_responses.error(
-            "The request or an answer was rejected, or the document cannot be "
-            "made into a PDF."
-        ),
-        500: error_responses.error(
-            "The file of the template is missing or damaged."
-        ),
-        503: error_responses.error(
-            "The template store is unavailable, too many documents are being "
-            "made, documents cannot be filled just now, or no converter is "
-            "connected." + output_responses.CAPACITY
-        ),
+        **_ERRORS,
     },
 )
 async def create_pdf(
@@ -66,3 +73,41 @@ async def create_pdf(
         output.template_id, document.answers, request, maker, converters
     )
     return output.respond(pdf, _PDF)
+
+
+@router.post(
+    "/{template_id}/preview",
+    openapi_extra=error_responses.ACCOUNT,
+    description=(
+        "Renders a blank PDF without field defaults, storage or an attachment."
+    ),
+    response_class=fastapi.Response,
+    responses={
+        200: {
+            "description": "The blank template for in-memory viewing.",
+            "headers": {
+                "Cache-Control": {
+                    "required": True,
+                    "schema": {"type": "string", "const": "no-store"},
+                },
+                "X-Content-Type-Options": {
+                    "required": True,
+                    "schema": {"type": "string", "const": "nosniff"},
+                },
+            },
+            "content": {
+                _PDF: {"schema": {"type": "string", "format": "binary"}}
+            },
+        },
+        **_ERRORS,
+    },
+)
+async def preview_template(
+    template: Annotated[uuid.UUID, fastapi.Depends(preview.reserve)],
+    request: fastapi.Request,
+    maker: dependencies.DocumentMakerDep,
+    converters: dependencies.ConvertersDep,
+) -> fastapi.Response:
+    """Returns a PDF with every answer left blank."""
+    pdf = await making.make(template, {}, request, maker, converters)
+    return preview.Preview(pdf)

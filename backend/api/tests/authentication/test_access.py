@@ -41,7 +41,7 @@ def test_no_session(site: testclient.TestClient) -> None:
     """Only named public operations may run without a session."""
     site.headers["Origin"] = provider.ADDRESS
     site.headers["X-Document-Account"] = "a" * 64
-    assert len(_protected()) == 10
+    assert len(_protected()) == 11
     site.headers.update(
         {
             "sec-fetch-mode": "navigate",
