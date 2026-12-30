@@ -66,7 +66,11 @@ function sample(text: string, count = 1) {
   return Array.from({length: count}, (_, index) => ({
     ratio: 1.5,
     draw: async (container: HTMLElement) => {
-      container.textContent = `${text} ${index + 1}`;
+      const page = document.createElement('div');
+      page.setAttribute('role', 'group');
+      page.setAttribute('aria-label', `Page ${index + 1}`);
+      page.textContent = `${text} ${index + 1}`;
+      container.append(page);
       await Promise.resolve();
     },
   }));
@@ -181,6 +185,26 @@ test('preserves zoom as a fraction of fit width through replacement', async () =
   expect(widths.at(-1)).toBe(200);
   fireEvent.click(screen.getByRole('button', {name: 'Zoom out'}));
   expect(widths.at(-1)).toBeLessThan(200);
+});
+
+test('shows every page when zooming out fits the document in the preview', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(760);
+  openPdf.mockResolvedValueOnce(sample('Text', 3));
+  render(
+    <PdfViewer
+      bytes={new Uint8Array([1])}
+      onReady={vi.fn<() => void>()}
+      onFailure={vi.fn<() => void>()}
+    />,
+  );
+  await screen.findByText('Page 1 of 3');
+  fireEvent.click(screen.getByRole('button', {name: 'Zoom out'}));
+  expect(
+    screen
+      .getAllByRole('group', {name: /^Page /u})
+      .map((page) => page.textContent),
+  ).toStrictEqual(['Text 1', 'Text 2', 'Text 3']);
 });
 
 test('identifies the last page at the bottom even when the preceding page is partly visible', async () => {

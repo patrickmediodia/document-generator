@@ -54,7 +54,7 @@ export function layout(
   }
   function position(scrollTop: number, height = 0) {
     let index = 0;
-    let largest = -1;
+    let largest = Number.NEGATIVE_INFINITY;
     for (const [i, candidate] of pages.entries()) {
       if (candidate.top > scrollTop + height) {
         break;
