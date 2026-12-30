@@ -18,14 +18,9 @@ export interface Layout {
   clear: (index: number) => void;
 }
 
-export function layout(
-  sources: PageSource[],
-  width: number,
-  fail: () => void,
-): Layout {
-  const root = document.createElement('div');
+function reserve(root: HTMLElement, sources: PageSource[], width: number) {
   let top = 0;
-  const pages = sources.map((source) => {
+  return sources.map((source) => {
     const element = document.createElement('div');
     element.className = 'pdfViewer removePageBorders';
     const height = Math.ceil(width * source.ratio) + 10;
@@ -37,6 +32,15 @@ export function layout(
     top += height;
     return page;
   });
+}
+
+export function layout(
+  sources: PageSource[],
+  width: number,
+  fail: () => void,
+): Layout {
+  const root = document.createElement('div');
+  const pages = reserve(root, sources, width);
   const active = new Map<number, AbortController>();
   function clear(index: number) {
     active.get(index)?.abort();

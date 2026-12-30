@@ -94,7 +94,9 @@ export class Reader {
       this.pending = undefined;
     }
     discard(attempt);
-    attempt.callbacks.failure();
+    if (!this.pending) {
+      attempt.callbacks.failure();
+    }
   }
 
   private position() {

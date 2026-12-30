@@ -198,3 +198,83 @@ test('identifies the last page at the bottom even when the preceding page is par
   read(screen.getByRole('region', {name: 'Preview'}), 570);
   expect(screen.getByText('Page 3 of 3')).toBeDefined();
 });
+
+test('discards errors from the old document during a new attempt', async () => {
+  const failure = vi.fn<() => void>();
+  const ready = vi.fn<() => void>();
+  const pending = delayed();
+  openPdf
+    .mockResolvedValueOnce(sample('Old'))
+    .mockImplementationOnce(async () => {
+      await pending.promise;
+      return sample('Next');
+    });
+  function reader(id: number) {
+    return (
+      <PdfViewer
+        bytes={new Uint8Array([id])}
+        onReady={ready}
+        onFailure={failure}
+      />
+    );
+  }
+  const {rerender} = render(reader(1));
+  await screen.findByText('Old 1');
+  const old = openPdf.mock.calls.at(-1);
+  rerender(reader(2));
+  old?.[2]();
+  pending.resolve();
+  expect(await screen.findByText('Next 1')).toBeDefined();
+  expect(failure).not.toHaveBeenCalled();
+});
+
+test('reports a failed replacement once and preserves the last good page', async () => {
+  const failure = vi.fn<() => void>();
+  const ready = vi.fn<() => void>();
+  openPdf
+    .mockResolvedValueOnce(sample('Readable'))
+    .mockRejectedValueOnce(new Error('Unreadable'));
+  function reader(id: number) {
+    return (
+      <PdfViewer
+        bytes={new Uint8Array([id])}
+        onReady={ready}
+        onFailure={failure}
+      />
+    );
+  }
+  const {rerender} = render(reader(1));
+  await screen.findByText('Readable 1');
+  rerender(reader(2));
+  await waitFor(() => expect(failure).toHaveBeenCalledTimes(1));
+  const attempt = openPdf.mock.calls.at(-1);
+  expect(attempt?.[1].aborted).toBe(true);
+  attempt?.[2]();
+  expect(failure).toHaveBeenCalledTimes(1);
+  expect(ready).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Readable 1')).toBeDefined();
+});
+
+test('cancels unfinished drawing and ignores late completion', async () => {
+  const failure = vi.fn<() => void>();
+  const ready = vi.fn<() => void>();
+  const pending = delayed();
+  const draw = vi.fn<() => Promise<void>>().mockReturnValue(pending.promise);
+  openPdf.mockResolvedValueOnce([{ratio: 1, draw}]);
+  const {rerender} = render(
+    <PdfViewer
+      bytes={new Uint8Array([1])}
+      onReady={ready}
+      onFailure={failure}
+    />,
+  );
+  await waitFor(() => expect(draw).toHaveBeenCalledTimes(1));
+  const attempt = openPdf.mock.calls.at(-1);
+  rerender(<PdfViewer bytes={null} onReady={ready} onFailure={failure} />);
+  pending.resolve();
+  await pending.promise;
+  attempt?.[2]();
+  expect(attempt?.[1].aborted).toBe(true);
+  expect(failure).not.toHaveBeenCalled();
+  expect(ready).not.toHaveBeenCalled();
+});

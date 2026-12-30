@@ -6,7 +6,7 @@ import {
   PixelsPerInch,
   VerbosityLevel,
 } from 'pdfjs-dist';
-import type {PDFPageProxy} from 'pdfjs-dist';
+import type {PDFDocumentLoadingTask, PDFPageProxy} from 'pdfjs-dist';
 import {
   EventBus,
   PDFPageView,
@@ -72,15 +72,31 @@ export async function openPdf(
   port.addEventListener('error', fail, {signal});
   port.addEventListener('messageerror', fail, {signal});
   const worker = PDFWorker.create({port, verbosity: VerbosityLevel.ERRORS});
+  let task: PDFDocumentLoadingTask | undefined;
   signal.addEventListener(
     'abort',
     () => {
-      worker.destroy();
-      port.terminate();
+      function close() {
+        worker.destroy();
+        port.terminate();
+      }
+      if (!task) {
+        close();
+        return;
+      }
+      // PDF.js releases fonts after the worker acknowledges termination. A failed worker may never reply.
+      const timeout = setTimeout(close, 500);
+      function finish() {
+        clearTimeout(timeout);
+        if (!worker.destroyed) {
+          close();
+        }
+      }
+      void task.destroy().then(finish, finish);
     },
     {once: true},
   );
-  const task = getDocument({
+  task = getDocument({
     data: bytes,
     worker,
     verbosity: VerbosityLevel.ERRORS,
@@ -90,13 +106,6 @@ export async function openPdf(
     disableWorkerRendering: true,
     stopAtErrors: true,
   });
-  signal.addEventListener(
-    'abort',
-    () => {
-      void task.destroy().catch(fail);
-    },
-    {once: true},
-  );
   const pdf = await task.promise;
   const pages = [];
   for (let first = 1; first <= pdf.numPages; first += 16) {
