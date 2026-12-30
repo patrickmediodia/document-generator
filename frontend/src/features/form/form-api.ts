@@ -1,5 +1,6 @@
 /* The requests the form makes. */
 import * as api from '@/api/sdk.gen';
+import type {DownloadWork} from '@/lib/work-account';
 import {fetchWithin} from '@/lib/api-config';
 import {ApiFailure, dropIfLeft} from '@/lib/api-failure';
 
@@ -25,8 +26,7 @@ const documentRequests = {
 export async function createDocument(
   {id, format}: {id: string; format: DocumentFormat},
   answers: Answers,
-  signal: AbortSignal,
-  verify?: (signal: AbortSignal) => Promise<boolean>,
+  {signal, verify}: DownloadWork,
 ): Promise<Blob | undefined> {
   const {operation, mediaType} = documentRequests[format];
   dropIfLeft(signal);
@@ -44,8 +44,7 @@ export async function createDocument(
         });
         return response;
       },
-      verify,
-      signal,
+      {signal, verify},
       prepare,
     );
     return undefined;

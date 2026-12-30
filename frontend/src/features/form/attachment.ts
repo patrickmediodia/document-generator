@@ -5,6 +5,7 @@ const path: GetAttachmentData['url'] = '/api/downloads/{request_id}';
 
 function navigate(id: string) {
   const frame = document.createElement('iframe');
+  frame.title = 'Document download';
   frame.hidden = true;
   frame.tabIndex = -1;
   frame.setAttribute('sandbox', 'allow-downloads');
@@ -16,31 +17,29 @@ function navigate(id: string) {
 async function readLine(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   length: number,
-) {
-  let line = '';
-  while (line.length < length) {
-    const {value, done} = await reader.read();
-    if (done || value.length > length - line.length) {
-      throw new Error('Invalid download status');
-    }
-    line += String.fromCharCode(...value);
+  prefix = '',
+): Promise<string> {
+  const {value, done} = await reader.read();
+  if (done || value.length > length - prefix.length) {
+    throw new Error('Invalid download status');
   }
-  return line;
+  const line = prefix + String.fromCharCode(...value);
+  return line.length === length ? line : readLine(reader, length, line);
 }
 
 async function readReady(reader: ReadableStreamDefaultReader<Uint8Array>) {
   const line = await readLine(reader, 43);
   const match =
-    /^ready ([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})\n$/u.exec(
+    /^ready (?<id>[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})\n$/u.exec(
       line,
     );
-  if (!match?.[1]) {
+  if (match?.groups?.id === undefined) {
     throw new Error('Expected a ready file');
   }
-  return match[1];
+  return match.groups.id;
 }
 
-function readStatus(response: Response) {
+function readStatus(response: Response, active: AbortSignal) {
   const type = response.headers.get('content-type') ?? '';
   if (
     !/^text\/plain(?:;\s*charset=(?:utf-8|us-ascii))?$/iu.test(type) ||
@@ -48,22 +47,56 @@ function readStatus(response: Response) {
   ) {
     throw new Error('Expected a download status');
   }
-  return response.body.getReader();
+  active.throwIfAborted();
+  const reader = response.body.getReader();
+  active.addEventListener(
+    'abort',
+    () => {
+      void reader.cancel().catch(() => undefined);
+    },
+    {once: true},
+  );
+  return reader;
+}
+
+async function claim(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  id: string,
+  signal: AbortSignal,
+) {
+  const frame = navigate(id);
+  try {
+    if (
+      (await readLine(reader, 9)) !== 'released\n' ||
+      !(await reader.read()).done
+    ) {
+      throw new Error('Unconfirmed download');
+    }
+    signal.throwIfAborted();
+    // Authorization can precede the browser receiving the attachment headers.
+    signal.addEventListener('abort', () => frame.remove(), {once: true});
+  } catch (error) {
+    frame.remove();
+    throw error;
+  }
 }
 
 export async function requestAttachment(
   post: (signal: AbortSignal) => Promise<Response>,
-  verify: (signal: AbortSignal) => Promise<boolean>,
-  signal: AbortSignal,
+  {
+    signal,
+    verify,
+  }: {signal: AbortSignal; verify: (signal: AbortSignal) => Promise<boolean>},
   prepare: number,
 ): Promise<void> {
   const limit = new AbortController();
   const active = AbortSignal.any([signal, limit.signal]);
-  const expire = () => limit.abort();
+  function expire() {
+    limit.abort();
+  }
   let timer = setTimeout(expire, prepare);
-  let frame: HTMLIFrameElement | undefined;
   try {
-    const reader = readStatus(await post(active));
+    const reader = readStatus(await post(active), active);
     const id = await readReady(reader);
     clearTimeout(timer);
     timer = setTimeout(expire, 15_000);
@@ -72,19 +105,12 @@ export async function requestAttachment(
       throw new Error('Session not verified');
     }
     active.throwIfAborted();
-    frame = navigate(id);
-    if (
-      (await readLine(reader, 9)) !== 'released\n' ||
-      !(await reader.read()).done
-    ) {
-      throw new Error('Unconfirmed download');
-    }
+    await claim(reader, id, signal);
     active.throwIfAborted();
-    // Authorization can precede the browser receiving the attachment headers.
-    const released = frame;
-    signal.addEventListener('abort', () => released.remove(), {once: true});
   } catch (error) {
-    frame?.remove();
+    if (limit.signal.aborted) {
+      throw new Error('Download timed out', {cause: error});
+    }
     throw error;
   } finally {
     clearTimeout(timer);

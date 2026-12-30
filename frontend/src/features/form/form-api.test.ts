@@ -11,9 +11,13 @@ import * as formApi from './form-api';
 import {readFormTemplate} from './form-template';
 
 async function createDocument(
-  ...asked: Parameters<typeof formApi.createDocument>
+  target: Parameters<typeof formApi.createDocument>[0],
+  answers: Parameters<typeof formApi.createDocument>[1],
+  signal: AbortSignal,
 ) {
-  return ended(formApi.createDocument(...asked));
+  return ended(
+    formApi.createDocument(target, answers, {signal, verify: undefined}),
+  );
 }
 
 async function loadFormTemplate(id: string, signal: AbortSignal) {
@@ -235,16 +239,15 @@ test('sends the answers and gives the bytes that came', async () => {
   );
 
   expect(result.kind).toBe('ok');
-  await expect(result.kind === 'ok' ? result.data?.text() : '').resolves.toBe(
-    'PK bytes',
-  );
+  const file = result.kind === 'ok' ? result.data : undefined;
+  await expect(file?.text()).resolves.toBe('PK bytes');
   const sent = (await sentRequests()).at(-1);
   expect(sent?.path).toBe(`/api/templates/${id}/documents`);
   expect(sent?.method).toBe('POST');
   expect(Object.fromEntries(sent?.headers ?? [])).toStrictEqual({
     'content-type': 'application/json',
   });
-  expect(JSON.parse((await sent?.text()) ?? 'null')).toStrictEqual({answers});
+  expect(JSON.parse(String(await sent?.text()))).toStrictEqual({answers});
 });
 
 test.each([

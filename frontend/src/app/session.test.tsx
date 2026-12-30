@@ -61,7 +61,7 @@ test('explains profile isolation before sign-in on a shared computer', async () 
   render(<App />);
   await screen.findByRole('link', {name: /Sign in/u});
   expect(screen.getByRole('main').textContent).toMatch(
-    /separate browser profile.*private window/iu,
+    /separate browser profile.*private window.*Protect your downloads folder and lock your computer/iu,
   );
 });
 

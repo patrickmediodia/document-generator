@@ -20,6 +20,10 @@ async function successOf(
   return new Response(status === 204 ? null : body, {status, headers});
 }
 
+function isStream(mode: string, response: Response) {
+  return mode === 'stream' && response.status === 200;
+}
+
 export function fetchWithin(
   timeLimitMs: number,
   statuses: readonly number[] = [200],
@@ -43,9 +47,9 @@ export function fetchWithin(
         redirect: 'error',
       });
       if (response.status === 401 && !signal.aborted) {
-        work?.interrupt(false);
+        work?.interrupt('ended');
       }
-      if (mode === 'stream' && response.status === 200) {
+      if (isStream(mode, response)) {
         return response;
       }
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads

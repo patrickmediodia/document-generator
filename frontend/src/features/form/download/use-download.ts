@@ -19,7 +19,8 @@ import type {BinOutcome} from '../use-restore-template';
 export type Outcome =
   /** The form has fields to correct, so nothing was sent. */
   | {kind: 'invalid'; count: number}
-  | {kind: 'requested'}
+  | {kind: 'requested'; hasLaterChanges: boolean}
+  | {kind: 'uncertain'}
   | {kind: 'saved'; fileName: string}
   | {kind: 'failed'; reason: string | undefined}
   | BinOutcome;
@@ -90,6 +91,7 @@ interface DownloadTarget {
   templateId: string;
   templateName: string;
   fields: readonly FormField[];
+  getValues: () => FormValues;
   onSaved: (answers: FormValues) => void;
   /** What to say from the start. */
   restored: Outcome | undefined;
@@ -113,6 +115,7 @@ function useDocument({
   templateId,
   templateName,
   fields,
+  getValues,
   onSaved,
   report,
 }: Omit<DownloadTarget, 'restored'> & {report: (outcome: Outcome) => void}) {
@@ -126,19 +129,20 @@ function useDocument({
     // The answers are kept no longer than the form.
     gcTime: 0,
     mutationFn: async ({format, answers, signal, verify}: Asked) =>
-      createDocument(
-        {id: templateId, format},
-        answersToSend(fields, answers),
+      createDocument({id: templateId, format}, answersToSend(fields, answers), {
         signal,
         verify,
-      ),
+      }),
     onSuccess(file, {format, answers, signal}) {
       if (signal.aborted) {
         return;
       }
       if (!file) {
-        onSaved(answers);
-        report({kind: 'requested'});
+        const now = getValues();
+        report({
+          kind: 'requested',
+          hasLaterChanges: fields.some(({name}) => answers[name] !== now[name]),
+        });
         return;
       }
       const fileName = `${templateName}.${extensions[format]}`;
@@ -146,8 +150,16 @@ function useDocument({
       onSaved(answers);
       report({kind: 'saved', fileName});
     },
-    onError(error) {
+    onError(error, {signal, verify, recheck}) {
+      if (signal.aborted) {
+        return;
+      }
       const failure = failureOf(error);
+      if (verify && failure.kind === 'unanswered') {
+        recheck?.();
+        report({kind: 'uncertain'});
+        return;
+      }
       if (failure.kind !== 'cancelled') {
         report(toOutcome(failure));
       }
@@ -158,7 +170,9 @@ function useDocument({
     isPreparing: isPending,
     isPreparingNow: () => client.isMutating({mutationKey}) > 0,
     make: (answers: FormValues, format: DocumentFormat) => {
-      sentRef.current = new AbortController();
+      if (!sentRef.current || sentRef.current.signal.aborted) {
+        sentRef.current = new AbortController();
+      }
       mutate({
         format,
         answers,
@@ -173,6 +187,7 @@ export function useDownload({
   templateId,
   templateName,
   fields,
+  getValues,
   onSaved,
   restored,
   onRenamed,
@@ -207,6 +222,7 @@ export function useDownload({
     templateId,
     templateName,
     fields,
+    getValues,
     onSaved,
     report,
   });

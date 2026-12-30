@@ -17,7 +17,9 @@ const person = {
   account_tag: 'a'.repeat(64),
   is_administrator: false,
 };
-const signedIn = () => Response.json({sign_in: true, person});
+function signedIn() {
+  return Response.json({sign_in: true, person});
+}
 const ready = `ready ${idOf('output')}\n`;
 const requested = 'Download requested. Check your browser’s downloads.';
 
@@ -54,51 +56,127 @@ function stream() {
   };
 }
 
-test.each(['Word file', 'PDF'])(
-  'requests %s only after verification and confirms only release',
-  async (format) => {
-    const check = vi.fn(signedIn);
-    const {send, end, response} = stream();
-    const {requests, field} = await open(response, check);
-    fireEvent.click(screen.getByRole('button', {name: `Download ${format}`}));
-    await requests();
-    const initial = check.mock.calls.length;
-    send(ready.slice(0, -1));
-    await requests();
-    expect(check).toHaveBeenCalledTimes(initial);
-    send('\n');
-    await waitFor(() => expect(check).toHaveBeenCalledTimes(initial + 1), {
-      timeout: 2000,
-    });
-    const frame = document.querySelector('iframe');
-    expect(frame?.hidden).toBe(true);
-    expect(frame?.tabIndex).toBe(-1);
-    expect(frame?.getAttribute('sandbox')).toBe('allow-downloads');
-    expect(
-      frame?.getAttribute('src') === `/api/downloads/${idOf('output')}`,
-    ).toBe(true);
-    expect(screen.queryByText(requested)).toBeNull();
-    if (format === 'PDF') {
-      fireEvent.change(field, {target: {value: 'Later'}});
-    }
-    await act(async () => {
+async function start(format: string) {
+  const check = vi.fn<typeof signedIn>(signedIn);
+  const {send, end, response} = stream();
+  const {requests, field} = await open(response, check);
+  fireEvent.click(screen.getByRole('button', {name: `Download ${format}`}));
+  await requests();
+  const initial = check.mock.calls.length;
+  send(ready.slice(0, -1));
+  await requests();
+  expect(check).toHaveBeenCalledTimes(initial);
+  send('\n');
+  const frame =
+    await screen.findByTitle<HTMLIFrameElement>('Document download');
+  expect(check).toHaveBeenCalledTimes(initial + 1);
+  expect(frame.hidden).toBe(true);
+  expect(frame.tabIndex).toBe(-1);
+  expect(frame.getAttribute('sandbox')).toBe('allow-downloads');
+  const correctPath =
+    frame.getAttribute('src') === `/api/downloads/${idOf('output')}`;
+  expect(correctPath).toBe(true);
+  expect(screen.queryByText(requested)).toBeNull();
+  return {
+    field,
+    release: async () => {
       send('rel');
       send('eased\n');
       end();
-    });
-    await screen.findByText(requested);
-    if (format === 'PDF') {
+      await screen.findByText(requested);
       expect(
-        screen.getByText(/Lines and pages.*latest changes/u),
-      ).toBeDefined();
-    } else {
-      const leaving = new Event('beforeunload', {cancelable: true});
-      window.dispatchEvent(leaving);
-      expect(leaving.defaultPrevented).toBe(true);
-      expect(screen.queryByText(/latest changes/u)).toBeNull();
-    }
+        (await requests()).filter((r) => r.method === 'POST'),
+      ).toHaveLength(1);
+    },
+  };
+}
+
+test('requests Word only after verification and keeps the unsaved warning', async () => {
+  const {release} = await start('Word file');
+  await release();
+  const leaving = new Event('beforeunload', {cancelable: true});
+  window.dispatchEvent(leaving);
+  expect(leaving.defaultPrevented).toBe(true);
+  expect(screen.queryByText(/latest changes/u)).toBeNull();
+});
+
+test('warns about layout and later changes after requesting a PDF', async () => {
+  const {field, release} = await start('PDF');
+  fireEvent.change(field, {target: {value: 'Later'}});
+  await release();
+  expect(screen.getByText(/Lines and pages.*latest changes/u)).toBeDefined();
+});
+
+const uncertain =
+  'We couldn’t confirm the download. Check your browser’s downloads before trying again.';
+
+test.each([
+  ['unexpected file', 'application/pdf', '%PDF'],
+  ['wrong version', 'text/plain', ready.replace('-4', '-1')],
+  ['wrong order', 'text/plain', 'released\n'],
+  ['buffering', 'text/plain', `${ready}expired\n`],
+  ['broken connection', 'text/plain', ready.slice(0, 20)],
+])(
+  'rechecks after %s before offering manual retry',
+  async (_name, type, body) => {
+    const check = vi.fn<typeof signedIn>(signedIn);
+    const {requests} = await open(
+      new Response(body, {headers: {'Content-Type': type}}),
+      check,
+    );
+    const initial = check.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(initial + 1), {
+      timeout: 5000,
+    });
+    await screen.findByText(uncertain);
+    expect(screen.getByRole('button', {name: 'Try again'})).toBeDefined();
+    expect(screen.queryByTitle('Document download')).toBeNull();
     expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(
       1,
     );
   },
 );
+
+test('keeps an expired request covered on failed verification and resumes without replay', async () => {
+  const {send, end, response} = stream();
+  const check = vi.fn<typeof signedIn>(signedIn);
+  const {requests} = await open(response, check);
+  fireEvent.click(screen.getByRole('button', {name: 'Download Word file'}));
+  send(ready);
+  await screen.findByTitle('Document download');
+  check.mockImplementationOnce(() => new Response(null, {status: 503}));
+  send('expired\n');
+  end();
+  const retry = await screen.findByRole(
+    'button',
+    {name: 'Check again'},
+    {timeout: 5000},
+  );
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByTitle('Document download')).toBeNull();
+  fireEvent.click(retry);
+  await screen.findByText(uncertain);
+  expect(
+    screen.getByRole<HTMLTextAreaElement>('textbox', {name: 'Client'}).value,
+  ).toBe('Example');
+  expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(1);
+});
+
+test.each(['preparation', 'claim'])('limits the %s wait', async (phase) => {
+  const {send, response} = stream();
+  const {requests} = await open(response);
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  await requests();
+  const claim = phase === 'claim';
+  send(claim ? ready : ready.slice(0, 10));
+  await requests();
+  expect(screen.queryAllByTitle('Document download')).toHaveLength(
+    Number(claim),
+  );
+  await act(async () => vi.advanceTimersByTimeAsync(claim ? 15_000 : 60_000));
+  vi.useRealTimers();
+  await screen.findByText(uncertain, {}, {timeout: 5000});
+  expect(screen.queryByTitle('Document download')).toBeNull();
+});

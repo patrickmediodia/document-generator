@@ -24,13 +24,16 @@ Never share a profile, even in a private window. We recommend separate
 operating system accounts too. Anyone at an unlocked desktop can open
 another profile or find files in a shared downloads folder.
 
+A file requested before an account change can finish downloading afterward.
+Protect your downloads folder and lock your computer when you leave.
+
 If the app asks you to sign in, select **Sign in**. Finish in the new tab,
 then return to the first one. If the page still asks you to sign in, select
 **Check again**.
 
 If your session ends while you fill in a form, keep the tab open. Sign in
-again with the same account to recover your answers, then try your download
-again. Reloading the page, signing in with another account or a change to the
+again with the same account to recover your answers. Check your browser’s
+downloads before you try again. Reloading the page, signing in with another account or a change to the
 server's account key discards unsent answers.
 
 If the account changes silently while you stay in a tab, answers already
@@ -97,6 +100,12 @@ some places starts unticked and says so in the form.
 - **Close** when you are done. If the form holds changes that you have not
   downloaded, the app asks whether to discard them or to keep editing. Discarded
   answers are gone, and the form opens fresh the next time.
+
+When you’re signed in, **Download requested** means the browser asked for
+the file. The browser can still block the download or you can cancel it.
+Check your browser’s downloads before closing the form or selecting **Try
+again**. The app still warns you before discarding answers because it
+cannot tell whether you saved the file.
 
 Answers are only kept while the form is open. Reloading or closing the tab loses
 them, so the browser asks first in the same cases. Some phone browsers do not

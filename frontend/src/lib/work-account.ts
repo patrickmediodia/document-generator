@@ -3,7 +3,7 @@ import {ApiFailure, failureOf} from './api-failure';
 
 interface Work {
   tag: string | undefined;
-  interrupt: (changed: boolean) => void;
+  interrupt: (reason: 'ended' | 'changed' | 'uncertain') => void;
   verify: (signal: AbortSignal) => Promise<boolean>;
   controller: AbortController;
 }
@@ -24,13 +24,20 @@ export function openWork(
   current = {tag, interrupt, verify, controller: new AbortController()};
 }
 
-export function downloadWork(cancel: AbortSignal) {
+export interface DownloadWork {
+  signal: AbortSignal;
+  verify: Work['verify'] | undefined;
+  recheck?: () => void;
+}
+
+export function downloadWork(cancel: AbortSignal): DownloadWork {
   const work = current;
   if (work === null) {
     return {signal: AbortSignal.abort(), verify: undefined};
   }
   return {
     signal: work ? AbortSignal.any([cancel, work.controller.signal]) : cancel,
+    recheck: () => work?.interrupt('uncertain'),
     verify: work?.tag === undefined ? undefined : work.verify,
   };
 }
@@ -71,7 +78,7 @@ export function requestFailure(
     return new ApiFailure({kind: 'cancelled'});
   }
   if (changedAccount(error)) {
-    work?.interrupt(true);
+    work?.interrupt('changed');
     return new ApiFailure({kind: 'cancelled'});
   }
   return error instanceof ApiFailure

@@ -9,6 +9,7 @@ import {
 } from '@/lib/template-words';
 
 import type {DocumentFormat} from '../form-api';
+import type {BinOutcome} from '../use-restore-template';
 import type {Outcome} from './use-download';
 
 type FormMessage = Message<'retry' | 'restore'>;
@@ -111,25 +112,35 @@ function purged(name: string, keepsAnswers: boolean): FormMessage {
   };
 }
 
+function requested(format: DocumentFormat, later: boolean): FormMessage {
+  return {
+    intent: 'success',
+    title: 'Download requested. Check your browser’s downloads.',
+    text: [
+      format === 'pdf' && 'Lines and pages can differ slightly from Word.',
+      later && "This file doesn't include your latest changes.",
+    ]
+      .filter(Boolean)
+      .join(' '),
+  };
+}
+
 export function describeOutcome(
   outcome: Outcome,
   context: Context,
 ): FormMessage {
-  const {format, name, hasAnswers: keepsAnswers} = context;
+  const {format, hasAnswers: keepsAnswers} = context;
   switch (outcome.kind) {
     case 'invalid':
       return invalid(outcome.count);
     case 'requested':
+      return requested(format, outcome.hasLaterChanges);
+    case 'uncertain':
       return {
-        intent: 'success',
-        title: 'Download requested. Check your browser’s downloads.',
-        text: [
-          format === 'pdf' && 'Lines and pages can differ slightly from Word.',
-          context.hasLaterChanges &&
-            "This file doesn't include your latest changes.",
-        ]
-          .filter(Boolean)
-          .join(' '),
+        intent: 'error',
+        title:
+          'We couldn’t confirm the download. Check your browser’s downloads before trying again.',
+        actions: [{label: 'Try again', does: 'retry'}],
       };
     case 'saved':
       return {
@@ -139,6 +150,16 @@ export function describeOutcome(
       };
     case 'failed':
       return failed(format, outcome.reason, keepsAnswers);
+    default:
+      return describeBin(outcome, context);
+  }
+}
+
+function describeBin(
+  outcome: BinOutcome,
+  {name, hasAnswers: keepsAnswers}: Context,
+): FormMessage {
+  switch (outcome.kind) {
     case 'binned':
       return binned(outcome.sameName, keepsAnswers);
     case 'restored':
@@ -150,7 +171,6 @@ export function describeOutcome(
         actions: [{label: 'Try again', does: 'restore'}],
       };
     case 'purged':
-      break;
+      return purged(name, keepsAnswers);
   }
-  return purged(name, keepsAnswers);
 }

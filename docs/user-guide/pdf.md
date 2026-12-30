@@ -2,11 +2,14 @@
 
 **Download PDF** on a template's form gives the filled template as a PDF. It
 checks the answers and asks about blank fields as **Download Word file** does,
-and saves `{name}.pdf`. A PDF can wait for its turn, so the button says
-"Preparing…" until it arrives. Closing the form asks first, and then stops it.
+and requests a `.pdf` file. A PDF can wait for its turn, so the button says
+"Preparing…" while you wait. Closing the form asks first and stops preparation.
+When you’re signed in, [check your browser’s downloads](using.md#fill-in-a-template)
+before closing the form or trying again. A file the browser has already
+requested can finish downloading after you close the form.
 
 The page uses `POST /api/templates/{template_id}/pdfs`, which takes the same
-request as [filling](templates.md#filling).
+request as [filling](templates.md#filling) and delivers the PDF the same way.
 
 LibreOffice makes each PDF, in containers beside the app. So PDFs need the app
 to [run in a container](../deployment/containers.md). The Word download
@@ -58,7 +61,7 @@ processors are busy.
 | Answer | Why | What to do |
 | --- | --- | --- |
 | 503 `converter_unavailable` | No converter is connected | See `docker compose -f docker/compose.yaml ps` and `docker compose -f docker/compose.yaml logs converter-1` |
-| 503 `server_busy` | Too many people are waiting, or the wait was over 10 seconds | Try again in a minute |
+| 503 `server_busy` | Too many people are waiting, the wait was over 10 seconds or two signed-in downloads are active | Try again in a minute |
 | 422 `conversion_failed` | The document is too slow, too large or made LibreOffice fail | Download the Word file and save it as a PDF in Word |
 
 | Limit | Value |

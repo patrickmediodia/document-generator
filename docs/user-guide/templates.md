@@ -316,14 +316,18 @@ bug in Word. Keep Word up to date.
 ## Filling
 
 `POST /api/templates/{template_id}/documents` takes `{"answers": {field ID:
-value}}` and returns the finished `.docx`. A missing answer is blank. For
-example:
+value}}`. A missing answer is blank. With sign-in off, the response is the
+finished `.docx`. To save it locally, run this command with your template ID.
 
 ```sh
 curl -H 'Content-Type: application/json' \
   -d '{"answers": {"name:client name": "Ann"}}' -o letter.docx \
   'http://127.0.0.1:8000/api/templates/TEMPLATE_ID/documents'
 ```
+
+With sign-in on, the response reports progress. The browser
+[requests the file separately](../development/http-api.md#receiving-a-generated-file).
+[Check your downloads](using.md#fill-in-a-template) before trying again.
 
 Neither the answers nor the document are stored or logged. For a PDF instead,
 see [PDFs](pdf.md).

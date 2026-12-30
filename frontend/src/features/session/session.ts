@@ -205,8 +205,12 @@ export class TabSession {
     this.notify?.();
   }
 
-  private interrupt(changed: boolean) {
-    if (changed) {
+  private interrupt(reason: 'changed' | 'uncertain' | 'ended') {
+    if (reason === 'uncertain') {
+      this.check();
+      return;
+    }
+    if (reason === 'changed') {
       this.discard('checking');
       this.check();
       return;
@@ -271,7 +275,7 @@ export class TabSession {
     }
     openWork(
       person?.account_tag,
-      (changedAccount) => this.interrupt(changedAccount),
+      (reason) => this.interrupt(reason),
       (signal) => this.verifyDownload(signal),
     );
     this.update({

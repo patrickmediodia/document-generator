@@ -82,6 +82,22 @@ const useStyles = makeStyles({
   explanation: {margin: '6px 0 0'},
 });
 
+function SharedComputer() {
+  return (
+    <>
+      <p>
+        Sharing this computer? Each person needs a separate browser profile.
+        Never share a profile, even in a private window.
+      </p>
+      <p>
+        A file requested before an account change can finish downloading
+        afterward. Protect your downloads folder and lock your computer when you
+        leave.
+      </p>
+    </>
+  );
+}
+
 export function Welcome({
   notice,
   retry,
@@ -103,10 +119,7 @@ export function Welcome({
               Choose a template, fill in the details, and download a Word
               document or PDF.
             </p>
-            <p>
-              Sharing this computer? Each person needs a separate browser
-              profile. Never share a profile, even in a private window.
-            </p>
+            <SharedComputer />
             {notice}
             <Button
               as="a"
