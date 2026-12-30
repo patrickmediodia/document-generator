@@ -3,7 +3,7 @@
 import errno
 import pathlib
 
-from app import api_models
+from app import shared_models
 
 _NO_ROOM = (errno.ENOSPC, errno.EDQUOT)
 
@@ -83,7 +83,7 @@ class BackupError(Exception):
 
 
 TEMPLATE_NOT_FOUND = (
-    api_models.ErrorCode.TEMPLATE_NOT_FOUND,
+    shared_models.ErrorCode.TEMPLATE_NOT_FOUND,
     "No template has this ID. Refresh the list of templates.",
 )
 
@@ -93,10 +93,10 @@ class RefusedError(Exception):
 
     def __init__(
         self,
-        code: api_models.ErrorCode,
+        code: shared_models.ErrorCode,
         message: str,
         *,
-        same_name: api_models.TemplateName | None = None,
+        same_name: shared_models.TemplateName | None = None,
     ) -> None:
         """Stores the refusal.
 

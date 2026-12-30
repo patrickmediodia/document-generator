@@ -4,8 +4,8 @@ from collections.abc import Mapping, Sequence
 import datetime
 import re
 
-from app import api_models
 from app import errors
+from app import shared_models
 from app.word.values import run_text
 
 MAX_ANSWER_LENGTH = 10_000
@@ -19,7 +19,7 @@ Value = str | bool | datetime.date | None
 
 def _invalid(label: str, expected: str) -> errors.RefusedError:
     return errors.RefusedError(
-        api_models.ErrorCode.INVALID_ANSWERS,
+        shared_models.ErrorCode.INVALID_ANSWERS,
         f"The answer for \u201c{label}\u201d must be {expected}.",
     )
 
@@ -30,14 +30,14 @@ def _text(label: str, *, answer: str | bool) -> str:
     text = run_text.clean(answer)
     if len(text) > MAX_ANSWER_LENGTH:
         raise errors.RefusedError(
-            api_models.ErrorCode.ANSWERS_TOO_LARGE,
+            shared_models.ErrorCode.ANSWERS_TOO_LARGE,
             f"The answer for \u201c{label}\u201d is over "
             f"{MAX_ANSWER_LENGTH:,} characters. Shorten it, then try again.",
         )
     return text
 
 
-def _choice(field: api_models.ChoiceField, *, answer: str | bool) -> str:
+def _choice(field: shared_models.ChoiceField, *, answer: str | bool) -> str:
     if field.allows_other:
         return _text(field.label, answer=answer)
     if answer != "" and answer not in [item.label for item in field.options]:
@@ -64,7 +64,7 @@ def _checked(label: str, *, answer: str | bool) -> bool:
 
 
 def _value(
-    field: api_models.TemplateField, *, answer: str | bool | None
+    field: shared_models.TemplateField, *, answer: str | bool | None
 ) -> Value:
     """Reads the answer of one field.
 
@@ -76,13 +76,13 @@ def _value(
         The value to fill the field with.
     """
     match field.root:
-        case api_models.CheckboxField(label=label):
+        case shared_models.CheckboxField(label=label):
             return _checked(label, answer=False if answer is None else answer)
-        case api_models.DateField(label=label):
+        case shared_models.DateField(label=label):
             return _date(label, answer="" if answer is None else answer)
-        case api_models.ChoiceField() as choice:
+        case shared_models.ChoiceField() as choice:
             return _choice(choice, answer="" if answer is None else answer)
-        case api_models.TextField(label=label):
+        case shared_models.TextField(label=label):
             return _text(label, answer="" if answer is None else answer)
 
 
@@ -107,14 +107,14 @@ def require_room(added: int) -> None:
     """
     if added > MAX_ADDED_CHARACTERS:
         raise errors.RefusedError(
-            api_models.ErrorCode.ANSWERS_TOO_LARGE,
+            shared_models.ErrorCode.ANSWERS_TOO_LARGE,
             "The answers would add too much text to the document. Shorten "
             "the answers that appear in many places.",
         )
 
 
 def read(
-    fields: Sequence[api_models.TemplateField],
+    fields: Sequence[shared_models.TemplateField],
     answers: Mapping[str, str | bool],
 ) -> dict[str, Value]:
     """Gives every field the value to fill it with.
@@ -132,7 +132,7 @@ def read(
     """
     if answers.keys() - {field.root.id for field in fields}:
         raise errors.RefusedError(
-            api_models.ErrorCode.INVALID_ANSWERS,
+            shared_models.ErrorCode.INVALID_ANSWERS,
             "An answer is for a field that this template does not have. "
             "Reload the form, then try again. If that does not help and you "
             "still have the template's Word file, delete the template for "

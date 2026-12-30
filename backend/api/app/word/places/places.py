@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from lxml import etree
 
-from app import api_models
+from app import shared_models
 
 
 class Kind(enum.StrEnum):
@@ -72,7 +72,7 @@ class WithoutSettings:
 class Skipped:
     """Something that cannot be filled."""
 
-    code: api_models.NoticeCode
+    code: shared_models.NoticeCode
     text: str
     # A check box that holds more than its symbol, which filling would delete.
     holds_words: bool = False

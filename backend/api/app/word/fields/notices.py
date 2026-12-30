@@ -2,7 +2,7 @@
 
 from collections.abc import Collection, Sequence
 
-from app import api_models
+from app import shared_models
 from app.word.fields import left_names
 from app.word.fields import starts
 from app.word.places import places
@@ -10,9 +10,9 @@ from app.word.places import places
 _QUOTE_LENGTH = 60
 # Notices about what was taken in but may need a change.
 TO_CHECK = (
-    api_models.NoticeCode.DIFFERING_CHECKBOXES,
-    api_models.NoticeCode.STARTS_EMPTY,
-    api_models.NoticeCode.DIFFERING_TITLES,
+    shared_models.NoticeCode.DIFFERING_CHECKBOXES,
+    shared_models.NoticeCode.STARTS_EMPTY,
+    shared_models.NoticeCode.DIFFERING_TITLES,
 )
 _WHY_EMPTY = {
     starts.Problem.DIFFERS: (
@@ -38,20 +38,20 @@ _WHY_EMPTY = {
     ),
 }
 _NOTICES = {
-    api_models.NoticeCode.MALFORMED_MARKER: (
+    shared_models.NoticeCode.MALFORMED_MARKER: (
         "Text that looks like a field was left as it is: {0}. Write it as "
         "{{{{name}}}} within one line, with a name of up to 100 characters."
     ),
-    api_models.NoticeCode.UNSUPPORTED_CONTROL: (
+    shared_models.NoticeCode.UNSUPPORTED_CONTROL: (
         "A control that cannot be filled was left out: {0}. Use a text, date, "
         "dropdown, combo box or checkbox control instead."
     ),
-    api_models.NoticeCode.MARKER_IN_EQUATION: (
+    shared_models.NoticeCode.MARKER_IN_EQUATION: (
         "A name inside an equation was left as it is: {0}. Equations can't "
         "be filled. In Word, type it outside the equation, then upload the "
         "document again."
     ),
-    api_models.NoticeCode.LOCKED_CONTENT: (
+    shared_models.NoticeCode.LOCKED_CONTENT: (
         "Locked content was left as it is: {0}. To fill it, unlock it in Word "
         "and upload the document again."
     ),
@@ -71,26 +71,26 @@ def _quote(text: str) -> str:
     return f"\u201c{text}\u201d"
 
 
-def notice(skipped: places.Skipped) -> api_models.Notice:
+def notice(skipped: places.Skipped) -> shared_models.Notice:
     """Says what was left out and what to do about it.
 
     Returns:
         The published notice.
     """
     message = _BOX_WITH_WORDS if skipped.holds_words else _NOTICES[skipped.code]
-    return api_models.Notice(
+    return shared_models.Notice(
         code=skipped.code, message=message.format(_quote(skipped.text))
     )
 
 
-def differing_checkboxes(label: str) -> api_models.Notice:
+def differing_checkboxes(label: str) -> shared_models.Notice:
     """Says that boxes with one name are not ticked alike.
 
     Returns:
         The published notice.
     """
-    return api_models.Notice(
-        code=api_models.NoticeCode.DIFFERING_CHECKBOXES,
+    return shared_models.Notice(
+        code=shared_models.NoticeCode.DIFFERING_CHECKBOXES,
         message=(
             f"Boxes named {_quote(label)} are not all ticked alike, so they "
             "start unticked. Your answer applies to all of them. To start them "
@@ -99,14 +99,14 @@ def differing_checkboxes(label: str) -> api_models.Notice:
     )
 
 
-def starts_empty(label: str, problem: starts.Problem) -> api_models.Notice:
+def starts_empty(label: str, problem: starts.Problem) -> shared_models.Notice:
     """Says that a field starts empty although the document holds something.
 
     Returns:
         The published notice.
     """
-    return api_models.Notice(
-        code=api_models.NoticeCode.STARTS_EMPTY,
+    return shared_models.Notice(
+        code=shared_models.NoticeCode.STARTS_EMPTY,
         message=f"{_quote(label)} starts empty, because {_WHY_EMPTY[problem]}",
     )
 
@@ -116,7 +116,7 @@ def _listed(quoted: Sequence[str]) -> str:
     return f"{before} and {quoted[-1]}"
 
 
-def differing_titles(titles: Sequence[str]) -> api_models.Notice:
+def differing_titles(titles: Sequence[str]) -> shared_models.Notice:
     """Says that controls with different titles are one field.
 
     Args:
@@ -125,8 +125,8 @@ def differing_titles(titles: Sequence[str]) -> api_models.Notice:
     Returns:
         The published notice.
     """
-    return api_models.Notice(
-        code=api_models.NoticeCode.DIFFERING_TITLES,
+    return shared_models.Notice(
+        code=shared_models.NoticeCode.DIFFERING_TITLES,
         message=(
             f"{_listed([_quote(title) for title in titles])} have the same "
             "tag, so they are one field with one answer. To keep them apart, "
@@ -139,18 +139,20 @@ def differing_titles(titles: Sequence[str]) -> api_models.Notice:
 _Where = left_names.Where
 
 
-def _name_left(subject: str, advice: str) -> tuple[api_models.NoticeCode, str]:
+def _name_left(
+    subject: str, advice: str
+) -> tuple[shared_models.NoticeCode, str]:
     return (
-        api_models.NoticeCode.NAME_LEFT,
+        shared_models.NoticeCode.NAME_LEFT,
         f"Names in {subject} were left as they are: {{0}}. {advice}",
     )
 
 
 def _not_filled(
     subject: str, instead: str
-) -> tuple[api_models.NoticeCode, str]:
+) -> tuple[shared_models.NoticeCode, str]:
     return (
-        api_models.NoticeCode.UNSUPPORTED_CONTROL,
+        shared_models.NoticeCode.UNSUPPORTED_CONTROL,
         (
             f"{subject} cannot be filled and were left as they are: {{0}}. In "
             f"Word, type {{1}} in their place, or {instead}, then upload the "
@@ -173,7 +175,7 @@ _LEFT_PLACES = {
         "names in link addresses",
     ),
     _Where.KEPT_LINK: (
-        api_models.NoticeCode.NAME_LEFT,
+        shared_models.NoticeCode.NAME_LEFT,
         (
             "Links inside fields have names in their addresses: {0}. If you "
             "leave a field's text unchanged, its link stays, name and all. If "
@@ -223,7 +225,7 @@ _LEFT_PLACES = {
 }
 
 
-def left(group: left_names.Group) -> api_models.Notice:
+def left(group: left_names.Group) -> shared_models.Notice:
     """Says what stays as it is in one kind of place.
 
     Returns:
@@ -235,7 +237,7 @@ def left(group: left_names.Group) -> api_models.Notice:
         over = "over " if group.is_over else ""
         quoted += f" and {over}{group.more} more"
     # Only some messages show how to write a name.
-    return api_models.Notice(
+    return shared_models.Notice(
         code=code, message=message.format(quoted, "{{name}}")
     )
 
@@ -256,15 +258,17 @@ def conflict(label: str) -> str:
 
 
 _LEFT_OUT = {
-    api_models.NoticeCode.LOCKED_CONTENT: "locked content",
-    api_models.NoticeCode.UNSUPPORTED_CONTROL: "controls that cannot be filled",
-    api_models.NoticeCode.MALFORMED_MARKER: "badly formed {{name}} text",
-    api_models.NoticeCode.MARKER_IN_EQUATION: "names inside equations",
+    shared_models.NoticeCode.LOCKED_CONTENT: "locked content",
+    shared_models.NoticeCode.UNSUPPORTED_CONTROL: (
+        "controls that cannot be filled"
+    ),
+    shared_models.NoticeCode.MALFORMED_MARKER: "badly formed {{name}} text",
+    shared_models.NoticeCode.MARKER_IN_EQUATION: "names inside equations",
 }
 
 
 def no_fields(
-    codes: Collection[api_models.NoticeCode],
+    codes: Collection[shared_models.NoticeCode],
     wheres: Sequence[left_names.Where],
 ) -> str:
     """Says that there is nothing to fill, and what was left out.

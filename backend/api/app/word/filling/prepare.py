@@ -2,7 +2,7 @@
 
 import datetime
 
-from app import api_models
+from app import shared_models
 from app.word import date_starts
 from app.word import results
 from app.word.fields import date_styles
@@ -36,7 +36,7 @@ def _sent(value: answers.Value) -> str | bool:
 
 
 def _kept(
-    described: list[api_models.TemplateField],
+    described: list[shared_models.TemplateField],
     values: dict[str, answers.Value],
 ) -> set[str]:
     """Finds the fields whose answer is what the document already says.
@@ -47,7 +47,7 @@ def _kept(
     return {
         field.root.id
         for field in described
-        if not isinstance(field.root, api_models.CheckboxField)
+        if not isinstance(field.root, shared_models.CheckboxField)
         and field.root.start
         and _sent(values[field.root.id]) == run_text.clean(field.root.start)
     }

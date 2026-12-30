@@ -44,7 +44,8 @@ guide, with absolute imports.
 | `main.py` | `create_app`, which registers the handlers and routers |
 | `config.py` | Settings read from the environment |
 | `errors.py` | The errors that one part raises for another |
-| `api_models.py` | Models generated from the specification |
+| `api_models.py` | All generated models, including imports from `shared_models.py` |
+| `shared_models.py` | Generated models that Word and the API both use |
 | `routers/` | One module-level `APIRouter` for each group of operations |
 | `routers/error_responses.py` | Describing the error answers of operations |
 | `backup/` | The command that saves, checks and restores the library |
@@ -142,7 +143,19 @@ response's `message`, and decide by the status code when the code is unknown.
 
 ## Generated models
 
-The generated Python model file has narrow exceptions for class docstrings
+In Word and `errors.py`, import models from `shared_models.py`. The
+[generator](../scripts/ci/generate_api.py) runs once and
+[splits its output](../scripts/ci/split_models.py) by following references
+from `ErrorCode`, `TemplateName`, `Notice` and `TemplateField`. If the generator
+changes its output format, check the split before accepting new syntax.
+
+| Rule | Blocking check |
+| --- | --- |
+| Regenerate both files together | `./scripts/check-static.sh` compares both with fresh output |
+| Keep one class per model and preserve the HTTP contract | [Generation tests](../scripts/ci/tests/test_api_generation.py) check class identity and [API tests](../backend/api/tests/routers/test_api.py) compare FastAPI with OpenAPI |
+| Keep the full API module out of both Word processes | [Fresh process tests](../backend/api/tests/word/isolation/test_model_imports.py) check startup, success and refusal |
+
+Both generated Python files have narrow exceptions for class docstrings
 and direct symbol imports. Model docstrings affect the published schema, so
 model descriptions come from OpenAPI. The generator emits direct symbol
 imports. Keep other style and strict type checks enabled and review these

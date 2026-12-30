@@ -7,8 +7,8 @@ import zipfile
 from lxml import etree
 import pydantic
 
-from app import api_models
 from app import errors
+from app import shared_models
 from app.word import markup
 from app.word.fields import starts
 from app.word.package import archive
@@ -116,7 +116,7 @@ class Tally:
         )
         if len(self._place_counts) > MAX_STYLES:
             raise errors.RefusedError(
-                api_models.ErrorCode.CONTENTS_TOO_LARGE,
+                shared_models.ErrorCode.CONTENTS_TOO_LARGE,
                 "The document writes its dates in too many ways. Give its "
                 "date controls fewer formats, then upload it again.",
             )

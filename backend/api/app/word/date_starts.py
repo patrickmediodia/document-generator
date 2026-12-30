@@ -3,7 +3,7 @@
 import datetime
 import re
 
-from app import api_models
+from app import shared_models
 from app.word import results
 from app.word.fields import date_styles
 from app.word.fields import field_list
@@ -92,19 +92,19 @@ def settle(scan: results.Accepted) -> results.Accepted:
         The same with the dates decided.
     """
     decided = _decided(scan.dates)
-    described: list[api_models.TemplateField] = []
-    added: list[api_models.Notice] = []
+    described: list[shared_models.TemplateField] = []
+    added: list[shared_models.Notice] = []
     for field in scan.fields:
         start = decided.get(field.root.id)
         # A date can also stand in the second form of another kind of field.
-        if start is None or not isinstance(field.root, api_models.DateField):
+        if start is None or not isinstance(field.root, shared_models.DateField):
             described.append(field)
             continue
         # The notice about its titles says enough.
         if start.problem and field.root.id not in scan.differing_titles:
             added.append(notices.starts_empty(field.root.label, start.problem))
         described.append(
-            api_models.TemplateField(
+            shared_models.TemplateField(
                 field.root.model_copy(update={"start": start.value})
             )
         )

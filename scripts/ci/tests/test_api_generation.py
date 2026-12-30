@@ -10,6 +10,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUTPUTS = (
     pathlib.Path("backend/api/app/api_models.py"),
+    pathlib.Path("backend/api/app/shared_models.py"),
     pathlib.Path("frontend/src/api"),
 )
 
@@ -24,6 +25,7 @@ def _api_project(tmp_path: pathlib.Path) -> pathlib.Path:
     for name in (
         "openapi.yaml",
         "scripts/ci/generate_api.py",
+        "scripts/ci/split_models.py",
         "scripts/api-model-header.txt",
         "frontend/openapi/redocly.yaml",
         "frontend/openapi/openapi-ts.config.ts",
@@ -71,8 +73,11 @@ def _contents(project: pathlib.Path) -> dict[str, bytes]:
     Returns:
         The bytes of each file by its path in the project.
     """
-    models, client = OUTPUTS
-    files = [project / models, *(project / client).rglob("*")]
+    *models, client = OUTPUTS
+    files = [
+        *(project / model for model in models),
+        *(project / client).rglob("*"),
+    ]
     return {
         file.relative_to(project).as_posix(): file.read_bytes()
         for file in files
@@ -85,12 +90,33 @@ def test_repeat_and_detect_stale_outputs(api_project: pathlib.Path) -> None:
     result = _run(api_project)
     assert result.returncode == 0, result.stderr
     expected = _contents(api_project)
+    assert "backend/api/app/shared_models.py" in expected
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+from app import api_models, shared_models
+
+shared = {
+    name: model for name, model in vars(shared_models).items()
+    if name.isidentifier() and isinstance(model, type)
+    and model.__module__ == shared_models.__name__
+}
+assert {"ErrorCode", "TemplateName", "Notice", "TemplateField"} <= shared.keys()
+for name, model in shared.items():
+    assert getattr(api_models, name) is model, name
+""",
+        ],
+        cwd=api_project / "backend/api",
+        check=True,
+    )
     result = _run(api_project)
     assert result.returncode == 0, result.stderr
     assert expected == _contents(api_project)
     assert _run(api_project, "--check").returncode == 0
-    models, client = OUTPUTS
-    stale = [models, client / "types.gen.ts"]
+    *models, client = OUTPUTS
+    stale = [*models, client / "types.gen.ts"]
     for output in stale:
         (api_project / output).write_text("stale", encoding="utf-8")
     result = _run(api_project, "--check")
@@ -107,7 +133,7 @@ def test_detect_and_remove_files_no_longer_generated(
 ) -> None:
     """A file that the generator does not write fails the check."""
     assert _run(api_project).returncode == 0
-    left_over = api_project / OUTPUTS[1] / name
+    left_over = api_project / OUTPUTS[-1] / name
     left_over.write_text("stale", encoding="utf-8")
     assert _run(api_project, "--check").returncode != 0
     assert left_over.exists()
@@ -146,5 +172,17 @@ def test_reject_invalid_spec(
     result = _run(api_project)
     assert result.returncode != 0
     assert diagnostic in result.stderr, result.stderr
+    for output in OUTPUTS:
+        assert not (api_project / output).exists()
+
+
+def test_reject_unsupported_output(api_project: pathlib.Path) -> None:
+    """Refuse new top-level constructs before publishing either half."""
+    header = api_project / "scripts/api-model-header.txt"
+    with header.open("a", encoding="utf-8") as stream:
+        stream.write("\nEXTRA = 1\n")
+    result = _run(api_project)
+    assert result.returncode != 0
+    assert "Unsupported generated" in result.stderr
     for output in OUTPUTS:
         assert not (api_project / output).exists()
