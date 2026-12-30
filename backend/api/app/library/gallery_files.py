@@ -149,9 +149,24 @@ def revoke(directory: pathlib.Path, identifier: uuid.UUID) -> None:
         StorageError: A live lease could not be invalidated.
     """
     try:
-        with opened(directory) as folder:
-            os.unlink(f"{identifier}.lease", dir_fd=folder)
-    except FileNotFoundError, NotADirectoryError:
+        with (
+            opened(directory) as folder,
+            contextlib.suppress(FileNotFoundError),
+        ):
+            os.replace(
+                f"{identifier}.lease",
+                "retired",
+                src_dir_fd=folder,
+                dst_dir_fd=folder,
+            )
+        return
+    except OSError:
+        # A detached or read-only store may still have a running lease.
+        # Retire its generation beside the original database instead.
+        pass
+    try:
+        (directory / "gallery.key").rename(directory / "gallery.retired")
+    except FileNotFoundError:
         pass
     except OSError as error:
         raise errors.StorageError(
@@ -169,7 +184,7 @@ def sweep(folder: int, database: operations.Database) -> None:
     """Reclaims abandoned writes and files no longer in the library."""
     for name in os.listdir(folder):
         key, _, kind = name.partition(".")
-        if name == "stage" or (
+        if name in ("stage", "retired") or (
             re.fullmatch(r"[a-f0-9-]{36}", key)
             and (
                 kind == "lease"
@@ -205,6 +220,7 @@ def generation(directory: pathlib.Path, *, create: bool = False) -> bytes:
     except FileNotFoundError:
         if not create:
             raise
+        (directory / "gallery.retired").unlink(missing_ok=True)
         key = os.urandom(32)
         file_folder.write_whole(path, key)
         file_folder.FileFolder(directory).flush()

@@ -1,11 +1,13 @@
 """Tests preparation and recovery of private gallery PDFs."""
 
 import asyncio
+from concurrent import futures
 import datetime
 import multiprocessing
 import os
 import pathlib
 import signal
+import threading
 from unittest import mock
 import uuid
 
@@ -31,15 +33,63 @@ def test_reconcile(
     store: template_store.TemplateStore, data_directory: pathlib.Path
 ) -> None:
     """A restart discovers only the winner of duplicate uploads."""
-    winner = store.add(stores.template(stores.LETTER), stores.LETTER)
-    store.add(stores.template(stores.LETTER), stores.LETTER)
+    ready = threading.Barrier(2)
+    notified = mock.Mock()
+
+    def upload(client: template_store.TemplateStore) -> uuid.UUID:
+        client.on_commit = notified
+        candidate = stores.template(stores.LETTER)
+        ready.wait(timeout=5)
+        return client.add(candidate, stores.LETTER).id
+
+    with futures.ThreadPoolExecutor(max_workers=2) as pool:
+        left = pool.submit(upload, store)
+        right = pool.submit(upload, stores.store(data_directory))
+        winner = left.result()
+        assert right.result() == winner
+    notified.assert_called_once_with()
     worker = gallery.Gallery(stores.store(data_directory), data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert worker.read(winner.id) is None
+    assert worker.read(winner) is None
     assert asyncio.run(worker.run_once(render)) == 1
-    assert worker.read(winner.id) == _PDF
+    assert worker.read(winner) == _PDF
     assert asyncio.run(worker.run_once(render)) == 0
-    render.assert_awaited_once_with(winner.id, stores.LETTER)
+    render.assert_awaited_once_with(winner, stores.LETTER)
+
+
+@pytest.mark.parametrize("detached", [False, True])
+def test_failed_revocation(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    detached: bool,
+) -> None:
+    """A lease cleanup failure cannot block a move or revive a stale job."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    bin_ = bins.of(stores.store(data_directory), bins.Clock())
+    restored = mock.Mock()
+
+    async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert identifier == original.id and content == stores.LETTER
+        folder = data_directory / "gallery"
+        offline = data_directory / "offline"
+        if detached:
+            folder.rename(offline)
+        with mock.patch.object(os, "unlink", side_effect=PermissionError):
+            bin_.move(identifier)
+            assert [item.id for item in bin_.entries()] == [identifier]
+            bin_.restore(identifier)
+        if detached:
+            offline.rename(folder)
+        assert store.content(identifier) == stores.LETTER
+        restored()
+        return _PDF
+
+    assert asyncio.run(worker.run_once(concurrent)) == 0
+    restored.assert_called_once()
+    assert worker.read(original.id) is None
+    assert asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF))) == 1
+    assert worker.read(original.id) == _PDF
 
 
 @pytest.mark.parametrize("action", ["restore", "delete", "expire"])
