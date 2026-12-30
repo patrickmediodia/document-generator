@@ -27,14 +27,16 @@ entries:
           --ak-c-login--MaxWidth: 32rem;
           --ak-c-login--spacer: min(8vw, 2.5rem);
           --ak-c-login__main--BoxShadow: 0 4px 16px #14263b14, 0 1px 3px #14263b24;
-          --pf-global--FontFamily--sans-serif: "Segoe UI", system-ui, sans-serif;
+          --pf-global--FontFamily--sans-serif: "Segoe UI", "Segoe UI Web (West European)",
+            -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
           --pf-global--FontFamily--heading--sans-serif: var(--pf-global--FontFamily--sans-serif);
           --pf-global--primary-color--100: #0f6cbd;
           font: 0.875rem/1.5 var(--pf-global--FontFamily--sans-serif);
         }
         ak-flow-executor::part(main) { border-radius: 0.875rem; }
         ak-flow-executor::part(challenge) {
-          --pf-global--FontWeight--overpass--semi-bold: 600;
+          --pf-global--FontWeight--normal: 600;
+          --pf-global--Color--light-100: #fff;
         }
         ak-flow-executor::part(branding) { padding-block: 2rem 1rem; }
         @media (width >= 70rem) and (height > 27.5rem) {
