@@ -15,7 +15,7 @@ from app.web import exception_handlers
 
 async def reserve(
     template_id: uuid.UUID,
-    _body: api_models.PreviewRequest,
+    body: api_models.PreviewRequest,
     request: fastapi.Request,
 ) -> AsyncIterator[uuid.UUID]:
     """Reserves capacity after validation, until the response ends.
@@ -23,6 +23,7 @@ async def reserve(
     Yields:
         The template to render.
     """
+    del body
     if site := installation.active(request):
         with site.outputs.reserve(request.state.session):
             yield template_id
