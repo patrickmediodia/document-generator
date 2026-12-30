@@ -104,7 +104,32 @@ function dynamicImport(name) {
   return `ImportExpression[source.value="${name}"], ImportExpression > TemplateLiteral[expressions.length=0] > TemplateElement[value.cooked="${name}"]`;
 }
 
+export const pdfAdapterImports = [
+  fluentOnly,
+  noTestCode,
+  noApiClient,
+  noRequests,
+  noApp,
+  noFeatures,
+  {
+    ...noStylesheets,
+    caseSensitive: true,
+    regex: String.raw`^(?!pdfjs-dist/web/pdf_viewer\.css$).*\.(css|less|sass|scss)$`,
+  },
+  {
+    ...approvedPackages(
+      String.raw`|pdfjs-dist(/web/pdf_viewer\.(mjs|css)|/build/pdf\.worker\.mjs\?url)?$`,
+    ),
+    caseSensitive: true,
+  },
+];
+
 export const moduleSyntax = [
+  {
+    selector:
+      'ImportExpression[source.value=/^pdfjs-dist/], ImportExpression > TemplateLiteral > TemplateElement[value.cooked=/^pdfjs-dist/]',
+    message: 'Use PDF.js only through the preview adapter.',
+  },
   {
     selector: `ImportDeclaration[source.value="react-hook-form/devtools"], ${dynamicImport('react-hook-form/devtools')}`,
     message: 'Keep the form developer tools out of the app.',
