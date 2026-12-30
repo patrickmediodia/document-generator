@@ -46,6 +46,14 @@ verification. Keep its credentials in memory only.
 ## Check readability
 
 Repeat at 320 and 1280 CSS pixels, in light and dark mode, then at 200%
-zoom. Block the trial artwork and remove the custom brand CSS in the trial
-admin interface. Reload and repeat. Check the heading, both paths, alerts,
-WebAuthn and recovery for clipping, contrast and visible focus.
+zoom. Check the heading, both paths, alerts, WebAuthn and recovery for
+clipping, contrast and visible focus. Record the rendered fonts and any
+wrapping. Compare sign-in with the approved preview in both themes.
+
+Check that the paper and pen appear on the panel and browser tab. In dark
+mode, check that neither the logo nor the wide illustration has rings.
+Resize across 1120 CSS pixels at default zoom. Check that the illustration
+disappears on the narrow side and never overlaps the form or footer.
+
+Block the trial artwork and remove the custom brand CSS in the trial
+admin interface. Reload and repeat the readability checks.

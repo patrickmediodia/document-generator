@@ -2,11 +2,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
 <style>
   rect.canvas { fill: #eaf3fc }
-  @media (prefers-color-scheme: dark) { rect.canvas { fill: #13233b } }
+  @media (prefers-color-scheme: dark) {
+    rect.canvas { fill: #13233b }
+    circle { display: none }
+  }
   @media (max-width: 1119px), (max-height: 440px) { .illustration { display: none } }
 </style>
 <rect class="canvas" width="100%" height="100%"/>
-<svg class="illustration" x="53%" width="40%" height="100%" viewBox="0 0 460 460">
+<svg class="illustration" x="56%" width="34%" height="100%" viewBox="0 0 460 460">
 <defs>
 <linearGradient id="back" x1="1" x2="0" y2="1"><stop stop-color="#86baff"/><stop offset=".5" stop-color="#3e82ed"/><stop offset="1" stop-color="#1949bc"/></linearGradient>
 <linearGradient id="front" x2="0.6" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#ecf4ff"/></linearGradient>

@@ -253,7 +253,10 @@ the whole instance. Its Microsoft stand-in always refuses access.
   directly, without WebAuthn. Keep that emergency procedure private. Do
   not use the trial as a deployment template.
 - The brand covers the dedicated host. Its styling uses native flow parts.
-  Repeat the checks after every authentik upgrade.
+  Authentik keeps the username field before Microsoft and asks for the
+  password separately. The panel prefers local Segoe UI or the system font.
+  Native controls can keep their own fonts. Repeat the checks after every
+  authentik upgrade.
 - Docker's VFS storage driver copies the image for each container. Allow
   at least 8 GB free after pulling the images. If startup reports an
   unhealthy service, check migration progress before restarting.

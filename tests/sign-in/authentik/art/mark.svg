@@ -1,7 +1,21 @@
-<!-- Marks the trial with a blue document. -->
+<!-- Marks the sign-in panel and browser tab with paper and pen. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <rect width="48" height="48" rx="10" fill="#0f6cbd"/>
-  <path d="M14 8h13l10 10v22H11V11q0-3 3-3" fill="white"/>
-  <path d="M27 8v10h10" fill="#9acaf6"/>
-  <path d="M16 23h15m-15 5h15m-15 5h10" stroke="#0f6cbd" stroke-width="2"/>
+  <linearGradient id="blue" x2="1" y2="1">
+    <stop stop-color="#62baff"/>
+    <stop offset="1" stop-color="#1949bc"/>
+  </linearGradient>
+  <rect x="7" y="7" width="27" height="36" rx="3" fill="url(#blue)" transform="rotate(-16 20 25)"/>
+  <rect x="10" y="5" width="27" height="36" rx="3" fill="#a9d9ff" transform="rotate(-5 23 23)"/>
+  <g transform="rotate(7 24 23)">
+    <path d="M14 5H31L38 12V38Q38 41 35 41H14Q11 41 11 38V8Q11 5 14 5" fill="#f5f9ff" stroke="#cfe0f7"/>
+    <path d="M31 5V12H38" fill="#a9d9ff"/>
+    <rect x="15" y="10" width="11" height="3" rx="1" fill="url(#blue)"/>
+    <path d="M16 18H33M16 22H33M16 26H27" stroke="#bad6f9" stroke-width="2" stroke-linecap="round"/>
+    <path d="M16 35Q23 27 19 35L25 32" fill="none" stroke="#3072d7"/>
+  </g>
+  <g transform="translate(44 16) rotate(37)">
+    <rect x="-2.5" width="5" height="24" rx="2.5" fill="url(#blue)"/>
+    <path d="M-2.5 22H2.5L0 28Z" fill="#173da1"/>
+    <path d="M-2.5 4H2.5" stroke="white"/>
+  </g>
 </svg>
