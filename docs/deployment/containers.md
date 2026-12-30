@@ -291,12 +291,22 @@ Restored copy 20261225-090000: 12 templates. It replaced 14 templates. Start the
 
 **If `save` makes no copy,** because the present library is damaged, keep the
 library as it is before you restore. With the app stopped, this copies the
-database and every file into a new folder inside your backup folder, named by
-the time:
+database, its recovery files and all uploads into a new folder named by the
+time. It leaves out the gallery and its keys. If the command fails, keep the
+app stopped and resolve the error before restoring.
 
 ```sh
 docker compose -f docker/compose.yaml stop app
-docker compose -f docker/compose.yaml run --rm --entrypoint cp backup -r /data "/backup/library-$(date +%Y%m%d-%H%M%S)"
+docker compose -f docker/compose.yaml run --rm --entrypoint python backup -c '
+import shutil
+import sys
+
+def exclude(path, names):
+    gallery = {"gallery", "gallery.key", "gallery.retired"}
+    return gallery if path == "/data" else set()
+
+shutil.copytree("/data", sys.argv[1], symlinks=True, ignore=exclude)
+' "/backup/library-$(date +%Y%m%d-%H%M%S)"
 ```
 
 `restore` cannot use that folder, but each uploaded file is in it, under
