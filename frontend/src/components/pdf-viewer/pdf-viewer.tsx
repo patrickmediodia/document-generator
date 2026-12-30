@@ -7,7 +7,7 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {ZoomInRegular, ZoomOutRegular} from '@fluentui/react-icons';
-import {useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 import {Reader} from './reader';
 interface Props {
@@ -33,6 +33,13 @@ const useStyles = makeStyles({
     padding: 0,
     borderRadius: 0,
     overflow: 'auto',
+    '::after': {display: 'none'},
+    ':focus-visible': {
+      outlineStyle: 'solid',
+      outlineWidth: tokens.strokeWidthThick,
+      outlineColor: tokens.colorStrokeFocus2,
+      outlineOffset: `calc(-1 * ${tokens.strokeWidthThick})`,
+    },
     scrollbarGutter: 'stable',
     overflowAnchor: 'none',
     flexGrow: 1,
@@ -41,21 +48,15 @@ const useStyles = makeStyles({
   },
 });
 export function PdfViewer({bytes, onReady, onFailure}: Props): ReactElement {
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [label, setLabel] = useState('');
   const readerRef = useRef<Reader | null>(null);
   const callbacksRef = useRef({ready: onReady, failure: onFailure});
   useLayoutEffect(() => {
     callbacksRef.current = {ready: onReady, failure: onFailure};
   });
-  useLayoutEffect(() => {
-    const host = scrollRef.current;
-    if (!host) {
-      return undefined;
-    }
-    const instance = new Reader(host, setLabel);
-    readerRef.current = instance;
-    return () => instance.dispose();
+  const attachReader = useCallback((host: HTMLDivElement | null) => {
+    readerRef.current?.dispose();
+    readerRef.current = host ? new Reader(host, setLabel) : null;
   }, []);
   useLayoutEffect(() => {
     if (!bytes) {
@@ -98,7 +99,7 @@ export function PdfViewer({bytes, onReady, onFailure}: Props): ReactElement {
         appearance="subtle"
         focusMode="tab-only"
         role="region"
-        ref={scrollRef}
+        ref={attachReader}
         aria-label="Preview"
         className={styles.scroll}
       />
