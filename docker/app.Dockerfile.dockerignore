@@ -25,6 +25,7 @@
 !frontend/index.html
 !frontend/package.json
 !frontend/package-lock.json
+!frontend/public/pdfjs-license.txt
 # The build takes only what the page imports.
 !frontend/src
 !frontend/tsconfig.json

@@ -34,7 +34,8 @@ This agreement is between {{company_name}} and {{client_name}}.
 ```
 
 Save the file as `.docx`, choose **Upload** and select the file. Open its
-card, fill in the two names and choose **Download Word file**.
+card and choose **Use this template**. Fill in the two names and choose
+**Download Word file**.
 See [Using the app](docs/user-guide/using.md) for dates, lists and other fields.
 
 ## Your documents stay with you
