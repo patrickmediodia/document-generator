@@ -83,6 +83,7 @@ export function TemplateCard({
   deleting,
   onDelete,
   onShowFingerprint,
+  onPreview,
 }: TemplateCardProps): ReactElement {
   const layout = useCardStyles();
   const styles = useStyles();
@@ -108,6 +109,7 @@ export function TemplateCard({
           template={template}
           marked={marked}
           className={styles.link}
+          onPreview={onPreview}
         />
         <Caption1 className={styles.detail}>
           {fieldCount === 1 ? '1 field' : `${fieldCount} fields`}

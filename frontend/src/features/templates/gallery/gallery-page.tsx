@@ -68,8 +68,8 @@ export function GalleryPage({
   const {headingRef, uploadButtonRef, fileInputRef, searchRef, moreButtonRef} =
     refs;
   const {view, search, setSearch, fromBin, messages} = useGallerySession();
-  const dialogs = useTemplateDialogs(!isShown);
-  const isCovered = !isShown || dialogs.fingerprinted !== undefined;
+  const dialogs = useTemplateDialogs(!isShown, headingRef);
+  const isCovered = !isShown || dialogs.selection !== undefined;
   const {list, templates, arrivedAt, isSettled, reload} = useServerList({
     query: galleryQuery,
     isCovered,
@@ -140,6 +140,7 @@ export function GalleryPage({
         deleting={deleting}
         onDelete={onDelete}
         onShowFingerprint={dialogs.showFingerprint}
+        onPreview={dialogs.showPreview}
       />
       {invitesDrop && <DropOverlay />}
       <TemplateDialogs {...dialogs} />

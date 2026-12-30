@@ -259,14 +259,23 @@ test('opens from anywhere on a card but its buttons', async ({
   expect(new URL(page.url()).pathname).toBe('/');
 
   // The name is a real link, so it opens in a new tab too.
-  const opening = context.waitForEvent('page');
-  await page
-    .getByRole('link', {name: 'Invoice'})
-    .click({modifiers: ['ControlOrMeta']});
-  await expectForm(await opening, 'Invoice');
-  expect(new URL(page.url()).pathname).toBe('/');
+  const link = page.getByRole('link', {name: 'Invoice'});
+  await expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+  for (const click of [
+    () => link.click({modifiers: ['ControlOrMeta']}),
+    () => link.click({button: 'middle'}),
+  ]) {
+    const opening = context.waitForEvent('page');
+    await click();
+    const other = await opening;
+    await expectForm(other, 'Invoice');
+    await other.close();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  }
 
   await page.mouse.click(card.x + 20, card.y + 20);
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Invoice');
 });
 

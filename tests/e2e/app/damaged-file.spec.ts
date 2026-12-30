@@ -24,6 +24,7 @@ test('says how to repair a damaged file', async ({page, request}) => {
 
   await page.goto('/');
   await page.getByRole('link', {name: 'Invoice'}).click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('button', {name: 'Download Word file'}).click();
   // Both fields are blank, which the form asks about first.
   await page.getByRole('button', {name: 'Download', exact: true}).click();

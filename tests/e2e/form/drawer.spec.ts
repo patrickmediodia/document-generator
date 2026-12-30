@@ -27,6 +27,7 @@ async function openFromCard(page: Page) {
   await page.goto('about:blank');
   await page.goto('/');
   await card(page, 'Invoice').click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Invoice');
 }
 
@@ -72,8 +73,13 @@ test('stays open through a double click on a card', async ({page}) => {
   await addTemplates(page.request, 'Invoice', 'Offer');
   await page.goto('/');
 
-  // The first card is beside the drawer, where the second click lands.
   await card(page, 'Offer').dblclick({delay: 100});
+  await expect(
+    page.getByRole('dialog', {name: 'Preview of Offer'}),
+  ).toBeVisible();
+  await page
+    .getByRole('button', {name: 'Use this template'})
+    .dblclick({delay: 100});
 
   await expectForm(page, 'Offer');
   // A drawer that took the second click as a close has slid away by now.
@@ -129,6 +135,7 @@ test('focuses the title while a later form loads', async ({page}) => {
   await page.route('/api/templates/*', () => undefined);
 
   await card(page, 'Invoice').click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
 
   await expect(
     page.getByRole('heading', {name: 'Template', exact: true}),

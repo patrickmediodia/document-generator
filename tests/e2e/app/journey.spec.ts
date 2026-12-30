@@ -119,6 +119,15 @@ async function uploadAndOpen(page: Page) {
     buffer: formDocument(everyKind),
   });
   await page.getByRole('link', {name: 'Offer', exact: true}).click();
+  await expect(
+    page.getByRole('dialog', {name: 'Preview of Offer', exact: true}),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Fields are blank in this preview.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Close'})).toBeFocused();
+  await expect(page).toHaveURL('/');
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Offer');
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
 }

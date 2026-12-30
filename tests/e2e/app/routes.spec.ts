@@ -44,11 +44,7 @@ async function openBinWithSlowCode(page: Page) {
   release();
 }
 
-test('preloads only code and asks once for each page', async ({
-  page,
-  request,
-}) => {
-  await addTemplates(request, 'Offer');
+function recordApiPaths(page: Page) {
   const asked: string[] = [];
   page.on('request', (sent) => {
     const path = new URL(sent.url()).pathname;
@@ -56,6 +52,15 @@ test('preloads only code and asks once for each page', async ({
       asked.push(path);
     }
   });
+  return asked;
+}
+
+test('preloads only code and asks once for each page', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Offer');
+  const asked = recordApiPaths(page);
   await page.goto('/');
   const link = page.getByRole('link', {name: 'Offer'});
   await expect(link).toBeVisible();
@@ -65,6 +70,7 @@ test('preloads only code and asks once for each page', async ({
   await code;
   expect(asked).toStrictEqual(['/api/templates']);
   await link.click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
   await page.getByRole('button', {name: 'Close'}).click();
   await expect(link).toBeFocused();
@@ -168,6 +174,7 @@ test('shows the bin title after discarding answers two steps back', async ({
   await page.goto('/recycle-bin');
   await page.getByRole('link', {name: 'Templates'}).click();
   await page.getByRole('link', {name: 'Offer'}).click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
 

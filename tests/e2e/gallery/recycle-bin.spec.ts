@@ -389,6 +389,7 @@ test.describe(() => {
 async function fillIn(page: Page, name: string) {
   await page.goto('/');
   await page.getByRole('link', {name, exact: true}).click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada Lovelace');
 }
 

@@ -15,6 +15,7 @@ import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 async function openForm(page: Page, name: string) {
   await page.getByRole('link', {name, exact: true}).click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
 }
 

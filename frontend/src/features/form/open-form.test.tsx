@@ -197,6 +197,9 @@ test('the Close button goes back to the gallery that the form was opened from', 
   renderApp(library([text('Name')]));
   await screen.findByRole('link', {name: 'Offer'});
   fireEvent.click(screen.getByRole('link', {name: 'Offer'}));
+  fireEvent.click(
+    await screen.findByRole('button', {name: 'Use this template'}),
+  );
   await screen.findByLabelText('Close');
   const back = vi.spyOn(window.history, 'back');
 
