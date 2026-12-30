@@ -240,7 +240,7 @@ def test_stale_client(
 def test_disconnect(site: testclient.TestClient, template: str) -> None:
     """Dropping the open stream cancels its claim and frees its place."""
     for _ in range(3):
-        with _ready(site, template + "/documents") as (path, _stream):
+        with _ready(site, template + "/documents") as (path, _):
             pass
         _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
 
@@ -324,7 +324,7 @@ def test_restart(
     ) as site:
         template = _upload(site, issuer)
         cookie = "__Host-session=" + site.cookies["__Host-session"]
-        with _ready(site, template + "/documents") as (path, _stream):
+        with _ready(site, template + "/documents") as (path, _):
             pass
     with testclient.TestClient(
         apps.create(data_directory),
@@ -421,3 +421,16 @@ def test_reserved_name(
         file = site.get(path, headers=_FRAME)
         assert file.headers["content-disposition"].endswith("'_NUL.docx")
         assert list(stream) == [b"released\n"]
+
+
+def test_invalid_answers(site: testclient.TestClient, template: str) -> None:
+    """Failed generation frees both places for fresh submissions."""
+    url = template + "/documents"
+    for _ in range(2):
+        _refused(
+            site.post(url, json={"answers": {"name:a": True}}),
+            422,
+            "invalid_answers",
+        )
+    with _ready(site, url), _ready(site, url):
+        pass
