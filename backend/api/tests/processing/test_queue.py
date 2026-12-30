@@ -19,6 +19,7 @@ from starlette import types
 
 from app import api_models
 from app import config
+from app.processing import checking
 from app.processing import uploads
 from app.processing import work_queue
 from app.web import dependencies
@@ -84,17 +85,22 @@ class _Programs:
         self.running.discard(content)
         return _RESULT
 
+    def remember(
+        self, identifier: uuid.UUID, sha256: str, scan: results.Accepted
+    ) -> None:
+        """Leaves all filling gates in place."""
+
     def finish(self, content: bytes) -> None:
         """Lets a held check end."""
         self._gates[content].set()
 
-    async def find_fields(self, content: bytes) -> results.Accepted:
+    async def find_fields(self, source: checking.Source) -> results.Accepted:
         """Records the start of a filling and waits if fillings are held.
 
         Returns:
             One field.
         """
-        del content
+        del source
         gate = asyncio.Event()
         self.fillings.append(gate)
         if self.hold_fillings:
