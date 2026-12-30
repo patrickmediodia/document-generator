@@ -15,6 +15,7 @@ import type {ReactElement} from 'react';
 
 import {countsOncePerPress} from '@/components/repeated-presses';
 
+import {columns, narrow} from './table-layout';
 import {formatDate} from '../format-date';
 import {
   DeleteButton,
@@ -22,8 +23,6 @@ import {
   TemplateName,
 } from './template-controls';
 import type {TemplateResults} from './template-controls';
-
-const narrow = '@media (max-width: 679px)';
 
 const screenReaderOnlyHeaders = {
   position: 'absolute',
@@ -50,11 +49,11 @@ const useStyles = makeStyles({
       },
     },
   },
-  fields: {width: '12%'},
-  date: {width: '20%'},
-  hash: {width: '18%'},
+  fields: {width: columns.fields},
+  date: {width: columns.date},
+  hash: {width: columns.hash},
   actions: {
-    width: '72px',
+    width: columns.actions,
     [narrow]: {gridColumn: '2', gridRow: '1 / span 4', width: 'auto'},
   },
   row: {

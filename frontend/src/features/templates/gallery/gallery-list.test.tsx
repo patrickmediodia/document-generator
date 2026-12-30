@@ -4,6 +4,7 @@ import {act, fireEvent, screen} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
+  later,
   listOf,
   noAnswer,
   refusal,
@@ -53,19 +54,74 @@ function chooseTable() {
   );
 }
 
-test('announces loading and shows placeholders after one second', async () => {
+function placeholders() {
+  return screen.queryByRole('progressbar', {hidden: true});
+}
+
+test('keeps one 200 ms wait and one announcement across switches', async () => {
+  const switchAt = 100;
   vi.useFakeTimers();
   const {announce} = renderGallery(noAnswer);
+  await act(() => vi.advanceTimersByTimeAsync(switchAt));
   chooseTable();
-
   expect(screen.getByText('Loading templates…')).toBeDefined();
-  expect(announce.mock.calls[0]?.[0]).toBe('Loading templates…');
   expect(uploadButton().disabled).toBe(true);
-  await act(() => vi.advanceTimersByTimeAsync(999));
-  expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(199 - switchAt));
+  expect(placeholders()).toBeNull();
 
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(screen.getByRole('progressbar', {hidden: true})).toBeDefined();
+  expect(placeholders()).not.toBeNull();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
+  fireEvent.click(screen.getByRole('menuitemradio', {name: 'Gallery'}));
+  expect(placeholders()).not.toBeNull();
+  expect(announce.mock.calls.map(([message]) => message)).toStrictEqual([
+    'Loading templates…',
+  ]);
+});
+
+test('starts a fresh wait on retry and clears placeholders for an empty list', async () => {
+  vi.useFakeTimers();
+  const first = later();
+  const retry = later();
+  let pending = first;
+  renderGallery(() => pending.answer);
+  await act(() => vi.advanceTimersByTimeAsync(199));
+  expect(placeholders()).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(placeholders()).not.toBeNull();
+  first.send(refusal(503, 'Try later.'));
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(placeholders()).toBeNull();
+  pending = retry;
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+  await act(() => vi.advanceTimersByTimeAsync(199));
+  expect(placeholders()).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(placeholders()).not.toBeNull();
+  retry.send(listOf());
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(screen.getByText('Add your first template')).toBeDefined();
+  expect(placeholders()).toBeNull();
+});
+
+test('skips placeholders for fast results and a slow background refresh', async () => {
+  vi.useFakeTimers();
+  const first = later();
+  let pending = first;
+  const {comeBack, requests} = renderGallery(() => pending.answer);
+  await act(() => vi.advanceTimersByTimeAsync(150));
+  expect(placeholders()).toBeNull();
+  first.send(listOf(summary('Invoice')));
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(cardNames()).toStrictEqual(['Invoice']);
+  pending = later();
+  comeBack();
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect(await requests()).toHaveLength(2);
+  expect(cardNames()).toStrictEqual(['Invoice']);
+  expect(screen.queryByText('Loading templates…')).toBeNull();
+  expect(placeholders()).toBeNull();
 });
 
 test('invites the first upload when the library is empty', async () => {

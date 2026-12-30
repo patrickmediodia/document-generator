@@ -30,7 +30,7 @@ export function TemplateCollection({
   ...actions
 }: TemplateCollectionProps): ReactElement {
   if (list.status === 'loading') {
-    return <LoadingTemplates />;
+    return <LoadingTemplates view={view} />;
   }
   if (list.status === 'failed') {
     return <LoadFailed reason={list.reason} onRetry={onRetry} />;
