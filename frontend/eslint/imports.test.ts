@@ -31,7 +31,7 @@ const faults: Fault[] = [
   {
     fault: 'a local CSS file in the adapter',
     file: adapter,
-    code: "import './wrong.css';",
+    code: "import './wrong.CsS';",
     rule: 'no-restricted-imports',
   },
   {
