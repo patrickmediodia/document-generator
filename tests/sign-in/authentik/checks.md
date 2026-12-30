@@ -1,6 +1,6 @@
 # Check the branded trial in Chromium
 
-Use [fresh trial data](../../../docs/authentik.md#try-the-branded-flow).
+Use [fresh trial data](../../../docs/security/authentik.md#try-the-branded-flow).
 Keep credentials, invitations, redirects and session responses private.
 Turn off traces, recording and network logs. Use a new browser context for
 each case. In DevTools, enable a virtual CTAP2 authenticator with user
@@ -31,10 +31,10 @@ verification. Keep its credentials in memory only.
 3. With a fresh member, cancel WebAuthn setup. Check that neither service
    has signed you in. Complete setup, then end the provider session. Try
    again without the key, then with it. Repeat for the administrator.
-4. Run the [access checks](../../../docs/authentik.md#check-access) with the
+4. Run the [access checks](../../../docs/security/authentik.md#check-access) with the
    three seeded accounts. Repeat sign-in and logout in the same context.
    Confirm that ending all provider sessions ends access across browsers.
-5. Compare the [provider settings](../../../docs/authentik.md#provider-settings)
+5. Compare the [provider settings](../../../docs/security/authentik.md#provider-settings)
    with the original trial. Check the exact discovery issuer against the
    API setting. In a disposable browser test, replace only the callback's
    `iss` with the other issuer. Expect sign-in failure and a null person.

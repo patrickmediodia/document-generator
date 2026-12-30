@@ -9,6 +9,7 @@ import {expectForm} from '../helpers/form-template';
 import {addDocument, test} from '../helpers/library';
 import {differingDocument, valuedDocument} from '../helpers/starting-template';
 import {bodyOf, textOf} from '../helpers/word-file';
+import {openPendingPreview} from '../helpers/hold-requests';
 
 async function openTemplate(
   page: Page,
@@ -112,4 +113,29 @@ test('starts differing places and prompts empty, and says so of boxes', async ({
     'Used in 2 places. Ticked in only some places in the template. Your answer applies to all',
   );
   await expect(page.getByText('2 blank fields')).toBeVisible();
+});
+
+test.describe(() => {
+  test.use({hasTouch: true, viewport: {width: 320, height: 568}});
+  test('previews by touch and opens the selected form once with its original values', async ({
+    page,
+    request,
+  }) => {
+    const id = await addDocument(request, 'Offer', valuedDocument());
+    await page.goto('/');
+    const link = page.getByRole('link', {name: 'Offer', exact: true});
+    await expect(link).toHaveAttribute('href', `/templates/${id}`);
+    const entries = await page.evaluate(() => window.history.length);
+    await openPendingPreview(page, () => link.tap());
+    await expect(
+      page.getByRole('dialog', {name: 'Preview of Offer'}),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', {name: 'Terms'})).toHaveCount(0);
+    expect(await page.evaluate(() => window.history.length)).toBe(entries);
+    await page.getByRole('button', {name: 'Use this template'}).tap();
+    await expectForm(page, 'Offer');
+    await expect(page).toHaveURL(`/templates/${id}`);
+    expect(await page.evaluate(() => window.history.length)).toBe(entries + 1);
+    await expectTemplateValues(page);
+  });
 });

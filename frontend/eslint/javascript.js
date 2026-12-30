@@ -3,7 +3,7 @@
  *
  * Forbids code that is hard to read or easy to get wrong: long functions,
  * functions with more than 8 paths through them, deep nesting, forgotten console
- * messages and lint turned off without a reason. Tests may have long functions.
+ * messages and inline ESLint directives. Tests may have long functions.
  *
  * Also lists browser globals, such as name, that only application code must not
  * use, because a forgotten variable would silently become one of them.
@@ -25,14 +25,16 @@ export const confusingGlobals = [
   'top',
 ].map((name) => ({name, message: 'Declare a variable, or write window.'}));
 
+export const linterOptions = {
+  noInlineConfig: true,
+  reportUnusedDisableDirectives: 'error',
+  reportUnusedInlineConfigs: 'error',
+};
+
 export const everyFile = {
   extends: [js.configs.all, comments.recommended],
   rules: {
-    '@eslint-community/eslint-comments/no-use': [
-      'error',
-      {allow: ['eslint-disable-line', 'eslint-disable-next-line']},
-    ],
-    '@eslint-community/eslint-comments/require-description': 'error',
+    '@eslint-community/eslint-comments/no-use': 'error',
     complexity: ['error', 8],
     curly: ['error', 'all'],
     eqeqeq: ['error', 'always', {null: 'ignore'}],

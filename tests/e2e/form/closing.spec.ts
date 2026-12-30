@@ -5,9 +5,10 @@
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
+import {openRecycleBin} from '../helpers/toolbar';
 import {chooseFile} from '../helpers/files';
 import {expectForm, openForm} from '../helpers/form-template';
-import {holdRequests} from '../helpers/hold-requests';
+import {holdRequests, openPendingPreview} from '../helpers/hold-requests';
 import {
   addDocument,
   addTemplates,
@@ -62,10 +63,11 @@ async function openFromCard(page: Page, isDeeper = false) {
   await page.goto('about:blank');
   await page.goto('/');
   if (isDeeper) {
-    await page.getByRole('link', {name: 'Recycle bin'}).click();
+    await openRecycleBin(page);
     await page.getByRole('link', {name: 'Templates'}).click();
   }
-  await card(page, 'Offer').click();
+  await openPendingPreview(page, () => card(page, 'Offer').click());
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Offer');
 }
 
@@ -168,7 +170,8 @@ for (const {way, close, isDeeper} of ways) {
     await button(page, 'Discard answers').click();
 
     await returnFromDiscard(page, isDeeper);
-    await card(page, 'Offer').click();
+    await openPendingPreview(page, () => card(page, 'Offer').click());
+    await page.getByRole('button', {name: 'Use this template'}).click();
     await expect(client(page)).toHaveValue('');
   });
 }
@@ -189,7 +192,8 @@ test('keeps to the app after the same address was loaded again', async ({
   await addTemplates(page.request, 'Offer');
   await page.goto('/');
   await loadAgain(page);
-  await card(page, 'Offer').click();
+  await openPendingPreview(page, () => card(page, 'Offer').click());
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Offer');
   const before = await type(page);
 
@@ -429,21 +433,20 @@ test('asks about a date typed in part', async ({page}) => {
   await expect(button(page, 'Keep editing')).toBeFocused();
 });
 
-test('asks about a first digit of a date before its key is up', async ({
-  page,
-  browserName,
-}) => {
-  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-  test.skip(browserName !== 'chromium', 'The others report no such part.');
-  await openFromCard(page);
-  await page.getByLabel('Start date').focus();
+test(
+  'asks about a first digit of a date before its key is up',
+  {tag: '@chromium-only'},
+  async ({page}) => {
+    await openFromCard(page);
+    await page.getByLabel('Start date').focus();
 
-  await page.keyboard.down('1');
-  await page.keyboard.press('Escape');
-  await page.keyboard.up('1');
+    await page.keyboard.down('1');
+    await page.keyboard.press('Escape');
+    await page.keyboard.up('1');
 
-  await expect(button(page, 'Keep editing')).toBeFocused();
-});
+    await expect(button(page, 'Keep editing')).toBeFocused();
+  },
+);
 
 test('closes a dialog of the form for the question', async ({page}) => {
   await openFromCard(page);
@@ -506,13 +509,8 @@ test('is left only when the browser asks, and reloads empty', async ({
   expect(asked).toBe('beforeunload');
 });
 
-test.describe(() => {
+test.describe('deleted template', {tag: '@no-firefox'}, () => {
   test.use(causesErrors(errorStatus(404)));
-  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-  test.skip(
-    ({browserName}) => browserName === 'firefox',
-    'Firefox does not log an answer with an error status.',
-  );
 
   test('leaves out the download for a deleted template', async ({page}) => {
     await openForm(page, page.request, {text: ['Client']});
@@ -560,7 +558,8 @@ test.describe(() => {
       });
     });
     await button(page, 'Show template').click();
-    await card(page, 'Invoice').click();
+    await openPendingPreview(page, () => card(page, 'Invoice').click());
+    await page.getByRole('button', {name: 'Use this template'}).click();
     await expectForm(page, 'Invoice');
     await client(page).fill('Ada Lovelace');
 
@@ -600,13 +599,7 @@ test('has focus on "Clear answers" after "Cancel" by mouse', async ({page}) => {
   await expect(button(page, 'Keep editing')).toBeFocused();
 });
 
-test.describe(() => {
-  // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-  test.skip(
-    ({browserName}) => browserName !== 'chromium',
-    'Only Chromium can slow its processor.',
-  );
-
+test.describe('processor throttling', {tag: '@chromium-only'}, () => {
   test('goes by the answers of the very moment on a slow processor', async ({
     page,
   }) => {
@@ -695,7 +688,8 @@ test('asks on immediate Back during a download and keeps later edits', async ({
 }) => {
   await addDocument(page.request, 'Offer', formDocument({checkbox: ['Paid']}));
   await page.goto('/');
-  await card(page, 'Offer').click();
+  await openPendingPreview(page, () => card(page, 'Offer').click());
+  await page.getByRole('button', {name: 'Use this template'}).click();
   const release = await holdRequests(page, '/api/templates/*/documents');
   await downloadAndGoBack(page);
   await button(page, 'Keep editing').click();

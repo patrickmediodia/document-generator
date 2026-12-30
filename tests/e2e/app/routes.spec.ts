@@ -3,7 +3,8 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
-import {holdRequests} from '../helpers/hold-requests';
+import {openRecycleBin} from '../helpers/toolbar';
+import {holdRequests, openPendingPreview} from '../helpers/hold-requests';
 import {addDocument, addTemplates, test} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
@@ -23,6 +24,14 @@ test('opens saved addresses with either ending and on reload', async ({
     const heading = page.getByRole('heading', {name, level: 1, exact: true});
     await page.goto(path);
     await expect(heading).toBeVisible();
+    const banner = page.getByRole('banner', {includeHidden: true});
+    const logo = banner.getByAltText('', {exact: true});
+    await expect(logo).toBeVisible();
+    const origin = await logo.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      return new URL(image.currentSrc).origin;
+    });
+    expect(origin).toBe(new URL(page.url()).origin);
     await page.reload();
     await expect(heading).toBeVisible();
   }
@@ -35,7 +44,7 @@ test('opens saved addresses with either ending and on reload', async ({
 async function openBinWithSlowCode(page: Page) {
   const release = await holdRequests(page, /\/recycle-bin-[^/]+\.js$/u);
   const listed = page.waitForResponse('/api/recycle-bin');
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await listed;
   await expect(page.getByText('Loading the recycle bin…')).toBeVisible();
   // The list goes stale while the code is still on its way.
@@ -43,11 +52,7 @@ async function openBinWithSlowCode(page: Page) {
   release();
 }
 
-test('preloads only code and asks once for each page', async ({
-  page,
-  request,
-}) => {
-  await addTemplates(request, 'Offer');
+function recordApiPaths(page: Page) {
   const asked: string[] = [];
   page.on('request', (sent) => {
     const path = new URL(sent.url()).pathname;
@@ -55,6 +60,15 @@ test('preloads only code and asks once for each page', async ({
       asked.push(path);
     }
   });
+  return asked;
+}
+
+test('preloads only code and asks once for each page', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Offer');
+  const asked = recordApiPaths(page);
   await page.goto('/');
   const link = page.getByRole('link', {name: 'Offer'});
   await expect(link).toBeVisible();
@@ -63,7 +77,8 @@ test('preloads only code and asks once for each page', async ({
   await link.hover();
   await code;
   expect(asked).toStrictEqual(['/api/templates']);
-  await link.click();
+  await openPendingPreview(page, () => link.click());
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
   await page.getByRole('button', {name: 'Close'}).click();
   await expect(link).toBeFocused();
@@ -73,7 +88,8 @@ test('preloads only code and asks once for each page', async ({
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
   expect(asked).toStrictEqual([
     '/api/templates',
-    expect.stringMatching(/^\/api\/templates\//u),
+    expect.stringMatching(/^\/api\/templates\/[^/]+\/pdfs$/u),
+    expect.stringMatching(/^\/api\/templates\/[^/]+$/u),
     '/api/templates',
     '/api/recycle-bin',
   ]);
@@ -90,7 +106,7 @@ test('starts bin data before its code arrives and retries only on request', asyn
     {times: 1},
   );
   const listed = page.waitForResponse('/api/recycle-bin');
-  await page.getByRole('link', {name: 'Recycle bin'}).click();
+  await openRecycleBin(page);
   await listed;
   await expect(page.getByText('Loading the recycle bin…')).toBeVisible();
   release();
@@ -166,7 +182,10 @@ test('shows the bin title after discarding answers two steps back', async ({
   await addTemplates(request, 'Offer');
   await page.goto('/recycle-bin');
   await page.getByRole('link', {name: 'Templates'}).click();
-  await page.getByRole('link', {name: 'Offer'}).click();
+  await openPendingPreview(page, () =>
+    page.getByRole('link', {name: 'Offer'}).click(),
+  );
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada');
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
 
@@ -177,4 +196,37 @@ test('shows the bin title after discarding answers two steps back', async ({
     page.getByRole('heading', {name: 'Recycle bin', exact: true}),
   ).toBeVisible();
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
+});
+
+test('opens the bin in a separate tab with a modified click', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name: 'More', exact: true}).click();
+  const bin = page.getByRole('menuitem', {name: 'Recycle bin'});
+  await expect(bin).toHaveAttribute('href', '/recycle-bin');
+  const opened = context.waitForEvent('page');
+  await bin.click({modifiers: ['ControlOrMeta']});
+  const other = await opened;
+  await expect(other.getByRole('heading', {level: 1})).toHaveText(
+    'Recycle bin',
+  );
+  await expect(page).toHaveURL('/');
+  await other.close();
+});
+
+test('returns to More and revisits the bin with browser history', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openRecycleBin(page);
+  const heading = page.getByRole('heading', {level: 1, name: 'Recycle bin'});
+  await expect(heading).toBeFocused();
+  await page.goBack();
+  await expect(
+    page.getByRole('button', {name: 'More', exact: true}),
+  ).toBeFocused();
+  await page.goForward();
+  await expect(heading).toBeFocused();
 });

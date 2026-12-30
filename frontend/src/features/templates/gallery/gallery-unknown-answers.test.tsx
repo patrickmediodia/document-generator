@@ -8,8 +8,9 @@ import {
   listOf,
   refusal,
   summary,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {
+  galleryMessage,
   chooseFiles,
   renderGallery,
   resetPage,
@@ -88,8 +89,10 @@ test.each([
 
   chooseFiles(wordFile('Lease.docx'));
 
-  await expect(screen.findByRole('group')).resolves.toBeDefined();
-  expect(screen.getByRole('group').textContent).toContain(
+  await expect(
+    screen.findByRole('button', {name: 'Dismiss'}),
+  ).resolves.toBeDefined();
+  expect(galleryMessage().textContent).toContain(
     'The template may have been saved.',
   );
 });

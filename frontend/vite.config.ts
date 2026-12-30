@@ -40,6 +40,8 @@ export default defineConfig({
     }),
     react(),
   ],
+  // Discover the lazy reader before Vite can restart optimization on first use.
+  optimizeDeps: {include: ['pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs']},
   build: {
     // A few hundred bytes shared by two later parts go into one that is always
     // there, and make no file of their own.

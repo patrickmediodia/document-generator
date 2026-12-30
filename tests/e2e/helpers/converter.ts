@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 import {expect} from '@playwright/test';
+import type {Page} from '@playwright/test';
 
 import {test as base} from './library';
 
@@ -24,7 +25,7 @@ interface Converter {
 type Mode = 'convert' | 'fail' | 'hold';
 
 /** Starts a converter's process, which is not yet connected. */
-function spawnConverter(mode: Mode): Converter {
+function spawnConverter(mode: Mode, page: Page): Converter {
   const process = spawn(
     'uv',
     [
@@ -40,6 +41,10 @@ function spawnConverter(mode: Mode): Converter {
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   );
+  function terminate() {
+    process.kill();
+  }
+  page.once('close', terminate);
   let written = '';
   process.stdout.setEncoding('utf8');
   process.stdout.on('data', (text: string) => {
@@ -50,10 +55,11 @@ function spawnConverter(mode: Mode): Converter {
       await expect.poll(() => written.split('\n')).toContain(line);
     },
     async stop() {
+      page.off('close', terminate);
       // One that has ended by itself sends no second "exit".
       if (process.exitCode === null && process.signalCode === null) {
         const ended = once(process, 'exit');
-        process.kill();
+        terminate();
         await ended;
       }
     },
@@ -66,11 +72,10 @@ interface ConverterFixtures {
 }
 
 export const test = base.extend<ConverterFixtures>({
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads what a fixture needs from this pattern: here, nothing.
-  startConverter: async ({}, use) => {
+  startConverter: async ({page}, use) => {
     const started: Converter[] = [];
     await use(async (mode) => {
-      const converter = spawnConverter(mode);
+      const converter = spawnConverter(mode, page);
       // Before the wait, so that one that never connects is stopped too.
       started.push(converter);
       await converter.says('connected');

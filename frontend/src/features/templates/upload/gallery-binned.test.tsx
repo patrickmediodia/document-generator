@@ -12,8 +12,9 @@ import {
   summary,
   templateAnswer,
   summaryIn,
-} from '../api-answers.test-helper';
+} from '@/lib/api-answers.test-helper';
 import {
+  galleryMessage,
   chooseFiles,
   hasFocus,
   renderGallery,
@@ -47,7 +48,7 @@ test('says that the uploaded file is in the recycle bin', async () => {
   const date = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium'}).format(
     new Date(deletedAt),
   );
-  expect(screen.getByRole('group').textContent).toContain(
+  expect(galleryMessage().textContent).toContain(
     `It is called "Invoice" and was deleted on ${date}. Your file "Invoice copy.docx" is exactly the same, so nothing was added.`,
   );
   // A deleted template gets no card.
@@ -113,7 +114,7 @@ test('offers the template that has the name now first', async () => {
   const renamed = {...summary('Invoice (2)'), id: invoice.id};
   await uploadBinned(current, renamed);
 
-  const message = screen.getByRole('group');
+  const message = galleryMessage();
   expect(message.textContent).toContain('This file is in the recycle bin.');
   expect(message.textContent).toContain(
     'Another template is called "Invoice" now, and may have replaced it.',
@@ -156,7 +157,8 @@ test('points to the recycle bin when the library is full', async () => {
   chooseFiles(wordFile('Invoice.docx'));
 
   await screen.findByText(full);
+  fireEvent.click(screen.getByRole('button', {name: 'More'}));
   expect(
-    screen.getByRole('link', {name: 'Recycle bin'}).getAttribute('href'),
+    screen.getByRole('menuitem', {name: 'Recycle bin'}).getAttribute('href'),
   ).toBe('/recycle-bin');
 });

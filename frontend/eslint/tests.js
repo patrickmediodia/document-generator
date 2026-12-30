@@ -82,7 +82,6 @@ export const browserTests = {
 
 /** Vitest also runs *.spec.* files, which get no unit test rules. */
 export const specNamedUnitTests = {
-  linterOptions: {noInlineConfig: true},
   rules: {
     'no-restricted-syntax': [
       'error',

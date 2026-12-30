@@ -132,7 +132,7 @@ def test_a_request_over_the_limit_is_refused_until_others_end(
 
 def test_documented_commands_have_the_same_limit() -> None:
     """Checks the commands that people copy."""
-    guide = (_ROOT / "docs/development.md").read_text()
+    guide = (_ROOT / "docs/development/getting-started.md").read_text()
     commands = re.findall(r"^.*uvicorn app\.main:app.*$", guide, re.MULTILINE)
 
     assert commands

@@ -1,0 +1,92 @@
+# Using the app
+
+[Start the app and make a template](../../README.md#start-the-app).
+Keep it private to this computer with sign-in off.
+
+## Add fields in Word
+
+You can combine [names in double braces](../../README.md#make-a-template)
+with content controls from Word's Developer tab.
+
+| In Word | In the form |
+| --- | --- |
+| Plain or rich text | Text box |
+| Date picker | Date |
+| Drop-down list | List of choices |
+| Combo box | List of choices, or type your own |
+| Check box | Check box |
+
+## Your templates
+
+The page shows each template as a card with its name, how many fields the app
+found and when you uploaded it.
+
+- **Find** one by typing part of its name in the search box.
+- **Add** one with **Upload**, or by dropping a `.docx` or `.dotx` file anywhere
+  on the page. Upload one file at a time. If the app left anything in the
+  document as it was, it lists it once, after the upload.
+- **Delete** one with the button on its card. It goes to the recycle bin, and
+  the message has "Undo". For 30 days, everyone can restore it from "Recycle
+  bin" or delete it there for good.
+
+When something fails, the page says why and what to do next. It follows your
+system's light or dark setting, and everything works by keyboard.
+
+## Preview a template
+
+Select a card to see the whole document with blank fields. Text outside the
+fields stays in place. The preview needs the [PDF converter](pdf.md).
+Page breaks can change when you fill in the form.
+
+- To read later pages, scroll inside the preview. With a keyboard, Tab to the
+  document and use Page Down or Page Up.
+- To enlarge the text, choose **Zoom in**. Use **Fit to width** to see the
+  full width again. In the toolbar, use the left and right arrows to move
+  between buttons.
+- To check the original upload, choose **Fingerprint** under the title.
+  Compare the upload date or use **Copy fingerprint** to
+  [compare files](templates.md#fingerprints). If copying fails, select all
+  64 characters and copy them yourself. Escape hides the fingerprint first.
+- To return to the gallery, choose **Close**, press Escape or click outside
+  the preview.
+
+If the preview fails, choose **Try again** to make another attempt. You can
+still check the fingerprint and open the form.
+
+## Fill in a template
+
+Choose **Use this template** to open the form beside the templates. You can
+do this while the preview loads. To skip the preview, open the card link in
+a new tab or select the template name in the table. You can bookmark the form.
+
+Each field appears once, in the order of the document, and one used in several
+places says how often.
+
+A field starts with what the template already holds: the text, date or choice
+in its content control, and a tick. Word's prompt is not a value, and a
+`{{name}}` field starts empty. Downloading a field with a value unchanged keeps
+it as it is in the template, formatting included. Change it, or empty it, and
+the document gets your answer. **Clear answers** brings the template's values
+back. A field also starts empty if its places differ or the app cannot show what
+it holds, and the upload message then names it. A box that is ticked in only
+some places starts unticked and says so in the form.
+
+- **Download** with **Download Word file** or **Download PDF**. If fields are
+  blank, the app lists them first, and you can download anyway or keep editing.
+  A PDF needs the app to [run in a container](../deployment/containers.md), and its
+  lines and pages [can differ from Word](pdf.md).
+- **Start again** with **Clear answers**, which asks first.
+- **Close** the form with **Close**, Escape, a click beside it or your browser's
+  Back button. If the form holds changes that you have not
+  downloaded, the app asks whether to discard them or to keep editing. Discarded
+  answers are gone, and the form opens fresh the next time.
+
+Answers are only kept while the form is open. Reloading or closing the tab loses
+them, so the browser asks first in the same cases. Some phone browsers do not
+ask.
+
+## Files that the app accepts
+
+Check the [upload limits](templates.md#accepted-files-and-limits) and
+[content rules](templates.md#content-rules) before you upload. The app
+refuses files with macros, passwords, embedded objects or linked pictures.
