@@ -547,8 +547,9 @@ check. [Import Linter](https://import-linter.readthedocs.io/) checks which
 checks imports in tests and scripts. Both tools read
 [pyproject.toml](../../backend/pyproject.toml).
 
-| Documentation rule | Check |
+| Repository rule | Check |
 | --- | --- |
+| Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
 | Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
 | Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |
 

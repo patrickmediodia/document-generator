@@ -38,10 +38,10 @@ const faults: Fault[] = [
     rule: 'no-console',
   },
   {
-    fault: 'a disable comment without a reason',
+    fault: 'a disable comment even with a reason',
     file: 'src/lib/a.ts',
-    code: '// eslint-disable-next-line no-var\nvar a = 1;',
-    rule: '@eslint-community/eslint-comments/require-description',
+    code: '// eslint-disable-next-line no-var -- example\nvar a = 1;',
+    rule: '@eslint-community/eslint-comments/no-use',
   },
   {
     fault: 'an effect that belongs in an event handler',

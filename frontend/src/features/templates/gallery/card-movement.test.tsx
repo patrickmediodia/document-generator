@@ -36,8 +36,9 @@ function layOut(columns: number) {
       if (this.tagName !== 'LI') {
         return new DOMRect(0, 0, 800, 600);
       }
-      // eslint-disable-next-line testing-library/no-node-access -- A card's place is its place in the list.
-      const index = [...(this.parentElement?.children ?? [])].indexOf(this);
+      const index = screen
+        .getAllByRole('listitem', {hidden: true})
+        .findIndex((item) => item === this);
       const column = index % columns;
       const row = Math.floor(index / columns);
       return new DOMRect(column * 200, row * 200, 180, 180);
@@ -130,6 +131,32 @@ test('fades a picture of the card, out of reach, and waits for nothing', async (
   expect(picture?.textContent).toContain('Invoice');
   expect(screen.queryByRole('link', {name: 'Invoice'})).toBeNull();
   await waitFor(() => expect(hasFocus(galleryMessage())).toBe(true));
+});
+
+test('uses the layout when deletion succeeds and stops on unmount', async () => {
+  let listed = templates;
+  const gallery = renderGallery((request) => {
+    if (request.startsWith('DELETE')) {
+      layOut(1);
+      listed = templates.slice(1);
+      return noContent();
+    }
+    return listOf(...listed);
+  });
+  layOut(3);
+  const movements = recordMovements();
+  await screen.findByRole('button', {name: 'Delete Invoice'});
+
+  await remove('Invoice');
+
+  expect(startsOf(movements, 'Lease')).toStrictEqual([
+    {transform: 'translate(0px, 200px)', zIndex: 1},
+  ]);
+  gallery.unmount();
+  expect(movements.every(({cancel}) => cancel.mock.calls.length > 0)).toBe(
+    true,
+  );
+  expect(pictures(movements)[0]?.isConnected).toBe(false);
 });
 
 test('slides the cards that stay in their row', async () => {
@@ -261,4 +288,15 @@ test('brings the card back in the redraw that says so', async () => {
   await screen.findByText('"Invoice" is back.');
 
   expect(redraws.filter((now) => now.isTold !== now.isThere)).toStrictEqual([]);
+});
+
+test('respects focus moved to Search before Undo completes', async () => {
+  await openGallery();
+  await remove('Invoice');
+  press('Undo');
+  const search = screen.getByRole('searchbox');
+  search.focus();
+
+  await screen.findByText('"Invoice" is back.');
+  expect(hasFocus(search)).toBe(true);
 });

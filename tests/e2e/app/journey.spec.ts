@@ -5,6 +5,7 @@ import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {download, everyKind, expectForm} from '../helpers/form-template';
 import {test} from '../helpers/library';
+import {waitForMotion} from '../helpers/motion';
 import {formDocument} from '../helpers/word-file';
 
 /** Collects every host the page asks. */
@@ -52,6 +53,12 @@ test('uploads, searches, survives a reload and deletes', async ({
   await page.reload();
   await expect(page.getByRole('status')).toHaveText('2 templates');
 
+  const refresh = page.waitForEvent(
+    'requestfinished',
+    (request) =>
+      new URL(request.url()).pathname === '/api/templates' &&
+      request.method() === 'GET',
+  );
   await page.getByRole('button', {name: 'Delete Invoice'}).click();
   await expect(
     page.getByText('"Invoice" is in the recycle bin.', {exact: true}),
@@ -60,8 +67,9 @@ test('uploads, searches, survives a reload and deletes', async ({
     'Offer letter',
   ]);
 
-  // eslint-disable-next-line playwright/no-networkidle -- Only a quiet network shows that no late request leaves the host.
-  await page.waitForLoadState('networkidle');
+  await refresh;
+  await waitForMotion(page);
+  await page.close();
   expect([...hosts]).toStrictEqual([new URL(baseURL ?? '').host]);
 });
 

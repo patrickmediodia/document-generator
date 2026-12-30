@@ -85,6 +85,13 @@ def test_repeat_and_detect_stale_outputs(api_project: pathlib.Path) -> None:
     result = _run(api_project)
     assert result.returncode == 0, result.stderr
     expected = _contents(api_project)
+    for folder in ("client", "core"):
+        path = OUTPUTS[1] / folder / "types.gen.ts"
+        lines = expected[path.as_posix()].splitlines()
+        assert not any(
+            line.lstrip().startswith(b"// eslint-disable-next-line")
+            for line in lines
+        )
     result = _run(api_project)
     assert result.returncode == 0, result.stderr
     assert expected == _contents(api_project)
@@ -99,6 +106,25 @@ def test_repeat_and_detect_stale_outputs(api_project: pathlib.Path) -> None:
         assert str(output) in result.stderr
     for output in stale:
         assert (api_project / output).read_text(encoding="utf-8") == "stale"
+
+
+def test_reject_duplicate_directive(api_project: pathlib.Path) -> None:
+    """An unexpected second copy of a template directive stops publication."""
+    config = api_project / "frontend/openapi/openapi-ts.config.ts"
+    directive = (
+        "// eslint-disable-next-line @typescript-eslint/no-empty-object-type"
+    )
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            "header: [", f"header: ['{directive}',"
+        ),
+        encoding="utf-8",
+    )
+    result = _run(api_project)
+    assert result.returncode != 0
+    assert "core/types.gen.ts" in result.stderr, result.stderr
+    for output in OUTPUTS:
+        assert not (api_project / output).exists()
 
 
 @pytest.mark.parametrize("name", ["left-over.ts", "core/left-over.ts"])

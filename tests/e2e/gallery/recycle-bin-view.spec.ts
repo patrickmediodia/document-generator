@@ -122,13 +122,8 @@ test('keeps the new name of a restored template in view', async ({
 const longName = `${'Employment_contract_'.repeat(2)}Manila_office_2026`;
 
 for (const width of [320, 390]) {
-  test.describe(() => {
+  test.describe('deleted template', {tag: '@no-firefox'}, () => {
     test.use(causesErrors(errorStatus(404)));
-    // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-    test.skip(
-      ({browserName}) => browserName === 'firefox',
-      'Firefox does not log an answer with an error status.',
-    );
 
     test(`keeps the form's buttons on a ${width}px screen`, async ({
       page,

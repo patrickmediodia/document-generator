@@ -3,9 +3,10 @@
  * leaves fades, the others make room, and nothing waits for any of it.
  */
 import {motionTokens} from '@fluentui/react-components';
-import {Component} from 'react';
+import {useLayoutEffect, useRef} from 'react';
 import type {RefObject} from 'react';
 
+import type {useGalleryMessages} from '../messages/use-gallery-messages';
 import {cardLinkId} from './card-link-id';
 import type {GalleryMessage} from '../messages/gallery-message';
 
@@ -25,11 +26,6 @@ const small = 'scale(0.92)';
  */
 const unseen = {opacity: 0, pointerEvents: 'none'};
 const seen = {opacity: 1, pointerEvents: 'auto'};
-
-interface Result {
-  id: number;
-  message: GalleryMessage | undefined;
-}
 
 /** A card's place on screen, and in its grid. */
 interface Place {
@@ -51,11 +47,6 @@ interface Movement {
   element: Element;
   frames: Keyframe[];
   timing: KeyframeAnimationOptions;
-}
-
-/** Whether a new message says that a card has left or come back. */
-function tellsOfMove(next: Result, last: Result): boolean {
-  return next.id !== last.id && next.message?.movesCards === true;
 }
 
 function placesOf(page: Element): Map<Element, Place> {
@@ -190,10 +181,10 @@ function moveCard(
 }
 
 /** The card of the template that "Undo" or "Restore" has brought back. */
-function cardThatIsBack(result: Result): Element | null | undefined {
-  return result.message?.card === undefined
+function cardThatIsBack(result: GalleryMessage): Element | null | undefined {
+  return result.card === undefined
     ? null
-    : document.getElementById(cardLinkId(result.message.card))?.closest('li');
+    : document.getElementById(cardLinkId(result.card))?.closest('li');
 }
 
 /**
@@ -227,81 +218,19 @@ function pictureOf(
   return picture;
 }
 
-interface CardMovementProps {
-  /** The message that comes with a card leaving or coming back. */
-  result: Result;
-  /** What holds the message, the cards and everything around them. */
-  pageRef: RefObject<HTMLElement | null>;
-  messageRef: RefObject<HTMLElement | null>;
-}
-
-// eslint-disable-next-line @eslint-react/no-class-component -- Only a class can read the page just before React changes it.
-export class CardMovement extends Component<CardMovementProps> {
-  /** Ends what the last change started. */
-  private readonly stops: (() => void)[] = [];
-
-  override componentWillUnmount(): void {
-    this.stops.splice(0).forEach((stop) => stop());
-  }
-
-  override getSnapshotBeforeUpdate({result}: CardMovementProps): Before | null {
-    const {result: next, pageRef, messageRef} = this.props;
-    const moves =
-      tellsOfMove(next, result) &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return moves && pageRef.current
-      ? measure(pageRef.current, messageRef.current)
-      : null;
-  }
-
-  override componentDidUpdate(
-    _props: CardMovementProps,
-    _state: unknown,
-    before: Before | null,
-  ): void {
-    const page = this.props.pageRef.current;
-    const message = this.props.messageRef.current;
-    if (!before || !page || !message) {
-      return;
-    }
-    // Ends the last movement first, so that what is measured is at rest.
-    this.stops.splice(0).forEach((stop) => stop());
-    const cards = [...placesOf(page)];
-    const gone = [...before.cards].filter(([card]) => !card.isConnected);
-    const delay = gone.length > 0 ? cardDelay : 0;
-    const back = cardThatIsBack(this.props.result);
-    const movements = [
-      showMessage(message, before),
-      ...makeRoom(page, message, before),
-      ...cards.flatMap((card) =>
-        moveCard(card, before.cards.get(card[0]), {
-          delay,
-          isBack: card[0] === back,
-        }),
-      ),
-    ];
-    for (const movement of movements) {
-      this.play(movement);
-    }
-    for (const [card, place] of gone) {
-      if (isNearView(place.rect)) {
-        this.fadeOut(page, pictureOf(card, place, before.page));
-      }
-    }
-  }
-
-  // eslint-disable-next-line @typescript-eslint/class-methods-use-this -- React asks every class for it.
-  override render(): null {
-    return null;
-  }
-
-  private play({element, frames, timing}: Movement): Animation {
+function move(
+  {page, message}: {page: Element; message: HTMLElement},
+  before: Before,
+  result: GalleryMessage,
+) {
+  const stops: (() => void)[] = [];
+  function play({element, frames, timing}: Movement): Animation {
     const animation = element.animate(frames, {...timing, fill: 'backwards'});
-    this.stops.push(() => animation.cancel());
+    stops.push(() => animation.cancel());
     return animation;
   }
 
-  private fadeOut(page: Element, element: HTMLElement | undefined): void {
+  function fadeOut(element: HTMLElement | undefined): void {
     if (!element) {
       return;
     }
@@ -312,7 +241,75 @@ export class CardMovement extends Component<CardMovementProps> {
       {opacity: 0, transform: small},
     ];
     const timing = {duration: durationFast, easing: ease};
-    this.play({element, frames, timing}).onfinish = () => element.remove();
-    this.stops.push(() => element.remove());
+    play({element, frames, timing}).onfinish = () => element.remove();
+    stops.push(() => element.remove());
   }
+
+  const cards = [...placesOf(page)];
+  const gone = [...before.cards].filter(([card]) => !card.isConnected);
+  const delay = gone.length > 0 ? cardDelay : 0;
+  const back = cardThatIsBack(result);
+  const movements = [
+    showMessage(message, before),
+    ...makeRoom(page, message, before),
+    ...cards.flatMap((card) =>
+      moveCard(card, before.cards.get(card[0]), {
+        delay,
+        isBack: card[0] === back,
+      }),
+    ),
+  ];
+  for (const movement of movements) {
+    play(movement);
+  }
+  for (const [card, place] of gone) {
+    if (isNearView(place.rect)) {
+      fadeOut(pictureOf(card, place, before.page));
+    }
+  }
+  return () => stops.forEach((stop) => stop());
+}
+
+interface CardMovementProps {
+  result: ReturnType<typeof useGalleryMessages>;
+  pageRef: RefObject<HTMLElement | null>;
+  messageRef: RefObject<HTMLElement | null>;
+}
+
+export function CardMovement({
+  result: {beforeMove, message},
+  pageRef,
+  messageRef,
+}: CardMovementProps): null {
+  // Several answers may arrive before React commits the winning message.
+  const snapshotsRef = useRef(new WeakMap<GalleryMessage, Before>());
+  const stopRef = useRef<(() => void) | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const unsubscribe = beforeMove((next) => {
+      const page = pageRef.current;
+      if (
+        page &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        snapshotsRef.current.set(next, measure(page, messageRef.current));
+      }
+    });
+    return () => {
+      unsubscribe();
+      stopRef.current?.();
+    };
+  }, [beforeMove, pageRef, messageRef]);
+
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    const target = messageRef.current;
+    const before = message && snapshotsRef.current.get(message);
+    if (before && page && target) {
+      snapshotsRef.current.delete(message);
+      stopRef.current?.();
+      stopRef.current = move({page, message: target}, before, message);
+    }
+  }, [message, pageRef, messageRef]);
+  return null;
 }
