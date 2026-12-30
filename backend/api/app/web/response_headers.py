@@ -43,15 +43,23 @@ def _caching(path: str, status: int) -> str:
     return "no-cache"
 
 
+def _is_page(path: str, status: int, content_type: str) -> bool:
+    if path.lstrip("/").partition("/")[0] in {"api", "assets"}:
+        return False
+    # A 304 omits Content-Type and updates the cached page's policy.
+    return status == 304 or content_type.startswith("text/html")
+
+
 def _secure(
     scope: types.Scope,
+    status: int,
     headers: datastructures.MutableHeaders,
     paths_without_policy: frozenset[str],
 ) -> None:
     headers.update(_SECURITY_HEADERS)
     if scope["path"] in paths_without_policy:
         del headers["content-security-policy"]
-    elif headers.get("content-type", "").startswith("text/html") and (
+    elif _is_page(scope["path"], status, headers.get("content-type", "")) and (
         site := installation.active(requests.Request(scope))
     ):
         headers["content-security-policy"] += (
@@ -101,7 +109,12 @@ class ResponseHeaders:
             if message["type"] == "http.response.start":
                 started = True
                 headers = datastructures.MutableHeaders(scope=message)
-                _secure(scope, headers, self._paths_without_policy)
+                _secure(
+                    scope,
+                    message["status"],
+                    headers,
+                    self._paths_without_policy,
+                )
                 headers.setdefault(
                     "cache-control",
                     _caching(scope["path"], message["status"]),
