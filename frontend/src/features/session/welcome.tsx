@@ -81,22 +81,6 @@ const useStyles = makeStyles({
   explanation: {margin: '6px 0 0'},
 });
 
-function SharedComputer() {
-  return (
-    <>
-      <p>
-        Sharing this computer? Each person needs a separate browser profile.
-        Never share a profile, even in a private window.
-      </p>
-      <p>
-        A file requested before an account change can finish downloading
-        afterward. Protect your downloads folder and lock your computer when you
-        leave.
-      </p>
-    </>
-  );
-}
-
 export function Welcome({
   notice,
   retry,
@@ -115,10 +99,8 @@ export function Welcome({
               {appName}
             </h1>
             <p className={mergeClasses(s.dim, s.introText)}>
-              Choose a template, fill in the details, and download a Word
-              document or PDF.
+              Turn a template into a Word document or PDF.
             </p>
-            <SharedComputer />
             {notice}
             <Button
               as="a"
@@ -147,6 +129,10 @@ export function Welcome({
               </p>
             )}
             {(started || notice !== undefined) && retry}
+            <p>
+              Sharing this computer? Each person needs a separate browser
+              profile, even in a private window.
+            </p>
           </div>
           <img alt="" src={illustration} className={s.heroArt} />
         </div>
@@ -161,7 +147,7 @@ export function Welcome({
               [
                 DocumentMultipleRegular,
                 'Choose a template',
-                'Sign in to browse the gallery or upload a Word template.',
+                'Browse the gallery or upload a Word template.',
               ],
               [
                 DocumentEditRegular,
@@ -186,6 +172,11 @@ export function Welcome({
             </div>
           ))}
         </div>
+        <p>
+          A file requested before an account change can finish downloading
+          afterward. Protect your downloads folder and lock your computer when
+          you leave.
+        </p>
       </section>
     </main>
   );

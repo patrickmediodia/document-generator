@@ -51,7 +51,7 @@ test('waits on a direct link and retries a malformed session before opening it',
   ]);
 });
 
-test('explains profile isolation before sign-in on a shared computer', async () => {
+test('introduces sign-in before profile guidance, steps and download safety', async () => {
   stubColorScheme(false);
   window.history.replaceState(null, '', '/');
   serveApi(
@@ -59,10 +59,26 @@ test('explains profile isolation before sign-in on a shared computer', async () 
     () => Response.json({sign_in: true, person: null}),
   );
   render(<App />);
-  await screen.findByRole('link', {name: /Sign in/u});
-  expect(screen.getByRole('main').textContent).toMatch(
-    /separate browser profile.*private window.*Protect your downloads folder and lock your computer/iu,
+  await screen.findByRole('link', {name: 'Sign in (opens a new tab)'});
+  const main = screen.getByRole('main');
+  const intro = 'Turn a template into a Word document or PDF.';
+  const profile =
+    'Sharing this computer? Each person needs a separate browser profile, even in a private window.';
+  expect(main.textContent).toContain(
+    intro + 'Sign in' + profile + 'How it works',
   );
+  expect(
+    within(main)
+      .getAllByRole('paragraph')
+      .map((p) => p.textContent),
+  ).toEqual([
+    intro,
+    profile,
+    'Browse the gallery or upload a Word template.',
+    'Enter your details in the fields from the template.',
+    'Choose Word to keep editing or PDF to share a finished copy.',
+    'A file requested before an account change can finish downloading afterward. Protect your downloads folder and lock your computer when you leave.',
+  ]);
 });
 
 test.each([
