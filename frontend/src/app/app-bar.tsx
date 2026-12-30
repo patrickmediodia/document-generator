@@ -27,6 +27,7 @@ const useStyles = makeStyles({
     [belowLarge]: {paddingInline: tokens.spacingHorizontalXXL},
     [belowSmall]: {paddingInline: tokens.spacingHorizontalL},
   },
+  title: {flexShrink: 0},
   logo: {
     width: '36px',
     height: '36px',
@@ -43,7 +44,7 @@ export function AppBar({children}: {children: ReactNode}): ReactElement {
   return (
     <header className={styles.bar}>
       <img alt="" src={illustration} className={styles.logo} />
-      <Body1Strong>{appName}</Body1Strong>
+      <Body1Strong className={styles.title}>{appName}</Body1Strong>
       {children}
     </header>
   );

@@ -14,6 +14,7 @@ import {
 import type {ReactElement} from 'react';
 import {appName} from '@/app-name.json';
 
+import {belowSmall} from '@/components/breakpoints';
 import {useDialogStyles} from '@/components/dialog-styles';
 import {countsOncePerPress} from '@/components/repeated-presses';
 
@@ -25,7 +26,10 @@ const useStyles = makeStyles({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  exit: {flexShrink: 0},
+  exit: {
+    flexShrink: 0,
+    [belowSmall]: {minWidth: 0, paddingInline: tokens.spacingHorizontalS},
+  },
   detail: {overflowWrap: 'anywhere', color: tokens.colorNeutralForeground2},
 });
 
