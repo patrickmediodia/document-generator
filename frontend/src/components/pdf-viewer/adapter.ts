@@ -13,8 +13,26 @@ import {
   StructTreeLayerBuilder,
 } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
-import 'pdfjs-dist/web/pdf_viewer.css';
+import stylesheetUrl from 'pdfjs-dist/web/pdf_viewer.css?url';
 import {connectText} from './structure';
+
+// Vite remembers failed CSS preloads and skips them on the next import.
+let stylesheet: Promise<void> | undefined;
+
+async function loadStylesheet(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = stylesheetUrl;
+    link.onload = () => resolve();
+    link.onerror = () => {
+      link.remove();
+      stylesheet = undefined;
+      reject(new Error('Viewer stylesheet failed to load'));
+    };
+    document.head.append(link);
+  });
+}
 
 function pageSource(page: PDFPageProxy) {
   const viewport = page.getViewport({scale: PixelsPerInch.PDF_TO_CSS_UNITS});
@@ -68,6 +86,9 @@ export async function openPdf(
   signal: AbortSignal,
   fail: () => void,
 ): Promise<PageSource[]> {
+  stylesheet ??= loadStylesheet();
+  await stylesheet;
+  signal.throwIfAborted();
   const port = new Worker(workerUrl, {type: 'module'});
   port.addEventListener('error', fail, {signal});
   port.addEventListener('messageerror', fail, {signal});

@@ -23,6 +23,12 @@ const faults: Fault[] = [
     rule: 'no-restricted-imports',
   },
   {
+    fault: 'a PDF.js stylesheet import without a retryable URL',
+    file: adapter,
+    code: "import 'pdfjs-dist/web/pdf_viewer.css';",
+    rule: 'no-restricted-imports',
+  },
+  {
     fault: 'a different PDF.js entry in the adapter',
     file: adapter,
     code: "import 'pdfjs-dist/build/pdf.worker.mjs';",
@@ -306,7 +312,7 @@ test(
     const code = `
   import 'pdfjs-dist';
   import 'pdfjs-dist/web/pdf_viewer.mjs';
-  import 'pdfjs-dist/web/pdf_viewer.css';
+  import 'pdfjs-dist/web/pdf_viewer.css?url';
   import 'pdfjs-dist/build/pdf.worker.mjs?url';
   `;
     expect(

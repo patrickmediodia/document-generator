@@ -111,13 +111,10 @@ export const pdfAdapterImports = [
   noRequests,
   noApp,
   noFeatures,
-  {
-    ...noStylesheets,
-    regex: String.raw`^(?!pdfjs-dist/web/pdf_viewer\.css$).*\.(css|less|sass|scss)$`,
-  },
+  noStylesheets,
   {
     ...approvedPackages(
-      String.raw`|pdfjs-dist(/web/pdf_viewer\.(mjs|css)|/build/pdf\.worker\.mjs\?url)?$`,
+      String.raw`|pdfjs-dist(/web/pdf_viewer\.(mjs|css\?url)|/build/pdf\.worker\.mjs\?url)?$`,
     ),
     caseSensitive: true,
   },

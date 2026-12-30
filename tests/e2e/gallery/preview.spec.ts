@@ -4,6 +4,7 @@ import type {Page} from '@playwright/test';
 
 import {expectForm} from '../helpers/form-template';
 import {addTemplates, test} from '../helpers/library';
+import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {previewPdf} from '../helpers/preview-pdf';
 
 const failure = 'Preview unavailable. You can still open the form.';
@@ -64,4 +65,31 @@ test('times out while loading the preview and never retries automatically', asyn
   await page.clock.fastForward(120_000);
   await expect(button(page, 'Try again')).toBeVisible();
   expect(attempts).toBe(1);
+});
+
+test.describe(() => {
+  test.use(causesErrors(noAnswer));
+  test('can select text after retrying a failed viewer stylesheet', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width: 320, height: 568});
+    await addTemplates(request, 'Offer');
+    await page.route('**/pdfs', async (route) =>
+      route.fulfill({body: previewPdf, contentType: 'application/pdf'}),
+    );
+    await page.goto('/');
+    await page.route('**/*.css', async (route) => route.abort(), {times: 1});
+    await page.getByRole('link', {name: 'Offer'}).click();
+    await expect(page.getByRole('alert')).toHaveText(failure);
+    await button(page, 'Try again').press('Enter');
+    const line = page
+      .getByRole('region', {name: 'Preview'})
+      .getByText('First page');
+    await expect(line).toBeInViewport();
+    await line.dblclick({position: {x: 4, y: 6}});
+    expect(
+      await page.evaluate(() => window.getSelection()?.toString().trim()),
+    ).toBe('First');
+  });
 });
