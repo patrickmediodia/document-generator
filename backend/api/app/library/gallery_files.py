@@ -186,9 +186,7 @@ def claim(folder: int, identifier: uuid.UUID) -> None:
     os.close(os.open(f"{identifier}.lease", flags, 0o600, dir_fd=folder))
 
 
-def _obsolete(folder: int, name: str, tag: bytes | None) -> bool:
-    if tag is None:
-        return True
+def _obsolete(folder: int, name: str, tag: bytes) -> bool:
     flags = os.O_NOFOLLOW | os.O_NONBLOCK
     descriptor = os.open(name, flags, dir_fd=folder)
     try:
@@ -199,22 +197,33 @@ def _obsolete(folder: int, name: str, tag: bytes | None) -> bool:
         os.close(descriptor)
 
 
+class _InvalidKeyError(OSError):
+    """The gallery key is damaged or is a link."""
+
+
 def sweep(
     folder: int, database: operations.Database, directory: pathlib.Path
 ) -> None:
     """Reclaims abandoned writes, retired generations and deleted files."""
+    retired = False
+    tag = None
     try:
         tag = hashlib.sha256(generation(directory)).digest()
-    except FileNotFoundError:
-        tag = None
+    except FileNotFoundError, _InvalidKeyError:
+        retired = True
+    except OSError:
+        # A temporary read failure gives no evidence against live records.
+        pass
     for name in os.listdir(folder):
         key, _, kind = name.partition(".")
         owned = re.fullmatch(r"[a-f0-9-]{36}", key)
         with contextlib.suppress(OSError):
             remove = name in ("stage", "retired") or (owned and kind == "lease")
             if owned and kind == "pdf":
-                remove = not gallery_queue.exists(database, key) or _obsolete(
-                    folder, name, tag
+                remove = (
+                    retired
+                    or not gallery_queue.exists(database, key)
+                    or (tag is not None and _obsolete(folder, name, tag))
                 )
             if remove:
                 os.unlink(name, dir_fd=folder)
@@ -229,6 +238,22 @@ def invalidate(library: file_folder.FileFolder) -> None:
     library.flush()
 
 
+def _read_key(path: pathlib.Path) -> bytes:
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise _InvalidKeyError from error
+        raise
+    with os.fdopen(descriptor, "rb") as file:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise _InvalidKeyError
+        key = file.read(33)
+    if len(key) != 32:
+        raise _InvalidKeyError
+    return key
+
+
 def generation(directory: pathlib.Path, *, create: bool = False) -> bytes:
     """Reads the private generation key outside the detachable store.
 
@@ -237,21 +262,16 @@ def generation(directory: pathlib.Path, *, create: bool = False) -> bytes:
 
     Raises:
         FileNotFoundError: The gallery is not initialized.
-        OSError: No valid key is available.
+        _InvalidKeyError: The key is damaged or is a link.
     """
     path = directory / "gallery.key"
     try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except FileNotFoundError:
+        key = _read_key(path)
+    except FileNotFoundError, _InvalidKeyError:
         if not create:
             raise
         (directory / "gallery.retired").unlink(missing_ok=True)
         key = os.urandom(32)
         file_folder.write_whole(path, key)
         file_folder.FileFolder(directory).flush()
-    else:
-        with os.fdopen(descriptor, "rb") as file:
-            key = file.read(33)
-    if len(key) != 32:
-        raise OSError("Invalid gallery generation")
     return hmac.digest(key, _RECIPE.encode(), "sha256")

@@ -17,6 +17,7 @@ import pytest
 import stores
 
 from app.library import gallery
+from app.library import gallery_files
 from app.library import template_store
 
 _PDF = b"%PDF-1.7\nblank\n%%EOF\n"
@@ -377,3 +378,54 @@ def test_generation_changed(
 
     assert asyncio.run(worker.run_once(concurrent)) == 0
     assert worker.read(original.id) is None
+
+
+@pytest.mark.parametrize("damage", [b"", b"bad", None])
+def test_corrupt_generation(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    damage: bytes | None,
+) -> None:
+    """An invalid key cannot strand private files or prevent rebuilding."""
+    deleted = store.add(stores.template(stores.LETTER), stores.LETTER)
+    kept = store.add(stores.template(bytes(32)), bytes(32))
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 2
+    key = data_directory / "gallery.key"
+    if damage is None:
+        key.unlink()
+        key.symlink_to(stores.file_path(data_directory, kept.sha256))
+    else:
+        key.write_bytes(damage)
+    assert worker.read(kept.id) is None
+    assert bins.remove(store, deleted.id)
+    folder = data_directory / "gallery"
+    (folder / "stage").touch()
+    (folder / f"{kept.id}.lease").touch()
+    restarted = gallery.Gallery(stores.store(data_directory), data_directory)
+    assert asyncio.run(restarted.run_once(None)) == 0
+    assert not list(folder.iterdir())
+    assert asyncio.run(restarted.run_once(render)) == 1
+    assert restarted.read(kept.id) == _PDF
+    assert not key.is_symlink()
+    assert store.content(kept.id) == bytes(32)
+
+
+def test_unavailable_generation(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A temporary error allows orphan cleanup and preserves live records."""
+    deleted = store.add(stores.template(stores.LETTER), stores.LETTER)
+    kept = store.add(stores.template(b"second"), b"second")
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 2
+    assert bins.remove(store, deleted.id)
+    with mock.patch.object(
+        gallery_files, "generation", side_effect=PermissionError
+    ):
+        assert asyncio.run(worker.run_once(render)) == 0
+        assert worker.read(kept.id) is None
+    assert not (data_directory / "gallery" / f"{deleted.id}.pdf").exists()
+    assert worker.read(kept.id) == _PDF
