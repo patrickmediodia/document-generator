@@ -1,6 +1,6 @@
 /* Checks the API with the app and a real sign-in at Dex. */
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
+import type {Browser, Page} from '@playwright/test';
 
 import {chooseFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
@@ -90,6 +90,25 @@ async function startForm(page: Page, name: string) {
   await page.getByRole('textbox', {name: 'Client'}).fill('Unsent');
 }
 
+async function refuseAfterSwitch(
+  page: Page,
+  browser: Browser,
+  baseURL: string | undefined,
+) {
+  const other = await browser.newPage({baseURL: baseURL ?? ''});
+  await other.goto('/');
+  await login(other, 'other');
+  const replacement = await other.context().cookies(baseURL);
+  await page.context().addCookies(replacement);
+  await other.close();
+  const refused = page.waitForResponse('**/documents');
+  await page.getByRole('button', {name: 'Download Word file'}).click();
+  const response = await refused;
+  expect(response.status()).toBe(403);
+  const data: unknown = await response.json();
+  expect(data).toMatchObject({code: 'account_changed'});
+}
+
 test.beforeEach(async ({page}) => {
   await page.goto('/');
 });
@@ -169,19 +188,33 @@ test.describe('refusals', () => {
     browserName,
   }) => {
     await startForm(page, `Race ${browserName}`);
-    const other = await browser.newPage({baseURL: baseURL ?? ''});
-    await other.goto('/');
-    await login(other, 'other');
-    const replacement = await other.context().cookies(baseURL);
-    await page.context().addCookies(replacement);
-    await other.close();
-    const refused = page.waitForResponse('**/documents');
-    await page.getByRole('button', {name: 'Download Word file'}).click();
-    const response = await refused;
-    expect(response.status()).toBe(403);
-    const data: unknown = await response.json();
-    expect(data).toMatchObject({code: 'account_changed'});
+    await refuseAfterSwitch(page, browser, baseURL);
     await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
+  });
+
+  test('discards a rejected draft even if the session recheck fails', async ({
+    page,
+    browser,
+    baseURL,
+    browserName,
+  }) => {
+    await startForm(page, `Discard ${browserName}`);
+    const original = await page.context().cookies(baseURL);
+    await page.route(
+      '/api/session',
+      async (route) => {
+        await route.fulfill({json: {}});
+      },
+      {times: 1},
+    );
+    await refuseAfterSwitch(page, browser, baseURL);
+    const retry = page.getByRole('button', {name: 'Check again'});
+    await expect(retry).toBeFocused();
+    const field = page.getByRole('textbox', {name: 'Client'});
+    await expect(field).toBeHidden();
+    await page.context().addCookies(original);
+    await retry.press('Enter');
+    await expect(field).toHaveValue('');
   });
 
   test('refuses a POST from a second origin on the same site', async ({

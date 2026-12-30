@@ -207,6 +207,7 @@ export class TabSession {
 
   private interrupt(changed: boolean) {
     if (changed) {
+      this.discard('checking');
       this.check();
       return;
     }
