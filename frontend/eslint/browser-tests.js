@@ -3,7 +3,7 @@ import {defineConfig, globalIgnores} from 'eslint/config';
 
 import {htmlProperties} from './components.js';
 import {moduleSyntax, noDefaultExports, restrictImports} from './imports.js';
-import {everyFile} from './javascript.js';
+import {everyFile, linterOptions} from './javascript.js';
 import {browserTests, noBareTest} from './tests.js';
 import {notTypeScript, typedCode} from './typescript.js';
 
@@ -17,12 +17,7 @@ const speedFiles = ['speed/**/*.{ts,tsx}'];
 export function browserTestConfig(folder) {
   return defineConfig(
     globalIgnores(['playwright-report/', 'test-results/']),
-    {
-      linterOptions: {
-        reportUnusedDisableDirectives: 'error',
-        reportUnusedInlineConfigs: 'error',
-      },
-    },
+    {linterOptions},
     {
       files: ['**/*.{js,ts,tsx}'],
       ...everyFile,

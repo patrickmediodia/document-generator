@@ -63,20 +63,22 @@ interface Removal {
   nextId: string | undefined;
 }
 
+function replacementName({nextId}: Removal): HTMLElement | null {
+  return nextId === undefined ? null : document.getElementById(nameId(nextId));
+}
+
 /** Focuses that row's name or the heading, unless the person has moved on. */
 function focusInPlace(
-  {nextId}: Removal,
+  removal: Removal | undefined,
   message: HTMLDivElement | null,
   heading: HTMLHeadingElement | null,
 ): void {
   const {activeElement, body} = document;
   // The new message has taken focus if the row's button had it.
-  if (activeElement !== body && activeElement !== message) {
+  if (!removal || (activeElement !== body && activeElement !== message)) {
     return;
   }
-  const name =
-    nextId === undefined ? null : document.getElementById(nameId(nextId));
-  (name ?? heading)?.focus();
+  (replacementName(removal) ?? heading)?.focus();
   // Where the message does not stay in view, it keeps focus.
   if (message && message.getBoundingClientRect().bottom < 0) {
     message.focus();
@@ -94,10 +96,7 @@ function useRemoval(
   // An effect, so that the page has let go of the row, and of a question about
   // it. A frame can come before that. A new object each time.
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- only an effect runs after the page is drawn
-    if (removal) {
-      focusInPlace(removal, resultRef.current, headingRef.current);
-    }
+    focusInPlace(removal, resultRef.current, headingRef.current);
   }, [removal, resultRef]);
 
   function removeRow(templates: DeletedTemplate[], templateId: string) {

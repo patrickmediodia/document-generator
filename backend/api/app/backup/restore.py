@@ -86,7 +86,8 @@ def _settle(database: pathlib.Path) -> int | None:
             f"The library was not changed. {error.journal} beside its database"
             f" holds a change that cannot be applied: {error}. If a disk is"
             " full, make room and restore again. Otherwise see"
-            ' "When restore cannot apply a journal" in docs/containers.md.'
+            ' "When restore cannot apply a journal" in'
+            " docs/deployment/containers.md."
         ) from error
 
 

@@ -3,7 +3,8 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {addTemplates, test} from '../helpers/library';
-import {waitForMotion} from '../helpers/motion';
+import {libraryMessage} from '../helpers/library-message';
+import {holdStill, waitForMotion} from '../helpers/motion';
 
 /** What the page itself has set in motion, without Fluent's CSS transitions. */
 async function movements(page: Page) {
@@ -18,13 +19,6 @@ async function movements(page: Page) {
   );
 }
 
-/** Stops every movement at its start, so that no check depends on time. */
-async function holdStill(page: Page) {
-  const devtools = await page.context().newCDPSession(page);
-  await devtools.send('Animation.enable');
-  await devtools.send('Animation.setPlaybackRate', {playbackRate: 0});
-}
-
 function link(page: Page, name: string) {
   return page.getByRole('link', {name, exact: true});
 }
@@ -37,7 +31,7 @@ async function open(page: Page) {
 
 async function deleteInvoice(page: Page) {
   await page.getByRole('button', {name: 'Delete Invoice'}).press('Enter');
-  await expect(page.getByRole('group')).toContainText('is in the recycle bin.');
+  await expect(libraryMessage(page)).toContainText('is in the recycle bin.');
 }
 
 test('waits for no movement to end', async ({page, request}) => {
@@ -47,7 +41,7 @@ test('waits for no movement to end', async ({page, request}) => {
 
   await deleteInvoice(page);
 
-  await expect(page.getByRole('group')).toBeFocused();
+  await expect(libraryMessage(page)).toBeFocused();
   // All of it ends within half a second.
   const ends = await movements(page);
   expect(ends.length).toBeGreaterThan(0);

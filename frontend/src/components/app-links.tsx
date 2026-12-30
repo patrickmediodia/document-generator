@@ -1,5 +1,10 @@
 /* Gives Fluent links and buttons typed destinations in the app. */
-import {Button, Link, useMergedRefs} from '@fluentui/react-components';
+import {
+  Button,
+  Link,
+  MenuItemLink,
+  useMergedRefs,
+} from '@fluentui/react-components';
 import type {ButtonProps, LinkProps} from '@fluentui/react-components';
 import {createLink} from '@tanstack/react-router';
 import type {Ref} from 'react';
@@ -21,3 +26,4 @@ function ButtonAnchor({
 
 export const AppLink = createLink(LinkAnchor);
 export const AppButton = createLink(ButtonAnchor);
+export const AppMenuItem = createLink(MenuItemLink);

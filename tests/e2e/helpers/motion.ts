@@ -13,3 +13,9 @@ export async function waitForMotion(page: Page): Promise<void> {
     await Promise.all(ending);
   });
 }
+
+export async function holdStill(page: Page): Promise<void> {
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Animation.enable');
+  await devtools.send('Animation.setPlaybackRate', {playbackRate: 0});
+}

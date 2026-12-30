@@ -1,6 +1,6 @@
 /* The gallery's page: what it shows, and what connects its parts. */
 import {makeStyles, tokens} from '@fluentui/react-components';
-import {useRef} from 'react';
+import {useMemo, useRef} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowLarge, belowSmall} from '@/components/breakpoints';
@@ -15,6 +15,7 @@ import {TemplateCollection} from './template-collection';
 import {TemplateCount} from './template-count';
 import {TemplateDialogs} from './template-dialogs';
 import {TemplateSearch} from './template-search';
+import {TemplateView} from './template-view';
 import {UploadButton} from '../upload/upload-button';
 import {useFocusFromBin, useReturnedFocus} from './focus-returned-card';
 import {useGallerySession} from '../gallery-context';
@@ -25,6 +26,7 @@ import {useFileDrop} from '../upload/use-file-drop';
 import {useTemplateDialogs} from './use-template-dialogs';
 import {galleryQuery} from '../template-lists';
 import {useServerList} from '../use-server-list';
+import {useViewEntrance} from './use-view-entrance';
 
 const useStyles = makeStyles({
   page: {
@@ -63,16 +65,16 @@ export function GalleryPage({
   const styles = useStyles();
   const refs = useGalleryRefs();
   const pageRef = useRef<HTMLElement>(null);
-  const {headingRef, uploadButtonRef, fileInputRef, searchRef, binLinkRef} =
+  const {headingRef, uploadButtonRef, fileInputRef, searchRef, moreButtonRef} =
     refs;
-  const {search, setSearch, fromBin, messages} = useGallerySession();
+  const {view, search, setSearch, fromBin, messages} = useGallerySession();
   const dialogs = useTemplateDialogs(!isShown);
   const isCovered = !isShown || dialogs.fingerprinted !== undefined;
   const {list, templates, arrivedAt, isSettled, reload} = useServerList({
     query: galleryQuery,
     isCovered,
   });
-  useFocusFromBin(fromBin, binLinkRef);
+  useFocusFromBin(fromBin, moreButtonRef);
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);
   const {upload, deleting, onDelete, onAction, pending} = useGalleryActions(
@@ -82,11 +84,23 @@ export function GalleryPage({
   const takesDrops =
     !isCovered && list.status === 'ready' && upload.fileName === undefined;
   const invitesDrop = useFileDrop(takesDrops, upload.start);
-  const matches = searchTemplates(templates, search);
+  const matches = useMemo(
+    () => searchTemplates(templates, search),
+    [templates, search],
+  );
+  useViewEntrance(pageRef, {
+    view,
+    isCovered,
+    matches,
+    messageId: messages.id,
+  });
 
   return (
     <main ref={pageRef} className={styles.page} {...keepsFocusThroughSeries}>
-      <GalleryToolbar headingRef={headingRef} binLinkRef={binLinkRef}>
+      <GalleryToolbar headingRef={headingRef} moreButtonRef={moreButtonRef}>
+        {templates.length > 0 && (
+          <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
+        )}
         <UploadButton
           ref={uploadButtonRef}
           inputRef={fileInputRef}
@@ -95,9 +109,7 @@ export function GalleryPage({
           onOpen={refs.chooseFile}
           onChoose={upload.start}
         />
-        {templates.length > 0 && (
-          <TemplateSearch ref={searchRef} value={search} onChange={setSearch} />
-        )}
+        <TemplateView />
       </GalleryToolbar>
       <GalleryMessages
         uploadingFile={upload.fileName}
@@ -112,6 +124,7 @@ export function GalleryPage({
         isSearching={search.trim() !== ''}
       />
       <TemplateCollection
+        view={view}
         list={list}
         matches={matches}
         search={search}
@@ -132,6 +145,7 @@ export function GalleryPage({
       <TemplateDialogs {...dialogs} />
       {/* Last, so that the message is on the page when the cards move. */}
       <CardMovement
+        key={view}
         result={messages}
         pageRef={pageRef}
         messageRef={refs.resultRef}

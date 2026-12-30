@@ -26,7 +26,7 @@ async function tabTo(page: Page, name: string) {
   await expect(async () => {
     await page.keyboard.press('Tab');
     await expect(link).toBeFocused({timeout: 100});
-  }).toPass({timeout: 10_000});
+  }).toPass({timeout: 10_000, intervals: [50]});
 }
 
 const ways = {

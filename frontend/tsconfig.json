@@ -19,5 +19,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "eslint", "vite.config.ts", "openapi/openapi-ts.config.ts"]
+  "include": ["src", "eslint", "vite.config.ts", "check-inline-config.ts", "openapi/openapi-ts.config.ts"]
 }

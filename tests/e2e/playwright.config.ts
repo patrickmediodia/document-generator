@@ -71,7 +71,9 @@ const browserTests = defineConfig({
     // closing, where Firefox keeps the history in its own way, and a refusal
     // that comes while the file is still being sent.
     {
+      // Firefox doesn't report HTTP error statuses in the console.
       name: 'firefox',
+      grepInvert: /@chromium-only|@no-firefox/u,
       testMatch: [
         'journey.spec.ts',
         'closing.spec.ts',
@@ -83,11 +85,13 @@ const browserTests = defineConfig({
       // Firefox loses an early answer that the development proxy does not
       // take the rest of the file for.
       name: 'development-firefox',
+      grepInvert: /@chromium-only|@no-firefox/u,
       testMatch: 'early-refusal.spec.ts',
       use: {browserName: 'firefox', baseURL: 'http://127.0.0.1:15173'},
     },
     {
       name: 'webkit',
+      grepInvert: /@chromium-only/u,
       testMatch: 'journey.spec.ts',
       use: {browserName: 'webkit'},
     },

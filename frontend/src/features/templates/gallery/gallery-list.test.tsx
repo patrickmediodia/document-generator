@@ -4,6 +4,7 @@ import {act, fireEvent, screen} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
+  later,
   listOf,
   noAnswer,
   refusal,
@@ -46,22 +47,83 @@ test('shows a card for each template in the order of the API', async () => {
   expect(screen.getByRole('button', {name: 'Delete Apple'})).toBeDefined();
 });
 
-test('announces loading and shows placeholders after one second', async () => {
+function chooseTable() {
+  fireEvent.click(screen.getByRole('button', {name: 'View, Gallery'}));
+  fireEvent.click(
+    screen.getByRole('menuitemradio', {name: 'Table', checked: false}),
+  );
+}
+
+function placeholders() {
+  return screen.queryByRole('progressbar', {hidden: true});
+}
+
+async function expectPlaceholdersAfterWait(elapsed = 0) {
+  await act(() => vi.advanceTimersByTimeAsync(199 - elapsed));
+  expect(placeholders()).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(placeholders()).not.toBeNull();
+}
+
+test('keeps one 200 ms wait and one announcement across switches', async () => {
+  const switchAt = 100;
   vi.useFakeTimers();
   const {announce} = renderGallery(noAnswer);
-
+  await act(() => vi.advanceTimersByTimeAsync(switchAt));
+  chooseTable();
   expect(screen.getByText('Loading templates…')).toBeDefined();
-  expect(announce.mock.calls[0]?.[0]).toBe('Loading templates…');
   expect(uploadButton().disabled).toBe(true);
-  await act(() => vi.advanceTimersByTimeAsync(999));
-  expect(screen.queryByRole('progressbar', {hidden: true})).toBeNull();
+  await expectPlaceholdersAfterWait(switchAt);
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
+  fireEvent.click(screen.getByRole('menuitemradio', {name: 'Gallery'}));
+  expect(placeholders()).not.toBeNull();
+  expect(announce.mock.calls.map(([message]) => message)).toStrictEqual([
+    'Loading templates…',
+  ]);
+});
 
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(screen.getByRole('progressbar', {hidden: true})).toBeDefined();
+test('starts a fresh wait on retry and clears placeholders for an empty list', async () => {
+  vi.useFakeTimers();
+  const first = later();
+  const retry = later();
+  let pending = first;
+  renderGallery(() => pending.answer);
+  await expectPlaceholdersAfterWait();
+  first.send(refusal(503, 'Try later.'));
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(placeholders()).toBeNull();
+  pending = retry;
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+  await expectPlaceholdersAfterWait();
+  retry.send(listOf());
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(screen.getByText('Add your first template')).toBeDefined();
+  expect(placeholders()).toBeNull();
+});
+
+test('skips placeholders for fast results and a slow background refresh', async () => {
+  vi.useFakeTimers();
+  const first = later();
+  let pending = first;
+  const {comeBack, requests} = renderGallery(() => pending.answer);
+  await act(() => vi.advanceTimersByTimeAsync(150));
+  expect(placeholders()).toBeNull();
+  first.send(listOf(summary('Invoice')));
+  await act(() => vi.advanceTimersByTimeAsync(10));
+  expect(cardNames()).toStrictEqual(['Invoice']);
+  pending = later();
+  comeBack();
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect(await requests()).toHaveLength(2);
+  expect(cardNames()).toStrictEqual(['Invoice']);
+  expect(screen.queryByText('Loading templates…')).toBeNull();
+  expect(placeholders()).toBeNull();
 });
 
 test('invites the first upload when the library is empty', async () => {
   renderGallery(() => listOf());
+  chooseTable();
 
   const title = await screen.findByRole('heading', {
     name: 'Add your first template',
@@ -97,6 +159,7 @@ test('offers to clear a search that matches nothing', async () => {
   renderGallery(() => listOf(summary('Invoice')));
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
 
+  chooseTable();
   search(' zz ');
   expect(
     screen.getByRole('heading', {name: 'No templates match "zz"'}),
@@ -104,6 +167,7 @@ test('offers to clear a search that matches nothing', async () => {
   expect(screen.getByRole('status').textContent).toBe('0 of 1 template');
   fireEvent.click(screen.getByText('Clear search'));
 
+  expect(screen.getByRole('table')).toBeDefined();
   expect(cardNames()).toStrictEqual(['Invoice']);
   expect(hasFocus(screen.getByRole('searchbox'))).toBe(true);
 });
@@ -125,10 +189,12 @@ test.each([
   await screen.findByRole('heading', {name: "Couldn't load your templates"});
   expect(screen.getByRole('alert').textContent).toContain(reason);
 
+  chooseTable();
   failing = false;
   fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
 
   await screen.findByRole('heading', {level: 2, name: 'Invoice'});
+  expect(screen.getByRole('table')).toBeDefined();
   expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true);
 });
 
@@ -150,4 +216,41 @@ test('cancels the request when the page is left', async () => {
   unmount();
 
   expect(sent.map(({signal}) => signal.aborted)).toStrictEqual([true]);
+});
+
+function expectOfferRows() {
+  expect(screen.queryByRole('list')).toBeNull();
+  expect(screen.getByRole('table', {name: 'Templates'})).toBeDefined();
+  expect(
+    screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+  ).toStrictEqual(['Name', 'Fields', 'Uploaded', 'Fingerprint', 'Actions']);
+  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
+  expect(screen.getByRole('status').textContent).toBe('2 of 3 templates');
+  expect(screen.getByText('1')).toBeDefined();
+  expect(screen.getByText('3')).toBeDefined();
+  expect(screen.getAllByRole('time')).toHaveLength(2);
+}
+
+test('switches between cards and rows without changing the search or list', async () => {
+  const {requests} = renderGallery(() =>
+    listOf(summary('Offer B', 1), summary('Invoice'), summary('Offer A', 3)),
+  );
+  await screen.findByRole('list');
+  search('Offer');
+  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
+  chooseTable();
+  expectOfferRows();
+
+  fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
+  expect(screen.getByRole('menu', {name: 'Template view'})).toBeDefined();
+  expect(
+    screen.getByRole('menuitemradio', {name: 'Table', checked: true}),
+  ).toBeDefined();
+  fireEvent.click(
+    screen.getByRole('menuitemradio', {name: 'Gallery', checked: false}),
+  );
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(cardNames()).toStrictEqual(['Offer B', 'Offer A']);
+  expect(screen.getByRole('status').textContent).toBe('2 of 3 templates');
+  expect(await requests()).toHaveLength(1);
 });
