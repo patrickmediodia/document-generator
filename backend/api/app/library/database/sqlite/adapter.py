@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 import contextlib
 import errno
+import functools
 import os
 import pathlib
 import sqlite3
@@ -11,6 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy import orm
 
 from app import errors
+from app.library import gallery_files
 from app.library.database import operations
 from app.library.database import tables
 from app.library.database import values
@@ -167,4 +169,7 @@ def database(directory: pathlib.Path) -> operations.Database:
     Returns:
         The database, which is not opened yet.
     """
-    return operations.Database(Adapter(directory))
+    return operations.Database(
+        Adapter(directory),
+        revoke=functools.partial(gallery_files.revoke, directory),
+    )

@@ -1,0 +1,306 @@
+"""Tests preparation and recovery of private gallery PDFs."""
+
+import asyncio
+import datetime
+import multiprocessing
+import os
+import pathlib
+import signal
+from unittest import mock
+import uuid
+
+import backups
+import bins
+import pytest
+import stores
+
+from app.library import gallery
+from app.library import template_store
+
+_PDF = b"%PDF-1.7\nblank\n%%EOF\n"
+
+
+@pytest.fixture(name="store")
+def _store(data_directory: pathlib.Path) -> template_store.TemplateStore:
+    store = stores.store(data_directory)
+    store.prepare()
+    return store
+
+
+def test_reconcile(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A restart discovers only the winner of duplicate uploads."""
+    winner = store.add(stores.template(stores.LETTER), stores.LETTER)
+    store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(stores.store(data_directory), data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert worker.read(winner.id) is None
+    assert asyncio.run(worker.run_once(render)) == 1
+    assert worker.read(winner.id) == _PDF
+    assert asyncio.run(worker.run_once(render)) == 0
+    render.assert_awaited_once_with(winner.id, stores.LETTER)
+
+
+@pytest.mark.parametrize("action", ["restore", "delete", "expire"])
+def test_late_completion(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    action: str,
+) -> None:
+    """A move retires the running lease even if restore wins the race."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    clock = bins.Clock()
+    bin_ = bins.of(stores.store(data_directory), clock)
+
+    async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert content == stores.LETTER
+        bin_.move(identifier)
+        if action == "restore":
+            bin_.restore(identifier)
+        elif action == "delete":
+            bin_.delete_for_good(identifier)
+        else:
+            for _ in range(31):
+                clock.pass_days(1)
+                bins.day_count(data_directory, clock).run()
+        return _PDF
+
+    assert asyncio.run(worker.run_once(concurrent)) == 0
+    assert worker.read(original.id) is None
+    assert not list((data_directory / "gallery").glob("*.pdf"))
+
+
+@pytest.mark.parametrize("action", ["restore", "delete", "expire"])
+def test_after_publish(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    action: str,
+) -> None:
+    """A binned file stays hidden, then is rechecked or purged."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 1
+    clock = bins.Clock()
+    bin_ = bins.of(store, clock)
+    bin_.move(original.id)
+    assert worker.read(original.id) is None
+    if action == "restore":
+        bin_.restore(original.id)
+        assert worker.read(original.id) == _PDF
+        return
+    if action == "delete":
+        bin_.delete_for_good(original.id)
+    else:
+        for _ in range(31):
+            clock.pass_days(1)
+            bins.day_count(data_directory, clock).run()
+    asyncio.run(worker.run_once(render))
+    assert not list((data_directory / "gallery").glob("*.pdf"))
+
+
+@pytest.mark.parametrize(
+    "pause",
+    [None, b"junk", b"%PDF-" + bytes(25 * 1024**2)],
+    ids=["offline", "invalid", "oversize"],
+)
+def test_retry(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    pause: bytes | None,
+) -> None:
+    """Retries persist through restarts. Offline never spends an attempt."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    render = mock.AsyncMock(return_value=pause)
+    clock = bins.Clock()
+    for seconds in [0, 0, 29, 1, 299, 1, 3600]:
+        clock.time += datetime.timedelta(seconds=seconds)
+        worker = gallery.Gallery(store, data_directory, clock)
+        assert asyncio.run(worker.run_once(render)) == 0
+        assert worker.read(original.id) is None
+    assert render.await_count == (7 if pause is None else 3)
+    if pause is not None:
+        worker.requeue(original.id)
+    render.return_value = _PDF
+    assert asyncio.run(worker.run_once(render)) == 1
+
+
+def test_space(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A job waits for space for staging and the library reserve."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    with mock.patch(
+        "os.fstatvfs", return_value=mock.Mock(f_bavail=1024**3, f_frsize=1)
+    ):
+        assert asyncio.run(worker.run_once(render)) == 0
+    render.assert_not_awaited()
+    space = data_directory / "gallery" / "reserved"
+    with space.open("wb") as file:
+        file.truncate(2 * 1024**3)
+    assert asyncio.run(worker.run_once(render)) == 0
+    space.unlink()
+    assert asyncio.run(worker.run_once(render)) == 1
+    assert worker.read(original.id) == _PDF
+
+
+def test_recovery(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A backup recovers only originals and revokes old gallery records."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 1
+    folders = backups.Folders(data_directory, data_directory.parent / "backup")
+    folders.backup.mkdir()
+    name = folders.save()
+    for entry in folders.backup.rglob("*"):
+        if entry.is_file():
+            assert _PDF not in entry.read_bytes()
+    assert folders.run("restore", name).code == 0
+    assert backups.contents(data_directory) == {stores.LETTER}
+    assert worker.read(original.id) is None
+    assert asyncio.run(worker.run_once(render)) == 1
+    assert worker.read(original.id) == _PDF
+    assert "%PDF-" not in caplog.text
+
+
+def test_start_and_wake(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """New uploads wake a sleeping worker without waiting for the conversion."""
+    worker = gallery.Gallery(store, data_directory)
+    first = store.add(stores.template(stores.LETTER), stores.LETTER)
+
+    async def exercise() -> None:
+        seen: asyncio.Queue[uuid.UUID] = asyncio.Queue()
+
+        async def render(identifier: uuid.UUID, content: bytes) -> bytes:
+            assert content
+            seen.put_nowait(identifier)
+            return _PDF
+
+        task = asyncio.create_task(worker.run(render))
+        try:
+            assert await asyncio.wait_for(seen.get(), 2) == first.id
+            second = store.add(stores.template(b"second"), b"second")
+            assert await asyncio.wait_for(seen.get(), 2) == second.id
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+    asyncio.run(exercise())
+
+
+def test_repair(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """Checks corruption, links, and a lost original."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 1
+    record = data_directory / "gallery" / f"{original.id}.pdf"
+    record.write_bytes(record.read_bytes()[:-1] + b"!")
+    assert worker.read(original.id) is None
+    assert asyncio.run(worker.run_once(render)) == 1
+    record.unlink()
+    path = stores.file_path(data_directory, original.sha256)
+    record.symlink_to(path)
+    assert worker.read(original.id) is None
+    assert asyncio.run(worker.run_once(render)) == 1
+    assert path.read_bytes() == stores.LETTER
+    path.write_bytes(b"broken")
+    assert worker.read(original.id) is None
+
+
+def test_slot(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """Another worker cannot take the slot during rendering."""
+    store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    second = gallery.Gallery(stores.store(data_directory), data_directory)
+
+    async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert identifier and content
+        render = mock.AsyncMock(return_value=_PDF)
+        assert await second.run_once(render) == 0
+        render.assert_not_awaited()
+        return _PDF
+
+    assert asyncio.run(worker.run_once(concurrent)) == 1
+
+
+def _crash(directory: pathlib.Path, call: str) -> None:
+    worker = gallery.Gallery(stores.store(directory), directory)
+
+    def interrupt(*_args: object, **_kwargs: object) -> None:
+        os.kill(os.getpid(), signal.SIGKILL)
+
+    with mock.patch.object(os, call, interrupt):
+        asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF)))
+
+
+def test_crashes(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """Loses a process before rename and again during abandoned cleanup."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    asyncio.run(worker.run_once(mock.AsyncMock(return_value=None)))
+    for call in ["replace", "unlink"]:
+        child = multiprocessing.get_context("spawn").Process(
+            target=_crash, args=(data_directory, call)
+        )
+        child.start()
+        child.join(15)
+        assert child.exitcode == -signal.SIGKILL
+        assert (data_directory / "gallery" / "stage").is_file()
+        assert worker.read(original.id) is None
+        assert store.content(original.id) == stores.LETTER
+    assert asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF))) == 1
+    assert worker.read(original.id) == _PDF
+
+
+def test_failed_purge(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A failed purge is retried across restarts without following links."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 1
+    record = data_directory / "gallery" / f"{original.id}.pdf"
+    assert bins.remove(store, original.id)
+    with mock.patch.object(os, "unlink", side_effect=PermissionError):
+        assert asyncio.run(worker.run_once(render)) == 0
+    assert record.exists()
+    assert worker.read(original.id) is None
+    restarted = gallery.Gallery(stores.store(data_directory), data_directory)
+    assert asyncio.run(restarted.run_once(render)) == 0
+    assert not record.exists()
+
+
+def test_generation_changed(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """Changing the generation during a render discards that completion."""
+    original = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+
+    async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert identifier == original.id and content == stores.LETTER
+        (data_directory / "gallery.key").write_bytes(os.urandom(32))
+        return _PDF
+
+    assert asyncio.run(worker.run_once(concurrent)) == 0
+    assert worker.read(original.id) is None
