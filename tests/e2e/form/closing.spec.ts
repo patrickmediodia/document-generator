@@ -8,7 +8,7 @@ import type {Page} from '@playwright/test';
 import {openRecycleBin} from '../helpers/toolbar';
 import {chooseFile} from '../helpers/files';
 import {expectForm, openForm} from '../helpers/form-template';
-import {holdRequests} from '../helpers/hold-requests';
+import {holdRequests, openPendingPreview} from '../helpers/hold-requests';
 import {
   addDocument,
   addTemplates,
@@ -66,7 +66,8 @@ async function openFromCard(page: Page, isDeeper = false) {
     await openRecycleBin(page);
     await page.getByRole('link', {name: 'Templates'}).click();
   }
-  await card(page, 'Offer').click();
+  await openPendingPreview(page, () => card(page, 'Offer').click());
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Offer');
 }
 
@@ -169,7 +170,8 @@ for (const {way, close, isDeeper} of ways) {
     await button(page, 'Discard answers').click();
 
     await returnFromDiscard(page, isDeeper);
-    await card(page, 'Offer').click();
+    await openPendingPreview(page, () => card(page, 'Offer').click());
+    await page.getByRole('button', {name: 'Use this template'}).click();
     await expect(client(page)).toHaveValue('');
   });
 }
@@ -190,7 +192,8 @@ test('keeps to the app after the same address was loaded again', async ({
   await addTemplates(page.request, 'Offer');
   await page.goto('/');
   await loadAgain(page);
-  await card(page, 'Offer').click();
+  await openPendingPreview(page, () => card(page, 'Offer').click());
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Offer');
   const before = await type(page);
 
@@ -555,7 +558,8 @@ test.describe('deleted template', {tag: '@no-firefox'}, () => {
       });
     });
     await button(page, 'Show template').click();
-    await card(page, 'Invoice').click();
+    await openPendingPreview(page, () => card(page, 'Invoice').click());
+    await page.getByRole('button', {name: 'Use this template'}).click();
     await expectForm(page, 'Invoice');
     await client(page).fill('Ada Lovelace');
 
@@ -684,7 +688,8 @@ test('asks on immediate Back during a download and keeps later edits', async ({
 }) => {
   await addDocument(page.request, 'Offer', formDocument({checkbox: ['Paid']}));
   await page.goto('/');
-  await card(page, 'Offer').click();
+  await openPendingPreview(page, () => card(page, 'Offer').click());
+  await page.getByRole('button', {name: 'Use this template'}).click();
   const release = await holdRequests(page, '/api/templates/*/documents');
   await downloadAndGoBack(page);
   await button(page, 'Keep editing').click();

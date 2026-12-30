@@ -10,6 +10,7 @@ import {libraryMessage as message} from '../helpers/library-message';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {chooseFile} from '../helpers/files';
 import {wordDocument} from '../helpers/word-file';
+import {openPendingPreview} from '../helpers/hold-requests';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
@@ -388,7 +389,10 @@ test.describe(() => {
 /** Opens a template's form in the drawer, and fills its one field. */
 async function fillIn(page: Page, name: string) {
   await page.goto('/');
-  await page.getByRole('link', {name, exact: true}).click();
+  await openPendingPreview(page, () =>
+    page.getByRole('link', {name, exact: true}).click(),
+  );
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('textbox', {name: 'Client'}).fill('Ada Lovelace');
 }
 

@@ -63,7 +63,7 @@ frontend/
     routeTree.gen.ts generated from routes/ by the Vite plugin
     features/       one folder for each feature, with its requests
       templates/    shared lists, requests and restore
-        gallery/    page, toolbar, search, cards, loading, empty states and delete
+        gallery/    page, search, cards, table, preview dialog and delete
         upload/     button, drag and drop, file checks, progress
         recycle-bin/ page loaded when first opened, rows and permanent deletion
         messages/   gallery and recycle bin messages
@@ -550,6 +550,7 @@ checks imports in tests and scripts. Both tools read
 | Repository rule | Check |
 | --- | --- |
 | Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
+| Keep PDF.js in the [reader adapter](../../frontend/src/components/pdf-viewer/adapter.ts). Only the reader loads that adapter on demand. Only the adapter may import the core, viewer module, worker URL and viewer stylesheet from PDF.js. | Run `npm --prefix frontend run lint` and the [import tests](../../frontend/eslint/imports.test.ts). On upgrades, check that the [distributed notice](../../frontend/public/pdfjs-license.txt) still covers the assets in the build. |
 | Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
 | Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |
 

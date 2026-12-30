@@ -13,6 +13,7 @@ import type {ReactElement, RefObject} from 'react';
 
 import {AppLink} from '@/components/app-links';
 
+import {formLink} from '@/components/form-link';
 import {cardLinkId} from './card-link-id';
 import {shortFingerprint} from '../short-fingerprint';
 import type {TemplateSummary} from '../template-answers';
@@ -23,6 +24,7 @@ export interface TemplateResults {
     id: string | undefined;
     ref: RefObject<HTMLHeadingElement | null>;
   };
+  onPreview: (template: TemplateSummary) => void;
   deleting: ReadonlySet<string>;
   onDelete: (template: TemplateSummary) => void;
   onShowFingerprint: (template: TemplateSummary, button: HTMLElement) => void;
@@ -45,7 +47,10 @@ export function TemplateName({
   template,
   marked,
   className,
-}: Control & Pick<TemplateResults, 'marked'>): ReactElement {
+  onPreview,
+}: Control &
+  Pick<TemplateResults, 'marked'> &
+  Partial<Pick<TemplateResults, 'onPreview'>>): ReactElement {
   const styles = useStyles();
   return (
     <Subtitle2
@@ -56,10 +61,21 @@ export function TemplateName({
       <AppLink
         id={cardLinkId(template.id)}
         className={className}
-        to="/templates/$templateId"
-        params={{templateId: template.id}}
-        state={{fromGallery: true}}
-        resetScroll={false}
+        {...formLink(template.id)}
+        aria-haspopup={onPreview ? 'dialog' : undefined}
+        onClick={(event) => {
+          if (
+            onPreview &&
+            event.button === 0 &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.altKey &&
+            !event.shiftKey
+          ) {
+            event.preventDefault();
+            onPreview(template);
+          }
+        }}
       >
         {template.name}
       </AppLink>

@@ -1,39 +1,55 @@
-/*
- * Remembers which template the fingerprint dialog is about, and gives focus
- * back to the button that opened it. No button of a card is one of Fluent's
- * places to restore focus to, or a closed form would return to it.
- */
-import {useRef, useState} from 'react';
+/* Tracks the single open card dialog and restores focus on dismissal. */
+import {useState} from 'react';
+import type {RefObject} from 'react';
 
+import {cardLinkId} from './card-link-id';
 import type {TemplateSummary} from '../template-answers';
 
+type Selection =
+  | {kind: 'fingerprint'; template: TemplateSummary; button: HTMLElement}
+  | {kind: 'preview'; template: TemplateSummary};
+
 export interface TemplateDialogState {
-  /** The template whose hash is on show. */
-  fingerprinted: TemplateSummary | undefined;
+  selection: Selection | undefined;
   showFingerprint: (template: TemplateSummary, button: HTMLElement) => void;
-  closeFingerprint: () => void;
+  showPreview: (template: TemplateSummary) => void;
+  dismiss: () => void;
+  leave: () => void;
 }
 
 export function useTemplateDialogs(
-  /** A form covers the gallery, which then keeps no dialog of its own. */
   isCovered: boolean,
+  headingRef: RefObject<HTMLHeadingElement | null>,
 ): TemplateDialogState {
-  const [fingerprinted, setFingerprinted] = useState<TemplateSummary>();
-  const openerRef = useRef<HTMLElement>(null);
-  if (isCovered && fingerprinted !== undefined) {
-    setFingerprinted(undefined);
+  const [selection, setSelection] = useState<Selection>();
+  if (isCovered && selection) {
+    setSelection(undefined);
   }
 
   return {
-    fingerprinted,
+    selection,
     showFingerprint(template, button) {
-      openerRef.current = button;
-      setFingerprinted(template);
+      setSelection({kind: 'fingerprint', template, button});
     },
-    closeFingerprint() {
-      setFingerprinted(undefined);
-      // After the dialog has let go of focus.
-      requestAnimationFrame(() => openerRef.current?.focus());
+    showPreview(template) {
+      setSelection({kind: 'preview', template});
     },
+    dismiss() {
+      setSelection(undefined);
+      // Wait until Fluent releases the focus trap.
+      requestAnimationFrame(() => {
+        if (!selection || document.activeElement !== document.body) {
+          return;
+        }
+        const target =
+          selection.kind === 'preview'
+            ? document.getElementById(cardLinkId(selection.template.id))
+            : selection.button;
+        (target?.isConnected === true ? target : headingRef.current)?.focus({
+          preventScroll: true,
+        });
+      });
+    },
+    leave: () => setSelection(undefined),
   };
 }

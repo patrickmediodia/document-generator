@@ -7,6 +7,7 @@ import {expect} from '@playwright/test';
 
 import {addTemplates, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
+import {openPendingPreview} from '../helpers/hold-requests';
 
 /** The library of the app that the tests start. */
 const files = join(tmpdir(), 'docgen-browser-tests', 'files');
@@ -23,7 +24,10 @@ test('says how to repair a damaged file', async ({page, request}) => {
   await writeFile(join(files, sha256.slice(0, 2), sha256), 'other bytes');
 
   await page.goto('/');
-  await page.getByRole('link', {name: 'Invoice'}).click();
+  await openPendingPreview(page, () =>
+    page.getByRole('link', {name: 'Invoice'}).click(),
+  );
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('button', {name: 'Download Word file'}).click();
   // Both fields are blank, which the form asks about first.
   await page.getByRole('button', {name: 'Download', exact: true}).click();

@@ -32,13 +32,35 @@ found and when you uploaded it.
 When something fails, the page says why and what to do next. It follows your
 system's light or dark setting, and everything works by keyboard.
 
+## Preview a template
+
+Select a card to see the whole document with blank fields. Text outside the
+fields stays in place. The preview needs the [PDF converter](pdf.md).
+Page breaks can change when you fill in the form.
+
+- To read later pages, scroll inside the preview. With a keyboard, Tab to the
+  document and use Page Down or Page Up.
+- To enlarge the text, choose **Zoom in**. Use **Fit to width** to see the
+  full width again. In the toolbar, use the left and right arrows to move
+  between buttons.
+- To check the original upload, choose **Fingerprint** under the title.
+  Compare the upload date or use **Copy fingerprint** to
+  [compare files](templates.md#fingerprints). If copying fails, select all
+  64 characters and copy them yourself. Escape hides the fingerprint first.
+- To return to the gallery, choose **Close**, press Escape or click outside
+  the preview.
+
+If the preview fails, choose **Try again** to make another attempt. You can
+still check the fingerprint and open the form.
+
 ## Fill in a template
 
-Select a card to open its form beside the templates. Close it with **Close**,
-Escape, a click beside it or your browser's Back button. The form has its own
-address, so you can bookmark it or open it in a new tab. Each field appears
-once, in the order of the document, and one used in several places says how
-often.
+Choose **Use this template** to open the form beside the templates. You can
+do this while the preview loads. To skip the preview, open the card link in
+a new tab or select the template name in the table. You can bookmark the form.
+
+Each field appears once, in the order of the document, and one used in several
+places says how often.
 
 A field starts with what the template already holds: the text, date or choice
 in its content control, and a tick. Word's prompt is not a value, and a
@@ -54,7 +76,8 @@ some places starts unticked and says so in the form.
   A PDF needs the app to [run in a container](../deployment/containers.md), and its
   lines and pages [can differ from Word](pdf.md).
 - **Start again** with **Clear answers**, which asks first.
-- **Close** when you are done. If the form holds changes that you have not
+- **Close** the form with **Close**, Escape, a click beside it or your browser's
+  Back button. If the form holds changes that you have not
   downloaded, the app asks whether to discard them or to keep editing. Discarded
   answers are gone, and the form opens fresh the next time.
 
