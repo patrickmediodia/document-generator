@@ -14,6 +14,8 @@ from container_checks import documents
 from container_checks import failures
 
 _PORT = 8000
+_WAIT_SECONDS = 60
+_ANSWER = "PairAnswer"
 
 
 def wait_for_app() -> None:
@@ -22,7 +24,7 @@ def wait_for_app() -> None:
     Raises:
         TimeoutError: The app never became healthy.
     """
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + _WAIT_SECONDS
     while time.monotonic() < deadline:
         try:
             if api.request(_PORT, "GET", "/api/health")[0] == 200:
@@ -52,7 +54,7 @@ def get_preview(path: str) -> tuple[int, bytes]:
 
 def preview(path: str) -> str:
     """Returns the digest of a prepared blank PDF."""
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + _WAIT_SECONDS
     while True:
         status, data = get_preview(path)
         if status != 409 or time.monotonic() >= deadline:
@@ -61,8 +63,8 @@ def preview(path: str) -> str:
         time.sleep(1)
 
 
-def downloads(path: str, body: str, blank: str) -> None:
-    """Checks filled document responses.
+def _field_id(body: str) -> str:
+    """Returns the sole field ID of the uploaded letter.
 
     Raises:
         ValueError: The uploaded template lost its expected field.
@@ -70,36 +72,39 @@ def downloads(path: str, body: str, blank: str) -> None:
     template: object = json.loads(body)
     match template:
         case {"fields": [{"id": str(field)}]}:
-            answers = {field: "PairAnswer"}
+            return field
         case _:
             raise ValueError("expected one field")
-    for kind in ("word", "pdf"):
-        payload = json.dumps({"format": kind, "answers": answers}).encode()
-        status, data = api.exchange(
-            _PORT, "POST", path + "/documents", payload, "application/json"
-        )
-        if kind == "pdf":
-            check_pdf(status, data)
-            failures.require(
-                hashlib.sha256(data).hexdigest() != blank,
-                "received blank download",
-            )
-        else:
-            failures.require(status == 200, f"Word response {status}")
-            with zipfile.ZipFile(io.BytesIO(data)) as document:
-                failures.require(
-                    b"PairAnswer" in document.read("word/document.xml"),
-                    "missing answer",
-                )
 
 
-def check(identifier: str, digest: str, previous: str = "") -> None:
-    """Checks preservation, binning, restore and both download formats."""
-    path = "/api/templates/" + identifier
-    blank = preview(path)
-    failures.require(
-        not previous or blank == previous, "blank changed across restart"
+def _download(path: str, field: str, kind: str) -> tuple[int, bytes]:
+    """Returns the response for a filled copy in the requested format."""
+    payload = json.dumps({"format": kind, "answers": {field: _ANSWER}})
+    return api.exchange(
+        _PORT, "POST", path + "/documents", payload.encode(), "application/json"
     )
+
+
+def downloads(path: str, body: str, blank: str) -> None:
+    """Checks the Word answer and that the PDF differs from the blank."""
+    field = _field_id(body)
+    status, word = _download(path, field, "word")
+    failures.require(status == 200, f"Word response {status}")
+    with zipfile.ZipFile(io.BytesIO(word)) as document:
+        failures.require(
+            _ANSWER.encode() in document.read("word/document.xml"),
+            "missing answer",
+        )
+
+    status, pdf = _download(path, field, "pdf")
+    check_pdf(status, pdf)
+    failures.require(
+        hashlib.sha256(pdf).hexdigest() != blank, "received blank download"
+    )
+
+
+def _bin_and_restore(path: str, identifier: str) -> None:
+    """Checks that binning hides the preview before restoring the letter."""
     failures.require(api.request(_PORT, "DELETE", path)[0] == 204, "bin failed")
     failures.require(
         get_preview(path)[0] == 404,
@@ -109,6 +114,10 @@ def check(identifier: str, digest: str, previous: str = "") -> None:
     failures.require(
         api.request(_PORT, "POST", restore)[0] == 200, "restore failed"
     )
+
+
+def _check_original(path: str, digest: str) -> str:
+    """Returns the restored template after verifying its source on disk."""
     status, body = api.request(_PORT, "GET", path)
     failures.require(
         status == 200 and api.field(body, "sha256") == digest,
@@ -119,6 +128,18 @@ def check(identifier: str, digest: str, previous: str = "") -> None:
         hashlib.sha256(source.read_bytes()).hexdigest() == digest,
         "original changed",
     )
+    return body
+
+
+def check(identifier: str, digest: str, previous: str = "") -> None:
+    """Checks preservation, binning, restore and both download formats."""
+    path = "/api/templates/" + identifier
+    blank = preview(path)
+    failures.require(
+        not previous or blank == previous, "blank changed across restart"
+    )
+    _bin_and_restore(path, identifier)
+    body = _check_original(path, digest)
     downloads(path, body, blank)
     failures.require(preview(path) == blank, "blank changed after restore")
     sys.stdout.write(f"{identifier} {digest} {blank}\n")
