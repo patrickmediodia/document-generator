@@ -25,7 +25,7 @@ def test_upload_answers_each_start_and_a_saved_copy_keeps_the_text(
         identifier = template["id"]
         made = client.post(
             f"/api/templates/{identifier}/documents",
-            json={"answers": starts},
+            json={"format": "word", "answers": starts},
         )
 
     assert starts == {

@@ -48,3 +48,32 @@ def require_local_source(request: fastapi.Request) -> None:
             "This request did not come from the app on this computer. Open the "
             "app at localhost and try again.",
         )
+
+
+def preview_origin(request: fastapi.Request) -> str:
+    """Returns the origin used for this local read."""
+    scheme = request.scope["scheme"]
+    host = request.headers["host"].lower()
+    return f"{scheme}://{host}"
+
+
+def permits_preview(request: fastapi.Request) -> bool:
+    """Returns whether this request comes from the sign-in-free local app."""
+    headers = request.headers
+    hosts = headers.getlist("host")
+    origins = headers.getlist("origin")
+    sites = headers.getlist("sec-fetch-site")
+    if (
+        request.state.installation is not None
+        or len(hosts) != 1
+        or not _LOCAL_HOST.fullmatch(hosts[0])
+        or len(origins) > 1
+        or sites not in ([], ["same-origin"])
+    ):
+        return False
+    # The development proxy rewrites Host while preserving fetch metadata.
+    return (
+        bool(sites)
+        or not origins
+        or origins[0].lower() == preview_origin(request)
+    )

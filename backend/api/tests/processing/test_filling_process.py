@@ -139,7 +139,7 @@ def test_does_no_work_for_a_client_that_has_left(
 ) -> None:
     """Checks that the request still hears of a disconnection."""
     messages: list[types.Message] = [
-        {"type": "http.request", "body": b'{"answers": {}}'},
+        {"type": "http.request", "body": b'{"format":"word","answers": {}}'},
         {"type": "http.disconnect"},
     ]
 

@@ -22,7 +22,8 @@ def _uploaded(
 
 def _fill(client: testclient.TestClient, identifier: object) -> int:
     return client.post(
-        f"/api/templates/{identifier}/documents", json={"answers": {}}
+        f"/api/templates/{identifier}/documents",
+        json={"format": "word", "answers": {}},
     ).status_code
 
 
@@ -39,7 +40,8 @@ def test_one_damaged_file_leaves_the_rest_working(
 
     identifier = damaged["id"]
     refused = client.post(
-        f"/api/templates/{identifier}/documents", json={"answers": {}}
+        f"/api/templates/{identifier}/documents",
+        json={"format": "word", "answers": {}},
     )
     assert refused.status_code == 500
     assert refused.json() == {

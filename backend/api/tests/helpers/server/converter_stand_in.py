@@ -194,8 +194,11 @@ class Folders:
 
 def wait_for_converter(client: testclient.TestClient) -> None:
     """Returns once the app has noticed the converter."""
-    path = f"/api/templates/{uuid.UUID(int=0)}/pdfs"
+    path = f"/api/templates/{uuid.UUID(int=0)}/documents"
     deadline = time.monotonic() + 5
-    while client.post(path, json={"answers": {}}).status_code == 503:
+    while (
+        client.post(path, json={"format": "pdf", "answers": {}}).status_code
+        == 503
+    ):
         assert time.monotonic() < deadline, "No converter is connected."
         time.sleep(0.01)

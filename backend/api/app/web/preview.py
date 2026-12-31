@@ -1,0 +1,178 @@
+"""Delivers local blank PDFs with bounded, revocable transfers."""
+
+import asyncio
+import re
+import uuid
+
+import fastapi
+from fastapi import concurrency
+from starlette import types
+
+from app import api_models
+from app import errors
+from app.library import gallery_reader
+from app.processing import departure
+from app.processing import uploads
+from app.web import exception_handlers
+from app.web import local_source
+from app.web import preview_range
+
+_SEND_SECONDS = 60
+_CHUNK = 256 * 1024
+
+
+async def _check_request(request: fastapi.Request) -> str | None:
+    headers = request.headers
+    checks = headers.getlist("x-preview-check")
+    invalid = errors.RefusedError(
+        api_models.ErrorCode.INVALID_REQUEST,
+        "Send a single preview marker without a query or body.",
+    )
+    if (
+        headers.getlist("x-preview") != ["1"]
+        or request.scope["query_string"]
+        or (
+            checks
+            and (
+                len(checks) != 1
+                or not re.fullmatch(r'"[a-zA-Z0-9_-]+"', checks[0])
+                or "range" in headers
+                or "if-range" in headers
+            )
+        )
+    ):
+        raise invalid
+    async with uploads.body_limit("Preview request timed out."):
+        async for chunk in request.stream():
+            if chunk:
+                raise invalid
+    return checks[0] if checks else None
+
+
+def _unsatisfiable(size: int) -> fastapi.Response:
+    response = exception_handlers.refusal(
+        api_models.ErrorCode.INVALID_REQUEST,
+        "The requested byte range is outside this preview.",
+        416,
+    )
+    response.headers["content-range"] = f"bytes */{size}"
+    return response
+
+
+class Transfer(fastapi.Response):
+    """Holds an installation slot from loading until the last ASGI send."""
+
+    def __init__(
+        self,
+        request: fastapi.Request,
+        reader: gallery_reader.Reader,
+        identifier: uuid.UUID,
+        slots: asyncio.BoundedSemaphore,
+    ) -> None:
+        """Keeps the original access context for each release."""
+        super().__init__()
+        self._request = request
+        self._reader = reader
+        self._identifier = identifier
+        self._slots = slots
+        self._context = local_source.preview_origin(request)
+
+    def _pin(self) -> tuple[gallery_reader.Blank, str]:
+        blank = self._reader.pin(self._identifier)
+        return blank, blank.validator(self._context)
+
+    def _check(self, tag: str) -> None:
+        blank, current = self._pin()
+        if tag != current:
+            raise gallery_reader.Unavailable()
+        self._reader.require_current(blank)
+
+    async def response(self) -> fastapi.Response:
+        """Returns a checked no-body answer or the deferred transfer."""
+        check = await _check_request(self._request)
+        if check:
+            await concurrency.run_in_threadpool(self._check, check)
+            self._require_local()
+            return fastapi.Response(status_code=204)
+        return self
+
+    def _require_local(self) -> None:
+        if not local_source.permits_preview(self._request):
+            raise errors.RefusedError(
+                api_models.ErrorCode.REQUEST_NOT_ALLOWED,
+                "Open the preview on the local app with sign-in off.",
+            )
+
+    async def __call__(
+        self, scope: types.Scope, receive: types.Receive, send: types.Send
+    ) -> None:
+        """Stops on departure, cancellation or a blocked connection.
+
+        Raises:
+            errors.RefusedError: All transfer slots are occupied.
+        """
+        if self._slots.locked():
+            raise errors.RefusedError(
+                api_models.ErrorCode.SERVER_BUSY,
+                "Many previews are being sent. Try again later.",
+            )
+        async with self._slots, asyncio.timeout(_SEND_SECONDS):
+            sender = asyncio.create_task(self._send(scope, receive, send))
+            watcher = asyncio.create_task(departure.wait(self._request))
+            try:
+                await asyncio.wait(
+                    (sender, watcher), return_when=asyncio.FIRST_COMPLETED
+                )
+                if sender.done():
+                    await sender
+            finally:
+                sender.cancel()
+                watcher.cancel()
+                await asyncio.gather(sender, watcher, return_exceptions=True)
+
+    async def _release(self, blank: gallery_reader.Blank) -> None:
+        await concurrency.run_in_threadpool(self._reader.require_current, blank)
+        self._require_local()
+
+    async def _send(
+        self, scope: types.Scope, receive: types.Receive, send: types.Send
+    ) -> None:
+        blank, tag = await concurrency.run_in_threadpool(self._pin)
+        size = len(blank.pdf)
+        interval = preview_range.select(self._request.headers, tag, size)
+        await self._release(blank)
+        if interval is not None and not interval:
+            await _unsatisfiable(size)(scope, receive, send)
+            return
+        selected = interval or range(size)
+        headers = {
+            "etag": tag,
+            "accept-ranges": "bytes",
+            "content-length": str(len(selected)),
+        }
+        if interval:
+            headers["content-range"] = (
+                f"bytes {interval.start}-{interval.stop - 1}/{size}"
+            )
+        self.init_headers(headers | {"content-type": "application/pdf"})
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 206 if interval else 200,
+                "headers": self.raw_headers,
+            }
+        )
+        for start in range(selected.start, selected.stop, _CHUNK):
+            try:
+                await self._release(blank)
+            except errors.RefusedError, errors.StorageError:
+                # Leave the declared body incomplete so the server aborts it.
+                return
+            stop = min(start + _CHUNK, selected.stop)
+            await send(
+                {
+                    "type": "http.response.body",
+                    "body": blank.pdf[start:stop],
+                    "more_body": stop < selected.stop,
+                }
+            )

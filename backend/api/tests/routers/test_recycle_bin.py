@@ -344,12 +344,14 @@ def test_cannot_be_opened_or_filled(
             _delete(client, template.id)
             present = _add(client, _SECOND) if taken else None
             address = f"/api/templates/{template.id}"
-            answers: dict[str, object] = {"answers": {}}
+            answers: dict[str, object] = {"format": "word", "answers": {}}
 
             responses = [
                 client.get(address),
                 client.post(f"{address}/documents", json=answers),
-                client.post(f"{address}/pdfs", json=answers),
+                client.post(
+                    f"{address}/documents", json={**answers, "format": "pdf"}
+                ),
             ]
 
     expected: dict[str, object] = {
@@ -383,7 +385,8 @@ def test_a_fill_that_has_started_finishes(
     )
 
     response = client.post(
-        f"/api/templates/{template.id}/documents", json={"answers": {}}
+        f"/api/templates/{template.id}/documents",
+        json={"format": "word", "answers": {}},
     )
 
     assert response.status_code == 200
@@ -414,7 +417,8 @@ def test_a_file_that_goes_while_it_is_read_is_not_called_damaged(
     monkeypatch.setattr(file_folder.FileFolder, "read", deleted_first)
 
     response = client.post(
-        f"/api/templates/{template.id}/documents", json={"answers": {}}
+        f"/api/templates/{template.id}/documents",
+        json={"format": "word", "answers": {}},
     )
 
     assert _code(response) == (

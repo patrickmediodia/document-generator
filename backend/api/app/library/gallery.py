@@ -14,6 +14,7 @@ import uuid
 from app import errors
 from app.library import gallery_files
 from app.library import gallery_generation
+from app.library import gallery_reader
 from app.library import library_use
 from app.library import template_store
 from app.library.database import gallery_queue
@@ -240,23 +241,14 @@ class Gallery:
         Returns:
             A verified blank PDF or None.
         """
-        with self.store.database.reading() as session:
-            version = gallery_queue.current(session, identifier)
-        if version is None or not self._intact(version):
+        try:
+            return (
+                gallery_reader.Reader(self.store, self.directory)
+                .pin(identifier)
+                .pdf
+            )
+        except errors.RefusedError:
             return None
-        with self.store.database.writing() as session:
-            if version != gallery_queue.current(session, identifier):
-                return None
-            try:
-                with gallery_files.opened(self.directory) as folder:
-                    result = gallery_files.read(
-                        folder,
-                        gallery_generation.generation(self.directory),
-                        version,
-                    )
-                    return result if isinstance(result, bytes) else None
-            except OSError:
-                return None
 
     def requeue(self, identifier: uuid.UUID) -> str:
         """Allows another attempt after exhaustion.

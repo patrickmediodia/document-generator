@@ -36,7 +36,8 @@ def test_a_date_in_a_second_form_gives_no_other_field_a_start(
         starts = {field["id"]: field["start"] for field in template["fields"]}
         identifier = template["id"]
         made = client.post(
-            f"/api/templates/{identifier}/documents", json={"answers": starts}
+            f"/api/templates/{identifier}/documents",
+            json={"format": "word", "answers": starts},
         )
 
     assert starts == {"name:a": ""}
