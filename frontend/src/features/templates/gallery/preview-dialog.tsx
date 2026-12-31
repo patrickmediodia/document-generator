@@ -43,6 +43,7 @@ const useStyles = makeStyles({
     display: 'flex',
     flexShrink: 0,
     alignItems: 'start',
+    justifyContent: 'space-between',
     gap: tokens.spacingHorizontalS,
   },
   title: {
@@ -85,6 +86,7 @@ export function PreviewDialog({
 }: PreviewProps): ReactElement {
   const styles = useStyles();
   const panel = useFingerprint();
+  const name = isolated(template.name);
   const navigateToForm = useOpenForm(template.id);
   const [attempt, setAttempt] = useState(0);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -139,14 +141,13 @@ export function PreviewDialog({
       <DialogSurface
         ref={useMergedRefs(surfaceRef)}
         className={styles.surface}
+        aria-label={`Preview of ${name}`}
         {...countsOncePerPress}
         backdrop={countsOncePerPress}
       >
         <div className={styles.header}>
+          <DialogTitle className={styles.title}>{name}</DialogTitle>
           <FingerprintPanel template={template} panel={panel} />
-          <DialogTitle
-            className={styles.title}
-          >{`Preview of ${isolated(template.name)}`}</DialogTitle>
         </div>
         <div className={styles.details}>
           <Caption1>Fields are blank in this preview.</Caption1>
