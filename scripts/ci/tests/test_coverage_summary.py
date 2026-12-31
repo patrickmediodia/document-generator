@@ -5,6 +5,8 @@ import pathlib
 import subprocess
 import sys
 
+import pytest
+
 SUMMARY = pathlib.Path(__file__).resolve().parents[1] / "summarize_coverage.py"
 
 
@@ -22,8 +24,13 @@ def _run(folder: pathlib.Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_totals_of_both_reports(tmp_path: pathlib.Path) -> None:
-    """Both parts show their lines and branches, and what is not counted."""
+@pytest.fixture(name="reports")
+def _reports(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Make a pair of reports.
+
+    Returns:
+        The coverage folder.
+    """
     _write(
         tmp_path / "backend" / "totals.json",
         {
@@ -45,7 +52,16 @@ def test_totals_of_both_reports(tmp_path: pathlib.Path) -> None:
         },
     )
 
-    result = _run(tmp_path)
+    for index in ("page/index.html", "backend/html/index.html"):
+        path = tmp_path / index
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("<html>Report</html>", encoding="utf-8")
+    return tmp_path
+
+
+def test_totals_of_both_reports(reports: pathlib.Path) -> None:
+    """Both parts show their lines and branches, and what is not counted."""
+    result = _run(reports)
 
     assert result.returncode == 0, result.stderr
     assert "| Backend | 75.0% (90 of 120) | 33.3% (1 of 3) |" in result.stdout
@@ -55,7 +71,9 @@ def test_totals_of_both_reports(tmp_path: pathlib.Path) -> None:
 
 def test_missing_report_fails(tmp_path: pathlib.Path) -> None:
     """A report that was not made is an error, not an empty summary."""
-    assert _run(tmp_path).returncode != 0
+    result = _run(tmp_path)
+    assert result.returncode != 0
+    assert str(tmp_path) not in result.stderr
 
 
 def test_report_without_lines_fails(tmp_path: pathlib.Path) -> None:
@@ -81,3 +99,49 @@ def test_report_without_lines_fails(tmp_path: pathlib.Path) -> None:
 
     assert result.returncode != 0
     assert "no lines" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("part", "field", "value"),
+    [
+        ("backend", "num_statements", True),
+        ("backend", "covered_lines", 121),
+        ("backend", "num_branches", -1),
+        ("page", "covered", 9),
+        ("page", "covered", -1),
+        ("page", "total", 2.5),
+        pytest.param("page", "total", "::error::private", id="command"),
+    ],
+)
+def test_invalid_counts(
+    reports: pathlib.Path, part: str, field: str, value: object
+) -> None:
+    """Reject impossible counts without printing report data."""
+    if part == "backend":
+        path = reports / part / "totals.json"
+        report = json.loads(path.read_text(encoding="utf-8"))
+        report["totals"][field] = value
+    else:
+        path = reports / part / "coverage-summary.json"
+        report = json.loads(path.read_text(encoding="utf-8"))
+        report["total"]["lines"][field] = value
+    _write(path, report)
+    result = _run(reports)
+    assert result.returncode != 0
+    assert not result.stdout
+    assert "private" not in result.stderr
+
+
+@pytest.mark.parametrize("name", ["page/index.html", "backend/html/index.html"])
+@pytest.mark.parametrize("empty", [True, False])
+def test_missing_html(reports: pathlib.Path, name: str, *, empty: bool) -> None:
+    """Both trees need a nonempty index before printing the summary."""
+    index = reports / name
+    if empty:
+        index.write_bytes(b"")
+    else:
+        index.unlink()
+    result = _run(reports)
+    assert result.returncode != 0
+    assert not result.stdout
+    assert str(reports) not in result.stderr

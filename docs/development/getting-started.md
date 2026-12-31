@@ -243,7 +243,9 @@ CI's checks are named in groups:
 | `Tests / browser` | Requires both shards to pass |
 | `Tests / proofs` | `check-proofs.sh` |
 | `Tests / sign-in with Dex` | `test-sign-in.sh` |
-| `Tests / unit` | `test-unit.sh` |
+| `Tests / page` | `test-unit.sh page` |
+| `Tests / backend` | `test-unit.sh backend` with [live pytest results](verification.md#find-a-pytest-case) |
+| `Tests / unit` | Requires both suites and publishes [coverage](#coverage) |
 
 Two of them run only on GitHub, for every pull request:
 
@@ -313,7 +315,7 @@ CI runs each of these on every pull request.
 [`test_database.py`](../../backend/api/tests/library/database/test_database.py) runs
 the database's operations on SQLite and on Postgres. Without Postgres its
 Postgres half is skipped, and in CI, where `CI` is set, it fails. CI's
-`Tests / unit` job starts one. To run it yourself, start a throwaway Postgres and
+`Tests / backend` job starts one. To run it yourself, start a throwaway Postgres and
 name it, in `backend/`:
 
 ```sh
@@ -334,8 +336,11 @@ page the tests run, including files that no test loads. It writes the reports
 to `coverage/`: open `coverage/backend/html/index.html` or
 `coverage/page/index.html`. Nothing fails on a percentage.
 
-In CI, the `Tests / unit` job puts both totals on the run's summary page and uploads
-the reports as `coverage`.
+To run both suites in order, use `./scripts/test-unit.sh`. CI runs them in
+parallel with ten minutes each. Each job uploads its report with the run
+attempt number. After both pass, `Tests / unit` checks both reports, adds
+the totals to the run summary and uploads `coverage`. GitHub keeps all
+three artifacts for seven days.
 
 **Code that only a child process runs is not counted.** The app checks and
 fills each document in a process of its own, so a line that only that path
@@ -572,6 +577,7 @@ checks imports in tests and scripts. Both tools read
 | --- | --- |
 | Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
 | Keep PDF.js in the [reader adapter](../../frontend/src/components/pdf-viewer/adapter.ts). Only the reader loads that adapter on demand. Only the adapter may import the core, viewer module, worker URL and viewer stylesheet from PDF.js. | Run `npm --prefix frontend run lint` and the [import tests](../../frontend/eslint/imports.test.ts). On upgrades, check that the [distributed notice](../../frontend/public/pdfjs-license.txt) still covers the assets in the build. |
+| Require both unit suites, valid reports and a combined upload | [Workflow tests](../../scripts/ci/tests/test_unit_workflow.py) and [report tests](../../scripts/ci/tests/test_coverage_summary.py) in `./scripts/test-unit.sh backend` and CI |
 | Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
 | Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |
 
