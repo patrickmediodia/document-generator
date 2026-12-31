@@ -196,6 +196,8 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
         if name == "Load"
         else []
     )
+    if name == "Burst":
+        command = ["python", "-c", (root / "connected.py").read_text()]
     started = []
     try:
         docker(
@@ -230,6 +232,27 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
                 converter,
             )
             started.append(sock)
+        if name == "Burst" and count:
+            start = time.monotonic()
+            for _ in range(150):
+                peers = [
+                    int(line.split()[1])
+                    for line in logs(app).splitlines()
+                    if line.startswith(b"PEERS ")
+                ]
+                if peers and peers[-1] == count:
+                    print(
+                        "burst peer counts before upload",
+                        peers,
+                        "wait ms",
+                        round((time.monotonic() - start) * 1000, 1),
+                    )
+                    break
+                time.sleep(0.1)
+            else:
+                raise RuntimeError(
+                    f"missing converter, observed counts {peers}"
+                )
         if name == "Load" and count:
             for _ in range(100):
                 if logs(app).count(b" ready ") == count:

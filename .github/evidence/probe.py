@@ -13,7 +13,7 @@ import urllib.request
 import uuid
 import zipfile
 
-from app import config
+from app import api_models, config
 from app.web import dependencies
 
 phase, name, src, previous, count = sys.argv[1:]
@@ -39,9 +39,21 @@ def call(
             assert resp.status == status, resp.status
             return resp.read()
     except urllib.error.HTTPError as exc:
-        if exc.code == status:
-            return exc.read()
-        raise
+        raw = exc.read()
+        try:
+            error = api_models.ErrorResponse.model_validate_json(
+                raw
+            ).code.value
+        except ValueError:
+            error = "unknown_response"
+        print(method, exc.code, error, "expected", status, file=sys.stderr)
+        if (
+            exc.code != status
+            or status != 503
+            or error != "converter_unavailable"
+        ):
+            raise RuntimeError(f"unexpected HTTP {exc.code} {error}") from None
+        return raw
 
 
 for _ in range(200):
