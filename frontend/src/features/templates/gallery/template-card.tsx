@@ -9,6 +9,7 @@ import {
 } from '@fluentui/react-components';
 import {DocumentTextRegular} from '@fluentui/react-icons';
 
+import {belowSmall} from '@/components/breakpoints';
 import {countsOncePerPress} from '@/components/repeated-presses';
 
 import {DeleteButton, TemplateName} from './template-controls';
@@ -63,14 +64,19 @@ const useStyles = makeStyles({
     position: 'absolute',
     zIndex: 2,
     insetBlockStart: tokens.spacingVerticalS,
-    insetInlineStart: tokens.spacingHorizontalS,
+    insetInlineEnd: tokens.spacingHorizontalS,
+    [belowSmall]: {position: 'static'},
+  },
+  actions: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignSelf: 'start',
+    gap: tokens.spacingVerticalS,
+    marginBlock: tokens.spacingVerticalS,
+    marginInline: tokens.spacingHorizontalXS,
   },
   delete: {
-    position: 'relative',
     zIndex: 1,
-    alignSelf: 'start',
-    marginBlockStart: tokens.spacingVerticalS,
-    marginInline: tokens.spacingHorizontalXS,
   },
 });
 
@@ -120,18 +126,20 @@ export function TemplateCard({
           Uploaded <time dateTime={uploadedAt}>{formatDate(uploadedAt)}</time>
         </Caption1>
       </div>
-      <FingerprintPanel
-        className={styles.info}
-        template={template}
-        panel={panel}
-        label={`Fingerprint ${shortFingerprint(template.sha256)} of ${template.name}`}
-      />
-      <DeleteButton
-        template={template}
-        className={styles.delete}
-        deleting={deleting}
-        onDelete={onDelete}
-      />
+      <div className={styles.actions}>
+        <FingerprintPanel
+          className={styles.info}
+          template={template}
+          panel={panel}
+          label={`Fingerprint ${shortFingerprint(template.sha256)} of ${template.name}`}
+        />
+        <DeleteButton
+          template={template}
+          className={styles.delete}
+          deleting={deleting}
+          onDelete={onDelete}
+        />
+      </div>
     </Card>
   );
 }

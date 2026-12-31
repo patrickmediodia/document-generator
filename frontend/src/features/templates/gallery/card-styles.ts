@@ -39,7 +39,6 @@ export const useCardStyles = makeStyles({
       gridColumn: 'auto',
       height: 'auto',
       fontSize: '32px',
-      paddingBlockStart: tokens.spacingVerticalXXXL,
     },
   },
   text: {

@@ -35,7 +35,7 @@ system's light or dark setting, and everything works by keyboard.
 ## Compare files
 
 To see the [fingerprint](templates.md#fingerprints) of the original upload,
-hover over the circled **i** at the top left of a card or preview, or Tab to
+hover over the circled **i** at the top right of a card or preview, or Tab to
 it. The upload date stays on the card. In Table view, select the first eight
 characters to open the full fingerprint.
 
