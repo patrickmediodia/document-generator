@@ -27,6 +27,7 @@ vi.mock(import('./query-client'), async (load) => {
 afterEach(async () => {
   await resetApp();
   vi.restoreAllMocks();
+  vi.mocked(createQueryClient).mockClear();
 });
 
 const answer = 'Ada Lovelace';
@@ -79,4 +80,23 @@ test('keeps no answer once the form is closed', async () => {
   await goTo('/');
 
   await waitFor(() => expect(keptBy(client)).not.toContain(answer));
+});
+
+test('clears private queries on expiry', async () => {
+  const person = {
+    name: 'Sam',
+    account_tag: 'a'.repeat(64),
+    is_administrator: false,
+  };
+  let expired = false;
+  renderApp(library([text('Client')]), `/templates/${templateId}`, () =>
+    Response.json({sign_in: true, person: expired ? null : person}),
+  );
+  await screen.findByRole('textbox', {name: 'Client'});
+  const client = appClient();
+  expect(keptBy(client)).toContain('Offer');
+  expired = true;
+  fireEvent.focus(window);
+  await screen.findByText(/Unsaved answers were lost/u);
+  expect(keptBy(client).includes('Offer')).toBe(false);
 });

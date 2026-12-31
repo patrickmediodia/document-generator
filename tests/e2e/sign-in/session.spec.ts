@@ -240,11 +240,10 @@ test.describe('refusals', () => {
   });
 });
 
-async function expectResumed(page: Page, url: string, title: string) {
-  await expect(page).toHaveURL(url);
-  await expect(
-    page.getByRole('heading', {level: 1, name: title}),
-  ).toBeFocused();
+async function expectFreshHome(page: Page) {
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', {name: 'Templates'})).toBeVisible();
+  await expect(page.getByRole('textbox', {name: 'Client'})).toHaveCount(0);
   const exposed = await page.evaluate(() =>
     /Unsent|[a-f0-9]{64}/u.test(
       JSON.stringify([localStorage, sessionStorage, window.history.state]),
@@ -259,17 +258,25 @@ test.describe('an expired session', () => {
       await use(browserName === 'chromium' ? [errorStatus(401)] : []);
     },
   });
-  test('resumes the form without resending the download', async ({
+  test('starts at home after a refusal and retry without resending the download', async ({
     page,
     context,
     browserName,
   }) => {
-    await startForm(page, `Recovery ${browserName}`);
-    const url = page.url();
+    const name = `Expiry ${browserName}`;
+    await startForm(page, name);
+    const started = await page.evaluate(() => performance.timeOrigin);
+    let submissions = 0;
     let downloads = 0;
+    let staleReads = 0;
     page.on('request', (request) => {
-      if (request.url().endsWith('/documents')) {
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/documents')) {
+        submissions += 1;
+      } else if (path.startsWith('/api/downloads/')) {
         downloads += 1;
+      } else if (path.startsWith('/api/templates/')) {
+        staleReads += 1;
       }
     });
     await context.clearCookies();
@@ -277,16 +284,33 @@ test.describe('an expired session', () => {
     await button.press('Enter');
     const link = page.getByRole('link', {name: /Sign in/u});
     await expect(link).toBeFocused();
+    const warning = page.getByRole('alert');
+    await expect(warning).toHaveText(
+      'Your session ended. Unsaved answers were lost. Sign in again to start at home.',
+    );
     const field = page.getByRole('textbox', {name: 'Client'});
-    await expect(field).toBeHidden();
+    await expect(field).toHaveCount(0);
+    await login(page, 'outsider');
+    await page.getByRole('button', {name: 'Check again'}).press('Enter');
+    await expect(link).toBeFocused();
+    await expect(warning).toContainText('Unsaved answers were lost');
+    await context.clearCookies({domain: '127.0.0.1'});
     await login(page, 'member');
-    await expect(field).toHaveValue('Unsent');
-    await expectResumed(page, url, `Recovery ${browserName}`);
-    expect(downloads).toBe(1);
+    await expectFreshHome(page);
+    await page.goBack();
+    await expectFreshHome(page);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(started);
+    expect(staleReads).toBe(0);
+    expect(submissions).toBe(1);
+    expect(downloads).toBe(0);
+    await page.getByRole('link', {name, exact: true}).click();
+    await expect(field).toHaveValue('');
+    await field.fill('Fresh');
     const download = page.waitForEvent('download');
     await button.press('Enter');
     await download;
-    expect(downloads).toBe(2);
+    expect(submissions).toBe(2);
+    expect(downloads).toBe(1);
   });
 });
 
@@ -532,7 +556,15 @@ for (const {result, json, text} of [
     );
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByText(text, {exact: true})).toBeVisible();
-    await expectCoveredUntilFocus(page);
+    if (result === 'expired') {
+      await expect(page.getByRole('alert')).toContainText(
+        'Unsaved answers were lost',
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expectFreshHome(page);
+    } else {
+      await expectCoveredUntilFocus(page);
+    }
   });
 }
 

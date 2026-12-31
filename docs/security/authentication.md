@@ -129,6 +129,10 @@ Sessions live in memory for at most 12 hours from login at the provider,
 even during use. There is no idle timeout. App sign-out leaves authentik
 and Microsoft signed in.
 
+Warn people before restarting the app. A restart ends all sessions.
+When a tab detects that its session ended, it discards unsaved answers.
+Signing in again opens the home page, even for the same account.
+
 ## Shared computers
 
 Allow any authorized device and multiple tabs for the same account.

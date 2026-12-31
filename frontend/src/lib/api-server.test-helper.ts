@@ -13,6 +13,7 @@ import type {
   GetTemplateData,
   ListRecycleBinData,
   ListTemplatesData,
+  PreviewTemplateData,
   RestoreTemplateData,
   UploadTemplateData,
 } from '@/api/types.gen';
@@ -42,6 +43,7 @@ type ApiPath = (
   | GetTemplateData
   | ListRecycleBinData
   | ListTemplatesData
+  | PreviewTemplateData
   | RestoreTemplateData
   | UploadTemplateData
 )['url'];
@@ -54,6 +56,7 @@ const operations = [
   ['delete', '/api/templates/{template_id}'],
   ['post', '/api/templates/{template_id}/documents'],
   ['post', '/api/templates/{template_id}/pdfs'],
+  ['post', '/api/templates/{template_id}/preview'],
   ['get', '/api/recycle-bin'],
   ['delete', '/api/recycle-bin/{template_id}'],
   ['post', '/api/recycle-bin/{template_id}/restore'],

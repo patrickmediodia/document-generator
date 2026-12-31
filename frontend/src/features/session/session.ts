@@ -61,6 +61,7 @@ export class TabSession {
   private notify: (() => void) | undefined;
   private revision = 0;
   private entering = true;
+  private startAtHome = false;
   private inactive = false;
   private logoutReported = false;
   private channel: BroadcastChannel | undefined;
@@ -215,12 +216,7 @@ export class TabSession {
       this.check();
       return;
     }
-    this.revision += 1;
-    lockWork();
-    this.update({
-      phase: 'welcome',
-      message: 'Your session ended. Sign in with the same account to continue.',
-    });
+    this.discard('welcome');
   }
 
   private async verifyDownload(signal: AbortSignal, unconfirmed: () => void) {
@@ -260,8 +256,11 @@ export class TabSession {
       this.discard();
     }
     if (session.sign_in && !session.person) {
-      lockWork();
-      this.update({phase: 'welcome'});
+      if (this.state.person) {
+        this.discard('welcome');
+      } else {
+        this.update({phase: 'welcome'});
+      }
       return;
     }
     this.resume(session.person);
@@ -274,6 +273,10 @@ export class TabSession {
         this.discard('checking');
       }
       return;
+    }
+    if (this.startAtHome) {
+      window.history.replaceState(null, '', '/');
+      this.startAtHome = false;
     }
     openWork(
       person?.account_tag,
@@ -322,15 +325,22 @@ export class TabSession {
       });
   }
 
-  private discard(phase: 'leaving' | 'checking' = 'leaving') {
+  private discard(phase: 'leaving' | 'checking' | 'welcome' = 'leaving') {
     this.revision += 1;
     lockWork();
     this.checks.clear();
+    if (phase === 'welcome') {
+      this.startAtHome = true;
+      window.history.replaceState(null, '', '/');
+    }
     this.update({
       phase,
       generation: this.state.generation + 1,
       person: null,
-      message: undefined,
+      message:
+        phase === 'welcome'
+          ? 'Your session ended. Unsaved answers were lost. Sign in again to start at home.'
+          : undefined,
     });
   }
 }

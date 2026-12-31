@@ -173,6 +173,10 @@ export function Welcome({
           ))}
         </div>
         <p>
+          If your session ends, you lose unsaved answers. Sign in again to start
+          at home.
+        </p>
+        <p>
           A file requested before an account change can finish downloading
           afterward. Protect your downloads folder and lock your computer when
           you leave.

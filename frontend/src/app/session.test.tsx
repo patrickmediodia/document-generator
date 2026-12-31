@@ -75,6 +75,7 @@ test('introduces sign-in before profile guidance, steps and download safety', as
     'Browse the gallery or upload a Word template.',
     'Enter your details in the fields from the template.',
     'Choose Word to keep editing or PDF to share a finished copy.',
+    'If your session ends, you lose unsaved answers. Sign in again to start at home.',
     'A file requested before an account change can finish downloading afterward. Protect your downloads folder and lock your computer when you leave.',
   ]);
 });
@@ -122,13 +123,14 @@ const requests = {
   open: () => api.getTemplate({path}),
   word: () => api.createDocument({path, body}),
   pdf: () => api.createPdf({path, body}),
+  preview: () => api.previewTemplate({path, body}),
   delete: () => api.deleteTemplate({path}),
   restore: () => api.restoreTemplate({path}),
   purge: () => api.deleteForGood({path}),
 };
 
 test.each(Object.entries(requests))(
-  'binds %s to the original account and locks on 401',
+  'binds %s to the original account and discards work on 401',
   async (_name, send) => {
     stubColorScheme(false);
     window.history.replaceState(null, '', '/');
@@ -155,9 +157,10 @@ test.each(Object.entries(requests))(
       last?.headers.get('X-Document-Account') === person.account_tag;
     expect(matches).toBe(true);
     await screen.findByRole('link', {name: /Sign in/u});
-    expect(
-      screen.queryByRole('heading', {name: 'Add your first template'}),
-    ).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Your session ended. Unsaved answers were lost. Sign in again to start at home.',
+    );
+    expect(screen.queryByText('Add your first template')).toBeNull();
   },
 );
 

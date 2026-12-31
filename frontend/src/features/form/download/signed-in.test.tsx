@@ -5,6 +5,7 @@ import {afterEach, expect, test, vi} from 'vitest';
 
 import {idOf, later} from '@/lib/api-answers.test-helper';
 import {
+  goTo,
   library,
   renderApp,
   resetApp,
@@ -137,6 +138,43 @@ test.each([
     expect(screen.queryByTitle('Document download')).toBeNull();
     expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(
       1,
+    );
+  },
+);
+
+test.each(['return', 'download'])(
+  'discards answers when the %s check confirms expiry',
+  async (phase) => {
+    const {send, response} = stream();
+    const check = vi.fn<typeof signedIn>(signedIn);
+    const {requests, field} = await open(response, check);
+    check.mockImplementation(() =>
+      Response.json({sign_in: true, person: null}),
+    );
+    if (phase === 'return') {
+      fireEvent.blur(window);
+      fireEvent.focus(window);
+    } else {
+      fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+      send(ready);
+    }
+    await screen.findByRole('link', {name: /Sign in/u});
+    expect(field.isConnected).toBe(false);
+    expect(screen.queryByTitle('Document download')).toBeNull();
+    expect(window.location.pathname).toBe('/');
+    fireEvent.focus(window);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Unsaved answers were lost',
+    );
+    await goTo('/recycle-bin');
+    check.mockImplementation(signedIn);
+    fireEvent.click(screen.getByRole('button', {name: 'Check again'}));
+    await screen.findByRole('link', {name: 'Offer'});
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const sent = await requests();
+    expect(sent.filter((r) => r.path.endsWith(templateId))).toHaveLength(1);
+    expect(sent.filter((r) => r.method === 'POST')).toHaveLength(
+      Number(phase === 'download'),
     );
   },
 );

@@ -33,10 +33,17 @@ const useStyles = makeStyles({
   },
 });
 
-function Workspace({signedIn}: {signedIn: boolean}): ReactElement {
+function Workspace({
+  signedIn,
+  open,
+}: {
+  signedIn: boolean;
+  open: boolean;
+}): ReactElement {
   const [queryClient] = useState(createQueryClient);
   const [router] = useState(() => createAppRouter(queryClient));
-  const signedInClient = signedIn ? queryClient : undefined;
+  useEffect(() => () => queryClient.clear(), [queryClient]);
+  const signedInClient = open && signedIn ? queryClient : undefined;
   useEffect(() => {
     void signedInClient?.refetchQueries({
       type: 'active',
@@ -50,7 +57,9 @@ function Workspace({signedIn}: {signedIn: boolean}): ReactElement {
   return (
     <QueryClientProvider client={queryClient}>
       <SignedInContext value={signedIn}>
-        <RouterProvider router={router} />
+        <Activity mode={open ? 'visible' : 'hidden'}>
+          <RouterProvider router={router} />
+        </Activity>
       </SignedInContext>
     </QueryClientProvider>
   );
@@ -77,12 +86,11 @@ export function App(): ReactElement {
             </AppBar>
             <SessionPage state={state} retry={session.retry} />
             {(open || state.person) && (
-              <Activity mode={open ? 'visible' : 'hidden'}>
-                <Workspace
-                  key={state.generation}
-                  signedIn={state.person !== null}
-                />
-              </Activity>
+              <Workspace
+                key={state.generation}
+                open={open}
+                signedIn={state.person !== null}
+              />
             )}
           </div>
         </AriaLiveAnnouncer>

@@ -31,10 +31,13 @@ If the app asks you to sign in, select **Sign in**. Finish in the new tab,
 then return to the first one. If the page still asks you to sign in, select
 **Check again**.
 
-If your session ends while you fill in a form, keep the tab open. Sign in
-again with the same account to recover your answers. Check your browser’s
-downloads before you try again. Reloading the page, signing in with another account or a change to the
-server's account key discards unsent answers.
+When the app detects that your session ended, it clears unsaved answers.
+Sign in again to start at home, even with the same account. If sign-in
+fails, try **Sign in** again. The app won’t repeat a download. Check your
+browser’s downloads before requesting another copy.
+
+Reloading the page, switching accounts or changing the server’s account
+key also discards unsaved answers.
 
 If the account changes silently while you stay in a tab, answers already
 on screen can stay visible until the app detects the change. There’s no
