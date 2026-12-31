@@ -1,0 +1,4 @@
+# Pins native renderer inputs by content.
+e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d https://files.pythonhosted.org/packages/1d/f2/1371707ce438ba9a43f9d24089828494ec6f9396e28cd7903aa704dd6306/pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+d0267f03985910f8e43e7b59047a8e89a26c64d842c7f30e3328f560edcb2f98 https://files.pythonhosted.org/packages/b9/53/cd274fdf1992f05bfd748f9b59748857367bb7782f4105ad18d867464b0d/pypdfium2-5.16.1-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+4c90e31276e9a7121ebe4c2a36b24d24cc18fea30ea1012e42e4e07ba138a2b0 pypdfium2_raw/libpdfium.so
