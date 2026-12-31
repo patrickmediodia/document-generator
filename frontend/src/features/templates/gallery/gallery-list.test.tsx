@@ -52,6 +52,29 @@ test('shows a card for each template in the order of the API', async () => {
   expect(screen.getByRole('button', {name: 'Delete Apple'})).toBeDefined();
 });
 
+test('uses the current time zone when filtering the cards', async () => {
+  const invoice = {...summary('Invoice'), uploaded_at: '2026-01-01T01:00:00Z'};
+  function localDate(timeZone: string) {
+    return new Date(invoice.uploaded_at).toLocaleDateString(undefined, {
+      dateStyle: 'medium',
+      timeZone,
+    });
+  }
+  try {
+    vi.stubEnv('TZ', 'UTC');
+    renderGallery(() => listOf(invoice, summary('Offer')));
+    expect(await screen.findByText(localDate('UTC'))).toBeDefined();
+
+    vi.stubEnv('TZ', 'America/New_York');
+    search('Invoice');
+    const date = screen.getByRole<HTMLTimeElement>('time');
+    expect(date.dateTime).toBe(invoice.uploaded_at);
+    expect(date.textContent).toBe(localDate('America/New_York'));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 function chooseGallery() {
   fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
   fireEvent.click(screen.getByRole('menuitemradio', {name: 'Gallery'}));

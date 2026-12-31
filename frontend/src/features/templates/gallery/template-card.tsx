@@ -19,7 +19,6 @@ import {Thumbnail} from './thumbnail';
 import {FingerprintPanel} from './fingerprint-panel';
 import type {FingerprintState} from './use-fingerprint';
 import {shortFingerprint} from '../short-fingerprint';
-import {formatDate} from '../format-date';
 import type {TemplateSummary} from '../template-answers';
 
 const useStyles = makeStyles({
@@ -92,11 +91,13 @@ const useStyles = makeStyles({
 
 interface TemplateCardProps extends Omit<TemplateResults, 'templates'> {
   template: TemplateSummary;
+  uploadDate: string;
   panel: FingerprintState;
 }
 
 export function TemplateCard({
   template,
+  uploadDate,
   marked,
   deleting,
   onDelete,
@@ -139,7 +140,7 @@ export function TemplateCard({
           {fieldCount === 1 ? '1 field' : `${fieldCount} fields`}
         </Caption1>
         <Caption1 className={styles.detail}>
-          Uploaded <time dateTime={uploadedAt}>{formatDate(uploadedAt)}</time>
+          Uploaded <time dateTime={uploadedAt}>{uploadDate}</time>
         </Caption1>
       </div>
       <div className={styles.actions}>
