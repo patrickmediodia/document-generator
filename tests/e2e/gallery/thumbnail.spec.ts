@@ -325,6 +325,47 @@ test('limits work to two nearby cards, aborting on scroll and filter', async ({
 
 test.describe('generation', () => {
   test.use(causesErrors(errorStatus(409)));
+  test('fetches a fresh page on re-entry after a pending display check', async ({
+    page,
+  }) => {
+    const paths = await longList(page);
+    const checks: (string | undefined)[] = [];
+    await page.route(path, async (route) => {
+      const sent = route.request();
+      const tag = sent.headers()['x-preview-check'];
+      if (new URL(sent.url()).pathname === paths[0]) {
+        checks.push(tag);
+        if (checks.length === 2) {
+          await route.fulfill({
+            status: 409,
+            json: {code: 'preview_pending', message: 'Waiting'},
+          });
+          return;
+        }
+      }
+      await route.fulfill(tag === undefined ? picture : {status: 204});
+    });
+    await page.clock.install();
+    await page.goto('/');
+    const card = offer(page, 0);
+    const wave = card.getByRole('progressbar', {includeHidden: true});
+    await expect.poll(() => checks).toStrictEqual([undefined, '"first"']);
+    await page.clock.fastForward(60000);
+    await expect(wave).toBeVisible();
+    expect(await imageOf(card)).toBe('empty');
+    expect(checks).toHaveLength(2);
+    await offer(page, 29).scrollIntoViewIfNeeded();
+    await expect(wave).toHaveCount(0);
+    await card.scrollIntoViewIfNeeded();
+    await expect
+      .poll(async () => imageOf(card))
+      .toStrictEqual([
+        [255, 0, 0, 255],
+        [255, 255, 204, 255],
+      ]);
+    expect(checks).toStrictEqual([undefined, '"first"', undefined, '"first"']);
+  });
+
   test('keeps the wave and retries a pending picture only on the first re-entry', async ({
     page,
   }) => {

@@ -139,6 +139,7 @@ test.each([
   ['refused', () => refusal(403, 'No', 'request_not_allowed')],
   ['expired', () => refusal(401, 'No', 'sign_in_required')],
   ['gone', () => refusal(404, 'Gone')],
+  ['unavailable', () => refusal(409, 'Gone', 'preview_unavailable')],
 ] as const)(
   'closes decoded pixels on %s at the final check',
   async (_reason, response) => {
@@ -151,6 +152,18 @@ test.each([
     expect(bitmap.close).toHaveBeenCalledOnce();
   },
 );
+
+test('discards decoded pixels when the display check is pending', async () => {
+  serveApi((_path, request) =>
+    request.headers.has('x-preview-check')
+      ? refusal(409, 'Waiting', 'preview_pending')
+      : file(),
+  );
+  await expect(
+    loadThumbnail(id, new AbortController().signal, () => undefined),
+  ).resolves.toBe('pending');
+  expect(bitmap.close).toHaveBeenCalledOnce();
+});
 
 test('discards dimensions that disagree with the PNG header', async () => {
   serveApi((_path, request) =>

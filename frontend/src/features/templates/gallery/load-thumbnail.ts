@@ -59,24 +59,26 @@ async function decode(file: Blob) {
   return bitmap;
 }
 
+function pendingOrThrow(error: unknown): 'pending' {
+  const reason = failureOf(error);
+  if (
+    reason.kind === 'refused' &&
+    reason.status === 409 &&
+    reason.code === 'preview_pending'
+  ) {
+    return 'pending';
+  }
+  throw error;
+}
+
 export async function loadThumbnail(
   id: string,
   signal: AbortSignal,
   checkDistance: () => void,
 ): Promise<ImageBitmap | 'pending'> {
-  const answer = await request(id, signal).catch((error: unknown) => {
-    const reason = failureOf(error);
-    if (
-      reason.kind === 'refused' &&
-      reason.status === 409 &&
-      reason.code === 'preview_pending'
-    ) {
-      return undefined;
-    }
-    throw error;
-  });
-  if (!answer) {
-    return 'pending';
+  const answer = await request(id, signal).catch(pendingOrThrow);
+  if (answer === 'pending') {
+    return answer;
   }
   const {data, response} = answer;
   const tag = response.headers.get('etag');
@@ -96,6 +98,6 @@ export async function loadThumbnail(
     return bitmap;
   } catch (error) {
     bitmap.close();
-    throw error;
+    return pendingOrThrow(error);
   }
 }
