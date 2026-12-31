@@ -32,40 +32,37 @@ const fingerprint = `Fingerprint ${hash.slice(0, 8)} of Invoice`;
 test.describe(() => {
   test.use({permissions: ['clipboard-read', 'clipboard-write']});
 
-  for (const view of ['Gallery', 'Table']) {
-    test(`shows and copies the whole hash with the keyboard in ${view}`, async ({
-      page,
-      request,
-    }) => {
-      await addTemplates(request, 'Invoice');
-      const response = await page.goto('/');
-      // Copying has to work under the content security policy.
-      expect(response?.headers()['content-security-policy']).toContain(
-        "default-src 'none'",
-      );
+  test('shows and copies the whole hash with the keyboard in Table', async ({
+    page,
+    request,
+  }) => {
+    await addTemplates(request, 'Invoice');
+    const response = await page.goto('/');
+    // Copying has to work under the content security policy.
+    expect(response?.headers()['content-security-policy']).toContain(
+      "default-src 'none'",
+    );
 
-      await chooseView(page, view);
-      await button(page, fingerprint).press('Enter');
-      const dialog = page.getByRole('dialog', {
-        name: 'Fingerprint of "Invoice"',
-      });
-      await expect(button(page, 'Close')).toBeFocused();
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('Enter');
-
-      await expect(dialog.getByRole('status')).toHaveText(
-        'Fingerprint copied.',
-      );
-      const copied = await page.evaluate(() => navigator.clipboard.readText());
-      expect(copied).toBe(hash);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
-      await expect(button(page, fingerprint)).toBeFocused();
-      await page.keyboard.press('Enter');
-      await button(page, 'Close').press('Enter');
-      await expect(button(page, fingerprint)).toBeFocused();
+    await chooseView(page, 'Table');
+    await expect(button(page, fingerprint)).toHaveText(hash.slice(0, 8));
+    await button(page, fingerprint).press('Enter');
+    const dialog = page.getByRole('dialog', {
+      name: 'Fingerprint of "Invoice"',
     });
-  }
+    await expect(button(page, 'Close')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+
+    await expect(dialog.getByRole('status')).toHaveText('Fingerprint copied.');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toBe(hash);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(button(page, fingerprint)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await button(page, 'Close').press('Enter');
+    await expect(button(page, fingerprint)).toBeFocused();
+  });
 });
 
 test('says that copying was refused, and leaves the hash to select', async ({
@@ -78,6 +75,7 @@ test('says that copying was refused, and leaves the hash to select', async ({
       Promise.reject(new DOMException('No.', 'NotAllowedError'));
   });
   await page.goto('/');
+  await chooseView(page, 'Table');
   await button(page, fingerprint).click();
 
   await button(page, 'Copy fingerprint').click();

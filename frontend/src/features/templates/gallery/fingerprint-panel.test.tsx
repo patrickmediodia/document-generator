@@ -1,25 +1,29 @@
-/* Checks the original upload and clipboard feedback in the preview. */
+/* Checks the shared fingerprint panel and clipboard feedback. */
 // @vitest-environment jsdom
 
-import {act, fireEvent, screen} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {summary} from '@/lib/api-answers.test-helper';
 import {hasFocus, renderPage, resetPage} from '../gallery.test-helper';
-import {formatDate} from '../format-date';
-import {PreviewFingerprint} from './preview-fingerprint';
+import {FingerprintPanel} from './fingerprint-panel';
+import {useFingerprint} from './use-fingerprint';
+import type {ReactElement} from 'react';
 
 afterEach(resetPage);
 
 const invoice = summary('Invoice');
-const date = `Uploaded ${formatDate(invoice.uploaded_at)}`;
+
+function Example(): ReactElement {
+  return <FingerprintPanel template={invoice} panel={useFingerprint()} />;
+}
 
 function button(name: string) {
   return screen.getByRole('button', {name});
 }
 
 function openCard(writeText?: (text: string) => Promise<void>) {
-  renderPage(() => Response.error(), <PreviewFingerprint template={invoice} />);
+  renderPage(() => Response.error(), <Example />);
   vi.stubGlobal('navigator', {clipboard: writeText && {writeText}});
   fireEvent.click(button('Fingerprint'));
 }
@@ -29,10 +33,13 @@ test('shows the selected upload without naming the algorithm', () => {
   const card = screen.getByRole('group', {name: 'Fingerprint'});
   expect(screen.getByRole('code').textContent).toBe(invoice.sha256);
   expect(card.textContent).not.toMatch(/sha/iu);
-  expect(screen.getByRole('status').textContent).toBe(date);
+  expect(screen.getByRole('heading', {name: 'Fingerprint'})).toBeDefined();
+  expect(card.textContent).not.toContain('Uploaded');
+  expect(button('Copy fingerprint').textContent).toBe('');
+  expect(screen.getByRole('status').textContent).toBe('');
 });
 
-test('confirms only the latest write and restores the date between attempts', async () => {
+test('confirms only the latest write and clears feedback between attempts', async () => {
   let finish!: () => void;
   let finishStale!: () => void;
   const pending = new Promise<void>((resolve) => {
@@ -53,20 +60,20 @@ test('confirms only the latest write and restores the date between attempts', as
   await screen.findByText('Copied');
   expect(write.mock.calls).toStrictEqual([[invoice.sha256]]);
   fireEvent.click(copy);
-  expect(screen.getByRole('status').textContent).toBe(date);
+  expect(screen.getByRole('status').textContent).toBe('');
   fireEvent.click(copy);
   await act(async () => {
     finishStale();
     await stale;
   });
-  expect(screen.getByRole('status').textContent).toBe(date);
+  expect(screen.getByRole('status').textContent).toBe('');
   fireEvent.click(button('Hide fingerprint'));
   fireEvent.click(button('Fingerprint'));
   await act(async () => {
     finish();
     await pending;
   });
-  expect(screen.getByRole('status').textContent).toBe(date);
+  expect(screen.getByRole('status').textContent).toBe('');
 });
 
 test.each([
@@ -79,7 +86,7 @@ test.each([
   expect(screen.getByRole('code').textContent).toBe(invoice.sha256);
 });
 
-test('lets the pointer reach the card without moving focus and pins on click', () => {
+test('lets the pointer reach the card without moving focus and pins on click', async () => {
   openCard();
   const trigger = button('Fingerprint');
   fireEvent.click(trigger);
@@ -89,7 +96,7 @@ test('lets the pointer reach the card without moving focus and pins on click', (
   fireEvent.pointerOut(trigger, {relatedTarget: copy});
   expect(copy.isConnected).toBe(true);
   fireEvent.pointerOut(copy);
-  expect(screen.queryByRole('code')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('code')).toBeNull());
   fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
   fireEvent.click(trigger);
   fireEvent.pointerOut(trigger);
@@ -113,4 +120,16 @@ test('returns focus on Escape and Hide, dismisses on focus leaving', () => {
   fireEvent.click(trigger);
   fireEvent.blur(trigger, {relatedTarget: document.body});
   expect(screen.queryByRole('code')).toBeNull();
+});
+
+test('reveals on focus and stays open until both focus and pointer leave', async () => {
+  renderPage(() => Response.error(), <Example />);
+  const trigger = button('Fingerprint');
+  fireEvent.focus(trigger);
+  expect(screen.getByRole('code').textContent).toBe(invoice.sha256);
+  fireEvent.pointerOver(trigger, {pointerType: 'mouse'});
+  fireEvent.blur(trigger, {relatedTarget: document.body});
+  expect(screen.getByRole('code').textContent).toBe(invoice.sha256);
+  fireEvent.pointerOut(trigger);
+  await waitFor(() => expect(screen.queryByRole('code')).toBeNull());
 });

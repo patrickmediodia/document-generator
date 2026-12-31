@@ -4,7 +4,7 @@ import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {hashOf, listOf, summary} from '@/lib/api-answers.test-helper';
-import {renderGallery, resetPage} from '../gallery.test-helper';
+import {chooseTable, renderGallery, resetPage} from '../gallery.test-helper';
 
 afterEach(resetPage);
 
@@ -18,6 +18,8 @@ function button(name: string) {
 async function openDialog(writeText?: (text: string) => Promise<void>) {
   const gallery = renderGallery(() => listOf(summary('Invoice')));
   vi.stubGlobal('navigator', {clipboard: writeText && {writeText}});
+  await screen.findByRole('link', {name: 'Invoice'});
+  chooseTable();
   fireEvent.click(
     await screen.findByRole('button', {
       name: `Fingerprint ${hash.slice(0, 8)} of Invoice`,
@@ -76,4 +78,39 @@ test('closes on Close and asks for nothing more', async () => {
 
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await requests()).toHaveLength(1);
+});
+
+test('shows one full fingerprint on demand without opening a dialog or PDF', async () => {
+  const {requests} = renderGallery(() =>
+    listOf(summary('Invoice'), summary('Letter')),
+  );
+  const invoice = await screen.findByRole('button', {
+    name: /Fingerprint .* of Invoice/u,
+  });
+  expect(invoice.textContent).toBe('');
+  fireEvent.click(invoice);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('code').textContent).toBe(hash);
+  const letter = button(
+    `Fingerprint ${hashOf('Letter').slice(0, 8)} of Letter`,
+  );
+  fireEvent.focus(letter);
+  expect(screen.getByRole('code').textContent).toBe(hashOf('Letter'));
+  expect(await requests()).toHaveLength(1);
+});
+
+test('hover on a second card keeps the keyboard panel and focus intact', async () => {
+  renderGallery(() => listOf(summary('Invoice'), summary('Letter')));
+  const invoice = await screen.findByRole('button', {
+    name: /Fingerprint .* of Invoice/u,
+  });
+  fireEvent.focus(invoice);
+  const copy = button('Copy fingerprint');
+  fireEvent.focus(copy);
+  const letter = button(
+    `Fingerprint ${hashOf('Letter').slice(0, 8)} of Letter`,
+  );
+  fireEvent.pointerOver(letter, {pointerType: 'mouse'});
+  expect(screen.getByRole('code').textContent).toBe(hash);
+  expect(copy.isConnected).toBe(true);
 });

@@ -10,6 +10,7 @@ import {
   summary,
 } from '@/lib/api-answers.test-helper';
 import {
+  chooseTable,
   chooseFiles,
   renderGallery,
   resetPage,
@@ -119,6 +120,7 @@ test('ignores a drop during an upload', async () => {
 
 test('ignores a drop while a dialog is open', async () => {
   const {requests} = await openLibrary();
+  chooseTable();
   fireEvent.click(
     screen.getByRole('button', {name: /^Fingerprint .* of Invoice$/u}),
   );

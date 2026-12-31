@@ -10,7 +10,12 @@ import {
   refusal,
   summary,
 } from '@/lib/api-answers.test-helper';
-import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
+import {
+  chooseTable,
+  hasFocus,
+  renderGallery,
+  resetPage,
+} from '../gallery.test-helper';
 
 afterEach(resetPage);
 
@@ -46,13 +51,6 @@ test('shows a card for each template in the order of the API', async () => {
   expect(screen.getAllByText(date)).toHaveLength(2);
   expect(screen.getByRole('button', {name: 'Delete Apple'})).toBeDefined();
 });
-
-function chooseTable() {
-  fireEvent.click(screen.getByRole('button', {name: 'View, Gallery'}));
-  fireEvent.click(
-    screen.getByRole('menuitemradio', {name: 'Table', checked: false}),
-  );
-}
 
 function placeholders() {
   return screen.queryByRole('progressbar', {hidden: true});

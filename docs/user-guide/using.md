@@ -32,6 +32,19 @@ found and when you uploaded it.
 When something fails, the page says why and what to do next. It follows your
 system's light or dark setting, and everything works by keyboard.
 
+## Compare files
+
+To see the [fingerprint](templates.md#fingerprints) of the original upload,
+hover over the circled **i** at the top left of a card or preview, or Tab to
+it. The upload date stays on the card. In Table view, select the first eight
+characters to open the full fingerprint.
+
+1. Click or tap the **i**, or press Enter or Space, to keep the panel open.
+2. Choose **Copy fingerprint**. If copying fails, select all 64 characters
+   and copy them yourself.
+3. Choose **Hide fingerprint** or press Escape to hide the panel. In the
+   preview, press Escape again to return to the gallery.
+
 ## Preview a template
 
 Select a card to see the whole document with blank fields. Text outside the
@@ -44,10 +57,6 @@ answers or saving a file. Page breaks can change when you fill in the form.
 - To enlarge the text, choose **Zoom in**. Use **Fit to width** to see the
   full width again. In the toolbar, use the left and right arrows to move
   between buttons.
-- To check the original upload, choose **Fingerprint** under the title.
-  Compare the upload date or use **Copy fingerprint** to
-  [compare files](templates.md#fingerprints). If copying fails, select all
-  64 characters and copy them yourself. Escape hides the fingerprint first.
 - To return to the gallery, choose **Close**, press Escape or click outside
   the preview.
 

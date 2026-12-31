@@ -65,7 +65,7 @@ test('returns to the card after a fingerprint was looked at', async ({
   page,
 }) => {
   await fingerprint(page, 'Invoice').click();
-  await button(page, 'Close').click();
+  await button(page, 'Hide fingerprint').click();
   await expect(fingerprint(page, 'Invoice')).toBeFocused();
 
   await openPendingPreview(page, () => cardLink(page, 'Offer').click());
@@ -101,8 +101,11 @@ const previewExits = {
 for (const [exit, close] of Object.entries(previewExits)) {
   test(`leaves the preview via ${exit} and restores the search and scroll`, async ({
     page,
+    request,
   }) => {
     await page.setViewportSize({width: 320, height: 480});
+    await addTemplates(request, 'Order', 'Quote');
+    await page.reload();
     await page.getByRole('searchbox').fill('o');
     const link = cardLink(page, 'Report');
     await link.scrollIntoViewIfNeeded();

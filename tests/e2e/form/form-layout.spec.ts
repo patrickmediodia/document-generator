@@ -256,7 +256,7 @@ test('opens from anywhere on a card but its buttons', async ({
   await page.goto('/');
   const card = await box(page.getByRole('listitem'));
   await page.getByRole('button', {name: /^Fingerprint /u}).click();
-  await page.getByRole('button', {name: 'Close'}).click();
+  await page.getByRole('button', {name: 'Hide fingerprint'}).click();
   expect(new URL(page.url()).pathname).toBe('/');
 
   // The name is a real link, so it opens in a new tab too.
@@ -276,7 +276,7 @@ test('opens from anywhere on a card but its buttons', async ({
   }
 
   await openPendingPreview(page, () =>
-    page.mouse.click(card.x + 20, card.y + 20),
+    page.mouse.click(card.x + card.width / 2, card.y + 20),
   );
   await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Invoice');

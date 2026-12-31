@@ -6,7 +6,11 @@ import {afterEach, expect, test, vi} from 'vitest';
 import {appName} from '@/app-name.json';
 
 import {noAnswer} from '@/lib/api-answers.test-helper';
-import {hasFocus} from '../templates/gallery.test-helper';
+import {
+  chooseTable,
+  hasFocus,
+  standInForMovements,
+} from '../templates/gallery.test-helper';
 import {
   goTo,
   library,
@@ -268,8 +272,16 @@ test.each([
   expect(window.location.pathname).toBe('/');
 });
 
-test('a fingerprint dialog that a form covered does not come back', async () => {
+test('a fingerprint dialog that a form covered does not come back', async ({
+  onTestFinished,
+}) => {
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'animate');
+  });
   renderApp(library([text('Name')]));
+  await screen.findByRole('link', {name: 'Offer'});
+  standInForMovements();
+  chooseTable();
   fireEvent.click(
     await screen.findByRole('button', {name: /^Fingerprint .* of Offer$/u}),
   );
