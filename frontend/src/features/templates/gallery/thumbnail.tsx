@@ -14,20 +14,46 @@ import {belowSmall} from '@/components/breakpoints';
 import {watchThumbnail} from './thumbnail-queue';
 import {loadThumbnail} from './load-thumbnail';
 
+const paper = {
+  position: 'absolute',
+  top: tokens.spacingVerticalS,
+  width: `calc(100% - 2 * ${tokens.spacingHorizontalS})`,
+  [belowSmall]: {
+    top: tokens.spacingVerticalXS,
+    width: `calc(100% - 2 * ${tokens.spacingHorizontalXS})`,
+  },
+} as const;
+
+const placeholder = {
+  ...paper,
+  bottom: 0,
+  [belowSmall]: {...paper[belowSmall], bottom: 'auto', aspectRatio: '3 / 4'},
+} as const;
+
 const useStyles = makeStyles({
   frame: {position: 'relative', overflow: 'hidden'},
-  paper: {
-    position: 'absolute',
-    top: tokens.spacingVerticalS,
-    width: `calc(100% - 2 * ${tokens.spacingHorizontalS})`,
-    [belowSmall]: {
-      top: tokens.spacingVerticalXS,
-      width: `calc(100% - 2 * ${tokens.spacingHorizontalXS})`,
+  paper,
+  placeholder,
+  stencil: {
+    '::before': {
+      ...placeholder,
+      content: '""',
+      backgroundColor: tokens.colorNeutralStencil1,
     },
   },
-  loading: {
-    bottom: 0,
-    [belowSmall]: {bottom: 'auto', aspectRatio: '3 / 4'},
+  ready: {
+    '::before': {opacity: 0},
+    '@media (prefers-reduced-motion: no-preference)': {
+      '::before': {
+        transitionProperty: 'opacity',
+        transitionDuration: tokens.durationFast,
+      },
+      '& canvas': {
+        animationName: {from: {opacity: 0}, to: {opacity: 1}},
+        animationDuration: tokens.durationFast,
+        animationTimingFunction: tokens.curveDecelerateMin,
+      },
+    },
   },
   wave: {height: '100%'},
 });
@@ -99,11 +125,16 @@ function FirstPage({
   return (
     <div
       ref={frameRef}
-      className={mergeClasses(className, styles.frame)}
+      className={mergeClasses(
+        className,
+        styles.frame,
+        state !== 'failed' && styles.stencil,
+        state === 'ready' && styles.ready,
+      )}
       aria-hidden
     >
       {state === 'loading' && (
-        <Skeleton className={mergeClasses(styles.paper, styles.loading)}>
+        <Skeleton className={styles.placeholder}>
           <SkeletonItem className={styles.wave} />
         </Skeleton>
       )}

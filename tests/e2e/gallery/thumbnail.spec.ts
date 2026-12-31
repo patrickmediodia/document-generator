@@ -64,6 +64,26 @@ async function imageOf(card: Locator) {
   });
 }
 
+async function expectPageMotion(card: Locator, duration: string) {
+  async function motion() {
+    return card.evaluate((element) => {
+      const canvas = element.querySelector('canvas');
+      if (!canvas || canvas.hidden) {
+        return undefined;
+      }
+      const style = getComputedStyle(canvas);
+      return {
+        duration: style.animationDuration,
+        delay: style.animationDelay,
+        opacity: style.opacity,
+      };
+    });
+  }
+  await expect
+    .poll(motion)
+    .toStrictEqual({duration, delay: '0s', opacity: '1'});
+}
+
 async function expectFocusClear(card: Locator) {
   const focus = card.getByRole('button', {name: /^Fingerprint /u});
   expect(
@@ -166,6 +186,7 @@ async function checkTransition(card: Locator, release: () => void) {
       [255, 0, 0, 255],
       [255, 255, 204, 255],
     ]);
+  await expectPageMotion(card, '0.15s');
   await expect(info).toBeFocused();
   await expectFocusClear(card);
   expect(await card.ariaSnapshot()).toBe(tree);
@@ -205,7 +226,7 @@ test('a slow picture waves and stops for reduced motion', async ({
   request,
 }) => {
   await addTemplates(request, 'Offer');
-  await page.route(path, () => undefined);
+  const gate = await holdCheck(page);
   await page.goto('/');
   const group = page
     .getByRole('listitem')
@@ -221,6 +242,9 @@ test('a slow picture waves and stops for reduced motion', async ({
   await expect.poll(waves).toStrictEqual([3000]);
   await page.emulateMedia({reducedMotion: 'reduce'});
   await expect.poll(waves).toStrictEqual([]);
+  gate.release();
+  const card = page.getByRole('listitem');
+  await expectPageMotion(card, '0s');
 });
 
 function offer(page: Page, index: number) {
@@ -246,6 +270,26 @@ async function longList(page: Page) {
   return templates.map(({id}) => `/api/templates/${id}/thumbnail`);
 }
 
+async function expectStaticPlaceholder(distant: Locator) {
+  const placeholder = await distant.evaluate((element) => {
+    const frame = element.querySelector('[aria-hidden="true"]');
+    if (!frame) {
+      throw new Error('Missing thumbnail frame');
+    }
+    const style = getComputedStyle(frame, '::before');
+    return {
+      filled: style.backgroundColor.startsWith('rgb('),
+      width: style.width,
+      animations: frame.getAnimations({subtree: true}).length,
+    };
+  });
+  expect(placeholder).toStrictEqual({
+    filled: true,
+    width: '56px',
+    animations: 0,
+  });
+}
+
 test('limits work to two nearby cards, aborting on scroll and filter', async ({
   page,
 }) => {
@@ -262,7 +306,9 @@ test('limits work to two nearby cards, aborting on scroll and filter', async ({
   const cards = page.getByRole('listitem');
   await expect(cards).toHaveCount(paths.length);
   await expect.poll(() => requests.length).toBeGreaterThanOrEqual(2);
-  await offer(page, 29).scrollIntoViewIfNeeded();
+  const distant = offer(page, 29);
+  await expectStaticPlaceholder(distant);
+  await distant.scrollIntoViewIfNeeded();
   await expect.poll(() => cancelled).toStrictEqual(paths.slice(0, 2));
   await expect.poll(() => requests).toHaveLength(4);
   expect(requests.slice(0, 2)).toStrictEqual(paths.slice(0, 2));
