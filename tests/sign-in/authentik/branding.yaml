@@ -42,13 +42,45 @@ entries:
           --pf-global--Color--light-100: #fff;
         }
         ak-flow-executor::part(branding) { padding-block: 2rem 1rem; }
+        ak-flow-executor[slug=default-authentication-flow]::part(login) {
+          --ak-c-login__main--BoxShadow: 0 0 2px #0000001f, 0 8px 16px #00000024;
+        }
+        ak-flow-executor[slug=default-authentication-flow]::part(branding) {
+          justify-content: flex-start;
+          padding: 4rem var(--ak-c-login--spacer) 0;
+        }
+        ak-flow-executor[slug=default-authentication-flow]::part(challenge) {
+          --pf-c-login__main-header--PaddingTop: 0.75rem;
+          --pf-c-login__main-header--PaddingLeft: var(--ak-c-login--spacer);
+          --pf-c-login__main-header--PaddingRight: var(--ak-c-login--spacer);
+          --pf-global--spacer--xl: var(--ak-c-login--spacer);
+          --pf-global--gutter--md: 1rem;
+          --pf-global--spacer--form-element: 0.5rem;
+          --pf-global--BorderRadius--sm: 0.25rem;
+          --pf-global--BorderColor--200: #616161;
+          --pf-global--Color--dark-200: #707070;
+          --pf-global--primary-color--200: #115ea3;
+        }
+        @media (min-width: 48rem) {
+          ak-flow-executor[slug=default-authentication-flow]::part(challenge) {
+            --pf-global--spacer--2xl: var(--ak-c-login--spacer);
+            --pf-global--spacer--xl: 0.5rem;
+          }
+        }
         @media (min-width: 36.26rem) {
           ak-flow-executor::part(login) { background-color: #13233b; }
+          ak-flow-executor[slug=default-authentication-flow]::part(footer),
+          ak-flow-executor[slug=default-authentication-flow]::part(locale-select) {
+            --ak-global--BackgroundContrastFilter: none;
+          }
         }
         @media (min-width: 70rem) and (not (max-height: 27.5rem)) {
           ak-flow-executor[slug=default-authentication-flow]::part(login) {
             background-image: url(/static/dist/assets/studio/document.svg);
             grid-template-rows: minmax(4rem, 1fr) auto 1fr;
+          }
+          ak-flow-executor[slug=default-authentication-flow]::part(branding) {
+            padding-top: 2rem;
           }
           ak-flow-executor[slug=default-authentication-flow]::part(footer) {
             grid-area: footer;
@@ -61,5 +93,17 @@ entries:
           ak-flow-executor::part(locale-select) {
             --ak-c-locale-select--label--Color: #17365e;
             --ak-c-locale-select--Color: #17365e;
+          }
+        }
+        @media (prefers-color-scheme: dark) {
+          ak-flow-executor[slug=default-authentication-flow]::part(login) {
+            --ak-c-login__main--BackgroundColor: #292929;
+            --ak-c-login__main--BoxShadow: 0 0 2px #0000003d, 0 8px 16px #00000047;
+          }
+          ak-flow-executor[slug=default-authentication-flow]::part(challenge) {
+            --pf-global--primary-color--100: #115ea3;
+            --pf-global--primary-color--200: #0f6cbd;
+            --pf-global--BorderColor--200: #adadad;
+            --pf-global--Color--dark-200: #b3b3b3;
           }
         }
