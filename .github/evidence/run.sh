@@ -2,9 +2,9 @@
 # Build and exercise two committed app and converter pairs.
 set -euo pipefail
 umask 022
-base=5343ff6a422cbd2b62a46defd1d439463cc826ca
-candidate=1ab6cc74142f45fd8950d53f181e7a6af87cdb09
-git merge-base --is-ancestor 4e9671d "$candidate"
+base=2e96d2ec44b56ef0b5687bdae9ee1697090dac74
+candidate=605167172a09431629ef62e71d8462d1d71b4788
+git merge-base --is-ancestor "$base" "$candidate"
 for rev in "$base" "$candidate"; do
   git cat-file -e "$rev^{commit}"
   tree="$RUNNER_TEMP/$rev"

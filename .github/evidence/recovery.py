@@ -67,8 +67,8 @@ else:
             "fresh ownership, deleted record absent, detached data still private"
         )
     if phase == "Restart":
-        for extra in ("gallery.key.part", "gallery.retired"):
-            (data / extra).write_bytes(b"synthetic stopped fixture")
+        assert (data / "gallery.retired").stat().st_size == 32
+        (data / "gallery.key.part").write_bytes(b"synthetic stopped fixture")
         assert reserved.issubset(p.name for p in data.iterdir())
 
 # Run the candidate guide's exact Python snippet under each image.

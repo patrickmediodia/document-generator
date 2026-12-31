@@ -24,8 +24,8 @@ flags = [
     "--security-opt=no-new-privileges",
 ]
 keys = {}
-base = "5343ff6"
-head = "1ab6cc7"
+base = "2e96d2e"
+head = "6051671"
 deleted = ""
 guide = subprocess.check_output(
     ["git", "show", head + ":docs/deployment/containers.md"]
@@ -329,6 +329,21 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
         global deleted
         if name == "Restart":
             deleted = keys["Latest"]
+            print(
+                docker(
+                    "run",
+                    "--rm",
+                    *flags,
+                    "-v",
+                    prefix + "-private:/run/converter-4",
+                    "-v",
+                    volume + ":/data:ro",
+                    image,
+                    "python",
+                    "-c",
+                    (root / "fallback.py").read_text(),
+                ).decode()
+            )
         if name == "Rollback":
             assert keys.pop("Latest") == deleted
         print(
