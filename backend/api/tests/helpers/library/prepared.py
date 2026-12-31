@@ -1,9 +1,13 @@
 """Supplies synthetic gallery exports for library and delivery tests."""
 
+import asyncio
 import base64
 from collections.abc import Awaitable, Callable
+import pathlib
 from unittest import mock
 import uuid
+
+import stores
 
 from app.library import gallery
 
@@ -33,3 +37,13 @@ def render(
 def fixed(pdf: bytes | None) -> gallery.Render:
     """Returns a renderer with a fixed PDF result."""
     return render(mock.AsyncMock(return_value=pdf))
+
+
+def ready(directory: pathlib.Path, pdf: bytes) -> uuid.UUID:
+    """Returns the ID of a template with both files ready before startup."""
+    store = stores.store(directory)
+    store.prepare()
+    saved = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, directory)
+    assert asyncio.run(worker.run_once(fixed(pdf))) == 1
+    return saved.id

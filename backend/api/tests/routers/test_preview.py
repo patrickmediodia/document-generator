@@ -1,4 +1,4 @@
-"""Tests access and byte selection for the stored blank PDF."""
+"""Tests access and byte selection for stored previews."""
 
 import asyncio
 import pathlib
@@ -20,18 +20,23 @@ from app.library import gallery_generation
 from app.processing import checking
 from app.processing.pdf import converters
 
+_PICTURE = {"X-Thumbnail": "1"}
 _MARKER = {"X-Preview": "1"}
 _PDF = b"%PDF-1.7\nblank\n%%EOF\n"
 
 
 @pytest.fixture(name="path")
 def _path(data_directory: pathlib.Path) -> str:
-    store = stores.store(data_directory)
-    store.prepare()
-    saved = store.add(stores.template(stores.LETTER), stores.LETTER)
-    worker = gallery.Gallery(store, data_directory)
-    assert asyncio.run(worker.run_once(prepared.fixed(_PDF))) == 1
-    return f"/api/templates/{saved.id}/preview"
+    return f"/api/templates/{prepared.ready(data_directory, _PDF)}/preview"
+
+
+@pytest.fixture(name="preview", params=["preview", "thumbnail"])
+def _preview(
+    path: str, request: pytest.FixtureRequest
+) -> tuple[str, dict[str, str]]:
+    if request.param == "thumbnail":
+        return path.replace("/preview", "/thumbnail"), _PICTURE
+    return path, _MARKER
 
 
 def _private(response: httpx2.Response) -> None:
@@ -53,39 +58,70 @@ def _refused(response: httpx2.Response, status: int, code: str) -> None:
         == code
     )
     assert b"%PDF" not in response.content
+    assert prepared.PNG not in response.content
+    assert "etag" not in response.headers
 
 
-def test_read_and_check(path: str, client: testclient.TestClient) -> None:
+def test_read_and_check(
+    preview: tuple[str, dict[str, str]], client: testclient.TestClient
+) -> None:
     """A preview and display check need no converter."""
+    path, marker = preview
+    expected = prepared.PNG if marker == _PICTURE else _PDF
     with (
         mock.patch.object(checking.DocumentPrograms, "fill") as fill,
         mock.patch.object(converters.Converters, "prepare") as prepare,
     ):
-        response = client.get(path, headers=_MARKER)
+        response = client.get(path, headers=marker)
         assert response.status_code == 200
         _private(response)
-        assert response.content == _PDF
-        assert response.headers["content-length"] == str(len(_PDF))
-        assert response.headers["content-type"] == "application/pdf"
-        assert response.headers["accept-ranges"] == "bytes"
+        assert response.content == expected
+        assert response.headers["content-length"] == str(len(expected))
+        if marker == _PICTURE:
+            assert response.headers["content-type"] == "image/png"
+            assert "accept-ranges" not in response.headers
+        else:
+            assert response.headers["content-type"] == "application/pdf"
+            assert response.headers["accept-ranges"] == "bytes"
         tag = response.headers["etag"]
         assert re.fullmatch(r'"[a-zA-Z0-9_-]+"', tag)
-        check = {**_MARKER, "X-Preview-Check": tag}
+        check = {**marker, "X-Preview-Check": tag}
         verified = client.get(path, headers=check)
         _private(verified)
         assert (verified.status_code, verified.content) == (204, b"")
         _refused(
-            client.get(path, headers={**_MARKER, "X-Preview-Check": '"old"'}),
+            client.get(path, headers={**marker, "X-Preview-Check": '"old"'}),
             409,
             "preview_unavailable",
         )
-        assert client.delete(path.removesuffix("/preview")).status_code == 204
-        for headers in (check, _MARKER):
+        assert client.delete(path.rsplit("/", 1)[0]).status_code == 204
+        for headers in (check, marker):
             _refused(
                 client.get(path, headers=headers), 404, "template_not_found"
             )
         fill.assert_not_called()
         prepare.assert_not_called()
+
+
+def test_thumbnail_ranges(path: str, client: testclient.TestClient) -> None:
+    """Even matching ranges return one complete picture."""
+    path = path.replace("/preview", "/thumbnail")
+    tag = client.get(path, headers=_PICTURE).headers["etag"]
+    for value in ("bytes=1-2", "bytes=-0"):
+        headers = {**_PICTURE, "Range": value, "If-Range": tag}
+        response = client.get(path, headers=headers)
+        _private(response)
+        assert (response.status_code, response.content) == (200, prepared.PNG)
+        assert "content-range" not in response.headers
+        assert response.headers["etag"] == tag
+    _refused(
+        client.get(
+            path,
+            headers={**_PICTURE, "Host": "127.0.0.1", "X-Preview-Check": tag},
+        ),
+        409,
+        "preview_unavailable",
+    )
 
 
 def test_ranges(path: str, client: testclient.TestClient) -> None:
@@ -156,8 +192,11 @@ def test_ignore_ranges(path: str, client: testclient.TestClient) -> None:
         assert "content-range" not in response.headers
 
 
-def test_access(path: str, client: testclient.TestClient) -> None:
+def test_access(
+    preview: tuple[str, dict[str, str]], client: testclient.TestClient
+) -> None:
     """Only unambiguous requests from the local app may read."""
+    path, marker = preview
     for name, value in (
         ("host", "foreign"),
         ("origin", "http://other"),
@@ -166,7 +205,7 @@ def test_access(path: str, client: testclient.TestClient) -> None:
         ("sec-fetch-site", "same-site"),
     ):
         _refused(
-            client.get(path, headers={**_MARKER, name: value}),
+            client.get(path, headers={**marker, name: value}),
             403,
             "request_not_allowed",
         )
@@ -176,84 +215,111 @@ def test_access(path: str, client: testclient.TestClient) -> None:
         ("sec-fetch-site", "same-origin"),
     ):
         _refused(
-            client.get(path, headers=[*_MARKER.items(), header, header]),
+            client.get(path, headers=[*marker.items(), header, header]),
             403,
             "request_not_allowed",
         )
     proxy = {
-        **_MARKER,
+        **marker,
         "origin": "http://localhost:5173",
         "sec-fetch-site": "same-origin",
     }
-    assert client.get(path, headers=proxy).content == _PDF
+    assert client.get(path, headers=proxy).content == (
+        prepared.PNG if marker == _PICTURE else _PDF
+    )
     assert (
         client.get(
-            path + "/", headers=_MARKER, follow_redirects=False
+            path + "/", headers=marker, follow_redirects=False
         ).status_code
         == 404
     )
 
 
-def test_invalid_request(path: str, client: testclient.TestClient) -> None:
+def test_invalid_request(
+    preview: tuple[str, dict[str, str]], client: testclient.TestClient
+) -> None:
     """Reject ambiguous, malformed and answer-bearing preview requests."""
+    path, marker = preview
+    route = path.rsplit("/", 1)[1]
     check = ("X-Preview-Check", '"tag"')
-    marker = ("X-Preview", "1")
+    (header,) = marker.items()
     for headers in (
         [],
-        [marker, marker],
-        [("X-Preview", "2")],
-        [marker, check, check],
-        [marker, check, ("Range", "bytes=0-")],
-        [marker, check, ("If-Range", '"a"')],
-        [marker, ("X-Preview-Check", "unquoted")],
+        [header, header],
+        [(header[0], "2")],
+        [check],
+        [header, check, check],
+        [header, check, ("Range", "bytes=0-")],
+        [header, check, ("If-Range", '"a"')],
+        [header, ("X-Preview-Check", "unquoted")],
     ):
         _refused(client.get(path, headers=headers), 422, "invalid_request")
     _refused(
-        client.get(path + "?secret", headers=_MARKER), 422, "invalid_request"
-    )
-    _refused(
-        client.request("GET", path, headers=_MARKER, content=b"secret"),
+        client.get(path + "?secret", headers=marker),
         422,
         "invalid_request",
     )
     _refused(
-        client.get("/api/templates/bad/preview", headers=_MARKER),
+        client.request("GET", path, headers=marker, content=b"secret"),
         422,
         "invalid_request",
     )
     _refused(
-        client.get(f"/api/templates/{uuid.uuid4()}/preview", headers=_MARKER),
+        client.get(f"/api/templates/bad/{route}", headers=marker),
+        422,
+        "invalid_request",
+    )
+    _refused(
+        client.get(f"/api/templates/{uuid.uuid4()}/{route}", headers=marker),
         404,
         "template_not_found",
     )
 
 
-def test_lost_storage(path: str, data_directory: pathlib.Path) -> None:
+def test_lost_storage(
+    preview: tuple[str, dict[str, str]], data_directory: pathlib.Path
+) -> None:
     """Missing, damaged and stale records never trigger a new render."""
+    path, marker = preview
     # Keep startup reconciliation from repairing the injected failures.
     with (
         mock.patch.object(gallery.Gallery, "run"),
         stores.client(data_directory) as client,
     ):
-        record = data_directory / "gallery" / (path.split("/")[-2] + ".pdf")
+        record = (
+            data_directory
+            / "gallery"
+            / (path.split("/")[-2] + (".png" if marker == _PICTURE else ".pdf"))
+        )
         with mock.patch.object(
             gallery_generation, "generation", return_value=b"x" * 32
         ):
             _refused(
-                client.get(path, headers=_MARKER), 409, "preview_unavailable"
+                client.get(path, headers=marker),
+                409,
+                "preview_unavailable",
             )
         with mock.patch.object(
             gallery_generation, "generation", side_effect=errors.StorageError
         ):
             _refused(
-                client.get(path, headers=_MARKER), 503, "storage_unavailable"
+                client.get(path, headers=marker),
+                503,
+                "storage_unavailable",
             )
         record.write_bytes(record.read_bytes()[:-1])
-        _refused(client.get(path, headers=_MARKER), 409, "preview_unavailable")
+        _refused(client.get(path, headers=marker), 409, "preview_unavailable")
         record.unlink()
-        _refused(client.get(path, headers=_MARKER), 409, "preview_unavailable")
+        _refused(client.get(path, headers=marker), 409, "preview_unavailable")
         record.with_suffix(".lease").touch()
-        _refused(client.get(path, headers=_MARKER), 409, "preview_pending")
+        _refused(client.get(path, headers=marker), 409, "preview_pending")
+        if marker == _PICTURE:
+            assert (
+                client.get(
+                    path.replace("/thumbnail", "/preview"), headers=_MARKER
+                ).content
+                == _PDF
+            )
 
 
 def test_queued_upload(data_directory: pathlib.Path) -> None:
@@ -287,6 +353,14 @@ def test_queued_upload(data_directory: pathlib.Path) -> None:
                 for path in paths:
                     _refused(
                         client.get(path, headers=_MARKER),
+                        409,
+                        "preview_pending",
+                    )
+                    _refused(
+                        client.get(
+                            path.replace("/preview", "/thumbnail"),
+                            headers=_PICTURE,
+                        ),
                         409,
                         "preview_pending",
                     )

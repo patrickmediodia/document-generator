@@ -51,7 +51,10 @@ class _Transfer:
         if body:
             headers.append((b"content-type", b"application/json"))
         else:
-            headers.append((b"x-preview", b"1"))
+            marker = (
+                b"x-thumbnail" if path.endswith("/thumbnail") else b"x-preview"
+            )
+            headers.append((marker, b"1"))
         if interval:
             headers.append((b"range", interval.encode()))
         scope: types.Scope = {
@@ -133,8 +136,15 @@ def test_shared_limit(
             for index, transfer in enumerate(held):
                 await transfer.blocked.wait()
                 assert transfer.status == (206 if index % 2 else 200)
-            for extra in ({}, {"range": "bytes=1-"}):
-                busy = await client.get(paths[1], headers={**_MARKER, **extra})
+            for path, headers in (
+                (paths[1], _MARKER),
+                (paths[1], {**_MARKER, "range": "bytes=1-"}),
+                (
+                    paths[1].replace("/preview", "/thumbnail"),
+                    {"X-Thumbnail": "1"},
+                ),
+            ):
+                busy = await client.get(path, headers=headers)
                 assert busy.status_code == 503
                 assert (
                     api_models.ErrorResponse.model_validate_json(
@@ -164,19 +174,21 @@ def test_shared_limit(
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("route", ["preview", "thumbnail"])
 def test_abort(
-    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    route: str, data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Disconnect, cancellation, error and timeout all free the only slot."""
     monkeypatch.setenv("DOCGEN_BLANK_PDF_TRANSFERS", "1")
 
     async def scenario() -> None:
         async with _server(data_directory) as (app, client, paths):
-            gone = _Transfer(app, paths[0])
+            path = paths[0].replace("/preview", f"/{route}")
+            gone = _Transfer(app, path)
             await gone.blocked.wait()
             gone.gone.set()
             await gone.task
-            cancelled = _Transfer(app, paths[0])
+            cancelled = _Transfer(app, path)
             await cancelled.blocked.wait()
             assert cancelled.status == 200
             cancelled.task.cancel()
@@ -188,12 +200,12 @@ def test_abort(
                 ),
                 pytest.raises(BrokenPipeError),
             ):
-                await _Transfer(app, paths[0]).task
+                await _Transfer(app, path).task
             with (
                 mock.patch.object(preview, "_SEND_SECONDS", 0.5),
                 pytest.raises(TimeoutError),
             ):
-                slow = _Transfer(app, paths[0])
+                slow = _Transfer(app, path)
                 await slow.blocked.wait()
                 assert slow.status == 200
                 await slow.task
@@ -202,7 +214,10 @@ def test_abort(
     asyncio.run(scenario())
 
 
-def test_delete_during_transfer(data_directory: pathlib.Path) -> None:
+@pytest.mark.parametrize("route", ["preview", "thumbnail"])
+def test_delete_during_transfer(
+    data_directory: pathlib.Path, route: str
+) -> None:
     """Revocation before headers or after a chunk stops further release."""
 
     async def scenario() -> None:
@@ -220,9 +235,12 @@ def test_delete_during_transfer(data_directory: pathlib.Path) -> None:
             original = gallery_reader.Reader.pin
 
             def after_read(
-                reader: gallery_reader.Reader, identifier: uuid.UUID
+                reader: gallery_reader.Reader,
+                identifier: uuid.UUID,
+                *,
+                picture: bool,
             ) -> gallery_reader.Blank:
-                pinned = original(reader, identifier)
+                pinned = original(reader, identifier, picture=picture)
                 future = asyncio.run_coroutine_threadsafe(
                     client.delete(paths[1].removesuffix("/preview")), loop
                 )
@@ -231,7 +249,10 @@ def test_delete_during_transfer(data_directory: pathlib.Path) -> None:
 
             loop = asyncio.get_running_loop()
             with mock.patch.object(gallery_reader.Reader, "pin", after_read):
-                result = await client.get(paths[1], headers=_MARKER)
+                result = await client.get(
+                    paths[1].replace("/preview", f"/{route}"),
+                    headers={f"X-{route}": "1"},
+                )
                 assert result.status_code == 404
                 assert "etag" not in result.headers
 

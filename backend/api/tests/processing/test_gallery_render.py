@@ -2,20 +2,69 @@
 
 import asyncio
 import pathlib
+import time
 from unittest import mock
+import uuid
 
 import apps
 import converter_stand_in
+import documents
 from fastapi import testclient
 import filled
+import png_frames
 import stores
 
 from app import api_models
 from app.library import gallery
 from app.processing.pdf import blank
 
+_LETTER = '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
 
-def test_upload_prepares_pdf(data_directory: pathlib.Path) -> None:
+
+async def _pending(
+    client: testclient.TestClient, path: str, marker: str
+) -> None:
+    response = await asyncio.to_thread(client.get, path, headers={marker: "1"})
+    assert response.status_code == 409
+    assert (
+        api_models.ErrorResponse.model_validate_json(
+            response.content
+        ).code.value
+        == "preview_pending"
+    )
+
+
+def _wait_for_file(target: pathlib.Path) -> None:
+    deadline = time.monotonic() + 5
+    while not target.exists():
+        assert time.monotonic() < deadline, "Picture was not installed."
+        time.sleep(0.01)
+
+
+async def _picture(
+    client: testclient.TestClient,
+    stand: converter_stand_in.StandIn,
+    data_directory: pathlib.Path,
+    identifier: uuid.UUID,
+) -> None:
+    path = f"/api/templates/{identifier}/thumbnail"
+    await _pending(client, path, "X-Thumbnail")
+    image = png_frames.IMAGE
+    await stand.send(b"picture %d\n" % len(image) + image + b"ready\n")
+    target = data_directory / "gallery" / f"{identifier}.png"
+    await asyncio.to_thread(_wait_for_file, target)
+    marker = {"X-Thumbnail": "1"}
+    picture = await asyncio.to_thread(client.get, path, headers=marker)
+    assert (picture.status_code, picture.content) == (200, image)
+    check = await asyncio.to_thread(
+        client.get,
+        path,
+        headers={**marker, "X-Preview-Check": picture.headers["etag"]},
+    )
+    assert (check.status_code, check.content) == (204, b"")
+
+
+def test_upload_prepares_previews(data_directory: pathlib.Path) -> None:
     """An upload starts a blank conversion on the application's socket."""
 
     async def scenario(
@@ -26,36 +75,28 @@ def test_upload_prepares_pdf(data_directory: pathlib.Path) -> None:
             await asyncio.to_thread(
                 converter_stand_in.wait_for_converter, client
             )
-            response = await asyncio.to_thread(stores.upload, client)
+            source = documents.docx(
+                documents.paragraph("Visible {{name}}") + _LETTER
+            )
+            response = await asyncio.to_thread(stores.upload, client, source)
             assert response.status_code == 201
             identifier = api_models.Template.model_validate_json(
                 response.content
             ).id
+            base = f"/api/templates/{identifier}"
             document = await stand.read_document()
-            assert filled.paragraphs(filled.part(document)) == [""]
-            path = f"/api/templates/{identifier}/preview"
-            pending = await asyncio.to_thread(
-                client.get, path, headers={"X-Preview": "1"}
-            )
-            assert pending.status_code == 409
-            assert (
-                api_models.ErrorResponse.model_validate_json(
-                    pending.content
-                ).code.value
-                == "preview_pending"
-            )
+            assert filled.paragraphs(filled.part(document)) == ["Visible "]
+            await _pending(client, base + "/preview", "X-Preview")
             await stand.answer()
-            target = data_directory / "gallery" / f"{identifier}.pdf"
-            for _ in range(500):
-                if target.exists():
-                    break
-                await asyncio.sleep(0.01)
-            assert converter_stand_in.PDF in target.read_bytes()
+            assert await stand.read_document(size=(396, 512)) == document
             ready = await asyncio.to_thread(
-                client.get, path, headers={"X-Preview": "1"}
+                client.get, base + "/preview", headers={"X-Preview": "1"}
             )
             assert ready.status_code == 200
             assert ready.content == converter_stand_in.PDF
+            pdf = data_directory / "gallery" / f"{identifier}.pdf"
+            assert converter_stand_in.PDF in pdf.read_bytes()
+            await _picture(client, stand, data_directory, identifier)
         finally:
             stand.close()
 
