@@ -146,7 +146,7 @@ DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest api/tests/word/test_dama
 
 ## Find a pytest case
 
-In `./scripts/test-unit.sh backend`, a line such as
+In `Tests / backend` or `./scripts/test-unit.sh backend`, a line such as
 `pytest-case 7 call failed 0.087s` identifies the eighth collected case.
 A failed phase reports its own elapsed time right away. The `complete`
 line gives the outcome and total time through teardown.
@@ -164,6 +164,11 @@ line gives the outcome and total time through teardown.
 3. Count test IDs from zero in the order printed. Ignore messages and the
    final count. If the count differs from the run, check the setup before
    using the index.
+4. If the ID starts with a bare filename, add its directory
+   (`../scripts/ci/tests/` or `../scripts/pylint_plugins/tests/`).
+5. Run `uv run --locked python -m pytest 'TEST_ID'` in `backend/`, replacing
+   `TEST_ID` with the full ID. For database cases, match the
+   [Postgres setup](getting-started.md#tests-on-postgres).
 
 ## Which check to use
 
