@@ -235,10 +235,10 @@ CI's checks are named in groups:
 | --- | --- |
 | `Code / static` | `check-static.sh` |
 | `Containers / app` | `test-container.sh` |
-| `Containers / converter` | `test-converter.sh` |
+| `Containers / converter` | `test-converter.sh` and `bash evidence/native.sh amd64` |
 | `Security / code scan (actions)`, `(javascript-typescript)` and `(python)` | CodeQL |
 | `Security / packages` | GitHub's dependency review |
-| `Tests / arm` | `test-arm.sh` |
+| `Tests / arm` | `test-arm.sh` and `bash evidence/native.sh arm64` |
 | `Tests / browser 1`, `Tests / browser 2` | One [shard](#browser-tests) of `test-browser.sh` each |
 | `Tests / browser` | Requires both shards to pass |
 | `Tests / proofs` | `check-proofs.sh` |
@@ -578,6 +578,7 @@ checks imports in tests and scripts. Both tools read
 | Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
 | Keep PDF.js in the [reader adapter](../../frontend/src/components/pdf-viewer/adapter.ts). Only the reader loads that adapter on demand. Only the adapter may import the core, viewer module, worker URL and viewer stylesheet from PDF.js. | Run `npm --prefix frontend run lint` and the [import tests](../../frontend/eslint/imports.test.ts). On upgrades, check that the [distributed notice](../../frontend/public/pdfjs-license.txt) still covers the assets in the build. |
 | Reuse only verified inspection results. Keep answers and filled documents out of blank PDFs. | `Tests / backend` checks [inspection reuse](../../backend/api/tests/processing/test_inspections.py) and [blank rendering](../../backend/api/tests/processing/test_gallery_render.py). |
+| For the #182 assessment, reject missing, altered or substituted Draw packages. Check isolation and compare the first page of synthetic blank PDFs with Writer PNGs on both architectures. | `Containers / converter` (amd64) and `Tests / arm` (arm64) run the [Writer assessment](../../evidence/native.sh). Use the matching command in [Check the code](#check-the-code) on a disposable Linux Docker host. |
 | Clean only owned gallery files. Reject stale work, hide binned PDFs and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | `Tests / backend` runs [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py). |
 | Keep private gallery records, keys and ownership files out of library copies. Recover originals independently. | `Containers / app` checks [backup, emergency copy and restore](../../tests/container/container_checks/backups.py). |
 | Read a stored blank only on activation. Check its ETag before display and clear the reader on loss of focus or refusal. | Browser tests cover the [two requests](../../tests/e2e/app/journey.spec.ts) and [dismissal and retry](../../tests/e2e/gallery/preview.spec.ts). |
