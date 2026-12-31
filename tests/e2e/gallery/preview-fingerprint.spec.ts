@@ -5,6 +5,7 @@ import type {Locator, Page} from '@playwright/test';
 
 import {expectForm} from '../helpers/form-template';
 import {addTemplates, storedUpload, test} from '../helpers/library';
+import {waitForMotion} from '../helpers/motion';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {pdfResponse, servePreview} from '../helpers/preview-route';
 
@@ -169,7 +170,7 @@ async function expectPanel(page: Page, trigger: Locator, width: number) {
   expect(bounds.overflow).toBe(0);
   const icon = await boundsOf(trigger);
   expect(bounds.right).toBeCloseTo(Math.max(icon.right, bounds.width + 8), 0);
-  await page.mouse.move(bounds.x + 75, bounds.y + 20, {steps: 16});
+  await page.mouse.move(bounds.right - 75, bounds.y + 20, {steps: 16});
   await expect(panel(page).getByRole('code')).toBeVisible();
   await button(page, 'Copy fingerprint').hover();
   await expect(page.getByRole('tooltip')).toHaveText('Copy fingerprint');
@@ -269,6 +270,7 @@ for (const width of [320, 479, 480, 1280]) {
         await page.goto('/');
         await page.getByRole('link', {name}).click();
         await expect(button(page, 'Close')).toBeFocused();
+        await waitForMotion(page);
         const title = await expectTitle(page, `\u2068${name}\u2069`);
         const icon = await boundsOf(button(page, 'Fingerprint'));
         const heading = await boundsOf(title);
