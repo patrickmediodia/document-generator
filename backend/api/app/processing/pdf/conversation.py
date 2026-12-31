@@ -205,9 +205,9 @@ class Conversation:
                 job.outcome.set_result(result)
             if job.size is None:
                 await self._ready()
-        except OSError, wire.BrokenError:
+        except (OSError, wire.BrokenError) as error:
             # Older converters hang up on an unknown command.
-            if job.size is not None:
+            if job.size is not None or isinstance(error, wire.WrongReplyError):
                 self.pictures = False
             raise
         finally:

@@ -61,19 +61,23 @@ def _clean(noted: dict[str, object]) -> None:
 
 
 def _handle(
-    connection: socket.socket, document: bytes, noted: dict[str, object]
+    connection: socket.socket,
+    request: messages.Request,
+    noted: dict[str, object],
 ) -> None:
     """Converts one document and answers, always in this order."""
-    process = conversion.run(document, connection)
+    process = conversion.run(request.document, connection, request.size)
+    picture = request.size is not None
     statuses = _end_others(noted)
-    pdf = None
+    output = None
     if process is not None and statuses.get(process) == 0:
-        pdf = result.read(conversion.RESULT)
+        path = conversion.PICTURE if picture else conversion.RESULT
+        output = result.read(path, picture=picture)
     _empty()
     if messages.has_spoken(connection):
         messages.expect_stop(connection)
-        pdf = None
-    messages.send_answer(connection, pdf)
+        output = None
+    messages.send_answer(connection, output, picture=picture)
 
 
 def _connect() -> socket.socket:

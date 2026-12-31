@@ -609,3 +609,21 @@ def test_mismatch(answer: bytes) -> None:
         assert await download == converter_stand_in.PDF
 
     _with_one(scenario)
+
+
+def test_unexpected_picture_reply() -> None:
+    """An unsolicited picture cannot be used as a PDF or permit pictures."""
+
+    async def scenario(
+        running: converters.Converters, stand: converter_stand_in.StandIn
+    ) -> None:
+        task = _convert(running)
+        assert await stand.read_document() == _DOCUMENT
+        await stand.send(b"picture 3\nbad")
+        assert await _refusal(task) == api_models.ErrorCode.CONVERSION_FAILED
+        assert await stand.app_hung_up()
+        await stand.reconnect()
+        await _until(lambda: running.spare(_TEMPLATE))
+        assert not running.spare(_TEMPLATE, picture=True)
+
+    _with_one(scenario)

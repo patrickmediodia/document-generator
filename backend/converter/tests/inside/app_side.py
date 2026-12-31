@@ -137,11 +137,11 @@ def _answer(door: Doorway, step: dict[str, object]) -> dict[str, object]:
         return {"answer": "closed"}
     word, _, length = line.partition(" ")
     result: dict[str, object] = {"answer": word}
-    if word == "done":
+    if word in ("done", "picture"):
         pdf = door.read(int(length))
         result["length"] = len(pdf)
         result["text"] = pdf[:KEPT_CHARACTERS].decode("latin-1")
-        if step.get("describe"):
+        if word == "done" and step.get("describe"):
             result["described"] = pdf_reading.describe(pdf)
         if step.get("look"):
             result["looked"] = pdf_reading.look(pdf)
@@ -151,7 +151,8 @@ def _answer(door: Doorway, step: dict[str, object]) -> dict[str, object]:
 
 def _start(door: Doorway, step: dict[str, object]) -> None:
     document = _document(step)
-    door.send(b"convert %d\n" % len(document) + document)
+    header = b"picture %d 396 512\n" if step.get("picture") else b"convert %d\n"
+    door.send(header % len(document) + document)
 
 
 def _convert(door: Doorway, step: dict[str, object]) -> dict[str, object]:

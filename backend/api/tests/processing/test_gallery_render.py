@@ -84,5 +84,5 @@ def test_busy_converter(data_directory: pathlib.Path) -> None:
         assert (
             asyncio.run(worker.run_once(renderer.render, renderer.spare)) == 0
         )
-    running.spare.assert_called_once_with(template.id)
+    running.spare.assert_called_once_with(template.id, picture=False)
     read.assert_not_called()

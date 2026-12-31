@@ -22,6 +22,10 @@ class BrokenError(Exception):
     """The connection cannot be used any further."""
 
 
+class WrongReplyError(BrokenError):
+    """A reply did not match the command or the output limits."""
+
+
 async def _receive(connection: socket.socket, length: int) -> bytes:
     """Reads what has come, at most that much.
 
@@ -91,28 +95,28 @@ async def read_answer(
         The PDF or PNG, or nothing if the converter could not make one.
 
     Raises:
-        BrokenError: It said something else, sent a result that is too large
-            or of the wrong kind, or the connection ended.
+        BrokenError: The connection ended or the line was too long.
+        WrongReplyError: The reply or output was not as requested.
     """
     line = await _read_line(connection)
     if line == b"failed":
         return None
     word, _, digits = line.partition(b" ")
     if not digits.isdigit():
-        raise BrokenError
+        raise WrongReplyError
     length = int(digits)
     if size is not None:
         if word != b"picture" or not 0 < length <= png.MAX_BYTES:
-            raise BrokenError
+            raise WrongReplyError
         picture = await _read_exactly(connection, length)
         if not png.valid(picture, size):
-            raise BrokenError
+            raise WrongReplyError
         return picture
     if word != b"done" or not len(_PDF_START) <= length <= MAX_PDF_BYTES:
-        raise BrokenError
+        raise WrongReplyError
     pdf = await _read_exactly(connection, length)
     if not pdf.startswith(_PDF_START):
-        raise BrokenError
+        raise WrongReplyError
     return pdf
 
 

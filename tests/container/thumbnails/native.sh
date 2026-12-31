@@ -37,6 +37,7 @@ writer = export.Writer(
     end_all_others=ending.end_all_others,
     read_settings=own_settings.read,
     read_pdf=lambda: result.read(conversion.RESULT),
+    read_png=lambda: result.read(conversion.PICTURE, picture=True),
     empty=leftovers.empty,
 )
 export.main(writer)
@@ -49,8 +50,12 @@ prepare_builds() {
   local -a packages
   mkdir "$lock"
   mapfile -t packages < <(awk '
-    /^        (fonts-|libreoffice-)/ {for(i=1;i<NF;i++)print $i}
+    /^        (fonts-|libreoffice-)/ {
+      for (i = 1; i < NF; i++)
+        if ($i != "libreoffice-draw-nogui") print $i
+    }
   ' "$RECIPE")
+  grep -qw libreoffice-draw-nogui "$RECIPE"
   test "${#packages[@]}" = 8
   docker run --rm -i "$base" bash -s -- "${packages[@]}" <"$CHECKS/acquire.sh" \
     | tar -C "$lock" -xf -
@@ -107,7 +112,7 @@ measure() {
   local variant=$1 mode=$2
   echo "Measure $variant: $mode" >&2
   timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-reader" python -c \
-    "$(cat "$CHECKS/blank.py")" "$(cat "$CHECKS/sizing.py")" \
+    "$(cat "$CHECKS/blank.py")" \
     | timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-$variant" python -u -c \
       "$EXPORT" "$variant" "$mode"
 }

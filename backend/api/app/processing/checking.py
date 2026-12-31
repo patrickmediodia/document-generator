@@ -23,8 +23,10 @@ from app.word.isolation import system_calls
 
 CHECK_COMMAND = (sys.executable, "-B", "-m", "app.word.check")
 FILL_COMMAND = (sys.executable, "-B", "-m", "app.word.fill")
+_SIZE_COMMAND = (sys.executable, "-B", "-m", "app.word.sizing")
 RUN_SECONDS = 10.0
 MAX_RESULT_BYTES = 8 * 1024 * 1024
+_MAX_SIZE_BYTES = len(b"31680 31680")
 # A file of 10 MB with 5 million characters added to it, and room to spare.
 MAX_DOCUMENT_BYTES = 48 * 1024 * 1024
 # The child finds the app package here, as it has no environment.
@@ -255,6 +257,10 @@ class DocumentPrograms:
         if isinstance(result, results.Refused):
             raise errors.RefusedError(result.code, result.message)
         raise errors.RefusedError(*_NOT_FILLED)
+
+    async def page_size(self, blank: bytes) -> bytes:
+        """Returns the isolated first-section measurement, or an empty reply."""
+        return await self._run(_SIZE_COMMAND, blank, _MAX_SIZE_BYTES, _FILLING)
 
     async def verify(self) -> None:
         """Checks and fills the built-in sample, to find a broken program.

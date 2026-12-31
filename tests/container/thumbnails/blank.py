@@ -176,10 +176,9 @@ def _cases() -> dict[str, tuple[bytes, bytes]]:
 
 def main() -> None:
     """Pipes only checked synthetic blanks with verified dimensions."""
-    sizing_script = sys.argv[1]
     for label, (upload, expected) in _cases().items():
         document = blank(upload)
-        measured = isolated(["-c", sizing_script], document)
+        measured = isolated(["-m", "app.word.sizing"], document)
         print(label, measured or "skip", file=sys.stderr)
         if measured != expected:
             sys.exit(f"unexpected first page size for {label}")

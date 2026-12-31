@@ -4,12 +4,10 @@ import base64
 from collections.abc import Callable
 import dataclasses
 import hashlib
-import json
 import os
 import pathlib
 import signal
 import socket
-import stat
 import sys
 import time
 
@@ -18,14 +16,14 @@ from container_checks import failures
 _MIN_TWIPS = 2 * 1440
 _MAX_TWIPS = 22 * 1440
 _PAIR_SECONDS = 20
-_PDF = "pdf:writer_pdf_Export"
+type Size = tuple[int, int]
 
 
 def dimensions(width: object, height: object) -> tuple[int, int]:
     """Scales checked page dimensions before asking Writer for a bitmap.
 
     Returns:
-        The two requested sizes. Writer adds one pixel to each.
+        The expected size of the resulting bitmap.
 
     Raises:
         ValueError: The page exceeds the tested range.
@@ -40,46 +38,20 @@ def dimensions(width: object, height: object) -> tuple[int, int]:
     longest_side = max(width, height)
     max_pixels = 512
     return (
-        round(width * max_pixels / longest_side) - 1,
-        round(height * max_pixels / longest_side) - 1,
+        round(width * max_pixels / longest_side),
+        round(height * max_pixels / longest_side),
     )
 
 
-def picture(width: int, height: int) -> str:
-    """Builds a page-one request.
-
-    Returns:
-        The fixed Writer filter with bounded dimensions.
-    """
-    options = {"PageNumber": 1, "PixelWidth": width, "PixelHeight": height}
-    params = {k: {"type": "long", "value": str(v)} for k, v in options.items()}
-    return "png:writer_png_Export:" + json.dumps(params)
-
-
-def _png(work: pathlib.Path) -> bytes:
-    """Returns bounded PNG bytes or an empty result if Writer made none."""
-    max_bytes = 128 * 1024
-    path = work / "document.png"
-    if not path.exists():
-        return b""
-    with os.fdopen(
-        os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
-    ) as file:
-        failures.require(stat.S_ISREG(os.fstat(file.fileno()).st_mode), "type")
-        data = file.read(max_bytes + 1)
-        failures.require(len(data) <= max_bytes, "PNG over 128 KiB")
-        return data
-
-
 def _report(
-    spec: str, mode: str, status: int, elapsed: float, data: bytes
+    size: Size | None, mode: str, status: int, elapsed: float, data: bytes
 ) -> None:
     """Logs timing and cumulative container peak memory off the data pipe."""
     peak = pathlib.Path("/sys/fs/cgroup/memory.peak").read_text(
         encoding="ascii"
     )
     print(
-        spec[:3],
+        "png" if size else "pdf",
         mode,
         status,
         round(elapsed, 3),
@@ -96,13 +68,14 @@ class Writer:
     """Runs the probe with the disposable converter's own operations."""
 
     work: pathlib.Path
-    prepare: Callable[[bytes], tuple[str, ...]]
+    prepare: Callable[[bytes, Size | None], tuple[str, ...]]
     start: Callable[[tuple[str, ...]], int]
     has_spoken: Callable[[socket.socket], bool]
     expect_stop: Callable[[socket.socket], None]
     end_all_others: Callable[[], dict[int, int]]
     read_settings: Callable[[], dict[str, object]]
     read_pdf: Callable[[], bytes | None]
+    read_png: Callable[[], bytes | None]
     empty: Callable[[], None]
 
     def _pause(self, process: int, fault: str) -> None:
@@ -145,12 +118,9 @@ class Writer:
             print("sampled", *sorted(loaded), file=sys.stderr)
         return os.waitstatus_to_exitcode(status)
 
-    def _start_writer(self, document: bytes, spec: str) -> int:
+    def _start_writer(self, document: bytes, size: Size | None) -> int:
         """Returns the idle Writer PID using the converter's usual setup."""
-        # Only this probe changes the export filter on the service's command.
-        args = list(self.prepare(document))
-        args[args.index(_PDF)] = spec
-        process = self.start(tuple(args))
+        process = self.start(self.prepare(document, size))
         os.sched_setscheduler(process, os.SCHED_IDLE, os.sched_param(0))
         failures.require(
             os.sched_getscheduler(process) == os.SCHED_IDLE, "priority"
@@ -160,7 +130,7 @@ class Writer:
     def run(
         self,
         document: bytes,
-        spec: str,
+        size: Size | None,
         deadline: float,
         mode: str,
         *,
@@ -172,7 +142,7 @@ class Writer:
         """
         start = time.monotonic()
         original = self.read_settings()
-        process = self._start_writer(document, spec)
+        process = self._start_writer(document, size)
         fault = mode in {"interrupt", "expiry", "crash"}
         if fault:
             self._pause(process, mode)
@@ -183,7 +153,7 @@ class Writer:
         else:
             if required:
                 failures.require(status == 0, "Writer failed")
-            output = self.read_pdf() if spec == _PDF else _png(self.work)
+            output = self.read_pdf() if size is None else self.read_png()
             data = output or b""
         self.empty()
         failures.require(self.read_settings() == original, "changed settings")
@@ -191,15 +161,15 @@ class Writer:
         end = time.monotonic()
         cleanup_grace = 2 if mode == "expiry" else 0
         failures.require(end < deadline + cleanup_grace, "late")
-        _report(spec, mode, status, end - start, data)
+        _report(size, mode, status, end - start, data)
         return data
 
 
-def _faults(writer: Writer, document: bytes, png: str) -> None:
+def _faults(writer: Writer, document: bytes, png: Size) -> None:
     """Checks PDF recovery and PNG failures against one recovered PDF."""
-    writer.run(document, _PDF, time.monotonic() + _PAIR_SECONDS, "interrupt")
+    writer.run(document, None, time.monotonic() + _PAIR_SECONDS, "interrupt")
     deadline = time.monotonic() + _PAIR_SECONDS
-    pdf = writer.run(document, _PDF, deadline, "recovery")
+    pdf = writer.run(document, None, deadline, "recovery")
     writer.run(document, png, deadline, "interrupt")
     writer.run(document, png, deadline, "crash")
     writer.run(document, png, deadline, "expiry")
@@ -234,23 +204,22 @@ def _measure(
     document = base64.b64decode(encoded, validate=True)
     pixel_width, pixel_height = dimensions(int(width), int(height))
     print(label, width, height, pixel_width, pixel_height, file=sys.stderr)
-    spec = picture(pixel_width, pixel_height)
+    size = (pixel_width, pixel_height)
     if run == "sample" and first and variant == "draw":
-        _faults(writer, document, spec)
+        _faults(writer, document, size)
     mode = "normal" if run == "sample" and not first else run
     deadline = time.monotonic() + _PAIR_SECONDS
-    pdf = writer.run(document, _PDF, deadline, mode)
+    pdf = writer.run(document, None, deadline, mode)
     failures.require(pdf, "missing PDF")
     if run == "pdf":
         return
     expect_png = variant == "draw"
-    png = writer.run(document, spec, deadline, mode, required=expect_png)
+    png = writer.run(document, size, deadline, mode, required=expect_png)
     failures.require(bool(png) == expect_png, "unexpected PNG")
     if run == "compare":
         print(
             label,
-            pixel_width + 1,
-            pixel_height + 1,
+            *size,
             base64.b64encode(pdf).decode(),
             base64.b64encode(png).decode(),
         )
