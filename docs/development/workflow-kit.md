@@ -1,7 +1,7 @@
 # Workflow Kit
 
-This project uses [Workflow Kit v0.5.2](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.5.2)
-at commit `b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de`, with `--local`.
+This project uses [Workflow Kit v0.6.0](https://github.com/patrickmediodia/workflow-kit/releases/tag/v0.6.0)
+at commit `e02dafc0a2e550cc94f6048828851504f2c28988`, with `--local`.
 Follow [AGENTS.md](../../AGENTS.md). Orchestrators also follow the
 [workflow index](../../.workflow-kit/workflow/README.md), and workers follow their brief and role.
 
@@ -31,12 +31,12 @@ before and after merge.
 
 Every run that dispatches a worker requires verified state publication through a
 running writer, including planning, manual workers and resumed work. The writer
-needs Linux and runs from a Workflow Kit v0.5.2 checkout or verified archive
+needs Linux and runs from a Workflow Kit v0.6.0 checkout or verified archive
 outside this project. Installing the `workflow-kit` command alone does not set it
 up. Start the writer and confirm it is ready before dispatching or resuming work.
 Keep affected work pending if the writer or saved state is unavailable or
 unconfirmed. Follow the
-[v0.5.2 state publication guide](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/docs/monitor/README.md).
+[v0.6.0 state publication guide](https://github.com/patrickmediodia/workflow-kit/blob/e02dafc0a2e550cc94f6048828851504f2c28988/docs/monitor/README.md).
 The terminal viewer is optional.
 
 ## Set up a clone or worktree
@@ -50,7 +50,7 @@ to the Workflow Kit repository on GitHub.
 
    ```sh
    uv tool install --reinstall --python 3.14 \
-     "git+https://github.com/patrickmediodia/workflow-kit@b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de"
+     "git+https://github.com/patrickmediodia/workflow-kit@e02dafc0a2e550cc94f6048828851504f2c28988"
    ```
 
 2. From the project root, preview the roles and kit skills, then create them.
@@ -93,9 +93,9 @@ new clone or worktree. The command does not copy `pr-media`.
 
 `workflow-kit status` lists missing and outdated roles and kit skills, for
 example after a pull or a branch switch. See
-[local roles](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/docs/setup/manager.md#local-roles)
+[local roles](https://github.com/patrickmediodia/workflow-kit/blob/e02dafc0a2e550cc94f6048828851504f2c28988/docs/setup/manager.md#local-roles)
 for worktrees, CI and cloud sessions, and
-[what you trust](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/docs/setup/manager.md#what-you-trust)
+[what you trust](https://github.com/patrickmediodia/workflow-kit/blob/e02dafc0a2e550cc94f6048828851504f2c28988/docs/setup/manager.md#what-you-trust)
 when a session fetches files.
 
 ## Manage Workflow Kit
@@ -117,13 +117,13 @@ so that upgrades and removal stay clean.
 | `workflow-kit uninstall` | Preview removal of unchanged managed files |
 
 Review a preview, then repeat the command with `--apply` as described in the
-[setup guide](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/docs/setup/README.md#switch-releases-or-roll-back).
+[setup guide](https://github.com/patrickmediodia/workflow-kit/blob/e02dafc0a2e550cc94f6048828851504f2c28988/docs/setup/README.md#switch-releases-or-roll-back).
 Do not edit the installed roles or skills. Nothing in `.claude/`, `.codex/` or
 `.agents/` belongs in Git.
 
 Codex and Claude Code have the same eight roles. The Claude Code roles need
 version 2.1.354 or later. See the
-[role guide](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/adapters/README.md)
+[role guide](https://github.com/patrickmediodia/workflow-kit/blob/e02dafc0a2e550cc94f6048828851504f2c28988/adapters/README.md)
 to check or customize them.
 
 With `--local` there is no `.claude/rules/workflow-kit.md`, so Claude Code learns
@@ -135,11 +135,18 @@ first three, import the project rules with `@AGENTS.md` in the `CLAUDE.md` besid
 
 ### Skills
 
-The kit installs `drive-to-completion`, `pause-work`, `resume-work`,
-`review-artifact`, `review-overview` and `write-docs-and-issues`. Agents start
-`write-docs-and-issues` themselves, and the others run only when you invoke them,
-for example with `$review-overview` in Codex or `/review-overview` in Claude Code.
-See [optional integrations](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/docs/setup/integrations.md)
+The kit installs `drive-to-completion`, `pause-work`, `prepare-release`,
+`resume-work`, `review-artifact`, `review-overview` and `write-docs-and-issues`.
+Agents start `write-docs-and-issues` themselves. The others run only when you
+invoke them, for example with `$review-overview` in Codex or `/review-overview`
+in Claude Code.
+
+To assess a release, run `$prepare-release` in Codex or `/prepare-release` in
+Claude Code. Give the upstream repository, release channel and release guide.
+The skill recommends whether to release one commit. It grants no approval and
+publishes nothing.
+
+See [optional integrations](https://github.com/patrickmediodia/workflow-kit/blob/e02dafc0a2e550cc94f6048828851504f2c28988/docs/setup/integrations.md)
 for what each does. A personal Claude Code skill with the same name takes
 priority, so remove old copies from `~/.claude/skills/`.
 
@@ -165,7 +172,7 @@ After any release change, update them by hand.
 After uninstalling, repair or remove the remaining links to `.workflow-kit/` in
 `AGENTS.md`, this guide, the README and `pr-media`. Other clones keep their
 ignored roles and skills, so follow the
-[cleanup steps](https://github.com/patrickmediodia/workflow-kit/blob/b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de/docs/setup/manager.md#clean-up-other-clones).
+[cleanup steps](https://github.com/patrickmediodia/workflow-kit/blob/e02dafc0a2e550cc94f6048828851504f2c28988/docs/setup/manager.md#clean-up-other-clones).
 The [MIT license](../../.workflow-kit/LICENSE) also covers the check scripts adapted
 from Workflow Kit. Keep a copy of that notice if those files stay after an
 uninstall.
