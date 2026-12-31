@@ -79,6 +79,9 @@ def _digest(
     return digest.digest()
 
 
+_FAILURE = struct.Struct(">Bd")
+
+
 class Failure(typing.NamedTuple):
     """How many times the converter failed, and when to try again."""
 
@@ -91,6 +94,8 @@ def read(
     generation: bytes,
     version: gallery_queue.Version,
     output: Output,
+    *,
+    failure_only: bool = False,
 ) -> bytes | Failure | None:
     """Checks the recipe, provenance, type and length of a record.
 
@@ -100,6 +105,7 @@ def read(
     Raises:
         OSError: The record cannot be read.
     """
+    limit = _FAILURE.size if failure_only else output.limit
     key = output.key(generation)
     name = f"{version.identifier}.{output}"
     try:
@@ -112,18 +118,18 @@ def read(
         status = os.fstat(descriptor)
         if (
             not stat.S_ISREG(status.st_mode)
-            or status.st_size > output.limit + 64
+            or status.st_size > limit + 64
             or record.read(32) != hashlib.sha256(key).digest()
         ):
             return None
         expected = record.read(32)
-        content = record.read(output.limit + 1)
+        content = record.read(limit + 1)
     if not hmac.compare_digest(expected, _digest(key, version, content)):
         return None
     if output.valid(content):
-        return content
-    if len(content) == 9:
-        attempts, due = struct.unpack(">Bd", content)
+        return None if failure_only else content
+    if len(content) == _FAILURE.size:
+        attempts, due = _FAILURE.unpack(content)
         return Failure(attempts, due)
     return None
 
@@ -165,7 +171,7 @@ def stage(
 ) -> None:
     """Flushes a record before taking the publication guard."""
     key = output.key(generation)
-    data = result if isinstance(result, bytes) else struct.pack(">Bd", *result)
+    data = result if isinstance(result, bytes) else _FAILURE.pack(*result)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     with os.fdopen(
         os.open("stage", flags, 0o600, dir_fd=folder), "wb"

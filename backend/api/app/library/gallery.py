@@ -73,7 +73,7 @@ class Gallery:
         self.store = store
         self.directory = directory
         self.clock = clock
-        self.reader = gallery_reader.Reader(store, directory)
+        self.reader = gallery_reader.Reader(store, directory, self._blocked)
 
     async def run(
         self,
@@ -160,6 +160,12 @@ class Gallery:
             self.reader.queued = ()
         return count
 
+    def _blocked(self, state: gallery_files.Failure) -> bool:
+        return (
+            state.attempts >= _MAX_ATTEMPTS
+            or state.due > self.clock().timestamp()
+        )
+
     def _next(
         self,
         budget: gallery_files.Budget,
@@ -176,10 +182,7 @@ class Gallery:
             )
             if isinstance(state, bytes):
                 continue
-            if state and (
-                state.attempts >= _MAX_ATTEMPTS
-                or state.due > self.clock().timestamp()
-            ):
+            if state and self._blocked(state):
                 return None
             if not budget.room(output):
                 return None

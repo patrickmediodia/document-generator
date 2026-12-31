@@ -1,5 +1,6 @@
 """Pins verified gallery outputs and checks their eligibility for release."""
 
+from collections.abc import Callable
 import dataclasses
 import hashlib
 import hmac
@@ -51,10 +52,14 @@ class Reader:
     """Reads only committed files under the installation's library guard."""
 
     def __init__(
-        self, store: template_store.TemplateStore, directory: pathlib.Path
+        self,
+        store: template_store.TemplateStore,
+        directory: pathlib.Path,
+        blocked: Callable[[gallery_files.Failure], bool],
     ) -> None:
         """Uses the store already held by the application."""
         self._store = store
+        self._blocked = blocked
         self._directory = directory
         self.queued: tuple[gallery_queue.Version, ...] = ()
 
@@ -133,6 +138,8 @@ class Reader:
         result = gallery_files.read(folder, generation, version, output)
         if isinstance(result, bytes):
             return Blank(version, generation, result, output)
+        if result and self._blocked(result):
+            raise Unavailable()
         try:
             os.stat(
                 f"{version.identifier}.lease",
@@ -140,8 +147,18 @@ class Reader:
                 follow_symlinks=False,
             )
         except FileNotFoundError as error:
-            if result is not None or version not in self.queued:
+            if version not in self.queued:
                 raise Unavailable() from error
+        if output is gallery_files.Output.PNG:
+            pdf = gallery_files.read(
+                folder,
+                generation,
+                version,
+                gallery_files.Output.PDF,
+                failure_only=True,
+            )
+            if isinstance(pdf, gallery_files.Failure) and self._blocked(pdf):
+                raise Unavailable()
         raise errors.RefusedError(
             api_models.ErrorCode.PREVIEW_PENDING,
             "This preview is being prepared. Try again later.",

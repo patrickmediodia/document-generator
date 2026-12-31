@@ -1,11 +1,13 @@
 """Tests access and byte selection for stored previews."""
 
 import asyncio
+from collections.abc import Iterator
 import pathlib
 import re
 from unittest import mock
 import uuid
 
+import bins
 import documents
 from fastapi import testclient
 import httpx2
@@ -375,3 +377,94 @@ def test_queued_upload(data_directory: pathlib.Path) -> None:
         assert asyncio.run(worker.run_once(prepared.render(render))) == 1
         assert renders == 2
         assert client.get(paths[1], headers=_MARKER).content == _PDF
+
+
+def _picture_status(
+    client: testclient.TestClient, key: uuid.UUID, code: str
+) -> None:
+    path = f"/api/templates/{key}/thumbnail"
+    for headers in (_PICTURE, {**_PICTURE, "X-Preview-Check": '"old"'}):
+        _refused(client.get(path, headers=headers), 409, code)
+
+
+type _Scan = tuple[gallery.Gallery, bins.Clock, testclient.TestClient]
+
+
+@pytest.fixture(name="scan")
+def _scan(data_directory: pathlib.Path) -> Iterator[_Scan]:
+    with (
+        mock.patch.object(gallery.Gallery, "run", autospec=True) as run,
+        stores.client(data_directory) as client,
+    ):
+        worker = run.call_args.args[0]
+        assert isinstance(worker, gallery.Gallery)
+        clock = bins.Clock()
+        worker.clock = clock
+        yield worker, clock, client
+
+
+def _fail_attempts(
+    worker: gallery.Gallery,
+    clock: bins.Clock,
+    render: gallery.Render,
+    attempts: int,
+) -> None:
+    for _ in range(attempts):
+        clock.pass_days(1)
+        asyncio.run(worker.run_once(render))
+    if attempts == 3:
+        clock.pass_days(1)
+
+
+@pytest.mark.parametrize("attempts", [1, 3])
+def test_blocked_picture(scan: _Scan, attempts: int) -> None:
+    """Repairing a PDF cannot revive a deferred or exhausted picture."""
+    worker, clock, client = scan
+    key = worker.store.add(stores.template(stores.LETTER), stores.LETTER).id
+
+    async def fail(
+        identifier: uuid.UUID, _: bytes, publish: gallery.Publish | None
+    ) -> bytes:
+        if publish:
+            assert await publish(_PDF)
+        _picture_status(client, identifier, "preview_pending")
+        return b""
+
+    _fail_attempts(worker, clock, fail, attempts)
+    (worker.directory / "gallery" / f"{key}.pdf").write_bytes(b"broken")
+
+    async def repair(
+        identifier: uuid.UUID, _: bytes, publish: gallery.Publish | None
+    ) -> None:
+        _picture_status(client, identifier, "preview_unavailable")
+        assert publish and not await publish(_PDF)
+        _picture_status(client, identifier, "preview_unavailable")
+
+    assert asyncio.run(worker.run_once(repair)) == 1
+    assert worker.read(key) == _PDF
+
+
+@pytest.mark.parametrize("attempts", [1, 3])
+def test_blocked_pdf(scan: _Scan, attempts: int) -> None:
+    """A scan cannot queue a picture while its PDF retry is blocked."""
+    worker, clock, client = scan
+    first, second = sorted(
+        worker.store.add(stores.template(data), data).id
+        for data in (stores.LETTER, b"other")
+    )
+
+    async def export(identifier: uuid.UUID, _: bytes) -> bytes:
+        return _PDF if identifier == first else b""
+
+    _fail_attempts(worker, clock, prepared.render(export), attempts)
+    (worker.directory / "gallery" / f"{first}.png").unlink()
+
+    async def repair(
+        identifier: uuid.UUID, _: bytes, publish: gallery.Publish | None
+    ) -> bytes:
+        assert identifier == first and publish is None
+        _picture_status(client, second, "preview_unavailable")
+        return prepared.PNG
+
+    assert asyncio.run(worker.run_once(repair)) == 0
+    assert worker.reader.pin(first, picture=True).content == prepared.PNG
