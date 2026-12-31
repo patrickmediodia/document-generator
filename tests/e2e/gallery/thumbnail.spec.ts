@@ -4,6 +4,7 @@ import {expect} from '@playwright/test';
 import type {Locator, Page} from '@playwright/test';
 
 import {addTemplates, test} from '../helpers/library';
+import {expectForm} from '../helpers/form-template';
 import {servePreview} from '../helpers/preview-route';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
@@ -444,6 +445,41 @@ for (const failure of [401, 403, 404, 409, 'offline', 'decode'] as const) {
     });
   });
 }
+
+test('keeps a checked page behind the form until blur and checks again on return', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Offer');
+  await servePreview(page);
+  const checks: (string | undefined)[] = [];
+  await page.route(path, async (route) => {
+    const tag = route.request().headers()['x-preview-check'];
+    checks.push(tag);
+    await route.fulfill(tag === undefined ? picture : {status: 204});
+  });
+  await page.goto('/');
+  const card = page.getByRole('listitem', {includeHidden: true}).filter({
+    hasText: 'Offer',
+  });
+  const pixels = [
+    [255, 0, 0, 255],
+    [255, 255, 204, 255],
+  ];
+  await expect.poll(async () => imageOf(card)).toStrictEqual(pixels);
+  await page.getByRole('link', {name: 'Offer'}).click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
+  await expectForm(page, 'Offer');
+  expect(await imageOf(card)).toStrictEqual(pixels);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  expect(
+    await card.evaluate((node) => node.querySelector('canvas')?.width),
+  ).toBe(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => imageOf(card)).toStrictEqual(pixels);
+  expect(checks).toStrictEqual([undefined, '"first"', undefined, '"first"']);
+});
 
 test('clears a drawn page on blur and refuses a stale second check', async ({
   page,

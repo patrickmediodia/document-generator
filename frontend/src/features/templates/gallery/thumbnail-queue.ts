@@ -26,14 +26,17 @@ function near(card: Element) {
   );
 }
 
-const tasks = new Map<Element, (nearby: boolean) => void>();
+type Action = 'load' | 'cover' | 'clear';
+const tasks = new Map<Element, (action: Action) => void>();
 let observer: IntersectionObserver | undefined;
+
+let covered = false;
 
 function pause() {
   observer?.disconnect();
   observer = undefined;
   for (const update of tasks.values()) {
-    update(false);
+    update('clear');
   }
 }
 
@@ -45,7 +48,9 @@ function resume() {
     (entries, source) => {
       if (source === observer) {
         for (const entry of entries) {
-          tasks.get(entry.target)?.(entry.isIntersecting);
+          if (!entry.isIntersecting || !covered) {
+            tasks.get(entry.target)?.(entry.isIntersecting ? 'load' : 'clear');
+          }
         }
       }
     },
@@ -66,7 +71,18 @@ function visibilityChanged() {
 
 export function useThumbnailQueue(isShown: boolean): void {
   useLayoutEffect(() => {
-    if (!isShown || typeof IntersectionObserver === 'undefined') {
+    covered = !isShown;
+    if (covered) {
+      for (const update of tasks.values()) {
+        update('cover');
+      }
+    } else if (typeof IntersectionObserver !== 'undefined') {
+      pause();
+      resume();
+    }
+  }, [isShown]);
+  useLayoutEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') {
       return undefined;
     }
     const controller = new AbortController();
@@ -76,12 +92,11 @@ export function useThumbnailQueue(isShown: boolean): void {
     window.addEventListener('pagehide', pause, {signal});
     window.addEventListener('pageshow', resume, {signal});
     document.addEventListener('visibilitychange', visibilityChanged, {signal});
-    resume();
     return () => {
       controller.abort();
       pause();
     };
-  }, [isShown]);
+  }, []);
 }
 
 export function watchThumbnail(
@@ -100,23 +115,25 @@ export function watchThumbnail(
       });
     }
   }
-  function update(nearby: boolean) {
-    if (nearby && !controller) {
+  function update(action: Action) {
+    if (action === 'load' && !controller) {
       controller = new AbortController();
       show(true);
       waiting.add(start);
       startNext();
-    } else if (!nearby && controller) {
+    } else if (action !== 'load' && controller) {
       controller.abort();
-      controller = undefined;
       waiting.delete(start);
-      show(false);
+      if (action === 'clear') {
+        controller = undefined;
+        show(false);
+      }
     }
   }
   tasks.set(card, update);
   observer?.observe(card);
   return () => {
-    update(false);
+    update('clear');
     observer?.unobserve(card);
     tasks.delete(card);
   };
