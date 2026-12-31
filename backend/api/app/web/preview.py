@@ -1,4 +1,4 @@
-"""Delivers local blank PDFs with bounded, revocable transfers."""
+"""Delivers local blank previews with bounded, revocable transfers."""
 
 import asyncio
 import re
@@ -21,7 +21,7 @@ _SEND_SECONDS = 60
 _CHUNK = 256 * 1024
 
 
-async def _check_request(request: fastapi.Request) -> str | None:
+async def _check_request(request: fastapi.Request, marker: str) -> str | None:
     headers = request.headers
     checks = headers.getlist("x-preview-check")
     invalid = errors.RefusedError(
@@ -29,7 +29,7 @@ async def _check_request(request: fastapi.Request) -> str | None:
         "Send a single preview marker without a query or body.",
     )
     if (
-        headers.getlist("x-preview") != ["1"]
+        headers.getlist(marker) != ["1"]
         or request.scope["query_string"]
         or (
             checks
@@ -68,6 +68,8 @@ class Transfer(fastapi.Response):
         reader: gallery_reader.Reader,
         identifier: uuid.UUID,
         slots: asyncio.BoundedSemaphore,
+        *,
+        picture: bool = False,
     ) -> None:
         """Keeps the original access context for each release."""
         super().__init__()
@@ -75,10 +77,11 @@ class Transfer(fastapi.Response):
         self._reader = reader
         self._identifier = identifier
         self._slots = slots
+        self._picture = picture
         self._context = local_source.preview_origin(request)
 
     def _pin(self) -> tuple[gallery_reader.Blank, str]:
-        blank = self._reader.pin(self._identifier)
+        blank = self._reader.pin(self._identifier, picture=self._picture)
         return blank, blank.validator(self._context)
 
     def _check(self, tag: str) -> None:
@@ -89,7 +92,8 @@ class Transfer(fastapi.Response):
 
     async def response(self) -> fastapi.Response:
         """Returns a checked no-body answer or the deferred transfer."""
-        check = await _check_request(self._request)
+        marker = "x-thumbnail" if self._picture else "x-preview"
+        check = await _check_request(self._request, marker)
         if check:
             await concurrency.run_in_threadpool(self._check, check)
             self._require_local()
@@ -138,8 +142,12 @@ class Transfer(fastapi.Response):
         self, scope: types.Scope, receive: types.Receive, send: types.Send
     ) -> None:
         blank, tag = await concurrency.run_in_threadpool(self._pin)
-        size = len(blank.pdf)
-        interval = preview_range.select(self._request.headers, tag, size)
+        size = len(blank.content)
+        interval = (
+            None
+            if self._picture
+            else preview_range.select(self._request.headers, tag, size)
+        )
         await self._release(blank)
         if interval is not None and not interval:
             await _unsatisfiable(size)(scope, receive, send)
@@ -147,14 +155,16 @@ class Transfer(fastapi.Response):
         selected = interval or range(size)
         headers = {
             "etag": tag,
-            "accept-ranges": "bytes",
+            "content-type": "image/png" if self._picture else "application/pdf",
             "content-length": str(len(selected)),
         }
+        if not self._picture:
+            headers["accept-ranges"] = "bytes"
         if interval:
             headers["content-range"] = (
                 f"bytes {interval.start}-{interval.stop - 1}/{size}"
             )
-        self.init_headers(headers | {"content-type": "application/pdf"})
+        self.init_headers(headers)
         await send(
             {
                 "type": "http.response.start",
@@ -172,7 +182,7 @@ class Transfer(fastapi.Response):
             await send(
                 {
                     "type": "http.response.body",
-                    "body": blank.pdf[start:stop],
+                    "body": blank.content[start:stop],
                     "more_body": stop < selected.stop,
                 }
             )

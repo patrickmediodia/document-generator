@@ -180,7 +180,7 @@ UploadQueueDep = Annotated[
 async def get_blank_transfers(
     settings: SettingsDep,
 ) -> asyncio.BoundedSemaphore:
-    """Returns the installation's shared limit for stored blank PDF sends."""
+    """Returns the installation's shared limit for stored preview sends."""
     return asyncio.BoundedSemaphore(settings.blank_pdf_transfers)
 
 

@@ -7,6 +7,7 @@ import type {APIRequestContext} from '@playwright/test';
 import {test as base} from './page-errors';
 import {wordDocument} from './word-file';
 
+export const thumbnailPath = /^\/api\/templates\/[^/]+\/thumbnail$/u;
 const wordType =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -41,8 +42,18 @@ async function emptyLibrary(request: APIRequestContext) {
  */
 export const test = base.extend<{startsEmpty: undefined}>({
   startsEmpty: [
-    async ({request}, use) => {
+    async ({request, context}, use) => {
       await emptyLibrary(request);
+      // These tests have no picture converter. Use the icon unless a page
+      // supplies its own thumbnail route.
+      await context.route('/api/templates/*/thumbnail', async (route) => {
+        const sent = route.request();
+        expect(sent.method()).toBe('GET');
+        expect(sent.headers()['x-thumbnail']).toBe('1');
+        expect(sent.headers()['x-preview-check']).toBeUndefined();
+        expect(sent.postData()).toBeNull();
+        await route.fulfill({contentType: 'text/plain', body: 'No picture'});
+      });
       await use(undefined);
     },
     {auto: true},

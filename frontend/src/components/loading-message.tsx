@@ -14,9 +14,13 @@ const useStyles = makeStyles({
 
 interface LoadingMessageProps {
   message: string;
+  children?: ReactElement;
 }
 
-export function LoadingMessage({message}: LoadingMessageProps): ReactElement {
+export function LoadingMessage({
+  message,
+  children,
+}: LoadingMessageProps): ReactElement {
   const styles = useStyles();
   const {announce} = useAnnounce();
 
@@ -25,5 +29,5 @@ export function LoadingMessage({message}: LoadingMessageProps): ReactElement {
     announce(message, {polite: true, batchId: 'loading'});
   }, [announce, message]);
 
-  return <Caption1 className={styles.message}>{message}</Caption1>;
+  return children ?? <Caption1 className={styles.message}>{message}</Caption1>;
 }

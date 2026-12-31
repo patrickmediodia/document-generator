@@ -36,6 +36,9 @@ import type {
   GetTemplateData,
   GetTemplateErrors,
   GetTemplateResponses,
+  GetThumbnailData,
+  GetThumbnailErrors,
+  GetThumbnailResponses,
   HealthData,
   HealthResponses,
   ListRecycleBinData,
@@ -63,6 +66,7 @@ import {
   vGetPreviewResponse,
   vGetSessionApiSessionGetResponse,
   vGetTemplateResponse,
+  vGetThumbnailResponse,
   vHealthResponse2,
   vListRecycleBinResponse,
   vListTemplatesResponse,
@@ -225,6 +229,44 @@ export const getPreview = <ThrowOnError extends boolean = false>(
     responseValidator: async (data) =>
       await v.parseAsync(vGetPreviewResponse, data),
     url: '/api/templates/{template_id}/preview',
+    ...options,
+  });
+
+/**
+ * Get Thumbnail
+ *
+ * Returns a stored PNG of page one of the same blank Word copy used for
+ * the PDF. It omits field defaults, placeholders and answers. Send the
+ * full PNG without content coding. Ignore Range and If-Range on file reads.
+ * Supply no answers, query or body. This read never starts conversion.
+ * Available only on a local installation with sign-in off. Check the local
+ * Host and browser source first. With sign-in configured, enforce normal
+ * access checks and refuse even a valid session before disclosing file
+ * information. This includes display checks and range requests.
+ * Before each release, verify local access, the active template version
+ * and its current rendering recipe. Stop sending
+ * if these checks fail. All responses carry Cache-Control: no-store,
+ * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
+ * Omit Content-Disposition.
+ *
+ * Pin one immutable file per response. Set a strong opaque ETag that changes
+ * with the bytes, active version, recipe or local access context.
+ * Never expose a session credential or source fingerprint.
+ * Before display, send X-Preview-Check on this same GET with the original
+ * ETag and access headers. Accept only 204. Otherwise cancel and clear the
+ * attempt. Never display a late response after locking or leaving.
+ */
+export const getThumbnail = <ThrowOnError extends boolean = false>(
+  options: Options<GetThumbnailData, ThrowOnError>,
+): RequestResult<GetThumbnailResponses, GetThumbnailErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetThumbnailResponses,
+    GetThumbnailErrors,
+    ThrowOnError
+  >({
+    responseValidator: async (data) =>
+      await v.parseAsync(vGetThumbnailResponse, data),
+    url: '/api/templates/{template_id}/thumbnail',
     ...options,
   });
 

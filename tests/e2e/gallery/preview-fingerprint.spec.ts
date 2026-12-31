@@ -207,6 +207,11 @@ async function expectCardPosition(page: Page, trigger: Locator, width: number) {
   expect(trash.top - icon.bottom).toBeGreaterThanOrEqual(8);
   expect(icon.top - card.top).toBe(8);
   await remove.click({trial: true});
+  await remove.hover();
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toHaveText('Delete');
+  const hint = await boundsOf(tooltip);
+  expect(hint.right < icon.left - 2 || hint.top > icon.bottom + 2).toBe(true);
 }
 
 async function inspectCard(page: Page, width: number) {
@@ -311,7 +316,10 @@ for (const width of [320, 479, 480, 1280]) {
             );
           }
         });
-        await page.goto('/');
+        await Promise.all([
+          page.waitForResponse('/api/templates/*/thumbnail'),
+          page.goto('/'),
+        ]);
         await page.getByRole('link', {name: 'Invoice'}).click();
         await expect(reader(page)).toContainText('First page');
         await expect(button(page, 'Close')).toBeFocused();
@@ -327,6 +335,7 @@ for (const width of [320, 479, 480, 1280]) {
         await copyAndScroll(page);
         expect(calls).toStrictEqual([
           expect.stringMatching(/\/api\/templates$/u),
+          expect.stringMatching(/\/api\/templates\/[^/]+\/thumbnail$/u),
           expect.stringMatching(/\/preview$/u),
           '"current"',
         ]);

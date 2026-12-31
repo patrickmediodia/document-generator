@@ -25,9 +25,37 @@ export class TransportFailure extends ApiFailure {
   }
 }
 
+async function readBody(
+  response: Response,
+  signal: AbortSignal,
+  maxBytes?: number,
+) {
+  if (maxBytes === undefined || !response.body) {
+    return response.arrayBuffer();
+  }
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    void response.body.cancel().catch(() => undefined);
+    throw new ApiFailure({kind: 'unanswered'});
+  }
+  let size = 0;
+  const bounded = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > maxBytes) {
+        throw new ApiFailure({kind: 'unanswered'});
+      }
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(
+    response.body.pipeThrough(bounded, {signal}),
+  ).arrayBuffer();
+}
+
 export function fetchWithin(
   timeLimitMs: number,
   statuses: readonly number[] = [200],
+  maxBytes?: number,
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
@@ -40,7 +68,7 @@ export function fetchWithin(
       response = await fetch(request, {signal});
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.
-      const body = await response.arrayBuffer();
+      const body = await readBody(response, signal, maxBytes);
       signal.throwIfAborted();
       return await successOf(
         request.method === 'DELETE' ? [204] : statuses,

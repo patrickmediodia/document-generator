@@ -13,6 +13,7 @@ import documents
 from fastapi import testclient
 import httpx2
 import hypothesis
+import prepared
 import pytest
 import schemathesis
 from schemathesis.specs.openapi import checks
@@ -68,6 +69,12 @@ def _serialize_word_file(
 ) -> bytes:
     del context  # Every file is sent as it was drawn.
     return value if isinstance(value, bytes) else str(value).encode()
+
+
+@pytest.fixture(name="pictured", autouse=True)
+def _pictured(data_directory: pathlib.Path) -> uuid.UUID:
+    """Returns a ready template before startup, separate from dynamic fields."""
+    return prepared.ready(data_directory, converter_stand_in.PDF)
 
 
 @pytest.fixture(name="client")
@@ -210,6 +217,7 @@ def test_random_request_about_a_stored_template(
     client: testclient.TestClient,
     stored_template: api_models.Template,
     statuses: list[int],
+    pictured: uuid.UUID,
 ) -> None:
     """Sends a drawn request with a real template ID and field names."""
     # Drawn cases share their parts, so each one is changed on a copy.
@@ -220,7 +228,11 @@ def test_random_request_about_a_stored_template(
     except ValueError:
         pass  # A malformed ID stays, to be refused.
     else:
-        case.path_parameters["template_id"] = str(stored_template.id)
+        case.path_parameters["template_id"] = str(
+            pictured
+            if case.operation.path.endswith("/thumbnail")
+            else stored_template.id
+        )
     if case.operation.path.startswith("/api/recycle-bin"):
         client.delete(f"/api/templates/{stored_template.id}")
     _fill_answers(case.body, stored_template)

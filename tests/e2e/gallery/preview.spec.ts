@@ -27,6 +27,8 @@ function recordEvents(page: Page, id: string) {
         events.push(
           sent.headers()['x-preview-check'] === undefined ? 'read' : 'check',
         );
+      } else if (call === `GET /api/templates/${id}/thumbnail`) {
+        events.push('thumbnail');
       } else if (call === 'GET /api/templates') {
         events.push('list');
       } else if (call === `GET /api/templates/${id}`) {
@@ -37,6 +39,13 @@ function recordEvents(page: Page, id: string) {
     }
   });
   return events;
+}
+
+async function openGallery(page: Page) {
+  await Promise.all([
+    page.waitForResponse('/api/templates/*/thumbnail'),
+    page.goto('/'),
+  ]);
 }
 
 async function prepare(page: Page, request: APIRequestContext) {
@@ -56,7 +65,7 @@ test('retries a damaged PDF once and can use the form after failure', async ({
       pdfResponse(attempts === 2 ? undefined : '%PDF-1.4 damaged'),
     );
   });
-  await page.goto('/');
+  await openGallery(page);
   const link = page.getByRole('link', {name: 'Offer'});
   await link.click();
   await expect(page.getByRole('alert')).toHaveText(failure);
@@ -76,6 +85,7 @@ test('retries a damaged PDF once and can use the form after failure', async ({
   expect(attempts).toBe(3);
   expect(events).toStrictEqual([
     'list',
+    'thumbnail',
     'read',
     'read',
     'check',
@@ -94,7 +104,7 @@ test('times out while loading the preview and never retries automatically', asyn
     attempts += 1;
   });
   await page.clock.install();
-  await page.goto('/');
+  await openGallery(page);
   await page.getByRole('link', {name: 'Offer'}).click();
   await expect.poll(() => attempts).toBe(1);
   await expect(page.getByText('Loading the preview…')).toBeVisible();
@@ -103,7 +113,7 @@ test('times out while loading the preview and never retries automatically', asyn
   await page.clock.fastForward(120_000);
   await expect(button(page, 'Try again')).toBeVisible();
   expect(attempts).toBe(1);
-  expect(events).toStrictEqual(['list', 'read']);
+  expect(events).toStrictEqual(['list', 'thumbnail', 'read']);
 });
 
 test.describe(() => {
@@ -115,7 +125,7 @@ test.describe(() => {
     await page.setViewportSize({width: 320, height: 568});
     const events = await prepare(page, request);
     await servePreview(page);
-    await page.goto('/');
+    await openGallery(page);
     await page.route('**/*.css', async (route) => route.abort(), {times: 1});
     await page.getByRole('link', {name: 'Offer'}).click();
     await expect(page.getByRole('alert')).toHaveText(failure);
@@ -128,7 +138,13 @@ test.describe(() => {
     expect(
       await page.evaluate(() => window.getSelection()?.toString().trim()),
     ).toBe('First');
-    expect(events).toStrictEqual(['list', 'read', 'read', 'check']);
+    expect(events).toStrictEqual([
+      'list',
+      'thumbnail',
+      'read',
+      'read',
+      'check',
+    ]);
   });
 });
 
@@ -152,7 +168,7 @@ test('closes on a failed display check without revealing the pages', async ({
   await servePreview(page, undefined, async (route) =>
     route.fulfill({status: 200, body: 'Unexpected status'}),
   );
-  await page.goto('/');
+  await openGallery(page);
   const link = page.getByRole('link', {name: 'Offer'});
   const checked = page.waitForRequest(
     (sent) => sent.headers()['x-preview-check'] !== undefined,
@@ -162,7 +178,7 @@ test('closes on a failed display check without revealing the pages', async ({
   await expect(link).toBeFocused();
   await expectCleared(page);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect(events).toStrictEqual(['list', 'read', 'check']);
+  expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
 });
 
 test('clears a stored preview on blur and never reloads on focus', async ({
@@ -182,10 +198,10 @@ test('clears a stored preview on blur and never reloads on focus', async ({
     .toBe(200);
   await converter.stop();
   const events = recordEvents(page, id);
-  await page.goto('/');
+  await openGallery(page);
   const link = page.getByRole('link', {name: 'Offer'});
   await expect(link).toBeVisible();
-  expect(events).toStrictEqual(['list']);
+  expect(events).toStrictEqual(['list', 'thumbnail']);
   await link.press('Enter');
   await expect(page.getByRole('region', {name: 'Preview'})).toContainText(
     'First page',
@@ -194,7 +210,7 @@ test('clears a stored preview on blur and never reloads on focus', async ({
   await expect(link).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expectCleared(page);
-  expect(events).toStrictEqual(['list', 'read', 'check']);
+  expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
 });
 
 test.describe(() => {
@@ -206,14 +222,20 @@ test.describe(() => {
   }) => {
     const events = await prepare(page, request);
     await servePreview(page, undefined, async (route) => route.abort());
-    await page.goto('/');
+    await openGallery(page);
     await page.getByRole('link', {name: 'Offer'}).press('Enter');
     await expect(page.getByRole('alert')).toHaveText(failure);
     await expectNoPages(page);
     await expect(button(page, 'Try again')).toBeVisible();
     await button(page, 'Use this template').press('Enter');
     await expectForm(page, 'Offer');
-    expect(events).toStrictEqual(['list', 'read', 'check', 'form']);
+    expect(events).toStrictEqual([
+      'list',
+      'thumbnail',
+      'read',
+      'check',
+      'form',
+    ]);
   });
 });
 
@@ -226,7 +248,7 @@ async function holdFirstCheck(page: Page) {
       pending = route;
     }
   });
-  await page.goto('/');
+  await openGallery(page);
   await page.getByRole('link', {name: 'Offer'}).press('Enter');
   await expect.poll(() => Boolean(pending)).toBe(true);
   return async () => pending?.fulfill({status: 204});
@@ -245,14 +267,21 @@ test('retries a timed out display check only with a fresh manual read', async ({
   await finish();
   await page.clock.fastForward(120_000);
   await expectNoPages(page);
-  expect(events).toStrictEqual(['list', 'read', 'check']);
+  expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
   await button(page, 'Try again').press('Enter');
   await expect(page.getByRole('region', {name: 'Preview'})).toContainText(
     'First page',
   );
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(button(page, 'Close')).toBeFocused();
-  expect(events).toStrictEqual(['list', 'read', 'check', 'read', 'check']);
+  expect(events).toStrictEqual([
+    'list',
+    'thumbnail',
+    'read',
+    'check',
+    'read',
+    'check',
+  ]);
 });
 
 test('ignores a late display check after exit', async ({page, request}) => {
@@ -263,5 +292,5 @@ test('ignores a late display check after exit', async ({page, request}) => {
   await finish();
   await expectCleared(page);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  expect(events).toStrictEqual(['list', 'read', 'check']);
+  expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
 });

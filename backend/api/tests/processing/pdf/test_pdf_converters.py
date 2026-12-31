@@ -288,6 +288,7 @@ def test_closes_a_connection_that_speaks_while_idle(data: bytes) -> None:
 
         assert await stand_in.app_hung_up()
         assert not running.available
+        await _check_pdf_only(running, stand_in)
 
     _with_one(scenario)
 
@@ -322,6 +323,9 @@ def test_a_lost_converter_after_the_document_fails_the_request() -> None:
         stand_in.close()
 
         assert await _refusal(task) == api_models.ErrorCode.CONVERSION_FAILED
+        await stand_in.reconnect()
+        await _until(lambda: running.spare(_TEMPLATE))
+        assert running.spare(_TEMPLATE, picture=True)
 
     _with_one(scenario)
 
@@ -556,3 +560,117 @@ def test_preparation_yields_until_ready() -> None:
         assert await download == converter_stand_in.PDF
 
     _with_one(scenario)
+
+
+def test_picture_before_download() -> None:
+    """A picture command yields to the next download through cleanup."""
+
+    async def scenario(
+        running: converters.Converters, stand: converter_stand_in.StandIn
+    ) -> None:
+        task = asyncio.create_task(
+            running.prepare(_TEMPLATE, b"blank", (396, 512))
+        )
+        assert await stand.read_line() == b"picture 5 396 512"
+        download = _convert(running)
+        assert await stand.read_line() == b"blankstop"
+        await stand.fail()
+        assert await task is None
+        assert await stand.read_document() == _DOCUMENT
+        await stand.answer()
+        assert await download == converter_stand_in.PDF
+
+    _with_one(scenario)
+
+
+@pytest.mark.parametrize(
+    "answer", [b"done 5\n%PDF-", b"picture 131073\n", b"picture 3\nbad", b""]
+)
+def test_mismatch(answer: bytes) -> None:
+    """An old or broken peer can reconnect for PDFs only."""
+
+    async def scenario(
+        running: converters.Converters, stand: converter_stand_in.StandIn
+    ) -> None:
+        task = asyncio.create_task(
+            running.prepare(_TEMPLATE, b"blank\n", (396, 512))
+        )
+        assert await stand.read_line() == b"picture 6 396 512"
+        assert await stand.read_line() == b"blank"
+        if answer:
+            await stand.send(answer)
+            assert await stand.app_hung_up()
+        else:
+            stand.close()
+        assert await task is None
+        await _check_pdf_only(running, stand)
+
+    _with_one(scenario)
+
+
+async def _check_pdf_only(
+    running: converters.Converters, stand: converter_stand_in.StandIn
+) -> None:
+    await stand.reconnect()
+    await _until(lambda: running.spare(_TEMPLATE))
+    assert not running.spare(_TEMPLATE, picture=True)
+    assert await running.prepare(_TEMPLATE, b"blank", (396, 512)) is None
+    download = _convert(running)
+    assert await stand.read_document() == _DOCUMENT
+    await stand.answer()
+    assert await download == converter_stand_in.PDF
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        b"picture 3\nbad",
+        b"picture " + b"9" * 24 + b"\n",
+        b"done 5\n%PDF-picture 3\n",
+    ],
+    ids=["wrong-answer", "long-answer", "wrong-ready"],
+)
+def test_unexpected_picture_reply(reply: bytes) -> None:
+    """An unsolicited picture cannot be used as a PDF or permit pictures."""
+
+    async def scenario(
+        running: converters.Converters, stand: converter_stand_in.StandIn
+    ) -> None:
+        task = _convert(running)
+        assert await stand.read_document() == _DOCUMENT
+        await stand.send(reply)
+        if reply.startswith(b"done "):
+            assert await task == b"%PDF-"
+        else:
+            assert (
+                await _refusal(task) == api_models.ErrorCode.CONVERSION_FAILED
+            )
+        assert await stand.app_hung_up()
+        await _check_pdf_only(running, stand)
+
+    _with_one(scenario)
+
+
+def test_wrong_greeting_disables_pictures_until_restart() -> None:
+    """A bad handshake affects only this folder and this app lifetime."""
+
+    async def run() -> None:
+        with converter_stand_in.Folders(2) as folders:
+            first, second = map(converter_stand_in.StandIn, folders.paths)
+            try:
+                async with converters.Converters(folders.paths) as running:
+                    await first.connect(ready=False)
+                    await first.send(b"picture 3\n")
+                    assert await first.app_hung_up()
+                    await _check_pdf_only(running, first)
+                    await second.connect()
+                    await _until(lambda: running.spare(_TEMPLATE, picture=True))
+                async with converters.Converters(folders.paths) as restarted:
+                    await first.connect()
+                    await _until(lambda: restarted.spare(_TEMPLATE))
+                    assert restarted.spare(_TEMPLATE, picture=True)
+            finally:
+                first.close()
+                second.close()
+
+    asyncio.run(run())

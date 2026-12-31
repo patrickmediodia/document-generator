@@ -12,11 +12,13 @@ import converter_stand_in
 import fastapi
 from fastapi import routing
 from fastapi import testclient
+import httpx2
 import pytest
 import stores
 
 from app import api_models
 from app import main
+from app.library import gallery_reader
 from app.processing import hourly
 from app.processing import uploads
 from authentication import provider
@@ -45,7 +47,7 @@ def test_no_session(site: testclient.TestClient) -> None:
     """Only named public operations may run without a session."""
     site.headers["Origin"] = provider.ADDRESS
     site.headers["X-Document-Account"] = "a" * 64
-    assert len(_protected()) == 9
+    assert len(_protected()) == 10
     for method, path in _protected():
         response = site.request(method, path, content=b"bad")
         assert response.status_code == 401
@@ -126,7 +128,7 @@ def test_account(
             assert response.json()["code"] == "account_changed"
             assert _person(site) == second
         response = site.request(method, path, headers=[tag])
-        if path.endswith("/preview"):
+        if path.endswith(("/preview", "/thumbnail")):
             assert response.status_code == 403
             assert response.json()["code"] == "request_not_allowed"
         else:
@@ -232,35 +234,53 @@ def test_missing_installation(data_directory: pathlib.Path) -> None:
             assert response.headers["cache-control"] == "no-store"
 
 
+def _denied(response: httpx2.Response, status: int, code: str) -> None:
+    assert response.status_code == status
+    error = api_models.ErrorResponse.model_validate_json(response.content)
+    assert error.code.value == code
+    assert error.same_name is None
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cross-origin-resource-policy"] == "same-origin"
+    assert "content-disposition" not in response.headers
+    assert "etag" not in response.headers
+
+
+@pytest.mark.parametrize("route", ["preview", "thumbnail"])
 def test_local_only_preview(
-    site: testclient.TestClient, issuer: provider.Provider
+    route: str, site: testclient.TestClient, issuer: provider.Provider
 ) -> None:
-    """Even a matching live account is refused before path validation."""
-    path = "/api/templates/bad-id/preview"
-    marker = {"X-Preview": "1"}
-    assert (
-        site.get(
-            path, headers={**marker, "origin": "https://other.example.org"}
-        ).status_code
-        == 403
-    )
-    assert site.get(path, headers=marker).status_code == 401
-    assert issuer.login(site) == "/"
-    site.headers["X-Document-Account"] = _person(site).account_tag
-    for headers in (
+    """Refuse before validation and lookup, even with a matching account."""
+    invalid = f"/api/templates/bad-id/{route}"
+    marker = {f"X-{route}": "1"}
+    attempts = (
         marker,
         {**marker, "Range": "bytes=1-"},
         {**marker, "X-Preview-Check": '"tag"'},
-    ):
-        response = site.get(path, headers=headers)
-        assert response.status_code == 403
-        assert (
-            api_models.ErrorResponse.model_validate_json(
-                response.content
-            ).code.value
-            == "request_not_allowed"
-        )
-        assert "etag" not in response.headers
+    )
+    for headers in attempts:
+        foreign = {**headers, "origin": "https://other.example.org"}
+        _denied(site.get(invalid, headers=foreign), 403, "request_not_allowed")
+        _denied(site.get(invalid, headers=headers), 401, "login_required")
+    assert issuer.login(site) == "/"
+    site.headers["Origin"] = provider.ADDRESS
+    site.headers["X-Document-Account"] = _person(site).account_tag
+    saved = api_models.Template.model_validate_json(stores.upload(site).content)
+    path = f"/api/templates/{saved.id}/{route}"
+    with mock.patch.object(gallery_reader.Reader, "pin") as lookup:
+        for headers in attempts:
+            for target in (invalid, path):
+                _denied(
+                    site.get(target, headers=headers),
+                    403,
+                    "request_not_allowed",
+                )
+            wrong = {**headers, "X-Document-Account": "0" * 64}
+            _denied(site.get(path, headers=wrong), 403, "account_changed")
+        with mock.patch.object(time, "time", return_value=issuer.now + 86400):
+            for headers in attempts:
+                _denied(site.get(path, headers=headers), 401, "login_required")
+        lookup.assert_not_called()
 
 
 def test_guarded_saves(

@@ -827,6 +827,74 @@ export type GetPreviewResponses = {
 
 export type GetPreviewResponse = GetPreviewResponses[keyof GetPreviewResponses];
 
+export type GetThumbnailData = {
+  body?: never;
+  headers: {
+    'X-Thumbnail': '1';
+    /**
+     * Check the quoted strong ETag from this attempt without transferring
+     * the file. Send once without Range or If-Range. Recheck access and
+     * readiness before comparing. A check never returns file bytes.
+     */
+    'X-Preview-Check'?: string;
+    /**
+     * Required by the access guard with a live sign-in. Cannot enable this local-only read.
+     */
+    'X-Document-Account'?: string;
+  };
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}/thumbnail';
+};
+
+export type GetThumbnailErrors = {
+  /**
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * request_not_allowed for a refused source or for a valid signed-in account on this local-only operation. With a live session, a missing, repeated, malformed or different account header still returns account_changed.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID, or it is in the recycle bin.
+   */
+  404: ErrorResponse;
+  /**
+   * preview_pending while preparation is queued or running. Otherwise preview_unavailable if this file is missing, stale, damaged or failed preparation, or if X-Preview-Check no longer matches. A failed thumbnail leaves a ready PDF readable.
+   */
+  409: ErrorResponse;
+  /**
+   * invalid_request for an invalid template ID, any query or body, a malformed or repeated X-Preview-Check, a check combined with Range or If-Range, or a missing, repeated or invalid X-Thumbnail header.
+   */
+  422: ErrorResponse;
+  /**
+   * storage_unavailable if the store is unavailable, or server_busy if no transfer slot is free.
+   */
+  503: ErrorResponse;
+};
+
+export type GetThumbnailError = GetThumbnailErrors[keyof GetThumbnailErrors];
+
+export type GetThumbnailResponses = {
+  /**
+   * A PNG of at most 512 by 512 pixels and 128 KiB.
+   */
+  200: Blob | File;
+  /**
+   * X-Preview-Check matches the current file and local access. No body.
+   */
+  204: void;
+};
+
+export type GetThumbnailResponse =
+  GetThumbnailResponses[keyof GetThumbnailResponses];
+
 export type CreateDocumentData = {
   body: DocumentRequest;
   headers?: {

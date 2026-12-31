@@ -9,6 +9,7 @@ import {
   getPreview,
   getSessionApiSessionGet,
   getTemplate,
+  getThumbnail,
   health,
   listRecycleBin,
   listTemplates,
@@ -27,6 +28,9 @@ import type {
   GetTemplateData,
   GetTemplateError,
   GetTemplateResponse,
+  GetThumbnailData,
+  GetThumbnailError,
+  GetThumbnailResponse,
   HealthData,
   HealthResponse2,
   ListRecycleBinData,
@@ -208,6 +212,52 @@ export const getPreviewOptions = (options: Options<GetPreviewData>) =>
       return data;
     },
     queryKey: getPreviewQueryKey(options),
+  });
+
+export const getThumbnailQueryKey = (options: Options<GetThumbnailData>) =>
+  createQueryKey('getThumbnail', options);
+
+/**
+ * Get Thumbnail
+ *
+ * Returns a stored PNG of page one of the same blank Word copy used for
+ * the PDF. It omits field defaults, placeholders and answers. Send the
+ * full PNG without content coding. Ignore Range and If-Range on file reads.
+ * Supply no answers, query or body. This read never starts conversion.
+ * Available only on a local installation with sign-in off. Check the local
+ * Host and browser source first. With sign-in configured, enforce normal
+ * access checks and refuse even a valid session before disclosing file
+ * information. This includes display checks and range requests.
+ * Before each release, verify local access, the active template version
+ * and its current rendering recipe. Stop sending
+ * if these checks fail. All responses carry Cache-Control: no-store,
+ * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
+ * Omit Content-Disposition.
+ *
+ * Pin one immutable file per response. Set a strong opaque ETag that changes
+ * with the bytes, active version, recipe or local access context.
+ * Never expose a session credential or source fingerprint.
+ * Before display, send X-Preview-Check on this same GET with the original
+ * ETag and access headers. Accept only 204. Otherwise cancel and clear the
+ * attempt. Never display a late response after locking or leaving.
+ */
+export const getThumbnailOptions = (options: Options<GetThumbnailData>) =>
+  queryOptions<
+    GetThumbnailResponse,
+    GetThumbnailError,
+    GetThumbnailResponse,
+    ReturnType<typeof getThumbnailQueryKey>
+  >({
+    queryFn: async ({queryKey, signal}) => {
+      const {data} = await getThumbnail({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getThumbnailQueryKey(options),
   });
 
 export const listRecycleBinQueryKey = (options?: Options<ListRecycleBinData>) =>

@@ -15,12 +15,14 @@ import uuid
 
 import backups
 import bins
+import prepared
 import pytest
 import stores
 
 from app import errors
 from app.library import gallery
 from app.library import gallery_generation
+from app.library import gallery_reader
 from app.library import template_store
 
 _PDF = b"%PDF-1.7\nblank\n%%EOF\n"
@@ -55,9 +57,9 @@ def test_reconcile(
     worker = gallery.Gallery(stores.store(data_directory), data_directory)
     render = mock.AsyncMock(return_value=_PDF)
     assert worker.read(winner) is None
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     assert worker.read(winner) == _PDF
-    assert asyncio.run(worker.run_once(render)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     render.assert_awaited_once_with(winner, stores.LETTER)
 
 
@@ -82,7 +84,7 @@ def test_damaged_ids(
     )
     worker = gallery.Gallery(stores.store(data_directory), data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     render.assert_awaited_once_with(winner, stores.LETTER)
     assert worker.read(winner) == _PDF
 
@@ -117,12 +119,12 @@ def test_retirement_preserves_records(
     clock = bins.Clock()
     worker = gallery.Gallery(store, data_directory, clock)
     ready = store.add(stores.template(stores.LETTER), stores.LETTER)
-    assert asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF))) == 1
+    assert asyncio.run(worker.run_once(prepared.fixed(_PDF))) == 1
     failed = store.add(stores.template(b"failed"), b"failed")
     invalid = mock.AsyncMock(return_value=b"invalid")
     for seconds in [0, 30, 300][:attempts]:
         clock.time += datetime.timedelta(seconds=seconds)
-        assert asyncio.run(worker.run_once(invalid)) == 0
+        assert asyncio.run(worker.run_once(prepared.render(invalid))) == 0
     assert invalid.await_count == attempts
     moving = store.add(stores.template(b"moving"), b"moving")
 
@@ -132,19 +134,19 @@ def test_retirement_preserves_records(
             bins.of(store, clock).move(identifier)
         return _PDF
 
-    assert asyncio.run(worker.run_once(concurrent)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(concurrent))) == 0
     assert [item.id for item in bins.of(store, clock).entries()] == [moving.id]
     restarted = gallery.Gallery(
         stores.store(data_directory), data_directory, clock
     )
     if attempts == 3:
         clock.time += datetime.timedelta(days=1)
-    assert asyncio.run(restarted.run_once(invalid)) == 0
+    assert asyncio.run(restarted.run_once(prepared.render(invalid))) == 0
     assert invalid.await_count == attempts
     assert restarted.read(ready.id) == _PDF
     if attempts < 3:
         clock.time += datetime.timedelta(seconds=30 if attempts == 1 else 300)
-        assert asyncio.run(restarted.run_once(invalid)) == 0
+        assert asyncio.run(restarted.run_once(prepared.render(invalid))) == 0
         assert invalid.await_count == attempts + 1
         invalid.assert_awaited_with(failed.id, b"failed")
 
@@ -171,10 +173,10 @@ def test_failed_revocation(
         restored()
         return _PDF
 
-    assert asyncio.run(worker.run_once(concurrent)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(concurrent))) == 0
     restored.assert_called_once()
     assert worker.read(original.id) is None
-    assert asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF))) == 1
+    assert asyncio.run(worker.run_once(prepared.fixed(_PDF))) == 1
     assert worker.read(original.id) == _PDF
 
 
@@ -203,9 +205,10 @@ def test_late_completion(
                 bins.day_count(data_directory, clock).run()
         return _PDF
 
-    assert asyncio.run(worker.run_once(concurrent)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(concurrent))) == 0
     assert worker.read(original.id) is None
     assert not list((data_directory / "gallery").glob("*.pdf"))
+    assert not list((data_directory / "gallery").glob("*.png"))
 
 
 @pytest.mark.parametrize("action", ["restore", "delete", "expire"])
@@ -218,13 +221,20 @@ def test_after_publish(
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     clock = bins.Clock()
     bin_ = bins.of(store, clock)
     bin_.move(original.id)
     assert worker.read(original.id) is None
+    with pytest.raises(errors.RefusedError):
+        worker.reader.pin(original.id, picture=True)
     if action == "restore":
         bin_.restore(original.id)
+        assert (
+            worker.reader.pin(original.id, picture=True).content == prepared.PNG
+        )
+        assert asyncio.run(worker.run_once(prepared.render(render))) == 0
+        render.assert_awaited_once()
         assert worker.read(original.id) == _PDF
         return
     if action == "delete":
@@ -233,8 +243,9 @@ def test_after_publish(
         for _ in range(31):
             clock.pass_days(1)
             bins.day_count(data_directory, clock).run()
-    asyncio.run(worker.run_once(render))
+    asyncio.run(worker.run_once(prepared.render(render)))
     assert not list((data_directory / "gallery").glob("*.pdf"))
+    assert not list((data_directory / "gallery").glob("*.png"))
 
 
 @pytest.mark.parametrize(
@@ -255,13 +266,13 @@ def test_retry(
     for seconds, count in zip([0, 0, 29, 1, 299, 1, 3600], counts, strict=True):
         clock.time += datetime.timedelta(seconds=seconds)
         worker = gallery.Gallery(store, data_directory, clock)
-        assert asyncio.run(worker.run_once(render)) == 0
+        assert asyncio.run(worker.run_once(prepared.render(render))) == 0
         assert worker.read(original.id) is None
         assert render.await_count == count
     if pause is not None:
         worker.requeue(original.id)
     render.return_value = _PDF
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
 
 
 def test_space(
@@ -274,14 +285,14 @@ def test_space(
     with mock.patch(
         "os.fstatvfs", return_value=mock.Mock(f_bavail=1024**3, f_frsize=1)
     ):
-        assert asyncio.run(worker.run_once(render)) == 0
+        assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     render.assert_not_awaited()
     space = data_directory / "gallery" / "reserved"
     with space.open("wb") as file:
         file.truncate(2 * 1024**3)
-    assert asyncio.run(worker.run_once(render)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     space.unlink()
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     assert worker.read(original.id) == _PDF
 
 
@@ -294,19 +305,24 @@ def test_recovery(
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     folders = backups.Folders(data_directory, data_directory.parent / "backup")
     folders.backup.mkdir()
     name = folders.save()
     for entry in folders.backup.rglob("*"):
         if entry.is_file():
             assert _PDF not in entry.read_bytes()
+            assert prepared.PNG not in entry.read_bytes()
     assert folders.run("restore", name).code == 0
     assert backups.contents(data_directory) == {stores.LETTER}
+    with pytest.raises(gallery_reader.Unavailable):
+        worker.reader.pin(original.id, picture=True)
     assert worker.read(original.id) is None
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     assert worker.read(original.id) == _PDF
+    assert worker.reader.pin(original.id, picture=True).content == prepared.PNG
     assert "%PDF-" not in caplog.text
+    assert "IHDR" not in caplog.text
 
 
 def test_recovery_at_quota(
@@ -316,7 +332,7 @@ def test_recovery_at_quota(
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=_PDF + bytes(2 * 1024**2))
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     folders = backups.Folders(data_directory, data_directory.parent / "backup")
     folders.backup.mkdir()
     name = folders.save()
@@ -326,7 +342,7 @@ def test_recovery_at_quota(
     assert folders.run("restore", name).code == 0
     assert worker.read(original.id) is None
     render.return_value = _PDF
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     assert worker.read(original.id) == _PDF
     assert reserved.exists()
     assert store.content(original.id) == stores.LETTER
@@ -349,7 +365,7 @@ def test_start_and_wake(
             seen.put_nowait(identifier)
             return _PDF
 
-        task = asyncio.create_task(worker.run(render))
+        task = asyncio.create_task(worker.run(prepared.render(render)))
         try:
             assert await asyncio.wait_for(seen.get(), 2) == first.id
             second = stores.template(b"second")
@@ -371,16 +387,16 @@ def test_repair(
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     record = data_directory / "gallery" / f"{original.id}.pdf"
     record.write_bytes(record.read_bytes()[:-1] + b"!")
     assert worker.read(original.id) is None
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     record.unlink()
     path = stores.file_path(data_directory, original.sha256)
     record.symlink_to(path)
     assert worker.read(original.id) is None
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     assert path.read_bytes() == stores.LETTER
     path.write_bytes(b"broken")
     assert worker.read(original.id) is None
@@ -397,11 +413,11 @@ def test_slot(
     async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
         assert identifier and content
         render = mock.AsyncMock(return_value=_PDF)
-        assert await second.run_once(render) == 0
+        assert await second.run_once(prepared.render(render)) == 0
         render.assert_not_awaited()
         return _PDF
 
-    assert asyncio.run(worker.run_once(concurrent)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(concurrent))) == 1
 
 
 def _crash(directory: pathlib.Path, call: str) -> None:
@@ -411,7 +427,7 @@ def _crash(directory: pathlib.Path, call: str) -> None:
         os.kill(os.getpid(), signal.SIGKILL)
 
     with mock.patch.object(os, call, interrupt):
-        asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF)))
+        asyncio.run(worker.run_once(prepared.fixed(_PDF)))
 
 
 def test_crashes(
@@ -420,7 +436,7 @@ def test_crashes(
     """Loses a process before rename and again during abandoned cleanup."""
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
     worker = gallery.Gallery(store, data_directory)
-    asyncio.run(worker.run_once(mock.AsyncMock(return_value=None)))
+    asyncio.run(worker.run_once(prepared.fixed(None)))
     for call in ["replace", "unlink"]:
         child = multiprocessing.get_context("spawn").Process(
             target=_crash, args=(data_directory, call)
@@ -431,7 +447,7 @@ def test_crashes(
         assert (data_directory / "gallery" / "stage").is_file()
         assert worker.read(original.id) is None
         assert store.content(original.id) == stores.LETTER
-    assert asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF))) == 1
+    assert asyncio.run(worker.run_once(prepared.fixed(_PDF))) == 1
     assert worker.read(original.id) == _PDF
 
 
@@ -442,15 +458,15 @@ def test_failed_purge(
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     record = data_directory / "gallery" / f"{original.id}.pdf"
     assert bins.remove(store, original.id)
     with mock.patch.object(os, "unlink", side_effect=PermissionError):
-        assert asyncio.run(worker.run_once(render)) == 0
+        assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     assert record.exists()
     assert worker.read(original.id) is None
     restarted = gallery.Gallery(stores.store(data_directory), data_directory)
-    assert asyncio.run(restarted.run_once(render)) == 0
+    assert asyncio.run(restarted.run_once(prepared.render(render))) == 0
     assert not record.exists()
 
 
@@ -469,7 +485,7 @@ def test_generation_changed(
         (data_directory / generation).write_bytes(os.urandom(32))
         return _PDF
 
-    assert asyncio.run(worker.run_once(concurrent)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(concurrent))) == 0
     assert worker.read(original.id) is None
 
 
@@ -484,7 +500,7 @@ def test_corrupt_generation(
     kept = store.add(stores.template(bytes(32)), bytes(32))
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 2
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 2
     key = data_directory / "gallery.key"
     if damage is None:
         key.unlink()
@@ -499,7 +515,7 @@ def test_corrupt_generation(
     restarted = gallery.Gallery(stores.store(data_directory), data_directory)
     assert asyncio.run(restarted.run_once(None)) == 0
     assert list(folder.iterdir()) == [folder / "owner"]
-    assert asyncio.run(restarted.run_once(render)) == 1
+    assert asyncio.run(restarted.run_once(prepared.render(render))) == 1
     assert restarted.read(kept.id) == _PDF
     assert not key.is_symlink()
     assert store.content(kept.id) == bytes(32)
@@ -513,12 +529,12 @@ def test_unavailable_generation(
     kept = store.add(stores.template(b"second"), b"second")
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 2
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 2
     assert bins.remove(store, deleted.id)
     with mock.patch.object(
         gallery_generation, "generation", side_effect=PermissionError
     ):
-        assert asyncio.run(worker.run_once(render)) == 0
+        assert asyncio.run(worker.run_once(prepared.render(render))) == 0
         assert worker.read(kept.id) is None
     assert not (data_directory / "gallery" / f"{deleted.id}.pdf").exists()
     assert worker.read(kept.id) == _PDF
@@ -549,7 +565,12 @@ def test_collision(
         target.mkdir()
         paths = [
             target / entry
-            for entry in ("stage", "retired", f"{template.id}.pdf")
+            for entry in (
+                "stage",
+                "retired",
+                f"{template.id}.pdf",
+                f"{template.id}.png",
+            )
         ]
     else:
         paths = [target]
@@ -562,7 +583,7 @@ def test_collision(
     assert folders.run("restore", name).code == 0
     assert all(path.read_bytes() == b"x" * 32 for path in paths)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     render.assert_not_awaited()
     assert all(path.read_bytes() == b"x" * 32 for path in paths)
 
@@ -591,7 +612,7 @@ def test_damaged_text(
     )
     worker = gallery.Gallery(stores.store(data_directory), data_directory)
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     render.assert_awaited_once_with(winner, stores.LETTER)
     assert worker.read(winner) == _PDF
 
@@ -621,17 +642,19 @@ def test_mixed_batch(
             bin_.restore(identifier)
         return b"invalid" if identifier == second else _PDF
 
-    assert asyncio.run(worker.run_once(concurrent)) == len(rest)
+    assert asyncio.run(worker.run_once(prepared.render(concurrent))) == len(
+        rest
+    )
     assert worker.read(first) is worker.read(second) is None
     assert all(worker.read(key) == _PDF for key in rest)
     restarted = gallery.Gallery(
         stores.store(data_directory), data_directory, clock
     )
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(restarted.run_once(render)) == 1
+    assert asyncio.run(restarted.run_once(prepared.render(render))) == 1
     render.assert_awaited_once_with(first, store.content(first))
     clock.time += datetime.timedelta(seconds=30)
-    assert asyncio.run(restarted.run_once(render)) == 1
+    assert asyncio.run(restarted.run_once(prepared.render(render))) == 1
     assert restarted.read(second) == _PDF
 
 
@@ -664,14 +687,18 @@ def test_cleanup(
         unlink(path, dir_fd=dir_fd)
 
     with mock.patch.object(os, "unlink", remove):
-        assert asyncio.run(worker.run_once(partial)) == (0 if blocked else 1)
+        assert asyncio.run(worker.run_once(prepared.render(partial))) == (
+            0 if blocked else 1
+        )
         assert calls == ([first] if blocked else [first, second])
         if blocked:
-            assert asyncio.run(worker.run_once(partial)) == 0
+            assert asyncio.run(worker.run_once(prepared.render(partial))) == 0
             assert calls == [first]
     assert not list(folder.glob("*.lease"))
     render = mock.AsyncMock(return_value=_PDF)
-    assert asyncio.run(worker.run_once(render)) == (2 if blocked else 1)
+    assert asyncio.run(worker.run_once(prepared.render(render))) == (
+        2 if blocked else 1
+    )
     assert worker.read(first) == worker.read(second) == _PDF
 
 
@@ -686,7 +713,7 @@ def test_backlog(
     worker = gallery.Gallery(store, data_directory)
     render = mock.AsyncMock(return_value=result)
     with mock.patch.object(os, "listdir", wraps=os.listdir) as listing:
-        count = asyncio.run(worker.run_once(render))
+        count = asyncio.run(worker.run_once(prepared.render(render)))
     assert count == (len(keys) if result else 0)
     assert not list((data_directory / "gallery").glob("*.lease"))
     assert listing.call_count <= 2
@@ -694,7 +721,7 @@ def test_backlog(
         render.assert_awaited_once()
     else:
         with mock.patch.object(os, "unlink", wraps=os.unlink) as remove:
-            assert asyncio.run(worker.run_once(render)) == 0
+            assert asyncio.run(worker.run_once(prepared.render(render))) == 0
         remove.assert_not_called()
 
 
@@ -706,17 +733,17 @@ def test_requeue(
     worker = gallery.Gallery(store, data_directory, clock)
     key = store.add(stores.template(stores.LETTER), stores.LETTER).id
     render = mock.AsyncMock(return_value=b"invalid")
-    assert asyncio.run(worker.run_once(render)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     assert worker.requeue(uuid.uuid4()) == "No active template"
     assert worker.requeue(key) == "No exhausted retries"
-    assert asyncio.run(worker.run_once(render)) == 0
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     render.assert_awaited_once()
     for delay in [30, 300]:
         clock.time += datetime.timedelta(seconds=delay)
-        assert asyncio.run(worker.run_once(render)) == 0
+        assert asyncio.run(worker.run_once(prepared.render(render))) == 0
     assert worker.requeue(key) == "Reset exhausted retries"
     render.return_value = _PDF
-    assert asyncio.run(worker.run_once(render)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(render))) == 1
     assert worker.requeue(key) == "No exhausted retries"
     assert worker.read(key) == _PDF
 
@@ -740,5 +767,5 @@ def test_failed_retirement(
         assert not bin_.entries()
         return _PDF
 
-    assert asyncio.run(worker.run_once(concurrent)) == 1
+    assert asyncio.run(worker.run_once(prepared.render(concurrent))) == 1
     assert worker.read(template.id) == _PDF

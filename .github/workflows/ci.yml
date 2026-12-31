@@ -71,12 +71,15 @@ jobs:
   converter:
     name: Containers / converter
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 50
     steps:
       - *checkout
       - *setup-uv
       - *install-backend
       - run: ./scripts/test-converter.sh
+      - name: Assess Writer exports on amd64
+        timeout-minutes: 35
+        run: bash tests/container/thumbnails/native.sh amd64
 
   packages:
     name: Security / packages
@@ -98,12 +101,15 @@ jobs:
     name: Tests / arm
     # The filter of system calls has its own numbers on an ARM processor.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - *checkout
       - *setup-uv
       - *install-backend
       - run: ./scripts/test-arm.sh
+      - name: Assess Writer exports on arm64
+        timeout-minutes: 35
+        run: bash tests/container/thumbnails/native.sh arm64
 
   sign-in:
     name: Tests / sign-in with Dex

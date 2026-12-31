@@ -59,7 +59,10 @@ class Access:
 
 def _preview(request: fastapi.Request) -> bool:
     return request.method == "GET" and bool(
-        re.fullmatch(r"/api/templates/[^/]+/preview/*", request.scope["path"])
+        re.fullmatch(
+            r"/api/templates/[^/]+/(?:preview|thumbnail)/*",
+            request.scope["path"],
+        )
     )
 
 

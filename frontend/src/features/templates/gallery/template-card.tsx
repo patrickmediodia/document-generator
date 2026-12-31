@@ -1,13 +1,13 @@
 /* One template's card in the gallery. */
 import type {ReactElement} from 'react';
 import {
+  buttonClassNames,
   Caption1,
   Card,
   makeStyles,
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import {DocumentTextRegular} from '@fluentui/react-icons';
 
 import {belowSmall} from '@/components/breakpoints';
 import {countsOncePerPress} from '@/components/repeated-presses';
@@ -15,15 +15,24 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 import {DeleteButton, TemplateName} from './template-controls';
 import type {TemplateResults} from './template-controls';
 import {useCardStyles} from './card-styles';
+import {Thumbnail} from './thumbnail';
 import {FingerprintPanel} from './fingerprint-panel';
 import type {FingerprintState} from './use-fingerprint';
 import {shortFingerprint} from '../short-fingerprint';
-import {formatDate} from '../format-date';
 import type {TemplateSummary} from '../template-answers';
 
 const useStyles = makeStyles({
   card: {
     ':has(button[aria-expanded="true"])': {zIndex: 1},
+    '@media (min-width: 480px)': {
+      ':has(canvas:not([hidden])) button[aria-expanded]': {
+        [`& .${buttonClassNames.icon}`]: {
+          backgroundColor: tokens.colorNeutralBackground1,
+          borderRadius: tokens.borderRadiusCircular,
+        },
+        ':focus-visible': {backgroundColor: tokens.colorNeutralBackground1},
+      },
+    },
     ':hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
       boxShadow: tokens.shadow8,
@@ -82,11 +91,13 @@ const useStyles = makeStyles({
 
 interface TemplateCardProps extends Omit<TemplateResults, 'templates'> {
   template: TemplateSummary;
+  uploadDate: string;
   panel: FingerprintState;
 }
 
 export function TemplateCard({
   template,
+  uploadDate,
   marked,
   deleting,
   onDelete,
@@ -109,9 +120,15 @@ export function TemplateCard({
       role="presentation"
       {...(isMarked && {'data-marked': true})}
     >
-      <div className={layout.preview}>
-        <DocumentTextRegular />
-      </div>
+      {deleting.has(template.id) ? (
+        <div className={layout.preview} aria-hidden />
+      ) : (
+        <Thumbnail
+          key={template.sha256}
+          className={layout.preview}
+          id={template.id}
+        />
+      )}
       <div className={layout.text}>
         <TemplateName
           template={template}
@@ -123,7 +140,7 @@ export function TemplateCard({
           {fieldCount === 1 ? '1 field' : `${fieldCount} fields`}
         </Caption1>
         <Caption1 className={styles.detail}>
-          Uploaded <time dateTime={uploadedAt}>{formatDate(uploadedAt)}</time>
+          Uploaded <time dateTime={uploadedAt}>{uploadDate}</time>
         </Caption1>
       </div>
       <div className={styles.actions}>
@@ -134,6 +151,7 @@ export function TemplateCard({
           label={`Fingerprint ${shortFingerprint(template.sha256)} of ${template.name}`}
         />
         <DeleteButton
+          tooltipPosition="before"
           template={template}
           className={styles.delete}
           deleting={deleting}

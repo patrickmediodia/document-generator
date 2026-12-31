@@ -2,6 +2,7 @@
 
 import asyncio
 import collections
+from collections.abc import Callable
 import dataclasses
 import uuid
 
@@ -72,23 +73,32 @@ class Dispatcher[Converter]:
             self._loan.returned.set()
             self._loan = None
 
-    def spare(self, template: uuid.UUID) -> bool:
+    def spare(
+        self,
+        template: uuid.UUID,
+        accepts: Callable[[Converter], bool] = lambda _: True,
+    ) -> bool:
         """Returns whether preparation could use an idle converter."""
         return (
-            bool(self._idle)
+            any(map(accepts, self._idle))
             and not self._waiting
             and self._loan is None
             and self._in_use[template] < self._per_template()
         )
 
     def borrow(
-        self, template: uuid.UUID, stop: asyncio.Timeout
+        self,
+        template: uuid.UUID,
+        stop: asyncio.Timeout,
+        accepts: Callable[[Converter], bool] = lambda _: True,
     ) -> Loan[Converter] | None:
         """Returns a spare converter that a download can reclaim."""
-        if not self.spare(template):
+        if not self.spare(template, accepts):
             return None
         self._in_use[template] += 1
-        self._loan = Loan(self._idle.pop(0), template, stop)
+        selected = next(filter(accepts, self._idle))
+        self._idle.remove(selected)
+        self._loan = Loan(selected, template, stop)
         return self._loan
 
     def finished(self, template: uuid.UUID) -> None:

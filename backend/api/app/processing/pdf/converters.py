@@ -1,4 +1,4 @@
-"""Turns a finished document into a PDF with whichever converter is free."""
+"""Shares connected converters between downloads and gallery exports."""
 
 import asyncio
 from collections.abc import Sequence
@@ -38,6 +38,7 @@ class Converters:
     def __init__(self, folders: Sequence[pathlib.Path]) -> None:
         """Sets the folders that are shared with converters."""
         self._folders = tuple(folders)
+        self._pdf_only: set[str] = set()
         self._turns = dispatcher.Dispatcher[conversation.Conversation]()
         self._listeners: list[socket.socket] = []
         self._tasks: list[asyncio.Task[None]] = []
@@ -48,7 +49,17 @@ class Converters:
         return self._turns.available
 
     async def _hold(self, connection: socket.socket) -> None:
-        await conversation.Conversation(connection, self._turns).hold()
+        folder = str(connection.getsockname())
+        peer = conversation.Conversation(connection, self._turns)
+        peer.pictures = folder not in self._pdf_only
+        try:
+            await peer.hold()
+        except wire.WrongReplyError:
+            peer.pictures = False
+            raise
+        finally:
+            if not peer.pictures:
+                self._pdf_only.add(folder)
 
     async def __aenter__(self) -> Self:
         """Starts to listen, without waiting for any converter.
@@ -147,15 +158,22 @@ class Converters:
             except conversation.FailedError as error:
                 raise errors.RefusedError(*FAILED) from error
 
-    def spare(self, template: uuid.UUID) -> bool:
+    def spare(self, template: uuid.UUID, *, picture: bool = False) -> bool:
         """Returns whether a blank fill could use a converter now."""
-        return self._turns.spare(template)
+        return self._turns.spare(
+            template, lambda peer: not picture or peer.pictures
+        )
 
-    async def prepare(self, template: uuid.UUID, blank: bytes) -> bytes | None:
-        """Borrows a converter through cleanup for one blank PDF.
+    async def prepare(
+        self,
+        template: uuid.UUID,
+        blank: bytes,
+        size: tuple[int, int] | None = None,
+    ) -> bytes | None:
+        """Borrows a converter through cleanup for one gallery export.
 
         Returns:
-            The PDF, or None if interrupted or no converter was free.
+            The output, or None if interrupted or no converter was free.
 
         Raises:
             errors.RefusedError: The conversion failed.
@@ -165,14 +183,18 @@ class Converters:
         loan = None
         try:
             async with asyncio.timeout(None) as stop:
-                loan = self._turns.borrow(template, stop)
+                loan = self._turns.borrow(
+                    template, stop, lambda peer: size is None or peer.pictures
+                )
                 if loan is None:
                     return None
-                return await loan.converter.convert(template, blank)
+                return await loan.converter.convert(template, blank, size)
         except TimeoutError, conversation.NotSentError:
             return None
         except conversation.FailedError as error:
-            if not self.available:
+            if not self.available or (
+                loan and not loan.converter.pictures and size is not None
+            ):
                 return None
             raise errors.RefusedError(*FAILED) from error
         finally:
