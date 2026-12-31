@@ -16,6 +16,7 @@ import bins
 import pytest
 import stores
 
+from app import errors
 from app.library import gallery
 from app.library import gallery_generation
 from app.library import template_store
@@ -102,8 +103,14 @@ def test_failed_revocation(
         offline = data_directory / "offline"
         if detached:
             folder.rename(offline)
-        with mock.patch.object(os, "unlink", side_effect=PermissionError):
+        with mock.patch.object(
+            os, "replace", side_effect=PermissionError
+        ) as replace:
             bin_.move(identifier)
+            if not detached:
+                replace.assert_called_once()
+            assert not (data_directory / "gallery.key").exists()
+            assert (data_directory / "gallery.retired").is_file()
             assert [item.id for item in bin_.entries()] == [identifier]
             bin_.restore(identifier)
         if detached:
@@ -192,12 +199,13 @@ def test_retry(
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
     render = mock.AsyncMock(return_value=pause)
     clock = bins.Clock()
-    for seconds in [0, 0, 29, 1, 299, 1, 3600]:
+    counts = range(1, 8) if pause is None else [1, 1, 1, 2, 2, 3, 3]
+    for seconds, count in zip([0, 0, 29, 1, 299, 1, 3600], counts, strict=True):
         clock.time += datetime.timedelta(seconds=seconds)
         worker = gallery.Gallery(store, data_directory, clock)
         assert asyncio.run(worker.run_once(render)) == 0
         assert worker.read(original.id) is None
-    assert render.await_count == (7 if pause is None else 3)
+        assert render.await_count == count
     if pause is not None:
         worker.requeue(original.id)
     render.return_value = _PDF
@@ -648,3 +656,26 @@ def test_requeue(
     assert asyncio.run(worker.run_once(render)) == 1
     assert worker.requeue(key) == "No exhausted retries"
     assert worker.read(key) == _PDF
+
+
+def test_failed_retirement(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A move is refused if neither retirement operation succeeds."""
+    template = store.add(stores.template(stores.LETTER), stores.LETTER)
+    worker = gallery.Gallery(store, data_directory)
+    bin_ = bins.of(store, bins.Clock())
+
+    async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert identifier == template.id and content == stores.LETTER
+        with (
+            mock.patch.object(os, "replace", side_effect=PermissionError),
+            mock.patch.object(os, "rename", side_effect=PermissionError),
+            pytest.raises(errors.StorageError),
+        ):
+            bin_.move(identifier)
+        assert not bin_.entries()
+        return _PDF
+
+    assert asyncio.run(worker.run_once(concurrent)) == 1
+    assert worker.read(template.id) == _PDF
