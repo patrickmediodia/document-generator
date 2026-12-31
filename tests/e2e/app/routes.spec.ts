@@ -5,7 +5,12 @@ import type {Page} from '@playwright/test';
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 import {openRecycleBin} from '../helpers/toolbar';
 import {holdRequests, openPendingPreview} from '../helpers/hold-requests';
-import {addDocument, addTemplates, test} from '../helpers/library';
+import {
+  addDocument,
+  addTemplates,
+  test,
+  thumbnailPath,
+} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
 
@@ -76,7 +81,10 @@ test('preloads only code and asks once for each page', async ({
   const code = page.waitForResponse(/\/form-page-[^/]+\.js$/u);
   await link.hover();
   await code;
-  expect(asked).toStrictEqual(['/api/templates']);
+
+  await expect
+    .poll(() => asked)
+    .toStrictEqual(['/api/templates', expect.stringMatching(thumbnailPath)]);
   await openPendingPreview(page, () => link.click());
   await page.getByRole('button', {name: 'Use this template'}).click();
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
@@ -88,6 +96,7 @@ test('preloads only code and asks once for each page', async ({
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
   expect(asked).toStrictEqual([
     '/api/templates',
+    expect.stringMatching(thumbnailPath),
     expect.stringMatching(/^\/api\/templates\/[^/]+\/preview$/u),
     expect.stringMatching(/^\/api\/templates\/[^/]+$/u),
     '/api/templates',

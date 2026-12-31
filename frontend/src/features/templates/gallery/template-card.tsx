@@ -7,7 +7,6 @@ import {
   mergeClasses,
   tokens,
 } from '@fluentui/react-components';
-import {DocumentTextRegular} from '@fluentui/react-icons';
 
 import {belowSmall} from '@/components/breakpoints';
 import {countsOncePerPress} from '@/components/repeated-presses';
@@ -15,6 +14,7 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 import {DeleteButton, TemplateName} from './template-controls';
 import type {TemplateResults} from './template-controls';
 import {useCardStyles} from './card-styles';
+import {Thumbnail} from './thumbnail';
 import {FingerprintPanel} from './fingerprint-panel';
 import type {FingerprintState} from './use-fingerprint';
 import {shortFingerprint} from '../short-fingerprint';
@@ -109,9 +109,15 @@ export function TemplateCard({
       role="presentation"
       {...(isMarked && {'data-marked': true})}
     >
-      <div className={layout.preview}>
-        <DocumentTextRegular />
-      </div>
+      {deleting.has(template.id) ? (
+        <div className={layout.preview} aria-hidden />
+      ) : (
+        <Thumbnail
+          key={template.sha256}
+          className={layout.preview}
+          id={template.id}
+        />
+      )}
       <div className={layout.text}>
         <TemplateName
           template={template}

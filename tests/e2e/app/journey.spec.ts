@@ -4,7 +4,7 @@ import type {Dialog, Page} from '@playwright/test';
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {download, everyKind, expectForm} from '../helpers/form-template';
-import {test} from '../helpers/library';
+import {test, thumbnailPath} from '../helpers/library';
 import {waitForMotion} from '../helpers/motion';
 import {servePreview} from '../helpers/preview-route';
 import {formDocument} from '../helpers/word-file';
@@ -138,8 +138,11 @@ async function uploadAndOpen(page: Page) {
     mimeType: '',
     buffer: formDocument(everyKind),
   });
+
   expect(adapters).toHaveLength(0);
-  expect(requests).toHaveLength(0);
+  await expect
+    .poll(() => requests)
+    .toStrictEqual([expect.stringMatching(thumbnailPath)]);
   await page.getByRole('link', {name: 'Offer', exact: true}).click();
   await expect(
     page.getByRole('dialog', {name: 'Preview of Offer', exact: true}),
@@ -157,6 +160,7 @@ async function uploadAndOpen(page: Page) {
   ).toContainText('Page 2 of 2');
   await expect(preview.getByText('Final page')).toBeInViewport();
   expect(requests).toStrictEqual([
+    expect.stringMatching(thumbnailPath),
     expect.stringMatching(/^\/api\/templates\/[^/]+\/preview$/u),
     '"current"',
   ]);

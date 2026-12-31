@@ -311,7 +311,10 @@ for (const width of [320, 479, 480, 1280]) {
             );
           }
         });
-        await page.goto('/');
+        await Promise.all([
+          page.waitForResponse('/api/templates/*/thumbnail'),
+          page.goto('/'),
+        ]);
         await page.getByRole('link', {name: 'Invoice'}).click();
         await expect(reader(page)).toContainText('First page');
         await expect(button(page, 'Close')).toBeFocused();
@@ -327,6 +330,7 @@ for (const width of [320, 479, 480, 1280]) {
         await copyAndScroll(page);
         expect(calls).toStrictEqual([
           expect.stringMatching(/\/api\/templates$/u),
+          expect.stringMatching(/\/api\/templates\/[^/]+\/thumbnail$/u),
           expect.stringMatching(/\/preview$/u),
           '"current"',
         ]);
