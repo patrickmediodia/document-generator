@@ -91,9 +91,12 @@ async function expectKept(
 
 /** Loads the present address once more, for which Firefox renews the entry. */
 async function loadAgain(page: Page) {
-  await page.evaluate(() => {
-    window.location.assign(window.location.href);
-  });
+  await Promise.all([
+    page.waitForEvent('load'),
+    page.evaluate(() => {
+      window.location.assign(window.location.href);
+    }),
+  ]);
 }
 
 /** Close still asks, so the app has not lost its place in the history. */
