@@ -5,7 +5,7 @@ import '@/features/templates/recycle-bin/bin-page';
 
 import {appName} from '@/app-name.json';
 import {fireEvent, screen, waitFor} from '@testing-library/react';
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
 
 import {
   goTo,
@@ -14,7 +14,7 @@ import {
   resetApp,
   text,
 } from '@/features/form/form.test-helper';
-import {noContent} from '@/features/templates/api-answers.test-helper';
+import {noContent} from '@/lib/api-answers.test-helper';
 import {
   hasFocus,
   standInForMovements,
@@ -47,9 +47,11 @@ test('asks only for the bin at its address', async () => {
   ]);
 });
 
-test('goes to the bin from the gallery and back, to the same link', async () => {
+test('goes to the bin from the gallery and back to More', async () => {
+  vi.setSystemTime(Date.now());
   const {requests} = renderAt('/');
-  const link = await screen.findByRole('link', {name: 'Recycle bin'});
+  fireEvent.click(await screen.findByRole('button', {name: 'More'}));
+  const link = screen.getByRole('menuitem', {name: 'Recycle bin'});
   expect(link.getAttribute('href')).toBe('/recycle-bin');
 
   await goTo('/recycle-bin');
@@ -60,9 +62,7 @@ test('goes to the bin from the gallery and back, to the same link', async () => 
   await goTo('/');
 
   await waitFor(() =>
-    expect(hasFocus(screen.getByRole('link', {name: 'Recycle bin'}))).toBe(
-      true,
-    ),
+    expect(hasFocus(screen.getByRole('button', {name: 'More'}))).toBe(true),
   );
   // A quick return without a change uses the same list.
   expect(

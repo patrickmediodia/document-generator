@@ -3,7 +3,7 @@
 import {fireEvent, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, expect, test} from 'vitest';
 
-import {later} from '@/features/templates/api-answers.test-helper';
+import {later} from '@/lib/api-answers.test-helper';
 import {hasFocus} from '@/features/templates/gallery.test-helper';
 
 import {

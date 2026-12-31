@@ -3,6 +3,7 @@ import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
 import {wordUpload} from '../helpers/files';
 import {addTemplates, test} from '../helpers/library';
+import {libraryMessage} from '../helpers/library-message';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 /** Tabs to the next control, which must be this one and must look focused. */
@@ -39,9 +40,10 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
   await openTwo(page, request);
   const search = page.getByRole('searchbox');
 
-  await expectNextStop(page, page.getByRole('link', {name: 'Recycle bin'}));
-  await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, search);
+  await expectNextStop(page, button(page, 'Upload'));
+  await expectNextStop(page, button(page, 'View, Gallery'));
+  await expectNextStop(page, button(page, 'More'));
   await expectNextStop(page, cardLink(page, 'Invoice'));
   await expectNextStop(page, fingerprint(page, 'Invoice'));
   await expectNextStop(page, button(page, 'Delete Invoice'));
@@ -85,7 +87,7 @@ test('clears a search without matches and dismisses a message', async ({
     await chooser
   ).setFiles(wordUpload('Notes.docx', '{{a}}', '{{b', '{{c', '{{d', '{{e'));
   await button(page, 'Show all 4 items').press('Enter');
-  await expect(page.getByRole('group')).toBeFocused();
+  await expect(libraryMessage(page)).toBeFocused();
   await button(page, 'Dismiss').press('Enter');
   await expect(button(page, 'Upload')).toBeFocused();
 });
@@ -107,12 +109,14 @@ test.describe(() => {
   test.use(causesErrors(errorStatus(503), noAnswer));
 
   test('keeps focus through failed uploads', async ({page}) => {
-    await page.route('/api/templates?*', (route) =>
-      route.fulfill({
+    let attempts = 0;
+    await page.route('/api/templates?*', (route) => {
+      attempts += 1;
+      return route.fulfill({
         status: 503,
-        json: {code: 'server_busy', message: 'Busy.'},
-      }),
-    );
+        json: {code: 'server_busy', message: `Busy on attempt ${attempts}.`},
+      });
+    });
     await page.goto('/');
     const chooser = page.waitForEvent('filechooser');
     await button(page, 'Upload').press('Enter');
@@ -120,6 +124,7 @@ test.describe(() => {
 
     await button(page, 'Try again').press('Enter');
     await expect(page.getByRole('heading', {level: 1})).toBeFocused();
+    await expect(page.getByText('Busy on attempt 2.')).toBeVisible();
 
     await page.unroute('/api/templates?*');
     await page.route('/api/templates?*', (route) => route.abort());
@@ -131,6 +136,7 @@ test.describe(() => {
     await expect(page.getByRole('heading', {level: 1})).toBeFocused();
     await expect(button(page, 'Try again')).toBeVisible();
 
+    await expect(button(page, 'Upload')).toBeEnabled();
     await chooseAfterRefusal(page);
     await expect(
       page.getByText('Notes uploaded.', {exact: true}),
@@ -138,3 +144,78 @@ test.describe(() => {
     await expect(button(page, 'Upload')).toBeFocused();
   });
 });
+
+for (const width of [320, 1280]) {
+  test(`tabs through Table and returns to the right name at ${width}px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 720});
+    await openTwo(page, request);
+    await page.getByRole('searchbox').fill('o');
+    await button(page, 'View, Gallery').press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await expect(
+      page.getByRole('menuitemradio', {name: 'Table'}),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'View, Table')).toBeFocused();
+    await expectNextStop(page, button(page, 'More'));
+    await expectNextStop(page, cardLink(page, 'Invoice'));
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('heading', {level: 1, name: 'Invoice'}),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('table')).toBeVisible();
+    await expect(cardLink(page, 'Invoice')).toBeFocused();
+    await expect(page.getByRole('searchbox')).toHaveValue('o');
+    await expectNextStop(page, fingerprint(page, 'Invoice'));
+    await expectNextStop(page, button(page, 'Delete Invoice'));
+    await expectNextStop(page, cardLink(page, 'Offer'));
+  });
+}
+
+async function expectViewKeys(page: Page) {
+  const view = button(page, 'View, Gallery');
+  await page.keyboard.press('Space');
+  const gallery = page.getByRole('menuitemradio', {name: 'Gallery'});
+  await expect(gallery).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitemradio', {name: 'Table'})).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(gallery).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(view).toBeFocused();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await page.keyboard.press('Enter');
+  await expect(gallery).toBeFocused();
+}
+
+for (const width of [320, 1280]) {
+  test(`dismisses toolbar menus and tabs onward at ${width}px`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 568});
+    await openTwo(page, request);
+    const view = button(page, 'View, Gallery');
+    const more = button(page, 'More');
+    await expectNextStop(page, page.getByRole('searchbox'));
+    await expectNextStop(page, button(page, 'Upload'));
+    await expectNextStop(page, view);
+    await expectViewKeys(page);
+    await expectNextStop(page, more);
+    await expect(page.getByRole('menu')).toBeHidden();
+    await page.keyboard.press('Space');
+    const bin = page.getByRole('menuitem', {name: 'Recycle bin'});
+    await expect(bin).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await expect(bin).toBeHidden();
+    await page.keyboard.press('Enter');
+    await expect(bin).toBeFocused();
+    await expectNextStop(page, cardLink(page, 'Invoice'));
+    await expect(bin).toBeHidden();
+  });
+}

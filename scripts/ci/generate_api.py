@@ -56,6 +56,23 @@ def _validate_specification() -> None:
     _validate_references(document, set())
 
 
+def _remove_template_directive(path: pathlib.Path, directive: bytes) -> None:
+    """Remove one standalone ESLint directive from a Hey API template.
+
+    Raises:
+        ValueError: The expected directive is missing or repeated.
+    """
+    directive += b"\n"
+    lines = path.read_bytes().splitlines(keepends=True)
+    if lines.count(directive) != 1:
+        raise ValueError(
+            f"Review the Hey API template for {path}. "
+            "Expected exactly one matching ESLint directive."
+        )
+    lines.remove(directive)
+    path.write_bytes(b"".join(lines))
+
+
 def _generate_client(client: pathlib.Path) -> None:
     """Validate the specification and generate the frontend's client."""
     frontend = ROOT / "frontend"
@@ -66,7 +83,7 @@ def _generate_client(client: pathlib.Path) -> None:
             "lint",
             "openapi.yaml",
             "--config",
-            str(frontend / "redocly.yaml"),
+            str(frontend / "openapi" / "redocly.yaml"),
         ],
         cwd=ROOT,
         # Redocly reports its use unless it is told not to.
@@ -79,18 +96,26 @@ def _generate_client(client: pathlib.Path) -> None:
         [
             str(tools / "openapi-ts"),
             "--file",
-            str(frontend / "openapi-ts.config.ts"),
+            str(frontend / "openapi" / "openapi-ts.config.ts"),
             "--no-log-file",
         ],
         cwd=ROOT,
         env={**os.environ, "API_CLIENT_OUTPUT": str(client)},
         check=True,
     )
+    _remove_template_directive(
+        client / "client/types.gen.ts",
+        b"  // eslint-disable-next-line @typescript-eslint/no-unused-vars",
+    )
+    _remove_template_directive(
+        client / "core/types.gen.ts",
+        b"// eslint-disable-next-line @typescript-eslint/no-empty-object-type",
+    )
     subprocess.run(
         [
             str(tools / "prettier"),
             "--config",
-            str(frontend / ".prettierrc.json"),
+            str(frontend / "package.json"),
             "--write",
             str(client),
         ],

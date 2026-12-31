@@ -44,15 +44,17 @@ test('holds the gallery still behind a form opened by its address', async ({
   ).toBeVisible();
   const before = await title.boundingBox();
 
-  // The page's own scrolling, which no role stands for.
-  // eslint-disable-next-line playwright/no-raw-locators -- only the root element has this style
-  const root = page.locator('html');
+  async function overflow() {
+    return page.evaluate(
+      () => getComputedStyle(document.documentElement).overflowY,
+    );
+  }
 
-  await expect(root).toHaveCSS('overflow-y', 'hidden');
+  await expect.poll(overflow).toBe('hidden');
   await page.getByRole('button', {name: 'Close'}).click();
   await expect(page.getByRole('dialog')).toBeHidden();
 
-  await expect(root).toHaveCSS('overflow-y', 'visible');
+  await expect.poll(overflow).toBe('visible');
   expect((await title.boundingBox())?.x).toBe(before?.x);
   await turnWheel(page);
   await expect

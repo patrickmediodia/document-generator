@@ -10,7 +10,7 @@ import stores
 
 from app import errors
 
-_GUIDE = '"A damaged database" in docs/containers.md'
+_GUIDE = '"A damaged database" in docs/deployment/containers.md'
 _VICTIM = b"a good file"
 _BINNED = b"a file in the recycle bin"
 

@@ -3,16 +3,13 @@ import {expect} from '@playwright/test';
 import type {APIRequestContext, Page} from '@playwright/test';
 
 import {addDocument, addTemplates, test} from '../helpers/library';
+import {libraryMessage as message} from '../helpers/library-message';
 import {waitForMotion} from '../helpers/motion';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {wordDocument} from '../helpers/word-file';
 
 function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
-}
-
-function message(page: Page) {
-  return page.getByRole('group');
 }
 
 /** Numbered names, the newest and so the first one shown last. */
@@ -125,13 +122,8 @@ test('keeps the new name of a restored template in view', async ({
 const longName = `${'Employment_contract_'.repeat(2)}Manila_office_2026`;
 
 for (const width of [320, 390]) {
-  test.describe(() => {
+  test.describe('deleted template', {tag: '@no-firefox'}, () => {
     test.use(causesErrors(errorStatus(404)));
-    // eslint-disable-next-line playwright/no-skipped-test -- Only one engine.
-    test.skip(
-      ({browserName}) => browserName === 'firefox',
-      'Firefox does not log an answer with an error status.',
-    );
 
     test(`keeps the form's buttons on a ${width}px screen`, async ({
       page,

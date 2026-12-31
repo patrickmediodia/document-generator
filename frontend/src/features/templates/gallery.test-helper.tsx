@@ -27,12 +27,16 @@ import {
 import type {Api} from '@/lib/api-server.test-helper';
 
 import {GallerySession} from './gallery-session';
-import {GalleryPage} from './gallery-page';
+import {GalleryPage} from './gallery/gallery-page';
 import {galleryQuery} from './template-lists';
 
 /** A file as a browser might give it, without a type. */
 export function wordFile(name: string, size = 4): File {
   return new File([new Uint8Array(size)], name);
+}
+
+export function galleryMessage(): HTMLElement {
+  return screen.getByRole('group');
 }
 
 export function chooseFiles(...files: File[]): void {
