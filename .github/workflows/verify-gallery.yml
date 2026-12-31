@@ -1,0 +1,42 @@
+# Rehearse gallery contention and rollback on a disposable Docker host.
+name: Gallery evidence
+on:
+  push:
+    branches: [evidence-253-only]
+permissions:
+  contents: read
+jobs:
+  gallery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build the two committed image pairs
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 022
+          base=81f4dfc73176ebb3d2a2a24dc849cab854e79155
+          candidate=4e9671dd2e293816764af756eb7962f693e545d8
+          git merge-base --is-ancestor "$base" "$candidate"
+          git merge-base --is-ancestor "$candidate" HEAD
+          for rev in "$base" "$candidate"; do
+            tree="$RUNNER_TEMP/$rev"
+            mkdir "$tree"
+            git archive "$rev" | tar -x -C "$tree"
+            for service in app converter; do
+              docker build --no-cache -t "gallery-$service-${rev:0:7}" \
+                -f "$tree/docker/$service.Dockerfile" "$tree"
+            done
+          done
+      - name: Measure contention and rehearse rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          export PYTHONPATH="$RUNNER_TEMP/4e9671dd2e293816764af756eb7962f693e545d8/backend/api/tests/helpers/word"
+          python3 -u .github/evidence/measure.py
