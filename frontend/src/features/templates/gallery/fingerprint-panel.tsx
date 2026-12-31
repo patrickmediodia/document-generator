@@ -212,17 +212,20 @@ export function FingerprintPanel({
         }
       }}
       onBlurCapture={(event) => {
-        if (
-          open &&
-          (event.relatedTarget instanceof Node || !pinned) &&
-          !event.currentTarget.contains(event.relatedTarget)
-        ) {
-          if (!hoveredRef.current) {
-            setSelection(undefined);
-          } else if (!pinned) {
-            setSelection({id, mode: 'hover'});
-          }
+        const next = event.relatedTarget;
+        if (event.currentTarget.contains(next)) {
+          return;
         }
+        const hovered = hoveredRef.current;
+        setSelection((current) => {
+          if (current?.id !== id) {
+            return current;
+          }
+          if (current.mode === 'pinned') {
+            return hovered || !(next instanceof Node) ? current : undefined;
+          }
+          return hovered ? {id, mode: 'hover'} : undefined;
+        });
       }}
     >
       <Button

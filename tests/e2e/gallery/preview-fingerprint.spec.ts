@@ -262,7 +262,6 @@ for (const width of [320, 1280]) {
       }) => {
         await addTemplates(request, 'Invoice');
         await servePreview(page);
-        await page.goto('/');
         const calls: string[] = [];
         page.on('request', (requestEvent) => {
           if (requestEvent.url().includes('/api/')) {
@@ -271,8 +270,11 @@ for (const width of [320, 1280]) {
             );
           }
         });
+        await page.goto('/');
         await page.getByRole('link', {name: 'Invoice'}).click();
         await expect(reader(page)).toContainText('First page');
+        await expect(button(page, 'Close')).toBeFocused();
+        await expect(panel(page)).toBeHidden();
         const fit = await geometry(page);
         await button(page, 'Zoom in').click();
         await expect
@@ -283,6 +285,7 @@ for (const width of [320, 1280]) {
         await button(page, 'Fingerprint').click();
         await copyAndScroll(page);
         expect(calls).toStrictEqual([
+          expect.stringMatching(/\/api\/templates$/u),
           expect.stringMatching(/\/preview$/u),
           '"current"',
         ]);
