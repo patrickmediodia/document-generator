@@ -173,6 +173,13 @@ def revoke(directory: pathlib.Path, identifier: uuid.UUID) -> None:
     gallery_generation.retire(directory)
 
 
+def release(folder: int, identifier: uuid.UUID) -> None:
+    """Frees abandoned files before another job can take the slot."""
+    for name in (f"{identifier}.lease", "stage", "retired"):
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(name, dir_fd=folder)
+
+
 def claim(folder: int, identifier: uuid.UUID) -> None:
     """Marks the running version while the library is guarded."""
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
@@ -193,7 +200,12 @@ def _obsolete(folder: int, name: str, tag: bytes) -> bool:
 def sweep(
     folder: int, database: operations.Database, directory: pathlib.Path
 ) -> None:
-    """Reclaims abandoned writes, retired generations and deleted files."""
+    """Reclaims abandoned writes, retired generations and deleted files.
+
+    Raises:
+        OSError: An interrupted job still holds the staging slot.
+    """
+    blocked = False
     retired = False
     tag = None
     try:
@@ -206,13 +218,18 @@ def sweep(
     for name in os.listdir(folder):
         key, _, kind = name.partition(".")
         owned = re.fullmatch(r"[a-f0-9-]{36}", key)
-        with contextlib.suppress(OSError):
-            remove = name in ("stage", "retired") or (owned and kind == "lease")
-            if owned and kind == "pdf":
-                remove = (
+        if name in ("stage", "retired") or (owned and kind == "lease"):
+            try:
+                os.unlink(name, dir_fd=folder)
+            except OSError:
+                blocked = True
+        elif owned and kind == "pdf":
+            with contextlib.suppress(OSError):
+                if (
                     retired
                     or not gallery_queue.exists(database, key)
                     or (tag is not None and _obsolete(folder, name, tag))
-                )
-            if remove:
-                os.unlink(name, dir_fd=folder)
+                ):
+                    os.unlink(name, dir_fd=folder)
+    if blocked:
+        raise OSError("Gallery staging slot unavailable.")

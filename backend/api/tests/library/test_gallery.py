@@ -518,7 +518,7 @@ def test_damaged_text(
     )
     stores.query(
         data_directory,
-        "UPDATE versions SET template_id = CAST(x'21ff' || template_id AS TEXT) "
+        "UPDATE versions SET template_id=CAST(x'21ff' || template_id AS TEXT) "
         "WHERE template_id != ?",
         str(winner),
     )
@@ -527,3 +527,82 @@ def test_damaged_text(
     assert asyncio.run(worker.run_once(render)) == 1
     render.assert_awaited_once_with(winner, stores.LETTER)
     assert worker.read(winner) == _PDF
+
+
+def _uploads(
+    store: template_store.TemplateStore, count: int
+) -> list[uuid.UUID]:
+    return sorted(
+        store.add(stores.template(bytes([i])), bytes([i])).id
+        for i in range(count)
+    )
+
+
+def test_mixed_batch(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A revoked lease leaves later retries and publications intact."""
+    first, second, *rest = _uploads(store, 33)
+    clock = bins.Clock()
+    worker = gallery.Gallery(store, data_directory, clock)
+    bin_ = bins.of(store, clock)
+
+    async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert content
+        if identifier == first:
+            bin_.move(identifier)
+            bin_.restore(identifier)
+        return b"invalid" if identifier == second else _PDF
+
+    assert asyncio.run(worker.run_once(concurrent)) == len(rest)
+    assert worker.read(first) is worker.read(second) is None
+    assert all(worker.read(key) == _PDF for key in rest)
+    restarted = gallery.Gallery(
+        stores.store(data_directory), data_directory, clock
+    )
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(restarted.run_once(render)) == 1
+    render.assert_awaited_once_with(first, store.content(first))
+    clock.time += datetime.timedelta(seconds=30)
+    assert asyncio.run(restarted.run_once(render)) == 1
+    assert restarted.read(second) == _PDF
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+def test_cleanup(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    blocked: bool,
+) -> None:
+    """A partial write pauses dispatch only until cleanup succeeds."""
+    first, second = _uploads(store, 2)
+    worker = gallery.Gallery(store, data_directory)
+    folder = data_directory / "gallery"
+    stage = folder / "stage"
+    calls = []
+
+    async def partial(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert content
+        calls.append(identifier)
+        if identifier == first:
+            stage.write_bytes(b"partial")
+            raise OSError
+        return _PDF
+
+    unlink = os.unlink
+
+    def remove(path: str, *, dir_fd: int | None = None) -> None:
+        if blocked and path == "stage":
+            raise PermissionError
+        unlink(path, dir_fd=dir_fd)
+
+    with mock.patch.object(os, "unlink", remove):
+        assert asyncio.run(worker.run_once(partial)) == (0 if blocked else 1)
+        assert calls == ([first] if blocked else [first, second])
+        if blocked:
+            assert asyncio.run(worker.run_once(partial)) == 0
+            assert calls == [first]
+    assert not list(folder.glob("*.lease"))
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == (2 if blocked else 1)
+    assert worker.read(first) == worker.read(second) == _PDF

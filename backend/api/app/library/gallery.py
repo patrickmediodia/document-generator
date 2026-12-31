@@ -114,8 +114,13 @@ class Gallery:
         ):
             after, batch = page
             for version in batch:
-                with contextlib.suppress(OSError, errors.StorageError):
-                    count += await self._prepare(folder, version, render)
+                try:
+                    with contextlib.suppress(OSError, errors.StorageError):
+                        count += await self._prepare(folder, version, render)
+                finally:
+                    await _disk(
+                        gallery_files.release, folder, version.identifier
+                    )
         return count
 
     def _claim(
