@@ -136,6 +136,7 @@ test.describe(() => {
     await expect(page.getByRole('heading', {level: 1})).toBeFocused();
     await expect(button(page, 'Try again')).toBeVisible();
 
+    await expect(button(page, 'Upload')).toBeEnabled();
     await chooseAfterRefusal(page);
     await expect(
       page.getByText('Notes uploaded.', {exact: true}),
