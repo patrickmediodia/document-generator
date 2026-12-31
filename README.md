@@ -7,9 +7,11 @@ invoices, offer letters and anything else that you write again and again.
 The Word file keeps the template's formatting, and everyone who uses the app shares
 one library of templates. Preview a blank PDF before you open the form.
 
-![Filling in an offer letter: a form with dates, text boxes and lists, beside a library of templates](docs/images/form.png)
+![Template gallery with first-page thumbnails and a document icon for the offer letter](docs/images/gallery.png)
 
-![Preview of the blank offer letter with page and zoom controls](docs/images/preview.png)
+![Blank offer letter in the PDF viewer with page and zoom controls](docs/images/preview.png)
+
+![Offer letter form with the candidate, job title, department and dates filled in](docs/images/form.png)
 
 ## Start the app
 
