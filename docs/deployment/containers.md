@@ -88,8 +88,8 @@ set of transfers gives 503 `server_busy` for the next request of that kind.
 3. Let requests finish, then repeat the start command to recreate the app.
    A restart alone keeps the old environment.
 
-To roll back, drain requests and restore the saved settings and matching app
-and clients together. The earlier capacity baseline pairs four active fills
+To [roll back the download change](#roll-back-the-download-change), use the
+saved settings. The earlier capacity baseline pairs four active fills
 with 5 GiB. Compare it with ten at 10 GiB before adopting the higher capacity.
 Check peak memory and worker timeouts under your workload. Other combinations
 may run out of memory or CPU.
@@ -176,7 +176,7 @@ you saved before the update. Check the
 ## Library formats
 
 The current format is 4, as in version 0.1.0. The database and
-backup formats stay the same. This version adds [private gallery files](gallery.md#storage-conflicts)
+backup formats stay the same. The app keeps [private gallery files](gallery.md#storage-conflicts)
 beside the database. For format 3, follow the
 [upgrade steps](#a-library-from-before-version-010).
 
@@ -201,7 +201,9 @@ For [save](#save), [check](#check) and [restore](#restore), replace
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
-Before going back, [detach the gallery](gallery.md#roll-back).
+For the previous build with the same gallery, follow
+[Roll back the download change](#roll-back-the-download-change).
+If the target lacks compatible gallery support, [detach the gallery](gallery.md#roll-back).
 To go back to 0.1.0, start that version. It keeps
 later templates too. If the format changed, stop the app, save the
 current library and restore the pre-update copy **before starting the
@@ -214,7 +216,10 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 2
 
 ## Go back
 
-Before either path, [detach the gallery](gallery.md#roll-back).
+For the previous build with the same gallery, follow
+[Roll back the download change](#roll-back-the-download-change).
+If the target lacks compatible gallery support, [detach the gallery](gallery.md#roll-back)
+before either step.
 To go back from this version to 0.1.0, run only step 2: it opens the library,
 with every template. That keeps every template between any two versions that
 store the library alike. If the older version then does not start, or cannot
@@ -252,6 +257,23 @@ the older folder's guide has these commands too, build the app and `restore` in
 the older folder, as that guide writes the commands, before its install command.
 
 To return to the newer version, run its install command in its folder.
+
+## Roll back the download change
+
+For source and Compose, keep sharing off. The previous build uses the same
+library and gallery. Leave the data directory or volume in place, including
+the private PDFs, keys and retry records. No data restore is needed.
+
+1. Revert integrations that depend on the new download or preview API.
+2. Let active requests finish, then stop the app and converters.
+3. Restore the previous settings, including any shell overrides. With Compose,
+   use the previous Compose file and saved `docker/.env`. Check the
+   [limits](#set-the-download-and-preview-limits) with
+   `docker compose -f docker/compose.yaml config`.
+4. Switch the page, API, converters and external clients back together.
+   Start them with the previous version’s instructions.
+5. Reload open tabs and check existing templates and direct form links.
+6. Save both Word and PDF files and check their contents.
 
 ## Save
 

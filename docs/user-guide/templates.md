@@ -346,11 +346,10 @@ Use the matching extension, even if a response suggests another filename.
 let active requests finish and reload old tabs after the switch. A missing or
 invalid format gives 422 `invalid_request`. The retired `POST /api/templates/{template_id}/pdfs`
 gives 404. An older server may send Word for a PDF request. Reject that file
-and check versions before trying again. To [go back](../deployment/containers.md#go-back),
-revert dependent integrations first, drain requests and restore the matching
-clients, page, API and [limits](../deployment/containers.md#set-the-download-and-preview-limits)
-together. Check existing templates, form access and both downloads.
-The download change needs no data migration.
+and check versions before trying again. No data migration is needed.
+To return to the
+previous build, [roll back the download change](../deployment/containers.md#roll-back-the-download-change)
+with the gallery in place.
 
 | Field | Accepted | Written as |
 | --- | --- | --- |
