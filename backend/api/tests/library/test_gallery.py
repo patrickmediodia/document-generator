@@ -633,6 +633,10 @@ def test_backlog(
     assert listing.call_count <= 2
     if result is None:
         render.assert_awaited_once()
+    else:
+        with mock.patch.object(os, "unlink", wraps=os.unlink) as remove:
+            assert asyncio.run(worker.run_once(render)) == 0
+        remove.assert_not_called()
 
 
 def test_requeue(

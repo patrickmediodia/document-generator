@@ -109,6 +109,8 @@ class Gallery:
                     gallery_generation.generation, self.directory, create=True
                 )
                 budget = await _disk(gallery_files.Budget, folder)
+                if not await _disk(budget.room):
+                    return 0
                 return await self._scan(budget, render, spare)
         except OSError, errors.StorageError, errors.LockedError:
             return 0
@@ -161,16 +163,19 @@ class Gallery:
         version: gallery_queue.Version,
         render: Render,
     ) -> bool | None:
+        skipped = False
         try:
             with contextlib.suppress(OSError, errors.StorageError):
                 lease = await _disk(self._claim, budget, version)
                 if lease:
                     return await self._render(budget, lease, render)
+                skipped = True
             return False
         finally:
-            await _disk(
-                gallery_files.release, budget.folder, version.identifier
-            )
+            if not skipped:
+                await _disk(
+                    gallery_files.release, budget.folder, version.identifier
+                )
 
     async def _render(
         self, budget: gallery_files.Budget, lease: _Lease, render: Render
