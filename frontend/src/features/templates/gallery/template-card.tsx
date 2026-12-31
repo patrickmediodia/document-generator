@@ -11,26 +11,21 @@ import {DocumentTextRegular} from '@fluentui/react-icons';
 
 import {countsOncePerPress} from '@/components/repeated-presses';
 
-import {
-  DeleteButton,
-  FingerprintButton,
-  TemplateName,
-} from './template-controls';
+import {DeleteButton, TemplateName} from './template-controls';
 import type {TemplateResults} from './template-controls';
 import {useCardStyles} from './card-styles';
+import {FingerprintPanel} from './fingerprint-panel';
+import type {FingerprintState} from './use-fingerprint';
+import {shortFingerprint} from '../short-fingerprint';
 import {formatDate} from '../format-date';
 import type {TemplateSummary} from '../template-answers';
 
-// Above the link, whose clickable area covers the rest of the card.
-const aboveLink = {position: 'relative', zIndex: 1} as const;
-
 const useStyles = makeStyles({
   card: {
+    ':has(button[aria-expanded="true"])': {zIndex: 1},
     ':hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
       boxShadow: tokens.shadow8,
-      // The link's own blue is too faint on the lighter dark background.
-      '& button.fui-Link': {color: tokens.colorBrandForeground2Hover},
     },
   },
   link: {
@@ -64,9 +59,15 @@ const useStyles = makeStyles({
     outline: `${tokens.strokeWidthThick} solid ${tokens.colorBrandStroke1}`,
     outlineOffset: tokens.strokeWidthThick,
   },
-  hash: aboveLink,
+  info: {
+    position: 'absolute',
+    zIndex: 2,
+    insetBlockStart: tokens.spacingVerticalS,
+    insetInlineStart: tokens.spacingHorizontalS,
+  },
   delete: {
-    ...aboveLink,
+    position: 'relative',
+    zIndex: 1,
     alignSelf: 'start',
     marginBlockStart: tokens.spacingVerticalS,
     marginInline: tokens.spacingHorizontalXS,
@@ -75,6 +76,7 @@ const useStyles = makeStyles({
 
 interface TemplateCardProps extends Omit<TemplateResults, 'templates'> {
   template: TemplateSummary;
+  panel: FingerprintState;
 }
 
 export function TemplateCard({
@@ -82,7 +84,7 @@ export function TemplateCard({
   marked,
   deleting,
   onDelete,
-  onShowFingerprint,
+  panel,
   onPreview,
 }: TemplateCardProps): ReactElement {
   const layout = useCardStyles();
@@ -117,15 +119,13 @@ export function TemplateCard({
         <Caption1 className={styles.detail}>
           Uploaded <time dateTime={uploadedAt}>{formatDate(uploadedAt)}</time>
         </Caption1>
-        <Caption1 className={styles.detail}>
-          Fingerprint{' '}
-          <FingerprintButton
-            template={template}
-            className={styles.hash}
-            onShowFingerprint={onShowFingerprint}
-          />
-        </Caption1>
       </div>
+      <FingerprintPanel
+        className={styles.info}
+        template={template}
+        panel={panel}
+        label={`Fingerprint ${shortFingerprint(template.sha256)} of ${template.name}`}
+      />
       <DeleteButton
         template={template}
         className={styles.delete}

@@ -4,7 +4,12 @@ import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {later, listOf, refusal, summary} from '@/lib/api-answers.test-helper';
-import {hasFocus, renderGallery, resetPage} from '../gallery.test-helper';
+import {
+  chooseTable,
+  hasFocus,
+  renderGallery,
+  resetPage,
+} from '../gallery.test-helper';
 
 afterEach(async () => {
   await resetPage();
@@ -95,6 +100,7 @@ test('leaves focus on a card that is still there', async () => {
 
 test('asks for nothing while a dialog is open over the gallery', async () => {
   const {requests} = await openGallery();
+  chooseTable();
   fireEvent.click(
     screen.getByRole('button', {name: /^Fingerprint .* of Invoice$/u}),
   );

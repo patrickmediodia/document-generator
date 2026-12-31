@@ -35,6 +35,13 @@ export function wordFile(name: string, size = 4): File {
   return new File([new Uint8Array(size)], name);
 }
 
+export function chooseTable(): void {
+  fireEvent.click(screen.getByRole('button', {name: 'View, Gallery'}));
+  fireEvent.click(
+    screen.getByRole('menuitemradio', {name: 'Table', checked: false}),
+  );
+}
+
 export function galleryMessage(): HTMLElement {
   return screen.getByRole('group');
 }

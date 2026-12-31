@@ -18,7 +18,8 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 import {isolated} from '@/lib/isolate-name';
 
 import {useOpenForm} from '@/components/form-link';
-import {PreviewFingerprint} from './preview-fingerprint';
+import {FingerprintPanel} from './fingerprint-panel';
+import {useFingerprint} from './use-fingerprint';
 import {TemplatePreview} from './template-preview';
 import type {TemplateSummary} from '../template-answers';
 
@@ -37,6 +38,11 @@ const useStyles = makeStyles({
       padding: tokens.spacingHorizontalS,
       gap: tokens.spacingVerticalS,
     },
+  },
+  header: {
+    display: 'flex',
+    alignItems: 'start',
+    gap: tokens.spacingHorizontalS,
   },
   title: {
     overflowWrap: 'anywhere',
@@ -78,6 +84,7 @@ export function PreviewDialog({
   onLeave,
 }: PreviewProps): ReactElement {
   const styles = useStyles();
+  const panel = useFingerprint();
   const navigateToForm = useOpenForm(template.id);
   const [attempt, setAttempt] = useState(0);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -135,11 +142,13 @@ export function PreviewDialog({
         {...countsOncePerPress}
         backdrop={countsOncePerPress}
       >
-        <DialogTitle
-          className={styles.title}
-        >{`Preview of ${isolated(template.name)}`}</DialogTitle>
+        <div className={styles.header}>
+          <FingerprintPanel template={template} panel={panel} />
+          <DialogTitle
+            className={styles.title}
+          >{`Preview of ${isolated(template.name)}`}</DialogTitle>
+        </div>
         <div className={styles.details}>
-          <PreviewFingerprint key={attempt} template={template} />
           <Caption1>Fields are blank in this preview.</Caption1>
         </div>
         <div className={styles.reader}>
@@ -147,7 +156,10 @@ export function PreviewDialog({
             key={attempt}
             templateId={template.id}
             onDismiss={onClose}
-            onRetry={() => setAttempt(attempt + 1)}
+            onRetry={() => {
+              panel.setSelection(undefined);
+              setAttempt(attempt + 1);
+            }}
           />
         </div>
         <DialogActions className={styles.actions}>
