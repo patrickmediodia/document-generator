@@ -18,8 +18,15 @@ directory the server is started in. The server creates the directory. A
 data/
   templates.sqlite3     names, dates, fields and which files there are
   files/b8/b832002d…    each uploaded file, named by its fingerprint
+  gallery/              private blank PDFs and retry records
+  gallery.owner         identifies the app's gallery
+  gallery.key           verifies gallery records
   restore.unfinished    only after an interrupted restore, until the next start
 ```
+
+With a converter, the app prepares blank PDFs after uploads and checks earlier
+active templates at startup. Blanks keep fixed text and pictures, which may
+be private. The app never adds your answers or filled downloads to the gallery.
 
 Only the user who runs the app can read the database and the files. The `files`
 folder may be a link, for example to a larger disk. Use a disk of the computer
@@ -30,7 +37,7 @@ A crash or power cut cannot leave a template without its file, as long as the
 disk keeps what it confirms and nobody changes the folder by hand. A start
 removes what an interrupted upload, deletion, save or restore left behind.
 
-The app removes no file while its database is damaged. It checks that before each
+The app removes no upload while its database is damaged. It checks that before each
 clean-up that has something to remove. What can be read still works, and the
 server's log says what to do: see
 [a damaged database](../deployment/containers.md#a-damaged-database).
@@ -49,8 +56,9 @@ For [backups](../deployment/containers.md#save) and
 [restores](../deployment/containers.md#restore), follow the container guide.
 It also covers [running from source](../deployment/containers.md#from-source).
 
-Copying the data directory by hand is safe only while the app is stopped. A copy
-made while it runs can mix old and new.
+For an [emergency copy](../deployment/containers.md#emergency-copy), stop the
+app to avoid mixing old and new files. Exclude the gallery, keys and ownership
+files even while stopped.
 
 For [startup errors](../deployment/containers.md#when-the-app-does-not-start),
 see the message in the log.
@@ -78,6 +86,10 @@ Deleting a template moves it to the recycle bin, where it cannot be opened or
 filled. It can be restored, and comes back with a number behind its name if
 another template has that name by then. The app removes it for good after 30
 days, or at once when someone selects "Delete for good" there.
+
+Moving a template to the bin hides its blank PDF. The app checks the PDF before
+reusing it after restore. After permanent deletion or expiry, the blank may
+stay on disk until a later cleanup succeeds.
 
 In the page, the message after deleting has "Undo". The gallery's "Recycle
 bin" lists what is in it, and restores or deletes for good. Restoring is also
