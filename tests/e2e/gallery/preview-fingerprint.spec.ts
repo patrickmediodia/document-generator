@@ -5,6 +5,7 @@ import type {Locator, Page} from '@playwright/test';
 
 import {expectForm} from '../helpers/form-template';
 import {addTemplates, storedUpload, test} from '../helpers/library';
+import {waitForMotion} from '../helpers/motion';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
 import {pdfResponse, servePreview} from '../helpers/preview-route';
 
@@ -123,26 +124,13 @@ async function boundsOf(target: Locator) {
   });
 }
 
-test('keeps a long title beside the fingerprint in a narrow preview', async ({
-  page,
-  request,
-}) => {
-  const name = 'Departmental Quarterly Report 2026';
-  await page.setViewportSize({width: 320, height: 568});
-  await addTemplates(request, name);
-  await servePreview(page);
-  await page.goto('/');
-  await page.getByRole('link', {name}).click();
-  await expect(button(page, 'Close')).toBeFocused();
+async function expectTitle(page: Page, name: string) {
   const dialog = page.getByRole('dialog');
-  const title = dialog.getByRole('heading', {name: /Departmental/u});
-  const icon = await boundsOf(button(page, 'Fingerprint'));
-  expect((await boundsOf(title)).left).toBeGreaterThan(icon.right);
-  expect(
-    await dialog.evaluate((node) => node.scrollWidth - node.clientWidth),
-  ).toBe(0);
-  await expect(title).toBeInViewport({ratio: 1});
-});
+  await expect(dialog).toHaveAccessibleName(`Preview of ${name}`);
+  const title = dialog.getByRole('heading', {level: 2});
+  await expect(title).toHaveText(name);
+  return title;
+}
 
 async function expectContents(page: Page) {
   const group = panel(page);
@@ -164,7 +152,7 @@ async function expectContents(page: Page) {
   expect((await boundsOf(code)).top).toBeGreaterThanOrEqual(last.bottom);
 }
 
-async function expectPanel(page: Page, width: number) {
+async function expectPanel(page: Page, trigger: Locator, width: number) {
   await expectContents(page);
   const bounds = await panel(page).evaluate((node) => {
     const rect = node.getBoundingClientRect();
@@ -180,7 +168,9 @@ async function expectPanel(page: Page, width: number) {
   expect(bounds.x).toBeGreaterThan(0);
   expect(bounds.right).toBeLessThan(width);
   expect(bounds.overflow).toBe(0);
-  await page.mouse.move(bounds.x + 75, bounds.y + 20, {steps: 16});
+  const icon = await boundsOf(trigger);
+  expect(bounds.right).toBeCloseTo(Math.max(icon.right, bounds.width + 8), 0);
+  await page.mouse.move(bounds.right - 75, bounds.y + 20, {steps: 16});
   await expect(panel(page).getByRole('code')).toBeVisible();
   await button(page, 'Copy fingerprint').hover();
   await expect(page.getByRole('tooltip')).toHaveText('Copy fingerprint');
@@ -206,21 +196,29 @@ async function copyFromCard(page: Page, trigger: Locator) {
   await expect(page.getByRole('dialog')).toBeHidden();
 }
 
+async function expectCardPosition(page: Page, trigger: Locator, width: number) {
+  const item = page.getByRole('listitem').filter({has: trigger});
+  await expect(trigger).toHaveText('');
+  const card = await boundsOf(item);
+  const icon = await boundsOf(trigger);
+  const remove = button(page, 'Delete Invoice');
+  const trash = await boundsOf(remove);
+  expect(card.right - icon.right).toBe(width < 480 ? 4 : 8);
+  expect(trash.top - icon.bottom).toBeGreaterThanOrEqual(8);
+  expect(icon.top - card.top).toBe(8);
+  await remove.click({trial: true});
+}
+
 async function inspectCard(page: Page, width: number) {
   const trigger = button(
     page,
     `Fingerprint ${hashOf('Invoice').slice(0, 8)} of Invoice`,
   );
-  const item = page.getByRole('listitem').filter({has: trigger});
-  await expect(trigger).toHaveText('');
-  const card = await boundsOf(item);
-  const icon = await boundsOf(trigger);
-  expect(icon.left - card.left).toBeLessThan(24);
-  expect(icon.top - card.top).toBeLessThan(24);
+  await expectCardPosition(page, trigger, width);
   const search = page.getByRole('searchbox');
   await search.focus();
   await trigger.hover();
-  await expectPanel(page, width);
+  await expectPanel(page, trigger, width);
   await expect(search).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
@@ -237,13 +235,13 @@ async function checkPosition(page: Page, width: number) {
   const before = await geometry(page);
   await trigger.hover();
   await expect(trigger).toHaveText('');
-  const title = page.getByRole('heading', {name: /^Preview of/u});
+  const title = await expectTitle(page, 'Invoice');
   const icon = await boundsOf(trigger);
-  expect(icon.right).toBeLessThanOrEqual((await boundsOf(title)).left);
-  expect(
-    icon.top - (await boundsOf(page.getByRole('dialog'))).top,
-  ).toBeLessThan(32);
-  await expectPanel(page, width);
+  expect(icon.left).toBeGreaterThan((await boundsOf(title)).right);
+  const dialog = await boundsOf(page.getByRole('dialog'));
+  expect(dialog.right - icon.right).toBeLessThan(32);
+  expect(icon.top - dialog.top).toBeLessThan(32);
+  await expectPanel(page, trigger, width);
   await expect(button(page, 'Zoom in')).toBeFocused();
   expect(await geometry(page)).toStrictEqual(before);
   await trigger.click();
@@ -254,13 +252,35 @@ async function checkPosition(page: Page, width: number) {
   expect(await geometry(page)).toStrictEqual(before);
 }
 
-for (const width of [320, 1280]) {
+for (const width of [320, 479, 480, 1280]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(() => {
       test.use({
         viewport: {width, height: width === 320 ? 568 : 800},
         colorScheme,
         permissions: ['clipboard-read', 'clipboard-write'],
+      });
+      test(`keeps a long title beside the fingerprint at ${width} in ${colorScheme}`, async ({
+        page,
+        request,
+      }) => {
+        const name = 'Departmental Quarterly Report 2026 تقرير';
+        await addTemplates(request, name);
+        await servePreview(page);
+        await page.goto('/');
+        await page.getByRole('link', {name}).click();
+        await expect(button(page, 'Close')).toBeFocused();
+        await waitForMotion(page);
+        const title = await expectTitle(page, `\u2068${name}\u2069`);
+        const icon = await boundsOf(button(page, 'Fingerprint'));
+        const heading = await boundsOf(title);
+        expect(icon.left - heading.right).toBeGreaterThanOrEqual(8);
+        expect(
+          await page
+            .getByRole('dialog')
+            .evaluate((node) => node.scrollWidth - node.clientWidth),
+        ).toBe(0);
+        await expect(title).toBeInViewport({ratio: 1});
       });
       test(`reads and copies a card without requesting a PDF at ${width} in ${colorScheme}`, async ({
         page,
@@ -340,6 +360,12 @@ async function tapCard(page: Page) {
   await expect(trigger).toBeFocused();
 }
 
+async function tapPreviewFingerprint(page: Page) {
+  await button(page, 'Fingerprint').tap();
+  await expect(panel(page).getByRole('code')).toHaveText(hashOf('Offer'));
+  await expectTitle(page, 'Offer');
+}
+
 test.describe(() => {
   test.use({hasTouch: true, viewport: {width: 320, height: 568}});
   test('keeps the upload available by touch during loading, failure and retry', async ({
@@ -354,17 +380,17 @@ test.describe(() => {
     await page.goto('/');
     await tapCard(page);
     await page.getByRole('link', {name: 'Offer'}).tap();
-    await button(page, 'Fingerprint').tap();
-    await expect(panel(page).getByRole('code')).toHaveText(hashOf('Offer'));
+    await tapPreviewFingerprint(page);
     attempt.release();
     await expect(button(page, 'Try again')).toBeVisible();
+    await expectTitle(page, 'Offer');
     await manualCopy(page);
     await button(page, 'Try again').tap();
     await expect(panel(page)).toBeHidden();
-    await button(page, 'Fingerprint').tap();
-    await expect(panel(page).getByRole('code')).toHaveText(hashOf('Offer'));
+    await tapPreviewFingerprint(page);
     await expect(panel(page).getByRole('status')).toBeEmpty();
     await expect(reader(page)).toContainText('First page');
+    await expectTitle(page, 'Offer');
     expect(attempt.count()).toBe(2);
     await button(page, 'Close').tap();
     await expect(page.getByRole('link', {name: 'Offer'})).toBeFocused();

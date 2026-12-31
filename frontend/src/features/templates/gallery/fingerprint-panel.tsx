@@ -83,7 +83,11 @@ function FingerprintCard({
       <Subtitle2 as="h3" className={styles.heading}>
         Fingerprint
       </Subtitle2>
-      <Tooltip content="Copy fingerprint" relationship="inaccessible">
+      <Tooltip
+        content="Copy fingerprint"
+        relationship="inaccessible"
+        positioning="above-end"
+      >
         <Button
           size="small"
           appearance="subtle"
@@ -172,7 +176,7 @@ export function FingerprintPanel({
   const {targetRef, containerRef} = usePositioning({
     enabled: open,
     position: 'below',
-    align: 'start',
+    align: 'end',
     strategy: 'fixed',
     overflowBoundaryPadding: 8,
   });
