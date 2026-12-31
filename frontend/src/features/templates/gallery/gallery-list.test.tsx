@@ -52,18 +52,33 @@ test('shows a card for each template in the order of the API', async () => {
   expect(screen.getByRole('button', {name: 'Delete Apple'})).toBeDefined();
 });
 
-function placeholders() {
+function chooseGallery() {
+  fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
+  fireEvent.click(screen.getByRole('menuitemradio', {name: 'Gallery'}));
+}
+
+function indicator() {
   return screen.queryByRole('progressbar', {hidden: true});
 }
 
-async function expectPlaceholdersAfterWait(elapsed = 0) {
+async function expectRowsAfterWait(elapsed: number) {
   await act(() => vi.advanceTimersByTimeAsync(199 - elapsed));
-  expect(placeholders()).toBeNull();
+  expect(indicator()).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(placeholders()).not.toBeNull();
+  expect(indicator()).not.toBeNull();
 }
 
-test('keeps one 200 ms wait and one announcement across switches', async () => {
+async function expectSpinnerAfterWait(elapsed = 0) {
+  expect(screen.getByText('Loading templates…')).toBeDefined();
+  await act(() => vi.advanceTimersByTimeAsync(999 - elapsed));
+  expect(indicator()).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(
+    screen.getByRole('progressbar', {name: 'Loading templates…'}),
+  ).toBeDefined();
+}
+
+test('keeps both delays and one announcement across view switches', async () => {
   const switchAt = 100;
   vi.useFakeTimers();
   const {announce} = renderGallery(noAnswer);
@@ -71,52 +86,65 @@ test('keeps one 200 ms wait and one announcement across switches', async () => {
   chooseTable();
   expect(screen.getByText('Loading templates…')).toBeDefined();
   expect(uploadButton().disabled).toBe(true);
-  await expectPlaceholdersAfterWait(switchAt);
+  await expectRowsAfterWait(switchAt);
   expect(screen.queryByRole('progressbar')).toBeNull();
-  fireEvent.click(screen.getByRole('button', {name: 'View, Table'}));
-  fireEvent.click(screen.getByRole('menuitemradio', {name: 'Gallery'}));
-  expect(placeholders()).not.toBeNull();
+  chooseGallery();
+  await expectSpinnerAfterWait(200);
+  chooseTable();
+  expect(indicator()).not.toBeNull();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  chooseGallery();
+  expect(
+    screen.getByRole('progressbar', {name: 'Loading templates…'}),
+  ).toBeDefined();
   expect(announce.mock.calls.map(([message]) => message)).toStrictEqual([
     'Loading templates…',
   ]);
 });
 
-test('starts a fresh wait on retry and clears placeholders for an empty list', async () => {
+test('starts a fresh wait on retry and clears the spinner for an empty list', async () => {
   vi.useFakeTimers();
   const first = later();
   const retry = later();
   let pending = first;
-  renderGallery(() => pending.answer);
-  await expectPlaceholdersAfterWait();
+  const {announce} = renderGallery(() => pending.answer);
+  await expectSpinnerAfterWait();
   first.send(refusal(503, 'Try later.'));
   await act(() => vi.advanceTimersByTimeAsync(10));
-  expect(placeholders()).toBeNull();
+  expect(indicator()).toBeNull();
+  expect(screen.queryByText('Loading templates…')).toBeNull();
   pending = retry;
   fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
-  await expectPlaceholdersAfterWait();
+  await expectSpinnerAfterWait();
+  expect(announce.mock.calls.map(([message]) => message)).toStrictEqual([
+    'Loading templates…',
+    'Loading templates…',
+  ]);
   retry.send(listOf());
   await act(() => vi.advanceTimersByTimeAsync(10));
   expect(screen.getByText('Add your first template')).toBeDefined();
-  expect(placeholders()).toBeNull();
+  expect(indicator()).toBeNull();
 });
 
-test('skips placeholders for fast results and a slow background refresh', async () => {
+test('skips indicators for fast results and a slow background refresh', async () => {
   vi.useFakeTimers();
   const first = later();
   let pending = first;
   const {comeBack, requests} = renderGallery(() => pending.answer);
   await act(() => vi.advanceTimersByTimeAsync(150));
-  expect(placeholders()).toBeNull();
+  expect(indicator()).toBeNull();
   first.send(listOf(summary('Invoice')));
   await act(() => vi.advanceTimersByTimeAsync(10));
   expect(cardNames()).toStrictEqual(['Invoice']);
+  expect(screen.queryByText('Loading templates…')).toBeNull();
+  expect(indicator()).toBeNull();
   pending = later();
   comeBack();
-  await act(() => vi.advanceTimersByTimeAsync(500));
+  await act(() => vi.advanceTimersByTimeAsync(1500));
   expect(await requests()).toHaveLength(2);
   expect(cardNames()).toStrictEqual(['Invoice']);
   expect(screen.queryByText('Loading templates…')).toBeNull();
-  expect(placeholders()).toBeNull();
+  expect(indicator()).toBeNull();
 });
 
 test('invites the first upload when the library is empty', async () => {

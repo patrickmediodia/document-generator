@@ -1,4 +1,4 @@
-/* The layout that a card and its loading placeholder share. */
+/* Layout of gallery cards and their grid. */
 import {makeStyles, tokens} from '@fluentui/react-components';
 
 import {belowSmall} from '@/components/breakpoints';

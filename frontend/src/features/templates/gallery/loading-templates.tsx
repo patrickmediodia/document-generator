@@ -1,19 +1,16 @@
-/* Announces the wait for templates and previews the selected layout. */
+/* Shows the list wait in Gallery and Table. */
 import type {ReactElement} from 'react';
 import {
-  Card,
   makeStyles,
-  mergeClasses,
   Skeleton,
   SkeletonItem,
   skeletonItemClassNames,
   tokens,
 } from '@fluentui/react-components';
 
-import {LoadingMessage} from '@/components/loading-message';
+import {LoadingState} from '@/components/loading-state';
 import {useLongWait} from '@/components/use-long-wait';
 
-import {useCardStyles} from './card-styles';
 import type {View} from '../gallery-context';
 import {columns, narrow} from './table-layout';
 
@@ -24,7 +21,6 @@ const useStyles = makeStyles({
       '@media (prefers-reduced-motion: reduce)': {animationName: 'none'},
     },
   },
-  lines: {gridColumn: 'span 2', paddingInlineEnd: tokens.spacingHorizontalM},
   name: {width: '70%'},
   fields: {width: '35%'},
   date: {width: '55%'},
@@ -42,21 +38,6 @@ const useStyles = makeStyles({
   },
 });
 
-function PlaceholderCard() {
-  const layout = useCardStyles();
-  const styles = useStyles();
-  return (
-    <Card className={layout.card}>
-      <div className={layout.preview} />
-      <div className={mergeClasses(layout.text, styles.lines)}>
-        <SkeletonItem size={16} className={styles.name} />
-        <SkeletonItem size={12} className={styles.fields} />
-        <SkeletonItem size={12} className={styles.date} />
-      </div>
-    </Card>
-  );
-}
-
 function PlaceholderRow() {
   const styles = useStyles();
   return (
@@ -72,20 +53,15 @@ function PlaceholderRow() {
 
 export function LoadingTemplates({view}: {view: View}): ReactElement {
   const showPlaceholders = useLongWait(200);
-  const layout = useCardStyles();
   const styles = useStyles();
-  const gallery = view === 'Gallery';
-  const Placeholder = gallery ? PlaceholderCard : PlaceholderRow;
+  const table = view === 'Table';
   return (
     <>
-      <LoadingMessage message="Loading templates…" />
-      {showPlaceholders && (
-        <Skeleton
-          aria-hidden
-          className={mergeClasses(styles.placeholders, gallery && layout.grid)}
-        >
+      <LoadingState message="Loading templates…" inline={table} />
+      {table && showPlaceholders && (
+        <Skeleton aria-hidden className={styles.placeholders}>
           {['first', 'second', 'third', 'fourth'].map((key) => (
-            <Placeholder key={key} />
+            <PlaceholderRow key={key} />
           ))}
         </Skeleton>
       )}
