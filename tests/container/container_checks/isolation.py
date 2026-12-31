@@ -17,7 +17,7 @@ _IN_MEMORY = (
     *(pathlib.PurePosixPath("/", name) for name in ("run", "tmp", "var/tmp")),
     *(pathlib.PurePosixPath("/dev", name) for name in ("mqueue", "shm")),
 )
-_MEMORY_BYTES = 5 * 1024 * 1024 * 1024
+_MEMORY_BYTES = 10 * 1024 * 1024 * 1024
 _MOST_PROCESSES = 128
 
 
