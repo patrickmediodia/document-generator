@@ -10,6 +10,38 @@ readonly RUN=(docker run -i --rm --read-only --network=none --cap-drop=ALL
   --pids-limit=64 -v "$PWD/tests/container:/checks:ro" -e PYTHONPATH=/checks
   --tmpfs "/tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777")
 
+# Only PID 1 in the disposable converter may load process cleanup.
+readonly EXPORT='
+import os
+import sys
+
+if os.getpid() != 1 or os.getuid() != 10001:
+    sys.exit("Expected process 1 of the disposable converter.")
+
+from converter_service import conversion
+from converter_service import ending
+from converter_service import leftovers
+from converter_service import messages
+from converter_service import own_settings
+from converter_service import privacy
+from converter_service import result
+from thumbnails import export
+
+privacy.forbid_reading()
+writer = export.Writer(
+    work=conversion.WORK,
+    prepare=conversion._prepare,
+    start=conversion._start,
+    has_spoken=messages.has_spoken,
+    expect_stop=messages.expect_stop,
+    end_all_others=ending.end_all_others,
+    read_settings=own_settings.read,
+    read_pdf=lambda: result.read(conversion.RESULT),
+    empty=leftovers.empty,
+)
+export.main(writer)
+'
+
 # Capture both package sets from the base image in lock. Set digest and
 # print the generated Dockerfile so both offline builds can be reproduced.
 prepare_builds() {
@@ -77,7 +109,7 @@ measure() {
   timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-reader" python -c \
     "$(cat "$CHECKS/blank.py")" "$(cat "$CHECKS/sizing.py")" \
     | timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-$variant" python -u -c \
-      "$(cat "$CHECKS/export.py")" "$variant" "$mode"
+      "$EXPORT" "$variant" "$mode"
 }
 
 # Verify the variant runs on arch. Print the first inventory and save it
