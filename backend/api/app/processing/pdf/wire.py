@@ -8,6 +8,8 @@ import asyncio
 import io
 import socket
 
+from app import png
+
 # A converter's line, with its line feed.
 LINE_BYTES = 32
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
@@ -80,24 +82,33 @@ async def read_ready(connection: socket.socket) -> None:
         raise BrokenError
 
 
-async def read_answer(connection: socket.socket) -> bytes | None:
+async def read_answer(
+    connection: socket.socket, size: tuple[int, int] | None = None
+) -> bytes | None:
     """Reads what became of a document.
 
     Returns:
-        The PDF, or nothing if the converter could not make one.
+        The PDF or PNG, or nothing if the converter could not make one.
 
     Raises:
         BrokenError: It said something else, sent a result that is too large
-            or no PDF, or the connection ended.
+            or of the wrong kind, or the connection ended.
     """
     line = await _read_line(connection)
     if line == b"failed":
         return None
     word, _, digits = line.partition(b" ")
-    if word != b"done" or not digits.isdigit():
+    if not digits.isdigit():
         raise BrokenError
     length = int(digits)
-    if not len(_PDF_START) <= length <= MAX_PDF_BYTES:
+    if size is not None:
+        if word != b"picture" or not 0 < length <= png.MAX_BYTES:
+            raise BrokenError
+        picture = await _read_exactly(connection, length)
+        if not png.valid(picture, size):
+            raise BrokenError
+        return picture
+    if word != b"done" or not len(_PDF_START) <= length <= MAX_PDF_BYTES:
         raise BrokenError
     pdf = await _read_exactly(connection, length)
     if not pdf.startswith(_PDF_START):
@@ -105,10 +116,17 @@ async def read_answer(connection: socket.socket) -> bytes | None:
     return pdf
 
 
-async def send_document(connection: socket.socket, document: bytes) -> None:
-    """Asks for a PDF of a document, and returns once all of it is sent."""
+async def send_document(
+    connection: socket.socket,
+    document: bytes,
+    size: tuple[int, int] | None = None,
+) -> None:
+    """Sends the Word bytes for a PDF or a sized first-page PNG."""
     loop = asyncio.get_running_loop()
-    await loop.sock_sendall(connection, b"convert %d\n" % len(document))
+    line = b"convert %d\n" % len(document)
+    if size is not None:
+        line = b"picture %d %d %d\n" % (len(document), *size)
+    await loop.sock_sendall(connection, line)
     await loop.sock_sendall(connection, document)
 
 

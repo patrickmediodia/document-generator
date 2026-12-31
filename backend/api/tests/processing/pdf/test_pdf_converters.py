@@ -556,3 +556,56 @@ def test_preparation_yields_until_ready() -> None:
         assert await download == converter_stand_in.PDF
 
     _with_one(scenario)
+
+
+def test_picture_before_download() -> None:
+    """A picture command yields to the next download through cleanup."""
+
+    async def scenario(
+        running: converters.Converters, stand: converter_stand_in.StandIn
+    ) -> None:
+        task = asyncio.create_task(
+            running.prepare(_TEMPLATE, b"blank", (396, 512))
+        )
+        assert await stand.read_line() == b"picture 5 396 512"
+        download = _convert(running)
+        assert await stand.read_line() == b"blankstop"
+        await stand.fail()
+        assert await task is None
+        assert await stand.read_document() == _DOCUMENT
+        await stand.answer()
+        assert await download == converter_stand_in.PDF
+
+    _with_one(scenario)
+
+
+@pytest.mark.parametrize(
+    "answer", [b"done 5\n%PDF-", b"picture 131073\n", b"picture 3\nbad", b""]
+)
+def test_mismatch(answer: bytes) -> None:
+    """An old or broken peer can reconnect for PDFs only."""
+
+    async def scenario(
+        running: converters.Converters, stand: converter_stand_in.StandIn
+    ) -> None:
+        task = asyncio.create_task(
+            running.prepare(_TEMPLATE, b"blank\n", (396, 512))
+        )
+        assert await stand.read_line() == b"picture 6 396 512"
+        assert await stand.read_line() == b"blank"
+        if answer:
+            await stand.send(answer)
+            assert await stand.app_hung_up()
+        else:
+            stand.close()
+        assert await task is None
+        await stand.reconnect()
+        await _until(lambda: running.spare(_TEMPLATE))
+        assert not running.spare(_TEMPLATE, picture=True)
+        assert await running.prepare(_TEMPLATE, b"blank", (396, 512)) is None
+        download = _convert(running)
+        assert await stand.read_document() == _DOCUMENT
+        await stand.answer()
+        assert await download == converter_stand_in.PDF
+
+    _with_one(scenario)
