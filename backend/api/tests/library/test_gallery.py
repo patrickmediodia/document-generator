@@ -17,7 +17,7 @@ import pytest
 import stores
 
 from app.library import gallery
-from app.library import gallery_files
+from app.library import gallery_generation
 from app.library import template_store
 
 _PDF = b"%PDF-1.7\nblank\n%%EOF\n"
@@ -431,7 +431,7 @@ def test_corrupt_generation(
     (folder / f"{kept.id}.lease").touch()
     restarted = gallery.Gallery(stores.store(data_directory), data_directory)
     assert asyncio.run(restarted.run_once(None)) == 0
-    assert not list(folder.iterdir())
+    assert list(folder.iterdir()) == [folder / "owner"]
     assert asyncio.run(restarted.run_once(render)) == 1
     assert restarted.read(kept.id) == _PDF
     assert not key.is_symlink()
@@ -449,9 +449,52 @@ def test_unavailable_generation(
     assert asyncio.run(worker.run_once(render)) == 2
     assert bins.remove(store, deleted.id)
     with mock.patch.object(
-        gallery_files, "generation", side_effect=PermissionError
+        gallery_generation, "generation", side_effect=PermissionError
     ):
         assert asyncio.run(worker.run_once(render)) == 0
         assert worker.read(kept.id) is None
     assert not (data_directory / "gallery" / f"{deleted.id}.pdf").exists()
     assert worker.read(kept.id) == _PDF
+
+
+@pytest.mark.parametrize(
+    "occupied",
+    [
+        "gallery",
+        "gallery.key",
+        "gallery.key.part",
+        "gallery.retired",
+        "gallery.owner",
+    ],
+)
+def test_collision(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    occupied: str,
+) -> None:
+    """First start, binning and recovery leave unrelated files intact."""
+    template = store.add(stores.template(stores.LETTER), stores.LETTER)
+    folders = backups.Folders(data_directory, data_directory.parent / "backup")
+    folders.backup.mkdir()
+    name = folders.save()
+    target = data_directory / occupied
+    if occupied == "gallery":
+        target.mkdir()
+        paths = [
+            target / entry
+            for entry in ("stage", "retired", f"{template.id}.pdf")
+        ]
+    else:
+        paths = [target]
+    for path in paths:
+        path.write_bytes(b"x" * 32)
+    worker = gallery.Gallery(store, data_directory)
+    assert asyncio.run(worker.run_once(None)) == 0
+    assert all(path.read_bytes() == b"x" * 32 for path in paths)
+    bins.of(store, bins.Clock()).move(template.id)
+    assert folders.run("restore", name).code == 0
+    assert all(path.read_bytes() == b"x" * 32 for path in paths)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 0
+    render.assert_not_awaited()
+    assert all(path.read_bytes() == b"x" * 32 for path in paths)

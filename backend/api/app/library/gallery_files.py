@@ -13,13 +13,12 @@ import struct
 import typing
 import uuid
 
-from app import errors
-from app.library import file_folder
+from app.library import gallery_generation
+from app.library import gallery_ownership
 from app.library.database import gallery_queue
 from app.library.database import operations
 
 _MAX = 25 * 1024**2
-_RECIPE = "blank-pdf-1"
 
 
 @contextlib.contextmanager
@@ -31,9 +30,10 @@ def opened(directory: pathlib.Path, *, create: bool = False) -> Iterator[int]:
     """
     path = directory / "gallery"
     if create:
-        path.mkdir(mode=0o700, exist_ok=True)
+        gallery_ownership.initialize(directory)
     folder = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
+        gallery_ownership.verify(directory, folder)
         yield folder
     finally:
         os.close(folder)
@@ -170,14 +170,7 @@ def revoke(directory: pathlib.Path, identifier: uuid.UUID) -> None:
         # A detached or read-only store may still have a running lease.
         # Retire its generation beside the original database instead.
         pass
-    try:
-        (directory / "gallery.key").rename(directory / "gallery.retired")
-    except FileNotFoundError:
-        pass
-    except OSError as error:
-        raise errors.StorageError(
-            "Could not retire the gallery lease."
-        ) from error
+    gallery_generation.retire(directory)
 
 
 def claim(folder: int, identifier: uuid.UUID) -> None:
@@ -197,10 +190,6 @@ def _obsolete(folder: int, name: str, tag: bytes) -> bool:
         os.close(descriptor)
 
 
-class _InvalidKeyError(OSError):
-    """The gallery key is damaged or is a link."""
-
-
 def sweep(
     folder: int, database: operations.Database, directory: pathlib.Path
 ) -> None:
@@ -208,8 +197,8 @@ def sweep(
     retired = False
     tag = None
     try:
-        tag = hashlib.sha256(generation(directory)).digest()
-    except FileNotFoundError, _InvalidKeyError:
+        tag = hashlib.sha256(gallery_generation.generation(directory)).digest()
+    except FileNotFoundError, gallery_generation.InvalidKeyError:
         retired = True
     except OSError:
         # A temporary read failure gives no evidence against live records.
@@ -227,51 +216,3 @@ def sweep(
                 )
             if remove:
                 os.unlink(name, dir_fd=folder)
-
-
-def invalidate(library: file_folder.FileFolder) -> None:
-    """Retires the gallery before a backup replaces the database."""
-    try:
-        (library.directory / "gallery.key").unlink()
-    except FileNotFoundError:
-        return
-    library.flush()
-
-
-def _read_key(path: pathlib.Path) -> bytes:
-    try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except OSError as error:
-        if error.errno == errno.ELOOP:
-            raise _InvalidKeyError from error
-        raise
-    with os.fdopen(descriptor, "rb") as file:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise _InvalidKeyError
-        key = file.read(33)
-    if len(key) != 32:
-        raise _InvalidKeyError
-    return key
-
-
-def generation(directory: pathlib.Path, *, create: bool = False) -> bytes:
-    """Reads the private generation key outside the detachable store.
-
-    Returns:
-        The key that authenticates records until the next restore.
-
-    Raises:
-        FileNotFoundError: The gallery is not initialized.
-        _InvalidKeyError: The key is damaged or is a link.
-    """
-    path = directory / "gallery.key"
-    try:
-        key = _read_key(path)
-    except FileNotFoundError, _InvalidKeyError:
-        if not create:
-            raise
-        (directory / "gallery.retired").unlink(missing_ok=True)
-        key = os.urandom(32)
-        file_folder.write_whole(path, key)
-        file_folder.FileFolder(directory).flush()
-    return hmac.digest(key, _RECIPE.encode(), "sha256")

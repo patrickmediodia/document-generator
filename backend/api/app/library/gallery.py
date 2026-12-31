@@ -13,6 +13,7 @@ import uuid
 
 from app import errors
 from app.library import gallery_files
+from app.library import gallery_generation
 from app.library import library_use
 from app.library import template_store
 from app.library.database import gallery_queue
@@ -99,7 +100,7 @@ class Gallery:
                 if render is None:
                     return 0
                 await _disk(
-                    gallery_files.generation, self.directory, create=True
+                    gallery_generation.generation, self.directory, create=True
                 )
                 return await self._scan(folder, render)
         except OSError, errors.StorageError, errors.LockedError:
@@ -120,7 +121,7 @@ class Gallery:
     def _claim(
         self, folder: int, version: gallery_queue.Version
     ) -> _Lease | None:
-        generation = gallery_files.generation(self.directory)
+        generation = gallery_generation.generation(self.directory)
         state = gallery_files.read(folder, generation, version)
         if isinstance(state, bytes):
             return None
@@ -173,7 +174,7 @@ class Gallery:
         with self.store.database.writing() as session:
             if gallery_queue.current(session, key) != version:
                 return False
-            if generation != gallery_files.generation(self.directory):
+            if generation != gallery_generation.generation(self.directory):
                 return False
             os.unlink(f"{key}.lease", dir_fd=folder)
             gallery_files.publish(folder, version)
@@ -206,7 +207,7 @@ class Gallery:
                 with gallery_files.opened(self.directory) as folder:
                     result = gallery_files.read(
                         folder,
-                        gallery_files.generation(self.directory),
+                        gallery_generation.generation(self.directory),
                         version,
                     )
                     return result if isinstance(result, bytes) else None
@@ -222,7 +223,9 @@ class Gallery:
             version = gallery_queue.current(session, identifier)
             if version and isinstance(
                 gallery_files.read(
-                    folder, gallery_files.generation(self.directory), version
+                    folder,
+                    gallery_generation.generation(self.directory),
+                    version,
                 ),
                 gallery_files.Failure,
             ):
