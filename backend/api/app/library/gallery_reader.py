@@ -1,4 +1,4 @@
-"""Pins verified blank PDFs and checks their eligibility for release."""
+"""Pins verified gallery outputs and checks their eligibility for release."""
 
 import dataclasses
 import hashlib
@@ -32,15 +32,18 @@ class Blank:
 
     version: gallery_queue.Version
     generation: bytes
-    pdf: bytes
+    content: bytes
+    output: gallery_files.Output
 
     def validator(self, context: str) -> str:
         """Returns an opaque strong validator for this local access context."""
-        digest = hmac.new(self.generation, b"local preview\0", "sha256")
+        digest = hmac.new(
+            self.output.key(self.generation), b"local preview\0", "sha256"
+        )
         digest.update(context.encode())
         digest.update(b"\0")
         digest.update(str(self.version).encode())
-        digest.update(self.pdf)
+        digest.update(self.content)
         return '"' + digest.hexdigest() + '"'
 
 
@@ -93,7 +96,7 @@ class Reader:
             and hashlib.sha256(content).hexdigest() == version.sha256
         )
 
-    def pin(self, identifier: uuid.UUID) -> Blank:
+    def pin(self, identifier: uuid.UUID, *, picture: bool = False) -> Blank:
         """Verifies both the source and the prepared record.
 
         Returns:
@@ -111,15 +114,25 @@ class Reader:
                 if gallery_queue.current(session, identifier) != version:
                     raise Unavailable()
                 with gallery_files.opened(self._directory) as folder:
-                    return self._read(folder, version)
+                    output = (
+                        gallery_files.Output.PNG
+                        if picture
+                        else gallery_files.Output.PDF
+                    )
+                    return self._read(folder, version, output)
         except OSError as error:
             raise Unavailable() from error
 
-    def _read(self, folder: int, version: gallery_queue.Version) -> Blank:
+    def _read(
+        self,
+        folder: int,
+        version: gallery_queue.Version,
+        output: gallery_files.Output,
+    ) -> Blank:
         generation = gallery_generation.generation(self._directory)
-        result = gallery_files.read(folder, generation, version)
+        result = gallery_files.read(folder, generation, version, output)
         if isinstance(result, bytes):
-            return Blank(version, generation, result)
+            return Blank(version, generation, result, output)
         try:
             os.stat(
                 f"{version.identifier}.lease",

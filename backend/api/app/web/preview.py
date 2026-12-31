@@ -138,7 +138,7 @@ class Transfer(fastapi.Response):
         self, scope: types.Scope, receive: types.Receive, send: types.Send
     ) -> None:
         blank, tag = await concurrency.run_in_threadpool(self._pin)
-        size = len(blank.pdf)
+        size = len(blank.content)
         interval = preview_range.select(self._request.headers, tag, size)
         await self._release(blank)
         if interval is not None and not interval:
@@ -172,7 +172,7 @@ class Transfer(fastapi.Response):
             await send(
                 {
                     "type": "http.response.body",
-                    "body": blank.pdf[start:stop],
+                    "body": blank.content[start:stop],
                     "more_body": stop < selected.stop,
                 }
             )

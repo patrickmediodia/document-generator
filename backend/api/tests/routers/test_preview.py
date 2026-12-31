@@ -9,6 +9,7 @@ import uuid
 import documents
 from fastapi import testclient
 import httpx2
+import prepared
 import pytest
 import stores
 
@@ -29,7 +30,7 @@ def _path(data_directory: pathlib.Path) -> str:
     store.prepare()
     saved = store.add(stores.template(stores.LETTER), stores.LETTER)
     worker = gallery.Gallery(store, data_directory)
-    assert asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF))) == 1
+    assert asyncio.run(worker.run_once(prepared.fixed(_PDF))) == 1
     return f"/api/templates/{saved.id}/preview"
 
 
@@ -271,9 +272,7 @@ def test_queued_upload(data_directory: pathlib.Path) -> None:
     ):
         worker = run.call_args.args[0]
         assert isinstance(worker, gallery.Gallery)
-        assert (
-            asyncio.run(worker.run_once(mock.AsyncMock(return_value=None))) == 0
-        )
+        assert asyncio.run(worker.run_once(prepared.fixed(None))) == 0
         for path in paths:
             _refused(
                 client.get(path, headers=_MARKER), 409, "preview_unavailable"
@@ -299,6 +298,6 @@ def test_queued_upload(data_directory: pathlib.Path) -> None:
             )
             return _PDF
 
-        assert asyncio.run(worker.run_once(render)) == 1
+        assert asyncio.run(worker.run_once(prepared.render(render))) == 1
         assert renders == 2
         assert client.get(paths[1], headers=_MARKER).content == _PDF

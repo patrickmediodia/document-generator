@@ -11,6 +11,7 @@ import apps
 import converter_stand_in
 import documents
 import httpx2
+import prepared
 import pytest
 from starlette import types
 import stores
@@ -92,7 +93,7 @@ async def _server(
         saved = store.add(stores.template(source, text), source)
         paths.append(f"/api/templates/{saved.id}/preview")
     worker = gallery.Gallery(store, directory)
-    assert await worker.run_once(mock.AsyncMock(return_value=_PDF)) == 2
+    assert await worker.run_once(prepared.fixed(_PDF)) == 2
     with converter_stand_in.Folders(1) as folders:
         application = apps.create(directory, converter_folders=folders.paths)
         async with application.router.lifespan_context(application) as state:

@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 import contextlib
+import enum
 import errno
 import hashlib
 import hmac
@@ -13,12 +14,43 @@ import struct
 import typing
 import uuid
 
+from app import png
 from app.library import gallery_generation
 from app.library import gallery_ownership
 from app.library.database import gallery_queue
 from app.library.database import operations
 
-_MAX = 25 * 1024**2
+_MAX_PDF_BYTES = 25 * 1024**2
+_RESERVE_BYTES = 1024**3
+_QUOTA_BYTES = 2 * 1024**3
+
+
+class Output(enum.StrEnum):
+    """The recipe, filename extension and bounds of a prepared record."""
+
+    PDF = "pdf"
+    PNG = "png"
+
+    @property
+    def limit(self) -> int:
+        """Returns the largest allowed body."""
+        return png.MAX_BYTES if self is Output.PNG else _MAX_PDF_BYTES
+
+    def key(self, generation: bytes) -> bytes:
+        """Keeps the existing PDF key and separates picture retries and data.
+
+        Returns:
+            The authentication key for this recipe.
+        """
+        if self is Output.PNG:
+            return hmac.digest(generation, b"blank-word-png-1", "sha256")
+        return generation
+
+    def valid(self, data: bytes) -> bool:
+        """Returns whether the converter produced an in-bounds record."""
+        if self is Output.PNG:
+            return png.valid(data)
+        return data.startswith(b"%PDF-") and len(data) <= self.limit
 
 
 @contextlib.contextmanager
@@ -54,27 +86,22 @@ class Failure(typing.NamedTuple):
     due: float
 
 
-def valid(pdf: bytes) -> bool:
-    """Checks the converter's output boundary.
-
-    Returns:
-        True for an in-bounds PDF.
-    """
-    return pdf.startswith(b"%PDF-") and len(pdf) <= _MAX
-
-
 def read(
-    folder: int, key: bytes, version: gallery_queue.Version
+    folder: int,
+    generation: bytes,
+    version: gallery_queue.Version,
+    output: Output,
 ) -> bytes | Failure | None:
-    """Checks the recipe, provenance, type and length of a PDF.
+    """Checks the recipe, provenance, type and length of a record.
 
     Returns:
-        A verified PDF, its retry state, or None.
+        Verified content, its retry state, or None.
 
     Raises:
         OSError: The record cannot be read.
     """
-    name = f"{version.identifier}.pdf"
+    key = output.key(generation)
+    name = f"{version.identifier}.{output}"
     try:
         descriptor = os.open(name, os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
     except OSError as error:
@@ -85,15 +112,15 @@ def read(
         status = os.fstat(descriptor)
         if (
             not stat.S_ISREG(status.st_mode)
-            or status.st_size > _MAX + 64
+            or status.st_size > output.limit + 64
             or record.read(32) != hashlib.sha256(key).digest()
         ):
             return None
         expected = record.read(32)
-        content = record.read(_MAX + 1)
+        content = record.read(output.limit + 1)
     if not hmac.compare_digest(expected, _digest(key, version, content)):
         return None
-    if valid(content):
+    if output.valid(content):
         return content
     if len(content) == 9:
         attempts, due = struct.unpack(">Bd", content)
@@ -114,14 +141,14 @@ class Budget:
         self.folder = folder
         self._used = sum(_size(folder, name) for name in os.listdir(folder))
 
-    def room(self) -> bool:
+    def room(self, output: Output) -> bool:
         """Returns whether a full staged record fits above the reserve."""
         disk = os.fstatvfs(self.folder)
-        budget = _MAX + 64 + 8 * disk.f_frsize
+        budget = output.limit + 64 + 8 * disk.f_frsize
         total = self._used + os.fstat(self.folder).st_blocks * 512
         return (
-            disk.f_bavail * disk.f_frsize >= 1024**3 + budget
-            and total + budget <= 2 * 1024**3
+            disk.f_bavail * disk.f_frsize >= _RESERVE_BYTES + budget
+            and total + budget <= _QUOTA_BYTES
         )
 
     def charge(self) -> None:
@@ -131,28 +158,32 @@ class Budget:
 
 def stage(
     folder: int,
-    key: bytes,
+    generation: bytes,
     version: gallery_queue.Version,
+    output: Output,
     result: bytes | Failure,
 ) -> None:
     """Flushes a record before taking the publication guard."""
-    pdf = result if isinstance(result, bytes) else struct.pack(">Bd", *result)
+    key = output.key(generation)
+    data = result if isinstance(result, bytes) else struct.pack(">Bd", *result)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
     with os.fdopen(
         os.open("stage", flags, 0o600, dir_fd=folder), "wb"
     ) as record:
         record.write(hashlib.sha256(key).digest())
-        record.write(_digest(key, version, pdf))
-        record.write(pdf)
+        record.write(_digest(key, version, data))
+        record.write(data)
         record.flush()
         os.fsync(record.fileno())
 
 
-def publish(folder: int, version: gallery_queue.Version) -> None:
+def publish(
+    folder: int, version: gallery_queue.Version, output: Output
+) -> None:
     """Atomically publishes the staged result."""
     os.replace(
         "stage",
-        f"{version.identifier}.pdf",
+        f"{version.identifier}.{output}",
         src_dir_fd=folder,
         dst_dir_fd=folder,
     )
@@ -208,14 +239,18 @@ def _obsolete(folder: int, name: str, tag: bytes) -> bool:
         os.close(descriptor)
 
 
-def _tag(directory: pathlib.Path) -> bytes | None:
+def _tags(directory: pathlib.Path) -> dict[str, bytes | None]:
     try:
-        return hashlib.sha256(gallery_generation.generation(directory)).digest()
+        generation = gallery_generation.generation(directory)
+        return {
+            item: hashlib.sha256(item.key(generation)).digest()
+            for item in Output
+        }
     except FileNotFoundError, gallery_generation.InvalidKeyError:
-        return b""
+        return dict.fromkeys(Output, b"")
     except OSError:
         # A temporary read failure gives no evidence against live records.
-        return None
+        return dict.fromkeys(Output)
 
 
 def sweep(
@@ -227,7 +262,7 @@ def sweep(
         OSError: An interrupted job still holds the staging slot.
     """
     blocked = False
-    tag = _tag(directory)
+    tags = _tags(directory)
     for name in os.listdir(folder):
         key, _, kind = name.partition(".")
         owned = re.fullmatch(r"[a-f0-9-]{36}", key)
@@ -236,7 +271,8 @@ def sweep(
                 os.unlink(name, dir_fd=folder)
             except OSError:
                 blocked = True
-        elif owned and kind == "pdf":
+        elif owned and kind in tags:
+            tag = tags[kind]
             with contextlib.suppress(OSError):
                 if (
                     tag == b""
