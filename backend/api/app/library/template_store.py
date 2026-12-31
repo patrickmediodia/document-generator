@@ -13,6 +13,7 @@ disk keeps what it confirms:
 - No file is removed while the database is damaged.
 """
 
+from collections.abc import Callable
 import logging
 import uuid
 
@@ -50,6 +51,7 @@ class TemplateStore:
             limit_bytes: The most that the files may take together.
         """
         self.database = database
+        self.on_commit: Callable[[], None] = lambda: None
         self.cleanup = file_cleanup.FileCleanup(database, files)
         self._files = files
         self._limit_bytes = limit_bytes
@@ -148,7 +150,11 @@ class TemplateStore:
             StorageError: The template or its file cannot be saved.
         """
         try:
-            return self._add(template, content, account)
+            kept = self._add(template, content, account)
+
+            if kept.id == template.id:
+                self.on_commit()
+            return kept
         except errors.StorageError as error:
             self.cleanup.remove(template.sha256)
             if errors.lacks_room(error):

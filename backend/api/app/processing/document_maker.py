@@ -76,10 +76,10 @@ class DocumentMaker:
         *,
         for_pdf: bool = False,
     ) -> bytes:
-        """Fills a template in two isolated runs.
+        """Fills an inspected template in isolation.
 
-        The first finds the fields, so that the answers can be checked and the
-        dates written here. The second fills them. Both have one turn.
+        One turn includes any needed discovery, checking the answers, writing
+        the dates and replacing the fields.
 
         Args:
             identifier: The template's ID.
@@ -98,7 +98,9 @@ class DocumentMaker:
             content = await concurrency.run_in_threadpool(
                 self._library.content, identifier
             )
-            scan = await self._programs.find_fields(content)
+            scan = await self._programs.find_fields(
+                checking.Source(identifier, content)
+            )
             written = await concurrency.run_in_threadpool(
                 functools.partial(prepare.make, scan, answers, for_pdf=for_pdf)
             )

@@ -146,3 +146,36 @@ class Converters:
                 again = True
             except conversation.FailedError as error:
                 raise errors.RefusedError(*FAILED) from error
+
+    def spare(self, template: uuid.UUID) -> bool:
+        """Returns whether a blank fill could use a converter now."""
+        return self._turns.spare(template)
+
+    async def prepare(self, template: uuid.UUID, blank: bytes) -> bytes | None:
+        """Borrows a converter through cleanup for one blank PDF.
+
+        Returns:
+            The PDF, or None if interrupted or no converter was free.
+
+        Raises:
+            errors.RefusedError: The conversion failed.
+        """
+        if len(blank) > wire.MAX_DOCUMENT_BYTES:
+            raise errors.RefusedError(*FAILED)
+        loan = None
+        try:
+            async with asyncio.timeout(None) as stop:
+                loan = self._turns.borrow(template, stop)
+                if loan is None:
+                    return None
+                return await loan.converter.convert(template, blank)
+        except TimeoutError, conversation.NotSentError:
+            return None
+        except conversation.FailedError as error:
+            if not self.available:
+                return None
+            raise errors.RefusedError(*FAILED) from error
+        finally:
+            if loan:
+                loan.stop = None
+                await loan.returned.wait()

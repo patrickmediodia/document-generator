@@ -39,6 +39,11 @@ class DocumentChecker(typing.Protocol):
     async def check(self, content: bytes) -> results.Accepted:
         """Finds the fields of a document that can be used."""
 
+    def remember(
+        self, identifier: uuid.UUID, sha256: str, scan: results.Accepted
+    ) -> None:
+        """Keeps the inspection of a committed upload."""
+
 
 def _require_usable[Found](found: Found | values.Binned | None) -> Found:
     """Refuses a template that cannot be opened or filled.
@@ -99,7 +104,7 @@ class TemplateLibrary:
     def _keep(
         self, filename: str, content: bytes, scan: results.Accepted
     ) -> Uploaded:
-        scan = date_starts.settle(scan)
+        settled = date_starts.settle(scan)
         template = api_models.Template(
             may_delete=True,
             uploaded_by=self._account.name if self._account else None,
@@ -107,10 +112,11 @@ class TemplateLibrary:
             name=_template_name(filename),
             uploaded_at=self._clock(),
             sha256=hashlib.sha256(content).hexdigest(),
-            fields=scan.fields,
-            notices=scan.notices,
+            fields=settled.fields,
+            notices=settled.notices,
         )
         kept = self._store.add(template, content, self._account)
+        self._programs.remember(kept.id, template.sha256, scan)
         return Uploaded(kept, was_stored=kept.id != template.id)
 
     async def add(self, filename: str, content: bytes) -> Uploaded:

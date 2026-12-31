@@ -1,6 +1,6 @@
 """The operations on templates and the list of their files."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 import contextlib
 import json
 import logging
@@ -356,13 +356,20 @@ class Database:
     block, at a start.
     """
 
-    def __init__(self, database: adapter.Adapter) -> None:
+    def __init__(
+        self,
+        database: adapter.Adapter,
+        *,
+        revoke: Callable[[uuid.UUID], None] | None = None,
+    ) -> None:
         """Sets which database is used.
 
         Args:
             database: Opens it, and does what only it can.
+            revoke: Retires a running gallery job before a move.
         """
         self.adapter = database
+        self.revoke = revoke
         # A database's own waiting is not first come, first served.
         self._changing = threading.Lock()
 

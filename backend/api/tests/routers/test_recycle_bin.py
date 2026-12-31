@@ -371,12 +371,12 @@ def test_a_fill_that_has_started_finishes(
     real = checking.DocumentPrograms.find_fields
 
     async def deleted_meanwhile(
-        programs: checking.DocumentPrograms, content: bytes
+        programs: checking.DocumentPrograms, source: checking.Source
     ) -> object:
         await asyncio.to_thread(_delete, client, template.id)
         removed = await asyncio.to_thread(_delete_for_good, client, template.id)
         assert removed.status_code == 204
-        return await real(programs, content)
+        return await real(programs, source)
 
     monkeypatch.setattr(
         checking.DocumentPrograms, "find_fields", deleted_meanwhile

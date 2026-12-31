@@ -4,7 +4,9 @@ A lifespan dependency is created once when an application starts and belongs
 to that application alone.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Callable, Iterator
+import contextlib
 import datetime
 import logging
 import sys
@@ -18,6 +20,7 @@ from app.authentication import installation
 from app.backup import leftovers
 from app.library import bin_days
 from app.library import file_folder
+from app.library import gallery
 from app.library import library_use
 from app.library import recycle_bin
 from app.library import template_library
@@ -30,6 +33,7 @@ from app.processing import document_maker
 from app.processing import hourly
 from app.processing import upload_queue
 from app.processing import work_queue
+from app.processing.pdf import blank
 from app.processing.pdf import converters
 from app.word.isolation import limits
 
@@ -266,6 +270,10 @@ DocumentMakerDep = Annotated[
 
 async def get_converters(
     settings: SettingsDep,
+    store: StoreDep,
+    programs: DocumentProgramsDep,
+    queue: DocumentQueueDep,
+    clock: LifespanClockDep,
 ) -> AsyncIterator[converters.Converters]:
     """Listens for converters from startup to shutdown.
 
@@ -273,7 +281,19 @@ async def get_converters(
         The converters, which the app does not wait for.
     """
     async with converters.Converters(settings.converter_folders) as running:
-        yield running
+        worker = gallery.Gallery(store, settings.data_directory, clock)
+        renderer = blank.Renderer(programs, queue, running)
+        task = asyncio.create_task(
+            worker.run(
+                renderer.render, lambda: running.available, renderer.spare
+            )
+        )
+        try:
+            yield running
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
 
 ConvertersDep = Annotated[

@@ -534,3 +534,25 @@ def test_answers_a_document_that_is_lost_as_the_connection_ends() -> None:
             assert await turns.take(_TEMPLATE, loop.time()) is taken
 
     asyncio.run(run())
+
+
+def test_preparation_yields_until_ready() -> None:
+    """A waiting download stops preparation and waits through cleanup."""
+
+    async def scenario(
+        running: converters.Converters, stand_in: converter_stand_in.StandIn
+    ) -> None:
+        blank = asyncio.create_task(running.prepare(_TEMPLATE, b"PK blank"))
+        assert await stand_in.read_document() == b"PK blank"
+        download = _convert(running)
+        assert await stand_in.read_line() == b"stop"
+        assert await running.prepare(_TEMPLATE, b"PK retry") is None
+        await stand_in.send(b"failed\n")
+        assert not blank.done()
+        await stand_in.send(b"ready\n")
+        assert await stand_in.read_document() == _DOCUMENT
+        assert await blank is None
+        await stand_in.answer()
+        assert await download == converter_stand_in.PDF
+
+    _with_one(scenario)

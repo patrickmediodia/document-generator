@@ -155,6 +155,8 @@ class Bin:
         )
         with self._database.writing() as session:
             people.require_delete(session, identifier, account)
+            if self._database.revoke is not None:
+                self._database.revoke(identifier)
             session.execute(change, execution_options=_NO_SYNC)
             found = sa.select(tables.Template.id).where(this)
             return session.scalar(found) is not None
