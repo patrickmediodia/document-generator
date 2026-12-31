@@ -4,6 +4,8 @@ import {failureOf} from '@/lib/api-failure';
 import {fetchWithin} from '@/lib/api-config';
 
 async function request(id: string, signal: AbortSignal, check?: string) {
+  const timeoutMs = 10_000;
+  const maxBytes = 128 * 1024;
   signal.throwIfAborted();
   return getThumbnail({
     path: {template_id: id},
@@ -15,7 +17,11 @@ async function request(id: string, signal: AbortSignal, check?: string) {
     cache: 'no-store',
     redirect: 'error',
     parseAs: 'blob',
-    fetch: fetchWithin(10_000, check === undefined ? [200] : [204]),
+    fetch: fetchWithin(
+      timeoutMs,
+      check === undefined ? [200] : [204],
+      maxBytes,
+    ),
     throwOnError: true,
   });
 }
@@ -24,7 +30,6 @@ function fullPng(headers: Headers, size: number) {
   return (
     headers.get('content-type') === 'image/png' &&
     headers.get('content-length') === String(size) &&
-    size <= 128 * 1024 &&
     !headers.has('content-range') &&
     !headers.has('content-encoding') &&
     !headers.has('content-disposition')
@@ -32,6 +37,7 @@ function fullPng(headers: Headers, size: number) {
 }
 
 async function decode(file: Blob) {
+  const maxSidePx = 512;
   const prefix = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
   const header = new DataView(await file.slice(0, 24).arrayBuffer());
   const width = header.getUint32(16);
@@ -40,8 +46,8 @@ async function decode(file: Blob) {
     !prefix.every((byte, offset) => header.getUint8(offset) === byte) ||
     width === 0 ||
     height === 0 ||
-    width > 512 ||
-    height > 512
+    width > maxSidePx ||
+    height > maxSidePx
   ) {
     throw new Error('Invalid thumbnail header');
   }

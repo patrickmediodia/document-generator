@@ -4,6 +4,7 @@ import {Blob} from 'node:buffer';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import {idOf, refusal} from '@/lib/api-answers.test-helper';
+import {ended} from '@/lib/ended.test-helper';
 import {serveApi} from '@/lib/api-server.test-helper';
 
 import {loadThumbnail} from './load-thumbnail';
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.stubGlobal('createImageBitmap', decode);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -56,6 +58,60 @@ test('allows both limits, then checks the same opaque tag once', async () => {
   ).resolves.toBe(bitmap);
   expect(calls).toStrictEqual([null, '"first"']);
 });
+
+test.each([
+  ['cancelled', (caller: AbortController) => caller.abort(), 0],
+  ['unanswered', () => undefined, 10_000],
+] as const)('stops a stalled body when %s', async (kind, leave, elapsedMs) => {
+  vi.useFakeTimers();
+  const cancel = vi.fn<() => void>();
+  const stream = new ReadableStream<Uint8Array>({cancel});
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response(stream)));
+  const caller = new AbortController();
+  const result = ended(loadThumbnail(id, caller.signal, () => undefined));
+  await vi.advanceTimersByTimeAsync(0);
+  leave(caller);
+  await vi.advanceTimersByTimeAsync(elapsedMs);
+
+  expect(cancel).toHaveBeenCalledOnce();
+  await expect(result).resolves.toStrictEqual({kind});
+});
+
+test.each([
+  ['oversized declaration', {headers: {'content-length': '131073'}}, 0],
+  ['false length', {headers: {'content-length': '131072'}}, 2],
+  ['refusal without length', {status: 409}, 2],
+] as const)(
+  'stops reading at the byte limit for %s',
+  async (_reason, init, expectedReads) => {
+    const cancel = vi.fn<() => void>();
+    const chunks = [png(), new Uint8Array(1)];
+    let reads = 0;
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          const chunk = chunks[reads];
+          reads += 1;
+          if (chunk) {
+            controller.enqueue(chunk);
+          } else {
+            controller.close();
+          }
+        },
+        cancel,
+      },
+      {highWaterMark: 0},
+    );
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(stream, init)));
+
+    await expect(
+      loadThumbnail(id, new AbortController().signal, () => undefined),
+    ).rejects.toThrow(Error);
+    expect(reads).toBe(expectedReads);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(decode).not.toHaveBeenCalled();
+  },
+);
 
 test.each([
   ['wrong media', () => file(png(), {'content-type': 'image/jpeg'})],

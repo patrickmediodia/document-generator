@@ -51,6 +51,7 @@ export function Thumbnail({
     if (!card || !canvasRef.current) {
       return undefined;
     }
+    const maxPendingRetries = 1;
     let pending = 0;
     function show(nearby: boolean) {
       if (!nearby && canvasRef.current) {
@@ -61,7 +62,7 @@ export function Thumbnail({
       }
     }
     async function load(signal: AbortSignal, checkDistance: () => void) {
-      if (pending >= 2 || !canvasRef.current) {
+      if (pending > maxPendingRetries || !canvasRef.current) {
         return;
       }
       try {

@@ -6,8 +6,9 @@ const waiting = new Set<() => Promise<void>>();
 let running = 0;
 
 function startNext() {
+  const maxInFlight = 2;
   const next = waiting.values().next().value;
-  if (!next || running >= 2) {
+  if (!next || running >= maxInFlight) {
     return;
   }
   waiting.delete(next);
