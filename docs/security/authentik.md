@@ -147,10 +147,12 @@ For Microsoft cancellation, invitations and WebAuthn, run the
      value=$(openssl rand -hex 32) || exit 1
      printf 'TRIAL_%s=%s\n' "$name" "$value"
    done >"$trial/vars"
-   docker compose up -d --wait --wait-timeout 1200
+   docker compose up -d
    ```
 
-2. Wait for the default flows and scope mappings to appear in the admin
+2. Wait until `docker compose ps` shows all three services healthy.
+   Migrations can take longer than the first health checks.
+   Wait for the default flows and scope mappings to appear in the admin
    interface at <http://127.0.0.1:18559> (user `akadmin`, password
    `TRIAL_ADMIN_PASSWORD` from the private file). Apply the
    [blueprint](../../tests/sign-in/authentik/trial.yaml) once. Check for
@@ -216,8 +218,10 @@ the whole instance. Its Microsoft stand-in always refuses access.
    ```
 
 3. Wait for all three services to be healthy. Migrations can take longer
-   than the first health checks. Apply each blueprint once. Stop on any
-   validation failure, even if the exit status is zero.
+   than the first health checks. As in [local trial step 2](#run-a-local-trial),
+   wait for the default flows and scope mappings at <http://localhost:18559>.
+   Apply each blueprint once. Stop on any validation failure, even if the
+   exit status is zero.
 
    ```sh
    for file in trial choices invited branding

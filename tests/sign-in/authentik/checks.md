@@ -31,8 +31,8 @@ verification. Keep its credentials in memory only.
 3. With a fresh member, cancel WebAuthn setup. Check that neither service
    has signed you in. Complete setup, then end the provider session. Try
    again without the key, then with it. Repeat for the administrator.
-4. Run the [access checks](../../../docs/security/authentik.md#check-access) with the
-   three seeded accounts. Repeat sign-in and logout in the same context.
+4. Use the three seeded accounts for the local [role and revocation checks](../../../docs/security/authentik.md#check-access).
+   Skip Microsoft. Repeat sign-in and logout in the same context.
    Confirm that ending all provider sessions ends access across browsers.
 5. Compare the [provider settings](../../../docs/security/authentik.md#provider-settings)
    with the original trial. Check the exact discovery issuer against the
@@ -48,12 +48,14 @@ verification. Keep its credentials in memory only.
 Repeat at 320 and 1280 CSS pixels, in light and dark mode, then at 200%
 zoom. Check the heading, both paths, alerts, WebAuthn and recovery for
 clipping, contrast and visible focus. Record the rendered fonts and any
-wrapping. Compare sign-in with the approved preview in both themes.
+wrapping. Check that the entire cancellation message and its dismiss
+button fit the screen. Dismiss it with the keyboard. Compare sign-in
+with the approved preview in both themes.
 
 Check that the paper and pen appear on the panel and browser tab. In dark
 mode, check that neither the logo nor the wide illustration has rings.
 Resize across 1120 CSS pixels at default zoom. Check that the illustration
 disappears on the narrow side and never overlaps the form or footer.
 
-Block the trial artwork and remove the custom brand CSS in the trial
-admin interface. Reload and repeat the readability checks.
+Repeat with artwork blocked, with custom brand CSS removed in the trial
+admin interface, then with both unavailable. Reload after each change.
