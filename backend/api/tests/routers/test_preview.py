@@ -6,6 +6,7 @@ import re
 from unittest import mock
 import uuid
 
+import documents
 from fastapi import testclient
 import httpx2
 import pytest
@@ -252,3 +253,52 @@ def test_lost_storage(path: str, data_directory: pathlib.Path) -> None:
         _refused(client.get(path, headers=_MARKER), 409, "preview_unavailable")
         record.with_suffix(".lease").touch()
         _refused(client.get(path, headers=_MARKER), 409, "preview_pending")
+
+
+def test_queued_upload(data_directory: pathlib.Path) -> None:
+    """A second upload waits for the first render without a lease."""
+    store = stores.store(data_directory)
+    store.prepare()
+    paths = []
+    for name in ("First", "Second"):
+        source = documents.docx(documents.paragraph(name))
+        saved = store.add(stores.template(source, name), source)
+        paths.append(f"/api/templates/{saved.id}/preview")
+    paths.sort()
+    with (
+        mock.patch.object(gallery.Gallery, "run", autospec=True) as run,
+        stores.client(data_directory) as client,
+    ):
+        worker = run.call_args.args[0]
+        assert isinstance(worker, gallery.Gallery)
+        assert (
+            asyncio.run(worker.run_once(mock.AsyncMock(return_value=None))) == 0
+        )
+        for path in paths:
+            _refused(
+                client.get(path, headers=_MARKER), 409, "preview_unavailable"
+            )
+        renders = 0
+
+        async def render(identifier: uuid.UUID, _: bytes) -> bytes:
+            nonlocal renders
+            renders += 1
+            assert f"/api/templates/{identifier}/preview" == paths[renders - 1]
+            if renders == 1:
+                for path in paths:
+                    _refused(
+                        client.get(path, headers=_MARKER),
+                        409,
+                        "preview_pending",
+                    )
+                return b""
+            _refused(
+                client.get(paths[0], headers=_MARKER),
+                409,
+                "preview_unavailable",
+            )
+            return _PDF
+
+        assert asyncio.run(worker.run_once(render)) == 1
+        assert renders == 2
+        assert client.get(paths[1], headers=_MARKER).content == _PDF

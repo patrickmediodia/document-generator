@@ -286,12 +286,23 @@ DocumentMakerDep = Annotated[
 ]
 
 
+async def get_gallery(
+    settings: SettingsDep, store: StoreDep, clock: LifespanClockDep
+) -> gallery.Gallery:
+    """Returns the gallery shared by preparation and preview requests."""
+    return gallery.Gallery(store, settings.data_directory, clock)
+
+
+GalleryDep = Annotated[
+    gallery.Gallery, fastapi.Depends(get_gallery, scope="lifespan")
+]
+
+
 async def get_converters(
     settings: SettingsDep,
-    store: StoreDep,
+    worker: GalleryDep,
     programs: DocumentProgramsDep,
     queue: DocumentQueueDep,
-    clock: LifespanClockDep,
 ) -> AsyncIterator[converters.Converters]:
     """Listens for converters from startup to shutdown.
 
@@ -299,7 +310,6 @@ async def get_converters(
         The converters, which the app does not wait for.
     """
     async with converters.Converters(settings.converter_folders) as running:
-        worker = gallery.Gallery(store, settings.data_directory, clock)
         renderer = blank.Renderer(programs, queue, running)
         task = asyncio.create_task(
             worker.run(

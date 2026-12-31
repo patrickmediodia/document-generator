@@ -4,7 +4,6 @@ import uuid
 
 import fastapi
 
-from app.library import gallery_reader
 from app.routers import error_responses
 from app.web import dependencies
 from app.web import preview
@@ -219,12 +218,10 @@ the attempt. Require a fresh open.""",
 async def get_preview(
     template_id: uuid.UUID,
     request: fastapi.Request,
-    settings: dependencies.SettingsDep,
-    store: dependencies.StoreDep,
+    worker: dependencies.GalleryDep,
     slots: dependencies.BlankTransfers,
 ) -> fastapi.Response:
     """Returns the requested blank PDF or a display check."""
-    reader = gallery_reader.Reader(store, settings.data_directory)
     return await preview.Transfer(
-        request, reader, template_id, slots
+        request, worker.reader, template_id, slots
     ).response()

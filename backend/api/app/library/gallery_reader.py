@@ -53,6 +53,7 @@ class Reader:
         """Uses the store already held by the application."""
         self._store = store
         self._directory = directory
+        self.queued: tuple[gallery_queue.Version, ...] = ()
 
     def _active(self, identifier: uuid.UUID) -> gallery_queue.Version:
         with self._store.database.reading() as session:
@@ -81,6 +82,17 @@ class Reader:
         ):
             raise Unavailable()
 
+    def intact(self, version: gallery_queue.Version) -> bool:
+        """Returns whether the stored original matches the committed version."""
+        try:
+            content = self._store.content(version.identifier)
+        except errors.DamagedFileError:
+            return False
+        return (
+            isinstance(content, bytes)
+            and hashlib.sha256(content).hexdigest() == version.sha256
+        )
+
     def pin(self, identifier: uuid.UUID) -> Blank:
         """Verifies both the source and the prepared record.
 
@@ -93,18 +105,14 @@ class Reader:
         """
         version = self._active(identifier)
         try:
-            source = self._store.content(identifier)
-            if (
-                not isinstance(source, bytes)
-                or hashlib.sha256(source).hexdigest() != version.sha256
-            ):
+            if not self.intact(version):
                 raise Unavailable()
             with self._store.database.writing() as session:
                 if gallery_queue.current(session, identifier) != version:
                     raise Unavailable()
                 with gallery_files.opened(self._directory) as folder:
                     return self._read(folder, version)
-        except (errors.DamagedFileError, OSError) as error:
+        except OSError as error:
             raise Unavailable() from error
 
     def _read(self, folder: int, version: gallery_queue.Version) -> Blank:
@@ -119,7 +127,8 @@ class Reader:
                 follow_symlinks=False,
             )
         except FileNotFoundError as error:
-            raise Unavailable() from error
+            if result is not None or version not in self.queued:
+                raise Unavailable() from error
         raise errors.RefusedError(
             api_models.ErrorCode.PREVIEW_PENDING,
             "This preview is being prepared. Try again later.",
