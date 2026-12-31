@@ -15,8 +15,10 @@ _CORNER = bytes.fromhex("fffaeb")
 
 def _spans(inset: int) -> tuple[range, ...]:
     """Returns the pixels covered by the four 160 to 196 pt Letter bars."""
-    start = math.floor(160 * HEIGHT / 792)
-    stop = math.ceil(196 * HEIGHT / 792)
+    letter_height_pt = 792
+    pixels_per_point = HEIGHT / letter_height_pt
+    start = math.floor(160 * pixels_per_point)
+    stop = math.ceil(196 * pixels_per_point)
     left = range(start * WIDTH, stop * WIDTH, WIDTH)
     top = range(start, stop)
     return (
@@ -41,34 +43,60 @@ _END_LIMIT = 160
 def _bars(rgb: list[bytes], *, png: bool) -> set[int]:
     """Returns the ink mask, allowing lighter antialiased endpoints."""
     ink: set[int] = set()
-    left, right, top, bottom = _spans(0)
-    for edge, inner in zip((left, right, top, bottom), _spans(1), strict=True):
+    flush = _spans(0)
+    left, right, _, bottom = flush
+    for edge, inner in zip(flush, _spans(1), strict=True):
         movable = png and edge in (right, bottom)
-        mark = inner if movable and max(rgb[inner[1]]) < _INK_LIMIT else edge
-        for i in mark:
-            limit = _END_LIMIT if i in (mark[0], mark[-1]) else _INK_LIMIT
-            failures.require(max(rgb[i]) < limit, "lost edge mark")
+        mark = edge
+        if movable and max(rgb[inner[1]]) < _INK_LIMIT:
+            mark = inner
+        for pixel in mark:
+            endpoint = pixel in (mark[0], mark[-1])
+            limit = _END_LIMIT if endpoint else _INK_LIMIT
+            failures.require(max(rgb[pixel]) < limit, "lost edge mark")
         ink.update(mark)
         if not png and edge in (left, right):
             ink.update(inner)
     return ink
 
 
+def _check_pdf(rgb: list[bytes], color: bytes) -> None:
+    """Allows only the reference PDF's right-edge blend on yellow."""
+    right_blend = bytes.fromhex("fff7de")
+    ink = _bars(rgb, png=False)
+    for index, pixel in enumerate(rgb):
+        if index in ink or pixel == color:
+            continue
+        failures.require(
+            color == _YELLOW
+            and index % WIDTH == WIDTH - 1
+            and pixel == right_blend,
+            "PDF paper changed",
+        )
+
+
 def _check_png(rgb: list[bytes], color: bytes) -> None:
     """Checks every paper pixel including the two outer bands."""
     ink = _bars(rgb, png=True)
-    for i, pixel in enumerate(rgb):
-        if pixel == color or i in ink:
+    for index, pixel in enumerate(rgb):
+        if pixel == color or index in ink:
             continue
-        y, x = divmod(i, WIDTH)
+        y, x = divmod(index, WIDTH)
         if x == WIDTH - 1 or y == HEIGHT - 1:
             failures.require(pixel == _WHITE, "changed outer edge")
             continue
-        right = x == WIDTH - 2 and rgb[i + 1] == _WHITE
-        bottom = y == HEIGHT - 2 and rgb[i + WIDTH] == _WHITE
-        blend = _CORNER if right and bottom else _RIGHT if right else _BOTTOM
+        right = x == WIDTH - 2 and rgb[index + 1] == _WHITE
+        bottom = y == HEIGHT - 2 and rgb[index + WIDTH] == _WHITE
+        if right and bottom:
+            blend = _CORNER
+        elif right:
+            blend = _RIGHT
+        elif bottom:
+            blend = _BOTTOM
+        else:
+            blend = None
         failures.require(
-            color == _YELLOW and (right or bottom) and pixel == blend,
+            color == _YELLOW and pixel == blend,
             f"changed paper at {x}, {y}",
         )
 
@@ -86,8 +114,10 @@ def _faults(rgb: list[bytes], color: bytes) -> None:
     ]
     if color == _YELLOW:
         # Keep injected strips clear of ink so only the paper check can fail.
-        column = range(WIDTH - 2, 100 * WIDTH, WIDTH)
-        row = range((HEIGHT - 2) * WIDTH, (HEIGHT - 2) * WIDTH + 100)
+        strip_length = 100
+        column = range(WIDTH - 2, strip_length * WIDTH, WIDTH)
+        row_start = (HEIGHT - 2) * WIDTH
+        row = range(row_start, row_start + strip_length)
         cases.extend(
             [
                 ("second white column", column, _WHITE),
@@ -96,6 +126,7 @@ def _faults(rgb: list[bytes], color: bytes) -> None:
                 ("third row", _shift(row, -WIDTH), _BOTTOM),
             ]
         )
+
     for name, indexes, value in cases:
         damaged = rgb.copy()
         for index in indexes:
@@ -109,19 +140,19 @@ def _faults(rgb: list[bytes], color: bytes) -> None:
 
 
 def check(pdf: bytes, png: bytes, label: str) -> None:
-    """Checks both full Letter images and exercises the negative controls."""
+    """Checks both full Letter images and exercises the negative controls.
+
+    Args:
+        pdf: Page one rasterized as packed RGB.
+        png: Decoded Writer pixels in the same order.
+        label: "paper" for yellow or "white" for plain Letter.
+
+    Raises:
+        failures.CheckError: Paper or marks changed, or damage went undetected.
+    """
     color = _YELLOW if label == "paper" else _WHITE
     reference = [pdf[i : i + 3] for i in range(0, len(pdf), 3)]
-    ink = _bars(reference, png=False)
-    for i, pixel in enumerate(reference):
-        if i in ink or pixel == color:
-            continue
-        failures.require(
-            color == _YELLOW
-            and i % WIDTH == WIDTH - 1
-            and pixel == bytes.fromhex("fff7de"),
-            "PDF paper changed",
-        )
     image = [png[i : i + 3] for i in range(0, len(png), 3)]
+    _check_pdf(reference, color)
     _check_png(image, color)
     _faults(image, color)
