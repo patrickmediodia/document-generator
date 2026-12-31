@@ -154,6 +154,8 @@ extend-select = [
 "converter/tests/**" = ["EXE001", "S101", "S108", "S311", "S603"]
 # The places in a container's memory are what the converter works with.
 "converter/converter_service/*.py" = ["S108", "TID251"]
+# This probe runs inside the converter and imports only that service.
+"../tests/container/thumbnails/export.py" = ["TID251"]
 # Its package builder takes one argument for each thing a test can change.
 "api/tests/**/documents.py" = ["PLR0913"]
 # It starts the server as the container does.
