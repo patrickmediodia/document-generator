@@ -59,6 +59,7 @@ measure() {
 }
 
 docker build -f "$recipe" --target test -t "$tag-test" .
+docker build -f docker/app.Dockerfile -t "$tag-reader" .
 archive=("$lock"/draw/libreoffice-draw-nogui_*.deb)
 mv "${archive[0]}" "$work/saved"
 reject missing
@@ -88,6 +89,9 @@ for pass in 1 2; do
   done
   comm -13 <(grep '^pkg ' "$work/prior$pass" | sort) <(grep '^pkg ' "$work/draw$pass" | sort)
   measure draw
+  timeout 150 "${run[@]}" "$tag-reader" python -c "$(cat evidence/blank.py)" "$(cat evidence/sizing.py)" \
+    | timeout 150 "${run[@]}" "$tag-draw" python -u -c "$(cat evidence/export.py)" blank \
+    | timeout 150 "${run[@]}" "$tag-test" python -I -c "$(cat evidence/compare.py)" blank
   docker tag "$tag-prior" "$tag-pdf"
   test "$(docker image inspect "$tag-prior" -f '{{.Id}}')" = "$(docker image inspect "$tag-pdf" -f '{{.Id}}')"
   measure pdf

@@ -67,7 +67,8 @@ def compare(line: str) -> None:
     assert b"Pages: 2" in b" ".join(info.split())
     for page in ("1", "2"):
         raster = subprocess.check_output(
-            ["pdftoppm", "-f", page, "-singlefile", "-scale-to", "512", "-"], input=pdf
+            ["pdftoppm", "-f", page, "-singlefile", "-scale-to", "512", "-"],
+            input=pdf,
         )
         signature, dimensions, depth, rgb = raster.split(b"\n", 3)
         assert signature == b"P6" and depth == b"255"
@@ -80,7 +81,9 @@ def compare(line: str) -> None:
             continue
         assert red > 20 and blue == 0
         if pictures:
-            image = pixels(base64.b64decode(pictures[0], validate=True), width, height)
+            image = pixels(
+                base64.b64decode(pictures[0], validate=True), width, height
+            )
             red, blue = markers(image)
             print("png", width, height, red, blue)
             assert (
@@ -90,8 +93,89 @@ def compare(line: str) -> None:
             )
 
 
+def positions(rgb: bytes, width: int, height: int) -> tuple[int, ...]:
+    """Returns first-page marker bounds, rejecting switched or extra colors."""
+    red = []
+    green = []
+    for i, (r, g, b) in enumerate(
+        zip(rgb[::3], rgb[1::3], rgb[2::3], strict=True)
+    ):
+        assert b <= max(r, g) + 60
+        if r > max(g, b) + 60:
+            red.append(i)
+        if g > max(r, b) + 60:
+            green.append(i)
+    assert len(red) > 20 and len(green) > 20
+    assert max(red) // width < height // 4 and min(green) // width > height // 3
+    return tuple(
+        value
+        for group in (red, green)
+        for value in (
+            min(i % width for i in group),
+            max(i % width for i in group),
+            min(group) // width,
+            max(group) // width,
+        )
+    )
+
+
+def blank(line: str) -> None:
+    """Checks paper, privacy and static marks against actual blank PDF output."""
+    label, x, y, encoded, picture = line.split()
+    width, height = int(x), int(y)
+    assert min(width, height) > 0 and max(width, height) == 512
+    pdf = base64.b64decode(encoded, validate=True)
+    text = subprocess.check_output(["pdftotext", "-", "-"], input=pdf)
+    assert [p.split() for p in text.split(b"\f")] == [
+        [b"FIRST", b"STATIC"],
+        [b"LAST"],
+        [],
+    ]
+    raster = subprocess.check_output(
+        ["pdftoppm", "-f", "1", "-singlefile", "-scale-to", "512", "-"],
+        input=pdf,
+    )
+    signature, dimensions, depth, rgb = raster.split(b"\n", 3)
+    assert signature == b"P6" and depth == b"255"
+    w, h = map(int, dimensions.split())
+    assert abs(w - width) <= 1 and abs(h - height) <= 1
+    png = base64.b64decode(picture, validate=True)
+    assert len(png) <= 131072
+    image = pixels(png, width, height)
+    reference = positions(rgb, w, h)
+    measured = positions(image, width, height)
+    print(label, width, height, len(png), reference, measured)
+    assert all(
+        abs(a - b) <= 4 for a, b in zip(reference, measured, strict=True)
+    )
+    white = b"\xff" * 3
+    if label == "paper":
+        yellow = b"\xff\xf2\xcc"
+        assert rgb[:3] == rgb[-6:-3] == image[:3] == yellow
+        assert rgb.count(white) == 0
+        assert image[-3 * width :] == white * width
+        assert all(
+            image[i - 3 : i] == white
+            for i in range(3 * width, len(image) + 1, 3 * width)
+        )
+        assert image.count(white) == width + height - 1
+        print(
+            "Fallback required: white right and bottom edge", width + height - 1
+        )
+        return
+    assert (
+        label == "safe"
+        and rgb[:3] == rgb[-3:] == image[:3] == image[-3:] == white
+    )
+
+
 if __name__ == "__main__":
     lines = sys.stdin.readlines()
+    if sys.argv[1:] == ["blank"]:
+        assert [line.split()[0] for line in lines] == ["safe"] * 4 + ["paper"]
+        for record in lines:
+            blank(record)
+        sys.exit(0)
     assert len(lines) == 3
     for record in lines:
         compare(record)
