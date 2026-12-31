@@ -239,10 +239,13 @@ CI's checks are named in groups:
 | `Security / code scan (actions)`, `(javascript-typescript)` and `(python)` | CodeQL |
 | `Security / packages` | GitHub's dependency review |
 | `Tests / arm` | `test-arm.sh` |
-| `Tests / browser` | `test-browser.sh` |
+| `Tests / browser 1`, `Tests / browser 2` | One [shard](#browser-tests) of `test-browser.sh` each |
+| `Tests / browser` | Requires both shards to pass |
 | `Tests / proofs` | `check-proofs.sh` |
 | `Tests / sign-in with Dex` | `test-sign-in.sh` |
-| `Tests / unit` | `test-unit.sh` |
+| `Tests / page` | `test-unit.sh page` |
+| `Tests / backend` | `test-unit.sh backend` with [live pytest results](verification.md#find-a-pytest-case) |
+| `Tests / unit` | Requires both suites and publishes [coverage](#coverage) |
 
 Two of them run only on GitHub, for every pull request:
 
@@ -312,7 +315,7 @@ CI runs each of these on every pull request.
 [`test_database.py`](../../backend/api/tests/library/database/test_database.py) runs
 the database's operations on SQLite and on Postgres. Without Postgres its
 Postgres half is skipped, and in CI, where `CI` is set, it fails. CI's
-`Tests / unit` job starts one. To run it yourself, start a throwaway Postgres and
+`Tests / backend` job starts one. To run it yourself, start a throwaway Postgres and
 name it, in `backend/`:
 
 ```sh
@@ -333,8 +336,11 @@ page the tests run, including files that no test loads. It writes the reports
 to `coverage/`: open `coverage/backend/html/index.html` or
 `coverage/page/index.html`. Nothing fails on a percentage.
 
-In CI, the `Tests / unit` job puts both totals on the run's summary page and uploads
-the reports as `coverage`.
+To run both suites in order, use `./scripts/test-unit.sh`. CI runs them in
+parallel with ten minutes each. Each job uploads its report with the run
+attempt number. After both pass, `Tests / unit` checks both reports, adds
+the totals to the run summary and uploads `coverage`. GitHub keeps all
+three artifacts for seven days.
 
 **Code that only a child process runs is not counted.** The app checks and
 fills each document in a process of its own, so a line that only that path
@@ -422,6 +428,14 @@ on first use and after Playwright upgrades.
 ./scripts/test-browser.sh
 ```
 
+CI runs the two shards and the separate Dex suite in the same
+[Playwright image](../../scripts/ci/playwright.sh). After a Playwright upgrade,
+update the Noble tag and digest together in that script. CI checks the tag
+against the installed package before it [downloads](../../scripts/ci/download.sh)
+the image. The [discovery check](../../scripts/ci/check-browser-shards.sh)
+compares both shards with the full list and checks that one shard owns all
+screenshot tests.
+
 #### Page errors
 
 A test fails on any console error or uncaught error that it does not expect,
@@ -443,9 +457,11 @@ images come from CI and only CI compares them. A color may be off
 by 1 of 255, and blue by up to 3. Nobody sees that, and it happens between CI's
 computers.
 
-When the browser tests fail in CI, the job makes new images. If any differs from
-the commit, it uploads them all as `new-screenshots`. It stays failed until the
-right images are committed. After an intended visual change, or for a new
+If the shard that runs the screenshot tests fails, CI saves its results, then
+makes a full set of Chromium images. If any differ from the commit, CI uploads
+the set as `new-screenshots` for seven days. The failed check stays red.
+
+After an intended visual change, or for a new
 screenshot:
 
 1. Replace the images with the ones from the failed run. The run's number is the
@@ -462,10 +478,20 @@ screenshot:
 2. Look at every changed image, then commit them.
 3. In the pull request, name each changed image and why it changed.
 
-If images change twice without a code change, CI's computer has probably changed
-its fonts. Consider running the job in Playwright's own image.
+If images change twice without a code change, check whether the image or
+its fonts changed.
 
 #### Failures
+
+Open the failed shard and find `BROWSER_SEED` in the log. CI keeps traces,
+videos and screenshots for seven days in `browser-results-1` or
+`browser-results-2`. Dex uploads no diagnostics. For example, to download
+shard 2 and replay its tests with all three browsers installed, run
+
+```sh
+gh run download <run-id> --name browser-results-2
+BROWSER_SEED=42 ./scripts/test-browser.sh --shard=2/2
+```
 
 Replay failures with the seed from the test title, for example
 `BROWSER_SEED=42 ./scripts/test-browser.sh` (default seed `42`).
@@ -551,10 +577,11 @@ checks imports in tests and scripts. Both tools read
 | --- | --- |
 | Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
 | Keep PDF.js in the [reader adapter](../../frontend/src/components/pdf-viewer/adapter.ts). Only the reader loads that adapter on demand. Only the adapter may import the core, viewer module, worker URL and viewer stylesheet from PDF.js. | Run `npm --prefix frontend run lint` and the [import tests](../../frontend/eslint/imports.test.ts). On upgrades, check that the [distributed notice](../../frontend/public/pdfjs-license.txt) still covers the assets in the build. |
-| Reuse only verified inspection results. Keep answers and filled documents out of blank PDFs. | `Tests / unit` checks [inspection reuse](../../backend/api/tests/processing/test_inspections.py) and [blank rendering](../../backend/api/tests/processing/test_gallery_render.py). |
-| Clean only owned gallery files. Reject stale work, hide binned PDFs and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | `Tests / unit` runs [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py). |
+| Reuse only verified inspection results. Keep answers and filled documents out of blank PDFs. | `Tests / backend` checks [inspection reuse](../../backend/api/tests/processing/test_inspections.py) and [blank rendering](../../backend/api/tests/processing/test_gallery_render.py). |
+| Clean only owned gallery files. Reject stale work, hide binned PDFs and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | `Tests / backend` runs [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py). |
 | Keep private gallery records, keys and ownership files out of library copies. Recover originals independently. | `Containers / app` checks [backup, emergency copy and restore](../../tests/container/container_checks/backups.py). |
-| Give downloads priority over blank preparation through cleanup. | `Tests / unit` checks [fill turns](../../backend/api/tests/processing/test_queue.py), [PDF turns](../../backend/api/tests/processing/pdf/test_pdf_queue.py) and [converter reuse](../../backend/api/tests/processing/pdf/test_pdf_converters.py). |
+| Give downloads priority over blank preparation through cleanup. | `Tests / backend` checks [fill turns](../../backend/api/tests/processing/test_queue.py), [PDF turns](../../backend/api/tests/processing/pdf/test_pdf_queue.py) and [converter reuse](../../backend/api/tests/processing/pdf/test_pdf_converters.py). |
+| Require both unit suites, valid reports and a combined upload | [Workflow tests](../../scripts/ci/tests/test_unit_workflow.py) and [report tests](../../scripts/ci/tests/test_coverage_summary.py) in `./scripts/test-unit.sh backend` and CI |
 | Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
 | Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |
 
