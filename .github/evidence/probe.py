@@ -148,7 +148,7 @@ if name == "Burst":
             identifiers.update(k for k, _ in results)
             print(json.dumps(downloads))
         assert len(identifiers) == (81 if count == "4" else 17)
-    if phase == "candidate" and count == "4":
+    if phase == "candidate" and count != "0":
         from app.library import gallery
 
         worker = gallery.Gallery(
@@ -158,12 +158,13 @@ if name == "Burst":
             data,
         )
         start = time.monotonic()
-        while len(list((data / "gallery").glob("*.pdf"))) != 81:
+        while len(list((data / "gallery").glob("*.pdf"))) != len(identifiers):
             assert time.monotonic() - start < 175, "unfinished backlog"
             time.sleep(0.5)
         assert all(worker.read(uuid.UUID(k)) for k in identifiers)
         print(
-            "81 authenticated real blanks, post-burst drain s",
+            len(identifiers),
+            "authenticated real blanks, post-burst drain s",
             round(time.monotonic() - start, 2),
             file=sys.stderr,
         )

@@ -1,19 +1,22 @@
 """Drive disposable pairs of images and check traces, outputs and rollback."""
 
 import base64
+import contextlib
 import functools
 import hashlib
 import json
+import logging
 import pathlib
 import subprocess
 import time
 import uuid
+from collections.abc import Iterator
 
 import documents
 
 root = pathlib.Path(__file__).parent
-prefix = "evidence-" + uuid.uuid4().hex[:10]
-app = prefix + "-app"
+prefix: str
+app: str
 flags = [
     "--network=none",
     "--read-only",
@@ -37,8 +40,12 @@ emergency = (
 def docker(*args: str) -> bytes:
     try:
         return subprocess.check_output(["docker", *args], timeout=285)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        raise RuntimeError(f"Docker {args[0]} failed") from None
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"Docker {args[0]} exited {exc.returncode}"
+        ) from None
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"Docker {args[0]} timed out") from None
 
 
 def logs(name: str) -> bytes:
@@ -261,32 +268,19 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
             else:
                 raise RuntimeError("missing converter")
         probe(mode, name, count)
+        # On disconnect the converter kills other processes, including exec
+        # probes. Measure after requests drain and before any service stops.
         for item in started:
-            if item != app and name == "Burst":
-                for _ in range(200):
-                    if (
-                        docker(
-                            "exec",
-                            item,
-                            "python",
-                            "-c",
-                            "import os;print(len(os.listdir('/tmp')))",
-                        ).strip()
-                        == b"0"
-                    ):
-                        break
-                    time.sleep(0.1)
-            print(
+            print("checking limits", item)
+            docker(
+                "exec",
                 item,
-                docker(
-                    "exec",
-                    item,
-                    "python",
-                    "-c",
-                    (root / "limits.py").read_text(),
-                    "app" if item == app else "converter",
-                ).decode(),
+                "python",
+                "-c",
+                (root / "limits.py").read_text(),
+                "app" if item == app else "converter",
             )
+        for item in started:
             docker("stop", "-t", "70", item)
             log = logs(item)
             assert all(
@@ -358,7 +352,7 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
         )
 
 
-if __name__ == "__main__":
+def recovery() -> None:
     try:
         phase("base", 1, "Legacy")
         phase("candidate", 1, "Latest")
@@ -367,10 +361,35 @@ if __name__ == "__main__":
         phase("candidate", 1, "Upgrade")
     finally:
         docker("volume", "rm", prefix + "-data", prefix + "-private")
+
+
+@contextlib.contextmanager
+def attempt(label: str, failures: list[Exception]) -> Iterator[None]:
+    """Isolate a run's resources and report every failure at the end."""
+    global prefix, app
+    prefix = "evidence-" + uuid.uuid4().hex[:10]
+    app = prefix + "-app"
+    try:
+        yield
+    except Exception as error:
+        logging.getLogger(__name__).exception("failed %s", label)
+        error.add_note(label)
+        failures.append(error)
+    else:
+        print("passed", label)
+
+
+if __name__ == "__main__":
+    failures: list[Exception] = []
+    with attempt("recovery", failures):
+        recovery()
     for peers in [0, 1, 4]:
-        phase("base", peers)
-        phase("candidate", peers)
-        if peers:
-            phase("retry", peers)
-        phase("base", peers, "Burst")
-        phase("candidate", peers, "Burst")
+        for scenario in ("Load", "Burst"):
+            modes = ["base", "candidate"]
+            if peers and scenario == "Load":
+                modes.append("retry")
+            for mode in modes:
+                with attempt(f"{mode} {peers} {scenario}", failures):
+                    phase(mode, peers, scenario)
+    if failures:
+        raise ExceptionGroup("failed gallery evidence checks", failures)
