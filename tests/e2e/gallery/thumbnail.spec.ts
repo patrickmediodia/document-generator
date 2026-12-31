@@ -4,6 +4,7 @@ import {expect} from '@playwright/test';
 import type {Locator, Page} from '@playwright/test';
 
 import {addTemplates, test} from '../helpers/library';
+import {servePreview} from '../helpers/preview-route';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 const path = '/api/templates/*/thumbnail';
@@ -63,20 +64,89 @@ async function imageOf(card: Locator) {
   });
 }
 
-async function clearOfFocus(card: Locator) {
-  const gap = await card.evaluate((element) => {
-    const subject = element.querySelector(
-      '[aria-hidden="true"] > :not([hidden])',
-    );
-    const focus = element.querySelector('button:focus-visible');
-    if (!subject || !focus) {
-      return 0;
+async function expectFocusClear(card: Locator) {
+  const focus = card.getByRole('button', {name: /^Fingerprint /u});
+  expect(
+    await focus.evaluate((button) => button.matches(':focus-visible')),
+  ).toBe(true);
+  await expect(focus).toHaveCSS('box-shadow', /inset/u);
+  await focus.click({trial: true});
+  const clearance = await card.evaluate((item) => {
+    const info = item
+      .querySelector('button:focus-visible')
+      ?.getBoundingClientRect();
+    const text = item.querySelector('h2')?.parentElement;
+    const remove = item.querySelector('button[aria-label="Delete Offer"]');
+    const icon = item.querySelector('[aria-hidden="true"] > svg');
+    if (!info || !text || !remove) {
+      throw new Error('Missing card controls');
     }
-    return (
-      focus.getBoundingClientRect().left - subject.getBoundingClientRect().right
-    );
+    return [text, remove, ...(icon ? [icon] : [])].map((node) => {
+      const rect = node.getBoundingClientRect();
+      return Math.max(info.left - rect.right, rect.top - info.bottom);
+    });
   });
-  expect(gap).toBeGreaterThan(2);
+  expect(Math.min(...clearance)).toBeGreaterThan(2);
+}
+
+async function expectIconSurface(card: Locator, overlaps: boolean) {
+  const info = card.getByRole('button', {name: /^Fingerprint /u});
+  const surface = await info.evaluate((button) => {
+    const icon = button.querySelector('svg')?.parentElement;
+    if (!icon) {
+      throw new Error('Missing fingerprint icon');
+    }
+    return {
+      opaque: getComputedStyle(icon).backgroundColor.startsWith('rgb('),
+      icon: icon.getBoundingClientRect().width,
+      target: button.getBoundingClientRect().width,
+    };
+  });
+  expect(surface.opaque).toBe(overlaps);
+  expect(surface.icon).toBeLessThan(surface.target);
+  expect(surface.target).toBe(32);
+}
+
+async function checkPaper(card: Locator, inset: number) {
+  const crop = await card.evaluate(async (element) => {
+    const page = element.querySelector('canvas');
+    const frame = page
+      ?.closest('[aria-hidden="true"]')
+      ?.getBoundingClientRect();
+    if (!page || !frame) {
+      throw new Error('Missing thumbnail');
+    }
+    const visible = await new Promise<DOMRectReadOnly>((resolve) => {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry) {
+          observer.disconnect();
+          resolve(entry.intersectionRect);
+        }
+      });
+      observer.observe(page);
+    });
+    const box = page.getBoundingClientRect();
+    return {
+      top: visible.top - frame.top,
+      left: visible.left - frame.left,
+      right: frame.right - visible.right,
+      height: visible.height,
+      ratio: box.width / box.height,
+      start: visible.top - box.top,
+      x: visible.left + 10,
+      y: visible.top + 10,
+    };
+  });
+  expect(crop.left).toBeCloseTo(inset, 0);
+  expect(crop.right).toBeCloseTo(inset, 0);
+  expect(crop.top).toBe(inset);
+  expect(crop.start).toBe(0);
+  expect(crop.ratio).toBeCloseTo(3 / 4);
+  expect(crop.height).toBeCloseTo(inset === 8 ? 112 : (56 * 4) / 3, 0);
+  await card.page().mouse.click(crop.x, crop.y);
+  await expect(
+    card.page().getByRole('dialog', {name: 'Preview of Offer'}),
+  ).toBeVisible();
 }
 
 async function checkTransition(card: Locator, release: () => void) {
@@ -85,7 +155,7 @@ async function checkTransition(card: Locator, release: () => void) {
   const info = card.getByRole('button', {name: /^Fingerprint /u});
   await link.press('Tab');
   await expect(info).toBeFocused();
-  await clearOfFocus(card);
+  await expectFocusClear(card);
   const before = await position(card);
   const tree = await card.ariaSnapshot();
   expect(await imageOf(card)).toBe('empty');
@@ -97,7 +167,7 @@ async function checkTransition(card: Locator, release: () => void) {
       [255, 255, 204, 255],
     ]);
   await expect(info).toBeFocused();
-  await clearOfFocus(card);
+  await expectFocusClear(card);
   expect(await card.ariaSnapshot()).toBe(tree);
   expect(await position(card)).toStrictEqual(before);
   await info.press('Escape');
@@ -105,7 +175,7 @@ async function checkTransition(card: Locator, release: () => void) {
   await expect(card.getByRole('button', {name: 'Delete Offer'})).toBeFocused();
 }
 
-for (const width of [320, 1280]) {
+for (const width of [320, 479, 480, 1280]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`keeps controls in place until a checked picture draws at ${width}px in ${colorScheme}`, async ({
       page,
@@ -114,6 +184,7 @@ for (const width of [320, 1280]) {
       await page.setViewportSize({width, height: 720});
       await page.emulateMedia({colorScheme});
       await addTemplates(request, 'Offer');
+      await servePreview(page);
       const gate = await holdCheck(page);
       await page.goto('/');
       const card = page.getByRole('listitem');
@@ -122,6 +193,9 @@ for (const width of [320, 1280]) {
       await expect.poll(gate.checked).toBe(true);
       await checkTransition(card, gate.release);
       await expect(skeleton).toHaveCount(0);
+      await page.mouse.move(0, 0);
+      await expectIconSurface(card, width >= 480);
+      await checkPaper(card, width < 480 ? 4 : 8);
     });
   }
 }
@@ -277,7 +351,7 @@ for (const failure of [401, 403, 404, 409, 'offline', 'decode'] as const) {
         card.getByRole('progressbar', {includeHidden: true}),
       ).toHaveCount(0);
       await card.getByRole('link', {name: 'Offer'}).press('Tab');
-      await clearOfFocus(card);
+      await expectFocusClear(card);
       await card.getByRole('button', {name: /^Fingerprint /u}).press('Enter');
       await expect(page.getByRole('code')).toHaveText(/^[a-f0-9]{64}$/u);
     });

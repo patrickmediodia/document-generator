@@ -1,6 +1,7 @@
 /* One template's card in the gallery. */
 import type {ReactElement} from 'react';
 import {
+  buttonClassNames,
   Caption1,
   Card,
   makeStyles,
@@ -24,6 +25,15 @@ import type {TemplateSummary} from '../template-answers';
 const useStyles = makeStyles({
   card: {
     ':has(button[aria-expanded="true"])': {zIndex: 1},
+    '@media (min-width: 480px)': {
+      ':has(canvas:not([hidden])) button[aria-expanded]': {
+        [`& .${buttonClassNames.icon}`]: {
+          backgroundColor: tokens.colorNeutralBackground1,
+          borderRadius: tokens.borderRadiusCircular,
+        },
+        ':focus-visible': {backgroundColor: tokens.colorNeutralBackground1},
+      },
+    },
     ':hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
       boxShadow: tokens.shadow8,
@@ -140,6 +150,7 @@ export function TemplateCard({
           label={`Fingerprint ${shortFingerprint(template.sha256)} of ${template.name}`}
         />
         <DeleteButton
+          tooltipPosition="before"
           template={template}
           className={styles.delete}
           deleting={deleting}

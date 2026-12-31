@@ -1,7 +1,13 @@
 /* Keeps the decorative first page separate from the card's controls. */
-import {Skeleton, SkeletonItem, makeStyles} from '@fluentui/react-components';
+import {
+  Skeleton,
+  SkeletonItem,
+  makeStyles,
+  mergeClasses,
+  tokens,
+} from '@fluentui/react-components';
 import {DocumentTextRegular} from '@fluentui/react-icons';
-import {useLayoutEffect, useRef, useState} from 'react';
+import {memo, useLayoutEffect, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
@@ -9,18 +15,21 @@ import {watchThumbnail} from './thumbnail-queue';
 import {loadThumbnail} from './load-thumbnail';
 
 const useStyles = makeStyles({
+  frame: {position: 'relative', overflow: 'hidden'},
   paper: {
-    width: '78px',
-    height: '104px',
-    [belowSmall]: {width: '48px', height: '64px'},
+    position: 'absolute',
+    top: tokens.spacingVerticalS,
+    width: `calc(100% - 2 * ${tokens.spacingHorizontalS})`,
+    [belowSmall]: {
+      top: tokens.spacingVerticalXS,
+      width: `calc(100% - 2 * ${tokens.spacingHorizontalXS})`,
+    },
   },
-  page: {
-    width: 'auto',
-    height: '104px',
-    maxWidth: 'calc(100% - 104px)',
-    objectFit: 'contain',
-    [belowSmall]: {maxWidth: '48px', height: '64px'},
+  loading: {
+    bottom: 0,
+    [belowSmall]: {bottom: 'auto', aspectRatio: '3 / 4'},
   },
+  wave: {height: '100%'},
 });
 
 function draw(page: HTMLCanvasElement, bitmap: ImageBitmap) {
@@ -33,7 +42,7 @@ function draw(page: HTMLCanvasElement, bitmap: ImageBitmap) {
   context.drawImage(bitmap, 0, 0);
 }
 
-export function Thumbnail({
+function FirstPage({
   id,
   className,
 }: {
@@ -88,17 +97,21 @@ export function Thumbnail({
     return watchThumbnail(card, show, load);
   }, [id]);
   return (
-    <div ref={frameRef} className={className} aria-hidden>
+    <div
+      ref={frameRef}
+      className={mergeClasses(className, styles.frame)}
+      aria-hidden
+    >
       {state === 'loading' && (
-        <Skeleton>
-          <SkeletonItem className={styles.paper} />
+        <Skeleton className={mergeClasses(styles.paper, styles.loading)}>
+          <SkeletonItem className={styles.wave} />
         </Skeleton>
       )}
       {state === 'failed' ? (
         <DocumentTextRegular />
       ) : (
         <canvas
-          className={styles.page}
+          className={styles.paper}
           hidden={state !== 'ready'}
           width={0}
           height={0}
@@ -108,3 +121,5 @@ export function Thumbnail({
     </div>
   );
 }
+
+export const Thumbnail = memo(FirstPage);
