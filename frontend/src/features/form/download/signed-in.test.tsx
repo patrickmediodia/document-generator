@@ -142,6 +142,16 @@ test.each([
   },
 );
 
+function triggerExpiryCheck(phase: string, send: (value: string) => void) {
+  if (phase === 'return') {
+    fireEvent.blur(window);
+    fireEvent.focus(window);
+  } else {
+    fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+    send(ready);
+  }
+}
+
 test.each(['return', 'download'])(
   'discards answers when the %s check confirms expiry',
   async (phase) => {
@@ -151,13 +161,7 @@ test.each(['return', 'download'])(
     check.mockImplementation(() =>
       Response.json({sign_in: true, person: null}),
     );
-    if (phase === 'return') {
-      fireEvent.blur(window);
-      fireEvent.focus(window);
-    } else {
-      fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
-      send(ready);
-    }
+    triggerExpiryCheck(phase, send);
     await screen.findByRole('link', {name: /Sign in/u});
     expect(field.isConnected).toBe(false);
     expect(screen.queryByTitle('Document download')).toBeNull();

@@ -252,6 +252,39 @@ async function expectFreshHome(page: Page) {
   expect(exposed).toBe(false);
 }
 
+function countFileRequests(page: Page) {
+  const counts = {submissions: 0, downloads: 0, staleReads: 0};
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/documents')) {
+      counts.submissions += 1;
+    } else if (path.startsWith('/api/downloads/')) {
+      counts.downloads += 1;
+    } else if (path.startsWith('/api/templates/')) {
+      counts.staleReads += 1;
+    }
+  });
+  return counts;
+}
+
+async function retryExpiredSignIn(page: Page) {
+  const link = page.getByRole('link', {name: /Sign in/u});
+  await expect(link).toBeFocused();
+  const warning = page.getByRole('alert');
+  await expect(warning).toHaveText(
+    'Your session ended. Unsaved answers were lost. Sign in again to start at home.',
+  );
+  const field = page.getByRole('textbox', {name: 'Client'});
+  await expect(field).toHaveCount(0);
+  await login(page, 'outsider');
+  await page.getByRole('button', {name: 'Check again'}).press('Enter');
+  await expect(link).toBeFocused();
+  await expect(warning).toContainText('Unsaved answers were lost');
+  await page.context().clearCookies({domain: '127.0.0.1'});
+  await login(page, 'member');
+  return field;
+}
+
 test.describe('an expired session', () => {
   test.use({
     expectedErrors: async ({browserName}, use) => {
@@ -266,51 +299,23 @@ test.describe('an expired session', () => {
     const name = `Expiry ${browserName}`;
     await startForm(page, name);
     const started = await page.evaluate(() => performance.timeOrigin);
-    let submissions = 0;
-    let downloads = 0;
-    let staleReads = 0;
-    page.on('request', (request) => {
-      const path = new URL(request.url()).pathname;
-      if (path.endsWith('/documents')) {
-        submissions += 1;
-      } else if (path.startsWith('/api/downloads/')) {
-        downloads += 1;
-      } else if (path.startsWith('/api/templates/')) {
-        staleReads += 1;
-      }
-    });
+    const counts = countFileRequests(page);
     await context.clearCookies();
     const button = page.getByRole('button', {name: 'Download Word file'});
     await button.press('Enter');
-    const link = page.getByRole('link', {name: /Sign in/u});
-    await expect(link).toBeFocused();
-    const warning = page.getByRole('alert');
-    await expect(warning).toHaveText(
-      'Your session ended. Unsaved answers were lost. Sign in again to start at home.',
-    );
-    const field = page.getByRole('textbox', {name: 'Client'});
-    await expect(field).toHaveCount(0);
-    await login(page, 'outsider');
-    await page.getByRole('button', {name: 'Check again'}).press('Enter');
-    await expect(link).toBeFocused();
-    await expect(warning).toContainText('Unsaved answers were lost');
-    await context.clearCookies({domain: '127.0.0.1'});
-    await login(page, 'member');
+    const field = await retryExpiredSignIn(page);
     await expectFreshHome(page);
     await page.goBack();
     await expectFreshHome(page);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(started);
-    expect(staleReads).toBe(0);
-    expect(submissions).toBe(1);
-    expect(downloads).toBe(0);
+    expect(counts).toStrictEqual({staleReads: 0, submissions: 1, downloads: 0});
     await page.getByRole('link', {name, exact: true}).click();
     await expect(field).toHaveValue('');
     await field.fill('Fresh');
     const download = page.waitForEvent('download');
     await button.press('Enter');
     await download;
-    expect(submissions).toBe(2);
-    expect(downloads).toBe(1);
+    expect(counts).toMatchObject({submissions: 2, downloads: 1});
   });
 });
 
@@ -536,9 +541,27 @@ test('a late sign-out keeps a blurred form covered until a fresh check on focus'
   await expectCoveredUntilFocus(page);
 });
 
-for (const {result, json, text} of [
-  {result: 'failed', json: {}, text: 'Couldn’t check your session'},
-  {result: 'expired', json: {sign_in: true, person: null}, text: 'Sign in'},
+async function expectHomeAfterExpiry(page: Page) {
+  await expect(page.getByRole('alert')).toContainText(
+    'Unsaved answers were lost',
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expectFreshHome(page);
+}
+
+for (const {result, json, text, verify} of [
+  {
+    result: 'failed',
+    json: {},
+    text: 'Couldn’t check your session',
+    verify: expectCoveredUntilFocus,
+  },
+  {
+    result: 'expired',
+    json: {sign_in: true, person: null},
+    text: 'Sign in',
+    verify: expectHomeAfterExpiry,
+  },
 ]) {
   test(`a late sign-out keeps work covered after a second blur (session ${result})`, async ({
     page,
@@ -556,15 +579,7 @@ for (const {result, json, text} of [
     );
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByText(text, {exact: true})).toBeVisible();
-    if (result === 'expired') {
-      await expect(page.getByRole('alert')).toContainText(
-        'Unsaved answers were lost',
-      );
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expectFreshHome(page);
-    } else {
-      await expectCoveredUntilFocus(page);
-    }
+    await verify(page);
   });
 }
 

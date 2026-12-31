@@ -81,6 +81,22 @@ const useStyles = makeStyles({
   explanation: {margin: '6px 0 0'},
 });
 
+function SafetyTips(): ReactElement {
+  return (
+    <>
+      <p>
+        If your session ends, you lose unsaved answers. Sign in again to start
+        at home.
+      </p>
+      <p>
+        A file requested before an account change can finish downloading
+        afterward. Protect your downloads folder and lock your computer when you
+        leave.
+      </p>
+    </>
+  );
+}
+
 export function Welcome({
   notice,
   retry,
@@ -172,15 +188,7 @@ export function Welcome({
             </div>
           ))}
         </div>
-        <p>
-          If your session ends, you lose unsaved answers. Sign in again to start
-          at home.
-        </p>
-        <p>
-          A file requested before an account change can finish downloading
-          afterward. Protect your downloads folder and lock your computer when
-          you leave.
-        </p>
+        <SafetyTips />
       </section>
     </main>
   );
