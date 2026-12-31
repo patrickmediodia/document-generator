@@ -140,8 +140,9 @@ you saved before the update. Check the
 
 ## Library formats
 
-The current format is 4, as in version 0.1.0. This version changes
-nothing in such a library or its copies. For format 3, follow the
+The current format is 4, as in version 0.1.0. The database and
+backup formats stay the same. This version adds [private gallery files](gallery.md#storage-conflicts)
+beside the database. For format 3, follow the
 [upgrade steps](#a-library-from-before-version-010).
 
 Formats 1 and 2, of test versions of the app, are not upgraded. The files were
@@ -165,7 +166,8 @@ For [save](#save), [check](#check) and [restore](#restore), replace
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
-To go back to 0.1.0, stop the app and start that version. It keeps
+Before going back, [detach the gallery](gallery.md#roll-back).
+To go back to 0.1.0, start that version. It keeps
 later templates too. If the format changed, stop the app, save the
 current library and restore the pre-update copy **before starting the
 older version**. A restore deletes later templates. Use the name printed
@@ -177,6 +179,7 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 2
 
 ## Go back
 
+Before either path, [detach the gallery](gallery.md#roll-back).
 To go back from this version to 0.1.0, run only step 2: it opens the library,
 with every template. That keeps every template between any two versions that
 store the library alike. If the older version then does not start, or cannot
@@ -289,11 +292,14 @@ $ docker compose -f docker/compose.yaml run --rm backup restore 20261225-090000
 Restored copy 20261225-090000: 12 templates. It replaced 14 templates. Start the app again.
 ```
 
+### Emergency copy
+
 **If `save` makes no copy,** because the present library is damaged, keep the
 library as it is before you restore. With the app stopped, this copies the
 database, its recovery files and all uploads into a new folder named by the
-time. It leaves out the gallery and its keys. If the command fails, keep the
-app stopped and resolve the error before restoring.
+time. Use these exclusions even after rollback. Keep any
+[conflicting files](gallery.md#storage-conflicts) safe separately. If the
+command fails, keep the app stopped and resolve the error before restoring.
 
 ```sh
 docker compose -f docker/compose.yaml stop app
@@ -302,18 +308,25 @@ import shutil
 import sys
 
 def exclude(path, names):
-    gallery = {"gallery", "gallery.key", "gallery.key.part", "gallery.retired"}
+    gallery = {"gallery", "gallery.owner", "gallery.key", "gallery.key.part", "gallery.retired"}
     return gallery if path == "/data" else set()
 
 shutil.copytree("/data", sys.argv[1], symlinks=True, ignore=exclude)
 ' "/backup/library-$(date +%Y%m%d-%H%M%S)"
 ```
 
+From source, run the same Python code with `python -c` as the app user.
+Replace both `/data` paths with the absolute data directory and `/backup`
+with your private backup folder. If `files` is a link, copy its target
+separately while the app is stopped. The command preserves only the link.
+
 `restore` cannot use that folder, but each uploaded file is in it, under
 `files/`, named by its fingerprint and without an ending. To upload one again,
 copy it to a name that ends in `.docx`. The folder holds private documents and, like the rest of the
 backup folder, belongs to the app's user: open or delete it with `sudo`, or with
 `podman unshare` on Podman without root. Delete it when you no longer need it.
+
+### Restore limits and interruptions
 
 A damaged copy, or one of a newer version, is refused and the library stays as it
 was.
@@ -335,7 +348,7 @@ both databases, and for the files that the library lacks, until it ends.
 A change that was interrupted leaves a journal beside the database, which
 `restore` never deletes while SQLite cannot apply it. If a disk is full, make
 room and restore again. If it stays, for a failing disk or a missing permission,
-keep the library as it is with the [copy command above](#restore), which reports
+keep the library as it is with the [emergency copy](#emergency-copy), which reports
 what it cannot read and copies the rest. Then rename the journal and its
 database, so that the two stay together and may still be repaired, and restore
 again. This is for the journal that ends in `-journal`. If `restore` named one
@@ -361,7 +374,7 @@ docker compose -f docker/compose.yaml run --rm --entrypoint rm backup /data/kept
   ID. **Delete nothing yet.** A newer version of the app may have made it, and
   can still read it: if you went back from one, run the install command in its
   folder again. If no newer version made it, keep the library as it is, with the
-  [copy command above](#restore), then [restore](#restore) an earlier copy that
+  [emergency copy](#emergency-copy), then [restore](#restore) an earlier copy that
   has the template. Without such a copy, delete it by its ID, also from the
   recycle bin, and upload its file again:
 
@@ -384,7 +397,7 @@ only when there is something to clean up, so check now and then with
 `check library`, which always looks.
 
 Stop the app and keep the library as it is, with the
-[copy command above](#restore). Then [restore](#restore) an earlier copy, and
+[emergency copy](#emergency-copy). Then [restore](#restore) an earlier copy, and
 upload the files that were added since from the folder that you kept.
 
 Without an earlier copy, begin an empty library and upload every file again from
