@@ -239,7 +239,8 @@ CI's checks are named in groups:
 | `Security / code scan (actions)`, `(javascript-typescript)` and `(python)` | CodeQL |
 | `Security / packages` | GitHub's dependency review |
 | `Tests / arm` | `test-arm.sh` |
-| `Tests / browser` | `test-browser.sh` |
+| `Tests / browser 1`, `Tests / browser 2` | One [shard](#browser-tests) of `test-browser.sh` each |
+| `Tests / browser` | Requires both shards to pass |
 | `Tests / proofs` | `check-proofs.sh` |
 | `Tests / sign-in with Dex` | `test-sign-in.sh` |
 | `Tests / unit` | `test-unit.sh` |
@@ -422,6 +423,14 @@ on first use and after Playwright upgrades.
 ./scripts/test-browser.sh
 ```
 
+CI runs the two shards and the separate Dex suite in the same
+[Playwright image](../../scripts/ci/playwright.sh). After a Playwright upgrade,
+update the Noble tag and digest together in that script. CI checks the tag
+against the installed package before it [downloads](../../scripts/ci/download.sh)
+the image. The [discovery check](../../scripts/ci/check-browser-shards.sh)
+compares both shards with the full list and checks that one shard owns all
+screenshot tests.
+
 #### Page errors
 
 A test fails on any console error or uncaught error that it does not expect,
@@ -443,9 +452,11 @@ images come from CI and only CI compares them. A color may be off
 by 1 of 255, and blue by up to 3. Nobody sees that, and it happens between CI's
 computers.
 
-When the browser tests fail in CI, the job makes new images. If any differs from
-the commit, it uploads them all as `new-screenshots`. It stays failed until the
-right images are committed. After an intended visual change, or for a new
+If the shard that runs the screenshot tests fails, CI saves its results, then
+makes a full set of Chromium images. If any differ from the commit, CI uploads
+the set as `new-screenshots` for seven days. The failed check stays red.
+
+After an intended visual change, or for a new
 screenshot:
 
 1. Replace the images with the ones from the failed run. The run's number is the
@@ -462,10 +473,20 @@ screenshot:
 2. Look at every changed image, then commit them.
 3. In the pull request, name each changed image and why it changed.
 
-If images change twice without a code change, CI's computer has probably changed
-its fonts. Consider running the job in Playwright's own image.
+If images change twice without a code change, check whether the image or
+its fonts changed.
 
 #### Failures
+
+Open the failed shard and find `BROWSER_SEED` in the log. CI keeps traces,
+videos and screenshots for seven days in `browser-results-1` or
+`browser-results-2`. Dex uploads no diagnostics. For example, to download
+shard 2 and replay its tests with all three browsers installed, run
+
+```sh
+gh run download <run-id> --name browser-results-2
+BROWSER_SEED=42 ./scripts/test-browser.sh --shard=2/2
+```
 
 Replay failures with the seed from the test title, for example
 `BROWSER_SEED=42 ./scripts/test-browser.sh` (default seed `42`).

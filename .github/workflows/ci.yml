@@ -107,6 +107,8 @@ jobs:
 
   sign-in:
     name: Tests / sign-in with Dex
+    env:
+      PLAYWRIGHT_IN_DOCKER: '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -115,29 +117,30 @@ jobs:
       - *setup-uv
       - *install-backend
       - *install-browser-tests
-      - run: ./scripts/ci/install-browsers.sh --system-packages chromium firefox
+      - &pull-playwright
+        run: ./scripts/ci/playwright.sh pull
       - run: ./scripts/test-sign-in.sh
 
-  browser:
-    name: Tests / browser
+  browser1:
+    name: Tests / browser 1
     env:
-      BROWSER_SEED: ${{ vars.BROWSER_SEED || '42' }}
-    # The reference screenshots match how this image renders.
+      PLAYWRIGHT_IN_DOCKER: '1'
+      SHARD: '1'
+      BROWSER_SEED: &browser-seed ${{ vars.BROWSER_SEED || '42' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    steps:
+    steps: &browser-steps
       - *checkout
       - *setup-node
       - *setup-uv
       - *install-frontend
       - *install-backend
       - *install-browser-tests
-      - name: Install the browsers
-        run: >-
-          ./scripts/ci/install-browsers.sh --system-packages
-          chromium firefox webkit
+      - *pull-playwright
+      - id: discovery
+        run: ./scripts/ci/check-browser-shards.sh
       - id: browser-tests
-        run: ./scripts/test-browser.sh
+        run: ./scripts/test-browser.sh --shard="$SHARD/2"
       - name: Report browser seed
         if: failure()
         run: printf 'BROWSER_SEED=%s\n' "$BROWSER_SEED"
@@ -145,17 +148,18 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-results
-          path: tests/e2e/test-results
+          name: browser-results-${{ env.SHARD }}
+          path: tests/e2e/test-results/run
           retention-days: 7
           if-no-files-found: ignore
       # These come last, because a new run clears the results of the one before.
       - name: Make new screenshots
-        if: failure() && steps.browser-tests.outcome == 'failure'
+        id: refresh
+        if: failure() && steps.browser-tests.outcome == 'failure' && steps.discovery.outputs.screenshots == 'true'
         run: ./scripts/test-browser.sh screenshots --project=chromium --update-snapshots=changed
       - name: Look for changed screenshots
         id: screenshots
-        if: failure() && steps.browser-tests.outcome == 'failure'
+        if: failure() && steps.refresh.outcome == 'success'
         run: ./scripts/ci/find-changed-screenshots.sh
       - name: Upload new screenshots
         if: failure() && steps.screenshots.outputs.changed == 'true'
@@ -163,9 +167,31 @@ jobs:
         with:
           name: new-screenshots
           path: tests/e2e/screenshots
-          overwrite: true
           retention-days: 7
           if-no-files-found: ignore
+
+  browser2:
+    name: Tests / browser 2
+    env:
+      PLAYWRIGHT_IN_DOCKER: '1'
+      SHARD: '2'
+      BROWSER_SEED: *browser-seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: *browser-steps
+
+  browser:
+    name: Tests / browser
+    needs: [browser1, browser2]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both browser shards
+        env:
+          FIRST: ${{ needs.browser1.result }}
+          SECOND: ${{ needs.browser2.result }}
+        run: test "$FIRST/$SECOND" = success/success
 
   proofs:
     name: Tests / proofs
