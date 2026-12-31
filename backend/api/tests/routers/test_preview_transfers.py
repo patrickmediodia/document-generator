@@ -18,6 +18,8 @@ import stores
 from app import api_models
 from app.library import gallery
 from app.library import gallery_reader
+from app.processing import checking
+from app.processing.pdf import conversation
 from app.web import preview
 
 _PDF = b"%PDF-1.7\n" + bytes(600_000) + b"%%EOF"
@@ -28,7 +30,12 @@ class _Transfer:
     """An ASGI client that stops reading during delivery."""
 
     def __init__(
-        self, app: types.ASGIApp, path: str, interval: str = ""
+        self,
+        app: types.ASGIApp,
+        path: str,
+        interval: str = "",
+        *,
+        body: bytes = b"",
     ) -> None:
         """Blocks the first body send until released or disconnected."""
         self.blocked = asyncio.Event()
@@ -38,13 +45,18 @@ class _Transfer:
         self.headers = httpx2.Headers()
         self.status = 0
         self._started = False
-        headers = [(b"host", b"localhost"), (b"x-preview", b"1")]
+        self._body = body
+        headers = [(b"host", b"localhost")]
+        if body:
+            headers.append((b"content-type", b"application/json"))
+        else:
+            headers.append((b"x-preview", b"1"))
         if interval:
             headers.append((b"range", interval.encode()))
         scope: types.Scope = {
             "type": "http",
             "scheme": "http",
-            "method": "GET",
+            "method": "POST" if body else "GET",
             "path": path,
             "query_string": b"",
             "headers": headers,
@@ -54,7 +66,7 @@ class _Transfer:
     async def _receive(self) -> types.Message:
         if not self._started:
             self._started = True
-            return {"type": "http.request", "body": b""}
+            return {"type": "http.request", "body": self._body}
         await self.gone.wait()
         return {"type": "http.disconnect"}
 
@@ -221,5 +233,93 @@ def test_delete_during_transfer(data_directory: pathlib.Path) -> None:
                 result = await client.get(paths[1], headers=_MARKER)
                 assert result.status_code == 404
                 assert "etag" not in result.headers
+
+    asyncio.run(scenario())
+
+
+async def _read_at_capacity(
+    client: httpx2.AsyncClient, path: str, preview_path: str
+) -> None:
+    busy = await client.post(path, json={"format": "word", "answers": {}})
+    assert busy.status_code == 503
+    assert (
+        api_models.ErrorResponse.model_validate_json(busy.content).code.value
+        == "server_busy"
+    )
+    async with asyncio.timeout(2):
+        result = await client.get(preview_path, headers=_MARKER)
+    assert (result.status_code, result.content) == (200, _PDF)
+
+
+async def _saturate_saves(
+    client: httpx2.AsyncClient, path: str, preview_path: str
+) -> None:
+    release = asyncio.Event()
+    converting = asyncio.Event()
+    full = asyncio.Event()
+    active = 0
+    original = conversation.Conversation.convert
+
+    async def convert(
+        converter: conversation.Conversation,
+        template: uuid.UUID,
+        document: bytes,
+    ) -> bytes:
+        converting.set()
+        await release.wait()
+        return await original(converter, template, document)
+
+    async def fill(*_args: object, **_kwargs: object) -> bytes:
+        nonlocal active
+        active += 1
+        if active == 10:
+            full.set()
+        await release.wait()
+        active -= 1
+        return b"PK"
+
+    with mock.patch.object(conversation.Conversation, "convert", convert):
+        pdf = asyncio.create_task(
+            client.post(path, json={"format": "pdf", "answers": {}})
+        )
+        await converting.wait()
+        with mock.patch.object(checking.DocumentPrograms, "fill", fill):
+            saves = [
+                asyncio.create_task(
+                    client.post(path, json={"format": "word", "answers": {}})
+                )
+                for _ in range(60)
+            ]
+            try:
+                await full.wait()
+                await _read_at_capacity(client, path, preview_path)
+                assert active == 10
+                assert all(not task.done() for task in [pdf, *saves])
+            finally:
+                release.set()
+                results = await asyncio.gather(pdf, *saves)
+            assert all(response.status_code == 200 for response in results)
+
+
+def test_preview_during_saves(data_directory: pathlib.Path) -> None:
+    """Preview works with blocked sends, a busy converter and a full queue."""
+
+    async def scenario() -> None:
+        async with _server(data_directory) as (app, client, paths):
+            path = paths[0].replace("/preview", "/documents")
+            held = [
+                _Transfer(app, path, body=b'{"format":"word","answers":{}}')
+                for _ in range(2)
+            ]
+            try:
+                for transfer in held:
+                    await transfer.blocked.wait()
+                    assert transfer.status == 200
+                    assert transfer.received.startswith(b"PK")
+                await _saturate_saves(client, path, paths[1])
+            finally:
+                for transfer in held:
+                    transfer.resume.set()
+                await asyncio.gather(*(transfer.task for transfer in held))
 
     asyncio.run(scenario())
