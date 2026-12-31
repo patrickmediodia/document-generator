@@ -132,9 +132,13 @@ class WorkQueue:
             async with self.turn(request):
                 yield
 
+    def spare(self) -> bool:
+        """Returns whether a background fill can take a turn now."""
+        return not self._turns.locked() and self._background is None
+
     async def idle(self, work: Callable[[], Awaitable[bytes]]) -> bytes | None:
         """Returns the result of work done on a spare turn, or None."""
-        if self._turns.locked() or self._background is not None:
+        if not self.spare():
             return None
         async with self._turns:
             try:

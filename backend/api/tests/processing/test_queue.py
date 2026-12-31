@@ -20,6 +20,7 @@ from starlette import types
 from app import api_models
 from app import config
 from app.processing import checking
+from app.processing import document_maker
 from app.processing import uploads
 from app.processing import work_queue
 from app.web import dependencies
@@ -837,3 +838,48 @@ def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
     )
 
     assert events[0] == "place"
+
+
+async def receive() -> dict[str, object]:
+    """Returns nothing while the client stays connected."""
+    await asyncio.Event().wait()
+    return {}
+
+
+def test_download_reclaims_fill_turn() -> None:
+    """A download interrupts filling but waits until its process is gone."""
+
+    async def scenario() -> None:
+        queue = work_queue.WorkQueue(
+            at_once=1, places=1, wait_seconds=10, busy=document_maker.BUSY
+        )
+        started = asyncio.Event()
+        stopping = asyncio.Event()
+        ended = asyncio.Event()
+
+        async def fill() -> bytes:
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopping.set()
+                await ended.wait()
+            return b"unreachable"
+
+        async def download() -> None:
+            request = fastapi.Request({"type": "http"}, receive)
+            async with queue.hold(request):
+                assert ended.is_set()
+
+        blank = asyncio.create_task(queue.idle(fill))
+        await started.wait()
+        job = asyncio.create_task(download())
+        try:
+            await asyncio.wait_for(stopping.wait(), 1)
+            assert not job.done()
+        finally:
+            ended.set()
+        await job
+        assert await blank is None
+
+    asyncio.run(scenario())

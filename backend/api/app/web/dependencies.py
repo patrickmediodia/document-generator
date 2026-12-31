@@ -284,7 +284,9 @@ async def get_converters(
         worker = gallery.Gallery(store, settings.data_directory, clock)
         renderer = blank.Renderer(programs, queue, running)
         task = asyncio.create_task(
-            worker.run(renderer.render, lambda: running.available)
+            worker.run(
+                renderer.render, lambda: running.available, renderer.spare
+            )
         )
         try:
             yield running

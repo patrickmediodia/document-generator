@@ -18,6 +18,7 @@ from app.library import library_use
 from app.library import template_store
 from app.library.database import gallery_queue
 
+type Spare = Callable[[uuid.UUID], bool]
 type Render = Callable[[uuid.UUID, bytes], Awaitable[bytes | None]]
 
 
@@ -58,7 +59,10 @@ class Gallery:
         self.clock = clock
 
     async def run(
-        self, render: Render, available: Callable[[], bool] = lambda: True
+        self,
+        render: Render,
+        available: Callable[[], bool] = lambda: True,
+        spare: Spare = lambda _: True,
     ) -> None:
         """Reconciles at startup, after commits and every 30 seconds."""
         wake = asyncio.Event()
@@ -73,13 +77,15 @@ class Gallery:
         try:
             while True:
                 wake.clear()
-                await self.run_once(render if available() else None)
+                await self.run_once(render if available() else None, spare)
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(wake.wait(), 30)
         finally:
             self.store.on_commit = previous
 
-    async def run_once(self, render: Render | None) -> int:
+    async def run_once(
+        self, render: Render | None, spare: Spare = lambda _: True
+    ) -> int:
         """Reconciles committed versions while holding the installation slot.
 
         Returns:
@@ -102,11 +108,14 @@ class Gallery:
                 await _disk(
                     gallery_generation.generation, self.directory, create=True
                 )
-                return await self._scan(folder, render)
+                budget = await _disk(gallery_files.Budget, folder)
+                return await self._scan(budget, render, spare)
         except OSError, errors.StorageError, errors.LockedError:
             return 0
 
-    async def _scan(self, folder: int, render: Render) -> int:
+    async def _scan(
+        self, budget: gallery_files.Budget, render: Render, spare: Spare
+    ) -> int:
         count = 0
         after = b""
         while page := await _disk(
@@ -114,18 +123,23 @@ class Gallery:
         ):
             after, batch = page
             for version in batch:
+                if not spare(version.identifier):
+                    continue
                 try:
-                    with contextlib.suppress(OSError, errors.StorageError):
-                        count += await self._prepare(folder, version, render)
-                finally:
-                    await _disk(
-                        gallery_files.release, folder, version.identifier
-                    )
+                    published = await self._prepare(budget, version, render)
+                except OSError, errors.StorageError:
+                    return count
+                if published is None:
+                    return count
+                count += published
         return count
 
     def _claim(
-        self, folder: int, version: gallery_queue.Version
+        self, budget: gallery_files.Budget, version: gallery_queue.Version
     ) -> _Lease | None:
+        folder = budget.folder
+        if not budget.room():
+            return None
         generation = gallery_generation.generation(self.directory)
         state = gallery_files.read(folder, generation, version)
         if isinstance(state, bytes):
@@ -133,8 +147,6 @@ class Gallery:
         if state and (
             state.attempts >= 3 or state.due > self.clock().timestamp()
         ):
-            return None
-        if not gallery_files.room(folder):
             return None
         key = version.identifier
         with self.store.database.writing() as session:
@@ -144,12 +156,26 @@ class Gallery:
         return _Lease(version, generation, state.attempts if state else 0)
 
     async def _prepare(
-        self, folder: int, version: gallery_queue.Version, render: Render
-    ) -> bool:
-        lease = await _disk(self._claim, folder, version)
-        if lease is None:
+        self,
+        budget: gallery_files.Budget,
+        version: gallery_queue.Version,
+        render: Render,
+    ) -> bool | None:
+        try:
+            with contextlib.suppress(OSError, errors.StorageError):
+                lease = await _disk(self._claim, budget, version)
+                if lease:
+                    return await self._render(budget, lease, render)
             return False
-        key = version.identifier
+        finally:
+            await _disk(
+                gallery_files.release, budget.folder, version.identifier
+            )
+
+    async def _render(
+        self, budget: gallery_files.Budget, lease: _Lease, render: Render
+    ) -> bool | None:
+        key = lease.version.identifier
         content = await _disk(self.store.content, key)
         if not isinstance(content, bytes):
             return False
@@ -158,24 +184,26 @@ class Gallery:
         except errors.RefusedError:
             pdf = b""
         if pdf is None:
-            return False
-        return await _disk(self._finish, folder, lease, pdf)
+            return None
+        return await _disk(self._finish, budget, lease, pdf)
 
     def _finish(
         self,
-        folder: int,
+        budget: gallery_files.Budget,
         lease: _Lease,
         pdf: bytes,
     ) -> bool:
         version, generation, attempts = lease
         key = version.identifier
-        if not gallery_files.room(folder) or not self._intact(version):
+        folder = budget.folder
+        if not budget.room() or not self._intact(version):
             return False
         result: bytes | gallery_files.Failure = pdf
         if not gallery_files.valid(pdf):
             due = self.clock().timestamp() + (30 if not attempts else 300)
             result = gallery_files.Failure(attempts + 1, due)
         gallery_files.stage(folder, generation, version, result)
+        budget.charge()
         with self.store.database.writing() as session:
             if gallery_queue.current(session, key) != version:
                 return False

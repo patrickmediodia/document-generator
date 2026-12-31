@@ -101,21 +101,32 @@ def read(
     return None
 
 
-def room(folder: int) -> bool:
-    """Budgets room for a full staging file, metadata and the library.
+def _size(folder: int, name: str) -> int:
+    status = os.stat(name, dir_fd=folder, follow_symlinks=False)
+    return max(status.st_size, status.st_blocks * 512)
 
-    Returns:
-        Whether the next job fits.
-    """
-    disk = os.fstatvfs(folder)
-    budget = _MAX + 4 * disk.f_frsize
-    if disk.f_bavail * disk.f_frsize < 1024**3 + budget:
-        return False
-    total = os.fstat(folder).st_blocks * 512
-    for name in os.listdir(folder):
-        status = os.stat(name, dir_fd=folder, follow_symlinks=False)
-        total += max(status.st_size, status.st_blocks * 512)
-    return total + budget <= 2 * 1024**3
+
+class Budget:
+    """Accounts for gallery writes during one exclusive preparation pass."""
+
+    def __init__(self, folder: int) -> None:
+        """Counts existing records once while holding the installation slot."""
+        self.folder = folder
+        self._used = sum(_size(folder, name) for name in os.listdir(folder))
+
+    def room(self) -> bool:
+        """Returns whether a full staged record fits above the reserve."""
+        disk = os.fstatvfs(self.folder)
+        budget = _MAX + 64 + 8 * disk.f_frsize
+        total = self._used + os.fstat(self.folder).st_blocks * 512
+        return (
+            disk.f_bavail * disk.f_frsize >= 1024**3 + budget
+            and total + budget <= 2 * 1024**3
+        )
+
+    def charge(self) -> None:
+        """Counts staging before rename, leaving credits to the next pass."""
+        self._used += _size(self.folder, "stage")
 
 
 def stage(
@@ -197,6 +208,16 @@ def _obsolete(folder: int, name: str, tag: bytes) -> bool:
         os.close(descriptor)
 
 
+def _tag(directory: pathlib.Path) -> bytes | None:
+    try:
+        return hashlib.sha256(gallery_generation.generation(directory)).digest()
+    except FileNotFoundError, gallery_generation.InvalidKeyError:
+        return b""
+    except OSError:
+        # A temporary read failure gives no evidence against live records.
+        return None
+
+
 def sweep(
     folder: int, database: operations.Database, directory: pathlib.Path
 ) -> None:
@@ -206,15 +227,7 @@ def sweep(
         OSError: An interrupted job still holds the staging slot.
     """
     blocked = False
-    retired = False
-    tag = None
-    try:
-        tag = hashlib.sha256(gallery_generation.generation(directory)).digest()
-    except FileNotFoundError, gallery_generation.InvalidKeyError:
-        retired = True
-    except OSError:
-        # A temporary read failure gives no evidence against live records.
-        pass
+    tag = _tag(directory)
     for name in os.listdir(folder):
         key, _, kind = name.partition(".")
         owned = re.fullmatch(r"[a-f0-9-]{36}", key)
@@ -226,7 +239,7 @@ def sweep(
         elif owned and kind == "pdf":
             with contextlib.suppress(OSError):
                 if (
-                    retired
+                    tag == b""
                     or not gallery_queue.exists(database, key)
                     or (tag is not None and _obsolete(folder, name, tag))
                 ):

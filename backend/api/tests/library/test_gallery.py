@@ -606,3 +606,22 @@ def test_cleanup(
     render = mock.AsyncMock(return_value=_PDF)
     assert asyncio.run(worker.run_once(render)) == (2 if blocked else 1)
     assert worker.read(first) == worker.read(second) == _PDF
+
+
+@pytest.mark.parametrize("result", [None, _PDF])
+def test_backlog(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    result: bytes | None,
+) -> None:
+    """A pass accounts for the directory once regardless of backlog."""
+    keys = _uploads(store, 33)
+    worker = gallery.Gallery(store, data_directory)
+    render = mock.AsyncMock(return_value=result)
+    with mock.patch.object(os, "listdir", wraps=os.listdir) as listing:
+        count = asyncio.run(worker.run_once(render))
+    assert count == (len(keys) if result else 0)
+    assert not list((data_directory / "gallery").glob("*.lease"))
+    assert listing.call_count <= 2
+    if result is None:
+        render.assert_awaited_once()

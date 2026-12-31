@@ -23,11 +23,15 @@ class Renderer:
         self._queue = queue
         self._running = running
 
+    def spare(self, identifier: uuid.UUID) -> bool:
+        """Returns whether both isolated steps have idle capacity."""
+        return self._running.spare(identifier) and self._queue.spare()
+
     async def render(
         self, identifier: uuid.UUID, content: bytes
     ) -> bytes | None:
         """Returns a blank PDF or pauses when capacity is unavailable."""
-        if not self._running.spare(identifier):
+        if not self.spare(identifier):
             return None
 
         async def fill() -> bytes:
