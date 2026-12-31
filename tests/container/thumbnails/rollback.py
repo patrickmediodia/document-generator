@@ -13,6 +13,8 @@ from container_checks import api
 from container_checks import documents
 from container_checks import failures
 
+from thumbnails import png
+
 _PORT = 8000
 _WAIT_SECONDS = 60
 _ANSWER = "PairAnswer"
@@ -44,23 +46,42 @@ def check_pdf(status: int, data: bytes) -> None:
     )
 
 
-def get_preview(path: str) -> tuple[int, bytes]:
+def get_output(path: str, kind: str) -> tuple[int, bytes]:
     """Returns the status and bytes of a local preview request."""
     with contextlib.closing(api.connect(_PORT)) as connection:
-        connection.request("GET", path + "/preview", headers={"X-Preview": "1"})
+        connection.request("GET", f"{path}/{kind}", headers={f"X-{kind}": "1"})
         response = connection.getresponse()
         return response.status, response.read()
 
 
-def preview(path: str) -> str:
-    """Returns the digest of a prepared blank PDF."""
+def ready(path: str, kind: str) -> tuple[int, bytes]:
+    """Returns the final response after waiting for idle preparation."""
     deadline = time.monotonic() + _WAIT_SECONDS
     while True:
-        status, data = get_preview(path)
+        status, data = get_output(path, kind)
         if status != 409 or time.monotonic() >= deadline:
-            check_pdf(status, data)
-            return hashlib.sha256(data).hexdigest()
+            return status, data
         time.sleep(1)
+
+
+def preview(path: str) -> str:
+    """Returns the digest of a prepared blank PDF."""
+    status, data = ready(path, "preview")
+    check_pdf(status, data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def thumbnail(path: str, expected: str) -> None:
+    """Checks the PDF-only route absence or a full Letter thumbnail."""
+    if expected == "absent":
+        status, _ = get_output(path, "thumbnail")
+        failures.require(status == 404, f"expected no thumbnail, got {status}")
+    elif expected == "png":
+        status, data = ready(path, "thumbnail")
+        failures.require(status == 200, f"thumbnail response {status}")
+        png.pixels(data, 396, 512)
+    else:
+        failures.require(expected == "skip", "unknown thumbnail expectation")
 
 
 def _field_id(body: str) -> str:
@@ -107,7 +128,7 @@ def _bin_and_restore(path: str, identifier: str) -> None:
     """Checks that binning hides the preview before restoring the letter."""
     failures.require(api.request(_PORT, "DELETE", path)[0] == 204, "bin failed")
     failures.require(
-        get_preview(path)[0] == 404,
+        get_output(path, "preview")[0] == 404,
         "binned preview accessible",
     )
     restore = f"/api/recycle-bin/{identifier}/restore"
@@ -131,30 +152,45 @@ def _check_original(path: str, digest: str) -> str:
     return body
 
 
-def check(identifier: str, digest: str, previous: str = "") -> None:
+def check(
+    identifier: str, digest: str, pictures: str, previous: str = ""
+) -> None:
     """Checks preservation, binning, restore and both download formats."""
     path = "/api/templates/" + identifier
     blank = preview(path)
     failures.require(
         not previous or blank == previous, "blank changed across restart"
     )
+    thumbnail(path, pictures)
     _bin_and_restore(path, identifier)
     body = _check_original(path, digest)
     downloads(path, body, blank)
     failures.require(preview(path) == blank, "blank changed after restore")
+    thumbnail(path, pictures)
     sys.stdout.write(f"{identifier} {digest} {blank}\n")
 
 
 def main() -> None:
     """Adds a distinct upload and rechecks every earlier record."""
     wait_for_app()
-    phase, records = sys.argv[1:]
-    upload = documents.letter(phase + " {{reader}}")
+    phase, pictures, records = sys.argv[1:]
+    text = phase + " {{reader}}"
+    upload = documents.letter(text)
+    if pictures != "skip":
+        upload = documents.docx(
+            f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
+            '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
+        )
     identifier = api.upload(_PORT, phase + ".docx", upload)
-    check(identifier, hashlib.sha256(upload).hexdigest())
+    check(identifier, hashlib.sha256(upload).hexdigest(), pictures)
     for record in records.splitlines():
         template, digest, blank = record.split()
-        check(template, digest, blank)
+        check(
+            template,
+            digest,
+            pictures,
+            "" if phase == "rollback" and pictures == "absent" else blank,
+        )
 
 
 if __name__ == "__main__":

@@ -78,10 +78,28 @@ prepare_builds() {
 
 # Build the requested variant from work using the original lock and digest.
 build() {
-  local variant=$1
+  local variant=$1 context=${2:-.} image=${3:-$1}
   docker build --no-cache --network=none --progress=plain \
     --build-context "locked=$lock" --build-arg "DIGEST=$digest" \
-    --build-arg "SET=$variant" -f "$work/Dockerfile" -t "$TAG-$variant" .
+    --build-arg "SET=$variant" -f "$work/Dockerfile" -t "$TAG-$image" "$context"
+}
+
+# Build the matching PDF-only pair with the same locked Writer packages.
+build_baseline() {
+  local revision=763dad3c90f94a571f40e30a876a550ca72f48e5
+  local source=$work/baseline repo=.
+  echo "Baseline $revision"
+  if ! git cat-file -e "$revision^{commit}" 2>/dev/null; then
+    repo=$work/history
+    git init -q --bare "$repo"
+    git -C "$repo" fetch --depth=1 --no-tags \
+      https://github.com/patrickmediodia/document-studio.git "$revision"
+  fi
+  mkdir "$source"
+  git -C "$repo" archive "$revision" | tar -xf - -C "$source"
+  sed 's/ libreoffice-draw-nogui / /' "$RECIPE" | cmp - "$source/$RECIPE"
+  docker build -f "$source/docker/app.Dockerfile" -t "$TAG-old-app" "$source"
+  build prior "$source" old-converter
 }
 
 # An unrelated build failure cannot prove that the hash check ran.
@@ -170,7 +188,9 @@ main() {
       | timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-test" \
         python /checks/thumbnails/compare.py blank
   done
-  bash "$CHECKS/rollback.sh" "$TAG" "$arch"
+  bash "$CHECKS/rollback.sh" "$TAG" "$arch" packages
+  build_baseline
+  bash "$CHECKS/rollback.sh" "$TAG" "$arch" matched
 }
 
 main "$@"
