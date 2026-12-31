@@ -41,6 +41,7 @@ const useStyles = makeStyles({
   },
   header: {
     display: 'flex',
+    flexShrink: 0,
     alignItems: 'start',
     gap: tokens.spacingHorizontalS,
   },
@@ -48,7 +49,6 @@ const useStyles = makeStyles({
     overflowWrap: 'anywhere',
     maxHeight: '20dvh',
     overflowY: 'auto',
-    flexShrink: 0,
   },
   details: {
     display: 'flex',

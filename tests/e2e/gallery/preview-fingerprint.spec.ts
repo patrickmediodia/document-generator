@@ -123,6 +123,27 @@ async function boundsOf(target: Locator) {
   });
 }
 
+test('keeps a long title beside the fingerprint in a narrow preview', async ({
+  page,
+  request,
+}) => {
+  const name = 'Departmental Quarterly Report 2026';
+  await page.setViewportSize({width: 320, height: 568});
+  await addTemplates(request, name);
+  await servePreview(page);
+  await page.goto('/');
+  await page.getByRole('link', {name}).click();
+  await expect(button(page, 'Close')).toBeFocused();
+  const dialog = page.getByRole('dialog');
+  const title = dialog.getByRole('heading', {name: /Departmental/u});
+  const icon = await boundsOf(button(page, 'Fingerprint'));
+  expect((await boundsOf(title)).left).toBeGreaterThan(icon.right);
+  expect(
+    await dialog.evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBe(0);
+  await expect(title).toBeInViewport({ratio: 1});
+});
+
 async function expectContents(page: Page) {
   const group = panel(page);
   const heading = group.getByRole('heading', {name: 'Fingerprint'});
