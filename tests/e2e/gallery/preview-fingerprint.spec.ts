@@ -6,7 +6,7 @@ import type {Page} from '@playwright/test';
 import {expectForm} from '../helpers/form-template';
 import {addTemplates, storedUpload, test} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
-import {previewPdf} from '../helpers/preview-pdf';
+import {pdfResponse, servePreview} from '../helpers/preview-pdf';
 
 function hashOf(name: string) {
   return createHash('sha256')
@@ -21,8 +21,6 @@ function button(page: Page, name: string) {
 function card(page: Page) {
   return page.getByRole('group', {name: 'Fingerprint'});
 }
-
-const pdf = {body: previewPdf, contentType: 'application/pdf'};
 
 async function tabWithinCard(page: Page) {
   await page.keyboard.press('Tab');
@@ -72,13 +70,13 @@ async function failFirstAttempt(page: Page) {
     release = resolve;
   });
   let attempts = 0;
-  await page.route('**/pdfs', async (route) => {
+  await servePreview(page, async (route) => {
     attempts += 1;
     if (attempts === 1) {
       await held;
       await route.fulfill({body: 'invalid'});
     } else {
-      await route.fulfill(pdf);
+      await route.fulfill(pdfResponse());
     }
   });
   return {release, count: () => attempts};
@@ -99,7 +97,7 @@ test('opens by keyboard and closes before the preview', async ({
   request,
 }) => {
   await addTemplates(request, 'Offer');
-  await page.route('**/pdfs', async (route) => route.fulfill(pdf));
+  await servePreview(page);
   await page.goto('/');
   const link = page.getByRole('link', {name: 'Offer'});
   await link.press('Enter');
@@ -161,12 +159,14 @@ for (const width of [320, 1280]) {
         request,
       }) => {
         await addTemplates(request, 'Invoice');
-        await page.route('**/pdfs', async (route) => route.fulfill(pdf));
+        await servePreview(page);
         await page.goto('/');
         const calls: string[] = [];
         page.on('request', (requestEvent) => {
           if (requestEvent.url().includes('/api/')) {
-            calls.push(requestEvent.url());
+            calls.push(
+              requestEvent.headers()['x-preview-check'] ?? requestEvent.url(),
+            );
           }
         });
         await page.getByRole('link', {name: 'Invoice'}).click();
@@ -180,7 +180,10 @@ for (const width of [320, 1280]) {
         await checkPosition(page, width);
         await button(page, 'Fingerprint').click();
         await copyAndScroll(page);
-        expect(calls).toHaveLength(1);
+        expect(calls).toStrictEqual([
+          expect.stringMatching(/\/preview$/u),
+          '"current"',
+        ]);
         await button(page, 'Use this template').click();
         await expectForm(page, 'Invoice');
       });
@@ -242,7 +245,7 @@ test.describe(() => {
       navigator.clipboard.writeText = async () =>
         Promise.reject(new DOMException('Denied', 'NotAllowedError'));
     });
-    await page.route('**/pdfs', async (route) => route.fulfill(pdf));
+    await servePreview(page);
     await page.route(/\/adapter-[^/]+\.js$/u, async (route) => route.abort());
     await page.goto('/');
     await page.getByRole('link', {name: 'Offer'}).click();
@@ -267,7 +270,7 @@ test('discards late clipboard feedback after a switch', async ({
     );
     await route.fulfill({response, body});
   });
-  await page.route('**/pdfs', async (route) => route.fulfill(pdf));
+  await servePreview(page);
   await page.addInitScript(() => {
     navigator.clipboard.writeText = () =>
       new Promise<void>((resolve) => {

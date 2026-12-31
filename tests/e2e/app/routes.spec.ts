@@ -88,7 +88,7 @@ test('preloads only code and asks once for each page', async ({
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
   expect(asked).toStrictEqual([
     '/api/templates',
-    expect.stringMatching(/^\/api\/templates\/[^/]+\/pdfs$/u),
+    expect.stringMatching(/^\/api\/templates\/[^/]+\/preview$/u),
     expect.stringMatching(/^\/api\/templates\/[^/]+$/u),
     '/api/templates',
     '/api/recycle-bin',

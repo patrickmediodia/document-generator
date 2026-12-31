@@ -95,29 +95,34 @@ class Person:
         body = await self._send("gallery", "GET", "/api/templates")
         return [item["id"] for item in json.loads(body)["templates"]]
 
-    async def open_form(self, template: str) -> bytes:
+    async def open_form(self, template: str) -> dict[str, str]:
         """Asks for a template's fields.
 
         Returns:
-            Answers to the text fields, as a request to fill the template.
+            Answers to the text fields by field ID.
         """
         body = await self._send("form", "GET", f"/api/templates/{template}")
-        answers = {
+        return {
             field["id"]: "Ada Lovelace"
             for field in json.loads(body)["fields"]
             if field["type"] == "text"
         }
-        return json.dumps({"answers": answers}).encode()
 
-    async def download_word(self, template: str, answers: bytes) -> None:
+    async def download_word(
+        self, template: str, answers: dict[str, str]
+    ) -> None:
         """Fills a template."""
         path = f"/api/templates/{template}/documents"
-        await self._send("Word", "POST", path, answers)
+        body = json.dumps({"format": "word", "answers": answers}).encode()
+        await self._send("Word", "POST", path, body)
 
-    async def download_pdf(self, template: str, answers: bytes) -> None:
+    async def download_pdf(
+        self, template: str, answers: dict[str, str]
+    ) -> None:
         """Makes a PDF of a template."""
-        path = f"/api/templates/{template}/pdfs"
-        await self._send("PDF", "POST", path, answers)
+        path = f"/api/templates/{template}/documents"
+        body = json.dumps({"format": "pdf", "answers": answers}).encode()
+        await self._send("PDF", "POST", path, body)
 
     async def upload(self, content: bytes, name: str = "upload") -> None:
         """Adds a template."""
@@ -130,7 +135,7 @@ class Person:
             str(number): [] for number in range(count)
         }
         path = f"/api/templates/{template}/documents"
-        body = json.dumps({"answers": answers}).encode()
+        body = json.dumps({"format": "word", "answers": answers}).encode()
         await self._send("wrong answers", "POST", path, body)
 
 

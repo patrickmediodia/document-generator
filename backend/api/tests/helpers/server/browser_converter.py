@@ -1,7 +1,7 @@
 """Plays a converter for the browser tests, as a process of its own.
 
 Its arguments are the folder shared with the app, and what it does with a
-document: "convert" answers with a PDF, "fail" says that there is none, and
+document: "convert" answers with the PDF from stdin, "fail" refuses it, and
 "hold" answers only once the app says "stop". It writes a line to standard
 output when the app holds its connection, has sent a document or has stopped.
 """
@@ -11,8 +11,6 @@ import select
 import socket
 import sys
 import time
-
-import converter_stand_in
 
 # The app closes a second connection at once, and keeps a folder taken for a
 # moment after the last one. One that stays open this long is held.
@@ -58,7 +56,7 @@ def _answers(mode: str) -> dict[bytes, bytes]:
     Returns:
         The answers, by the app's word.
     """
-    pdf = converter_stand_in.PDF
+    pdf = sys.stdin.buffer.read()
     converted = b"done %d\n" % len(pdf) + pdf + b"ready\n"
     failed = b"failed\nready\n"
     return {

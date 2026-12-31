@@ -3,7 +3,7 @@
 The API keeps Word templates and the fields found in them, and fills them. See
 [openapi.yaml](../../openapi.yaml) for the operations. With [sign-in off](../security/authentication.md), it accepts
 requests only for `localhost`, `127.0.0.1` or `[::1]`, and refuses uploads,
-deletions and filling from other websites. The development and preview servers do not let
+deletions, previews and filling from other websites. The development and preview servers do not let
 pages from other origins read its responses. Keep the server bound to
 `127.0.0.1`.
 
@@ -327,18 +327,30 @@ bug in Word. Keep Word up to date.
 
 ## Filling
 
-`POST /api/templates/{template_id}/documents` takes `{"answers": {field ID:
-value}}` and returns the finished `.docx`. A missing answer is blank. For
-example:
+Send `POST /api/templates/{template_id}/documents` with `format` and
+`answers`. Use `word` for a Word file or `pdf` for a [PDF](pdf.md).
+The API ignores `Accept`. In `answers`, use field IDs as keys.
+A missing answer is blank. For example, to make a Word file:
 
 ```sh
 curl -H 'Content-Type: application/json' \
-  -d '{"answers": {"name:client name": "Ann"}}' -o letter.docx \
+  -d '{"format": "word", "answers": {"name:client name": "Ann"}}' -o letter.docx \
   'http://127.0.0.1:8000/api/templates/TEMPLATE_ID/documents'
 ```
 
-Neither the answers nor the document are stored or logged. For a PDF instead,
-see [PDFs](pdf.md).
+The app never stores or logs answers or finished documents. Before saving,
+check for a nonempty 200 response with the selected [media type](../../openapi.yaml).
+Use the matching extension, even if a response suggests another filename.
+
+**Upgrade the page, API and external clients together.** Keep sharing off,
+let active requests finish and reload old tabs after the switch. A missing or
+invalid format gives 422 `invalid_request`. The retired `POST /api/templates/{template_id}/pdfs`
+gives 404. An older server may send Word for a PDF request. Reject that file
+and check versions before trying again. To [go back](../deployment/containers.md#go-back),
+revert dependent integrations first, drain requests and restore the matching
+clients, page, API and [limits](../deployment/containers.md#set-the-download-and-preview-limits)
+together. Check existing templates, form access and both downloads.
+The download change needs no data migration.
 
 | Field | Accepted | Written as |
 | --- | --- | --- |
@@ -350,7 +362,7 @@ see [PDFs](pdf.md).
 
 | Limit | Value | Refusal |
 | --- | --- | --- |
-| Request body | 1 MB | 413 `answers_too_large` |
+| Whole JSON body, including `format` | 1 MiB | 413 `answers_too_large` |
 | One answer | 10,000 characters | 413 `answers_too_large` |
 | Text added, counting every place, and 20 for each line break or tab | 5 million characters | 413 `answers_too_large` |
 | Length of a date format | 100 characters | The language's short format is used |

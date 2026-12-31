@@ -32,7 +32,10 @@ def fills_a_template(app: stack.Stack) -> None:
     content = documents.letter("Dear {{reader}}")
     identifier = api.upload(app.port, "Filled.docx", content)
     answer = "Marmalade"
-    answers = {"answers": {_only_field(app, identifier): answer}}
+    answers = {
+        "format": "word",
+        "answers": {_only_field(app, identifier): answer},
+    }
     status, body = api.exchange(
         app.port,
         "POST",
