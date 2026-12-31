@@ -1,9 +1,9 @@
 """Plays a converter for the browser tests, as a process of its own.
 
 Its arguments are the folder shared with the app, and what it does with a
-document: "convert" answers with the PDF from stdin, "fail" refuses it, and
-"hold" answers only once the app says "stop". It writes a line to standard
-output when the app holds its connection, has sent a document or has stopped.
+PDF request: "convert" answers with the PDF from stdin, "fail" refuses it, and
+"hold" answers only once the app says "stop". It refuses pictures in all
+modes. It reports connections, PDF requests and stops on standard output.
 """
 
 import pathlib
@@ -40,12 +40,14 @@ def _connect(path: pathlib.Path) -> socket.socket:
         try:
             connection.connect(str(path))
             connection.sendall(b"ready\n")
-        except OSError:
-            connection.close()
-        else:
-            if not select.select([connection], [], [], _HELD_SECONDS)[0]:
+            readable, _, _ = select.select([connection], [], [], _HELD_SECONDS)
+            # A background PDF could satisfy the download test's "received"
+            # signal too early. Pictures have no such signal.
+            if not readable or connection.recv(1, socket.MSG_PEEK) == b"p":
                 return connection
-            connection.close()
+        except OSError:
+            pass
+        connection.close()
         time.sleep(_HELD_SECONDS)
     raise TimeoutError("The app held no connection.")
 
@@ -59,11 +61,13 @@ def _answers(mode: str) -> dict[bytes, bytes]:
     pdf = sys.stdin.buffer.read()
     converted = b"done %d\n" % len(pdf) + pdf + b"ready\n"
     failed = b"failed\nready\n"
-    return {
+    answers = {
         "convert": {b"convert": converted},
         "fail": {b"convert": failed},
         "hold": {b"stop": failed},
     }[mode]
+    answers[b"picture"] = failed
+    return answers
 
 
 def main() -> None:
@@ -76,11 +80,12 @@ def main() -> None:
     ):
         _say("connected")
         for line in requests:
-            word, _, length = line.strip().partition(b" ")
+            word, *arguments = line.split()
+            if word in (b"convert", b"picture"):
+                requests.read(int(arguments[0]))
             if word == b"convert":
-                requests.read(int(length))
                 _say("received")
-            else:
+            elif word == b"stop":
                 _say("stopped")
             connection.sendall(answers.get(word, b""))
 

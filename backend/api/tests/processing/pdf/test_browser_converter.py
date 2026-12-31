@@ -1,0 +1,44 @@
+"""Tests the browser stand-in's replies on a shared converter connection."""
+
+import concurrent.futures
+import io
+import socket
+import sys
+
+import browser_converter
+import converter_stand_in
+import pytest
+
+
+def test_picture_before_download(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Checks that an immediate picture cannot trigger a stop or delay a PDF."""
+    with (
+        converter_stand_in.Folders(1) as folders,
+        concurrent.futures.ThreadPoolExecutor() as pool,
+        socket.socket(socket.AF_UNIX) as listener,
+    ):
+        folder = folders.paths[0]
+        listener.bind(str(folder / "converter.sock"))
+        listener.listen()
+        listener.settimeout(5)
+        monkeypatch.setattr(sys, "argv", ["converter", str(folder), "convert"])
+        monkeypatch.setattr(
+            sys, "stdin", io.TextIOWrapper(io.BytesIO(b"%PDF-"))
+        )
+        monkeypatch.setattr(browser_converter, "_CONNECT_SECONDS", 3.0)
+        serving = pool.submit(browser_converter.main)
+        app, _ = listener.accept()
+        with app, app.makefile("rb") as replies:
+            app.settimeout(5)
+            assert replies.readline() == b"ready\n"
+            app.sendall(b"picture 7 396 512\nstop\nPK")
+            assert replies.readline() == b"failed\n"
+            assert replies.readline() == b"ready\n"
+            app.sendall(b"convert 2\nPK")
+            assert replies.readline() == b"done 5\n"
+            assert replies.read(5) == b"%PDF-"
+            assert replies.readline() == b"ready\n"
+        serving.result(timeout=5)
+    assert capsys.readouterr().out.splitlines() == ["connected", "received"]
