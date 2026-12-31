@@ -22,7 +22,7 @@ def retire(directory: pathlib.Path) -> None:
     try:
         if gallery_ownership.owner(directory) is None:
             return
-        (directory / "gallery.key").rename(directory / "gallery.retired")
+        (directory / "gallery.retired").unlink()
     except FileNotFoundError:
         pass
     except OSError as error:
@@ -60,6 +60,30 @@ def _read_key(path: pathlib.Path) -> bytes:
     if len(key) != 32:
         raise InvalidKeyError
     return key
+
+
+def lease_token(directory: pathlib.Path, *, create: bool = False) -> bytes:
+    """Checks or starts a lease generation under the database guard.
+
+    Returns:
+        A token independent of the key authenticating stored records.
+
+    Raises:
+        FileNotFoundError: The lease generation has been retired.
+        InvalidKeyError: The lease token is damaged or is a link.
+    """
+    path = directory / "gallery.retired"
+    try:
+        return _read_key(path)
+    except FileNotFoundError, InvalidKeyError:
+        if not create:
+            raise
+        path.unlink(missing_ok=True)
+        token = os.urandom(32)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        with os.fdopen(os.open(path, flags, 0o600), "wb") as file:
+            file.write(token)
+        return token
 
 
 def generation(directory: pathlib.Path, *, create: bool = False) -> bytes:

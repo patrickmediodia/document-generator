@@ -1,7 +1,9 @@
 """Tests preparation and recovery of private gallery PDFs."""
 
 import asyncio
+from collections.abc import Iterator
 from concurrent import futures
+import contextlib
 import datetime
 import multiprocessing
 import os
@@ -85,6 +87,68 @@ def test_damaged_ids(
     assert worker.read(winner) == _PDF
 
 
+@contextlib.contextmanager
+def _blocked_rename(directory: pathlib.Path, detached: bool) -> Iterator[None]:
+    folder = directory / "gallery"
+    offline = directory / "offline"
+    if detached:
+        folder.rename(offline)
+    try:
+        with mock.patch.object(
+            os, "replace", side_effect=PermissionError
+        ) as replace:
+            yield
+            if not detached:
+                replace.assert_called_once()
+    finally:
+        if detached:
+            offline.rename(folder)
+
+
+@pytest.mark.parametrize("detached", [False, True])
+@pytest.mark.parametrize("attempts", [1, 2, 3])
+def test_retirement_preserves_records(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    detached: bool,
+    attempts: int,
+) -> None:
+    """Revoking a lease preserves other PDFs and retry limits on restart."""
+    clock = bins.Clock()
+    worker = gallery.Gallery(store, data_directory, clock)
+    ready = store.add(stores.template(stores.LETTER), stores.LETTER)
+    assert asyncio.run(worker.run_once(mock.AsyncMock(return_value=_PDF))) == 1
+    failed = store.add(stores.template(b"failed"), b"failed")
+    invalid = mock.AsyncMock(return_value=b"invalid")
+    for seconds in [0, 30, 300][:attempts]:
+        clock.time += datetime.timedelta(seconds=seconds)
+        assert asyncio.run(worker.run_once(invalid)) == 0
+    assert invalid.await_count == attempts
+    moving = store.add(stores.template(b"moving"), b"moving")
+
+    async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
+        assert identifier == moving.id and content == b"moving"
+        with _blocked_rename(data_directory, detached):
+            bins.of(store, clock).move(identifier)
+        return _PDF
+
+    assert asyncio.run(worker.run_once(concurrent)) == 0
+    assert [item.id for item in bins.of(store, clock).entries()] == [moving.id]
+    restarted = gallery.Gallery(
+        stores.store(data_directory), data_directory, clock
+    )
+    if attempts == 3:
+        clock.time += datetime.timedelta(days=1)
+    assert asyncio.run(restarted.run_once(invalid)) == 0
+    assert invalid.await_count == attempts
+    assert restarted.read(ready.id) == _PDF
+    if attempts < 3:
+        clock.time += datetime.timedelta(seconds=30 if attempts == 1 else 300)
+        assert asyncio.run(restarted.run_once(invalid)) == 0
+        assert invalid.await_count == attempts + 1
+        invalid.assert_awaited_with(failed.id, b"failed")
+
+
 @pytest.mark.parametrize("detached", [False, True])
 def test_failed_revocation(
     store: template_store.TemplateStore,
@@ -99,22 +163,10 @@ def test_failed_revocation(
 
     async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
         assert identifier == original.id and content == stores.LETTER
-        folder = data_directory / "gallery"
-        offline = data_directory / "offline"
-        if detached:
-            folder.rename(offline)
-        with mock.patch.object(
-            os, "replace", side_effect=PermissionError
-        ) as replace:
+        with _blocked_rename(data_directory, detached):
             bin_.move(identifier)
-            if not detached:
-                replace.assert_called_once()
-            assert not (data_directory / "gallery.key").exists()
-            assert (data_directory / "gallery.retired").is_file()
             assert [item.id for item in bin_.entries()] == [identifier]
             bin_.restore(identifier)
-        if detached:
-            offline.rename(folder)
         assert store.content(identifier) == stores.LETTER
         restored()
         return _PDF
@@ -402,8 +454,11 @@ def test_failed_purge(
     assert not record.exists()
 
 
+@pytest.mark.parametrize("generation", ["gallery.key", "gallery.retired"])
 def test_generation_changed(
-    store: template_store.TemplateStore, data_directory: pathlib.Path
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    generation: str,
 ) -> None:
     """Changing the generation during a render discards that completion."""
     original = store.add(stores.template(stores.LETTER), stores.LETTER)
@@ -411,7 +466,7 @@ def test_generation_changed(
 
     async def concurrent(identifier: uuid.UUID, content: bytes) -> bytes:
         assert identifier == original.id and content == stores.LETTER
-        (data_directory / "gallery.key").write_bytes(os.urandom(32))
+        (data_directory / generation).write_bytes(os.urandom(32))
         return _PDF
 
     assert asyncio.run(worker.run_once(concurrent)) == 0
@@ -678,7 +733,7 @@ def test_failed_retirement(
         assert identifier == template.id and content == stores.LETTER
         with (
             mock.patch.object(os, "replace", side_effect=PermissionError),
-            mock.patch.object(os, "rename", side_effect=PermissionError),
+            mock.patch.object(os, "unlink", side_effect=PermissionError),
             pytest.raises(errors.StorageError),
         ):
             bin_.move(identifier)

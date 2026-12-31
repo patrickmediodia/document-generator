@@ -40,6 +40,7 @@ class _Lease(typing.NamedTuple):
     version: gallery_queue.Version
     generation: bytes
     attempts: int
+    token: bytes
 
 
 class Gallery:
@@ -154,8 +155,11 @@ class Gallery:
         with self.store.database.writing() as session:
             if gallery_queue.current(session, key) != version:
                 return None
+            token = gallery_generation.lease_token(self.directory, create=True)
             gallery_files.claim(folder, key)
-        return _Lease(version, generation, state.attempts if state else 0)
+        return _Lease(
+            version, generation, state.attempts if state else 0, token
+        )
 
     async def _prepare(
         self,
@@ -198,7 +202,7 @@ class Gallery:
         lease: _Lease,
         pdf: bytes,
     ) -> bool:
-        version, generation, attempts = lease
+        version, generation, attempts, token = lease
         key = version.identifier
         folder = budget.folder
         if not budget.room() or not self._intact(version):
@@ -213,6 +217,8 @@ class Gallery:
             if gallery_queue.current(session, key) != version:
                 return False
             if generation != gallery_generation.generation(self.directory):
+                return False
+            if token != gallery_generation.lease_token(self.directory):
                 return False
             os.unlink(f"{key}.lease", dir_fd=folder)
             gallery_files.publish(folder, version)
