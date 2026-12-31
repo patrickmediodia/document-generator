@@ -61,11 +61,44 @@ data with Docker's
 [`data-root`](https://docs.docker.com/engine/daemon/#daemon-data-directory) or
 Podman's `graphroot`.
 
+### Set the download and preview limits
+
+Run one app process. Word and PDF saves share the fill queue. Each request
+takes a place before its answers arrive and releases it before conversion or
+delivery. Active fills plus waiting places give 60 places by default. The
+10-second worker deadline stays the same when you change the queue wait.
+
+| Setting in `docker/.env` | Unit | Range | Default |
+| --- | --- | --- | --- |
+| `DOCGEN_ACTIVE_FILLS` | Simultaneous fills | 1–10 | 10 |
+| `DOCGEN_WAITING_FILLS` | Extra places | 0–50 | 50 |
+| `DOCGEN_FILL_WAIT_SECONDS` | Seconds waiting for a fill | 1–10 | 10 |
+| `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF responses in flight | 1–4 | 4 |
+| `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5–10 | 10 |
+
+A full preview or a range uses one transfer until sending ends. All templates
+share this limit. Display checks and saves use none. A full queue or a full
+set of transfers gives 503 `server_busy` for the next request of that kind.
+
+1. Save the previous settings. Use whole numbers, one per line, such as
+   `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.
+2. Check the limits with `docker compose -f docker/compose.yaml config`.
+   Compose may reject malformed memory values before the app starts. For
+   other invalid limits, correct the setting named at startup.
+3. Let requests finish, then repeat the start command to recreate the app.
+   A restart alone keeps the old environment.
+
+To [roll back the download change](#roll-back-the-download-change), use the
+saved settings. The earlier capacity baseline pairs four active fills
+with 5 GiB. Compare it with ten at 10 GiB before adopting the higher capacity.
+Check peak memory and worker timeouts under your workload. Other combinations
+may run out of memory or CPU.
+
 ### On a smaller computer
 
-Choose the number of converters by your free memory. At most, the app takes
-5 GB and each converter 1 GB, so two converters need up to 7 GB and four up to
-9 GB. These are ceilings, not what the app and converters normally use.
+Allow for the host as well as the containers. At the default ceiling the app
+can use 10 GiB and each converter 1 GiB, up to 12 GiB with two converters or
+14 GiB with four. These limits reserve no memory.
 
 Two converters are enough for a few people. Name what to start, each time:
 
@@ -91,14 +124,16 @@ it uses one, so another template never waits behind it.
 ### Without converters
 
 If the converters cannot be built, for example without a connection to Debian,
-start the app alone. Everything except PDF works.
+start the app alone. You can still open forms, download Word files and
+read current [stored previews](../user-guide/using.md#preview-a-template)
+with sign-in off.
 
 ```sh
 docker compose -f docker/compose.yaml up --build --detach --wait app
 ```
 
-The app never waits for a converter. PDFs work as soon as one has connected,
-also after it restarts.
+The app starts without waiting for a converter. A converter must connect
+before the app can prepare new blank previews or make filled PDF downloads.
 
 ## Stop, update and go back
 
@@ -141,7 +176,7 @@ you saved before the update. Check the
 ## Library formats
 
 The current format is 4, as in version 0.1.0. The database and
-backup formats stay the same. This version adds [private gallery files](gallery.md#storage-conflicts)
+backup formats stay the same. The app keeps [private gallery files](gallery.md#storage-conflicts)
 beside the database. For format 3, follow the
 [upgrade steps](#a-library-from-before-version-010).
 
@@ -166,7 +201,9 @@ For [save](#save), [check](#check) and [restore](#restore), replace
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
-Before going back, [detach the gallery](gallery.md#roll-back).
+For the previous build with the same gallery, follow
+[Roll back the download change](#roll-back-the-download-change).
+If the target lacks compatible gallery support, [detach the gallery](gallery.md#roll-back).
 To go back to 0.1.0, start that version. It keeps
 later templates too. If the format changed, stop the app, save the
 current library and restore the pre-update copy **before starting the
@@ -179,7 +216,10 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 2
 
 ## Go back
 
-Before either path, [detach the gallery](gallery.md#roll-back).
+For the previous build with the same gallery, follow
+[Roll back the download change](#roll-back-the-download-change).
+If the target lacks compatible gallery support, [detach the gallery](gallery.md#roll-back)
+before either step.
 To go back from this version to 0.1.0, run only step 2: it opens the library,
 with every template. That keeps every template between any two versions that
 store the library alike. If the older version then does not start, or cannot
@@ -217,6 +257,23 @@ the older folder's guide has these commands too, build the app and `restore` in
 the older folder, as that guide writes the commands, before its install command.
 
 To return to the newer version, run its install command in its folder.
+
+## Roll back the download change
+
+For source and Compose, keep sharing off. The previous build uses the same
+library and gallery. Leave the data directory or volume in place, including
+the private PDFs, keys and retry records. No data restore is needed.
+
+1. Revert integrations that depend on the new download or preview API.
+2. Let active requests finish, then stop the app and converters.
+3. Restore the previous settings, including any shell overrides. With Compose,
+   use the previous Compose file and saved `docker/.env`. Check the
+   [limits](#set-the-download-and-preview-limits) with
+   `docker compose -f docker/compose.yaml config`.
+4. Switch the page, API, converters and external clients back together.
+   Start them with the previous version’s instructions.
+5. Reload open tabs and check existing templates and direct form links.
+6. Save both Word and PDF files and check their contents.
 
 ## Save
 

@@ -51,7 +51,9 @@ def test_reuses_the_upload_inspection(client: testclient.TestClient) -> None:
         template = _upload(client)
         path = f"/api/templates/{template.id}/documents"
         for name in ("Ann", "Lee"):
-            response = client.post(path, json={"answers": {"name:name": name}})
+            response = client.post(
+                path, json={"format": "word", "answers": {"name:name": name}}
+            )
             assert response.status_code == 200, response.text
             assert filled.paragraphs(filled.part(response.content)) == [
                 *([name] * 501),
@@ -70,7 +72,7 @@ def _exercise(
 ) -> list[bytes]:
     path = f"/api/templates/{template.id}/documents"
     saved = {"name:day": "2026-04-04", "name:saved": "shown"}
-    response = client.post(path, json={"answers": saved})
+    response = client.post(path, json={"format": "word", "answers": saved})
     assert response.status_code == 200, response.text
     assert filled.paragraphs(filled.part(response.content))[-2:] == [
         "4 April 2026",
@@ -81,7 +83,7 @@ def _exercise(
         ({"name:day": "2026-02-30"}, 422),
         ({"name:name": "x" * 10_000}, 413),
     ]:
-        refusal = client.post(path, json={"answers": answers})
+        refusal = client.post(path, json={"format": "word", "answers": answers})
         assert refusal.status_code == status
         outputs.append(refusal.content)
     return outputs
@@ -170,7 +172,8 @@ def test_verifies_the_file_on_a_hit(
         limited_process, "run", wraps=limited_process.run
     ) as run:
         response = client.post(
-            f"/api/templates/{template.id}/documents", json={"answers": {}}
+            f"/api/templates/{template.id}/documents",
+            json={"format": "word", "answers": {}},
         )
         assert response.status_code == 500
         assert b"template_file_damaged" in response.content

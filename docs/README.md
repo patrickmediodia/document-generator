@@ -14,7 +14,7 @@ can reach it can see, use and delete every template.
 ## Run and recover the app
 
 - [Configure containers and converters](deployment/containers.md)
-- [Retry blank PDFs and detach the gallery before rollback](deployment/gallery.md)
+- [Retry blank PDFs and handle incompatible gallery versions](deployment/gallery.md)
 - [Update or go back](deployment/containers.md#update)
 - [Save and check a backup](deployment/containers.md#save)
 - [Restore a library](deployment/containers.md#restore)

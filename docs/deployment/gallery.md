@@ -110,6 +110,10 @@ confirmed gallery items aside as below. Restart once the names are free.
 
 ## Roll back
 
+If the previous build uses the same gallery, [roll back the download change](containers.md#roll-back-the-download-change)
+and keep the gallery in place. Only detach the gallery for a version without
+compatible gallery support.
+
 1. Drain downloads and stop the app and converters. With Compose, run
    `docker compose -f docker/compose.yaml stop`.
 2. Move all confirmed [gallery items](#storage-conflicts) together into a new

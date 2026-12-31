@@ -5,7 +5,6 @@ from collections.abc import Awaitable, Callable
 import contextlib
 import datetime
 import fcntl
-import hashlib
 import os
 import pathlib
 import typing
@@ -14,6 +13,7 @@ import uuid
 from app import errors
 from app.library import gallery_files
 from app.library import gallery_generation
+from app.library import gallery_reader
 from app.library import library_use
 from app.library import template_store
 from app.library.database import gallery_queue
@@ -58,6 +58,7 @@ class Gallery:
         self.store = store
         self.directory = directory
         self.clock = clock
+        self.reader = gallery_reader.Reader(store, directory)
 
     async def run(
         self,
@@ -112,7 +113,10 @@ class Gallery:
                 budget = await _disk(gallery_files.Budget, folder)
                 if not await _disk(budget.room):
                     return 0
-                return await self._scan(budget, render, spare)
+                try:
+                    return await self._scan(budget, render, spare)
+                finally:
+                    self.reader.queued = ()
         except OSError, errors.StorageError, errors.LockedError:
             return 0
 
@@ -125,7 +129,8 @@ class Gallery:
             gallery_queue.batch, self.store.database, after
         ):
             after, batch = page
-            for version in batch:
+            for index, version in enumerate(batch):
+                self.reader.queued = tuple(batch[index:])
                 if not spare(version.identifier):
                     continue
                 try:
@@ -135,6 +140,7 @@ class Gallery:
                 if published is None:
                     return count
                 count += published
+            self.reader.queued = ()
         return count
 
     def _claim(
@@ -205,7 +211,7 @@ class Gallery:
         version, generation, attempts, token = lease
         key = version.identifier
         folder = budget.folder
-        if not budget.room() or not self._intact(version):
+        if not budget.room() or not self.reader.intact(version):
             return False
         result: bytes | gallery_files.Failure = pdf
         if not gallery_files.valid(pdf):
@@ -224,39 +230,16 @@ class Gallery:
             gallery_files.publish(folder, version)
             return isinstance(result, bytes)
 
-    def _intact(self, version: gallery_queue.Version) -> bool:
-        try:
-            content = self.store.content(version.identifier)
-        except errors.DamagedFileError:
-            return False
-        return (
-            isinstance(content, bytes)
-            and hashlib.sha256(content).hexdigest() == version.sha256
-        )
-
     def read(self, identifier: uuid.UUID) -> bytes | None:
         """Checks an active template without scheduling preparation.
 
         Returns:
             A verified blank PDF or None.
         """
-        with self.store.database.reading() as session:
-            version = gallery_queue.current(session, identifier)
-        if version is None or not self._intact(version):
+        try:
+            return self.reader.pin(identifier).pdf
+        except errors.RefusedError:
             return None
-        with self.store.database.writing() as session:
-            if version != gallery_queue.current(session, identifier):
-                return None
-            try:
-                with gallery_files.opened(self.directory) as folder:
-                    result = gallery_files.read(
-                        folder,
-                        gallery_generation.generation(self.directory),
-                        version,
-                    )
-                    return result if isinstance(result, bytes) else None
-            except OSError:
-                return None
 
     def requeue(self, identifier: uuid.UUID) -> str:
         """Allows another attempt after exhaustion.

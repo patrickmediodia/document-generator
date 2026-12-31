@@ -63,7 +63,7 @@ def test_a_stored_template_over_the_limit_opens_and_fills(
         opened = client.get(f"/api/templates/{identifier}")
         made = client.post(
             f"/api/templates/{identifier}/documents",
-            json={"answers": {}},
+            json={"format": "word", "answers": {}},
         )
 
     assert opened.status_code == 200, opened.text

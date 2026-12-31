@@ -3,7 +3,7 @@
 The API keeps Word templates and the fields found in them, and fills them. See
 [openapi.yaml](../../openapi.yaml) for the operations. With [sign-in off](../security/authentication.md), it accepts
 requests only for `localhost`, `127.0.0.1` or `[::1]`, and refuses uploads,
-deletions and filling from other websites. The development and preview servers do not let
+deletions, previews and filling from other websites. The development and preview servers do not let
 pages from other origins read its responses. Keep the server bound to
 `127.0.0.1`.
 
@@ -327,18 +327,29 @@ bug in Word. Keep Word up to date.
 
 ## Filling
 
-`POST /api/templates/{template_id}/documents` takes `{"answers": {field ID:
-value}}` and returns the finished `.docx`. A missing answer is blank. For
-example:
+Send `POST /api/templates/{template_id}/documents` with `format` and
+`answers`. Use `word` for a Word file or `pdf` for a [PDF](pdf.md).
+The API ignores `Accept`. In `answers`, use field IDs as keys.
+A missing answer is blank. For example, to make a Word file:
 
 ```sh
 curl -H 'Content-Type: application/json' \
-  -d '{"answers": {"name:client name": "Ann"}}' -o letter.docx \
+  -d '{"format": "word", "answers": {"name:client name": "Ann"}}' -o letter.docx \
   'http://127.0.0.1:8000/api/templates/TEMPLATE_ID/documents'
 ```
 
-Neither the answers nor the document are stored or logged. For a PDF instead,
-see [PDFs](pdf.md).
+The app never stores or logs answers or finished documents. Before saving,
+check for a nonempty 200 response with the selected [media type](../../openapi.yaml).
+Use the matching extension, even if a response suggests another filename.
+
+**Upgrade the page, API and external clients together.** Keep sharing off,
+let active requests finish and reload old tabs after the switch. A missing or
+invalid format gives 422 `invalid_request`. The retired `POST /api/templates/{template_id}/pdfs`
+gives 404. An older server may send Word for a PDF request. Reject that file
+and check versions before trying again. No data migration is needed.
+To return to the
+previous build, [roll back the download change](../deployment/containers.md#roll-back-the-download-change)
+with the gallery in place.
 
 | Field | Accepted | Written as |
 | --- | --- | --- |
@@ -350,7 +361,7 @@ see [PDFs](pdf.md).
 
 | Limit | Value | Refusal |
 | --- | --- | --- |
-| Request body | 1 MB | 413 `answers_too_large` |
+| Whole JSON body, including `format` | 1 MiB | 413 `answers_too_large` |
 | One answer | 10,000 characters | 413 `answers_too_large` |
 | Text added, counting every place, and 20 for each line break or tab | 5 million characters | 413 `answers_too_large` |
 | Length of a date format | 100 characters | The language's short format is used |
@@ -424,8 +435,8 @@ uploads it has already accepted, which can take up to about a minute.
 | Open connections, idle ones included | 400 | 503, plain text |
 | Uploads received, waiting or being checked | 16 | 503 `server_busy` |
 | Uploads checked at once | 2 | Others wait, first come, first served |
-| Documents waiting or being filled | 54 | 503 `server_busy` |
-| Documents filled at once | 4 | Others wait, first come, first served |
+| Documents receiving answers, waiting or being filled | 60 | 503 `server_busy` |
+| Documents filled at once | 10 | Others wait, first come, first served |
 | Time for a body to arrive | 30 seconds | 503 `server_busy` |
 | Of a refused body, taken in and thrown away | 1 GB | The connection closes |
 | Wait for a turn | 10 seconds | 503 `server_busy` |
@@ -450,14 +461,17 @@ not end it: whoever holds 400 of those keeps everyone out for as long as they
 are held.
 
 Run one server process. The limits apply to each process, so more processes allow
-more uploads and need more memory. The container may use up to 5 GB. This is a
-ceiling, not memory that is set aside. Two heavy uploads and four heavy fillings
+more uploads and need more memory. See the [container settings](../deployment/containers.md#set-the-download-and-preview-limits)
+to change the default 10 GiB ceiling and the fill limits.
+
+In earlier measurements, two heavy uploads and four heavy fillings
 at once took the app to 3.0 GB. The app with 400 connections sending answers
 takes about 600 MB, and waiting uploads up to 320 MB for a moment. The app's
 process also keeps the date data of each language that it has written, about
-278 MB in all after templates with many date formats. The 5 GB covers all this.
+278 MB in all after templates with many date formats. These measurements do
+not cover ten simultaneous fills.
 
-Six processes can run side by side, and each still has 10 seconds. So with
+By default, up to twelve processes share the CPU. Each has 10 seconds. With
 several of the heaviest documents at once on a computer with few cores, one that
 works alone can be refused with `check_failed`. The message says that it could
 not be checked or filled, but the document is not at fault: try it again later.

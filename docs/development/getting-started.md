@@ -580,6 +580,8 @@ checks imports in tests and scripts. Both tools read
 | Reuse only verified inspection results. Keep answers and filled documents out of blank PDFs. | `Tests / backend` checks [inspection reuse](../../backend/api/tests/processing/test_inspections.py) and [blank rendering](../../backend/api/tests/processing/test_gallery_render.py). |
 | Clean only owned gallery files. Reject stale work, hide binned PDFs and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | `Tests / backend` runs [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py). |
 | Keep private gallery records, keys and ownership files out of library copies. Recover originals independently. | `Containers / app` checks [backup, emergency copy and restore](../../tests/container/container_checks/backups.py). |
+| Read a stored blank only on activation. Check its ETag before display and clear the reader on loss of focus or refusal. | Browser tests cover the [two requests](../../tests/e2e/app/journey.spec.ts) and [dismissal and retry](../../tests/e2e/gallery/preview.spec.ts). |
+| Send one filled request per save and require the selected file type. | [Browser download checks](../../tests/e2e/form/pdf.spec.ts) cover both formats. [Form API tests](../../frontend/src/features/form/form-api.test.ts) check the response before saving. |
 | Give downloads priority over blank preparation through cleanup. | `Tests / backend` checks [fill turns](../../backend/api/tests/processing/test_queue.py), [PDF turns](../../backend/api/tests/processing/pdf/test_pdf_queue.py) and [converter reuse](../../backend/api/tests/processing/pdf/test_pdf_converters.py). |
 | Require both unit suites, valid reports and a combined upload | [Workflow tests](../../scripts/ci/tests/test_unit_workflow.py) and [report tests](../../scripts/ci/tests/test_coverage_summary.py) in `./scripts/test-unit.sh backend` and CI |
 | Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
@@ -621,8 +623,9 @@ Review [unresolved imports, aliases and typing exemptions](../../AGENTS.md#backe
 container without a network. `backend/api/app/processing/pdf/` is the app's side. Developing
 the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
 their tests play the converter with
-[a stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py). Without converters, the
-PDF operation answers `converter_unavailable`.
+[a stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py). Without
+[converters](../deployment/containers.md#without-converters), a filled
+request with `"format": "pdf"` gets 503 `converter_unavailable`.
 
 **Never run the service outside a container,** also not to see it fail. It ends
 every process it can reach, which on your computer is your whole session. It

@@ -16,9 +16,6 @@ import type {
   CreateDocumentData,
   CreateDocumentErrors,
   CreateDocumentResponses,
-  CreatePdfData,
-  CreatePdfErrors,
-  CreatePdfResponses,
   DeleteForGoodData,
   DeleteForGoodErrors,
   DeleteForGoodResponses,
@@ -30,6 +27,9 @@ import type {
   EndSessionsApiSessionBackchannelLogoutPostResponses,
   FinishSignInApiSessionCallbackGetData,
   FinishSignInApiSessionCallbackGetErrors,
+  GetPreviewData,
+  GetPreviewErrors,
+  GetPreviewResponses,
   GetSessionApiSessionGetData,
   GetSessionApiSessionGetErrors,
   GetSessionApiSessionGetResponses,
@@ -58,9 +58,9 @@ import type {
 } from './types.gen';
 import {
   vCreateDocumentResponse,
-  vCreatePdfResponse,
   vDeleteForGoodResponse,
   vDeleteTemplateResponse,
+  vGetPreviewResponse,
   vGetSessionApiSessionGetResponse,
   vGetTemplateResponse,
   vHealthResponse2,
@@ -187,9 +187,56 @@ export const getTemplate = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Get Preview
+ *
+ * Returns the stored blank PDF without content coding. It has at most 25 MiB.
+ * Supply no answers, query or body. This read never starts conversion.
+ * Available only on a local installation with sign-in off. Check the local
+ * Host and browser source first. With sign-in configured, enforce normal
+ * access checks and refuse even a valid session before disclosing file
+ * information. This includes display checks and range requests.
+ * Before each release, verify local access, the active template version
+ * and its current rendering recipe. Stop sending
+ * if these checks fail. All responses carry Cache-Control: no-store,
+ * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
+ * Omit Content-Disposition.
+ *
+ * Pin one immutable file per response. Set a strong opaque ETag that changes
+ * with the bytes, active version, recipe or local access context.
+ * Never expose a session credential or source fingerprint.
+ * Before display, send X-Preview-Check on this same GET with the original
+ * ETag and access headers. Accept only 204. Otherwise cancel and clear the
+ * attempt. Never display a late response after locking or leaving.
+ *
+ * Pin the first response's ETag and total length for this reader attempt.
+ * Use If-Range on later slices. Check the tag, length and requested interval
+ * before joining bytes. A full response replaces all fragments. On a changed
+ * or missing tag, inconsistent length or wrong interval, cancel and clear
+ * the attempt. Require a fresh open.
+ */
+export const getPreview = <ThrowOnError extends boolean = false>(
+  options: Options<GetPreviewData, ThrowOnError>,
+): RequestResult<GetPreviewResponses, GetPreviewErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetPreviewResponses,
+    GetPreviewErrors,
+    ThrowOnError
+  >({
+    responseValidator: async (data) =>
+      await v.parseAsync(vGetPreviewResponse, data),
+    url: '/api/templates/{template_id}/preview',
+    ...options,
+  });
+
+/**
  * Create Document
  *
- * Fills a template and returns the Word document. Stores nothing.
+ * Fills the template once. The required format selects Word (word)
+ * or PDF (pdf). Only PDF uses a converter. Stores nothing.
+ * Ignore Accept even if it excludes the requested type. Never
+ * substitute another format or a prepared preview.
+ * Local requests need no sign-in. On a configured installation require
+ * the live session and matching account header before reading answers.
  */
 export const createDocument = <ThrowOnError extends boolean = false>(
   options: Options<CreateDocumentData, ThrowOnError>,
@@ -202,29 +249,6 @@ export const createDocument = <ThrowOnError extends boolean = false>(
     responseValidator: async (data) =>
       await v.parseAsync(vCreateDocumentResponse, data),
     url: '/api/templates/{template_id}/documents',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Create Pdf
- *
- * Fills a template and returns it as a PDF. Stores nothing.
- */
-export const createPdf = <ThrowOnError extends boolean = false>(
-  options: Options<CreatePdfData, ThrowOnError>,
-): RequestResult<CreatePdfResponses, CreatePdfErrors, ThrowOnError> =>
-  (options.client ?? client).post<
-    CreatePdfResponses,
-    CreatePdfErrors,
-    ThrowOnError
-  >({
-    responseValidator: async (data) =>
-      await v.parseAsync(vCreatePdfResponse, data),
-    url: '/api/templates/{template_id}/pdfs',
     ...options,
     headers: {
       'Content-Type': 'application/json',

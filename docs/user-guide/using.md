@@ -35,8 +35,9 @@ system's light or dark setting, and everything works by keyboard.
 ## Preview a template
 
 Select a card to see the whole document with blank fields. Text outside the
-fields stays in place. The preview needs the [PDF converter](pdf.md).
-Page breaks can change when you fill in the form.
+fields stays in place. The app uses a [converter](pdf.md) to prepare a
+blank PDF after upload. Opening a card reads that copy without sending
+answers or saving a file. Page breaks can change when you fill in the form.
 
 - To read later pages, scroll inside the preview. With a keyboard, Tab to the
   document and use Page Down or Page Up.
@@ -50,8 +51,10 @@ Page breaks can change when you fill in the form.
 - To return to the gallery, choose **Close**, press Escape or click outside
   the preview.
 
-If the preview fails, choose **Try again** to make another attempt. You can
-still check the fingerprint and open the form.
+If the preview fails, the copy may still be in preparation. Choose **Try
+again** when you want to retry. You can still check the fingerprint and open
+the form. If you switch windows or the app can no longer verify the copy,
+the preview closes. Select the card again to reopen it.
 
 ## Fill in a template
 

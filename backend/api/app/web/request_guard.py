@@ -1,8 +1,10 @@
 """Checks a request's source and size before its body is parsed."""
 
 from collections.abc import Callable, Coroutine
+import contextlib
 
 import fastapi
+from fastapi import params
 from fastapi import routing
 from starlette import exceptions
 from starlette import types
@@ -10,11 +12,21 @@ from starlette import types
 from app import api_models
 from app import errors
 from app.processing import uploads
+from app.web import dependencies
 from app.web import local_source
 
 MAX_BODY_BYTES = 1024 * 1024
 _TOO_SLOW = "The answers took too long to arrive. Try again."
 _Handler = Callable[[fastapi.Request], Coroutine[None, None, fastapi.Response]]
+
+
+def register_queue(application: fastapi.FastAPI) -> params.Depends:
+    """Returns a startup hook exposing the fill queue before body parsing."""
+
+    async def register(queue: dependencies.DocumentQueueDep) -> None:
+        application.state.document_queue = queue
+
+    return params.Depends(register, scope="lifespan")
 
 
 async def _admit(request: fastapi.Request) -> fastapi.Request:
@@ -24,10 +36,8 @@ async def _admit(request: fastapi.Request) -> fastapi.Request:
         A request that gives the body that was read.
 
     Raises:
-        errors.RefusedError: The request is from elsewhere, too large or too
-            slow.
+        errors.RefusedError: The request is too large or too slow.
     """
-    local_source.require_local_source(request)
     async with uploads.body_limit(_TOO_SLOW):
         body = await uploads.read_within(request, MAX_BODY_BYTES)
     if body is None:
@@ -69,17 +79,21 @@ class GuardedRoute(routing.APIRoute):
         handle = super().get_route_handler()
 
         async def guarded(request: fastapi.Request) -> fastapi.Response:
-            admitted = await _admit(request)
-            try:
-                return await handle(admitted)
-            except exceptions.HTTPException as error:
-                # FastAPI answers 400 for a body that it cannot decode.
-                if error.status_code != 400:
-                    raise
-                raise errors.RefusedError(
-                    api_models.ErrorCode.INVALID_REQUEST,
-                    "The request is not valid. The answers cannot be read as "
-                    "JSON.",
-                ) from error
+            local_source.require_local_source(request)
+            with contextlib.ExitStack() as place:
+                place.enter_context(request.app.state.document_queue.place())
+                request.state.fill_place = place
+                admitted = await _admit(request)
+                try:
+                    return await handle(admitted)
+                except exceptions.HTTPException as error:
+                    # FastAPI answers 400 for a body that it cannot decode.
+                    if error.status_code != 400:
+                        raise
+                    raise errors.RefusedError(
+                        api_models.ErrorCode.INVALID_REQUEST,
+                        "The request is not valid. The answers cannot be read "
+                        "as JSON.",
+                    ) from error
 
         return guarded

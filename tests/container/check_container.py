@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 from container_checks import backups
+from container_checks import capacity
 from container_checks import failures
 from container_checks import filling
 from container_checks import isolation
@@ -61,6 +62,7 @@ def _check(app: stack.Stack, base: str) -> None:
     updates.refuses_newer_data(app)
     memory.checks_end_and_the_app_stays(app)
     privacy.logs_name_nothing(app)
+    capacity.check(app)
 
 
 def _interrupted(number: int, _: object) -> None:

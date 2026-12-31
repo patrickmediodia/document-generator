@@ -1,11 +1,11 @@
 /* Keeps a failed preview from interrupting access to the form. */
 import {Button, Spinner, makeStyles, tokens} from '@fluentui/react-components';
-import {Component, useEffect, useState} from 'react';
+import {Component, useLayoutEffect, useState} from 'react';
 import type {ReactElement} from 'react';
 
-import {createPdf} from '@/api/sdk.gen';
 import {PdfViewer} from '@/components/pdf-viewer/pdf-viewer';
-import {documentFile} from '@/lib/document-file';
+import {TransportFailure} from '@/lib/api-config';
+import {blankPdf} from './blank-pdf';
 
 const useStyles = makeStyles({
   waiting: {gridArea: '1 / 1'},
@@ -22,39 +22,25 @@ const useStyles = makeStyles({
   },
 });
 
-async function blankPdf(id: string, signal: AbortSignal) {
-  // Strict Mode can unmount the dialog before the first request starts.
-  await Promise.resolve();
-  signal.throwIfAborted();
-  const file = await documentFile(
-    createPdf,
-    {id, format: 'pdf', answers: {}},
-    signal,
-  );
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
-    throw new Error('Invalid PDF signature');
-  }
-  return bytes;
-}
-
 function PreviewPages({
   templateId,
+  onDismiss,
   onFailure,
 }: {
   templateId: string;
+  onDismiss: () => void;
   onFailure: () => void;
 }) {
   const styles = useStyles();
-  const [bytes, setBytes] = useState<Uint8Array>();
+  const [file, setFile] = useState<Awaited<ReturnType<typeof blankPdf>>>();
   const [ready, setReady] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
     void blankPdf(templateId, signal).then(
       (pdf) => {
         if (!signal.aborted) {
-          setBytes(pdf);
+          setFile(pdf);
         }
       },
       () => {
@@ -69,13 +55,31 @@ function PreviewPages({
   return (
     <>
       {!ready && (
-        <Spinner className={styles.waiting} label="Making the preview…" />
+        <Spinner className={styles.waiting} label="Loading the preview…" />
       )}
-      {bytes && (
-        <div className={ready ? styles.ready : styles.drawing}>
+      {file && (
+        <div inert={!ready} className={ready ? styles.ready : styles.drawing}>
           <PdfViewer
-            bytes={bytes}
-            onReady={() => setReady(true)}
+            bytes={file.bytes}
+            onReady={() => {
+              void file.check().then(
+                () => {
+                  if (!file.signal.aborted) {
+                    setReady(true);
+                  }
+                },
+                (error: unknown) => {
+                  if (file.signal.aborted) {
+                    return;
+                  }
+                  if (error instanceof TransportFailure) {
+                    onFailure();
+                  } else {
+                    onDismiss();
+                  }
+                },
+              );
+            }}
             onFailure={onFailure}
           />
         </div>
@@ -97,6 +101,7 @@ function PreviewFailure({onRetry}: {onRetry: () => void}) {
 interface Props {
   templateId: string;
   onRetry: () => void;
+  onDismiss: () => void;
 }
 
 export class TemplatePreview extends Component<Props, {failed: boolean}> {
@@ -110,7 +115,11 @@ export class TemplatePreview extends Component<Props, {failed: boolean}> {
     return this.state.failed ? (
       <PreviewFailure onRetry={this.props.onRetry} />
     ) : (
-      <PreviewPages templateId={this.props.templateId} onFailure={this.fail} />
+      <PreviewPages
+        onDismiss={this.props.onDismiss}
+        templateId={this.props.templateId}
+        onFailure={this.fail}
+      />
     );
   }
 

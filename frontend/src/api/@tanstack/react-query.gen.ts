@@ -6,6 +6,7 @@ import {type DefaultError, queryOptions} from '@tanstack/react-query';
 import {client} from '../client.gen';
 import {
   finishSignInApiSessionCallbackGet,
+  getPreview,
   getSessionApiSessionGet,
   getTemplate,
   health,
@@ -17,6 +18,9 @@ import {
 import type {
   FinishSignInApiSessionCallbackGetData,
   FinishSignInApiSessionCallbackGetError,
+  GetPreviewData,
+  GetPreviewError,
+  GetPreviewResponse,
   GetSessionApiSessionGetData,
   GetSessionApiSessionGetError,
   GetSessionApiSessionGetResponse,
@@ -154,6 +158,56 @@ export const getTemplateOptions = (options: Options<GetTemplateData>) =>
       return data;
     },
     queryKey: getTemplateQueryKey(options),
+  });
+
+export const getPreviewQueryKey = (options: Options<GetPreviewData>) =>
+  createQueryKey('getPreview', options);
+
+/**
+ * Get Preview
+ *
+ * Returns the stored blank PDF without content coding. It has at most 25 MiB.
+ * Supply no answers, query or body. This read never starts conversion.
+ * Available only on a local installation with sign-in off. Check the local
+ * Host and browser source first. With sign-in configured, enforce normal
+ * access checks and refuse even a valid session before disclosing file
+ * information. This includes display checks and range requests.
+ * Before each release, verify local access, the active template version
+ * and its current rendering recipe. Stop sending
+ * if these checks fail. All responses carry Cache-Control: no-store,
+ * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
+ * Omit Content-Disposition.
+ *
+ * Pin one immutable file per response. Set a strong opaque ETag that changes
+ * with the bytes, active version, recipe or local access context.
+ * Never expose a session credential or source fingerprint.
+ * Before display, send X-Preview-Check on this same GET with the original
+ * ETag and access headers. Accept only 204. Otherwise cancel and clear the
+ * attempt. Never display a late response after locking or leaving.
+ *
+ * Pin the first response's ETag and total length for this reader attempt.
+ * Use If-Range on later slices. Check the tag, length and requested interval
+ * before joining bytes. A full response replaces all fragments. On a changed
+ * or missing tag, inconsistent length or wrong interval, cancel and clear
+ * the attempt. Require a fresh open.
+ */
+export const getPreviewOptions = (options: Options<GetPreviewData>) =>
+  queryOptions<
+    GetPreviewResponse,
+    GetPreviewError,
+    GetPreviewResponse,
+    ReturnType<typeof getPreviewQueryKey>
+  >({
+    queryFn: async ({queryKey, signal}) => {
+      const {data} = await getPreview({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getPreviewQueryKey(options),
   });
 
 export const listRecycleBinQueryKey = (options?: Options<ListRecycleBinData>) =>

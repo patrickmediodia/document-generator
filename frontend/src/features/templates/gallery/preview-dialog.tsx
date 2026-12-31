@@ -10,7 +10,7 @@ import {
   tokens,
   useMergedRefs,
 } from '@fluentui/react-components';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
@@ -80,10 +80,40 @@ export function PreviewDialog({
   const styles = useStyles();
   const navigateToForm = useOpenForm(template.id);
   const [attempt, setAttempt] = useState(0);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
   }, [attempt]);
+
+  useLayoutEffect(() => {
+    function dismiss() {
+      if (surfaceRef.current) {
+        surfaceRef.current.style.display = 'none';
+      }
+      onClose();
+    }
+    function visibilityChanged() {
+      if (document.hidden) {
+        dismiss();
+      }
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) {
+        dismiss();
+      }
+    }
+    window.addEventListener('blur', dismiss);
+    window.addEventListener('pagehide', dismiss);
+    window.addEventListener('pageshow', restored);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    return () => {
+      window.removeEventListener('blur', dismiss);
+      window.removeEventListener('pagehide', dismiss);
+      window.removeEventListener('pageshow', restored);
+      document.removeEventListener('visibilitychange', visibilityChanged);
+    };
+  }, [onClose]);
 
   function openForm() {
     onLeave();
@@ -100,6 +130,7 @@ export function PreviewDialog({
       }}
     >
       <DialogSurface
+        ref={useMergedRefs(surfaceRef)}
         className={styles.surface}
         {...countsOncePerPress}
         backdrop={countsOncePerPress}
@@ -115,6 +146,7 @@ export function PreviewDialog({
           <TemplatePreview
             key={attempt}
             templateId={template.id}
+            onDismiss={onClose}
             onRetry={() => setAttempt(attempt + 1)}
           />
         </div>
