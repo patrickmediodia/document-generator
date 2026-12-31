@@ -21,13 +21,22 @@ flags = [
     "--security-opt=no-new-privileges",
 ]
 keys = {}
-base = "81f4dfc"
-head = "4e9671d"
+base = "5343ff6"
+head = "1ab6cc7"
+deleted = ""
+guide = subprocess.check_output(
+    ["git", "show", head + ":docs/deployment/containers.md"]
+).decode()
+emergency = (
+    guide.split("### Emergency copy")[1]
+    .split("backup -c '")[1]
+    .split("' \"/backup/")[0]
+)
 
 
 def docker(*args: str) -> bytes:
     try:
-        return subprocess.check_output(["docker", *args], timeout=145)
+        return subprocess.check_output(["docker", *args], timeout=285)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
         raise RuntimeError(f"Docker {args[0]} failed") from None
 
@@ -132,6 +141,15 @@ def probe(mode: str, name: str, count: int) -> None:
         json.dumps(keys),
         str(count),
     )
+    if name == "Burst":
+        assert len(raw.splitlines()) == 4
+        for line in raw.splitlines():
+            results = json.loads(line)
+            assert len(results) == 4
+            if count:
+                for i, item in enumerate(results[:3]):
+                    assert f"SecretAnswer{i}".encode() in content(item)
+        return
     if name == "Load":
         results = json.loads(raw)
         assert len(results) == 4
@@ -164,7 +182,8 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
             "image", "inspect", "--format={{.Id}}", image, converter
         ).decode(),
     )
-    volume = prefix + ("-load" if name == "Load" else "-data")
+    disposable = name in ("Load", "Burst")
+    volume = prefix + ("-load" if disposable else "-data")
     sockets = [prefix + str(i) for i in range(count)]
     folders = [f"/run/converter-{i + 1}" for i in range(count)]
     mounts = ["-v", volume + ":/data"]
@@ -220,6 +239,20 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
                 raise RuntimeError("missing converter")
         probe(mode, name, count)
         for item in started:
+            if item != app and name == "Burst":
+                for _ in range(200):
+                    if (
+                        docker(
+                            "exec",
+                            item,
+                            "python",
+                            "-c",
+                            "import os;print(len(os.listdir('/tmp')))",
+                        ).strip()
+                        == b"0"
+                    ):
+                        break
+                    time.sleep(0.1)
             print(
                 item,
                 docker(
@@ -231,7 +264,6 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
                     "app" if item == app else "converter",
                 ).decode(),
             )
-        for item in started:
             docker("stop", "-t", "70", item)
             log = logs(item)
             assert all(
@@ -243,51 +275,79 @@ def phase(mode: str, count: int, name: str = "Load") -> None:
                     b"Legacy",
                     b"Latest",
                     b"Rollback",
+                    b"Burst",
+                    b"Upgrade",
+                    b"Restart",
                 ]
             )
             if item == app:
                 assert b"Application shutdown complete" in log
                 if name == "Load":
                     trace(log, count, mode)
+        if name == "Burst" and mode == "candidate" and count == 4:
+            print(
+                docker(
+                    "run",
+                    "--rm",
+                    *flags,
+                    "--memory=5g",
+                    "--memory-swap=5g",
+                    "--pids-limit=128",
+                    "-v",
+                    volume + ":/data",
+                    image,
+                    "python",
+                    "-c",
+                    (root / "steady.py").read_text(),
+                ).decode()
+            )
     finally:
         if started:
             docker("rm", "-f", *started)
             if sockets:
                 docker("volume", "rm", *sockets)
-            if name == "Load":
+            if disposable:
                 docker("volume", "rm", volume)
-    if name == "Latest":
-        command_text = """import pathlib
-p=pathlib.Path('/data')
-files={f:f.stat().st_ino for f in p.iterdir() if f.name!='gallery'}
-assert all((p/f).exists() for f in ['gallery.key','files','templates.sqlite3'])
-(p/'gallery').rename(p/'detached-gallery')
-assert all(f.stat().st_ino==inode for f,inode in files.items())
-print('detached gallery only, other inodes unchanged')"""
+    if name in ("Restart", "Rollback", "Upgrade"):
+        global deleted
+        if name == "Restart":
+            deleted = keys["Latest"]
+        if name == "Rollback":
+            assert keys.pop("Latest") == deleted
         print(
             docker(
                 "run",
                 "--rm",
                 *flags,
+                "--tmpfs=/backup:size=64m,mode=700,uid=10001,gid=10001",
+                "-v",
+                prefix + "-private:/run/converter-4",
                 "-v",
                 volume + ":/data",
                 image,
                 "python",
                 "-c",
-                command_text,
+                (root / "recovery.py").read_text(),
+                name,
+                emergency,
+                deleted,
             ).decode()
         )
 
 
 if __name__ == "__main__":
+    try:
+        phase("base", 1, "Legacy")
+        phase("candidate", 1, "Latest")
+        phase("candidate", 1, "Restart")
+        phase("rollback", 1, "Rollback")
+        phase("candidate", 1, "Upgrade")
+    finally:
+        docker("volume", "rm", prefix + "-data", prefix + "-private")
     for peers in [0, 1, 4]:
         phase("base", peers)
         phase("candidate", peers)
         if peers:
             phase("retry", peers)
-    try:
-        phase("base", 1, "Legacy")
-        phase("candidate", 1, "Latest")
-        phase("rollback", 1, "Rollback")
-    finally:
-        docker("volume", "rm", prefix + "-data")
+        phase("base", peers, "Burst")
+        phase("candidate", peers, "Burst")

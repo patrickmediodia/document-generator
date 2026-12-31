@@ -54,7 +54,7 @@ else:
     raise RuntimeError("unhealthy")
 
 if phase == "rollback":
-    assert not (data / "gallery").exists() and (data / "gallery.key").is_file()
+    assert not list(data.glob("gallery*"))
 
 start = time.monotonic()
 keys[name] = json.loads(
@@ -92,6 +92,70 @@ def download(index: int) -> str:
         )
     return base64.b64encode(raw).decode()
 
+
+if name == "Burst":
+
+    def upload(index: int) -> tuple[str, float]:
+        buf = io.BytesIO()
+        with (
+            zipfile.ZipFile(io.BytesIO(base64.b64decode(src))) as source,
+            zipfile.ZipFile(buf, "w") as output,
+        ):
+            for item in source.namelist():
+                output.writestr(
+                    item,
+                    source.read(item).replace(
+                        b"Burst", f"Burst{index}".encode()
+                    ),
+                )
+        start = time.monotonic()
+        result = json.loads(
+            call(
+                f"templates?filename=Burst{index}.docx",
+                201,
+                buf.getvalue(),
+                "POST",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        )
+        return result["id"], round((time.monotonic() - start) * 1000, 1)
+
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        identifiers = {keys[name]}
+        if count == "4":
+            for i in range(0, 64, 4):
+                identifiers.update(
+                    k for k, _ in pool.map(upload, range(i, i + 4))
+                )
+            assert len(identifiers) == 65
+        for i in range(64, 80, 4):
+            futures = [pool.submit(upload, j) for j in range(i, i + 4)]
+            downloads = list(pool.map(download, range(4)))
+            results = [f.result() for f in futures]
+            print("burst 201 ms", [ms for _, ms in results], file=sys.stderr)
+            identifiers.update(k for k, _ in results)
+            print(json.dumps(downloads))
+        assert len(identifiers) == (81 if count == "4" else 17)
+    if phase == "candidate" and count == "4":
+        from app.library import gallery
+
+        worker = gallery.Gallery(
+            dependencies.get_store(
+                config.read_settings(), config.read_library_limit()
+            ),
+            data,
+        )
+        start = time.monotonic()
+        while len(list((data / "gallery").glob("*.pdf"))) != 81:
+            assert time.monotonic() - start < 175, "unfinished backlog"
+            time.sleep(0.5)
+        assert all(worker.read(uuid.UUID(k)) for k in identifiers)
+        print(
+            "81 authenticated real blanks, post-burst drain s",
+            round(time.monotonic() - start, 2),
+            file=sys.stderr,
+        )
+    sys.exit()
 
 if name == "Load":
     if phase != "base" and count != "0":
@@ -144,4 +208,11 @@ for label, k in keys.items():
         assert worker.read(uid) == blank
         record["blank"] = base64.b64encode(blank).decode()
     print(label, "delete 204 restore 200 Word 200 PDF 200", file=sys.stderr)
+if phase == "rollback":
+    deleted = keys["Latest"]
+    call("templates/" + deleted, 204, None, "DELETE")
+    call("recycle-bin/" + deleted, 204, None, "DELETE")
+    assert store.content(uuid.UUID(deleted)) is None
+    assert not (data / "files" / out["Latest"]["hash"]).exists()
+    print("permanent deletion 204, original removed", file=sys.stderr)
 print(json.dumps([keys, out]))
