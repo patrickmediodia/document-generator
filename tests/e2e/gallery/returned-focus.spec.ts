@@ -65,7 +65,7 @@ test('returns to the card after a fingerprint was looked at', async ({
   page,
 }) => {
   await fingerprint(page, 'Invoice').click();
-  await button(page, 'Close').click();
+  await button(page, 'Hide fingerprint').click();
   await expect(fingerprint(page, 'Invoice')).toBeFocused();
 
   await openPendingPreview(page, () => cardLink(page, 'Offer').click());

@@ -1,3 +1,4 @@
+/* Checks the library with axe in both themes. */
 import {expect} from '@playwright/test';
 
 import {expectNoViolations} from '../helpers/axe';
@@ -64,7 +65,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectNoViolations(page);
 
       await page.getByRole('button', {name: /^Fingerprint /u}).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(
+        page.getByRole('group', {name: 'Fingerprint'}),
+      ).toBeVisible();
       await expectNoViolations(page);
     });
 

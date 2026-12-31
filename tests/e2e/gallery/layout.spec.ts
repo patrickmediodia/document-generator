@@ -1,3 +1,4 @@
+/* Checks the library layout across screen sizes and template names. */
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page, Route} from '@playwright/test';
 
@@ -222,11 +223,11 @@ async function expectStoredStatesToFit(
   await page
     .getByRole('button', {name: `Fingerprint feedc0de of ${name}`})
     .click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
+  const panel = page.getByRole('group', {name: 'Fingerprint'});
+  await expect(panel).toBeVisible();
   await expectNothingClipped(page);
-  await dialog.getByRole('button', {name: 'Close'}).click();
-  await expect(dialog).toBeHidden();
+  await panel.getByRole('button', {name: 'Hide fingerprint'}).click();
+  await expect(panel).toBeHidden();
 }
 
 async function expectDeleteStatesToFit(

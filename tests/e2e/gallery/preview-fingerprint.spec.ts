@@ -1,7 +1,7 @@
-/* Checks access to the original upload while inspecting a preview. */
+/* Checks fingerprint access from gallery cards and the preview. */
 import {createHash} from 'node:crypto';
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {expectForm} from '../helpers/form-template';
 import {addTemplates, storedUpload, test} from '../helpers/library';
@@ -18,13 +18,14 @@ function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
 
-function card(page: Page) {
+function panel(page: Page) {
   return page.getByRole('group', {name: 'Fingerprint'});
 }
 
-async function tabWithinCard(page: Page) {
+async function tabWithinPanel(page: Page) {
   await page.keyboard.press('Tab');
   await expect(button(page, 'Copy fingerprint')).toBeFocused();
+  await expect(page.getByRole('tooltip')).toHaveText('Copy fingerprint');
   await page.keyboard.press('Tab');
   await expect(button(page, 'Hide fingerprint')).toBeFocused();
   await page.keyboard.press('Shift+Tab');
@@ -51,17 +52,17 @@ async function geometry(page: Page) {
 }
 
 async function copyAndScroll(page: Page) {
-  await expect(card(page)).not.toContainText(/sha/iu);
-  await expect(card(page).getByRole('code')).toHaveText(hashOf('Invoice'));
+  await expect(panel(page)).not.toContainText(/sha/iu);
+  await expect(panel(page).getByRole('code')).toHaveText(hashOf('Invoice'));
   await button(page, 'Copy fingerprint').click();
-  await expect(card(page).getByRole('status')).toHaveText('Copied');
+  await expect(panel(page).getByRole('status')).toHaveText('Copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     hashOf('Invoice'),
   );
   await reader(page).hover({position: {x: 100, y: 200}});
   await page.mouse.wheel(0, 125);
   await expect.poll(async () => (await geometry(page)).top).toBeGreaterThan(40);
-  await expect(card(page)).toBeVisible();
+  await expect(panel(page)).toBeVisible();
 }
 
 async function failFirstAttempt(page: Page) {
@@ -86,9 +87,9 @@ async function dismissWhileHovering(page: Page) {
   const trigger = button(page, 'Fingerprint');
   await expect(trigger).toBeVisible();
   await trigger.hover();
-  await expect(card(page)).toBeVisible();
+  await expect(panel(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(card(page)).toBeHidden();
+  await expect(panel(page)).toBeHidden();
   await expect(button(page, 'Close')).toBeFocused();
 }
 
@@ -104,24 +105,47 @@ test('opens by keyboard and closes before the preview', async ({
   const trigger = button(page, 'Fingerprint');
   await dismissWhileHovering(page);
   await trigger.press('Enter');
-  await tabWithinCard(page);
+  await tabWithinPanel(page);
   await page.keyboard.press('Escape');
-  await expect(card(page)).toBeHidden();
+  await expect(panel(page)).toBeHidden();
   await expect(trigger).toBeFocused();
   await trigger.press('Space');
-  await expect(card(page)).toBeVisible();
+  await expect(panel(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(link).toBeFocused();
 });
 
-async function checkPosition(page: Page, width: number) {
-  const trigger = button(page, 'Fingerprint');
-  const before = await geometry(page);
-  await trigger.hover();
-  await expect(card(page)).toBeVisible();
-  await expect(button(page, 'Zoom in')).toBeFocused();
-  const bounds = await card(page).evaluate((node) => {
+async function boundsOf(target: Locator) {
+  return target.evaluate((element) => {
+    const {left, right, top, bottom} = element.getBoundingClientRect();
+    return {left, right, top, bottom};
+  });
+}
+
+async function expectContents(page: Page) {
+  const group = panel(page);
+  const heading = group.getByRole('heading', {name: 'Fingerprint'});
+  const copy = button(page, 'Copy fingerprint');
+  const hide = button(page, 'Hide fingerprint');
+  const code = group.getByRole('code');
+  await expect(code).toHaveText(hashOf('Invoice'));
+  await expect(group).not.toContainText('Uploaded');
+  await expect(group.getByRole('button')).toHaveText(['', '']);
+  await expect(group).toBeInViewport({ratio: 1});
+  const title = await boundsOf(heading);
+  const first = await boundsOf(copy);
+  const last = await boundsOf(hide);
+  expect(title.right).toBeLessThanOrEqual(first.left);
+  expect(title.bottom).toBeGreaterThan(first.top);
+  expect(first.right).toBeLessThanOrEqual(last.left);
+  expect(first.top).toBe(last.top);
+  expect((await boundsOf(code)).top).toBeGreaterThanOrEqual(last.bottom);
+}
+
+async function expectPanel(page: Page, width: number) {
+  await expectContents(page);
+  const bounds = await panel(page).evaluate((node) => {
     const rect = node.getBoundingClientRect();
     return {
       x: rect.x,
@@ -136,11 +160,74 @@ async function checkPosition(page: Page, width: number) {
   expect(bounds.right).toBeLessThan(width);
   expect(bounds.overflow).toBe(0);
   await page.mouse.move(bounds.x + 75, bounds.y + 20, {steps: 16});
-  await expect(card(page).getByRole('code')).toBeVisible();
+  await expect(panel(page).getByRole('code')).toBeVisible();
+  await button(page, 'Copy fingerprint').hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Copy fingerprint');
+}
+
+async function copyFromCard(page: Page, trigger: Locator) {
+  await trigger.focus();
+  await expect(panel(page).getByRole('code')).toHaveText(hashOf('Invoice'));
+  await trigger.press('Space');
+  await tabWithinPanel(page);
+  await page.keyboard.press('Enter');
+  await expect(panel(page).getByRole('status')).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    hashOf('Invoice'),
+  );
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(panel(page)).toBeHidden();
+  await trigger.press('Enter');
+  await expect(panel(page)).toBeVisible();
+  await trigger.press('Enter');
+  await expect(panel(page)).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden();
+}
+
+async function inspectCard(page: Page, width: number) {
+  const trigger = button(
+    page,
+    `Fingerprint ${hashOf('Invoice').slice(0, 8)} of Invoice`,
+  );
+  const item = page.getByRole('listitem').filter({has: trigger});
+  await expect(trigger).toHaveText('');
+  const card = await boundsOf(item);
+  const icon = await boundsOf(trigger);
+  expect(icon.left - card.left).toBeLessThan(24);
+  expect(icon.top - card.top).toBeLessThan(24);
+  const search = page.getByRole('searchbox');
+  await search.focus();
+  await trigger.hover();
+  await expectPanel(page, width);
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await expect(search).toBeFocused();
+  await trigger.hover();
+  await expect(panel(page)).toBeVisible();
+  await search.hover();
+  await expect(panel(page)).toBeHidden();
+  await copyFromCard(page, trigger);
+}
+
+async function checkPosition(page: Page, width: number) {
+  const trigger = button(page, 'Fingerprint');
+  const before = await geometry(page);
+  await trigger.hover();
+  await expect(trigger).toHaveText('');
+  const title = page.getByRole('heading', {name: /^Preview of/u});
+  const icon = await boundsOf(trigger);
+  expect(icon.right).toBeLessThanOrEqual((await boundsOf(title)).left);
+  expect(
+    icon.top - (await boundsOf(page.getByRole('dialog'))).top,
+  ).toBeLessThan(32);
+  await expectPanel(page, width);
+  await expect(button(page, 'Zoom in')).toBeFocused();
   expect(await geometry(page)).toStrictEqual(before);
   await trigger.click();
   await button(page, 'Close').hover();
-  await expect(card(page)).toBeVisible();
+  await expect(panel(page)).toBeVisible();
   await button(page, 'Hide fingerprint').click();
   await expect(trigger).toBeFocused();
   expect(await geometry(page)).toStrictEqual(before);
@@ -153,6 +240,21 @@ for (const width of [320, 1280]) {
         viewport: {width, height: width === 320 ? 568 : 800},
         colorScheme,
         permissions: ['clipboard-read', 'clipboard-write'],
+      });
+      test(`reads and copies a card without requesting a PDF at ${width} in ${colorScheme}`, async ({
+        page,
+        request,
+      }) => {
+        await addTemplates(request, 'Offer', 'Invoice');
+        const calls: string[] = [];
+        page.on('request', (sent) => {
+          if (sent.url().endsWith('/preview')) {
+            calls.push(sent.url());
+          }
+        });
+        await page.goto('/');
+        await inspectCard(page, width);
+        expect(calls).toStrictEqual([]);
       });
       test(`keeps the zoomed page in place at ${width} in ${colorScheme}`, async ({
         page,
@@ -193,16 +295,25 @@ for (const width of [320, 1280]) {
 
 async function manualCopy(page: Page) {
   await button(page, 'Copy fingerprint').click();
-  await expect(card(page).getByRole('status')).toHaveText(
+  await expect(panel(page).getByRole('status')).toHaveText(
     'Select the fingerprint to copy it manually.',
   );
-  const selection = await card(page)
+  const selection = await panel(page)
     .getByRole('code')
     .evaluate((code) => {
       window.getSelection()?.selectAllChildren(code);
       return window.getSelection()?.toString();
     });
   expect(selection).toBe(hashOf('Offer'));
+}
+
+async function tapCard(page: Page) {
+  const trigger = page.getByRole('button', {name: /^Fingerprint /u});
+  await trigger.tap();
+  await manualCopy(page);
+  await button(page, 'Hide fingerprint').tap();
+  await expect(panel(page)).toBeHidden();
+  await expect(trigger).toBeFocused();
 }
 
 test.describe(() => {
@@ -217,16 +328,18 @@ test.describe(() => {
     });
     const attempt = await failFirstAttempt(page);
     await page.goto('/');
+    await tapCard(page);
     await page.getByRole('link', {name: 'Offer'}).tap();
     await button(page, 'Fingerprint').tap();
-    await expect(card(page).getByRole('code')).toHaveText(hashOf('Offer'));
+    await expect(panel(page).getByRole('code')).toHaveText(hashOf('Offer'));
     attempt.release();
     await expect(button(page, 'Try again')).toBeVisible();
     await manualCopy(page);
     await button(page, 'Try again').tap();
-    await expect(card(page)).toBeHidden();
+    await expect(panel(page)).toBeHidden();
     await button(page, 'Fingerprint').tap();
-    await expect(card(page).getByRole('status')).toContainText('Uploaded');
+    await expect(panel(page).getByRole('code')).toHaveText(hashOf('Offer'));
+    await expect(panel(page).getByRole('status')).toBeEmpty();
     await expect(reader(page)).toContainText('First page');
     expect(attempt.count()).toBe(2);
     await button(page, 'Close').tap();
@@ -278,16 +391,38 @@ test('discards late clipboard feedback after a switch', async ({
       });
   });
   await page.goto('/');
+  await expect(
+    page.getByRole('listitem').filter({hasText: /Uploaded .*2020/u}),
+  ).toBeVisible();
   await page.getByRole('link', {name: 'Offer'}).click();
   await button(page, 'Fingerprint').click();
-  await expect(card(page).getByRole('code')).toHaveText(hashOf('Offer'));
-  const firstDate = await card(page).getByRole('status').innerText();
+  await expect(panel(page).getByRole('code')).toHaveText(hashOf('Offer'));
+  await expect(panel(page).getByRole('status')).toBeEmpty();
   await button(page, 'Copy fingerprint').click();
   await button(page, 'Close').click();
   await page.getByRole('link', {name: 'Invoice'}).click();
   await button(page, 'Fingerprint').click();
-  await expect(card(page).getByRole('code')).toHaveText(hashOf('Invoice'));
+  await expect(panel(page).getByRole('code')).toHaveText(hashOf('Invoice'));
   await page.evaluate(() => window.dispatchEvent(new Event('written')));
-  await expect(card(page).getByRole('status')).toContainText('Uploaded');
-  await expect(card(page).getByRole('status')).not.toHaveText(firstDate);
+  await expect(panel(page).getByRole('status')).toBeEmpty();
+});
+
+test('uses an opaque panel in forced colors and with reduced transparency', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, 'Invoice');
+  await page.goto('/');
+  await page.getByRole('button', {name: /^Fingerprint /u}).click();
+  const group = panel(page);
+  await expect(group).toHaveCSS('backdrop-filter', /blur\(/u);
+  const session = await page.context().newCDPSession(page);
+  for (const feature of [
+    {name: 'forced-colors', value: 'active'},
+    {name: 'prefers-reduced-transparency', value: 'reduce'},
+  ]) {
+    await session.send('Emulation.setEmulatedMedia', {features: [feature]});
+    await expect(group).toHaveCSS('backdrop-filter', 'none');
+    await expect(group).toHaveCSS('background-color', /^rgb\(/u);
+  }
 });
