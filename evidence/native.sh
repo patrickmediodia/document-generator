@@ -23,6 +23,9 @@ docker run --rm -i "$base" bash -s -- "${packages[@]}" <evidence/acquire.sh | ta
 digest=$(sha256sum "$lock/manifest" | cut -d' ' -f1)
 echo "Lock $digest"
 cp evidence/install.sh "$lock/"
+dpkg-deb --fsys-tarfile "$lock"/draw/libreoffice-common_*.deb \
+  | tar -xOf - ./usr/share/doc/libreoffice-common/changelog.Debian.gz \
+  | gzip -dc | sed -n '1,45p'
 {
   sed '/^ENV PACKAGES_UPDATED/q' "$recipe"
   echo 'ARG DIGEST'

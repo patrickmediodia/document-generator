@@ -8,7 +8,7 @@ grep -Fx "200000 100000" cpu.max
 grep -Fx 64 pids.max
 grep -E "^CapEff:[[:space:]]+0+$" /proc/self/status
 grep -E "^NoNewPrivs:[[:space:]]+1$" /proc/self/status
-grep -E '^CapEff:[[:space:]]+0+$|^NoNewPrivs:[[:space:]]+1$' /proc/self/status
+grep -E " /tmp tmpfs .*noexec" /proc/mounts
 grep -Eq ' / [^ ]+ ro,' /proc/mounts
 test "$(ls /sys/class/net)" = lo
 dpkg-query -W -f='pkg ${binary:Package} ${Version} ${source:Package} ${source:Version} ${Installed-Size}\n'
@@ -17,5 +17,4 @@ if command -v fc-list >/dev/null; then fc-list | sort; else find /usr/share/font
 if [[ $1 == draw ]]; then
   writer=$(dpkg-query -W -f='${Version}' libreoffice-writer-nogui)
   test "$writer" = "$(dpkg-query -W -f='${Version}' libreoffice-draw-nogui)"
-  gzip -dc /usr/share/doc/libreoffice-common/changelog.Debian.gz | sed -n '1,45p'
 fi
