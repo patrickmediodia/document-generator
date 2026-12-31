@@ -312,6 +312,22 @@ export const vGetPreviewPath = v.object({
 
 export const vGetPreviewResponse = v.union([v.string(), v.void()]);
 
+export const vGetThumbnailHeaders = v.object({
+  'X-Thumbnail': v.literal('1'),
+  'X-Preview-Check': v.optional(
+    v.pipe(v.string(), v.regex(/^"[a-zA-Z0-9_-]+"$/)),
+  ),
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
+export const vGetThumbnailPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+export const vGetThumbnailResponse = v.union([v.string(), v.void()]);
+
 export const vCreateDocumentBody = vDocumentRequest;
 
 export const vCreateDocumentHeaders = v.object({
