@@ -195,9 +195,9 @@ test('opens in a drawer over the gallery, named by the template', async () => {
 
 async function openFromPendingPreview() {
   const api = library([text('Name')]);
-  const pdf = `/api/templates/${templateId}/pdfs`;
+  const pdf = `/api/templates/${templateId}/preview`;
   const {requests} = renderApp((request, sent) =>
-    request === `POST ${pdf}` ? noAnswer() : api(request, sent),
+    request === `GET ${pdf}` ? noAnswer() : api(request, sent),
   );
   const card = await screen.findByRole('link', {name: 'Offer'});
   fireEvent.click(card);
@@ -206,9 +206,7 @@ async function openFromPendingPreview() {
   });
   const previews = (await requests()).filter(({path}) => path === pdf);
   expect(previews).toHaveLength(1);
-  expect(JSON.parse((await previews[0]?.text()) ?? 'null')).toStrictEqual({
-    answers: {},
-  });
+  await expect(previews[0]?.text()).resolves.toBe('');
   fireEvent.click(useTemplate);
   await screen.findByLabelText('Close');
   expect(previews[0]?.signal.aborted).toBe(true);

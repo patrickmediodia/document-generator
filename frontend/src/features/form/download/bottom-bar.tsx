@@ -16,7 +16,7 @@ import type {ReactElement, ReactNode, RefObject} from 'react';
 import {belowSmall} from '@/components/breakpoints';
 import {countsOncePerPress} from '@/components/repeated-presses';
 
-import type {DocumentFormat} from '../form-api';
+import type {DocumentFormat} from '@/api/types.gen';
 import {DownloadButton} from './download-button';
 
 const useStyles = makeStyles({

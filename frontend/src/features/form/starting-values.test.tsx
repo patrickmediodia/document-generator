@@ -123,7 +123,10 @@ test('sends untouched values back, without any question', async () => {
 
   press('Download Word file');
 
-  await expect(sent(page)).resolves.toStrictEqual({answers: starts});
+  await expect(sent(page)).resolves.toStrictEqual({
+    format: 'word',
+    answers: starts,
+  });
 });
 
 test('asks about a changed value until it is back', async () => {
@@ -149,6 +152,7 @@ test('counts an emptied value as blank, and sends it empty', async () => {
   });
   fireEvent.click(within(asked).getByRole('button', {name: 'Download'}));
   await expect(sent(page)).resolves.toStrictEqual({
+    format: 'word',
     answers: {...starts, 'name:Terms': ''},
   });
 });

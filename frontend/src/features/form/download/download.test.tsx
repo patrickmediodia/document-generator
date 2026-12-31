@@ -104,6 +104,7 @@ test('saves the bytes that came, under the template’s name', async () => {
   expect(saved.map(({name}) => name)).toStrictEqual(['Offer.docx']);
   await expect(saved[0]?.file.text()).resolves.toBe('PK document');
   await expect(sentAnswers(requests)).resolves.toStrictEqual({
+    format: 'word',
     answers: {'name:Client': 'Ada', 'name:Total': '12'},
   });
   expect(textbox('Client').value).toBe('Ada');
@@ -260,6 +261,7 @@ test.each([
   await downloaded();
 
   await expect(sentAnswers(requests)).resolves.toStrictEqual({
+    format: 'word',
     answers: {'name:Client': 'Ada', 'name:Total': '12'},
   });
 });
@@ -472,6 +474,7 @@ test('downloads a form of only untouched boxes, keeping its ticks', async () => 
 
   expect(screen.queryByRole('dialog', {name: /^Download with/u})).toBeNull();
   await expect(sentAnswers(requests)).resolves.toStrictEqual({
+    format: 'word',
     answers: {'name:Insured': true, 'name:Parking': true},
   });
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));
@@ -486,6 +489,7 @@ test('keeps a box unticked, and sends it so', async () => {
   await downloaded();
 
   await expect(sentAnswers(requests)).resolves.toStrictEqual({
+    format: 'word',
     answers: {'name:Insured': true, 'name:Parking': false},
   });
   await waitFor(() => expect(asksBeforeLeaving()).toBe(false));

@@ -10,7 +10,7 @@ import type {Failure} from '@/lib/api-failure';
 import {answersToSend} from '../answers';
 import type {FormValues} from '../answers';
 import {createDocument} from '../form-api';
-import type {DocumentFormat} from '../form-api';
+import type {DocumentFormat} from '@/api/types.gen';
 import type {FormField} from '../form-template';
 import {useRestoreTemplate} from '../use-restore-template';
 import type {BinOutcome} from '../use-restore-template';

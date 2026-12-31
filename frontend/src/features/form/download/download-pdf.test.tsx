@@ -19,7 +19,6 @@ import {
 
 const fields = [text('Client'), text('Total')];
 const documentsPath = `/api/templates/${templateId}/documents`;
-const pdfsPath = `/api/templates/${templateId}/pdfs`;
 /** What the browser was asked to save. */
 const saved: {name: string; file: Blob}[] = [];
 
@@ -46,7 +45,12 @@ afterEach(async () => {
 });
 
 function pdfResponse(body = '%PDF-1.7 invented'): Response {
-  return new Response(body, {headers: {'content-type': 'application/pdf'}});
+  return new Response(body, {
+    headers: {
+      'content-type': 'application/pdf',
+      'content-disposition': 'attachment; filename="wrong.docx"',
+    },
+  });
 }
 
 function refusal(status: number, code: string, message: string): Response {
@@ -59,10 +63,16 @@ async function openForm(
   makePdf: MakePdf = () => pdfResponse(),
   formFields = fields,
 ) {
-  const word = library(formFields);
   const page = renderApp(
-    (request, sent) =>
-      request === `POST ${pdfsPath}` ? makePdf(sent) : word(request, sent),
+    library(formFields, async (sent) => {
+      const body: unknown = await sent.clone().json();
+      return typeof body === 'object' &&
+        body !== null &&
+        'format' in body &&
+        body.format === 'pdf'
+        ? makePdf(sent)
+        : documentResponse();
+    }),
     `/templates/${templateId}`,
   );
   await screen.findByText('Offer', {selector: 'h1'});
@@ -147,9 +157,9 @@ test('saves the PDF under the template’s name, and says so', async () => {
   expect(screen.queryByText(/Your answers are still here/u)).toBeNull();
   expect(saved.map(({name}) => name)).toStrictEqual(['Offer.pdf']);
   await expect(saved[0]?.file.text()).resolves.toBe('%PDF-1.7 offer');
-  expect(await asked(requests)).toStrictEqual([pdfsPath]);
+  expect(await asked(requests)).toStrictEqual([documentsPath]);
   await expect((await requests()).at(-1)?.text()).resolves.toBe(
-    '{"answers":{"name:Client":"Ada","name:Total":"12"}}',
+    '{"format":"pdf","answers":{"name:Client":"Ada","name:Total":"12"}}',
   );
 });
 
@@ -166,7 +176,7 @@ test('asks about blank fields, then makes what was asked for', async () => {
   );
 
   await screen.findByText('Offer.pdf downloaded.');
-  expect(await asked(requests)).toStrictEqual([pdfsPath]);
+  expect(await asked(requests)).toStrictEqual([documentsPath]);
 });
 
 test('sends nothing while a field is wrong', async () => {
@@ -195,7 +205,7 @@ test('makes one document at a time, and says that it is preparing', async () => 
   expect(announce).toHaveBeenCalledWith('Preparing…', expect.anything());
   press('Preparing…');
   press('Download Word file');
-  expect(await asked(requests)).toStrictEqual([pdfsPath]);
+  expect(await asked(requests)).toStrictEqual([documentsPath]);
 
   pdf.send(pdfResponse());
   await screen.findByText('Offer.pdf downloaded.');
@@ -274,9 +284,9 @@ test.each([
 
     // The message comes back under the pointer, so a double click stops here.
     press('Try again', 2);
-    expect(await asked(requests)).toStrictEqual([pdfsPath]);
+    expect(await asked(requests)).toStrictEqual([documentsPath]);
     press('Try again');
-    expect(await asked(requests)).toStrictEqual([pdfsPath, pdfsPath]);
+    expect(await asked(requests)).toStrictEqual([documentsPath, documentsPath]);
     await screen.findByText(message);
 
     press('Download Word file');
@@ -288,6 +298,16 @@ test.each([
 test.each([
   ['the connection is lost', () => Response.error()],
   ['a Word file comes instead', () => documentResponse()],
+  ['the PDF is empty', () => pdfResponse('')],
+  ['the type is absent', () => new Response(new Uint8Array([1]))],
+  [
+    'the file is partial',
+    () =>
+      new Response('part', {
+        status: 206,
+        headers: {'content-type': 'application/pdf'},
+      }),
+  ],
 ])('says that the app did not respond when %s', async (_name, makePdf) => {
   await openForm(makePdf);
   fillIn();
