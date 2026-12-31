@@ -177,13 +177,26 @@ UploadQueueDep = Annotated[
 ]
 
 
-async def get_document_queue() -> work_queue.WorkQueue:
+async def get_blank_transfers(
+    settings: SettingsDep,
+) -> asyncio.BoundedSemaphore:
+    """Returns the installation's shared limit for stored blank PDF sends."""
+    return asyncio.BoundedSemaphore(settings.blank_pdf_transfers)
+
+
+BlankTransfers = Annotated[
+    asyncio.BoundedSemaphore,
+    fastapi.Depends(get_blank_transfers, scope="lifespan"),
+]
+
+
+async def get_document_queue(settings: SettingsDep) -> work_queue.WorkQueue:
     """Creates the queue of documents at startup.
 
     Returns:
         The queue.
     """
-    return document_maker.create_queue()
+    return document_maker.create_queue(settings)
 
 
 DocumentQueueDep = Annotated[
@@ -253,14 +266,19 @@ LibraryDep = Annotated[
 
 
 async def get_document_maker(
-    library: LibraryDep, programs: DocumentProgramsDep, queue: DocumentQueueDep
+    request: fastapi.Request,
+    library: LibraryDep,
+    programs: DocumentProgramsDep,
+    queue: DocumentQueueDep,
 ) -> document_maker.DocumentMaker:
     """Puts together what makes documents for one request.
 
     Returns:
         The maker.
     """
-    return document_maker.DocumentMaker(library, programs, queue)
+    return document_maker.DocumentMaker(
+        library, programs, queue, request.state.fill_place
+    )
 
 
 DocumentMakerDep = Annotated[

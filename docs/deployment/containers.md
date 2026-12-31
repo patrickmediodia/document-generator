@@ -61,11 +61,44 @@ data with Docker's
 [`data-root`](https://docs.docker.com/engine/daemon/#daemon-data-directory) or
 Podman's `graphroot`.
 
+### Set the download and preview limits
+
+Run one app process. Word and PDF saves share the fill queue. Each request
+takes a place before its answers arrive and releases it before conversion or
+delivery. Active fills plus waiting places give 60 places by default. The
+10-second worker deadline stays the same when you change the queue wait.
+
+| Setting in `docker/.env` | Unit | Range | Default |
+| --- | --- | --- | --- |
+| `DOCGEN_ACTIVE_FILLS` | Simultaneous fills | 1–10 | 10 |
+| `DOCGEN_WAITING_FILLS` | Extra places | 0–50 | 50 |
+| `DOCGEN_FILL_WAIT_SECONDS` | Seconds waiting for a fill | 1–10 | 10 |
+| `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF responses in flight | 1–4 | 4 |
+| `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5–10 | 10 |
+
+A full preview or a range uses one transfer until sending ends. All templates
+share this limit. Display checks and saves use none. A full queue or a full
+set of transfers gives 503 `server_busy` for the next request of that kind.
+
+1. Save the previous settings. Use whole numbers, one per line, such as
+   `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.
+2. Check the limits with `docker compose -f docker/compose.yaml config`.
+   Compose may reject malformed memory values before the app starts. For
+   other invalid limits, correct the setting named at startup.
+3. Let requests finish, then repeat the start command to recreate the app.
+   A restart alone keeps the old environment.
+
+To roll back, drain requests and restore the saved settings and matching app
+and clients together. The earlier capacity baseline pairs four active fills
+with 5 GiB. Compare it with ten at 10 GiB before adopting the higher capacity.
+Check peak memory and worker timeouts under your workload. Other combinations
+may run out of memory or CPU.
+
 ### On a smaller computer
 
-Choose the number of converters by your free memory. At most, the app takes
-5 GB and each converter 1 GB, so two converters need up to 7 GB and four up to
-9 GB. These are ceilings, not what the app and converters normally use.
+Allow for the host as well as the containers. At the default ceiling the app
+can use 10 GiB and each converter 1 GiB, up to 12 GiB with two converters or
+14 GiB with four. These limits reserve no memory.
 
 Two converters are enough for a few people. Name what to start, each time:
 

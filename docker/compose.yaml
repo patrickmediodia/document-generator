@@ -46,6 +46,11 @@ services:
         /run/converter-1:/run/converter-2:/run/converter-3:/run/converter-4
       # The most that the library's files may take together, in gigabytes.
       DOCGEN_LIBRARY_LIMIT_GB: ${DOCGEN_LIBRARY_LIMIT_GB:-50}
+      DOCGEN_ACTIVE_FILLS: ${DOCGEN_ACTIVE_FILLS:-}
+      DOCGEN_WAITING_FILLS: ${DOCGEN_WAITING_FILLS:-}
+      DOCGEN_FILL_WAIT_SECONDS: ${DOCGEN_FILL_WAIT_SECONDS:-}
+      DOCGEN_BLANK_PDF_TRANSFERS: ${DOCGEN_BLANK_PDF_TRANSFERS:-}
+      DOCGEN_APP_MEMORY_GIB: ${DOCGEN_APP_MEMORY_GIB:-}
     volumes:
       - templates:/data
       # `z` lets SELinux share a folder between the app and its converter.
@@ -56,10 +61,9 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    # Room for two heavy checks and four heavy fillings at once, and more. A
-    # ceiling, not memory that is set aside.
-    mem_limit: 5g
-    memswap_limit: 5g
+    # Equal limits keep the app from adding swap to its memory budget.
+    mem_limit: &app-memory ${DOCGEN_APP_MEMORY_GIB:-10}g
+    memswap_limit: *app-memory
     pids_limit: 128
     restart: unless-stopped
     # Longer than an upload and its check can take.

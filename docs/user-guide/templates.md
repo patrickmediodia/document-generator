@@ -424,8 +424,8 @@ uploads it has already accepted, which can take up to about a minute.
 | Open connections, idle ones included | 400 | 503, plain text |
 | Uploads received, waiting or being checked | 16 | 503 `server_busy` |
 | Uploads checked at once | 2 | Others wait, first come, first served |
-| Documents waiting or being filled | 54 | 503 `server_busy` |
-| Documents filled at once | 4 | Others wait, first come, first served |
+| Documents receiving answers, waiting or being filled | 60 | 503 `server_busy` |
+| Documents filled at once | 10 | Others wait, first come, first served |
 | Time for a body to arrive | 30 seconds | 503 `server_busy` |
 | Of a refused body, taken in and thrown away | 1 GB | The connection closes |
 | Wait for a turn | 10 seconds | 503 `server_busy` |
@@ -450,14 +450,17 @@ not end it: whoever holds 400 of those keeps everyone out for as long as they
 are held.
 
 Run one server process. The limits apply to each process, so more processes allow
-more uploads and need more memory. The container may use up to 5 GB. This is a
-ceiling, not memory that is set aside. Two heavy uploads and four heavy fillings
+more uploads and need more memory. See the [container settings](../deployment/containers.md#set-the-download-and-preview-limits)
+to change the default 10 GiB ceiling and the fill limits.
+
+In earlier measurements, two heavy uploads and four heavy fillings
 at once took the app to 3.0 GB. The app with 400 connections sending answers
 takes about 600 MB, and waiting uploads up to 320 MB for a moment. The app's
 process also keeps the date data of each language that it has written, about
-278 MB in all after templates with many date formats. The 5 GB covers all this.
+278 MB in all after templates with many date formats. These measurements do
+not cover ten simultaneous fills.
 
-Six processes can run side by side, and each still has 10 seconds. So with
+By default, up to twelve processes share the CPU. Each has 10 seconds. With
 several of the heaviest documents at once on a computer with few cores, one that
 works alone can be refused with `check_failed`. The message says that it could
 not be checked or filled, but the document is not at fault: try it again later.
