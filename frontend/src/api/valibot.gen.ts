@@ -73,9 +73,15 @@ export const vDateField = v.object({
 });
 
 /**
+ * DocumentFormat
+ */
+export const vDocumentFormat = v.string();
+
+/**
  * DocumentRequest
  */
 export const vDocumentRequest = v.object({
+  format: vDocumentFormat,
   answers: v.object({}),
 });
 
@@ -288,6 +294,24 @@ export const vGetTemplatePath = v.object({
  */
 export const vGetTemplateResponse = vTemplate;
 
+export const vGetPreviewHeaders = v.object({
+  'X-Preview': v.literal('1'),
+  'X-Preview-Check': v.optional(
+    v.pipe(v.string(), v.regex(/^"[a-zA-Z0-9_-]+"$/)),
+  ),
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+  Range: v.optional(v.string()),
+  'If-Range': v.optional(v.string()),
+});
+
+export const vGetPreviewPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+export const vGetPreviewResponse = v.union([v.string(), v.void()]);
+
 export const vCreateDocumentBody = vDocumentRequest;
 
 export const vCreateDocumentHeaders = v.object({
@@ -301,26 +325,11 @@ export const vCreateDocumentPath = v.object({
 });
 
 /**
- * The finished document.
+ * word returns a Word document (.docx) with Content-Type
+ * application/vnd.openxmlformats-officedocument.wordprocessingml.document.
+ * pdf returns a PDF (.pdf) with Content-Type application/pdf.
  */
 export const vCreateDocumentResponse = v.string();
-
-export const vCreatePdfBody = vDocumentRequest;
-
-export const vCreatePdfHeaders = v.object({
-  'X-Document-Account': v.optional(
-    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-  ),
-});
-
-export const vCreatePdfPath = v.object({
-  template_id: v.pipe(v.string(), v.uuid()),
-});
-
-/**
- * The finished document as a PDF.
- */
-export const vCreatePdfResponse = v.string();
 
 export const vListRecycleBinHeaders = v.object({
   'X-Document-Account': v.optional(
