@@ -47,8 +47,8 @@ You can also [run without converters](../deployment/containers.md#without-conver
 A converter has no network, sees none of your templates and handles one
 document at a time. After each, it ends every process that the document could
 have left and empties its temporary files. The app discards filled PDFs after
-download. It can keep a [blank PDF](templates.md#data-directory) with the
-template's fixed text and pictures.
+download. It can keep a [blank PDF and thumbnail](templates.md#data-directory)
+with the template's fixed text and pictures.
 
 Each converter can use up to 1 GB of memory and two processors, only while it
 converts a heavy document. An idle one uses little. The app comes first when the

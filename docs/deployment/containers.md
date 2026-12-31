@@ -73,12 +73,12 @@ delivery. Active fills plus waiting places give 60 places by default. The
 | `DOCGEN_ACTIVE_FILLS` | Simultaneous fills | 1–10 | 10 |
 | `DOCGEN_WAITING_FILLS` | Extra places | 0–50 | 50 |
 | `DOCGEN_FILL_WAIT_SECONDS` | Seconds waiting for a fill | 1–10 | 10 |
-| `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF responses in flight | 1–4 | 4 |
+| `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF and PNG responses in flight | 1–4 | 4 |
 | `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5–10 | 10 |
 
-A full preview or a range uses one transfer until sending ends. All templates
-share this limit. Display checks and saves use none. A full queue or a full
-set of transfers gives 503 `server_busy` for the next request of that kind.
+Each stored PDF, PDF range or thumbnail uses one transfer until sending ends.
+All templates share this limit. Display checks and saves use none. A full queue
+or a full set of transfers gives 503 `server_busy` for the next request of that kind.
 
 1. Save the previous settings. Use whole numbers, one per line, such as
    `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.
@@ -125,7 +125,7 @@ it uses one, so another template never waits behind it.
 
 If the converters cannot be built, for example without a connection to Debian,
 start the app alone. You can still open forms, download Word files and
-read current [stored previews](../user-guide/using.md#preview-a-template)
+read current thumbnails and [stored previews](../user-guide/using.md#preview-a-template)
 with sign-in off.
 
 ```sh
@@ -160,7 +160,10 @@ For an app run [from source](#from-source), follow the source steps instead.
 3. If the old version's folder has a `.env` file, copy it to `docker/.env` in
    the new one. The file is in `docker/`, or in the main folder of a version
    that has `compose.yaml` there. Write the backup folder in it as a full path.
-4. Run the install command in the new folder.
+4. Let downloads finish, then stop the old app and converters.
+5. Run the install command in the new folder for the app and converters.
+6. Reload open tabs. Check both [fingerprint panels](../user-guide/using.md#compare-files)
+   on a known template, including when its preview fails.
 
 If you update a folder in place instead, as with `git pull`, move a `.env` file
 from the main folder into `docker/` before the install command. Compose silently ignores
@@ -201,9 +204,9 @@ For [save](#save), [check](#check) and [restore](#restore), replace
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
-For the previous build with the same gallery, follow
-[Roll back the download change](#roll-back-the-download-change).
-If the target lacks compatible gallery support, [detach the gallery](gallery.md#roll-back).
+For the previous PDF-only build or any older build without thumbnail
+support, [detach the gallery](gallery.md#roll-back) before starting it.
+For compatible builds, follow [Roll back the download change](#roll-back-the-download-change).
 To go back to 0.1.0, start that version. It keeps
 later templates too. If the format changed, stop the app, save the
 current library and restore the pre-update copy **before starting the
@@ -216,10 +219,10 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 2
 
 ## Go back
 
-For the previous build with the same gallery, follow
+For the previous PDF-only build or any older build without thumbnail
+support, [detach the gallery](gallery.md#roll-back)
+before either step. For compatible builds, follow
 [Roll back the download change](#roll-back-the-download-change).
-If the target lacks compatible gallery support, [detach the gallery](gallery.md#roll-back)
-before either step.
 To go back from this version to 0.1.0, run only step 2: it opens the library,
 with every template. That keeps every template between any two versions that
 store the library alike. If the older version then does not start, or cannot
@@ -260,9 +263,10 @@ To return to the newer version, run its install command in its folder.
 
 ## Roll back the download change
 
-For source and Compose, keep sharing off. The previous build uses the same
-library and gallery. Leave the data directory or volume in place, including
-the private PDFs, keys and retry records. No data restore is needed.
+For source and Compose, keep sharing off. If the target cannot purge both
+PDFs and PNGs, [detach the gallery](gallery.md#roll-back) first. Only builds
+with compatible gallery support can keep the private files, keys and retry
+records in place. For the same library format, no data restore is needed.
 
 1. Revert integrations that depend on the new download or preview API.
 2. Let active requests finish, then stop the app and converters.

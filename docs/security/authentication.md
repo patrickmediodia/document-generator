@@ -5,16 +5,17 @@ rules and [matching page](https://github.com/patrickmediodia/document-studio/iss
 are ready. This version lets you [test the API](authentik.md#run-a-local-trial).
 This page cannot send the account check that the configured API requires.
 
-Only a local app with sign-in off serves stored blank previews. A blank can
-contain private text and pictures. The page sends `X-Preview: 1` on
-`GET /api/templates/{template_id}/preview`, then repeats the GET with
-`X-Preview-Check` set to the returned ETag. Only 204 allows display.
-Closing a preview cannot recall copies already released.
+Only a local app with sign-in off serves stored blank PDFs and thumbnails.
+Both can contain private text and pictures. Under `/api/templates/{template_id}`,
+the page sends `X-Preview: 1` for `GET /preview` and `X-Thumbnail: 1` for
+`GET /thumbnail`. For either file, it repeats the GET with `X-Preview-Check`
+set to the returned ETag. Only 204 allows display. Closing a preview or
+hiding a card cannot recall copies already released.
 
 With sign-in configured, the app checks the source, session and
 `X-Document-Account` before both [filled downloads](../user-guide/templates.md#filling).
-The same checks apply to preview requests, including ranges and display
-checks. Even a valid account gets 403 `request_not_allowed` before file
+The same checks apply to previews and thumbnails, including ranges and
+display checks. Even a valid account gets 403 `request_not_allowed` before file
 lookup. Losing contact with the provider never enables local previews.
 
 ## Prepare a shared installation

@@ -29,7 +29,17 @@ found and when you uploaded it.
   the message has "Undo". For 30 days, everyone can restore it from "Recycle
   bin" or delete it there for good.
 
-When something fails, the page says why and what to do next. It follows your
+Use the thumbnail to tell similar templates apart. It shows page one of
+the blank Word copy used for the PDF. Line breaks can differ. The app reads
+nearby thumbnails automatically, even before you open a card.
+
+- A shaded block means the picture is in preparation or loading. If it stays
+  there, scroll away and back or revisit the gallery to check again.
+- A document icon means the picture failed or is unavailable. For example,
+  the app skips uncertain page sizes and fields that could show saved text.
+  You can still [open the preview](#preview-a-template) or use the form.
+
+For other errors, the page says why and what to do next. It follows your
 system's light or dark setting, and everything works by keyboard.
 
 ## Compare files
