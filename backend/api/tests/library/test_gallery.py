@@ -283,9 +283,11 @@ def test_recovery_at_quota(
 def test_start_and_wake(
     store: template_store.TemplateStore, data_directory: pathlib.Path
 ) -> None:
-    """New uploads wake a sleeping worker without waiting for the conversion."""
+    """An upload behind the scan cursor needs a wake to start a new scan."""
     worker = gallery.Gallery(store, data_directory)
-    first = store.add(stores.template(stores.LETTER), stores.LETTER)
+    first = stores.template(stores.LETTER)
+    first.id = uuid.UUID(int=2)
+    store.add(first, stores.LETTER)
 
     async def exercise() -> None:
         seen: asyncio.Queue[uuid.UUID] = asyncio.Queue()
@@ -298,7 +300,9 @@ def test_start_and_wake(
         task = asyncio.create_task(worker.run(render))
         try:
             assert await asyncio.wait_for(seen.get(), 2) == first.id
-            second = store.add(stores.template(b"second"), b"second")
+            second = stores.template(b"second")
+            second.id = uuid.UUID(int=1)
+            store.add(second, b"second")
             assert await asyncio.wait_for(seen.get(), 2) == second.id
         finally:
             task.cancel()

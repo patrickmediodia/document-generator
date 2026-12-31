@@ -373,17 +373,20 @@ def test_a_start_after_a_restore_flushes_each_folder_once(
     folders.save()
     backups.delete_all(folders.data)
     _kill(folders, "restore", "files put back")
+    marker = folders.data / _MARKER
     flushed: list[str] = []
     real = file_folder.FileFolder.flush
     real_folder = file_folder.FileFolder.flush_folder
 
     def flush(library: file_folder.FileFolder) -> None:
-        assert len(stores.leftovers(folders.data)) == len(chosen)
-        flushed.append("data")
+        if marker.exists():
+            assert library.directory == folders.data
+            assert len(stores.leftovers(folders.data)) == len(chosen)
+            flushed.append("data")
         real(library)
 
     def flush_folder(library: file_folder.FileFolder, sha256: str) -> None:
-        assert (folders.data / _MARKER).exists()
+        assert marker.exists()
         flushed.append(sha256[:2])
         real_folder(library, sha256)
 
@@ -395,6 +398,7 @@ def test_a_start_after_a_restore_flushes_each_folder_once(
     assert flushed[0] == "data"
     assert sorted(flushed[1:]) == ["00", "01"]
     assert not stores.leftovers(folders.data)
+    assert not marker.exists()
 
 
 def test_saves_after_a_crash_without_a_start(
