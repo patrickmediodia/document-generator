@@ -19,6 +19,12 @@ async function successOf(
   return new Response(status === 204 ? null : body, {status, headers});
 }
 
+export class TransportFailure extends ApiFailure {
+  constructor() {
+    super({kind: 'unanswered'});
+  }
+}
+
 export function fetchWithin(
   timeLimitMs: number,
   statuses: readonly number[] = [200],
@@ -28,9 +34,10 @@ export function fetchWithin(
     const limit = new AbortController();
     // Not AbortSignal.timeout, which fake timers don't drive.
     const timer = setTimeout(() => limit.abort(), timeLimitMs);
+    let response: Response | undefined;
     try {
       const signal = AbortSignal.any([request.signal, limit.signal]);
-      const response = await fetch(request, {signal});
+      response = await fetch(request, {signal});
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.
       const body = await response.arrayBuffer();
@@ -43,6 +50,9 @@ export function fetchWithin(
     } catch (error) {
       if (request.signal.aborted) {
         throw new ApiFailure({kind: 'cancelled'});
+      }
+      if (!response) {
+        throw new TransportFailure();
       }
       throw error instanceof ApiFailure
         ? error

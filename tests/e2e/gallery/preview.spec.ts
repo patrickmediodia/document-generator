@@ -1,13 +1,13 @@
 /* Checks recovery and form access when the blank preview fails. */
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
+import type {APIRequestContext, Page, Route} from '@playwright/test';
 
 import {expectForm} from '../helpers/form-template';
 import {test} from '../helpers/converter';
 import {wordDocument} from '../helpers/word-file';
-import {addDocument, addTemplates} from '../helpers/library';
+import {addDocument} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
-import {pdfResponse, servePreview} from '../helpers/preview-pdf';
+import {pdfResponse, servePreview} from '../helpers/preview-route';
 
 const failure = 'Preview unavailable. You can still open the form.';
 
@@ -15,11 +15,40 @@ function button(page: Page, name: string) {
   return page.getByRole('button', {name, exact: true});
 }
 
+function recordEvents(page: Page, id: string) {
+  const events: string[] = [];
+  page.on('download', () => events.push('download'));
+  page.on('frameattached', () => events.push('frame'));
+  page.on('request', (sent) => {
+    const url = new URL(sent.url());
+    if (url.pathname.startsWith('/api/')) {
+      const call = `${sent.method()} ${url.pathname}${url.search}`;
+      if (call === `GET /api/templates/${id}/preview`) {
+        events.push(
+          sent.headers()['x-preview-check'] === undefined ? 'read' : 'check',
+        );
+      } else if (call === 'GET /api/templates') {
+        events.push('list');
+      } else if (call === `GET /api/templates/${id}`) {
+        events.push('form');
+      } else {
+        events.push(call);
+      }
+    }
+  });
+  return events;
+}
+
+async function prepare(page: Page, request: APIRequestContext) {
+  const id = await addDocument(request, 'Offer', wordDocument('To {{client}}'));
+  return recordEvents(page, id);
+}
+
 test('retries a damaged PDF once and can use the form after failure', async ({
   page,
   request,
 }) => {
-  await addTemplates(request, 'Offer');
+  const events = await prepare(page, request);
   let attempts = 0;
   await servePreview(page, async (route) => {
     attempts += 1;
@@ -45,13 +74,21 @@ test('retries a damaged PDF once and can use the form after failure', async ({
   await button(page, 'Use this template').click();
   await expectForm(page, 'Offer');
   expect(attempts).toBe(3);
+  expect(events).toStrictEqual([
+    'list',
+    'read',
+    'read',
+    'check',
+    'read',
+    'form',
+  ]);
 });
 
 test('times out while loading the preview and never retries automatically', async ({
   page,
   request,
 }) => {
-  await addTemplates(request, 'Offer');
+  const events = await prepare(page, request);
   let attempts = 0;
   await page.route('**/preview', () => {
     attempts += 1;
@@ -66,6 +103,7 @@ test('times out while loading the preview and never retries automatically', asyn
   await page.clock.fastForward(120_000);
   await expect(button(page, 'Try again')).toBeVisible();
   expect(attempts).toBe(1);
+  expect(events).toStrictEqual(['list', 'read']);
 });
 
 test.describe(() => {
@@ -75,7 +113,7 @@ test.describe(() => {
     request,
   }) => {
     await page.setViewportSize({width: 320, height: 568});
-    await addTemplates(request, 'Offer');
+    const events = await prepare(page, request);
     await servePreview(page);
     await page.goto('/');
     await page.route('**/*.css', async (route) => route.abort(), {times: 1});
@@ -90,23 +128,30 @@ test.describe(() => {
     expect(
       await page.evaluate(() => window.getSelection()?.toString().trim()),
     ).toBe('First');
+    expect(events).toStrictEqual(['list', 'read', 'read', 'check']);
   });
 });
 
-async function expectCleared(page: Page) {
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+async function expectNoPages(page: Page) {
   await expect(page.getByText('First page')).toHaveCount(0);
   expect(
     await page.evaluate(() => document.querySelectorAll('canvas').length),
   ).toBe(0);
 }
 
+async function expectCleared(page: Page) {
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectNoPages(page);
+}
+
 test('closes on a failed display check without revealing the pages', async ({
   page,
   request,
 }) => {
-  await addTemplates(request, 'Offer');
-  await servePreview(page, undefined, 200);
+  const events = await prepare(page, request);
+  await servePreview(page, undefined, async (route) =>
+    route.fulfill({status: 200, body: 'Unexpected status'}),
+  );
   await page.goto('/');
   const link = page.getByRole('link', {name: 'Offer'});
   const checked = page.waitForRequest(
@@ -116,20 +161,9 @@ test('closes on a failed display check without revealing the pages', async ({
   await checked;
   await expect(link).toBeFocused();
   await expectCleared(page);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(events).toStrictEqual(['list', 'read', 'check']);
 });
-
-function recordEvents(page: Page) {
-  const events: string[] = [];
-  page.on('download', () => events.push('download'));
-  page.on('frameattached', () => events.push('frame'));
-  page.on('request', (sent) => {
-    const url = new URL(sent.url());
-    if (url.pathname.startsWith('/api/')) {
-      events.push(`${sent.method()} ${url.pathname}${url.search}`);
-    }
-  });
-  return events;
-}
 
 test('clears a stored preview on blur and never reloads on focus', async ({
   page,
@@ -147,11 +181,11 @@ test('clears a stored preview on blur and never reloads on focus', async ({
     )
     .toBe(200);
   await converter.stop();
-  const events = recordEvents(page);
+  const events = recordEvents(page, id);
   await page.goto('/');
   const link = page.getByRole('link', {name: 'Offer'});
   await expect(link).toBeVisible();
-  expect(events).toStrictEqual(['GET /api/templates']);
+  expect(events).toStrictEqual(['list']);
   await link.press('Enter');
   await expect(page.getByRole('region', {name: 'Preview'})).toContainText(
     'First page',
@@ -160,9 +194,74 @@ test('clears a stored preview on blur and never reloads on focus', async ({
   await expect(link).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expectCleared(page);
-  expect(events).toStrictEqual([
-    'GET /api/templates',
-    `GET ${path}`,
-    `GET ${path}`,
-  ]);
+  expect(events).toStrictEqual(['list', 'read', 'check']);
+});
+
+test.describe(() => {
+  test.use(causesErrors(noAnswer));
+
+  test('can open the form after losing the connection at display time', async ({
+    page,
+    request,
+  }) => {
+    const events = await prepare(page, request);
+    await servePreview(page, undefined, async (route) => route.abort());
+    await page.goto('/');
+    await page.getByRole('link', {name: 'Offer'}).press('Enter');
+    await expect(page.getByRole('alert')).toHaveText(failure);
+    await expectNoPages(page);
+    await expect(button(page, 'Try again')).toBeVisible();
+    await button(page, 'Use this template').press('Enter');
+    await expectForm(page, 'Offer');
+    expect(events).toStrictEqual(['list', 'read', 'check', 'form']);
+  });
+});
+
+async function holdFirstCheck(page: Page) {
+  let pending: Route | undefined;
+  await servePreview(page, undefined, async (route) => {
+    if (pending) {
+      await route.fulfill({status: 204});
+    } else {
+      pending = route;
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('link', {name: 'Offer'}).press('Enter');
+  await expect.poll(() => Boolean(pending)).toBe(true);
+  return async () => pending?.fulfill({status: 204});
+}
+
+test('retries a timed out display check only with a fresh manual read', async ({
+  page,
+  request,
+}) => {
+  const events = await prepare(page, request);
+  await page.clock.install();
+  const finish = await holdFirstCheck(page);
+  await page.clock.fastForward(60_000);
+  await expect(page.getByRole('alert')).toHaveText(failure);
+  await expect(button(page, 'Close')).toBeFocused();
+  await finish();
+  await page.clock.fastForward(120_000);
+  await expectNoPages(page);
+  expect(events).toStrictEqual(['list', 'read', 'check']);
+  await button(page, 'Try again').press('Enter');
+  await expect(page.getByRole('region', {name: 'Preview'})).toContainText(
+    'First page',
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(button(page, 'Close')).toBeFocused();
+  expect(events).toStrictEqual(['list', 'read', 'check', 'read', 'check']);
+});
+
+test('ignores a late display check after exit', async ({page, request}) => {
+  const events = await prepare(page, request);
+  const finish = await holdFirstCheck(page);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('link', {name: 'Offer'})).toBeFocused();
+  await finish();
+  await expectCleared(page);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(events).toStrictEqual(['list', 'read', 'check']);
 });

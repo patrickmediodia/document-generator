@@ -6,7 +6,7 @@ import type {Page} from '@playwright/test';
 import {expectForm} from '../helpers/form-template';
 import {addTemplates, storedUpload, test} from '../helpers/library';
 import {causesErrors, noAnswer} from '../helpers/page-errors';
-import {pdfResponse, servePreview} from '../helpers/preview-pdf';
+import {pdfResponse, servePreview} from '../helpers/preview-route';
 
 function hashOf(name: string) {
   return createHash('sha256')

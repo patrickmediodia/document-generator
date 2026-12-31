@@ -1,7 +1,5 @@
 /* Supplies a two-page PDF for the stand-in converter and preview responses. */
 import {Buffer} from 'node:buffer';
-import {expect} from '@playwright/test';
-import type {Page, Route} from '@playwright/test';
 
 function pageObject(contents: number) {
   return `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 540] /Resources << /Font << /F 3 0 R >> >> /Contents ${contents} 0 R >>`;
@@ -35,38 +33,3 @@ function makePdf() {
 }
 
 export const previewPdf = makePdf();
-
-const tag = '"current"';
-
-export function pdfResponse(
-  body: Buffer | string = previewPdf,
-): Parameters<Route['fulfill']>[0] {
-  return {
-    body,
-    contentType: 'application/pdf',
-    headers: {etag: tag, 'content-length': String(Buffer.byteLength(body))},
-  };
-}
-
-export async function servePreview(
-  page: Page,
-  send: (route: Route) => Promise<void> = async (route) =>
-    route.fulfill(pdfResponse()),
-  status = 204,
-): Promise<void> {
-  await page.route('/api/templates/*/preview', async (route) => {
-    const sent = route.request();
-    expect(sent.method()).toBe('GET');
-    expect(sent.postData()).toBeNull();
-    const headers = sent.headers();
-    expect(headers['x-preview']).toBe('1');
-    expect(headers.range).toBeUndefined();
-    expect(headers['if-range']).toBeUndefined();
-    if (headers['x-preview-check'] === undefined) {
-      await send(route);
-    } else {
-      expect(headers['x-preview-check']).toBe(tag);
-      await route.fulfill({status});
-    }
-  });
-}

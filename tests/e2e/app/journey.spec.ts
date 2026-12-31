@@ -6,7 +6,7 @@ import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {download, everyKind, expectForm} from '../helpers/form-template';
 import {test} from '../helpers/library';
 import {waitForMotion} from '../helpers/motion';
-import {servePreview} from '../helpers/preview-pdf';
+import {servePreview} from '../helpers/preview-route';
 import {formDocument} from '../helpers/word-file';
 
 /** Collects every host the page asks. */

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /* Checks that only the selected blank document reaches the reader. */
+import {Blob} from 'node:buffer';
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
-import {afterEach, expect, test, vi} from 'vitest';
+import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import type {openPdf as openDocument} from '@/components/pdf-viewer/adapter';
 import type {SentRequest} from '@/lib/api-server.test-helper';
@@ -11,6 +12,9 @@ import {renderGallery, resetPage} from '../gallery.test-helper';
 const openPdf = vi.hoisted(() => vi.fn<typeof openDocument>());
 vi.mock(import('@/components/pdf-viewer/adapter'), () => ({openPdf}));
 
+beforeEach(() => {
+  vi.stubGlobal('Blob', Blob);
+});
 afterEach(resetPage);
 
 const offer = summary('Offer');
@@ -156,6 +160,19 @@ test('reveals the reader only after a matching display check', async () => {
   expect(
     (await screen.findByRole('region', {name: 'Preview'})).textContent,
   ).toBe('Private preview');
+  expect(await gallery.requests()).toHaveLength(3);
+});
+
+test('offers a fresh attempt if the display check loses the connection', async () => {
+  const {check, gallery} = await checkPending();
+  check.send(Response.error());
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Preview unavailable. You can still open the form.',
+  );
+  expect(screen.queryByText('Private preview')).toBeNull();
+  expect(openPdf.mock.calls.at(-1)?.[1].aborted).toBe(true);
+  expect(screen.getByRole('button', {name: 'Try again'})).toBeDefined();
+  expect(screen.getByRole('button', {name: 'Use this template'})).toBeDefined();
   expect(await gallery.requests()).toHaveLength(3);
 });
 

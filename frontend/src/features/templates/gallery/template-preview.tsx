@@ -4,6 +4,7 @@ import {Component, useLayoutEffect, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {PdfViewer} from '@/components/pdf-viewer/pdf-viewer';
+import {TransportFailure} from '@/lib/api-config';
 import {blankPdf} from './blank-pdf';
 
 const useStyles = makeStyles({
@@ -67,8 +68,13 @@ function PreviewPages({
                     setReady(true);
                   }
                 },
-                () => {
-                  if (!file.signal.aborted) {
+                (error: unknown) => {
+                  if (file.signal.aborted) {
+                    return;
+                  }
+                  if (error instanceof TransportFailure) {
+                    onFailure();
+                  } else {
                     onDismiss();
                   }
                 },
