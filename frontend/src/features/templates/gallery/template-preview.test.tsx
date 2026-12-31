@@ -8,6 +8,9 @@ import type {SentRequest} from '@/lib/api-server.test-helper';
 import {later, listOf, refusal, summary} from '@/lib/api-answers.test-helper';
 import {renderGallery, resetPage} from '../gallery.test-helper';
 
+const openPdf = vi.hoisted(() => vi.fn<typeof openDocument>());
+vi.mock(import('@/components/pdf-viewer/adapter'), () => ({openPdf}));
+
 afterEach(resetPage);
 
 const offer = summary('Offer');
@@ -17,14 +20,24 @@ async function preview(name: string) {
   fireEvent.click(await screen.findByRole('link', {name}));
 }
 
-function pdf(body: string, tag = '"current"', length = body.length) {
+function pdf(body = '%PDF-1.7') {
   return new Response(body, {
     headers: {
-      etag: tag,
-      'content-length': String(length),
+      etag: '"current"',
+      'content-length': String(body.length),
       'content-type': 'application/pdf',
     },
   });
+}
+
+function withHeader(name: string, value?: string) {
+  const response = pdf();
+  if (value === undefined) {
+    response.headers.delete(name);
+  } else {
+    response.headers.set(name, value);
+  }
+  return response;
 }
 
 test.each([
@@ -32,13 +45,20 @@ test.each([
   ['missing', () => refusal(404, 'Gone', 'template_not_found')],
   ['offline', () => Response.error()],
   ['empty', () => pdf('')],
-  ['wrong type', () => new Response('%PDF-1.4')],
-  ['weak validator', () => pdf('%PDF-1.7', 'W/"tag"')],
-  ['wrong length', () => pdf('%PDF-1.7', '"tag"', 5)],
+  ['wrong type', () => withHeader('content-type', 'text/plain')],
+  ['missing type', () => withHeader('content-type')],
+  ['weak validator', () => withHeader('etag', 'W/"tag"')],
+  ['missing validator', () => withHeader('etag')],
+  ['wrong length', () => withHeader('content-length', '5')],
+  ['missing length', () => withHeader('content-length')],
+  ['attachment', () => withHeader('content-disposition', 'attachment')],
+  ['partial', () => withHeader('content-range', 'bytes 0-7/16')],
+  ['oversized', () => pdf('%PDF-'.padEnd(25 * 1024 * 1024 + 1))],
   ['wrong signature', () => pdf('invalid')],
 ] as const)(
   'reports a %s PDF until a manual retry',
   async (_reason, respond) => {
+    openPdf.mockClear();
     const retry = later();
     let attempts = 0;
     const gallery = renderGallery((request) => {
@@ -52,6 +72,7 @@ test.each([
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Preview unavailable. You can still open the form.',
     );
+    expect(openPdf).toHaveBeenCalledTimes(0);
     expect(attempts).toBe(1);
     fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
     await gallery.requests();
@@ -60,6 +81,7 @@ test.each([
     expect(screen.getByText('Loading the preview…')).toBeDefined();
     retry.send(respond());
     await screen.findByRole('alert');
+    expect(openPdf).toHaveBeenCalledTimes(0);
     expect(attempts).toBe(2);
   },
 );
@@ -89,9 +111,6 @@ test('cancels a closed request and drops its late refusal', async () => {
   second.send(Response.error());
 });
 
-const openPdf = vi.hoisted(() => vi.fn<typeof openDocument>());
-vi.mock(import('@/components/pdf-viewer/adapter'), () => ({openPdf}));
-
 async function expectBlankRead(sent: SentRequest | undefined) {
   expect(sent?.method).toBe('GET');
   expect(sent?.path).toBe(`/api/templates/${offer.id}/preview`);
@@ -113,7 +132,7 @@ async function checkPending() {
     if (request === 'GET /api/templates') {
       return listOf(offer);
     }
-    return sent.headers.has('X-Preview-Check') ? check.answer : pdf('%PDF-1.7');
+    return sent.headers.has('X-Preview-Check') ? check.answer : pdf();
   });
   await preview('Offer');
   await waitFor(async () => expect(await gallery.requests()).toHaveLength(3));
