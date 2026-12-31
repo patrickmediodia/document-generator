@@ -1,5 +1,6 @@
 """Finds immutable versions for blank gallery preparation."""
 
+import re
 import typing
 import uuid
 
@@ -31,8 +32,8 @@ def _current() -> sa.Select[str, int, str]:
 
 
 def batch(
-    database: operations.Database, after: str | bytes
-) -> tuple[str | bytes, list[Version]] | None:
+    database: operations.Database, after: bytes
+) -> tuple[bytes, list[Version]] | None:
     """Reads a page of committed uploads.
 
     Returns:
@@ -41,7 +42,17 @@ def batch(
     """
     query = (
         _current()
-        .where(tables.Template.deleted_at.is_(None), tables.Template.id > after)
+        .with_only_columns(
+            sa.cast(tables.Template.id, sa.LargeBinary),
+            tables.Version.number,
+            sa.cast(tables.Version.sha256, sa.LargeBinary),
+        )
+        .where(
+            tables.Template.deleted_at.is_(None),
+            sa.func.typeof(tables.Template.id) == "text",
+            sa.func.typeof(tables.Version.number) == "integer",
+            tables.Template.id > sa.cast(sa.literal(after), sa.Text),
+        )
         .order_by(tables.Template.id)
         .limit(32)
     )
@@ -50,14 +61,14 @@ def batch(
     if not rows:
         return None
     versions = []
-    for key, number, digest in rows:
-        if not isinstance(key, str):
-            continue
+    for raw, number, fingerprint in rows:
         try:
+            key = raw.decode("ascii")
+            digest = fingerprint.decode("ascii")
             identifier = uuid.UUID(key)
         except ValueError:
             continue
-        if str(identifier) == key:
+        if str(identifier) == key and re.fullmatch("[a-f0-9]{64}", digest):
             versions.append(Version(identifier, number, digest))
     return rows[-1][0], versions
 

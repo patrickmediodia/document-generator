@@ -108,7 +108,7 @@ class Gallery:
 
     async def _scan(self, folder: int, render: Render) -> int:
         count = 0
-        after: str | bytes = ""
+        after = b""
         while page := await _disk(
             gallery_queue.batch, self.store.database, after
         ):

@@ -498,3 +498,32 @@ def test_collision(
     assert asyncio.run(worker.run_once(render)) == 0
     render.assert_not_awaited()
     assert all(path.read_bytes() == b"x" * 32 for path in paths)
+
+
+@pytest.mark.parametrize("count", [1, 32])
+def test_damaged_text(
+    store: template_store.TemplateStore,
+    data_directory: pathlib.Path,
+    count: int,
+) -> None:
+    """Undecodable TEXT cannot hide a neighbor or strand the page cursor."""
+    for number in range(count):
+        content = bytes([number])
+        store.add(stores.template(content), content)
+    winner = store.add(stores.template(stores.LETTER), stores.LETTER).id
+    stores.query(
+        data_directory,
+        "UPDATE templates SET id = CAST(x'21ff' || id AS TEXT) WHERE id != ?",
+        str(winner),
+    )
+    stores.query(
+        data_directory,
+        "UPDATE versions SET template_id = CAST(x'21ff' || template_id AS TEXT) "
+        "WHERE template_id != ?",
+        str(winner),
+    )
+    worker = gallery.Gallery(stores.store(data_directory), data_directory)
+    render = mock.AsyncMock(return_value=_PDF)
+    assert asyncio.run(worker.run_once(render)) == 1
+    render.assert_awaited_once_with(winner, stores.LETTER)
+    assert worker.read(winner) == _PDF
