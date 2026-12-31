@@ -97,3 +97,4 @@ for pass in 1 2; do
   measure pdf
   echo "Restored prior converter and verified PDF exports"
 done
+bash evidence/rollback.sh "$tag" "$arch"
