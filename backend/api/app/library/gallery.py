@@ -247,19 +247,30 @@ class Gallery:
             except OSError:
                 return None
 
-    def requeue(self, identifier: uuid.UUID) -> None:
-        """Allows another attempt after exhaustion."""
-        with (
-            self.store.database.writing() as session,
-            gallery_files.opened(self.directory) as folder,
-        ):
+    def requeue(self, identifier: uuid.UUID) -> str:
+        """Allows another attempt after exhaustion.
+
+        Returns:
+            A non-sensitive description of the reset or why nothing changed.
+        """
+        with self.store.database.writing() as session:
             version = gallery_queue.current(session, identifier)
-            if version and isinstance(
-                gallery_files.read(
+            if version is None:
+                return "No active template"
+            with (
+                contextlib.suppress(FileNotFoundError),
+                gallery_files.opened(self.directory) as folder,
+            ):
+                state = gallery_files.read(
                     folder,
                     gallery_generation.generation(self.directory),
                     version,
-                ),
-                gallery_files.Failure,
-            ):
-                os.unlink(f"{identifier}.pdf", dir_fd=folder)
+                )
+                if (
+                    isinstance(state, gallery_files.Failure)
+                    and state.attempts >= 3
+                ):
+                    os.unlink(f"{identifier}.pdf", dir_fd=folder)
+                    os.fsync(folder)
+                    return "Reset exhausted retries"
+        return "No exhausted retries"

@@ -625,3 +625,26 @@ def test_backlog(
     assert listing.call_count <= 2
     if result is None:
         render.assert_awaited_once()
+
+
+def test_requeue(
+    store: template_store.TemplateStore, data_directory: pathlib.Path
+) -> None:
+    """A reset reports its effect and cannot bypass the retry delays."""
+    clock = bins.Clock()
+    worker = gallery.Gallery(store, data_directory, clock)
+    key = store.add(stores.template(stores.LETTER), stores.LETTER).id
+    render = mock.AsyncMock(return_value=b"invalid")
+    assert asyncio.run(worker.run_once(render)) == 0
+    assert worker.requeue(uuid.uuid4()) == "No active template"
+    assert worker.requeue(key) == "No exhausted retries"
+    assert asyncio.run(worker.run_once(render)) == 0
+    render.assert_awaited_once()
+    for delay in [30, 300]:
+        clock.time += datetime.timedelta(seconds=delay)
+        assert asyncio.run(worker.run_once(render)) == 0
+    assert worker.requeue(key) == "Reset exhausted retries"
+    render.return_value = _PDF
+    assert asyncio.run(worker.run_once(render)) == 1
+    assert worker.requeue(key) == "No exhausted retries"
+    assert worker.read(key) == _PDF
