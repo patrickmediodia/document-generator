@@ -35,6 +35,7 @@ nearby thumbnails automatically, even before you open a card.
 
 - A shaded block means the picture is in preparation or loading. If it stays
   there, scroll away and back or revisit the gallery to check again.
+  If the picture still hasn’t appeared, reload the page later.
 - A document icon means the picture failed or is unavailable. For example,
   the app skips uncertain page sizes and fields that could show saved text.
   You can still [open the preview](#preview-a-template) or use the form.

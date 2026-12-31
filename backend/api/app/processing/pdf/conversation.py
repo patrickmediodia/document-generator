@@ -113,7 +113,8 @@ class Conversation:
             What to convert.
 
         Raises:
-            wire.BrokenError: The converter hung up or spoke out of turn.
+            wire.BrokenError: The converter hung up.
+            wire.WrongReplyError: The converter spoke out of turn.
         """
         loop = asyncio.get_running_loop()
         speaks = asyncio.create_task(loop.sock_recv(self._connection, 1))
@@ -127,8 +128,8 @@ class Conversation:
             await asyncio.wait([speaks])
         if not spoke:
             return job.result()
-        # An error of the connection is as good a reason as what was said.
-        speaks.exception()
+        if speaks.result():
+            raise wire.WrongReplyError
         raise wire.BrokenError
 
     def _end_job(self, handed_over: asyncio.Future[_Job]) -> None:
@@ -205,9 +206,9 @@ class Conversation:
                 job.outcome.set_result(result)
             if job.size is None:
                 await self._ready()
-        except (OSError, wire.BrokenError) as error:
-            # Older converters hang up on an unknown command.
-            if job.size is not None or isinstance(error, wire.WrongReplyError):
+        except OSError, wire.BrokenError:
+            # A hangup can mean the picture command is unsupported.
+            if job.size is not None:
                 self.pictures = False
             raise
         finally:

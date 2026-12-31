@@ -66,24 +66,26 @@ async def _read_line(connection: socket.socket) -> bytes:
         The line without its line feed.
 
     Raises:
-        BrokenError: The line is too long, or the connection ended.
+        BrokenError: The connection ended.
+        WrongReplyError: The line is too long.
     """
     line = bytearray()
     while len(line) < LINE_BYTES:
         line += await _receive(connection, 1)
         if line.endswith(b"\n"):
             return bytes(line[:-1])
-    raise BrokenError
+    raise WrongReplyError
 
 
 async def read_ready(connection: socket.socket) -> None:
     """Reads that the converter can take a document.
 
     Raises:
-        BrokenError: It said something else, or the connection ended.
+        BrokenError: The connection ended.
+        WrongReplyError: The converter did not say "ready".
     """
     if await _read_line(connection) != b"ready":
-        raise BrokenError
+        raise WrongReplyError
 
 
 async def read_answer(
@@ -95,7 +97,7 @@ async def read_answer(
         The PDF or PNG, or nothing if the converter could not make one.
 
     Raises:
-        BrokenError: The connection ended or the line was too long.
+        BrokenError: The connection ended.
         WrongReplyError: The reply or output was not as requested.
     """
     line = await _read_line(connection)

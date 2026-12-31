@@ -54,6 +54,9 @@ class Converters:
         peer.pictures = folder not in self._pdf_only
         try:
             await peer.hold()
+        except wire.WrongReplyError:
+            peer.pictures = False
+            raise
         finally:
             if not peer.pictures:
                 self._pdf_only.add(folder)
