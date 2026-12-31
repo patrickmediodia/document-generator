@@ -83,7 +83,7 @@ def _package(document_xml: str) -> bytes:
 def fixture(
     layout: str, extra: str = "", *, split: bool = False, paper: str = ""
 ) -> bytes:
-    """Returns a two-page Word upload containing two fields to blank.
+    """Returns a two-page Word upload containing saved fields to blank.
 
     Args:
         layout: Section XML for the first page.
@@ -134,10 +134,38 @@ def blank(data: bytes) -> bytes:
         getattr(field.root, "start", None) == "PRIVATE" for field in scan.fields
     ):
         sys.exit("fixture needs a saved field")
-    order = prepare.make(scan, {}, for_pdf=True)
-    if list(order.values.values()) != ["", ""]:
-        sys.exit("expected two empty answers")
+    order = prepare.gallery(scan)
+    if any(order.values.values()):
+        sys.exit("expected empty answers")
     return isolated(["-m", "app.word.fill"], fill.request(data, order))
+
+
+def _controls() -> str:
+    """Returns saved choices with a deliberately misleading unchecked glyph."""
+    items = (
+        ('<w:date w:fullDate="2034-04-02T00:00:00Z"/>', "April"),
+        (
+            (
+                '<w:dropDownList w:lastValue="A"><w:listItem w:value="A"/>'
+                "</w:dropDownList>"
+            ),
+            "A",
+        ),
+        ("<w:showingPlcHdr/><w:comboBox/>", "Pick one"),
+        (
+            (
+                '<w14:checkbox xmlns:w14="http://schemas.microsoft.com/office/'
+                'word/2010/wordml"><w14:checked w14:val="1"/>'
+                '<w14:uncheckedState w14:val="2612"/></w14:checkbox>'
+            ),
+            "☒",
+        ),
+    )
+    return '<w:r><w:t xml:space="preserve">  </w:t></w:r>' + "".join(
+        f"<w:sdt><w:sdtPr>{kind}</w:sdtPr><w:sdtContent>"
+        f"<w:r><w:t>{saved}</w:t></w:r></w:sdtContent></w:sdt>"
+        for kind, saved in items
+    )
 
 
 def _cases() -> dict[str, tuple[bytes, bytes]]:
@@ -156,7 +184,7 @@ def _cases() -> dict[str, tuple[bytes, bytes]]:
         '<w:t>SAVED</w:t><w:fldChar w:fldCharType="end"/></w:r>'
     )
     cases = {
-        "letter": (fixture(normal), b"12240 15840"),
+        "controls": (fixture(normal, _controls()), b"12240 15840"),
         "wide": (fixture(wide), b"15840 12240"),
         "narrow": (fixture(section("5760", 11520)), b"5760 11520"),
         "sections": (fixture(wide, split=True), b"15840 12240"),
@@ -184,7 +212,7 @@ def main() -> None:
             sys.exit(f"unexpected first page size for {label}")
         if measured:
             print(
-                label if label in ("white", "paper") else "safe",
+                label if label in ("white", "paper", "controls") else "safe",
                 measured.decode(),
                 base64.b64encode(document).decode(),
                 flush=True,

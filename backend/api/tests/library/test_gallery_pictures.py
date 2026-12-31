@@ -15,6 +15,7 @@ import stores
 from app import api_models
 from app import errors
 from app.library import gallery
+from app.library import gallery_generation
 from app.library import gallery_reader
 
 _PDF = b"%PDF-1.7\nblank\n%%EOF\n"
@@ -226,3 +227,40 @@ def test_picture_outage(data_directory: pathlib.Path) -> None:
     assert bins.remove(store, key)
     assert asyncio.run(worker.run_once(None)) == 0
     assert not record.exists()
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_previous_recipe(data_directory: pathlib.Path, *, failed: bool) -> None:
+    """Old previews and exhausted retries both trigger a full rebuild."""
+    store = stores.store(data_directory)
+    store.prepare()
+    key = store.add(stores.template(stores.LETTER), stores.LETTER).id
+    clock = bins.Clock()
+    worker = gallery.Gallery(store, data_directory, clock)
+
+    async def old(
+        identifier: uuid.UUID, content: bytes, publish: gallery.Publish | None
+    ) -> bytes:
+        assert identifier == key and content == stores.LETTER
+        if publish:
+            assert await publish(_PDF)
+        return b"invalid" if failed else prepared.PNG
+
+    with mock.patch.object(gallery_generation, "_RECIPE", "blank-pdf-1"):
+        attempts = mock.AsyncMock(side_effect=old)
+        for _ in range(4):
+            asyncio.run(worker.run_once(attempts))
+            clock.time += datetime.timedelta(seconds=600)
+        assert worker.read(key) == _PDF
+        assert attempts.await_count == (3 if failed else 1)
+        if not failed:
+            assert worker.reader.pin(key, picture=True).content == prepared.PNG
+
+    current = gallery.Gallery(stores.store(data_directory), data_directory)
+    assert current.read(key) is None
+    with pytest.raises(gallery_reader.Unavailable):
+        current.reader.pin(key, picture=True)
+    assert asyncio.run(current.run_once(prepared.fixed(_PDF))) == 1
+    restart = gallery.Gallery(stores.store(data_directory), data_directory)
+    assert restart.read(key) == _PDF
+    assert restart.reader.pin(key, picture=True).content == prepared.PNG

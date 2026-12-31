@@ -120,3 +120,89 @@ def test_shared_deadline() -> None:
         runner.run(_renderer(running).render(_ID, source, publish))
     publish.assert_awaited_once_with(b"pdf")
     assert running.prepare.await_count == 2
+
+
+_DATE = '<w:date w:fullDate="2034-04-02T00:00:00Z"/><w:dataBinding/>'
+_BOX = (
+    '<w14:checkbox><w14:checked w14:val="1"/>'
+    '<w14:uncheckedState w14:val="2612" w14:font="Wingdings"/>'
+    "</w14:checkbox>"
+)
+_LIST = (
+    '<w:dropDownList w:lastValue="secret">'
+    '<w:listItem w:value="secret" w:displayText="Saved"/></w:dropDownList>'
+)
+_COMBO = (
+    '<w:placeholder><w:docPart w:val="prompt"/></w:placeholder>'
+    "<w:showingPlcHdr/><w:comboBox/>"
+)
+
+
+def test_static_controls() -> None:
+    """No saved answers, prompts or live settings reach either export."""
+    date = documents.control(_DATE, documents.paragraph_run("April"), tag="day")
+    box = documents.control(_BOX, documents.paragraph_run("☒"), tag="agree")
+    choice = documents.control(_LIST, documents.paragraph("Saved"))
+    combo = documents.control(_COMBO, documents.paragraph_run("Pick one"))
+    source = documents.docx(
+        "<w:p>" + documents.paragraph_run("Offer") + date + box + "</w:p>"
+        f"<w:tbl><w:tr><w:tc>{choice}</w:tc></w:tr></w:tbl>" + _LETTER,
+        parts={
+            "word/header1.xml": documents.part(
+                "hdr", f"<w:p>{combo}{box}</w:p>"
+            ),
+            "word/footer1.xml": documents.part("ftr", f"<w:p>{date}</w:p>"),
+        },
+        links=(("header", "header1.xml"), ("footer", "footer1.xml")),
+    )
+    running = mock.Mock(spec=converters.Converters)
+    running.prepare.side_effect = [b"pdf", b"png", b"retry"]
+    publish = mock.AsyncMock(return_value=True)
+    assert (
+        asyncio.run(_renderer(running).render(_ID, source, publish)) == b"png"
+    )
+    assert asyncio.run(_renderer(running).render(_ID, source, None)) == b"retry"
+    document = running.prepare.await_args.args[1]
+    picture = mock.call(_ID, document, (396, 512))
+    publish.assert_awaited_once_with(b"pdf")
+    assert running.prepare.await_args_list == [
+        mock.call(_ID, document),
+        picture,
+        picture,
+    ]
+    for part, expected in (
+        ("document", ["Offer☐", ""]),
+        ("header1", ["☐"]),
+        ("footer1", [""]),
+    ):
+        root = filled.part(document, f"word/{part}.xml")
+        assert not filled.find(root, ".//w:sdt")
+        assert filled.paragraphs(root) == expected
+    assert filled.find(filled.part(document), ".//w:tc/w:p")
+
+
+@pytest.mark.parametrize(
+    "control",
+    [
+        documents.control(_DATE + _BOX),
+        documents.control(_DATE + "<w:richText/>"),
+        '<mc:AlternateContent><mc:Choice Requires="wps">'
+        + documents.control(_BOX, tag="agree")
+        + "</mc:Choice><mc:Fallback>"
+        + documents.control(documents.TEXT, tag="agree")
+        + "</mc:Fallback></mc:AlternateContent>",
+        documents.control(_LIST, lock="contentLocked"),
+        documents.control(_DATE).replace("</w:sdt>", "<w:sdtContent/></w:sdt>"),
+    ],
+)
+def test_ambiguous_control(control: str) -> None:
+    """Unsafe blanks cannot reach even the first conversion."""
+    source = documents.docx(
+        documents.paragraph("{{name}}") + f"<w:p>{control}</w:p>" + _LETTER
+    )
+    running = mock.Mock(spec=converters.Converters)
+    publish = mock.AsyncMock(return_value=True)
+    with pytest.raises(errors.RefusedError):
+        asyncio.run(_renderer(running).render(_ID, source, publish))
+    running.prepare.assert_not_awaited()
+    publish.assert_not_awaited()

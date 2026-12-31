@@ -23,3 +23,4 @@ class Order(pydantic.BaseModel, extra="forbid"):
     # The IDs of the fields whose answer is what they start with.
     kept: set[str] = pydantic.Field(default_factory=set)
     for_pdf: bool = False
+    for_gallery: bool = False

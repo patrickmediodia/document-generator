@@ -23,12 +23,32 @@ def _bounds(pixels: list[int], width: int) -> tuple[int, ...]:
     )
 
 
-def _positions(rgb: bytes, width: int, height: int) -> tuple[int, ...]:
+def _unchecked(ink: list[int], width: int) -> tuple[int, ...]:
+    """Returns the bounds of one small outline with no ink in the middle."""
+    failures.require(ink, "missing unchecked box")
+    left, right, top, bottom = _bounds(ink, width)
+    failures.require(
+        3 <= right - left <= 9 and 3 <= bottom - top <= 9,
+        "unexpected dark ink around box",
+    )
+    for pixel in ink:
+        row, column = divmod(pixel, width)
+        failures.require(
+            min(column - left, right - column, row - top, bottom - row) < 2,
+            "ink inside unchecked box",
+        )
+    return left, right, top, bottom
+
+
+def _positions(
+    rgb: bytes, width: int, height: int, label: str
+) -> tuple[int, ...]:
     """Returns red and green marker bounds, rejecting saved and page-two ink."""
     # The green source is only 128 above black. Ignore near-white fringes.
     dominance = 60
     dark_limit = 128
     minimum_pixels = 20
+    ink = []
     first = []
     static = []
     pixels = zip(rgb[::3], rgb[1::3], rgb[2::3], strict=True)
@@ -40,6 +60,8 @@ def _positions(rgb: bytes, width: int, height: int) -> tuple[int, ...]:
             first.append(index)
         elif green > max(red, blue) + dominance:
             static.append(index)
+        elif label == "controls" and red == green == blue and red <= 200:
+            ink.append(index)
         else:
             failures.require(
                 max(red, green, blue) > dark_limit, "unexpected dark ink"
@@ -53,13 +75,16 @@ def _positions(rgb: bytes, width: int, height: int) -> tuple[int, ...]:
         and min(static) // width > height // 3,
         "misplaced static text",
     )
-    return _bounds(first, width) + _bounds(static, width)
+    box = _unchecked(ink, width) if label == "controls" else ()
+    return _bounds(first, width) + _bounds(static, width) + box
 
 
 def _reference(pdf: bytes, label: str) -> tuple[int, int, bytes]:
     """Returns page-one width, height and RGB after checking both pages."""
     text = subprocess.check_output(["pdftotext", "-", "-"], input=pdf)
     first_page = [b"FIRST", b"STATIC"] if label == "safe" else []
+    if label == "controls":
+        first_page = [b"FIRST", "☐".encode(), b"STATIC"]
     pages = [page.split() for page in text.split(b"\f")]
     failures.require(
         pages == [first_page, [b"LAST"], []], "wrong pages or nonblank fields"
@@ -114,8 +139,8 @@ def _compare(line: str) -> None:
         paper.check(reference, image, label)
         return
 
-    expected = _positions(reference, pdf_width, pdf_height)
-    actual = _positions(image, width, height)
+    expected = _positions(reference, pdf_width, pdf_height, label)
+    actual = _positions(image, width, height, label)
     max_text_shift_px = 4
     for before, after in zip(expected, actual, strict=True):
         failures.require(
@@ -134,7 +159,8 @@ def main() -> None:
     lines = sys.stdin.readlines()
     labels = [line.split()[0] for line in lines]
     failures.require(
-        labels == ["safe"] * 4 + ["white", "paper"], "wrong fixture sequence"
+        labels == ["controls", "safe", "safe", "safe", "white", "paper"],
+        "wrong fixture sequence",
     )
     for record in lines:
         _compare(record)

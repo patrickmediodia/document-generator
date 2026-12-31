@@ -85,9 +85,7 @@ class Renderer:
             scan = await self._programs.find_fields(
                 checking.Source(identifier, content)
             )
-            written = await asyncio.to_thread(
-                prepare.make, scan, {}, for_pdf=True
-            )
+            written = await asyncio.to_thread(prepare.gallery, scan)
             return await self._programs.fill(content, written)
 
         document = await self._queue.idle(fill)

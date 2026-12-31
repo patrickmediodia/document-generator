@@ -9,6 +9,7 @@ from app.word.fields import date_styles
 from app.word.filling import checkboxes
 from app.word.filling import content
 from app.word.filling import controls
+from app.word.filling import gallery
 from app.word.filling import order as orders
 from app.word.filling import text_markers
 from app.word.places import place_finder
@@ -92,6 +93,7 @@ def fill(
     filler = _Filler(order, language)
     changed: set[str] = set()
     current = ""
+    blanks: list[places.Place] = []
 
     def read() -> Iterator[etree._Element]:
         nonlocal current
@@ -100,7 +102,16 @@ def fill(
             yield root
 
     for found in place_finder.find(read()):
-        if isinstance(found, places.Place) and filler.fill(found):
+        if not isinstance(found, places.Place):
+            continue
+        if order.for_gallery and gallery.needs_blank(
+            found, order.kinds.get(found.key)
+        ):
+            blanks.append(found)
+            changed.add(current)
+        elif filler.fill(found):
             changed.add(current)
     filler.markers.finish()
+    if order.for_gallery:
+        gallery.flatten(blanks, roots.values())
     return changed

@@ -97,3 +97,10 @@ def make(
         kept=kept,
         for_pdf=for_pdf,
     )
+
+
+def gallery(scan: results.Accepted) -> order.Order:
+    """Returns a blank export order with static gallery controls."""
+    written = make(scan, {}, for_pdf=True)
+    written.for_gallery = True
+    return written
