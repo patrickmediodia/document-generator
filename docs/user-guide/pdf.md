@@ -7,7 +7,7 @@ and saves `{name}.pdf`. A PDF can wait for its turn, so the button says
 
 The page asks for `"format": "pdf"` when [filling](templates.md#filling).
 
-LibreOffice makes each PDF, in containers beside the app. So PDFs need the app
+LibreOffice makes each PDF in a container beside the app. PDF downloads need the app
 to [run in a container](../deployment/containers.md). The Word download
 needs none of this.
 
@@ -42,7 +42,7 @@ when:
 
 [Install the app](../deployment/containers.md#install) with its four converters,
 or [choose fewer](../deployment/containers.md#on-a-smaller-computer).
-You can also [run without PDFs](../deployment/containers.md#without-converters).
+You can also [run without converters](../deployment/containers.md#without-converters).
 
 A converter has no network, sees none of your templates and handles one
 document at a time. After each, it ends every process that the document could

@@ -124,14 +124,16 @@ it uses one, so another template never waits behind it.
 ### Without converters
 
 If the converters cannot be built, for example without a connection to Debian,
-start the app alone. Everything except PDF works.
+start the app alone. You can still open forms, download Word files and
+read current [stored previews](../user-guide/using.md#preview-a-template)
+with sign-in off.
 
 ```sh
 docker compose -f docker/compose.yaml up --build --detach --wait app
 ```
 
-The app never waits for a converter. PDFs work as soon as one has connected,
-also after it restarts.
+The app starts without waiting for a converter. A converter must connect
+before the app can prepare new blank previews or make filled PDF downloads.
 
 ## Stop, update and go back
 

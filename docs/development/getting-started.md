@@ -623,8 +623,9 @@ Review [unresolved imports, aliases and typing exemptions](../../AGENTS.md#backe
 container without a network. `backend/api/app/processing/pdf/` is the app's side. Developing
 the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
 their tests play the converter with
-[a stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py). Without converters, the
-PDF operation answers `converter_unavailable`.
+[a stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py). Without
+[converters](../deployment/containers.md#without-converters), a filled
+request with `"format": "pdf"` gets 503 `converter_unavailable`.
 
 **Never run the service outside a container,** also not to see it fail. It ends
 every process it can reach, which on your computer is your whole session. It
