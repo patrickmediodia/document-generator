@@ -13,6 +13,7 @@ from joserfc import jwk
 
 from app import config as app_config
 from app.authentication import downloads
+from app.authentication import previews
 from app.authentication import registry
 from app.authentication import settings
 
@@ -31,6 +32,7 @@ class Installation:
         self.cookie_key = secrets.token_urlsafe(32)
         self.registry = registry.Registry()
         self.outputs = downloads.Outputs(transfers_per_person, transfers)
+        self.previews = previews.Previews(transfers_per_person, transfers)
         # Authlib's debug messages can include a PKCE verifier.
         logging.getLogger("authlib.integrations.base_client.sync_app").setLevel(
             logging.WARNING
