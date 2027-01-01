@@ -9,11 +9,11 @@ import {
   wordFile,
 } from '@/features/templates/gallery.test-helper';
 import {
-  documentResponse,
   listResponse,
   renderApp,
   resetApp,
   templateId,
+  documentResponse,
   templateResponse,
   text,
 } from '@/features/form/form.test-helper';
@@ -259,10 +259,28 @@ test.each([
     .toBe(false);
 });
 
+function leaving() {
+  const event = new Event('beforeunload', {cancelable: true});
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 async function failedCheck(page: ReturnType<typeof open>) {
   page.leaveAndReturn()(Response.error());
   return screen.findByRole('button', {name: 'Check again'});
 }
+
+test('asks before leaving, and says answers are kept, while a failed check hides a form', async () => {
+  const page = open(form);
+  await typeName();
+
+  await failedCheck(page);
+
+  expect(leaving()).toBe(true);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Your answers are kept until you reload or close this tab.',
+  );
+});
 
 /** Presses Download, and has the check on return fail while it is made. */
 async function downloadCutOff() {
@@ -301,6 +319,15 @@ test('says that a download arriving under a failed check is unconfirmed', async 
   ).toBeDefined();
 });
 
+test('lets an untouched form be left while a failed check hides it', async () => {
+  const page = open(form);
+  await nameField();
+
+  await failedCheck(page);
+
+  expect(leaving()).toBe(false);
+});
+
 test.each(['delete', 'restore', 'deletion for good'] as const)(
   'shows no failure for a %s dropped by a failed check',
   async (name) => {
@@ -321,3 +348,15 @@ test.each(['delete', 'restore', 'deletion for good'] as const)(
     expect(await page.writes()).toHaveLength(0);
   },
 );
+
+test('sends a file dropped on a window without focus', async () => {
+  const page = open('/');
+  await screen.findByRole('link', {name: 'Offer'});
+  fireEvent.blur(window);
+
+  fireEvent.drop(window, {
+    dataTransfer: {types: ['Files'], files: [wordFile('New.docx')]},
+  });
+
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
+});
