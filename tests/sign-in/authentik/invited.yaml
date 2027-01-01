@@ -1,0 +1,87 @@
+# Creates an unprivileged local account only after accepting an invitation.
+version: 1
+metadata:
+  name: Trial invitations
+  labels:
+    blueprints.goauthentik.io/instantiate: "false"
+entries:
+  - model: authentik_flows.flow
+    id: enroll
+    identifiers: {slug: studio-enroll}
+    attrs:
+      name: Invited user enrollment
+      title: Set up your account
+      designation: enrollment
+      authentication: require_unauthenticated
+  - model: authentik_stages_invitation.invitationstage
+    id: invitation
+    identifiers: {name: studio-invitation}
+    attrs:
+      continue_flow_without_invitation: false
+  - model: authentik_stages_prompt.prompt
+    id: username
+    identifiers: {name: studio-username}
+    attrs:
+      field_key: username
+      label: Username
+      type: username
+      required: true
+      order: 0
+  - model: authentik_stages_prompt.prompt
+    id: password
+    identifiers: {name: studio-password}
+    attrs:
+      field_key: password
+      label: Password
+      type: password
+      required: true
+      order: 1
+  - model: authentik_stages_prompt.prompt
+    id: repeat
+    identifiers: {name: studio-repeat}
+    attrs:
+      field_key: password_repeat
+      label: Repeat password
+      type: password
+      required: true
+      order: 2
+  - model: authentik_stages_prompt.promptstage
+    id: details
+    identifiers: {name: studio-details}
+    attrs:
+      fields: [!KeyOf username, !KeyOf password, !KeyOf repeat]
+  - model: authentik_stages_user_write.userwritestage
+    id: create
+    identifiers: {name: studio-create}
+    attrs:
+      user_creation_mode: always_create
+  - model: authentik_flows.flowstagebinding
+    identifiers: {target: !KeyOf enroll, stage: !KeyOf invitation, order: 0}
+  - model: authentik_flows.flowstagebinding
+    identifiers: {target: !KeyOf enroll, stage: !KeyOf details}
+    attrs: {order: 10}
+  - model: authentik_flows.flowstagebinding
+    identifiers: {target: !KeyOf enroll, stage: !KeyOf create}
+    attrs: {order: 20}
+  - model: authentik_stages_deny.denystage
+    id: invalid
+    identifiers: {name: studio-invalid-invitation}
+    attrs:
+      deny_message: Invalid invitation
+  - model: authentik_flows.flowstagebinding
+    id: reject
+    identifiers: {target: !KeyOf enroll, stage: !KeyOf invalid, order: 1}
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_policies_expression.expressionpolicy
+    id: unsafe
+    identifiers: {name: studio-unsafe-invitation}
+    attrs:
+      expression: |
+        invite = request.context.get("invitation")
+        return not (invite and invite.single_use and invite.flow_id)
+  - model: authentik_policies.policybinding
+    identifiers: {target: !KeyOf reject, policy: !KeyOf unsafe, order: 0}
+    attrs:
+      failure_result: true

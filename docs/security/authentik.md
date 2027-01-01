@@ -130,6 +130,8 @@ Never skip a major release. Downgrades are unsupported.
 Use Docker Compose on a disposable Linux host with ports 18559–18562 free.
 The [trial](../../tests/sign-in/authentik/compose.yaml) uses host networking
 for its worker and bootstrap credentials. Never use it for real accounts.
+For Microsoft cancellation, invitations and WebAuthn, run the
+[branded trial](#try-the-branded-flow) separately.
 
 1. From the repository root, after [installing dependencies](../development/getting-started.md#run-from-source),
    open a fresh shell with no app or Compose overrides. Set up a private
@@ -145,10 +147,12 @@ for its worker and bootstrap credentials. Never use it for real accounts.
      value=$(openssl rand -hex 32) || exit 1
      printf 'TRIAL_%s=%s\n' "$name" "$value"
    done >"$trial/vars"
-   docker compose up -d --wait --wait-timeout 1200
+   docker compose up -d
    ```
 
-2. Wait for the default flows and scope mappings to appear in the admin
+2. Wait until `docker compose ps` shows all three services healthy.
+   Migrations can take longer than the first health checks.
+   Wait for the default flows and scope mappings to appear in the admin
    interface at <http://127.0.0.1:18559> (user `akadmin`, password
    `TRIAL_ADMIN_PASSWORD` from the private file). Apply the
    [blueprint](../../tests/sign-in/authentik/trial.yaml) once. Check for
@@ -180,3 +184,94 @@ for its worker and bootstrap credentials. Never use it for real accounts.
 5. Stop the API with Ctrl+C. Verify `docker compose ps` shows only
    `studio-authentik-trial` services. Run `docker compose down -v`, delete
    the temporary trial directory and close the shell.
+
+## Try the branded flow
+
+Use a separate, disposable Linux installation. Stop and remove the original
+trial first. Keep ports 18559–18563 free. Never attach existing data,
+credentials or browser profiles. Only use the test form and local services.
+
+The branded trial uses `localhost` for WebAuthn. Its issuer differs from the
+original, and cookies can reach both local ports. Use the original trial
+for the cross-site callback check. The branded trial changes sign-in for
+the whole instance. Its Microsoft stand-in always refuses access.
+
+1. Start the [stand-in](../../tests/sign-in/authentik/refusal.py) in its own
+   terminal at the repository root. Keep it running until cleanup.
+
+   ```sh
+   uv run --project backend/api --locked uvicorn refusal:app \
+     --app-dir tests/sign-in/authentik --no-access-log --host 127.0.0.1 --port 18563
+   ```
+
+2. In a fresh shell, follow [local trial step 1](#run-a-local-trial)
+   through creation of the private variables file. Replace the startup
+   command with these commands.
+
+   ```sh
+   config=tests/sign-in/authentik
+   export COMPOSE_FILE="$COMPOSE_FILE:$PWD/$config/branded.yaml"
+   TRIAL_APP_NAME=$(node -p "require('./frontend/src/app-name.json').appName") || exit 1
+   export TRIAL_APP_NAME
+   docker compose up -d
+   docker compose ps
+   ```
+
+3. Wait for all three services to be healthy. Migrations can take longer
+   than the first health checks. As in [local trial step 2](#run-a-local-trial),
+   wait for the default flows and scope mappings at <http://localhost:18559>.
+   Apply each blueprint once. Stop on any validation failure, even if the
+   exit status is zero.
+
+   ```sh
+   for file in trial choices invited branding
+   do
+     docker compose cp "$config/$file.yaml" "worker:/blueprints/$file.yaml" || exit 1
+     docker compose exec -T worker ak apply_blueprint "/blueprints/$file.yaml" || exit 1
+   done
+   ```
+
+4. Follow local trial step 3 with this issuer in place of the original.
+
+   ```sh
+   export DOCGEN_SIGN_IN_ISSUER=http://localhost:18559/application/o/studio/
+   ```
+
+5. Open <http://localhost:18559> with a virtual authenticator and the
+   bootstrap administrator. Under **Directory → Invitations**, create a
+   short-lived, single-use invitation bound to **Invited user enrollment**.
+   Keep the link private. Opening it consumes it, even if setup stops.
+6. Run the [browser checks](../../tests/sign-in/authentik/checks.md).
+   Verify the discovery issuer at
+   [the branded discovery endpoint](http://localhost:18559/application/o/studio/.well-known/openid-configuration).
+
+### Limits of the trial
+
+- Both source flows refuse access. No Microsoft tenant, account linking or
+  live provider error has been tested. The stand-in sends `access_denied`
+  with “Sign-in cancelled. Try again.” Authentik can display a provider's error
+  description verbatim. Never substitute real source settings.
+- WebAuthn setup follows the local password. Enrollment creates an account
+  without groups or a session. Approve membership separately.
+- The [administrator recovery link](#recover-authentik) signs someone in
+  directly, without WebAuthn. Keep that emergency procedure private. Do
+  not use the trial as a deployment template.
+- The brand covers the dedicated host. Its styling uses native flow parts.
+  Authentik keeps the username field before Microsoft and asks for the
+  password separately. The panel prefers local Segoe UI or the system font.
+  Native controls can keep their own fonts. Repeat the checks after every
+  authentik upgrade.
+- Docker's VFS storage driver copies the image for each container. Allow
+  at least 8 GB free after pulling the images. If startup reports an
+  unhealthy service, check migration progress before restarting.
+
+### Remove the brand
+
+1. Stop the API and the stand-in. Close every trial browser context.
+2. Verify that `docker compose ps` lists only `studio-branded-trial`
+   services. Run `docker compose down -v`. Delete the temporary directory
+   and close the shell.
+3. Recreate the [original trial](#run-a-local-trial) with fresh state.
+   Verify the issuer is `http://127.0.0.1:18559/application/o/studio/`.
+   Check the original sign-in screen, cross-site callback, access and
+   logout again.

@@ -1,0 +1,61 @@
+# Check the branded trial in Chromium
+
+Use [fresh trial data](../../../docs/security/authentik.md#try-the-branded-flow).
+Keep credentials, invitations, redirects and session responses private.
+Turn off traces, recording and network logs. Use a new browser context for
+each case. In DevTools, enable a virtual CTAP2 authenticator with user
+verification. Keep its credentials in memory only.
+
+## Choose a method
+
+1. Open <http://localhost:18562/api/session/login>. Check the app name,
+   **Sign in**, a labeled username field and **Continue with Microsoft**.
+2. Tab through the form. Check focus, accessible names and activation with
+   the keyboard.
+3. Choose Microsoft. Check that only the loopback stand-in receives the
+   authorization request. Check that the native alert shows “Sign-in
+   cancelled. Try again.” Retry and check that the app's
+   `/api/session` still reports a null person.
+4. Try an unknown username, then a known username with an incorrect
+   password. Expect the same error at the same step. Check the announcement
+   with a screen reader and retry without refreshing.
+
+## Check access
+
+1. Open [enrollment](http://localhost:18559/if/flow/studio-enroll/)
+   directly, then try expired, reusable and unbound invitations. Expect
+   refusal before any account form.
+2. Use a fresh invitation. Set up a synthetic account. Try the same link in
+   another context. Check that only one account exists and it has no groups.
+   Verify that the app refuses access.
+3. With a fresh member, cancel WebAuthn setup. Check that neither service
+   has signed you in. Complete setup, then end the provider session. Try
+   again without the key, then with it. Repeat for the administrator.
+4. Use the three seeded accounts for the local [role and revocation checks](../../../docs/security/authentik.md#check-access).
+   Skip Microsoft. Repeat sign-in and logout in the same context.
+   Confirm that ending all provider sessions ends access across browsers.
+5. Compare the [provider settings](../../../docs/security/authentik.md#provider-settings)
+   with the original trial. Check the exact discovery issuer against the
+   API setting. In a disposable browser test, replace only the callback's
+   `iss` with the other issuer. Expect sign-in failure and a null person.
+6. Open the source [sign-in](http://localhost:18559/if/flow/studio-source-authentication/)
+   and [enrollment](http://localhost:18559/if/flow/studio-source-enrollment/)
+   flows directly. Neither may create a user or sign in.
+   Verify recovery and check that account settings and sign-out still work.
+
+## Check readability
+
+Repeat at 320 and 1280 CSS pixels, in light and dark mode, then at 200%
+zoom. Check the heading, both paths, alerts, WebAuthn and recovery for
+clipping, contrast and visible focus. Record the rendered fonts and any
+wrapping. Check that the entire cancellation message and its dismiss
+button fit the screen. Dismiss it with the keyboard. Compare sign-in
+with the approved preview in both themes.
+
+Check that the paper and pen appear on the panel and browser tab. In dark
+mode, check that neither the logo nor the wide illustration has rings.
+Resize across 1120 CSS pixels at default zoom. Check that the illustration
+disappears on the narrow side and never overlaps the form or footer.
+
+Repeat with artwork blocked, with custom brand CSS removed in the trial
+admin interface, then with both unavailable. Reload after each change.
