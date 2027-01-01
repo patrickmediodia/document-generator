@@ -420,6 +420,7 @@ test('drops a picture whose card a search leaves far away', async ({
   await search(page, 'Offer 0');
   await page.setViewportSize({width: 320, height: 568});
   await search(page, '');
-  const oldest = card(page, 'Offer 0');
-  await expect.poll(async () => widthOf(oldest)).toBe(0);
+  // Hidden by the first search, so it was not near when the second one ended.
+  const hidden = card(page, 'Offer 1');
+  await expect.poll(async () => widthOf(hidden)).toBe(0);
 });
