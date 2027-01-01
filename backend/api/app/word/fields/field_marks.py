@@ -14,14 +14,19 @@ _REMOVED = (f"{markup.WORD}del", f"{markup.WORD}moveFrom")
 
 @dataclasses.dataclass(eq=False)
 class Field:
-    """A field that stands in no other field's code."""
+    """A field that stands in no other field's code.
+
+    Attributes:
+        code: Its instruction.
+        saved: Whether it has a saved result, which can be empty.
+        nested: Whether its code holds another field.
+        parts: A simple field's element, or else the marks and what the code
+            holds.
+    """
 
     code: str = ""
-    # Whether it has a saved result, which can be empty.
     saved: bool = False
-    # Whether its code holds another field.
     nested: bool = False
-    # A simple field's element, or else the marks and what the code holds.
     parts: list[etree._Element] = dataclasses.field(default_factory=list)
 
 
@@ -42,38 +47,37 @@ class _Reader:
         Raises:
             _UnclearError: The marks do not pair plainly.
         """
-        # The outermost field whose code this stands in.
-        coded = next((field for field in self._open if not field.saved), None)
+        code_owner = next((f for f in self._open if not f.saved), None)
         kind = node.get(_KIND) if node.tag == elements.FIELD_MARK else None
-        self._take(node, kind, coded)
-        self._keep_part(node, kind, coded)
+        self._take(node, kind, code_owner)
+        self._keep_part(node, kind, code_owner)
         if kind == "separate":
             self._open[-1].saved = True
         elif kind == "end":
             self._open.pop()
 
     def _take(
-        self, node: etree._Element, kind: str | None, coded: Field | None
+        self, node: etree._Element, kind: str | None, code_owner: Field | None
     ) -> None:
         """Adds what a node says to the fields."""
         if kind == "begin":
             self._open.append(Field())
-            self._add(self._open[-1], coded)
+            self._add(self._open[-1], code_owner)
         elif kind is not None:
             self._require_open(kind)
         elif node.tag == elements.SIMPLE_FIELD:
-            self._add_simple(node, coded)
+            self._add_simple(node, code_owner)
         elif node.tag == elements.CODE:
-            self._add_code(node, coded)
+            self._add_code(node, code_owner)
 
     def _keep_part(
-        self, node: etree._Element, kind: str | None, coded: Field | None
+        self, node: etree._Element, kind: str | None, code_owner: Field | None
     ) -> None:
         """Notes what goes when a field gives way to its result."""
-        if coded is not None:
+        if code_owner is not None:
             # Tab stops in a paragraph's settings are no part of a code.
             if node.tag not in _SHOWN or _is_in_run(node):
-                coded.parts.append(node)
+                code_owner.parts.append(node)
         elif kind is not None:
             self._open[-1].parts.append(node)
 
@@ -90,25 +94,27 @@ class _Reader:
             raise _UnclearError
         return self.fields
 
-    def _add(self, field: Field, coded: Field | None) -> None:
-        if coded is None:
+    def _add(self, field: Field, code_owner: Field | None) -> None:
+        if code_owner is None:
             self.fields.append(field)
         else:
-            coded.nested = True
+            code_owner.nested = True
 
-    def _add_simple(self, node: etree._Element, coded: Field | None) -> None:
+    def _add_simple(
+        self, node: etree._Element, code_owner: Field | None
+    ) -> None:
         held = any(
             child.tag not in elements.FIELD_DATA
             for child in node.iterchildren(etree.Element)
         )
         instruction = node.get(f"{markup.WORD}instr", "")
-        self._add(Field(instruction, saved=held, parts=[node]), coded)
+        self._add(Field(instruction, saved=held, parts=[node]), code_owner)
 
-    def _add_code(self, node: etree._Element, coded: Field | None) -> None:
-        if coded is None:
+    def _add_code(self, node: etree._Element, code_owner: Field | None) -> None:
+        if code_owner is None:
             raise _UnclearError
-        if coded is self._open[-1]:
-            coded.code += node.text or ""
+        if code_owner is self._open[-1]:
+            code_owner.code += node.text or ""
 
     def _require_open(self, kind: str) -> None:
         if not self._open or (kind == "separate" and self._open[-1].saved):
