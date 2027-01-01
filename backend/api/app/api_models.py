@@ -187,6 +187,11 @@ class Session(BaseModel):
     person: Person | None = Field(
         ..., description="Who is signed in, if anyone."
     )
+    sign_in_chooser: StrictBool = Field(
+        False,
+        description="People choose how to sign in. Absent means false.",
+        title="Sign In Chooser",
+    )
 
 
 class ChoiceField(BaseModel):
