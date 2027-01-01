@@ -54,11 +54,27 @@ function sizedUpload(name: string) {
   };
 }
 
+/** Uploads, and waits until the app has prepared the stored files. */
+export async function uploadPrepared(page: Page, name: string): Promise<void> {
+  await chooseFile(page, sizedUpload(name));
+  await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
+  // The app prepares it in the background, which takes long on a busy machine.
+  await expect
+    .poll(async () => thumbnailStatus(page, name), {timeout: 30_000})
+    .toBe(200);
+}
+
 /** Uploads through the page, which gets the picture once it is ready. */
 export async function upload(page: Page, name: string): Promise<void> {
   const release = await holdRequests(page, '**/api/templates/*/thumbnail');
-  await chooseFile(page, sizedUpload(name));
-  await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
-  await expect.poll(async () => thumbnailStatus(page, name)).toBe(200);
+  await uploadPrepared(page, name);
   release();
+}
+
+/** Lets no stored file reach the page, for tests that are not about pictures. */
+export async function leaveStoredFilesUnanswered(page: Page): Promise<void> {
+  await page.route(
+    /\/api\/templates\/[^/]+\/(?:preview|thumbnail)$/u,
+    () => undefined,
+  );
 }

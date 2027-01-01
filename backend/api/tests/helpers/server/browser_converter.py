@@ -4,7 +4,8 @@ Its arguments are the folder shared with the app, and what it does with a
 PDF request: "convert" and "pictures" answer with the PDF from stdin, "fail"
 refuses it, and "hold" answers only once the app says "stop". Only "pictures"
 makes pictures, which are blank, and the others refuse them. It reports
-connections, PDF requests and stops on standard output.
+connections, PDF requests and stops on standard output. It keeps a PDF back
+while the shared folder holds a file named "hold".
 """
 
 import pathlib
@@ -106,6 +107,8 @@ def main() -> None:
                 continue
             if word == b"convert":
                 _say("received")
+                while pathlib.Path(folder, "hold").exists():
+                    time.sleep(0.05)
             elif word == b"stop":
                 _say("stopped")
             connection.sendall(answers.get(word, b""))

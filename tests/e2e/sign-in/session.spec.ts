@@ -7,6 +7,7 @@ import {holdRequests} from '../helpers/hold-requests';
 import {errorStatus} from '../helpers/page-errors';
 import {test, upload} from '../helpers/pictured-uploads';
 import {login, person, signInAtDex, switchDexAccount} from '../helpers/sign-in';
+import {openForm} from '../helpers/signed-in-form';
 
 // Compare in memory. A failing assertion must never print an account tag.
 function sameAccount(left: string, right: string) {
@@ -21,11 +22,6 @@ async function member(page: Page) {
   expect(user.name).toBe('Sam');
   expect(user.admin).toBe(false);
   return user.tag;
-}
-
-async function openForm(page: Page, name: string) {
-  await page.getByRole('link', {name, exact: true}).click();
-  await page.getByRole('button', {name: 'Use this template'}).click();
 }
 
 async function startForm(page: Page, name: string) {
