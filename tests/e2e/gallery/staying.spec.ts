@@ -1,4 +1,4 @@
-/* Checks that shown pages stay through a closing form and window switches. */
+/* Checks that drawn pages stay while a form, a window or a search hides them. */
 import {expect} from '@playwright/test';
 import type {
   APIRequestContext,
@@ -9,9 +9,10 @@ import type {
 } from '@playwright/test';
 
 import {expectForm} from '../helpers/form-template';
-import {addTemplates, test} from '../helpers/library';
+import {addDocument, addTemplates, test} from '../helpers/library';
 import {picture} from '../helpers/picture';
 import {servePreview} from '../helpers/preview-route';
+import {wordDocument} from '../helpers/word-file';
 
 function card(page: Page, name: string) {
   return page.getByRole('listitem', {includeHidden: true}).filter({
@@ -93,7 +94,7 @@ async function watchPages(page: Page) {
         (canvas) =>
           !canvas.isConnected ||
           canvas.width === 0 ||
-          !canvas.checkVisibility(),
+          (!canvas.checkVisibility() && !canvas.closest('li[hidden]')),
       );
       seen.losses += lost ? 1 : 0;
     }
@@ -341,4 +342,84 @@ test('clears thumbnails on leaving under a form, and reloads them on return', as
   await page.keyboard.press('Escape');
   await expectGallery(page);
   await expectDrawn(page, names.length);
+});
+
+async function search(page: Page, text: string) {
+  await page.getByRole('searchbox').fill(text);
+  await settle(page);
+}
+
+/** How many controls of filtered-out cards can take focus. */
+async function focusableHidden(page: Page) {
+  return page.evaluate(
+    () =>
+      [...document.querySelectorAll<HTMLElement>('li[hidden] :is(a, button)')]
+        .map((control) => {
+          control.focus();
+          return document.activeElement === control;
+        })
+        .filter(Boolean).length,
+  );
+}
+
+test('keeps filtered-out thumbnails, out of reach, through a search', async ({
+  page,
+  request,
+}) => {
+  const requests = await openGallery(page, request);
+  const watch = await watchPages(page);
+  await search(page, 'Offer');
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('status')).toHaveText('1 of 4 templates');
+  await expect(page.getByRole('link', {name: 'Invoice'})).toHaveCount(0);
+  expect(await focusableHidden(page)).toBe(0);
+  await search(page, 'nothing');
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByRole('list')).toHaveCount(0);
+  await expect(page.getByText('No templates match')).toBeVisible();
+  await search(page, '');
+  await expect(page.getByRole('listitem')).toHaveCount(names.length);
+  await expectNoLoss(page, watch, names.length);
+  expect(requests).toHaveLength(names.length * 2);
+});
+
+test('leaves no picture of a template that is deleted during a search', async ({
+  page,
+  request,
+}) => {
+  const gone = await addDocument(
+    request,
+    'Invoice',
+    wordDocument('{{client}}'),
+  );
+  await addTemplates(request, 'Offer');
+  await serve(page);
+  await page.goto('/');
+  await expectDrawn(page, 2);
+  await search(page, 'Offer');
+  await request.delete(`/api/templates/${gone}`);
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await expect(page.getByRole('status')).toHaveText('1 of 1 template');
+  await expect.poll(async () => widths(page)).toHaveLength(1);
+});
+
+test('drops a picture whose card a search leaves far away', async ({
+  page,
+  request,
+}) => {
+  const count = 12;
+  await page.setViewportSize({width: 320, height: 4000});
+  await addTemplates(
+    request,
+    ...Array.from({length: count}, (_, index) => `Offer ${index}`),
+  );
+  await serve(page);
+  await page.goto('/');
+  await expectDrawn(page, count);
+  await search(page, 'Offer 0');
+  await page.setViewportSize({width: 320, height: 568});
+  await search(page, '');
+  const oldest = card(page, 'Offer 0');
+  await expect.poll(async () => widthOf(oldest)).toBe(0);
 });

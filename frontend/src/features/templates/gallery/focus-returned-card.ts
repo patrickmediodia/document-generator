@@ -33,8 +33,10 @@ export function useReturnedFocus(
     const frame = requestAnimationFrame(() => {
       hasReturnedRef.current = true;
       if (document.activeElement === document.body) {
-        const link = document.getElementById(cardLinkId(templateId));
-        (link ?? headingRef.current)?.focus();
+        document.getElementById(cardLinkId(templateId))?.focus();
+        if (document.activeElement === document.body) {
+          headingRef.current?.focus();
+        }
       }
     });
     return () => cancelAnimationFrame(frame);
