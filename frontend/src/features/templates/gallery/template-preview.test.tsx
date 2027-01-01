@@ -160,6 +160,9 @@ test('reveals the reader only after a matching display check', async () => {
   expect(
     (await screen.findByRole('region', {name: 'Preview'})).textContent,
   ).toBe('Private preview');
+  expect(
+    screen.getByText('Shows the template as uploaded, without your answers.'),
+  ).toBeDefined();
   expect(await gallery.requests()).toHaveLength(3);
 });
 
