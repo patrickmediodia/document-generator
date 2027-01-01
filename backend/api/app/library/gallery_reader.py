@@ -28,7 +28,7 @@ class Unavailable(errors.RefusedError):
 
 
 @dataclasses.dataclass(frozen=True, repr=False)
-class Blank:
+class Preview:
     """A verified record, independent of later writes to the gallery."""
 
     version: gallery_queue.Version
@@ -73,7 +73,7 @@ class Reader:
             )
         return version
 
-    def require_current(self, blank: Blank) -> None:
+    def require_current(self, preview: Preview) -> None:
         """Checks the recipe and active version before another release.
 
         Raises:
@@ -85,8 +85,8 @@ class Reader:
         except OSError as error:
             raise Unavailable() from error
         if (
-            key != blank.generation
-            or self._active(blank.version.identifier) != blank.version
+            key != preview.generation
+            or self._active(preview.version.identifier) != preview.version
         ):
             raise Unavailable()
 
@@ -101,11 +101,11 @@ class Reader:
             and hashlib.sha256(content).hexdigest() == version.sha256
         )
 
-    def pin(self, identifier: uuid.UUID, *, picture: bool = False) -> Blank:
+    def pin(self, identifier: uuid.UUID, *, picture: bool = False) -> Preview:
         """Verifies both the source and the prepared record.
 
         Returns:
-            The pinned blank.
+            The pinned preview.
 
         Raises:
             errors.RefusedError: Inactive template or pending render.
@@ -133,11 +133,11 @@ class Reader:
         folder: int,
         version: gallery_queue.Version,
         output: gallery_files.Output,
-    ) -> Blank:
+    ) -> Preview:
         generation = gallery_generation.generation(self._directory)
         result = gallery_files.read(folder, generation, version, output)
         if isinstance(result, bytes):
-            return Blank(version, generation, result, output)
+            return Preview(version, generation, result, output)
         if result and self._blocked(result):
             raise Unavailable()
         try:

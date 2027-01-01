@@ -1,4 +1,4 @@
-"""Declares local reads of stored blank previews."""
+"""Declares local reads of stored previews."""
 
 import uuid
 
@@ -230,9 +230,9 @@ async def get_preview(
     template_id: uuid.UUID,
     request: fastapi.Request,
     worker: dependencies.GalleryDep,
-    slots: dependencies.BlankTransfers,
+    slots: dependencies.PreviewTransfers,
 ) -> fastapi.Response:
-    """Returns the requested blank PDF or a display check."""
+    """Returns the requested PDF or a display check."""
     return await preview.Transfer(
         request, worker.reader, template_id, slots
     ).response()
@@ -288,7 +288,7 @@ async def get_thumbnail(
     template_id: uuid.UUID,
     request: fastapi.Request,
     worker: dependencies.GalleryDep,
-    slots: dependencies.BlankTransfers,
+    slots: dependencies.PreviewTransfers,
 ) -> fastapi.Response:
     """Returns the stored first page or a display check."""
     return await preview.Transfer(

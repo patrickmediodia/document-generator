@@ -13,8 +13,8 @@ from app import errors
 from app.processing import checking
 from app.processing import document_maker
 from app.processing import work_queue
-from app.processing.pdf import blank
 from app.processing.pdf import converters
+from app.processing.pdf import previews
 from app.word import sizing
 
 _LETTER = '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
@@ -26,11 +26,11 @@ _FIRST_WIDE = "<w:p><w:pPr>" + _WIDE + "</w:pPr></w:p>"
 _ID = uuid.UUID(int=1)
 
 
-def _renderer(running: converters.Converters) -> blank.Renderer:
+def _renderer(running: converters.Converters) -> previews.Renderer:
     queue = work_queue.WorkQueue(
         at_once=1, places=1, wait_seconds=1, busy=document_maker.BUSY
     )
-    return blank.Renderer(checking.DocumentPrograms(), queue, running)
+    return previews.Renderer(checking.DocumentPrograms(), queue, running)
 
 
 @pytest.mark.parametrize("existing", [True, False])

@@ -16,7 +16,7 @@ import stores
 
 from app import api_models
 from app.library import gallery
-from app.processing.pdf import blank
+from app.processing.pdf import previews
 
 _LETTER = '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
 
@@ -120,7 +120,7 @@ def test_busy_converter(data_directory: pathlib.Path) -> None:
     template = store.add(stores.template(stores.LETTER), stores.LETTER)
     running = mock.Mock()
     running.spare.return_value = False
-    renderer = blank.Renderer(mock.Mock(), mock.Mock(), running)
+    renderer = previews.Renderer(mock.Mock(), mock.Mock(), running)
     worker = gallery.Gallery(store, data_directory)
     with mock.patch.object(store, "content", wraps=store.content) as read:
         assert (

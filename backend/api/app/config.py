@@ -16,7 +16,7 @@ _DEFAULT_APP_MEMORY_GIB = 10
 _DEFAULT_ACTIVE_FILLS = 10
 _DEFAULT_WAITING_FILLS = 50
 _DEFAULT_FILL_WAIT_SECONDS = 10
-_DEFAULT_BLANK_PDF_TRANSFERS = 4
+_DEFAULT_PREVIEW_TRANSFERS = 4
 _GIGABYTE = 1024**3
 
 
@@ -50,7 +50,7 @@ class Settings(pydantic_settings.BaseSettings):
         active_fills: How many documents can be filled together.
         waiting_fills: Extra places for requests reading answers or waiting.
         fill_wait_seconds: Longest wait for a turn to fill.
-        blank_pdf_transfers: Concurrent responses sending stored blank PDFs.
+        preview_transfers: Concurrent responses sending stored previews.
         library_limit_gigabytes: How much the library may hold, as written.
     """
 
@@ -103,8 +103,8 @@ class Settings(pydantic_settings.BaseSettings):
         le=10,
         validation_alias="DOCGEN_FILL_WAIT_SECONDS",
     )
-    blank_pdf_transfers: _WholeNumber = pydantic.Field(
-        _DEFAULT_BLANK_PDF_TRANSFERS,
+    preview_transfers: _WholeNumber = pydantic.Field(
+        _DEFAULT_PREVIEW_TRANSFERS,
         ge=1,
         le=4,
         validation_alias="DOCGEN_BLANK_PDF_TRANSFERS",

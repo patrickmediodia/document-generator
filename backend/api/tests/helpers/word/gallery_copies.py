@@ -8,8 +8,8 @@ from app import errors
 from app.processing import checking
 from app.processing import document_maker
 from app.processing import work_queue
-from app.processing.pdf import blank
 from app.processing.pdf import converters
+from app.processing.pdf import previews
 
 # Ends a body: a field, without which no upload is accepted, and a page size.
 END = (
@@ -18,12 +18,12 @@ END = (
 )
 
 
-def renderer(running: converters.Converters) -> blank.Renderer:
+def renderer(running: converters.Converters) -> previews.Renderer:
     """Returns the gallery's renderer on real document programs."""
     queue = work_queue.WorkQueue(
         at_once=1, places=1, wait_seconds=1, busy=document_maker.BUSY
     )
-    return blank.Renderer(checking.DocumentPrograms(), queue, running)
+    return previews.Renderer(checking.DocumentPrograms(), queue, running)
 
 
 def make(source: bytes) -> tuple[bytes, bool]:
