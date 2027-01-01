@@ -87,19 +87,16 @@ class Settings(pydantic_settings.BaseSettings):
     app_memory_gib: _WholeNumber = pydantic.Field(
         _DEFAULT_APP_MEMORY_GIB,
         ge=5,
-        le=10,
         validation_alias="DOCGEN_APP_MEMORY_GIB",
     )
     active_fills: _WholeNumber = pydantic.Field(
         _DEFAULT_ACTIVE_FILLS,
         ge=1,
-        le=10,
         validation_alias="DOCGEN_ACTIVE_FILLS",
     )
     waiting_fills: _WholeNumber = pydantic.Field(
         _DEFAULT_WAITING_FILLS,
         ge=0,
-        le=50,
         validation_alias="DOCGEN_WAITING_FILLS",
     )
     fill_wait_seconds: _WholeNumber = pydantic.Field(

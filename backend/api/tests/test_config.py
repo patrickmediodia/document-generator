@@ -179,10 +179,7 @@ def test_says_why_a_limit_is_refused(
     [
         ("DOCGEN_ACTIVE_FILLS", "0"),
         ("DOCGEN_APP_MEMORY_GIB", "4"),
-        ("DOCGEN_APP_MEMORY_GIB", "11"),
-        ("DOCGEN_ACTIVE_FILLS", "11"),
         ("DOCGEN_WAITING_FILLS", "-1"),
-        ("DOCGEN_WAITING_FILLS", "51"),
         ("DOCGEN_FILL_WAIT_SECONDS", "0"),
         ("DOCGEN_FILL_WAIT_SECONDS", "11"),
         ("DOCGEN_BLANK_PDF_TRANSFERS", "0"),
@@ -245,6 +242,21 @@ def test_capacity_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.fill_wait_seconds == 1
     assert settings.blank_pdf_transfers == 1
     assert settings.app_memory_gib == 5
+
+
+def test_takes_capacity_above_the_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks that memory, fills and waiting places have no maximum."""
+    monkeypatch.setenv("DOCGEN_APP_MEMORY_GIB", "11")
+    monkeypatch.setenv("DOCGEN_ACTIVE_FILLS", "11")
+    monkeypatch.setenv("DOCGEN_WAITING_FILLS", "51")
+
+    settings = config.read_settings()
+
+    assert settings.app_memory_gib == 11
+    assert settings.active_fills == 11
+    assert settings.waiting_fills == 51
 
 
 def test_transfer_limits_have_no_maximum(
