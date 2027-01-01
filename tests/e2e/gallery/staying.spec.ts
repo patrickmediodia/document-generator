@@ -82,18 +82,40 @@ async function settle(page: Page) {
   });
 }
 
-/** Watches the pages drawn now, on each change and in each frame. */
+/** Watches that the pages drawn now stay whole, in each change and frame. */
 async function watchPages(page: Page) {
-  return page.evaluateHandle(() => {
+  return page.evaluateHandle(async () => {
     const pages = [...document.querySelectorAll('canvas')].filter(
       (canvas) => canvas.width > 0 && canvas.checkVisibility(),
     );
+    // A first picture may still be fading in.
+    await Promise.all(
+      pages
+        .flatMap(
+          (canvas) =>
+            canvas.closest('li [aria-hidden]')?.getAnimations({
+              subtree: true,
+            }) ?? [],
+        )
+        .map(async (animation) => animation.finished),
+    );
+    /** Whether a card's picture that shows is faded or still covered. */
+    function isVeiled(canvas: HTMLCanvasElement) {
+      const cover = canvas.closest('li [aria-hidden]');
+      return (
+        cover !== null &&
+        canvas.checkVisibility() &&
+        (getComputedStyle(canvas).opacity !== '1' ||
+          getComputedStyle(cover, '::before').opacity !== '0')
+      );
+    }
     const seen = {pages: pages.length, frames: 0, losses: 0};
     function look() {
       const lost = pages.some(
         (canvas) =>
           !canvas.isConnected ||
           canvas.width === 0 ||
+          isVeiled(canvas) ||
           (!canvas.checkVisibility() && !canvas.closest('li[hidden]')),
       );
       seen.losses += lost ? 1 : 0;
