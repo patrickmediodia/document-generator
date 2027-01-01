@@ -6,12 +6,16 @@ import contextlib
 import dataclasses
 import uuid
 
-from app import errors
+from app.authentication import places
 from app.authentication import registry
 from app.processing import document_maker
 
 CLAIM_SECONDS = 15
 SEND_SECONDS = 60
+_OWN_FULL = (
+    "You already have several downloads in progress. Wait for one to finish, "
+    "then try again."
+)
 
 
 @dataclasses.dataclass(frozen=True, repr=False)
@@ -39,9 +43,16 @@ class Output:
 class Outputs:
     """Tracks signed-in outputs on the application's event loop."""
 
-    def __init__(self) -> None:
-        """Starts with no active outputs."""
-        self._active: set[Output] = set()
+    def __init__(self, per_person: int, overall: int) -> None:
+        """Starts with no active outputs.
+
+        Args:
+            per_person: The most outputs in progress for one account.
+            overall: The most outputs in progress for the installation.
+        """
+        self._places = places.Places(
+            per_person, overall, _OWN_FULL, document_maker.BUSY[1]
+        )
         self._pending: dict[str, Output] = {}
 
     @contextlib.contextmanager
@@ -52,12 +63,10 @@ class Outputs:
             The operation, whose slot passes to the GET on claim.
 
         Raises:
-            errors.RefusedError: Both places are occupied.
+            errors.RefusedError: A limit of outputs is reached.
         """
-        if len(self._active) >= 2:
-            raise errors.RefusedError(*document_maker.BUSY)
+        self._places.take(owner.person.account_tag)
         output = Output(owner)
-        self._active.add(output)
         try:
             yield output
         finally:
@@ -94,4 +103,4 @@ class Outputs:
 
     def finish(self, output: Output) -> None:
         """Releases the place after the last send or a failed request."""
-        self._active.remove(output)
+        self._places.give_back(output.owner.person.account_tag)

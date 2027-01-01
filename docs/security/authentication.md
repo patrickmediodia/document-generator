@@ -116,11 +116,13 @@ uses Docker Compose from the repository root.
    If status lines arrive together after 15 seconds or the frame is blocked,
    keep access off and check buffering, security headers and proxy limits.
 
-Each generation request holds one of two places until the transfer ends.
-Two Word results can hold 96 MiB in memory, plus generation and network
-overhead. A third request can return 503. A blocked send times out after
-60 seconds, and sending one whole file after 5 minutes. Sign-out and expiry
-do not stop a download that the browser has claimed.
+Each generation request holds a download place until the transfer ends. By
+default one person has 5 places, across all their sessions, and the
+installation 20. A request above either limit returns 503. See
+[the limits and their memory use](../deployment/containers.md#set-the-download-and-preview-limits).
+A blocked send times out after 60 seconds, and sending one whole file after
+5 minutes. Sign-out and expiry do not stop a download that the browser has
+claimed.
 
 Before updating or reverting, block new requests, let active transfers
 finish and keep shared access and sign-in off. Switch both components

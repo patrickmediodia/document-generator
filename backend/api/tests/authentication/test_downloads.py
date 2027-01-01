@@ -1,4 +1,4 @@
-"""Checks who may claim the output of a live generation request."""
+"""Checks who may claim a signed-in save, and how many can be in progress."""
 
 import asyncio
 from collections.abc import Iterator, Mapping
@@ -90,11 +90,12 @@ def _template(site: testclient.TestClient, issuer: provider.Provider) -> str:
     return _upload(site, issuer)
 
 
-def _upload(
+def _sign_in(
     site: testclient.TestClient,
     issuer: provider.Provider,
-    filename: str = "Réport?.docx",
-) -> str:
+    subject: str = "subject-1",
+) -> None:
+    issuer.claims["sub"] = subject
     assert issuer.login(site) == "/"
     session = api_models.Session.model_validate_json(
         site.get("/api/session").content
@@ -106,6 +107,38 @@ def _upload(
             "X-Document-Account": session.person.account_tag,
         }
     )
+
+
+def _limit(
+    monkeypatch: pytest.MonkeyPatch, per_person: int, overall: int
+) -> None:
+    for name, value in (("_PER_PERSON", per_person), ("", overall)):
+        monkeypatch.setenv("DOCGEN_SIGNED_IN_TRANSFERS" + name, str(value))
+
+
+@pytest.fixture(name="two_places")
+def _two_places(monkeypatch: pytest.MonkeyPatch) -> None:
+    _limit(monkeypatch, 2, 2)
+
+
+@contextlib.contextmanager
+def _started(
+    data_directory: pathlib.Path,
+) -> Iterator[testclient.TestClient]:
+    with testclient.TestClient(
+        apps.create(data_directory),
+        base_url=provider.ADDRESS,
+        follow_redirects=False,
+    ) as site:
+        yield site
+
+
+def _upload(
+    site: testclient.TestClient,
+    issuer: provider.Provider,
+    filename: str = "Réport?.docx",
+) -> str:
+    _sign_in(site, issuer)
     template = api_models.Template.model_validate_json(
         stores.upload(site, filename=filename).content
     )
@@ -262,6 +295,7 @@ def test_stale_client(
         _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
 
 
+@pytest.mark.usefixtures("two_places")
 def test_disconnect(site: testclient.TestClient, template: str) -> None:
     """Dropping the open stream cancels its claim and frees its place."""
     for _ in range(3):
@@ -270,6 +304,7 @@ def test_disconnect(site: testclient.TestClient, template: str) -> None:
         _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
 
 
+@pytest.mark.usefixtures("two_places")
 def test_logout(
     site: testclient.TestClient, template: str, issuer: provider.Provider
 ) -> None:
@@ -350,6 +385,7 @@ def test_claim_once(site: testclient.TestClient, template: str) -> None:
     save.result(timeout=10)
 
 
+@pytest.mark.usefixtures("two_places")
 @pytest.mark.parametrize(
     "body",
     [{"answers": {}}, {"format": "txt", "answers": {}}],
@@ -401,6 +437,7 @@ def test_competing(site: testclient.TestClient, template: str) -> None:
         assert list(stream) == [b"released\n"]
 
 
+@pytest.mark.usefixtures("two_places")
 def test_capacity(site: testclient.TestClient, template: str) -> None:
     """Counts pending and claimed results until even a stalled transfer ends."""
     url = template + "/documents"
@@ -412,6 +449,79 @@ def test_capacity(site: testclient.TestClient, template: str) -> None:
         with _ready(site, url):
             assert site.post("/api/session/logout").status_code == 204
             assert list(two) == [b"expired\n"]
+
+
+_OWN = (
+    "You already have several downloads in progress. Wait for one to "
+    "finish, then try again."
+)
+_EVERYONE = "Many documents are being made just now. Try again in a minute."
+
+
+def _busy(site: testclient.TestClient, url: str, message: str) -> None:
+    response = site.post(url, json=_ANSWERS)
+    _refused(response, 503, "server_busy")
+    assert response.json()["message"] == message
+
+
+def test_person_limit(
+    issuer: provider.Provider,
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Counts one person's saves across sessions, and nobody else's."""
+    _limit(monkeypatch, 2, 10)
+    with _started(data_directory) as site:
+        url = _upload(site, issuer) + "/documents"
+        with _ready(site, url):
+            _sign_in(site, issuer)
+            with _ready(site, url):
+                _busy(site, url, _OWN)
+                _sign_in(site, issuer, "subject-2")
+                with _ready(site, url):
+                    pass
+
+
+def test_overall_limit(
+    issuer: provider.Provider,
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Says only that it is busy, after checking the person's own limit."""
+    _limit(monkeypatch, 2, 3)
+    with _started(data_directory) as site:
+        url = _upload(site, issuer) + "/documents"
+        with _ready(site, url), _ready(site, url):
+            _sign_in(site, issuer, "subject-2")
+            with _ready(site, url):
+                _sign_in(site, issuer, "subject-3")
+                _busy(site, url, _EVERYONE)
+                _sign_in(site, issuer)
+                _busy(site, url, _OWN)
+
+
+def test_limits_above_twenty(
+    issuer: provider.Provider,
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Refuses at exactly the configured numbers, then frees every place."""
+    _limit(monkeypatch, 25, 30)
+    monkeypatch.setattr(downloads, "CLAIM_SECONDS", 300)
+    with _started(data_directory) as site:
+        url = _upload(site, issuer) + "/documents"
+        with contextlib.ExitStack() as saves:
+            for _ in range(25):
+                saves.enter_context(_ready(site, url))
+            _busy(site, url, _OWN)
+            _sign_in(site, issuer, "subject-2")
+            for _ in range(5):
+                saves.enter_context(_ready(site, url))
+            _busy(site, url, _EVERYONE)
+        with _ready(site, url):
+            _sign_in(site, issuer)
+            with _ready(site, url):
+                pass
 
 
 def test_restart(
@@ -501,6 +611,7 @@ async def _stall(message: types.Message) -> None:
         await asyncio.Event().wait()
 
 
+@pytest.mark.usefixtures("two_places")
 def test_total_deadline(
     site: testclient.TestClient, template: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -546,6 +657,7 @@ def test_logout_after_claim(site: testclient.TestClient, template: str) -> None:
     assert messages[-1] == {"type": "http.response.body", "body": b""}
 
 
+@pytest.mark.usefixtures("two_places")
 def test_stalled_send(
     site: testclient.TestClient, template: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -574,6 +686,7 @@ def test_reserved_name(
         assert list(stream) == [b"released\n"]
 
 
+@pytest.mark.usefixtures("two_places")
 def test_invalid_answers(site: testclient.TestClient, template: str) -> None:
     """Failed generation frees both places for fresh submissions."""
     url = template + "/documents"

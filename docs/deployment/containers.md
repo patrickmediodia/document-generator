@@ -75,10 +75,25 @@ delivery. Active fills plus waiting places give 60 places by default. The
 | `DOCGEN_FILL_WAIT_SECONDS` | Seconds waiting for a fill | 1–10 | 10 |
 | `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF and PNG responses in flight | 1–4 | 4 |
 | `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5–10 | 10 |
+| `DOCGEN_SIGNED_IN_TRANSFERS` | Signed-in downloads in progress | 1 or more | 20 |
+| `DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` | The same for one person | 1 or more | 5 |
 
-Each stored PDF, PDF range or thumbnail uses one transfer until sending ends.
-All templates share this limit. Display checks and saves use none. A full queue
-or a full set of transfers gives 503 `server_busy` for the next request of that kind.
+`DOCGEN_BLANK_PDF_TRANSFERS` applies only with sign-in off. Each stored PDF,
+PDF range or thumbnail uses one of these transfers until sending ends. All
+templates share this limit. Display checks and saves use none.
+
+The two `DOCGEN_SIGNED_IN_` settings apply only with sign-in on. Each Word or
+PDF save uses one download until its file is sent, and all of a person's
+sessions count together. The personal limit may not be above the overall one,
+or the app does not start. A full queue or a full set of transfers gives 503
+`server_busy` for the next request of that kind.
+
+With sign-in on, full use of both limits needs about 7.6 of the default
+10 GiB. This is an estimate and was not measured. With 5 GiB and four fills,
+set `DOCGEN_SIGNED_IN_TRANSFERS=8`. The app does not check this. Below 5,
+lower the personal limit too, or the app does not start. All open connections
+together must stay below 400, or every request is refused. A signed-in
+download uses two.
 
 1. Save the previous settings. Use whole numbers, one per line, such as
    `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.

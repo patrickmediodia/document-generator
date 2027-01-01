@@ -62,7 +62,7 @@ processors are busy.
 | Answer | Why | What to do |
 | --- | --- | --- |
 | 503 `converter_unavailable` | No converter is connected | See `docker compose -f docker/compose.yaml ps` and `docker compose -f docker/compose.yaml logs converter-1` |
-| 503 `server_busy` | Too many people are waiting, the wait was over 10 seconds or two signed-in downloads are active | Try again in a minute |
+| 503 `server_busy` | Too many people are waiting, the wait was over 10 seconds or a [signed-in download limit](../deployment/containers.md#set-the-download-and-preview-limits) is reached | Try again in a minute |
 | 422 `conversion_failed` | The document is too slow, too large or made LibreOffice fail | Download the Word file and save it as a PDF in Word |
 
 | Limit | Value |

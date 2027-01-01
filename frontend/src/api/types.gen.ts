@@ -940,7 +940,7 @@ export type CreateDocumentErrors = {
    */
   500: ErrorResponse;
   /**
-   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or, for PDF only, no converter is connected (converter_unavailable). With sign-in on, server_busy also applies if two outputs across both formats are already active, from admission through transfer.
+   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or, for PDF only, no converter is connected (converter_unavailable). With sign-in on, server_busy also applies at either transfer limit, when this person, across all their sessions, or the installation already has its configured number of downloads in progress, by default 5 for a person and 20 for the installation. Both formats count, from admission through transfer. The message says which limit applies and nothing about other people.
    */
   503: ErrorResponse;
 };

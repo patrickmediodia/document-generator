@@ -100,7 +100,8 @@ guide, with absolute imports.
 | `web/dependencies.py` | What operations receive, as `Annotated` aliases |
 | `web/exception_handlers.py` | Errors turned into the contract's error body |
 | `web/local_source.py` | Refusing requests from other hosts and websites |
-| `authentication/downloads.py` | Limiting live outputs and assigning each file to one transfer |
+| `authentication/downloads.py` | Keeping live outputs and assigning each file to one transfer |
+| `authentication/places.py` | Counting the places of each person and the installation |
 | `web/delivery.py` | Sending a generated file locally or reporting signed-in status |
 | `web/attachment.py` | Claiming and sending a file to the authenticated browser |
 | `web/request_guard.py` | Refusing a document request before its body is parsed |

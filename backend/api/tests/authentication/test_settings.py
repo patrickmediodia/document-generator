@@ -5,6 +5,7 @@ import pathlib
 import apps
 import backups
 from fastapi import testclient
+import pydantic
 import pytest
 import stores
 
@@ -111,3 +112,74 @@ def test_public_port(
         assert site.get("/api/session").status_code == 200
         logout = site.post("/api/session/logout", headers={"origin": origin})
         assert logout.status_code == 204
+
+
+def _limits(
+    monkeypatch: pytest.MonkeyPatch, per_person: str | None, overall: str | None
+) -> None:
+    for name, value in (("_PER_PERSON", per_person), ("", overall)):
+        if value is not None:
+            monkeypatch.setenv("DOCGEN_SIGNED_IN_TRANSFERS" + name, value)
+
+
+@pytest.mark.parametrize(
+    ("per_person", "overall"),
+    [("3", "2"), (None, "4"), ("21", None)],
+    ids=["above", "default person above", "above default overall"],
+)
+@pytest.mark.usefixtures("issuer")
+def test_personal_limit_above_overall(
+    per_person: str | None,
+    overall: str | None,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Stops a signed-in installation and names both transfer limits."""
+    _limits(monkeypatch, per_person, overall)
+    with (
+        pytest.raises(
+            errors.StartError,
+            match=r"DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON .* above "
+            r"DOCGEN_SIGNED_IN_TRANSFERS\b",
+        ),
+        testclient.TestClient(apps.create(tmp_path)),
+    ):
+        pytest.fail("A person may have more transfers than everyone")
+
+
+@pytest.mark.parametrize("name", ["_PER_PERSON", ""])
+@pytest.mark.parametrize("value", ["0", "-1", "1.5", "many"])
+@pytest.mark.usefixtures("issuer")
+def test_wrong_transfer_limit(
+    name: str,
+    value: str,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Names a limit that is not a whole number of at least 1."""
+    setting = "DOCGEN_SIGNED_IN_TRANSFERS" + name
+    monkeypatch.setenv(setting, value)
+    with (
+        pytest.raises(pydantic.ValidationError, match=setting + r"\n"),
+        testclient.TestClient(apps.create(tmp_path)),
+    ):
+        pytest.fail("A wrong transfer limit let the server start")
+
+
+@pytest.mark.usefixtures("issuer")
+def test_defaults_on_a_smaller_server(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ties neither default to the app's memory."""
+    monkeypatch.setenv("DOCGEN_APP_MEMORY_GIB", "5")
+    with testclient.TestClient(apps.create(tmp_path)) as client:
+        assert client.app_state["installation"]
+
+
+def test_limits_without_sign_in(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Does not compare the limits of an installation without sign-in."""
+    _limits(monkeypatch, "3", "2")
+    with testclient.TestClient(apps.create(tmp_path)) as client:
+        assert client.get("/api/health").status_code == 200
