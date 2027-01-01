@@ -1,4 +1,4 @@
-"""Measures unambiguous first pages of blank copies under the Word limits."""
+"""Measures unambiguous first pages of gallery copies under the Word limits."""
 
 from lxml import etree
 
@@ -46,8 +46,7 @@ def _static(root: etree._Element) -> bool:
             or any(control.itertext())
         ):
             return False
-    text = "".join(root.itertext())
-    return "{{" not in text and "}}" not in text
+    return True
 
 
 def dimensions(document: bytes) -> bytes:
@@ -106,7 +105,7 @@ def _twips(size: etree._Element) -> bytes:
 
 
 def main() -> None:
-    """Measures a single blank under the Word reader limits."""
+    """Measures a single copy under the Word reader limits."""
     isolated.run(
         dimensions, lambda: dimensions(sample.build()) == b"", b"", seconds=10
     )

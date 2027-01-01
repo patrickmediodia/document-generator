@@ -23,3 +23,5 @@ class Order(pydantic.BaseModel, extra="forbid"):
     # The IDs of the fields whose answer is what they start with.
     kept: set[str] = pydantic.Field(default_factory=set)
     for_pdf: bool = False
+    # Show the upload as it is, and write no answers.
+    as_uploaded: bool = False

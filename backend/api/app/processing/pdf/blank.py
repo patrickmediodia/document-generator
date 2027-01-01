@@ -1,4 +1,4 @@
-"""Fills only blank copies for gallery preparation."""
+"""Exports gallery previews from a copy that shows the upload."""
 
 import asyncio
 import uuid
@@ -10,9 +10,13 @@ from app.processing import checking
 from app.processing import work_queue
 from app.processing.pdf import converters
 from app.word import sizing
-from app.word.filling import prepare
+from app.word.filling import order
 
 EXPORT_SECONDS = 20.0
+# It holds no answers, so none can reach a preview.
+_AS_UPLOADED = order.Order(
+    values={}, kinds={}, dates=[], for_pdf=True, as_uploaded=True
+)
 
 
 def _pixels(measured: bytes) -> tuple[int, int]:
@@ -64,7 +68,7 @@ class Renderer:
         content: bytes,
         publish: gallery.Publish | None,
     ) -> bytes | None:
-        """Fills once, publishes any missing PDF, then exports page one.
+        """Makes one copy, publishes any missing PDF, then exports page one.
 
         Args:
             identifier: Template that owns this turn.
@@ -82,13 +86,10 @@ class Renderer:
             return None
 
         async def fill() -> bytes:
-            scan = await self._programs.find_fields(
+            await self._programs.find_fields(
                 checking.Source(identifier, content)
             )
-            written = await asyncio.to_thread(
-                prepare.make, scan, {}, for_pdf=True
-            )
-            return await self._programs.fill(content, written)
+            return await self._programs.fill(content, _AS_UPLOADED)
 
         document = await self._queue.idle(fill)
         if document is None:

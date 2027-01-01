@@ -65,7 +65,7 @@ async def _picture(
 
 
 def test_upload_prepares_previews(data_directory: pathlib.Path) -> None:
-    """An upload starts a blank conversion on the application's socket."""
+    """An upload starts a conversion on the application's socket."""
 
     async def scenario(
         client: testclient.TestClient, stand: converter_stand_in.StandIn
@@ -85,7 +85,7 @@ def test_upload_prepares_previews(data_directory: pathlib.Path) -> None:
             ).id
             base = f"/api/templates/{identifier}"
             document = await stand.read_document()
-            assert filled.paragraphs(filled.part(document)) == ["Visible "]
+            assert filled.paragraphs(filled.part(document)) == ["Visible {{name}}"]
             await _pending(client, base + "/preview", "X-Preview")
             await stand.answer()
             assert await stand.read_document(size=(396, 512)) == document

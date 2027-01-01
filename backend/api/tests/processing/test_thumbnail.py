@@ -1,4 +1,4 @@
-"""Tests the isolated blank-to-first-page path used by gallery preparation."""
+"""Tests the isolated copy-to-first-page path used by gallery preparation."""
 
 import asyncio
 from unittest import mock
@@ -34,7 +34,7 @@ def _renderer(running: converters.Converters) -> blank.Renderer:
 
 
 @pytest.mark.parametrize("existing", [True, False])
-def test_same_blank(existing: bool) -> None:
+def test_same_copy(existing: bool) -> None:
     """Checks the actual isolated fill, first section and PNG-only recovery."""
     control = documents.control(
         documents.TEXT, documents.paragraph_run("Private"), tag="owner"
@@ -53,7 +53,10 @@ def test_same_blank(existing: bool) -> None:
     )
     assert result == b"png"
     document = running.prepare.await_args.args[1]
-    assert filled.paragraphs(filled.part(document))[:2] == ["Visible ", ""]
+    assert filled.paragraphs(filled.part(document))[:2] == [
+        "Visible {{name}}",
+        "Private",
+    ]
     picture = mock.call(_ID, document, (512, 396))
     if existing:
         publish.assert_not_awaited()
@@ -78,7 +81,6 @@ def test_same_blank(existing: bool) -> None:
         + _LETTER,
         '<w:p><w:fldSimple w:instr="DATE"/></w:p>' + _LETTER,
         "<w:p><w:r><w:instrText>PAGE</w:instrText></w:r></w:p>" + _LETTER,
-        "<w:p><w:r><w:t>{{dangling</w:t></w:r></w:p>" + _LETTER,
         "<w:p>" + documents.control(documents.DATE) + "</w:p>" + _LETTER,
     ],
 )
