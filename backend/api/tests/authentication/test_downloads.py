@@ -121,6 +121,45 @@ def test_word(site: testclient.TestClient, template: str) -> None:
         )
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("Offer (v2)", "Offer%20%28v2%29"),
+        (
+            'A "quoted"; filename=x',
+            "A%20_quoted_%3B%20filename%3Dx",
+        ),
+        ("Résumé 履歴", "R%C3%A9sum%C3%A9%20%E5%B1%A5%E6%AD%B4"),
+        ("-a 100% 'b' #?*", "-a%20100%25%20%27b%27%20%23__"),
+        ("Offer v1.", "Offer%20v1."),
+        ("a\r\nSet-Cookie: b\x00\x7f", "a__Set-Cookie_%20b__"),
+        ("a/b\\c", "a_b_c"),
+        ("invoice\u202egpj.exe", "invoice_gpj.exe"),
+        ("é" * 100, "%C3%A9" * 90),
+    ],
+    ids=ascii,
+)
+def test_saved_name(
+    site: testclient.TestClient,
+    template: str,
+    data_directory: pathlib.Path,
+    case: tuple[str, str],
+) -> None:
+    """Names the file after the template, safely for a header and a path."""
+    name, saved = case
+    # Set directly, because an upload already drops some of these.
+    stores.query(data_directory, "UPDATE templates SET name = ?", name)
+    with members.ready(site, template + "/documents") as (path, stream):
+        site.headers.clear()
+        file = site.get(path, headers=members.FRAME)
+        assert (
+            file.headers["content-disposition"]
+            == f"attachment; filename*=UTF-8''{saved}.docx"
+        )
+        assert "set-cookie" not in file.headers
+        assert list(stream) == [b"released\n"]
+
+
 def test_source(site: testclient.TestClient, template: str) -> None:
     """Rejects missing, repeated or foreign navigation headers."""
     with members.ready(site, template + "/documents") as (path, stream):

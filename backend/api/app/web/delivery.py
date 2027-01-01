@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator
 import dataclasses
 import ntpath
+import unicodedata
 import urllib.parse
 import uuid
 
@@ -20,14 +21,27 @@ from app.word import media_types
 
 
 def _disposition(name: str, media_type: str) -> str:
+    """Names the saved file after the template.
+
+    Replaces only what browsers replace in a name that the page chooses, so
+    that a file is named as with sign-in off. Windows device names also get a
+    prefix.
+
+    Returns:
+        The value of the Content-Disposition header.
+    """
     extension = "docx" if media_type == media_types.FILES[0] else "pdf"
-    safe = "".join(c if c.isalnum() or c in " -_" else "_" for c in name)
-    stem = safe.encode()[:180].decode(errors="ignore").strip() or "Document"
-    if ntpath.isreserved(stem) or stem.startswith("-"):
-        stem = "_" + stem
-    return (
-        f"attachment; filename*=UTF-8''{urllib.parse.quote(stem)}.{extension}"
+    safe = "".join(
+        "_"
+        if c in '<>:"/\\|?*' or unicodedata.category(c).startswith("C")
+        else c
+        for c in name
     )
+    stem = safe.encode()[:180].decode(errors="ignore").strip() or "Document"
+    if ntpath.isreserved(f"{stem}.{extension}"):
+        stem = "_" + stem
+    encoded = urllib.parse.quote(stem, safe="")
+    return f"attachment; filename*=UTF-8''{encoded}.{extension}"
 
 
 class _Status(fastapi.Response):
