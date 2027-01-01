@@ -1,4 +1,4 @@
-"""Measures unambiguous first pages of blank copies under the Word limits."""
+"""Measures unambiguous first pages of gallery copies under the Word limits."""
 
 from lxml import etree
 
@@ -6,6 +6,7 @@ from app import errors
 from app.word import markup
 from app.word import opening
 from app.word import sample
+from app.word.filling import saved_results
 from app.word.isolation import isolated
 
 _WORD = markup.WORD
@@ -14,9 +15,6 @@ MAX_TWIPS = 22 * 1440
 _UNSAFE = tuple(
     "{*}" + name
     for name in (
-        "fldChar",
-        "fldSimple",
-        "instrText",
         "fld",
         "dataBinding",
         "date",
@@ -35,7 +33,7 @@ _UNSAFE = tuple(
 
 
 def _static(root: etree._Element) -> bool:
-    """Returns whether Writer can draw this story without field substitution."""
+    """Returns whether Writer can draw this story as it stands."""
     if next(root.iter(*_UNSAFE), None) is not None:
         return False
     for control in root.iter("{*}sdt"):
@@ -46,8 +44,7 @@ def _static(root: etree._Element) -> bool:
             or any(control.itertext())
         ):
             return False
-    text = "".join(root.itertext())
-    return "{{" not in text and "}}" not in text
+    return saved_results.settled(root)
 
 
 def dimensions(document: bytes) -> bytes:
@@ -106,7 +103,7 @@ def _twips(size: etree._Element) -> bytes:
 
 
 def main() -> None:
-    """Measures a single blank under the Word reader limits."""
+    """Measures a single copy under the Word reader limits."""
     isolated.run(
         dimensions, lambda: dimensions(sample.build()) == b"", b"", seconds=10
     )

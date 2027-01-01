@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* Checks that only the selected blank document reaches the reader. */
+/* Checks that only the selected document reaches the reader. */
 import {Blob} from 'node:buffer';
 import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
@@ -115,7 +115,7 @@ test('cancels a closed request and drops its late refusal', async () => {
   second.send(Response.error());
 });
 
-async function expectBlankRead(sent: SentRequest | undefined) {
+async function expectEmptyRead(sent: SentRequest | undefined) {
   expect(sent?.method).toBe('GET');
   expect(sent?.path).toBe(`/api/templates/${offer.id}/preview`);
   await expect(sent?.text()).resolves.toBe('');
@@ -141,8 +141,8 @@ async function checkPending() {
   await preview('Offer');
   await waitFor(async () => expect(await gallery.requests()).toHaveLength(3));
   const [, file, probe] = await gallery.requests();
-  await expectBlankRead(file);
-  await expectBlankRead(probe);
+  await expectEmptyRead(file);
+  await expectEmptyRead(probe);
   expect(Object.fromEntries(file?.headers ?? [])).toStrictEqual({
     'x-preview': '1',
   });
@@ -160,6 +160,9 @@ test('reveals the reader only after a matching display check', async () => {
   expect(
     (await screen.findByRole('region', {name: 'Preview'})).textContent,
   ).toBe('Private preview');
+  expect(
+    screen.getByText('Shows the template as uploaded, without your answers.'),
+  ).toBeDefined();
   expect(await gallery.requests()).toHaveLength(3);
 });
 

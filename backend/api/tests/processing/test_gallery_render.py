@@ -16,7 +16,7 @@ import stores
 
 from app import api_models
 from app.library import gallery
-from app.processing.pdf import blank
+from app.processing.pdf import previews
 
 _LETTER = '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>'
 
@@ -65,7 +65,7 @@ async def _picture(
 
 
 def test_upload_prepares_previews(data_directory: pathlib.Path) -> None:
-    """An upload starts a blank conversion on the application's socket."""
+    """An upload starts a conversion on the application's socket."""
 
     async def scenario(
         client: testclient.TestClient, stand: converter_stand_in.StandIn
@@ -85,7 +85,8 @@ def test_upload_prepares_previews(data_directory: pathlib.Path) -> None:
             ).id
             base = f"/api/templates/{identifier}"
             document = await stand.read_document()
-            assert filled.paragraphs(filled.part(document)) == ["Visible "]
+            shown = filled.paragraphs(filled.part(document))
+            assert shown == ["Visible {{name}}"]
             await _pending(client, base + "/preview", "X-Preview")
             await stand.answer()
             assert await stand.read_document(size=(396, 512)) == document
@@ -119,7 +120,7 @@ def test_busy_converter(data_directory: pathlib.Path) -> None:
     template = store.add(stores.template(stores.LETTER), stores.LETTER)
     running = mock.Mock()
     running.spare.return_value = False
-    renderer = blank.Renderer(mock.Mock(), mock.Mock(), running)
+    renderer = previews.Renderer(mock.Mock(), mock.Mock(), running)
     worker = gallery.Gallery(store, data_directory)
     with mock.patch.object(store, "content", wraps=store.content) as read:
         assert (

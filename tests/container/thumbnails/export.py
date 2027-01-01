@@ -16,6 +16,7 @@ from container_checks import failures
 _MIN_TWIPS = 2 * 1440
 _MAX_TWIPS = 22 * 1440
 _PAIR_SECONDS = 20
+_COPIES_WITH_A_SIZE = 11
 type Size = tuple[int, int]
 
 
@@ -199,7 +200,7 @@ def _check_invalid_sizes() -> None:
 def _measure(
     writer: Writer, line: str, variant: str, run: str, *, first: bool
 ) -> None:
-    """Exports one blank and sends comparison pairs to standard output."""
+    """Exports one copy and sends comparison pairs to standard output."""
     label, width, height, encoded = line.split()
     document = base64.b64decode(encoded, validate=True)
     pixel_width, pixel_height = dimensions(int(width), int(height))
@@ -233,4 +234,4 @@ def main(writer: Writer) -> None:
     count = 0
     for count, line in enumerate(sys.stdin, 1):
         _measure(writer, line, variant, run, first=count == 1)
-    failures.require(count == 6, "incomplete blank set")
+    failures.require(count == _COPIES_WITH_A_SIZE, "incomplete set of copies")

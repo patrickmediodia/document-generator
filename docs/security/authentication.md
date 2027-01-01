@@ -5,8 +5,9 @@ rules and [matching page](https://github.com/patrickmediodia/document-studio/iss
 are ready. This version lets you [test the API](authentik.md#run-a-local-trial).
 This page cannot send the account check that the configured API requires.
 
-Only a local app with sign-in off serves stored blank PDFs and thumbnails.
-Both can contain private text and pictures. Under `/api/templates/{template_id}`,
+Only a local app with sign-in off serves stored preview PDFs and thumbnails.
+Both show templates as uploaded, so they can contain private text and pictures,
+including values left in a template's fields. Under `/api/templates/{template_id}`,
 the page sends `X-Preview: 1` for `GET /preview` and `X-Thumbnail: 1` for
 `GET /thumbnail`. For either file, it repeats the GET with `X-Preview-Check`
 set to the returned ETag. Only 204 allows display. Closing a preview or

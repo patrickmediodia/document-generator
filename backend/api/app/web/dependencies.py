@@ -33,8 +33,8 @@ from app.processing import document_maker
 from app.processing import hourly
 from app.processing import upload_queue
 from app.processing import work_queue
-from app.processing.pdf import blank
 from app.processing.pdf import converters
+from app.processing.pdf import previews
 from app.word.isolation import limits
 
 
@@ -177,16 +177,16 @@ UploadQueueDep = Annotated[
 ]
 
 
-async def get_blank_transfers(
+async def get_preview_transfers(
     settings: SettingsDep,
 ) -> asyncio.BoundedSemaphore:
     """Returns the installation's shared limit for stored preview sends."""
-    return asyncio.BoundedSemaphore(settings.blank_pdf_transfers)
+    return asyncio.BoundedSemaphore(settings.preview_transfers)
 
 
-BlankTransfers = Annotated[
+PreviewTransfers = Annotated[
     asyncio.BoundedSemaphore,
-    fastapi.Depends(get_blank_transfers, scope="lifespan"),
+    fastapi.Depends(get_preview_transfers, scope="lifespan"),
 ]
 
 
@@ -310,7 +310,7 @@ async def get_converters(
         The converters, which the app does not wait for.
     """
     async with converters.Converters(settings.converter_folders) as running:
-        renderer = blank.Renderer(programs, queue, running)
+        renderer = previews.Renderer(programs, queue, running)
         task = asyncio.create_task(
             worker.run(
                 renderer.render, lambda: running.available, renderer.spare

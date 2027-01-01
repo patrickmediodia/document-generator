@@ -1,7 +1,8 @@
-# Recover blank PDFs and thumbnails
+# Recover preview PDFs and thumbnails
 
-Keep the data directory private. Blank PDFs and first-page PNGs can contain
-private text and pictures. Never serve the `gallery` folder directly.
+Keep the data directory private. Preview PDFs and first-page PNGs show each
+template as uploaded, so they can contain private text and pictures, including
+values left in its fields. Never serve the `gallery` folder directly.
 Use [save](containers.md#save) for backups and the
 [emergency copy](containers.md#emergency-copy) if it fails.
 
@@ -21,15 +22,27 @@ Use [save](containers.md#save) for backups and the
    including earlier ones. After a scan it waits up to 30 seconds or until an
    upload wakes it. A large library or busy converters can delay results.
 
-Writer exports the PDF first, then opens the same blank Word copy again
-for page one. Both exports share 20 seconds. If only the PNG is missing,
-an idle scan recreates the blank Word copy and exports only the PNG.
+The app makes a copy of the upload that shows
+[what the file holds](../user-guide/using.md#preview-a-template). Writer exports
+the PDF from it first, then opens the same copy again for page one. Both exports
+share 20 seconds. If only the PNG is missing, an idle scan makes that copy again
+and exports only the PNG.
 [Some templates](../user-guide/using.md#your-templates) cannot have a thumbnail.
 
 The app counts PDF and PNG failures separately. After a failure,
 it waits at least 30 seconds before the first retry and at least 5 minutes
 before the second. Three failures exhaust the retries. Restarting preserves
 the count.
+
+## After an update
+
+An update can change how previews are made. The app then makes every preview PDF
+and thumbnail again from the stored uploads, also for templates that used up
+their retries. Upload nothing again. Until its turn, a template has no preview
+or thumbnail, so allow time for a large library.
+
+This happens once when you update from a version whose previews had empty
+fields. Restarting the same version keeps the previews and retry counts.
 
 ## Retry an exhausted template
 
@@ -40,7 +53,7 @@ template. To retry the original after fixing the cause, follow these steps.
 2. Stop the app and wait for any backup or restore to finish. For Compose, run
    `docker compose -f docker/compose.yaml stop app` in the app's folder.
 3. Replace `TEMPLATE_ID` with that UUID. Set `output=png` for a thumbnail
-   or `output=pdf` for a blank PDF. Run the following in one shell.
+   or `output=pdf` for a preview PDF. Run the following in one shell.
 
 ```sh
 id=TEMPLATE_ID
