@@ -36,8 +36,8 @@ verification. Keep its credentials in memory only.
    Confirm that ending all provider sessions ends access across browsers.
 5. Compare the [provider settings](../../../docs/security/authentik.md#provider-settings)
    with the original trial. Check the exact discovery issuer against the
-   API setting. In a disposable browser test, replace only the callback's
-   `iss` with the other issuer. Expect sign-in failure and a null person.
+   API setting. The callback carries no `iss`. In a disposable browser test,
+   add the other issuer as `iss`. Expect sign-in failure and a null person.
 6. Open the source [sign-in](http://localhost:18559/if/flow/studio-source-authentication/)
    and [enrollment](http://localhost:18559/if/flow/studio-source-enrollment/)
    flows directly. Neither may create a user or sign in.
