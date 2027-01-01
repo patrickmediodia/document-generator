@@ -23,12 +23,19 @@ def _bounds(pixels: list[int], width: int) -> tuple[int, ...]:
     )
 
 
+# The shade of a box, DCE9F8, which renderers round a little.
+_BOX = (220, 233, 248)
+
+
 def _colour(red: int, green: int, blue: int) -> str:
     """Names the ink of one pixel.
 
     Returns:
         The name, or an empty string for paper.
     """
+    pixel = zip((red, green, blue), _BOX, strict=True)
+    if all(abs(value - box) <= 2 for value, box in pixel):
+        return "box"
     # The green source is only 128 above black. Ignore near-white fringes.
     dominance = 60
     dark_limit = 128
@@ -43,7 +50,9 @@ def _colour(red: int, green: int, blue: int) -> str:
             return name
     if min(red, green) > blue + dominance:
         return "gold"
-    return "dark" if max(red, green, blue) <= dark_limit else ""
+    # Black is gray. The text of a box is not, and its edges vary.
+    gray = max(red, green, blue) - min(red, green, blue) <= dominance // 2
+    return "dark" if gray and max(red, green, blue) <= dark_limit else ""
 
 
 def _positions(
@@ -60,8 +69,10 @@ def _positions(
         if name := _colour(*pixel):
             ink.setdefault(name, []).append(index)
     failures.require("magenta" not in ink, "page-two, comment or hidden text")
+    minimum_pixels = 20
+    if label not in ("white", "paper"):
+        failures.require(len(ink.get("box", ())) > minimum_pixels, "no box")
     if label != "offer":
-        minimum_pixels = 20
         # Writer colors a tracked deletion gold for its first author.
         inks = ["red", "green", "blue"]
         if label == "review":
@@ -81,11 +92,11 @@ def _positions(
     return {name: _bounds(found, width) for name, found in ink.items()}
 
 
-_PLAIN = ["FIRST", "{{placeholder}}", "PRIVATE"]
+_PLAIN = ["FIRST", "placeholder", "PRIVATE"]
 _SAFE = [[*_PLAIN, "STATIC"], ["LAST"]]
 _OFFER = (
-    "Offer of employment Dear {{name}}, We offer you the post of Engineer "
-    "starting 2 April 2034 Contract Permanent \u2612 Relocation"
+    "Offer of employment Dear name , We offer you the post of Engineer "
+    "starting 2 April 2034 Contract Permanent \u2612 Relocation ending End"
 )
 _PAPER_PAGES = [[], ["LAST"]]
 _PAGE_WORDS_IN_ANY_ORDER = {
