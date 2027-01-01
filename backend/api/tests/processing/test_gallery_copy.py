@@ -111,10 +111,10 @@ def test_headers_and_footers() -> None:
     ],
     ids=["two content elements", "comment", "tracked deletion"],
 )
-def test_keeps_the_icon(body: str) -> None:
-    """What Writer could draw differently gets the PDF and no thumbnail."""
+def test_pictures_any_content(body: str) -> None:
+    """Content that Writer draws its own way still gets a thumbnail."""
     source = documents.docx(body + gallery_copies.END)
-    assert not gallery_copies.make(source)[1]
+    assert gallery_copies.make(source)[1]
 
 
 def test_no_answers() -> None:
