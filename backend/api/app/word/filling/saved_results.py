@@ -65,12 +65,3 @@ def keep(root: etree._Element) -> bool:
         for node in field.parts:
             _drop(node)
     return bool(replaced)
-
-
-def settled(root: etree._Element) -> bool:
-    """Returns whether every field left shows the same in both exports."""
-    fields = field_marks.read(root)
-    return fields is not None and all(
-        _is_drawn(field) and (field.saved or not field.nested)
-        for field in fields
-    )
