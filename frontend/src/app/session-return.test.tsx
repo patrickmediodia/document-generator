@@ -9,6 +9,7 @@ import {
   wordFile,
 } from '@/features/templates/gallery.test-helper';
 import {
+  documentResponse,
   listResponse,
   renderApp,
   resetApp,
@@ -258,6 +259,48 @@ test.each([
     .toBe(false);
 });
 
+async function failedCheck(page: ReturnType<typeof open>) {
+  page.leaveAndReturn()(Response.error());
+  return screen.findByRole('button', {name: 'Check again'});
+}
+
+/** Presses Download, and has the check on return fail while it is made. */
+async function downloadCutOff() {
+  const made = later();
+  let reads = 0;
+  const page = open(form, () => {
+    reads += 1;
+    return reads === 1 ? templateResponse(fields) : made.answer;
+  });
+  await typeName();
+  await press('Download Word file');
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
+  const again = await failedCheck(page);
+  return {page, again, arrive: made.send};
+}
+
+test('lets a download go on under a failed check', async () => {
+  const {again, arrive} = await downloadCutOff();
+
+  fireEvent.click(again);
+  await nameField();
+  arrive(refusal(503, 'The app is busy.', 'busy'));
+
+  expect(await screen.findByText(/The app is busy/u)).toBeDefined();
+});
+
+test('says that a download arriving under a failed check is unconfirmed', async () => {
+  const {page, again, arrive} = await downloadCutOff();
+
+  arrive(documentResponse());
+  await page.requests();
+  fireEvent.click(again);
+
+  expect(
+    await screen.findByText(/couldn’t confirm the download/u),
+  ).toBeDefined();
+});
+
 test.each(['delete', 'restore', 'deletion for good'] as const)(
   'shows no failure for a %s dropped by a failed check',
   async (name) => {
@@ -278,4 +321,3 @@ test.each(['delete', 'restore', 'deletion for good'] as const)(
     expect(await page.writes()).toHaveLength(0);
   },
 );
-
