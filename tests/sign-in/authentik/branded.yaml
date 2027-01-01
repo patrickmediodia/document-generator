@@ -3,7 +3,7 @@ name: studio-branded-trial
 services:
   server:
     volumes:
-      - ./art:/web/dist/assets/studio:ro
+      - ./art:/web/dist/assets/studio:ro,z
     environment:
       AUTHENTIK_WEB__BASE_URL: http://localhost:18559
     logging: {driver: none}
