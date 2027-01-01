@@ -50,7 +50,11 @@ const useStyles = makeStyles({
       minWidth: 'fit-content',
       paddingInlineEnd: tokens.spacingHorizontalL,
     },
-    '& .pdfViewer .page': {boxShadow: tokens.shadow8},
+    // The outline shows the page's edge in forced colors, which drop shadows.
+    '& .pdfViewer .page': {
+      boxShadow: tokens.shadow8,
+      outline: `${tokens.strokeWidthThin} solid transparent`,
+    },
     '& .pdfViewer .page.loadingIcon::after': {backgroundImage: 'none'},
   },
 });

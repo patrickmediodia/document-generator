@@ -19,8 +19,18 @@ export interface Layout {
   clear: (index: number) => void;
 }
 
-function reserve(root: HTMLElement, sources: PageSource[], width: number) {
-  let top = 0;
+/** The width of the pages, and the space above the first. */
+interface Size {
+  width: number;
+  above: number;
+}
+
+function reserve(
+  root: HTMLElement,
+  sources: PageSource[],
+  {width, above}: Size,
+) {
+  let top = above;
   return sources.map((source) => {
     const element = document.createElement('div');
     element.className = 'pdfViewer removePageBorders';
@@ -37,11 +47,12 @@ function reserve(root: HTMLElement, sources: PageSource[], width: number) {
 
 export function layout(
   sources: PageSource[],
-  width: number,
+  size: Size,
   fail: () => void,
 ): Layout {
+  const {width, above} = size;
   const root = document.createElement('div');
-  const pages = reserve(root, sources, width);
+  const pages = reserve(root, sources, size);
   const active = new Map<number, AbortController>();
   function clear(index: number) {
     active.get(index)?.abort();
@@ -52,6 +63,10 @@ export function layout(
     for (const index of active.keys()) {
       clear(index);
     }
+  }
+  // Above the first page is the space above it, which keeps its size in a zoom.
+  function span(index: number, offset: number) {
+    return index === 0 && offset < 0 ? above : (pages[index]?.height ?? 0);
   }
   function position(scrollTop: number, height = 0) {
     let index = 0;
@@ -69,7 +84,8 @@ export function layout(
       }
     }
     const page = pages[index];
-    return {index, offset: page ? (scrollTop - page.top) / page.height : 0};
+    const distance = page ? scrollTop - page.top : 0;
+    return {index, offset: page ? distance / span(index, distance) : 0};
   }
   function render(index: number, ready?: () => void) {
     const page = pages[index];
@@ -109,8 +125,9 @@ export function layout(
     return Math.min(index, pages.length - 1);
   }
   function topFor(at: Position) {
-    const page = pages[clamp(at.index)];
-    return page ? page.top + at.offset * page.height : 0;
+    const index = clamp(at.index);
+    const page = pages[index];
+    return page ? page.top + at.offset * span(index, at.offset) : 0;
   }
   return {
     root,

@@ -33,6 +33,11 @@ const useStyles = makeStyles({
     gap: tokens.spacingVerticalM,
     padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXXL}`,
     overflowY: 'auto',
+    // Fluent narrows this padding in short windows, and the reader's margin
+    // takes back the full amount.
+    '@media (max-height: 359px) and (min-width: 480px)': {
+      paddingRight: tokens.spacingHorizontalXXL,
+    },
     [belowSmall]: {
       width: 'calc(100% - 16px)',
       height: 'calc(100dvh - 16px)',

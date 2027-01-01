@@ -22,11 +22,6 @@ function discard(attempt: Attempt | undefined) {
   attempt?.controller.abort();
 }
 
-function pixels(length: string) {
-  const size = Number.parseFloat(length);
-  return Number.isNaN(size) ? 0 : size;
-}
-
 export class Reader {
   private readonly host: HTMLElement;
   private readonly label: (text: string) => void;
@@ -118,19 +113,24 @@ export class Reader {
       this.current?.view?.position(
         this.host.scrollTop,
         this.host.clientHeight,
-      ) ?? {index: 0, offset: 0}
+      ) ?? {index: 0, offset: -1}
     );
   }
 
   private size(attempt: Attempt) {
-    const {paddingLeft, paddingRight} = getComputedStyle(this.host);
+    const {paddingLeft, paddingRight, paddingTop} = getComputedStyle(this.host);
     const space =
-      this.host.clientWidth - pixels(paddingLeft) - pixels(paddingRight);
+      this.host.clientWidth -
+      Number(paddingLeft.replace('px', '')) -
+      Number(paddingRight.replace('px', ''));
     const width = Math.max(1, Math.floor(space * this.zoom));
     if (attempt.view?.width !== width) {
       attempt.view?.dispose();
       attempt.target = -1;
-      attempt.view = layout(attempt.pages, width, () => this.fail(attempt));
+      const above = Number(paddingTop.replace('px', ''));
+      attempt.view = layout(attempt.pages, {width, above}, () =>
+        this.fail(attempt),
+      );
       attempt.view.root.toggleAttribute('data-wide', width > space);
     }
     return attempt.view;
