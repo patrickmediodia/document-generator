@@ -20,6 +20,7 @@ import {
   noReactCode,
   oneMessageArea,
   oneProvider,
+  pdfAdapterImports,
   restrictImports,
 } from './eslint/imports.js';
 import {
@@ -134,6 +135,17 @@ export default defineConfig(
       ...restrictImports([...dataImports, noApp, noFeatures]),
       ...restrictSyntax(...applicationSyntax, lazyImport),
     },
+  },
+  {
+    files: ['src/components/pdf-viewer/adapter.ts'],
+    rules: restrictImports(pdfAdapterImports),
+  },
+  {
+    files: ['src/components/pdf-viewer/pdf-viewer.tsx'],
+    rules: restrictSyntax(...applicationSyntax, {
+      selector: 'ImportExpression:not([source.value="./adapter"])',
+      message: 'Load only the PDF.js adapter here.',
+    }),
   },
   {
     files: ['src/components/message-area.tsx'],

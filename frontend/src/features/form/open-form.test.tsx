@@ -6,7 +6,11 @@ import {afterEach, expect, test, vi} from 'vitest';
 import {appName} from '@/app-name.json';
 
 import {noAnswer} from '@/lib/api-answers.test-helper';
-import {hasFocus} from '../templates/gallery.test-helper';
+import {
+  chooseTable,
+  hasFocus,
+  standInForMovements,
+} from '../templates/gallery.test-helper';
 import {
   goTo,
   library,
@@ -193,11 +197,27 @@ test('opens in a drawer over the gallery, named by the template', async () => {
   ).resolves.toBeDefined();
 });
 
-test('the Close button goes back to the gallery that the form was opened from', async () => {
-  renderApp(library([text('Name')]));
-  await screen.findByRole('link', {name: 'Offer'});
-  fireEvent.click(screen.getByRole('link', {name: 'Offer'}));
+async function openFromPendingPreview() {
+  const api = library([text('Name')]);
+  const pdf = `/api/templates/${templateId}/preview`;
+  const {requests} = renderApp((request, sent) =>
+    request === `GET ${pdf}` ? noAnswer() : api(request, sent),
+  );
+  const card = await screen.findByRole('link', {name: 'Offer'});
+  fireEvent.click(card);
+  const useTemplate = await screen.findByRole('button', {
+    name: 'Use this template',
+  });
+  const previews = (await requests()).filter(({path}) => path === pdf);
+  expect(previews).toHaveLength(1);
+  await expect(previews[0]?.text()).resolves.toBe('');
+  fireEvent.click(useTemplate);
   await screen.findByLabelText('Close');
+  expect(previews[0]?.signal.aborted).toBe(true);
+}
+
+test('the Close button goes back to the gallery that the form was opened from', async () => {
+  await openFromPendingPreview();
   const back = vi.spyOn(window.history, 'back');
 
   // The second press comes before the address has changed.
@@ -252,8 +272,16 @@ test.each([
   expect(window.location.pathname).toBe('/');
 });
 
-test('a fingerprint dialog that a form covered does not come back', async () => {
+test('a fingerprint dialog that a form covered does not come back', async ({
+  onTestFinished,
+}) => {
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'animate');
+  });
   renderApp(library([text('Name')]));
+  await screen.findByRole('link', {name: 'Offer'});
+  standInForMovements();
+  chooseTable();
   fireEvent.click(
     await screen.findByRole('button', {name: /^Fingerprint .* of Offer$/u}),
   );

@@ -62,7 +62,9 @@ def _post(
 def _answers(
     answers: object,
 ) -> _Send:
-    return lambda client, path: client.post(path, json={"answers": answers})
+    return lambda client, path: client.post(
+        path, json={"format": "word", "answers": answers}
+    )
 
 
 def _body(
@@ -82,7 +84,13 @@ def _body(
         ((_answers({"name:name": MARK * 1_001}), None), 413),
         ((_answers({"name:name": MARK * 200_000}), None), 413),
         ((_answers({"name:name": [MARK]}), None), 422),
-        ((_body(f'{{"answers": {{"name:name": "{MARK}"'), None), 422),
+        (
+            (
+                _body(f'{{"format":"word","answers": {{"name:name": "{MARK}"'),
+                None,
+            ),
+            422,
+        ),
         ((_answers({"name:name": MARK}), _CRASHES), 422),
         ((_answers({"name:name": MARK}), _HANGS), 422),
         ((_answers({"name:name": MARK}), _GARBLES), 422),

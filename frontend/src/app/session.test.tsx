@@ -114,7 +114,7 @@ const person = {
 };
 
 const path = {template_id: '6f2b7c1e-0000-4000-8000-000000000001'};
-const body = {answers: {}};
+const body = {format: 'word', answers: {}} as const;
 const requests = {
   gallery: () => api.listTemplates(),
   bin: () => api.listRecycleBin(),
@@ -122,7 +122,9 @@ const requests = {
     api.uploadTemplate({body: new Blob(), query: {filename: 'Sample.docx'}}),
   open: () => api.getTemplate({path}),
   word: () => api.createDocument({path, body}),
-  pdf: () => api.createPdf({path, body}),
+  pdf: () => api.createDocument({path, body: {...body, format: 'pdf'}}),
+  preview: () => api.getPreview({path, headers: {'X-Preview': '1'}}),
+  thumbnail: () => api.getThumbnail({path, headers: {'X-Thumbnail': '1'}}),
   delete: () => api.deleteTemplate({path}),
   restore: () => api.restoreTemplate({path}),
   purge: () => api.deleteForGood({path}),

@@ -8,13 +8,16 @@ import type {Page} from '@playwright/test';
 import {openRecycleBin} from '../helpers/toolbar';
 import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
-import {holdRequests} from '../helpers/hold-requests';
+import {holdRequests, openPendingPreview} from '../helpers/hold-requests';
 import {addTemplates, storedUpload, test} from '../helpers/library';
 import {libraryMessage} from '../helpers/library-message';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 
 async function openForm(page: Page, name: string) {
-  await page.getByRole('link', {name, exact: true}).click();
+  await openPendingPreview(page, () =>
+    page.getByRole('link', {name, exact: true}).click(),
+  );
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expect(page.getByRole('heading', {level: 1, name})).toBeFocused();
 }
 

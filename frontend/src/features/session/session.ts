@@ -88,7 +88,7 @@ export class TabSession {
     }
     void signOutApiSessionLogoutPost({
       headers: {'X-Document-Account': tag},
-      fetch: fetchWithin(logoutDeadlineMs, [204]),
+      fetch: fetchWithin(logoutDeadlineMs, {statuses: [204]}),
       throwOnError: true,
     })
       .then(() => {
@@ -216,7 +216,10 @@ export class TabSession {
       this.check();
       return;
     }
-    this.discard('welcome');
+    // A proxy can answer 401 where there is no session to end.
+    if (this.state.person) {
+      this.discard('welcome');
+    }
   }
 
   private async verifyDownload(signal: AbortSignal, unconfirmed: () => void) {

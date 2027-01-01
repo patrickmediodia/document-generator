@@ -14,4 +14,4 @@ if [ -z "${CI:-}" ] && [ "$#" -eq 0 ]; then
   set -- --project=chromium --project=development
 fi
 cd ../tests/e2e
-exec ./node_modules/.bin/playwright test "$@"
+exec ../../scripts/ci/playwright.sh test "$@"

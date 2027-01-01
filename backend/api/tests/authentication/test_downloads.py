@@ -1,7 +1,7 @@
 """Checks who may claim the output of a live generation request."""
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 import concurrent.futures
 import contextlib
 import logging
@@ -28,7 +28,8 @@ _FRAME = {
     "sec-fetch-mode": "navigate",
     "sec-fetch-dest": "iframe",
 }
-_ANSWERS = {"answers": {"name:a": "Private"}}
+_ANSWERS = {"format": "word", "answers": {"name:a": "Private"}}
+_PDF = {**_ANSWERS, "format": "pdf"}
 
 
 def _refused(response: httpx2.Response, status: int, code: str) -> None:
@@ -108,9 +109,11 @@ def _upload(
 
 @contextlib.contextmanager
 def _ready(
-    site: testclient.TestClient, url: str
+    site: testclient.TestClient,
+    url: str,
+    body: Mapping[str, object] | None = None,
 ) -> Iterator[tuple[str, Iterator[bytes]]]:
-    with site.stream("POST", url, json=_ANSWERS) as response:
+    with site.stream("POST", url, json=body or _ANSWERS) as response:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/plain")
         assert response.headers["cache-control"] == "no-store"
@@ -235,7 +238,7 @@ def test_pdf(issuer: provider.Provider, data_directory: pathlib.Path) -> None:
     ):
         template = _upload(site, issuer)
         converter_stand_in.wait_for_converter(site)
-        with _ready(site, template + "/pdfs") as (path, stream):
+        with _ready(site, template + "/documents", _PDF) as (path, stream):
             file = site.get(path, headers=_FRAME)
             assert file.headers["content-type"] == "application/pdf"
             assert file.headers["content-disposition"].endswith(".pdf")
@@ -321,9 +324,7 @@ def test_capacity(site: testclient.TestClient, template: str) -> None:
         with site.stream("GET", first, headers=_FRAME) as transfer:
             assert transfer.status_code == 200
             assert list(one) == [b"released\n"]
-            _refused(
-                site.post(template + "/pdfs", json=_ANSWERS), 503, "server_busy"
-            )
+            _refused(site.post(url, json=_PDF), 503, "server_busy")
         with _ready(site, url):
             assert site.post("/api/session/logout").status_code == 204
             assert list(two) == [b"expired\n"]
@@ -444,7 +445,7 @@ def test_invalid_answers(site: testclient.TestClient, template: str) -> None:
     url = template + "/documents"
     for _ in range(2):
         _refused(
-            site.post(url, json={"answers": {"name:a": True}}),
+            site.post(url, json={**_ANSWERS, "answers": {"name:a": True}}),
             422,
             "invalid_answers",
         )

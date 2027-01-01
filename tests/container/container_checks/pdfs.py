@@ -38,8 +38,8 @@ def _ask(
     return api.exchange(
         app.port,
         "POST",
-        f"/api/templates/{identifier}/pdfs",
-        json.dumps({"answers": {field: answer}}).encode(),
+        f"/api/templates/{identifier}/documents",
+        json.dumps({"format": "pdf", "answers": {field: answer}}).encode(),
         "application/json",
     )
 

@@ -101,14 +101,19 @@ class StandIn:
             line += part
         return bytes(line[:-1])
 
-    async def read_document(self) -> bytes:
+    async def read_document(
+        self, *, size: tuple[int, int] | None = None
+    ) -> bytes:
         """Reads the next request to convert.
 
         Returns:
             The document.
         """
-        word, _, digits = (await self.read_line()).partition(b" ")
-        assert word == b"convert"
+        word, digits, *dimensions = (await self.read_line()).split()
+        if size is None:
+            assert word == b"convert" and not dimensions
+        else:
+            assert word == b"picture" and tuple(map(int, dimensions)) == size
         document = bytearray()
         while len(document) < int(digits):
             part = await self._receive(int(digits) - len(document))
@@ -194,8 +199,11 @@ class Folders:
 
 def wait_for_converter(client: testclient.TestClient) -> None:
     """Returns once the app has noticed the converter."""
-    path = f"/api/templates/{uuid.UUID(int=0)}/pdfs"
+    path = f"/api/templates/{uuid.UUID(int=0)}/documents"
     deadline = time.monotonic() + 5
-    while client.post(path, json={"answers": {}}).status_code == 503:
+    while (
+        client.post(path, json={"format": "pdf", "answers": {}}).status_code
+        == 503
+    ):
         assert time.monotonic() < deadline, "No converter is connected."
         time.sleep(0.01)

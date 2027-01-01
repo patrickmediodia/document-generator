@@ -5,7 +5,47 @@ import {type Fault, lintTimeout, reportsFor} from './lint.test-helper';
 
 const feature = 'src/features/a/a.tsx';
 
+const adapter = 'src/components/pdf-viewer/adapter.ts';
+const viewer = 'src/components/pdf-viewer/pdf-viewer.tsx';
+
 const faults: Fault[] = [
+  {
+    fault: 'a PDF.js dynamic import from app',
+    file: 'src/app/a.tsx',
+    code: "void import('pdfjs-dist');",
+    rule: 'no-restricted-syntax',
+    message: 'PDF.js',
+  },
+  {
+    fault: 'a PDF.js import outside the adapter',
+    file: viewer,
+    code: "import 'pdfjs-dist/web/pdf_viewer.css';",
+    rule: 'no-restricted-imports',
+  },
+  {
+    fault: 'a PDF.js stylesheet import without a retryable URL',
+    file: adapter,
+    code: "import 'pdfjs-dist/web/pdf_viewer.css';",
+    rule: 'no-restricted-imports',
+  },
+  {
+    fault: 'a different PDF.js entry in the adapter',
+    file: adapter,
+    code: "import 'pdfjs-dist/build/pdf.worker.mjs';",
+    rule: 'no-restricted-imports',
+  },
+  {
+    fault: 'a local CSS file in the adapter',
+    file: adapter,
+    code: "import './wrong.CsS';",
+    rule: 'no-restricted-imports',
+  },
+  {
+    fault: 'another lazy entry in the viewer',
+    file: viewer,
+    code: "void import('./other');",
+    rule: 'no-restricted-syntax',
+  },
   {
     fault: 'React Hook Form in another feature',
     file: feature,
@@ -255,6 +295,34 @@ test.each(faults)(
     expect(await reportsFor(fault)).toContainEqual(
       expect.stringContaining(fault.message ?? ''),
     );
+  },
+  lintTimeout,
+);
+test(
+  'permits the reader to load just the PDF.js adapter',
+  async () => {
+    expect(
+      await reportsFor({
+        fault: '',
+        file: viewer,
+        code: "void import('./adapter');",
+        rule: 'no-restricted-syntax',
+      }),
+    ).toStrictEqual([]);
+    const code = `
+  import 'pdfjs-dist';
+  import 'pdfjs-dist/web/pdf_viewer.mjs';
+  import 'pdfjs-dist/web/pdf_viewer.css?url';
+  import 'pdfjs-dist/build/pdf.worker.mjs?url';
+  `;
+    expect(
+      await reportsFor({
+        fault: '',
+        file: adapter,
+        code,
+        rule: 'no-restricted-imports',
+      }),
+    ).toStrictEqual([]);
   },
   lintTimeout,
 );

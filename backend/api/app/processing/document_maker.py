@@ -1,5 +1,6 @@
 """Makes a filled document from a stored template."""
 
+import contextlib
 import functools
 import uuid
 
@@ -7,6 +8,7 @@ import fastapi
 from fastapi import concurrency
 
 from app import api_models
+from app import config
 from app.library import template_library
 from app.processing import checking
 from app.processing import work_queue
@@ -19,14 +21,17 @@ BUSY = (
 )
 
 
-def create_queue() -> work_queue.WorkQueue:
+def create_queue(settings: config.Settings) -> work_queue.WorkQueue:
     """Creates the queue of documents to fill.
 
     Returns:
         The queue, with every place and turn free.
     """
     return work_queue.WorkQueue(
-        at_once=4, places=54, wait_seconds=10.0, busy=BUSY
+        at_once=settings.active_fills,
+        places=settings.active_fills + settings.waiting_fills,
+        wait_seconds=settings.fill_wait_seconds,
+        busy=BUSY,
     )
 
 
@@ -38,6 +43,7 @@ class DocumentMaker:
         library: template_library.TemplateLibrary,
         programs: checking.DocumentPrograms,
         queue: work_queue.WorkQueue,
+        place: contextlib.ExitStack,
     ) -> None:
         """Sets what documents are made with.
 
@@ -45,10 +51,12 @@ class DocumentMaker:
             library: Holds the templates.
             programs: Check and fill documents.
             queue: Limits how much is done at once.
+            place: Held since before the answers arrived, until filling ends.
         """
         self._library = library
         self._programs = programs
         self._queue = queue
+        self._place = place
 
     async def require_fillable(
         self, identifier: uuid.UUID, request: fastapi.Request
@@ -63,10 +71,11 @@ class DocumentMaker:
             errors.RefusedError: There is no such template, it is in the
                 recycle bin, or its file cannot be read now.
         """
-        async with self._queue.hold(request):
-            await concurrency.run_in_threadpool(
-                self._library.content, identifier
-            )
+        with self._place:
+            async with self._queue.turn(request):
+                await concurrency.run_in_threadpool(
+                    self._library.content, identifier
+                )
 
     async def make(
         self,
@@ -76,10 +85,10 @@ class DocumentMaker:
         *,
         for_pdf: bool = False,
     ) -> bytes:
-        """Fills a template in two isolated runs.
+        """Fills an inspected template in isolation.
 
-        The first finds the fields, so that the answers can be checked and the
-        dates written here. The second fills them. Both have one turn.
+        One turn includes any needed discovery, checking the answers, writing
+        the dates and replacing the fields.
 
         Args:
             identifier: The template's ID.
@@ -94,12 +103,17 @@ class DocumentMaker:
             errors.RefusedError: There is no such template, an answer is not
                 accepted, or the document cannot be filled now.
         """
-        async with self._queue.hold(request):
-            content = await concurrency.run_in_threadpool(
-                self._library.content, identifier
-            )
-            scan = await self._programs.find_fields(content)
-            written = await concurrency.run_in_threadpool(
-                functools.partial(prepare.make, scan, answers, for_pdf=for_pdf)
-            )
-            return await self._programs.fill(content, written)
+        with self._place:
+            async with self._queue.turn(request):
+                content = await concurrency.run_in_threadpool(
+                    self._library.content, identifier
+                )
+                scan = await self._programs.find_fields(
+                    checking.Source(identifier, content)
+                )
+                written = await concurrency.run_in_threadpool(
+                    functools.partial(
+                        prepare.make, scan, answers, for_pdf=for_pdf
+                    )
+                )
+                return await self._programs.fill(content, written)

@@ -26,6 +26,7 @@ import {useFileDrop} from '../upload/use-file-drop';
 import {useTemplateDialogs} from './use-template-dialogs';
 import {galleryQuery} from '../template-lists';
 import {useServerList} from '../use-server-list';
+import {useThumbnailQueue} from './thumbnail-queue';
 import {useViewEntrance} from './use-view-entrance';
 
 const useStyles = makeStyles({
@@ -68,12 +69,13 @@ export function GalleryPage({
   const {headingRef, uploadButtonRef, fileInputRef, searchRef, moreButtonRef} =
     refs;
   const {view, search, setSearch, fromBin, messages} = useGallerySession();
-  const dialogs = useTemplateDialogs(!isShown);
-  const isCovered = !isShown || dialogs.fingerprinted !== undefined;
+  const dialogs = useTemplateDialogs(!isShown, headingRef);
+  const isCovered = !isShown || dialogs.selection !== undefined;
   const {list, templates, arrivedAt, isSettled, reload} = useServerList({
     query: galleryQuery,
     isCovered,
   });
+  useThumbnailQueue(isShown);
   useFocusFromBin(fromBin, moreButtonRef);
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);
@@ -141,6 +143,7 @@ export function GalleryPage({
         deleting={deleting}
         onDelete={onDelete}
         onShowFingerprint={dialogs.showFingerprint}
+        onPreview={dialogs.showPreview}
       />
       {invitesDrop && <DropOverlay />}
       <TemplateDialogs {...dialogs} />

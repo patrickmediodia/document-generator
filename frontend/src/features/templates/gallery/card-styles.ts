@@ -1,4 +1,4 @@
-/* The layout that a card and its loading placeholder share. */
+/* Layout of gallery cards and their grid. */
 import {makeStyles, tokens} from '@fluentui/react-components';
 
 import {belowSmall} from '@/components/breakpoints';
@@ -14,7 +14,6 @@ export const useCardStyles = makeStyles({
     [belowSmall]: {gridTemplateColumns: '1fr', gap: tokens.spacingVerticalS},
   },
   card: {
-    // Its buttons lie above its link, and never above another card.
     isolation: 'isolate',
     height: '100%',
     boxSizing: 'border-box',
@@ -36,7 +35,11 @@ export const useCardStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground3,
     color: tokens.colorBrandForeground1,
     fontSize: '48px',
-    [belowSmall]: {gridColumn: 'auto', height: 'auto', fontSize: '32px'},
+    [belowSmall]: {
+      gridColumn: 'auto',
+      height: 'auto',
+      fontSize: '32px',
+    },
   },
   text: {
     minWidth: 0,

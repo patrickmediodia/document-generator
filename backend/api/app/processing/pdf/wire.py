@@ -8,6 +8,8 @@ import asyncio
 import io
 import socket
 
+from app import png
+
 # A converter's line, with its line feed.
 LINE_BYTES = 32
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
@@ -18,6 +20,10 @@ _PIECE_BYTES = 1024 * 1024
 
 class BrokenError(Exception):
     """The connection cannot be used any further."""
+
+
+class WrongReplyError(BrokenError):
+    """A reply did not match the command or the output limits."""
 
 
 async def _receive(connection: socket.socket, length: int) -> bytes:
@@ -60,55 +66,73 @@ async def _read_line(connection: socket.socket) -> bytes:
         The line without its line feed.
 
     Raises:
-        BrokenError: The line is too long, or the connection ended.
+        BrokenError: The connection ended.
+        WrongReplyError: The line is too long.
     """
     line = bytearray()
     while len(line) < LINE_BYTES:
         line += await _receive(connection, 1)
         if line.endswith(b"\n"):
             return bytes(line[:-1])
-    raise BrokenError
+    raise WrongReplyError
 
 
 async def read_ready(connection: socket.socket) -> None:
     """Reads that the converter can take a document.
 
     Raises:
-        BrokenError: It said something else, or the connection ended.
+        BrokenError: The connection ended.
+        WrongReplyError: The converter did not say "ready".
     """
     if await _read_line(connection) != b"ready":
-        raise BrokenError
+        raise WrongReplyError
 
 
-async def read_answer(connection: socket.socket) -> bytes | None:
+async def read_answer(
+    connection: socket.socket, size: tuple[int, int] | None = None
+) -> bytes | None:
     """Reads what became of a document.
 
     Returns:
-        The PDF, or nothing if the converter could not make one.
+        The PDF or PNG, or nothing if the converter could not make one.
 
     Raises:
-        BrokenError: It said something else, sent a result that is too large
-            or no PDF, or the connection ended.
+        BrokenError: The connection ended.
+        WrongReplyError: The reply or output was not as requested.
     """
     line = await _read_line(connection)
     if line == b"failed":
         return None
     word, _, digits = line.partition(b" ")
-    if word != b"done" or not digits.isdigit():
-        raise BrokenError
+    if not digits.isdigit():
+        raise WrongReplyError
     length = int(digits)
-    if not len(_PDF_START) <= length <= MAX_PDF_BYTES:
-        raise BrokenError
+    if size is not None:
+        if word != b"picture" or not 0 < length <= png.MAX_BYTES:
+            raise WrongReplyError
+        picture = await _read_exactly(connection, length)
+        if not png.valid(picture, size):
+            raise WrongReplyError
+        return picture
+    if word != b"done" or not len(_PDF_START) <= length <= MAX_PDF_BYTES:
+        raise WrongReplyError
     pdf = await _read_exactly(connection, length)
     if not pdf.startswith(_PDF_START):
-        raise BrokenError
+        raise WrongReplyError
     return pdf
 
 
-async def send_document(connection: socket.socket, document: bytes) -> None:
-    """Asks for a PDF of a document, and returns once all of it is sent."""
+async def send_document(
+    connection: socket.socket,
+    document: bytes,
+    size: tuple[int, int] | None = None,
+) -> None:
+    """Sends the Word bytes for a PDF or a sized first-page PNG."""
     loop = asyncio.get_running_loop()
-    await loop.sock_sendall(connection, b"convert %d\n" % len(document))
+    line = b"convert %d\n" % len(document)
+    if size is not None:
+        line = b"picture %d %d %d\n" % (len(document), *size)
+    await loop.sock_sendall(connection, line)
     await loop.sock_sendall(connection, document)
 
 

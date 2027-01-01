@@ -1,7 +1,7 @@
 """Gives work its place and turn, first come, first served."""
 
 import asyncio
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 import contextlib
 
 import fastapi
@@ -44,6 +44,7 @@ class WorkQueue:
         self._wait_seconds = wait_seconds
         self._busy = busy
         self._taken = 0
+        self._background: asyncio.Timeout | None = None
         # Waiters get the semaphore in the order they asked for it.
         self._turns = asyncio.Semaphore(at_once)
 
@@ -82,6 +83,9 @@ class WorkQueue:
                     _end_wait_on_departure(request, limit)
                 )
                 try:
+                    stop = self._background
+                    if self._turns.locked() and stop and not stop.expired():
+                        stop.reschedule(asyncio.get_running_loop().time())
                     await self._turns.acquire()
                 finally:
                     left = watcher.done()
@@ -127,3 +131,21 @@ class WorkQueue:
         with self.place():
             async with self.turn(request):
                 yield
+
+    def spare(self) -> bool:
+        """Returns whether a background fill can take a turn now."""
+        return not self._turns.locked() and self._background is None
+
+    async def idle(self, work: Callable[[], Awaitable[bytes]]) -> bytes | None:
+        """Returns the result of work done on a spare turn, or None."""
+        if not self.spare():
+            return None
+        async with self._turns:
+            try:
+                async with asyncio.timeout(None) as stop:
+                    self._background = stop
+                    return await work()
+            except TimeoutError:
+                return None
+            finally:
+                self._background = None

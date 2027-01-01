@@ -30,7 +30,14 @@ _WORD_TYPE = (
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 )
 _LETTER = documents.docx(documents.paragraph("Dear {{name}}, \u2611"))
-_ANSWERS = json.dumps({"answers": {"name:name": "Marmalade"}}).encode()
+_ANSWERS = json.dumps(
+    {"format": "pdf", "answers": {"name:name": "Marmalade"}}
+).encode()
+
+
+_WORD_ANSWERS = json.dumps(
+    {"format": "word", "answers": {"name:name": "Marmalade"}}
+).encode()
 
 
 @dataclasses.dataclass
@@ -195,7 +202,7 @@ def test_returns_the_converted_filled_document(
         identifier = await app.upload()
         await app.connect()
         request = asyncio.create_task(
-            app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+            app.post(f"/api/templates/{identifier}/documents", _ANSWERS)
         )
         document = await app.converter.read_document()
         await app.converter.answer()
@@ -216,7 +223,12 @@ def test_returns_the_converted_filled_document(
 @pytest.mark.parametrize(
     ("body", "origin", "status", "code"),
     [
-        (b'{"answers": {"secret": "x"}}', None, 422, "invalid_answers"),
+        (
+            b'{"format":"pdf","answers": {"secret": "x"}}',
+            None,
+            422,
+            "invalid_answers",
+        ),
         (b"{}", None, 422, "invalid_request"),
         (b"x" * (1024 * 1024 + 1), None, 413, "answers_too_large"),
         (_ANSWERS, "http://elsewhere.test", 403, "request_not_allowed"),
@@ -237,7 +249,7 @@ def test_refuses_what_a_word_download_refuses(
         await app.connect()
 
         answer = await app.post(
-            f"/api/templates/{identifier}/pdfs", body, origin=origin
+            f"/api/templates/{identifier}/documents", body, origin=origin
         )
 
         assert (answer.status, answer.code()) == (status, code)
@@ -252,7 +264,7 @@ def test_refuses_an_unknown_template(data_directory: pathlib.Path) -> None:
         await app.connect()
 
         answer = await app.post(
-            f"/api/templates/{uuid.UUID(int=0)}/pdfs", _ANSWERS
+            f"/api/templates/{uuid.UUID(int=0)}/documents", _ANSWERS
         )
 
         assert (answer.status, answer.code()) == (404, "template_not_found")
@@ -271,7 +283,9 @@ def test_says_that_the_template_file_is_damaged(
         sha256 = hashlib.sha256(_LETTER).hexdigest()
         stores.file_path(data_directory, sha256).write_bytes(b"other bytes")
 
-        answer = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+        answer = await app.post(
+            f"/api/templates/{identifier}/documents", _ANSWERS
+        )
 
         assert (answer.status, answer.code()) == (500, "template_file_damaged")
 
@@ -286,9 +300,9 @@ def test_without_a_converter_only_pdfs_fail(
     async def scenario(app: _App) -> None:
         identifier = await app.upload()
 
-        pdf = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+        pdf = await app.post(f"/api/templates/{identifier}/documents", _ANSWERS)
         word = await app.post(
-            f"/api/templates/{identifier}/documents", _ANSWERS
+            f"/api/templates/{identifier}/documents", _WORD_ANSWERS
         )
 
         assert (pdf.status, pdf.code()) == (503, "converter_unavailable")
@@ -306,9 +320,9 @@ def test_without_a_converter_says_that_a_template_is_in_the_bin(
         identifier = await app.upload()
         await app.delete(f"/api/templates/{identifier}")
 
-        pdf = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+        pdf = await app.post(f"/api/templates/{identifier}/documents", _ANSWERS)
         word = await app.post(
-            f"/api/templates/{identifier}/documents", _ANSWERS
+            f"/api/templates/{identifier}/documents", _WORD_ANSWERS
         )
 
         assert (pdf.status, pdf.code()) == (404, "template_in_recycle_bin")
@@ -325,7 +339,7 @@ def test_without_a_converter_a_full_queue_is_busy(
     async def scenario(app: _App) -> None:
         identifier = await app.upload()
 
-        pdf = await app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+        pdf = await app.post(f"/api/templates/{identifier}/documents", _ANSWERS)
 
         assert (pdf.status, pdf.code()) == (503, "server_busy")
 
@@ -342,7 +356,7 @@ def test_starts_when_the_sockets_cannot_be_made(
         async with _started(data_directory, folders) as app:
             identifier = await app.upload()
             answer = await app.post(
-                f"/api/templates/{identifier}/pdfs", _ANSWERS
+                f"/api/templates/{identifier}/documents", _ANSWERS
             )
 
         assert (answer.status, answer.code()) == (503, "converter_unavailable")
@@ -359,7 +373,7 @@ def test_says_when_a_document_cannot_be_converted(
         identifier = await app.upload()
         await app.connect()
         request = asyncio.create_task(
-            app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+            app.post(f"/api/templates/{identifier}/documents", _ANSWERS)
         )
         await app.converter.read_document()
         await app.converter.fail()
@@ -379,7 +393,7 @@ def test_stops_converting_when_the_client_leaves(
     async def scenario(app: _App) -> None:
         identifier = await app.upload()
         await app.connect()
-        path = f"/api/templates/{identifier}/pdfs"
+        path = f"/api/templates/{identifier}/documents"
         leaves = asyncio.Event()
         first = asyncio.create_task(app.post(path, _ANSWERS, leaves=leaves))
         await app.converter.read_document()
@@ -406,14 +420,16 @@ def test_a_waiting_pdf_holds_no_place_for_documents(
         identifier = await app.upload()
         await app.connect()
         path = f"/api/templates/{identifier}"
-        converting = asyncio.create_task(app.post(f"{path}/pdfs", _ANSWERS))
+        converting = asyncio.create_task(
+            app.post(f"{path}/documents", _ANSWERS)
+        )
         await app.converter.read_document()
-        waiting = asyncio.create_task(app.post(f"{path}/pdfs", _ANSWERS))
+        waiting = asyncio.create_task(app.post(f"{path}/documents", _ANSWERS))
         # Long enough to fill the second one, which then waits.
         await asyncio.sleep(2)
         assert not waiting.done()
 
-        word = await app.post(f"{path}/documents", _ANSWERS)
+        word = await app.post(f"{path}/documents", _WORD_ANSWERS)
         await app.upload(documents.docx(documents.paragraph("{{other}}")))
 
         assert word.status == 200
@@ -444,7 +460,7 @@ def test_answers_in_time(
         identifier = await app.upload()
         await app.connect()
         request = asyncio.create_task(
-            app.post(f"/api/templates/{identifier}/pdfs", _ANSWERS)
+            app.post(f"/api/templates/{identifier}/documents", _ANSWERS)
         )
         await app.converter.read_document()
 
@@ -470,7 +486,7 @@ def test_keeps_no_answer_or_pdf(
     async def scenario(app: _App) -> None:
         identifier = await app.upload()
         await app.connect()
-        path = f"/api/templates/{identifier}/pdfs"
+        path = f"/api/templates/{identifier}/documents"
         for reply in (b"done 14\n%PDF-Marmaladeready\n", b"Marmalade\n"):
             request = asyncio.create_task(app.post(path, _ANSWERS))
             await app.converter.read_document()
@@ -523,7 +539,7 @@ _PDF_PICTURE = documents.docx(
 )
 
 
-@pytest.mark.parametrize("made", ["documents", "pdfs"])
+@pytest.mark.parametrize("made", ["word", "pdf"])
 @pytest.mark.parametrize(
     ("content", "remedy"),
     [
@@ -543,7 +559,8 @@ def test_refuses_to_use_a_stored_template_that_an_upload_would_not_pass(
         await app.connect()
 
         answer = await app.post(
-            f"/api/templates/{template.id}/{made}", _ANSWERS
+            f"/api/templates/{template.id}/documents",
+            _ANSWERS if made == "pdf" else _WORD_ANSWERS,
         )
 
         assert (answer.status, answer.code()) == (422, "unsafe_content")

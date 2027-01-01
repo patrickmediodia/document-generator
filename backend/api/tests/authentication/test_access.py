@@ -3,18 +3,24 @@
 import itertools
 import pathlib
 import time
+from unittest import mock
 
 import apps
 import backups
 import bins
+import converter_stand_in
+import fastapi
 from fastapi import routing
 from fastapi import testclient
+import httpx2
 import pytest
 import stores
 
 from app import api_models
 from app import main
+from app.library import gallery_reader
 from app.processing import hourly
+from app.processing import uploads
 from authentication import provider
 
 
@@ -41,7 +47,7 @@ def test_no_session(site: testclient.TestClient) -> None:
     """Only named public operations may run without a session."""
     site.headers["Origin"] = provider.ADDRESS
     site.headers["X-Document-Account"] = "a" * 64
-    assert len(_protected()) == 10
+    assert len(_protected()) == 11
     site.headers.update(
         {
             "sec-fetch-mode": "navigate",
@@ -131,7 +137,11 @@ def test_account(
             assert response.json()["code"] == "account_changed"
             assert _person(site) == second
         response = site.request(method, path, headers=[tag])
-        assert response.status_code in (200, 204, 422)
+        if path.endswith(("/preview", "/thumbnail")):
+            assert response.status_code == 403
+            assert response.json()["code"] == "request_not_allowed"
+        else:
+            assert response.status_code in (200, 204, 422)
     assert site.get("/api/session").json()["person"] is None
 
 
@@ -157,7 +167,7 @@ def test_before_body(
     assert site.delete(f"/api/templates/{stored.id}").status_code == 403
     response = site.post(
         f"/api/templates/{stored.id}/documents",
-        json={"answers": {"a": "private-answer"}},
+        json={"format": "word", "answers": {"a": "private-answer"}},
     )
     assert (
         response.status_code == 403
@@ -231,3 +241,144 @@ def test_missing_installation(data_directory: pathlib.Path) -> None:
             response = client.request(method, path, content=b"bad")
             assert response.status_code == 500
             assert response.headers["cache-control"] == "no-store"
+
+
+def _denied(response: httpx2.Response, status: int, code: str) -> None:
+    assert response.status_code == status
+    error = api_models.ErrorResponse.model_validate_json(response.content)
+    assert error.code.value == code
+    assert error.same_name is None
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cross-origin-resource-policy"] == "same-origin"
+    assert "content-disposition" not in response.headers
+    assert "etag" not in response.headers
+
+
+@pytest.mark.parametrize("route", ["preview", "thumbnail"])
+def test_local_only_preview(
+    route: str, site: testclient.TestClient, issuer: provider.Provider
+) -> None:
+    """Refuse before validation and lookup, even with a matching account."""
+    invalid = f"/api/templates/bad-id/{route}"
+    marker = {f"X-{route}": "1"}
+    attempts = (
+        marker,
+        {**marker, "Range": "bytes=1-"},
+        {**marker, "X-Preview-Check": '"tag"'},
+    )
+    for headers in attempts:
+        foreign = {**headers, "origin": "https://other.example.org"}
+        _denied(site.get(invalid, headers=foreign), 403, "request_not_allowed")
+        _denied(site.get(invalid, headers=headers), 401, "login_required")
+    assert issuer.login(site) == "/"
+    site.headers["Origin"] = provider.ADDRESS
+    site.headers["X-Document-Account"] = _person(site).account_tag
+    saved = api_models.Template.model_validate_json(stores.upload(site).content)
+    path = f"/api/templates/{saved.id}/{route}"
+    with mock.patch.object(gallery_reader.Reader, "pin") as lookup:
+        for headers in attempts:
+            for target in (invalid, path):
+                _denied(
+                    site.get(target, headers=headers),
+                    403,
+                    "request_not_allowed",
+                )
+            wrong = {**headers, "X-Document-Account": "0" * 64}
+            _denied(site.get(path, headers=wrong), 403, "account_changed")
+        with mock.patch.object(time, "time", return_value=issuer.now + 86400):
+            for headers in attempts:
+                _denied(site.get(path, headers=headers), 401, "login_required")
+        lookup.assert_not_called()
+
+
+def _claimed(site: testclient.TestClient, path: str, choice: str) -> bytes:
+    body = {"format": choice, "answers": {}}
+    with site.stream("POST", path, json=body) as response:
+        assert response.status_code == 200
+        stream = response.iter_bytes()
+        ready, identifier = next(stream).split()
+        assert ready == b"ready"
+        file = site.get(
+            "/api/downloads/" + identifier.decode(),
+            headers={
+                "sec-fetch-site": "same-origin",
+                "sec-fetch-mode": "navigate",
+                "sec-fetch-dest": "iframe",
+            },
+        )
+        assert list(stream) == [b"released\n"]
+    return file.content
+
+
+def test_guarded_saves(
+    data_directory: pathlib.Path, issuer: provider.Provider
+) -> None:
+    """Only authorized requests reach the guarded reader and parser."""
+    with converter_stand_in.Folders(1) as folders:
+        app = apps.create(data_directory, converter_folders=folders.paths)
+        with testclient.TestClient(
+            app, base_url=provider.ADDRESS, follow_redirects=False
+        ) as site:
+            site.headers["Origin"] = provider.ADDRESS
+            assert issuer.login(site) == "/"
+            tag = _person(site).account_tag
+            site.headers["X-Document-Account"] = tag
+            template = api_models.Template.model_validate_json(
+                stores.upload(site).content
+            )
+            path = f"/api/templates/{template.id}/documents"
+            with (
+                converter_stand_in.converting(folders.paths[0]),
+                mock.patch.object(
+                    uploads, "read_within", wraps=uploads.read_within
+                ) as reader,
+                mock.patch.object(
+                    fastapi.Request,
+                    "json",
+                    autospec=True,
+                    side_effect=fastapi.Request.json,
+                ) as parser,
+            ):
+                converter_stand_in.wait_for_converter(site)
+                reader.reset_mock()
+                parser.reset_mock()
+                for choice, start in (("word", b"PK"), ("pdf", b"%PDF")):
+                    assert _claimed(site, path, choice).startswith(start)
+                assert reader.call_count == parser.call_count == 2
+                del site.headers["X-Document-Account"]
+                header = ("X-Document-Account", tag)
+                for headers in (
+                    [],
+                    [header, header],
+                    [(header[0], "bad")],
+                    [(header[0], "0" * 64)],
+                    [header, ("origin", "https://other.example.org")],
+                ):
+                    assert (
+                        site.post(
+                            path, headers=headers, content=b"!"
+                        ).status_code
+                        == 403
+                    )
+                with mock.patch.object(
+                    time, "time", return_value=issuer.now + 86400
+                ):
+                    assert (
+                        site.post(
+                            path, headers=[header], content=b"!"
+                        ).status_code
+                        == 401
+                    )
+                    assert (
+                        site.get(
+                            path.replace("/documents", "/preview"),
+                            headers=[header],
+                        ).status_code
+                        == 401
+                    )
+                assert (
+                    site.post(path, headers=[header], content=b"!").status_code
+                    == 401
+                )
+                assert reader.call_count == parser.call_count == 2

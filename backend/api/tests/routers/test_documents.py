@@ -5,6 +5,7 @@ import sys
 import uuid
 
 import apps
+import converter_stand_in
 import documents
 import fastapi
 from fastapi import testclient
@@ -12,9 +13,11 @@ import filled
 import httpx2
 import pytest
 
+from app import api_models
 from app.processing import checking
 from app.processing import document_maker
 from app.processing import work_queue
+from app.processing.pdf import making
 from app.web import dependencies
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -45,7 +48,8 @@ def _fill(
     client: testclient.TestClient, identifier: str, answers: object
 ) -> httpx2.Response:
     return client.post(
-        f"/api/templates/{identifier}/documents", json={"answers": answers}
+        f"/api/templates/{identifier}/documents",
+        json={"format": "word", "answers": answers},
     )
 
 
@@ -231,3 +235,91 @@ def test_refuses_a_number_as_an_answer(
     payload: object = response.json()
     assert isinstance(payload, dict)
     assert payload["code"] == "invalid_request"
+
+
+def test_retires_pdf_operation(client: testclient.TestClient) -> None:
+    """An older client cannot accidentally save a different file."""
+    path = f"/api/templates/{_upload(client)}/pdfs"
+    response = client.post(path, json={"answers": {}}, follow_redirects=False)
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        {},
+        {"format": None},
+        {"format": True},
+        {"format": 1},
+        {"format": []},
+        {"format": {}},
+        {"format": "docx"},
+        {"format": "PDF"},
+        {"format": " pdf"},
+    ],
+)
+def test_requires_explicit_format(
+    client: testclient.TestClient,
+    choice: dict[str, object],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A missing or malformed choice cannot start a fill or conversion."""
+    path = f"/api/templates/{_upload(client)}/documents"
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("Started making a document without a valid format")
+
+    monkeypatch.setattr(document_maker.DocumentMaker, "make", unexpected)
+    monkeypatch.setattr(making, "make", unexpected)
+    response = client.post(
+        path,
+        json={"answers": {}, **choice},
+        headers={"Accept": "application/pdf"},
+    )
+    assert response.status_code == 422
+    assert (
+        api_models.ErrorResponse.model_validate_json(
+            response.content
+        ).code.value
+        == "invalid_request"
+    )
+
+
+@pytest.mark.parametrize("choice", ["word", "pdf"])
+def test_format_decides_even_when_excluded(
+    data_directory: pathlib.Path, choice: str
+) -> None:
+    """The answer is always the requested file for each Accept variant."""
+    with converter_stand_in.Folders(1) as folders:
+        app = apps.create(data_directory, converter_folders=folders.paths)
+        with (
+            testclient.TestClient(app, base_url="http://localhost") as client,
+            converter_stand_in.converting(folders.paths[0]),
+        ):
+            converter_stand_in.wait_for_converter(client)
+            path = f"/api/templates/{_upload(client)}/documents"
+            selected, opposite = (
+                (DOCX, "application/pdf")
+                if choice == "word"
+                else ("application/pdf", DOCX)
+            )
+            for accept in (None, "*/*", selected, opposite, f"{selected};q=0"):
+                request = client.build_request(
+                    "POST",
+                    path,
+                    json={"format": choice, "answers": {"name:name": "Ann"}},
+                )
+                if accept:
+                    request.headers["Accept"] = accept
+                else:
+                    request.headers.pop("Accept", None)
+                response = client.send(request)
+                assert response.status_code == 200
+                assert response.headers["content-type"] == selected
+                if choice == "word":
+                    assert (
+                        filled.paragraphs(filled.part(response.content))[0]
+                        == "Dear Ann,"
+                    )
+                else:
+                    assert response.content == converter_stand_in.PDF

@@ -3,7 +3,7 @@
 The API keeps Word templates and the fields found in them, and fills them. See
 [openapi.yaml](../../openapi.yaml) for the operations. With [sign-in off](../security/authentication.md), it accepts
 requests only for `localhost`, `127.0.0.1` or `[::1]`, and refuses uploads,
-deletions and filling from other websites. The development and preview servers do not let
+deletions, previews and filling from other websites. The development and preview servers do not let
 pages from other origins read its responses. Keep the server bound to
 `127.0.0.1`.
 
@@ -18,8 +18,16 @@ directory the server is started in. The server creates the directory. A
 data/
   templates.sqlite3     names, dates, fields and which files there are
   files/b8/b832002d…    each uploaded file, named by its fingerprint
+  gallery/              private blank PDFs, thumbnails and retry records
+  gallery.owner         identifies the app's gallery
+  gallery.key           verifies gallery records
   restore.unfinished    only after an interrupted restore, until the next start
 ```
+
+With a converter, the app prepares blank PDFs and first-page thumbnails in
+the background after upload. It checks earlier active templates at startup.
+Both files keep fixed text and pictures, which may be private. The app never
+adds your answers or filled downloads to the gallery.
 
 Only the user who runs the app can read the database and the files. The `files`
 folder may be a link, for example to a larger disk. Use a disk of the computer
@@ -30,7 +38,7 @@ A crash or power cut cannot leave a template without its file, as long as the
 disk keeps what it confirms and nobody changes the folder by hand. A start
 removes what an interrupted upload, deletion, save or restore left behind.
 
-The app removes no file while its database is damaged. It checks that before each
+The app removes no upload while its database is damaged. It checks that before each
 clean-up that has something to remove. What can be read still works, and the
 server's log says what to do: see
 [a damaged database](../deployment/containers.md#a-damaged-database).
@@ -49,8 +57,9 @@ For [backups](../deployment/containers.md#save) and
 [restores](../deployment/containers.md#restore), follow the container guide.
 It also covers [running from source](../deployment/containers.md#from-source).
 
-Copying the data directory by hand is safe only while the app is stopped. A copy
-made while it runs can mix old and new.
+For an [emergency copy](../deployment/containers.md#emergency-copy), stop the
+app to avoid mixing old and new files. Exclude the gallery, keys and ownership
+files even while stopped.
 
 For [startup errors](../deployment/containers.md#when-the-app-does-not-start),
 see the message in the log.
@@ -78,6 +87,10 @@ Deleting a template moves it to the recycle bin, where it cannot be opened or
 filled. It can be restored, and comes back with a number behind its name if
 another template has that name by then. The app removes it for good after 30
 days, or at once when someone selects "Delete for good" there.
+
+Moving a template to the bin hides its blank PDF and thumbnail. The app
+checks both before reuse on restore. After permanent deletion or expiry,
+the files and retry records may stay on disk until cleanup succeeds.
 
 In the page, the message after deleting has "Undo". The gallery's "Recycle
 bin" lists what is in it, and restores or deletes for good. Restoring is also
@@ -315,22 +328,33 @@ bug in Word. Keep Word up to date.
 
 ## Filling
 
-`POST /api/templates/{template_id}/documents` takes `{"answers": {field ID:
-value}}`. A missing answer is blank. With sign-in off, the response is the
-finished `.docx`. To save it locally, run this command with your template ID.
+Send `POST /api/templates/{template_id}/documents` with `format` and
+`answers`. Use `word` for a Word file or `pdf` for a [PDF](pdf.md).
+The API ignores `Accept`. In `answers`, use field IDs as keys.
+A missing answer is blank. With sign-in off, the response is the finished
+file. For example, to make a Word file:
 
 ```sh
 curl -H 'Content-Type: application/json' \
-  -d '{"answers": {"name:client name": "Ann"}}' -o letter.docx \
+  -d '{"format": "word", "answers": {"name:client name": "Ann"}}' -o letter.docx \
   'http://127.0.0.1:8000/api/templates/TEMPLATE_ID/documents'
 ```
 
-With sign-in on, the response reports progress. The browser
+With sign-in on, the response reports progress instead. The browser
 [requests the file separately](../development/http-api.md#receiving-a-generated-file).
 [Check your downloads](using.md#fill-in-a-template) before trying again.
 
-Neither the answers nor the document are stored or logged. For a PDF instead,
-see [PDFs](pdf.md).
+The app never stores or logs answers or finished documents. With sign-in off,
+before saving, check for a nonempty 200 response with the selected
+[media type](../../openapi.yaml). Use the matching extension, even if a response
+suggests another filename.
+
+**Upgrade the page, API, converters and external clients together.** Keep sharing off,
+let active requests finish and reload old tabs after the switch. A missing or
+invalid format gives 422 `invalid_request`. The retired `POST /api/templates/{template_id}/pdfs`
+gives 404. An older server may send Word for a PDF request. Reject that file
+and check versions before trying again. No data migration is needed.
+Before returning to the previous build, [detach the gallery](../deployment/gallery.md#roll-back).
 
 | Field | Accepted | Written as |
 | --- | --- | --- |
@@ -342,7 +366,7 @@ see [PDFs](pdf.md).
 
 | Limit | Value | Refusal |
 | --- | --- | --- |
-| Request body | 1 MB | 413 `answers_too_large` |
+| Whole JSON body, including `format` | 1 MiB | 413 `answers_too_large` |
 | One answer | 10,000 characters | 413 `answers_too_large` |
 | Text added, counting every place, and 20 for each line break or tab | 5 million characters | 413 `answers_too_large` |
 | Length of a date format | 100 characters | The language's short format is used |
@@ -416,8 +440,8 @@ uploads it has already accepted, which can take up to about a minute.
 | Open connections, idle ones included | 400 | 503, plain text |
 | Uploads received, waiting or being checked | 16 | 503 `server_busy` |
 | Uploads checked at once | 2 | Others wait, first come, first served |
-| Documents waiting or being filled | 54 | 503 `server_busy` |
-| Documents filled at once | 4 | Others wait, first come, first served |
+| Documents receiving answers, waiting or being filled | 60 | 503 `server_busy` |
+| Documents filled at once | 10 | Others wait, first come, first served |
 | Time for a body to arrive | 30 seconds | 503 `server_busy` |
 | Of a refused body, taken in and thrown away | 1 GB | The connection closes |
 | Wait for a turn | 10 seconds | 503 `server_busy` |
@@ -442,14 +466,17 @@ not end it: whoever holds 400 of those keeps everyone out for as long as they
 are held.
 
 Run one server process. The limits apply to each process, so more processes allow
-more uploads and need more memory. The container may use up to 5 GB. This is a
-ceiling, not memory that is set aside. Two heavy uploads and four heavy fillings
+more uploads and need more memory. See the [container settings](../deployment/containers.md#set-the-download-and-preview-limits)
+to change the default 10 GiB ceiling and the fill limits.
+
+In earlier measurements, two heavy uploads and four heavy fillings
 at once took the app to 3.0 GB. The app with 400 connections sending answers
 takes about 600 MB, and waiting uploads up to 320 MB for a moment. The app's
 process also keeps the date data of each language that it has written, about
-278 MB in all after templates with many date formats. The 5 GB covers all this.
+278 MB in all after templates with many date formats. These measurements do
+not cover ten simultaneous fills.
 
-Six processes can run side by side, and each still has 10 seconds. So with
+By default, up to twelve processes share the CPU. Each has 10 seconds. With
 several of the heaviest documents at once on a computer with few cores, one that
 works alone can be refused with `check_failed`. The message says that it could
 not be checked or filled, but the document is not at fault: try it again later.

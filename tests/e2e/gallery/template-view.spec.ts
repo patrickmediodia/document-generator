@@ -70,6 +70,17 @@ test('switches locally and starts again in Gallery after reload', async ({
   await checkView(page, 'Gallery');
   const before = await storage(page);
   const address = page.url();
+  const pictures = await page
+    .getByRole('listitem')
+    .getByRole('link')
+    .evaluateAll((links) =>
+      links
+        .map(
+          (link) =>
+            `${location.origin}/api${link.getAttribute('href') ?? ''}/thumbnail`,
+        )
+        .sort(),
+    );
   const requests: string[] = [];
   page.on('request', (sent) => requests.push(sent.url()));
   for (const name of ['Table', 'Gallery', 'Table']) {
@@ -77,7 +88,7 @@ test('switches locally and starts again in Gallery after reload', async ({
     expect(page.url()).toBe(address);
     expect(await storage(page)).toBe(before);
   }
-  expect(requests).toStrictEqual([]);
+  expect(requests.sort()).toStrictEqual(pictures);
   await page.reload();
   await checkView(page, 'Gallery');
   await expect(page.getByRole('listitem')).toHaveCount(3);

@@ -4,6 +4,8 @@ import type {CreateClientConfig} from '@/api/client.gen';
 import {bindWork, requestFailure} from './work-account';
 import {ApiFailure, readRefusal} from './api-failure';
 
+type Work = ReturnType<typeof bindWork>;
+
 async function successOf(
   statuses: readonly number[],
   response: Response,
@@ -20,14 +22,68 @@ async function successOf(
   return new Response(status === 204 ? null : body, {status, headers});
 }
 
-function isStream(mode: string, response: Response) {
-  return mode === 'stream' && response.status === 200;
+export class TransportFailure extends ApiFailure {
+  constructor() {
+    super({kind: 'unanswered'});
+  }
+}
+
+async function readBody(
+  response: Response,
+  signal: AbortSignal,
+  maxBytes?: number,
+) {
+  if (maxBytes === undefined || !response.body) {
+    return response.arrayBuffer();
+  }
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    void response.body.cancel().catch(() => undefined);
+    throw new ApiFailure({kind: 'unanswered'});
+  }
+  let size = 0;
+  const bounded = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > maxBytes) {
+        throw new ApiFailure({kind: 'unanswered'});
+      }
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(
+    response.body.pipeThrough(bounded, {signal}),
+  ).arrayBuffer();
+}
+
+interface Limits {
+  statuses?: readonly number[];
+  maxBytes?: number;
+  /** Hands over a 200 answer unread, for the caller to follow. */
+  stream?: boolean;
+}
+
+async function send(request: Request, signal: AbortSignal, work: Work) {
+  const response = await fetch(request, {
+    signal,
+    cache: 'no-store',
+    redirect: 'error',
+  });
+  if (response.status === 401 && !signal.aborted) {
+    work?.interrupt('ended');
+  }
+  return response;
+}
+
+/** Tells a request that got no answer from one whose answer was refused. */
+function withTransport(failure: ApiFailure, response?: Response): ApiFailure {
+  return response === undefined && failure.failure.kind === 'unanswered'
+    ? new TransportFailure()
+    : failure;
 }
 
 export function fetchWithin(
   timeLimitMs: number,
-  statuses: readonly number[] = [200],
-  mode: 'buffer' | 'stream' = 'buffer',
+  {statuses = [200], maxBytes, stream = false}: Limits = {},
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
@@ -35,26 +91,20 @@ export function fetchWithin(
     const limit = new AbortController();
     // Not AbortSignal.timeout, which fake timers don't drive.
     const timer = setTimeout(() => limit.abort(), timeLimitMs);
+    let response: Response | undefined;
     try {
-      const signal = AbortSignal.any([
-        request.signal,
-        limit.signal,
-        ...(work ? [work.controller.signal] : []),
-      ]);
-      const response = await fetch(request, {
-        signal,
-        cache: 'no-store',
-        redirect: 'error',
-      });
-      if (response.status === 401 && !signal.aborted) {
-        work?.interrupt('ended');
+      const signals = [request.signal, limit.signal];
+      if (work) {
+        signals.push(work.controller.signal);
       }
-      if (isStream(mode, response)) {
+      const signal = AbortSignal.any(signals);
+      response = await send(request, signal, work);
+      if (stream && response.status === 200) {
         return response;
       }
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.
-      const body = await response.arrayBuffer();
+      const body = await readBody(response, signal, maxBytes);
       signal.throwIfAborted();
       return await successOf(
         request.method === 'DELETE' ? [204] : statuses,
@@ -62,7 +112,7 @@ export function fetchWithin(
         body,
       );
     } catch (error) {
-      throw requestFailure(work, request, error);
+      throw withTransport(requestFailure(work, request, error), response);
     } finally {
       clearTimeout(timer);
     }

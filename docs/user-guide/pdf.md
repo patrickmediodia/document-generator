@@ -8,10 +8,9 @@ When you’re signed in, [check your browser’s downloads](using.md#fill-in-a-t
 before closing the form or trying again. A file the browser has already
 requested can finish downloading after you close the form.
 
-The page uses `POST /api/templates/{template_id}/pdfs`, which takes the same
-request as [filling](templates.md#filling) and delivers the PDF the same way.
+The page asks for `"format": "pdf"` when [filling](templates.md#filling).
 
-LibreOffice makes each PDF, in containers beside the app. So PDFs need the app
+LibreOffice makes each PDF in a container beside the app. PDF downloads need the app
 to [run in a container](../deployment/containers.md). The Word download
 needs none of this.
 
@@ -46,11 +45,13 @@ when:
 
 [Install the app](../deployment/containers.md#install) with its four converters,
 or [choose fewer](../deployment/containers.md#on-a-smaller-computer).
-You can also [run without PDFs](../deployment/containers.md#without-converters).
+You can also [run without converters](../deployment/containers.md#without-converters).
 
 A converter has no network, sees none of your templates and handles one
 document at a time. After each, it ends every process that the document could
-have left and empties its temporary files. The app keeps no PDF.
+have left and empties its temporary files. The app discards filled PDFs after
+download. It can keep a [blank PDF and thumbnail](templates.md#data-directory)
+with the template's fixed text and pictures.
 
 Each converter can use up to 1 GB of memory and two processors, only while it
 converts a heavy document. An idle one uses little. The app comes first when the

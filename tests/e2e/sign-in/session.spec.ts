@@ -6,6 +6,7 @@ import {recordAnnouncements} from '../helpers/announced';
 import {chooseFile, wordUpload} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
 import {errorStatus, test} from '../helpers/page-errors';
+import {pdfResponse} from '../helpers/preview-route';
 
 async function signInAtDex(provider: Page, account: string) {
   await provider.getByLabel('Email Address').fill(`${account}@example.org`);
@@ -84,10 +85,15 @@ async function switchDexAccount(page: Page) {
   return tab;
 }
 
+async function openForm(page: Page, name: string) {
+  await page.getByRole('link', {name, exact: true}).click();
+  await page.getByRole('button', {name: 'Use this template'}).click();
+}
+
 async function startForm(page: Page, name: string) {
   await login(page, 'member');
   await chooseFile(page, wordUpload(`${name}.docx`, `${name} {{Client}}`));
-  await page.getByRole('link', {name, exact: true}).click();
+  await openForm(page, name);
   await page.getByRole('textbox', {name: 'Client'}).fill('Unsent');
 }
 
@@ -110,7 +116,18 @@ async function refuseAfterSwitch(
   expect(data).toMatchObject({code: 'account_changed'});
 }
 
-test.beforeEach(async ({page}) => {
+test.beforeEach(async ({context, page}) => {
+  // Members are refused stored files, and browsers log each refusal.
+  await context.route('**/api/templates/*/thumbnail', async (route) =>
+    route.fulfill({contentType: 'text/plain', body: 'No picture'}),
+  );
+  await context.route('**/api/templates/*/preview', async (route) =>
+    route.fulfill(
+      route.request().headers()['x-preview-check'] === undefined
+        ? pdfResponse()
+        : {status: 204},
+    ),
+  );
   await page.goto('/');
 });
 
@@ -260,7 +277,10 @@ function countFileRequests(page: Page) {
       counts.submissions += 1;
     } else if (path.startsWith('/api/downloads/')) {
       counts.downloads += 1;
-    } else if (path.startsWith('/api/templates/')) {
+    } else if (
+      path.startsWith('/api/templates/') &&
+      !path.endsWith('/thumbnail')
+    ) {
       counts.staleReads += 1;
     }
   });
@@ -309,7 +329,7 @@ test.describe('an expired session', () => {
     await expectFreshHome(page);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(started);
     expect(counts).toStrictEqual({staleReads: 0, submissions: 1, downloads: 0});
-    await page.getByRole('link', {name, exact: true}).click();
+    await openForm(page, name);
     await expect(field).toHaveValue('');
     await field.fill('Fresh');
     const download = page.waitForEvent('download');
@@ -616,7 +636,7 @@ test.describe('sign-out retry', () => {
     await signInAtDex(await switchDexAccount(page), 'other');
     const tab = await context.newPage();
     await tab.goto('/');
-    await tab.getByRole('link', {name, exact: true}).click();
+    await openForm(tab, name);
     const field = tab.getByRole('textbox', {name: 'Client'});
     await field.fill('Fresh');
     const response = page.waitForResponse('/api/session/logout');

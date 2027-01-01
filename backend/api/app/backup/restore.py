@@ -24,6 +24,7 @@ from app import errors
 from app.backup import check
 from app.backup import folder
 from app.library import file_folder
+from app.library import gallery_generation
 from app.library import library_use
 from app.library import restore_marker
 from app.library.database import values
@@ -152,6 +153,7 @@ def restore(
             )
             _put_files(checked.files, backup.files, library)
             replaced = _settle(database)
+            gallery_generation.invalidate(library)
             _swap(new, database)
         uncleared = ""
         try:

@@ -505,3 +505,76 @@ def test_closes_a_converter_that_is_not_ready_after_its_answer() -> None:
         assert await stand_ins[0].app_hung_up()
 
     _run(1, scenario)
+
+
+def test_download_during_cleanup() -> None:
+    """A download waits for ready even after the blank PDF arrived."""
+
+    async def scenario(
+        running: converters.Converters, stand_ins: list[_Stand]
+    ) -> None:
+        stand = stand_ins[0]
+        blank = asyncio.create_task(running.prepare(_ONE, b"blank"))
+        assert await stand.read_document() == b"blank"
+        await stand.send(b"done 6\n%PDF-x")
+        await _settle()
+        download = _convert(running, 1, "download")
+        await _settle()
+        assert not download.done()
+        assert not blank.done()
+        await stand.send(b"ready\n")
+        assert await _finish(stand) == b"download"
+        assert await blank == b"%PDF-x"
+        assert await download == b"%PDF-download"
+
+    _run(1, scenario)
+
+
+def test_no_converter_pauses_preparation() -> None:
+    """Preparation never queues while offline."""
+
+    async def scenario(
+        running: converters.Converters, stand_ins: list[_Stand]
+    ) -> None:
+        assert not stand_ins
+        assert not running.spare(_ONE)
+        assert await running.prepare(_ONE, b"blank") is None
+
+    _run(0, scenario)
+
+
+def test_blank_yields_template_limit() -> None:
+    """Two downloads reclaim their template's turns even with idle peers."""
+
+    async def scenario(
+        running: converters.Converters, stand_ins: list[_Stand]
+    ) -> None:
+        blank = asyncio.create_task(running.prepare(_ONE, b"blank"))
+        assert await stand_ins[0].read_document() == b"blank"
+        first = _convert(running, 1, "first")
+        assert await stand_ins[1].read_document() == b"first"
+        second = _convert(running, 1, "second")
+        assert await stand_ins[0].read_line() == b"stop"
+        assert await running.prepare(uuid.UUID(int=2), b"retry") is None
+        await stand_ins[0].fail()
+        assert await blank is None
+        assert await _finish(stand_ins[2]) == b"second"
+        await stand_ins[1].answer()
+        assert await first == converter_stand_in.PDF
+        assert await second == b"%PDF-second"
+
+    _run(4, scenario)
+
+
+def test_preparation_pauses_on_disconnect() -> None:
+    """An outage does not spend another attempt."""
+
+    async def scenario(
+        running: converters.Converters, stand_ins: list[_Stand]
+    ) -> None:
+        blank = asyncio.create_task(running.prepare(_ONE, b"blank"))
+        assert await stand_ins[0].read_document() == b"blank"
+        stand_ins[0].close()
+        assert await blank is None
+
+    _run(1, scenario)

@@ -11,6 +11,7 @@ import {
 import {addDocument, addTemplates, test} from '../helpers/library';
 import {causesErrors, errorStatus} from '../helpers/page-errors';
 import {formDocument} from '../helpers/word-file';
+import {openPendingPreview} from '../helpers/hold-requests';
 
 // The longest labels that a template can give are near 100 characters.
 const long =
@@ -255,18 +256,29 @@ test('opens from anywhere on a card but its buttons', async ({
   await page.goto('/');
   const card = await box(page.getByRole('listitem'));
   await page.getByRole('button', {name: /^Fingerprint /u}).click();
-  await page.getByRole('button', {name: 'Close'}).click();
+  await page.getByRole('button', {name: 'Hide fingerprint'}).click();
   expect(new URL(page.url()).pathname).toBe('/');
 
   // The name is a real link, so it opens in a new tab too.
-  const opening = context.waitForEvent('page');
-  await page
-    .getByRole('link', {name: 'Invoice'})
-    .click({modifiers: ['ControlOrMeta']});
-  await expectForm(await opening, 'Invoice');
-  expect(new URL(page.url()).pathname).toBe('/');
+  const cardLink = page.getByRole('link', {name: 'Invoice'});
+  await expect(cardLink).toHaveAttribute('aria-haspopup', 'dialog');
+  for (const click of [
+    () => cardLink.click({modifiers: ['ControlOrMeta']}),
+    () => cardLink.click({button: 'middle'}),
+  ]) {
+    const opening = context.waitForEvent('page');
+    await click();
+    const other = await opening;
+    await expectForm(other, 'Invoice');
+    await other.close();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  }
 
-  await page.mouse.click(card.x + 20, card.y + 20);
+  await openPendingPreview(page, () =>
+    page.mouse.click(card.x + card.width / 2, card.y + 20),
+  );
+  await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Invoice');
 });
 

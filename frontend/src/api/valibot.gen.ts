@@ -73,9 +73,15 @@ export const vDateField = v.object({
 });
 
 /**
+ * DocumentFormat
+ */
+export const vDocumentFormat = v.string();
+
+/**
  * DocumentRequest
  */
 export const vDocumentRequest = v.object({
+  format: vDocumentFormat,
   answers: v.object({}),
 });
 
@@ -288,6 +294,40 @@ export const vGetTemplatePath = v.object({
  */
 export const vGetTemplateResponse = vTemplate;
 
+export const vGetPreviewHeaders = v.object({
+  'X-Preview': v.literal('1'),
+  'X-Preview-Check': v.optional(
+    v.pipe(v.string(), v.regex(/^"[a-zA-Z0-9_-]+"$/)),
+  ),
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+  Range: v.optional(v.string()),
+  'If-Range': v.optional(v.string()),
+});
+
+export const vGetPreviewPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+export const vGetPreviewResponse = v.union([v.string(), v.void()]);
+
+export const vGetThumbnailHeaders = v.object({
+  'X-Thumbnail': v.literal('1'),
+  'X-Preview-Check': v.optional(
+    v.pipe(v.string(), v.regex(/^"[a-zA-Z0-9_-]+"$/)),
+  ),
+  'X-Document-Account': v.optional(
+    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  ),
+});
+
+export const vGetThumbnailPath = v.object({
+  template_id: v.pipe(v.string(), v.uuid()),
+});
+
+export const vGetThumbnailResponse = v.union([v.string(), v.void()]);
+
 export const vCreateDocumentBody = vDocumentRequest;
 
 export const vCreateDocumentHeaders = v.object({
@@ -301,26 +341,24 @@ export const vCreateDocumentPath = v.object({
 });
 
 /**
- * With sign-in off, the finished file. With sign-in on, an ASCII text/plain stream only. After generation the server immediately flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent of identity. Keep the POST open and navigate an iframe to /api/downloads/{request_id} using that ID within 15 seconds of readiness. The final line is `released\n` on claim or `expired\n` on expiry if still connected. Each \n is one LF. Release confirms authorization only. The browser can still block or cancel the save. Disconnect, cancellation, logout, restart or failure ends any pending claim. Never redirect, compress, buffer or cache this stream.
+ * With sign-in off, the finished file. word returns a Word document
+ * (.docx) with Content-Type
+ * application/vnd.openxmlformats-officedocument.wordprocessingml.document.
+ * pdf returns a PDF (.pdf) with Content-Type application/pdf.
+ *
+ * With sign-in on, either format returns an ASCII text/plain stream
+ * and no file bytes. After generation the server immediately flushes
+ * `ready <id>\n` with a fresh random lowercase UUIDv4 independent of
+ * identity. Keep the POST open and navigate an iframe to
+ * /api/downloads/{request_id} using that ID within 15 seconds of
+ * readiness. The file claimed there has the requested format. The
+ * final line is `released\n` on claim or `expired\n` on expiry if
+ * still connected. Each \n is one LF. Release confirms authorization
+ * only. The browser can still block or cancel the save. Disconnect,
+ * cancellation, logout, restart or failure ends any pending claim.
+ * Never redirect, compress, buffer or cache this stream.
  */
 export const vCreateDocumentResponse = v.string();
-
-export const vCreatePdfBody = vDocumentRequest;
-
-export const vCreatePdfHeaders = v.object({
-  'X-Document-Account': v.optional(
-    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-  ),
-});
-
-export const vCreatePdfPath = v.object({
-  template_id: v.pipe(v.string(), v.uuid()),
-});
-
-/**
- * With sign-in off, the finished file. With sign-in on, an ASCII text/plain stream only. After generation the server immediately flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent of identity. Keep the POST open and navigate an iframe to /api/downloads/{request_id} using that ID within 15 seconds of readiness. The final line is `released\n` on claim or `expired\n` on expiry if still connected. Each \n is one LF. Release confirms authorization only. The browser can still block or cancel the save. Disconnect, cancellation, logout, restart or failure ends any pending claim. Never redirect, compress, buffer or cache this stream.
- */
-export const vCreatePdfResponse = v.string();
 
 export const vGetAttachmentHeaders = v.object({
   'Sec-Fetch-Site': v.literal('same-origin'),

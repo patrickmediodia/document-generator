@@ -61,11 +61,44 @@ data with Docker's
 [`data-root`](https://docs.docker.com/engine/daemon/#daemon-data-directory) or
 Podman's `graphroot`.
 
+### Set the download and preview limits
+
+Run one app process. Word and PDF saves share the fill queue. Each request
+takes a place before its answers arrive and releases it before conversion or
+delivery. Active fills plus waiting places give 60 places by default. The
+10-second worker deadline stays the same when you change the queue wait.
+
+| Setting in `docker/.env` | Unit | Range | Default |
+| --- | --- | --- | --- |
+| `DOCGEN_ACTIVE_FILLS` | Simultaneous fills | 1–10 | 10 |
+| `DOCGEN_WAITING_FILLS` | Extra places | 0–50 | 50 |
+| `DOCGEN_FILL_WAIT_SECONDS` | Seconds waiting for a fill | 1–10 | 10 |
+| `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF and PNG responses in flight | 1–4 | 4 |
+| `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5–10 | 10 |
+
+Each stored PDF, PDF range or thumbnail uses one transfer until sending ends.
+All templates share this limit. Display checks and saves use none. A full queue
+or a full set of transfers gives 503 `server_busy` for the next request of that kind.
+
+1. Save the previous settings. Use whole numbers, one per line, such as
+   `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.
+2. Check the limits with `docker compose -f docker/compose.yaml config`.
+   Compose may reject malformed memory values before the app starts. For
+   other invalid limits, correct the setting named at startup.
+3. Let requests finish, then repeat the start command to recreate the app.
+   A restart alone keeps the old environment.
+
+To [roll back the download change](#roll-back-the-download-change), use the
+saved settings. The earlier capacity baseline pairs four active fills
+with 5 GiB. Compare it with ten at 10 GiB before adopting the higher capacity.
+Check peak memory and worker timeouts under your workload. Other combinations
+may run out of memory or CPU.
+
 ### On a smaller computer
 
-Choose the number of converters by your free memory. At most, the app takes
-5 GB and each converter 1 GB, so two converters need up to 7 GB and four up to
-9 GB. These are ceilings, not what the app and converters normally use.
+Allow for the host as well as the containers. At the default ceiling the app
+can use 10 GiB and each converter 1 GiB, up to 12 GiB with two converters or
+14 GiB with four. These limits reserve no memory.
 
 Two converters are enough for a few people. Name what to start, each time:
 
@@ -91,14 +124,16 @@ it uses one, so another template never waits behind it.
 ### Without converters
 
 If the converters cannot be built, for example without a connection to Debian,
-start the app alone. Everything except PDF works.
+start the app alone. You can still open forms, download Word files and
+read current thumbnails and [stored previews](../user-guide/using.md#preview-a-template)
+with sign-in off.
 
 ```sh
 docker compose -f docker/compose.yaml up --build --detach --wait app
 ```
 
-The app never waits for a converter. PDFs work as soon as one has connected,
-also after it restarts.
+The app starts without waiting for a converter. A converter must connect
+before the app can prepare new blank previews or make filled PDF downloads.
 
 ## Stop, update and go back
 
@@ -125,7 +160,10 @@ For an app run [from source](#from-source), follow the source steps instead.
 3. If the old version's folder has a `.env` file, copy it to `docker/.env` in
    the new one. The file is in `docker/`, or in the main folder of a version
    that has `compose.yaml` there. Write the backup folder in it as a full path.
-4. Run the install command in the new folder.
+4. Let downloads finish, then stop the old app and converters.
+5. Run the install command in the new folder for the app and converters.
+6. Reload open tabs. Check both [fingerprint panels](../user-guide/using.md#compare-files)
+   on a known template, including when its preview fails.
 
 If you update a folder in place instead, as with `git pull`, move a `.env` file
 from the main folder into `docker/` before the install command. Compose silently ignores
@@ -140,8 +178,9 @@ you saved before the update. Check the
 
 ## Library formats
 
-The current format is 4, as in version 0.1.0. This version changes
-nothing in such a library or its copies. For format 3, follow the
+The current format is 4, as in version 0.1.0. The database and
+backup formats stay the same. The app keeps [private gallery files](gallery.md#storage-conflicts)
+beside the database. For format 3, follow the
 [upgrade steps](#a-library-from-before-version-010).
 
 Formats 1 and 2, of test versions of the app, are not upgraded. The files were
@@ -165,7 +204,10 @@ For [save](#save), [check](#check) and [restore](#restore), replace
 DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup save
 ```
 
-To go back to 0.1.0, stop the app and start that version. It keeps
+For the previous PDF-only build or any older build without thumbnail
+support, [detach the gallery](gallery.md#roll-back) before starting it.
+For compatible builds, follow [Roll back the download change](#roll-back-the-download-change).
+To go back to 0.1.0, start that version. It keeps
 later templates too. If the format changed, stop the app, save the
 current library and restore the pre-update copy **before starting the
 older version**. A restore deletes later templates. Use the name printed
@@ -177,6 +219,10 @@ DOCGEN_BACKUP_DIR=/path/to/backup uv run --locked python -m app.backup restore 2
 
 ## Go back
 
+For the previous PDF-only build or any older build without thumbnail
+support, [detach the gallery](gallery.md#roll-back)
+before either step. For compatible builds, follow
+[Roll back the download change](#roll-back-the-download-change).
 To go back from this version to 0.1.0, run only step 2: it opens the library,
 with every template. That keeps every template between any two versions that
 store the library alike. If the older version then does not start, or cannot
@@ -214,6 +260,24 @@ the older folder's guide has these commands too, build the app and `restore` in
 the older folder, as that guide writes the commands, before its install command.
 
 To return to the newer version, run its install command in its folder.
+
+## Roll back the download change
+
+For source and Compose, keep sharing off. If the target cannot purge both
+PDFs and PNGs, [detach the gallery](gallery.md#roll-back) first. Only builds
+with compatible gallery support can keep the private files, keys and retry
+records in place. For the same library format, no data restore is needed.
+
+1. Revert integrations that depend on the new download or preview API.
+2. Let active requests finish, then stop the app and converters.
+3. Restore the previous settings, including any shell overrides. With Compose,
+   use the previous Compose file and saved `docker/.env`. Check the
+   [limits](#set-the-download-and-preview-limits) with
+   `docker compose -f docker/compose.yaml config`.
+4. Switch the page, API, converters and external clients back together.
+   Start them with the previous version’s instructions.
+5. Reload open tabs and check existing templates and direct form links.
+6. Save both Word and PDF files and check their contents.
 
 ## Save
 
@@ -289,21 +353,41 @@ $ docker compose -f docker/compose.yaml run --rm backup restore 20261225-090000
 Restored copy 20261225-090000: 12 templates. It replaced 14 templates. Start the app again.
 ```
 
+### Emergency copy
+
 **If `save` makes no copy,** because the present library is damaged, keep the
 library as it is before you restore. With the app stopped, this copies the
-database and every file into a new folder inside your backup folder, named by
-the time:
+database, its recovery files and all uploads into a new folder named by the
+time. Use these exclusions even after rollback. Keep any
+[conflicting files](gallery.md#storage-conflicts) safe separately. If the
+command fails, keep the app stopped and resolve the error before restoring.
 
 ```sh
 docker compose -f docker/compose.yaml stop app
-docker compose -f docker/compose.yaml run --rm --entrypoint cp backup -r /data "/backup/library-$(date +%Y%m%d-%H%M%S)"
+docker compose -f docker/compose.yaml run --rm --entrypoint python backup -c '
+import shutil
+import sys
+
+def exclude(path, names):
+    gallery = {"gallery", "gallery.owner", "gallery.key", "gallery.key.part", "gallery.retired"}
+    return gallery if path == "/data" else set()
+
+shutil.copytree("/data", sys.argv[1], symlinks=True, ignore=exclude)
+' "/backup/library-$(date +%Y%m%d-%H%M%S)"
 ```
+
+From source, run the same Python code with `python -c` as the app user.
+Replace both `/data` paths with the absolute data directory and `/backup`
+with your private backup folder. If `files` is a link, copy its target
+separately while the app is stopped. The command preserves only the link.
 
 `restore` cannot use that folder, but each uploaded file is in it, under
 `files/`, named by its fingerprint and without an ending. To upload one again,
 copy it to a name that ends in `.docx`. The folder holds private documents and, like the rest of the
 backup folder, belongs to the app's user: open or delete it with `sudo`, or with
 `podman unshare` on Podman without root. Delete it when you no longer need it.
+
+### Restore limits and interruptions
 
 A damaged copy, or one of a newer version, is refused and the library stays as it
 was.
@@ -325,7 +409,7 @@ both databases, and for the files that the library lacks, until it ends.
 A change that was interrupted leaves a journal beside the database, which
 `restore` never deletes while SQLite cannot apply it. If a disk is full, make
 room and restore again. If it stays, for a failing disk or a missing permission,
-keep the library as it is with the [copy command above](#restore), which reports
+keep the library as it is with the [emergency copy](#emergency-copy), which reports
 what it cannot read and copies the rest. Then rename the journal and its
 database, so that the two stay together and may still be repaired, and restore
 again. This is for the journal that ends in `-journal`. If `restore` named one
@@ -351,7 +435,7 @@ docker compose -f docker/compose.yaml run --rm --entrypoint rm backup /data/kept
   ID. **Delete nothing yet.** A newer version of the app may have made it, and
   can still read it: if you went back from one, run the install command in its
   folder again. If no newer version made it, keep the library as it is, with the
-  [copy command above](#restore), then [restore](#restore) an earlier copy that
+  [emergency copy](#emergency-copy), then [restore](#restore) an earlier copy that
   has the template. Without such a copy, delete it by its ID, also from the
   recycle bin, and upload its file again:
 
@@ -374,7 +458,7 @@ only when there is something to clean up, so check now and then with
 `check library`, which always looks.
 
 Stop the app and keep the library as it is, with the
-[copy command above](#restore). Then [restore](#restore) an earlier copy, and
+[emergency copy](#emergency-copy). Then [restore](#restore) an earlier copy, and
 upload the files that were added since from the folder that you kept.
 
 Without an earlier copy, begin an empty library and upload every file again from

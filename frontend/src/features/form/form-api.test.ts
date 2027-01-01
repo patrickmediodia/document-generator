@@ -177,7 +177,7 @@ test.each([
   {
     send: (signal: AbortSignal) =>
       createDocument({id: addressBreakingId, format: 'pdf'}, {}, signal),
-    sent: `POST /api/templates/${encoded}/pdfs`,
+    sent: `POST /api/templates/${encoded}/documents`,
   },
 ])('encodes the ID in $sent', async ({send, sent}) => {
   serveApi(() => Response.error());
@@ -247,7 +247,10 @@ test('sends the answers and gives the bytes that came', async () => {
   expect(Object.fromEntries(sent?.headers ?? [])).toStrictEqual({
     'content-type': 'application/json',
   });
-  expect(JSON.parse(String(await sent?.text()))).toStrictEqual({answers});
+  expect(JSON.parse(String(await sent?.text()))).toStrictEqual({
+    format: 'word',
+    answers,
+  });
 });
 
 test.each([

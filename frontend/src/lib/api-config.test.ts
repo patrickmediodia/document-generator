@@ -4,6 +4,8 @@ import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import {listTemplates} from '@/api/sdk.gen';
 
+import {TransportFailure} from './api-config';
+
 import {serveApi} from './api-server.test-helper';
 import {ended} from './ended.test-helper';
 
@@ -89,4 +91,32 @@ test('keeps a refusal whose other name is not one', async () => {
     code: 'x',
     message: 'Why.',
   });
+});
+
+test('lets no request follow a redirect or use a cache', async () => {
+  vi.useRealTimers();
+  const sent = vi.fn<typeof fetch>(() =>
+    Promise.resolve(Response.json({templates: []})),
+  );
+  vi.stubGlobal('fetch', sent);
+
+  await listTemplates({throwOnError: true});
+
+  expect(sent.mock.lastCall?.[1]).toMatchObject({
+    cache: 'no-store',
+    redirect: 'error',
+  });
+});
+
+test('tells a lost network from an answer that it refuses', async () => {
+  vi.useRealTimers();
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+  await expect(listTemplates({throwOnError: true})).rejects.toBeInstanceOf(
+    TransportFailure,
+  );
+
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({})));
+  await expect(listTemplates({throwOnError: true})).rejects.not.toBeInstanceOf(
+    TransportFailure,
+  );
 });

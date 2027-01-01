@@ -207,8 +207,8 @@ class _Uploads(_Queue):
 class _Documents(_Queue):
     """The numbers of the queue of documents."""
 
-    places = 54
-    turns = 4
+    places = 60
+    turns = 10
 
 
 _SETTINGS = hypothesis.settings(

@@ -13,7 +13,7 @@ import type {ReactElement, RefObject} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
 
-import type {DocumentFormat} from '../form-api';
+import type {DocumentFormat} from '@/api/types.gen';
 
 const buttons = {
   word: {label: 'Download Word file', appearance: 'primary'},

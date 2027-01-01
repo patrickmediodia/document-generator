@@ -168,9 +168,15 @@ export type DateField = {
 };
 
 /**
+ * DocumentFormat
+ */
+export type DocumentFormat = 'word' | 'pdf';
+
+/**
  * DocumentRequest
  */
 export type DocumentRequest = {
+  format: DocumentFormat;
   /**
    * Answers
    */
@@ -224,7 +230,9 @@ export type ErrorCode =
   | 'answers_too_large'
   | 'invalid_answers'
   | 'conversion_failed'
-  | 'converter_unavailable';
+  | 'converter_unavailable'
+  | 'preview_pending'
+  | 'preview_unavailable';
 
 /**
  * Notice
@@ -732,6 +740,162 @@ export type GetTemplateResponses = {
 export type GetTemplateResponse =
   GetTemplateResponses[keyof GetTemplateResponses];
 
+export type GetPreviewData = {
+  body?: never;
+  headers: {
+    'X-Preview': '1';
+    /**
+     * Check the quoted strong ETag from this attempt without transferring
+     * the file. Send once without Range or If-Range. Recheck access and
+     * readiness before comparing. A check never returns file bytes.
+     */
+    'X-Preview-Check'?: string;
+    /**
+     * Required by the access guard with a live sign-in. Cannot enable this local-only read.
+     */
+    'X-Document-Account'?: string;
+    /**
+     * Request one byte range under RFC 9110 section 14. Use bytes=start-end,
+     * bytes=start- or bytes=-count. Positions start at zero and include both
+     * ends. Clip the end or suffix to the PDF length. Ignore malformed,
+     * repeated, multiple or unsupported ranges and return the full PDF.
+     */
+    Range?: string;
+    /**
+     * Supply the exact strong ETag from this attempt. Ignore If-Range without
+     * Range. If supplied without a single strong match, including a date or
+     * weak tag, ignore Range and return the full current PDF after access checks.
+     */
+    'If-Range'?: string;
+  };
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}/preview';
+};
+
+export type GetPreviewErrors = {
+  /**
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * request_not_allowed for a refused source or for a valid signed-in account on this local-only operation. With a live session, a missing, repeated, malformed or different account header still returns account_changed.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID, or it is in the recycle bin.
+   */
+  404: ErrorResponse;
+  /**
+   * preview_pending while preparation is queued or running. Otherwise preview_unavailable if this file is missing, stale, damaged or failed preparation, or if X-Preview-Check no longer matches.
+   */
+  409: ErrorResponse;
+  /**
+   * invalid_request for a valid single range starting at or beyond the PDF length or a zero suffix. Content-Range gives the full length.
+   */
+  416: ErrorResponse;
+  /**
+   * invalid_request for an invalid template ID, any query or body, a malformed or repeated X-Preview-Check, a check combined with Range or If-Range, or a missing, repeated or invalid X-Preview header.
+   */
+  422: ErrorResponse;
+  /**
+   * storage_unavailable if the store is unavailable, or server_busy if no transfer slot is free.
+   */
+  503: ErrorResponse;
+};
+
+export type GetPreviewError = GetPreviewErrors[keyof GetPreviewErrors];
+
+export type GetPreviewResponses = {
+  /**
+   * The full PDF when Range is absent or ignored. Content-Length counts all bytes.
+   */
+  200: Blob | File;
+  /**
+   * X-Preview-Check matches the current file and local access. No body.
+   */
+  204: void;
+  /**
+   * One satisfiable byte range. Content-Length counts only the returned bytes.
+   */
+  206: Blob | File;
+};
+
+export type GetPreviewResponse = GetPreviewResponses[keyof GetPreviewResponses];
+
+export type GetThumbnailData = {
+  body?: never;
+  headers: {
+    'X-Thumbnail': '1';
+    /**
+     * Check the quoted strong ETag from this attempt without transferring
+     * the file. Send once without Range or If-Range. Recheck access and
+     * readiness before comparing. A check never returns file bytes.
+     */
+    'X-Preview-Check'?: string;
+    /**
+     * Required by the access guard with a live sign-in. Cannot enable this local-only read.
+     */
+    'X-Document-Account'?: string;
+  };
+  path: {
+    /**
+     * Template Id
+     */
+    template_id: string;
+  };
+  query?: never;
+  url: '/api/templates/{template_id}/thumbnail';
+};
+
+export type GetThumbnailErrors = {
+  /**
+   * Sign-in is on, and nobody is signed in or the session has ended.
+   */
+  401: ErrorResponse;
+  /**
+   * request_not_allowed for a refused source or for a valid signed-in account on this local-only operation. With a live session, a missing, repeated, malformed or different account header still returns account_changed.
+   */
+  403: ErrorResponse;
+  /**
+   * No template has this ID, or it is in the recycle bin.
+   */
+  404: ErrorResponse;
+  /**
+   * preview_pending while preparation is queued or running. Otherwise preview_unavailable if this file is missing, stale, damaged or failed preparation, or if X-Preview-Check no longer matches. A failed thumbnail leaves a ready PDF readable.
+   */
+  409: ErrorResponse;
+  /**
+   * invalid_request for an invalid template ID, any query or body, a malformed or repeated X-Preview-Check, a check combined with Range or If-Range, or a missing, repeated or invalid X-Thumbnail header.
+   */
+  422: ErrorResponse;
+  /**
+   * storage_unavailable if the store is unavailable, or server_busy if no transfer slot is free.
+   */
+  503: ErrorResponse;
+};
+
+export type GetThumbnailError = GetThumbnailErrors[keyof GetThumbnailErrors];
+
+export type GetThumbnailResponses = {
+  /**
+   * A PNG of at most 512 by 512 pixels and 128 KiB.
+   */
+  200: Blob | File;
+  /**
+   * X-Preview-Check matches the current file and local access. No body.
+   */
+  204: void;
+};
+
+export type GetThumbnailResponse =
+  GetThumbnailResponses[keyof GetThumbnailResponses];
+
 export type CreateDocumentData = {
   body: DocumentRequest;
   headers?: {
@@ -768,7 +932,7 @@ export type CreateDocumentErrors = {
    */
   413: ErrorResponse;
   /**
-   * The request or an answer was rejected.
+   * invalid_request for a missing or invalid format. The request or an answer can also be rejected. Only PDF can return conversion_failed.
    */
   422: ErrorResponse;
   /**
@@ -776,7 +940,7 @@ export type CreateDocumentErrors = {
    */
   500: ErrorResponse;
   /**
-   * The template store is unavailable, too many documents are being made, or documents cannot be filled just now. With sign-in on, server_busy also applies if two outputs across both formats are already active, from admission through transfer.
+   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or, for PDF only, no converter is connected (converter_unavailable). With sign-in on, server_busy also applies if two outputs across both formats are already active, from admission through transfer.
    */
   503: ErrorResponse;
 };
@@ -786,73 +950,28 @@ export type CreateDocumentError =
 
 export type CreateDocumentResponses = {
   /**
-   * With sign-in off, the finished file. With sign-in on, an ASCII text/plain stream only. After generation the server immediately flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent of identity. Keep the POST open and navigate an iframe to /api/downloads/{request_id} using that ID within 15 seconds of readiness. The final line is `released\n` on claim or `expired\n` on expiry if still connected. Each \n is one LF. Release confirms authorization only. The browser can still block or cancel the save. Disconnect, cancellation, logout, restart or failure ends any pending claim. Never redirect, compress, buffer or cache this stream.
+   * With sign-in off, the finished file. word returns a Word document
+   * (.docx) with Content-Type
+   * application/vnd.openxmlformats-officedocument.wordprocessingml.document.
+   * pdf returns a PDF (.pdf) with Content-Type application/pdf.
+   *
+   * With sign-in on, either format returns an ASCII text/plain stream
+   * and no file bytes. After generation the server immediately flushes
+   * `ready <id>\n` with a fresh random lowercase UUIDv4 independent of
+   * identity. Keep the POST open and navigate an iframe to
+   * /api/downloads/{request_id} using that ID within 15 seconds of
+   * readiness. The file claimed there has the requested format. The
+   * final line is `released\n` on claim or `expired\n` on expiry if
+   * still connected. Each \n is one LF. Release confirms authorization
+   * only. The browser can still block or cancel the save. Disconnect,
+   * cancellation, logout, restart or failure ends any pending claim.
+   * Never redirect, compress, buffer or cache this stream.
    */
   200: Blob | File;
 };
 
 export type CreateDocumentResponse =
   CreateDocumentResponses[keyof CreateDocumentResponses];
-
-export type CreatePdfData = {
-  body: DocumentRequest;
-  headers?: {
-    /**
-     * Required with a live sign-in. Use the account_tag that the page opened the work with.
-     */
-    'X-Document-Account'?: string;
-  };
-  path: {
-    /**
-     * Template Id
-     */
-    template_id: string;
-  };
-  query?: never;
-  url: '/api/templates/{template_id}/pdfs';
-};
-
-export type CreatePdfErrors = {
-  /**
-   * Sign-in is on, and nobody is signed in or the session has ended.
-   */
-  401: ErrorResponse;
-  /**
-   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
-   */
-  403: ErrorResponse;
-  /**
-   * No template has this ID, or it is in the recycle bin.
-   */
-  404: ErrorResponse;
-  /**
-   * The answers are too large.
-   */
-  413: ErrorResponse;
-  /**
-   * The request or an answer was rejected, or the document cannot be made into a PDF.
-   */
-  422: ErrorResponse;
-  /**
-   * The file of the template is missing or damaged.
-   */
-  500: ErrorResponse;
-  /**
-   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. With sign-in on, server_busy also applies if two outputs across both formats are already active, from admission through transfer.
-   */
-  503: ErrorResponse;
-};
-
-export type CreatePdfError = CreatePdfErrors[keyof CreatePdfErrors];
-
-export type CreatePdfResponses = {
-  /**
-   * With sign-in off, the finished file. With sign-in on, an ASCII text/plain stream only. After generation the server immediately flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent of identity. Keep the POST open and navigate an iframe to /api/downloads/{request_id} using that ID within 15 seconds of readiness. The final line is `released\n` on claim or `expired\n` on expiry if still connected. Each \n is one LF. Release confirms authorization only. The browser can still block or cancel the save. Disconnect, cancellation, logout, restart or failure ends any pending claim. Never redirect, compress, buffer or cache this stream.
-   */
-  200: Blob | File;
-};
-
-export type CreatePdfResponse = CreatePdfResponses[keyof CreatePdfResponses];
 
 export type GetAttachmentData = {
   body?: never;

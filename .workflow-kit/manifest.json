@@ -1,9 +1,11 @@
 {
   "checksums": {
-    ".agents/skills/drive-to-completion/SKILL.md": "f7a63b60dbeb3d209de411697e626c88f599255d7c736198d66f11b43bd2586f",
+    ".agents/skills/drive-to-completion/SKILL.md": "99eced086daf925eb13f216fd5fa6ebfd861d0ce16dbc2b06cb808b34ac1fcce",
     ".agents/skills/drive-to-completion/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
     ".agents/skills/pause-work/SKILL.md": "eacc21a01577b410b4e98753c1925b8dabd9755e6d1fbb89194c70f78cac1b5b",
     ".agents/skills/pause-work/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+    ".agents/skills/prepare-release/SKILL.md": "5fb7282320690f5c0b172423b1473331c4bf35d0330b25f9d24d8245bec27a40",
+    ".agents/skills/prepare-release/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
     ".agents/skills/resume-work/SKILL.md": "fe84ae29ef7ceb1249c04d5c5d8a944db4fdfed6793c54e92709fbfbbb2f0870",
     ".agents/skills/resume-work/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
     ".agents/skills/review-artifact/SKILL.md": "ed45b42bf29dc93343303732fe180f4960f433e39904fb5bedb10648604a2435",
@@ -21,10 +23,12 @@
     ".claude/agents/reviewer.md": "ecbc412b3dc024d77c1b4c515b6097aba1ea9bef890e5726e537249b355f52e2",
     ".claude/agents/synthesizer.md": "d6c977c9d463697a6d7f884400ac99de68c17bfce21460bc37adce6ad53fb9fa",
     ".claude/agents/verifier.md": "b927406bc98ab125a493393c4701ecd65c8fc1ba07631b36d3762b493478c23e",
-    ".claude/skills/drive-to-completion/SKILL.md": "f7a63b60dbeb3d209de411697e626c88f599255d7c736198d66f11b43bd2586f",
+    ".claude/skills/drive-to-completion/SKILL.md": "99eced086daf925eb13f216fd5fa6ebfd861d0ce16dbc2b06cb808b34ac1fcce",
     ".claude/skills/drive-to-completion/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
     ".claude/skills/pause-work/SKILL.md": "eacc21a01577b410b4e98753c1925b8dabd9755e6d1fbb89194c70f78cac1b5b",
     ".claude/skills/pause-work/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+    ".claude/skills/prepare-release/SKILL.md": "5fb7282320690f5c0b172423b1473331c4bf35d0330b25f9d24d8245bec27a40",
+    ".claude/skills/prepare-release/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
     ".claude/skills/resume-work/SKILL.md": "fe84ae29ef7ceb1249c04d5c5d8a944db4fdfed6793c54e92709fbfbbb2f0870",
     ".claude/skills/resume-work/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
     ".claude/skills/review-artifact/SKILL.md": "ed45b42bf29dc93343303732fe180f4960f433e39904fb5bedb10648604a2435",
@@ -70,7 +74,7 @@
     ".workflow-kit/workflow/testing.md": "d21aa201aac777261fd5f7fbe3ea9b6c0df7306c29001232ff3718b559397318",
     ".workflow-kit/workflow/verification.md": "51a38a08b6647f4035b7825b5d2d5cef2044903efb6ad88f7faeafe4a6f80063"
   },
-  "commit": "b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de",
+  "commit": "e02dafc0a2e550cc94f6048828851504f2c28988",
   "components": [
     "templates",
     "github",
@@ -84,7 +88,7 @@
     "separator": false
   },
   "previous": {
-    "commit": "d300abc70d519ad10f8f0b9da3039a7b30f15d5f",
+    "commit": "b40a5bfe5f6f1ddc5316368e82bddc05d5ff05de",
     "components": [
       "templates",
       "github",
@@ -92,9 +96,9 @@
       "codex",
       "claude"
     ],
-    "version": "v0.5.1"
+    "version": "v0.5.2"
   },
   "repository": "patrickmediodia/workflow-kit",
   "schema": 1,
-  "version": "v0.5.2"
+  "version": "v0.6.0"
 }

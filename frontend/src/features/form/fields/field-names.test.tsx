@@ -33,6 +33,7 @@ test('keeps punctuation and property names in the answers', async () => {
   const last = (await requests()).at(-1);
   const body: unknown = JSON.parse((await last?.text()) ?? 'null');
   expect(body).toStrictEqual({
+    format: 'word',
     answers: Object.fromEntries(
       names.map((name) => [`name:${name}`, `For ${name}`]),
     ),

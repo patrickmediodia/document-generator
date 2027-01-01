@@ -2,6 +2,7 @@
 
 import pathlib
 
+import pydantic
 import pytest
 
 from app import config
@@ -171,3 +172,70 @@ def test_says_why_a_limit_is_refused(
         f" gigabytes, not {shown}. Nothing was changed. Correct it, or leave"
         " it unset for 50."
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "invalid"),
+    [
+        ("DOCGEN_ACTIVE_FILLS", "0"),
+        ("DOCGEN_APP_MEMORY_GIB", "4"),
+        ("DOCGEN_APP_MEMORY_GIB", "11"),
+        ("DOCGEN_ACTIVE_FILLS", "11"),
+        ("DOCGEN_WAITING_FILLS", "-1"),
+        ("DOCGEN_WAITING_FILLS", "51"),
+        ("DOCGEN_FILL_WAIT_SECONDS", "0"),
+        ("DOCGEN_FILL_WAIT_SECONDS", "11"),
+        ("DOCGEN_BLANK_PDF_TRANSFERS", "0"),
+        ("DOCGEN_BLANK_PDF_TRANSFERS", "5"),
+        *(
+            ("DOCGEN_ACTIVE_FILLS", text)
+            for text in ["+1", " 1", "1.0", "1_0", "\uff11", "9" * 4301, "1\n"]
+        ),
+    ],
+)
+def test_refuses_invalid_capacity_at_startup(
+    monkeypatch: pytest.MonkeyPatch, name: str, invalid: str
+) -> None:
+    """Checks that startup names the setting that needs correction."""
+    monkeypatch.setenv(name, invalid)
+    with pytest.raises(pydantic.ValidationError, match=name):
+        config.read_settings()
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_capacity_defaults(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    """Checks unset and empty settings."""
+    for name in (
+        "DOCGEN_ACTIVE_FILLS",
+        "DOCGEN_WAITING_FILLS",
+        "DOCGEN_FILL_WAIT_SECONDS",
+        "DOCGEN_BLANK_PDF_TRANSFERS",
+        "DOCGEN_APP_MEMORY_GIB",
+    ):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    settings = config.read_settings()
+    assert settings.active_fills == 10
+    assert settings.waiting_fills == 50
+    assert settings.fill_wait_seconds == 10
+    assert settings.blank_pdf_transfers == 4
+    assert settings.app_memory_gib == 10
+
+
+def test_capacity_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks independent capacity overrides at the lower bounds."""
+    monkeypatch.setenv("DOCGEN_ACTIVE_FILLS", "1")
+    monkeypatch.setenv("DOCGEN_WAITING_FILLS", "0")
+    monkeypatch.setenv("DOCGEN_FILL_WAIT_SECONDS", "1")
+    monkeypatch.setenv("DOCGEN_BLANK_PDF_TRANSFERS", "1")
+    monkeypatch.setenv("DOCGEN_APP_MEMORY_GIB", "5")
+    settings = config.read_settings()
+    assert settings.active_fills == 1
+    assert settings.waiting_fills == 0
+    assert settings.fill_wait_seconds == 1
+    assert settings.blank_pdf_transfers == 1
+    assert settings.app_memory_gib == 5

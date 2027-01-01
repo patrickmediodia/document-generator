@@ -1,6 +1,6 @@
 /* Describes what happened to the document or its template. */
 import type {Message} from '@/components/message';
-import type {TemplateName} from '@/api/types.gen';
+import type {DocumentFormat, TemplateName} from '@/api/types.gen';
 import {isolated} from '@/lib/isolate-name';
 import {
   backWords,
@@ -8,7 +8,6 @@ import {
   deletedForGoodWords,
 } from '@/lib/template-words';
 
-import type {DocumentFormat} from '../form-api';
 import type {BinOutcome} from '../use-restore-template';
 import type {Outcome} from './use-download';
 
