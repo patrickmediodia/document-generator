@@ -1,6 +1,8 @@
 """Counts the places that each person and the whole installation have taken."""
 
 import collections
+from collections.abc import Iterator
+import contextlib
 
 from app import api_models
 from app import errors
@@ -50,6 +52,22 @@ class Places:
                 api_models.ErrorCode.SERVER_BUSY, self._all_full
             )
         self._taken[person] += 1
+
+    @contextlib.contextmanager
+    def hold(self, person: str) -> Iterator[None]:
+        """Holds one of a person's places for a block.
+
+        Yields:
+            Nothing. The place is free again after the block.
+
+        Raises:
+            errors.RefusedError: A limit is reached.
+        """
+        self.take(person)
+        try:
+            yield
+        finally:
+            self.give_back(person)
 
     def give_back(self, person: str) -> None:
         """Frees one place that the person holds."""

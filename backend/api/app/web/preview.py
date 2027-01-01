@@ -13,7 +13,7 @@ from starlette import types
 
 from app import api_models
 from app import errors
-from app.authentication import previews
+from app.authentication import installation
 from app.library import gallery_reader
 from app.processing import departure
 from app.processing import uploads
@@ -133,7 +133,7 @@ class Transfer(fastapi.Response):
             return contextlib.nullcontext()
         if self._slots.locked():
             raise errors.RefusedError(
-                api_models.ErrorCode.SERVER_BUSY, previews.BUSY
+                api_models.ErrorCode.SERVER_BUSY, installation.PREVIEWS_BUSY
             )
         return self._slots
 

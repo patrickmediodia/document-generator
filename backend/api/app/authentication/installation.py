@@ -13,9 +13,15 @@ from joserfc import jwk
 
 from app import config as app_config
 from app.authentication import downloads
-from app.authentication import previews
+from app.authentication import places
 from app.authentication import registry
 from app.authentication import settings
+
+PREVIEWS_BUSY = "Many previews are being sent. Try again later."
+_OWN_PREVIEWS_FULL = (
+    "You already have several previews loading. Wait for one to finish, then "
+    "try again."
+)
 
 
 class Installation:
@@ -32,7 +38,9 @@ class Installation:
         self.cookie_key = secrets.token_urlsafe(32)
         self.registry = registry.Registry()
         self.outputs = downloads.Outputs(transfers_per_person, transfers)
-        self.previews = previews.Previews(transfers_per_person, transfers)
+        self.previews = places.Places(
+            transfers_per_person, transfers, _OWN_PREVIEWS_FULL, PREVIEWS_BUSY
+        )
         # Authlib's debug messages can include a PKCE verifier.
         logging.getLogger("authlib.integrations.base_client.sync_app").setLevel(
             logging.WARNING

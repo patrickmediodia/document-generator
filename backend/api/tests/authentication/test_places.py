@@ -1,4 +1,4 @@
-"""Checks how many stored reads members can have in progress."""
+"""Checks how many places one person and everyone can hold."""
 
 import contextlib
 
@@ -6,16 +6,17 @@ import pytest
 
 from app import api_models
 from app import errors
-from app.authentication import previews
+from app.authentication import places
 
-_OWN = (
-    "You already have several previews loading. Wait for one to finish, then "
-    "try again."
-)
-_EVERYONE = "Many previews are being sent. Try again later."
+_OWN = "You hold all your places."
+_EVERYONE = "Every place is held."
 
 
-def _busy(pool: previews.Previews, person: str, message: str) -> None:
+def _places(per_person: int, overall: int) -> places.Places:
+    return places.Places(per_person, overall, _OWN, _EVERYONE)
+
+
+def _busy(pool: places.Places, person: str, message: str) -> None:
     with pytest.raises(errors.RefusedError) as refused, pool.hold(person):
         pytest.fail("A place was free.")
     assert refused.value.code == api_models.ErrorCode.SERVER_BUSY
@@ -24,7 +25,7 @@ def _busy(pool: previews.Previews, person: str, message: str) -> None:
 
 def test_limits_each_person_before_everyone() -> None:
     """Names the person's own limit, and otherwise nothing about anyone."""
-    pool = previews.Previews(2, 3)
+    pool = _places(2, 3)
     with pool.hold("first"), pool.hold("first"):
         _busy(pool, "first", _OWN)
         with pool.hold("second"):
@@ -32,9 +33,9 @@ def test_limits_each_person_before_everyone() -> None:
             _busy(pool, "first", _OWN)
 
 
-def test_frees_a_place_however_the_read_ends() -> None:
-    """A finished and a failed read both give their place back."""
-    pool = previews.Previews(1, 1)
+def test_frees_a_place_however_the_block_ends() -> None:
+    """A finished and a failed block both give their place back."""
+    pool = _places(1, 1)
     for error in (None, OSError, None):
         with (
             contextlib.suppress(OSError),
