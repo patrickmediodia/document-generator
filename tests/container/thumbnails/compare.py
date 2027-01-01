@@ -94,9 +94,9 @@ _PAGE_WORDS_IN_ANY_ORDER = {
     "narrow": _SAFE,
     "sections": _SAFE,
     "missing": _SAFE,
-    "two": _SAFE,
     "ambiguous": _SAFE,
     "continuous": _SAFE,
+    "deleted-break": _SAFE,
     "controls": [
         [*_PLAIN, "APRIL", "SECOND", "\u2612", "SHOWN", "STATIC"],
         ["LAST"],

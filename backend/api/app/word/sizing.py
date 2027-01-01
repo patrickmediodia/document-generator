@@ -14,23 +14,36 @@ _WORD = markup.WORD
 MIN_TWIPS = 2 * 1440
 MAX_TWIPS = 22 * 1440
 _WRITER_DEFAULT_SIDES = ("12240", "15840")
+_UNKNOWN_SIDES = ("", "")
+_ABOVE_A_BREAK_IN_THE_BODY = [
+    f"{_WORD}{name}" for name in ("pPr", "p", "body", "document")
+]
 _WHOLE_NUMBER = re.compile("[1-9][0-9]{3,4}")
 
 
-def _writers_first_section(body: etree._Element) -> etree._Element | None:
-    """Returns the section that Writer takes page one from."""
-    for section in body.iterfind(f".//{_WORD}pPr/{_WORD}sectPr"):
-        if next(section.iterancestors(f"{_WORD}txbxContent"), None) is None:
-            return section
-    return next(body.iterchildren(f"{_WORD}sectPr", reversed=True), None)
+def _page_one_sides(body: etree._Element) -> tuple[str, str]:
+    """Returns the width and height of page one in twips.
 
-
-def _writers_sides(section: etree._Element | None) -> tuple[str, str]:
-    """Returns the width and height that Writer gives a section."""
-    sizes = [] if section is None else section.findall(f"{_WORD}pgSz")
+    Writer skips some sections and sizes that do not stand where Word puts
+    them, so both are empty for those.
+    """
+    # Any namespace, because Writer also reads those of Strict Open XML.
+    section = next(body.iter("{*}sectPr"), None)
+    if section is None:
+        return _WRITER_DEFAULT_SIDES
+    above = [node.tag for node in section.iterancestors()]
+    if section is not body[-1] and above != _ABOVE_A_BREAK_IN_THE_BODY:
+        return _UNKNOWN_SIDES
+    sizes = [
+        size
+        for size in section.iter("{*}pgSz")
+        if next(size.iterancestors(f"{_WORD}sectPrChange"), None) is None
+    ]
     if not sizes:
         return _WRITER_DEFAULT_SIDES
-    return sizes[-1].get(f"{_WORD}w", ""), sizes[-1].get(f"{_WORD}h", "")
+    if len(sizes) > 1 or sizes[0].getparent() is not section:
+        return _UNKNOWN_SIDES
+    return sizes[0].get(f"{_WORD}w", ""), sizes[0].get(f"{_WORD}h", "")
 
 
 def _is_usable(side: str) -> bool:
@@ -49,7 +62,7 @@ def dimensions(document: bytes) -> bytes:
     body = root.find(f"{_WORD}body")
     if body is None:
         return b""
-    sides = _writers_sides(_writers_first_section(body))
+    sides = _page_one_sides(body)
     return " ".join(sides).encode() if all(map(_is_usable, sides)) else b""
 
 

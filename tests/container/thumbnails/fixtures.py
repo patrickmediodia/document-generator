@@ -328,6 +328,7 @@ def gallery_copy(data: bytes) -> bytes:
 
 def _cases() -> dict[str, tuple[bytes, bytes]]:
     """Returns uploads paired with expected twips or empty bytes to skip."""
+    deleted_mark = '<w:rPr><w:del w:id="1" w:author="EDITOR"/></w:rPr>'
     normal = section("12240", 15840)
     wide = section("15840", 12240, "landscape")
     continuous = wide.replace(
@@ -351,12 +352,16 @@ def _cases() -> dict[str, tuple[bytes, bytes]]:
         "narrow": (fixture(section("5760", 11520)), b"5760 11520"),
         "sections": (fixture(wide, split=True), b"15840 12240"),
         "missing": (fixture(""), b"12240 15840"),
-        "two": (fixture(normal + wide), b"15840 12240"),
+        "two": (fixture(normal + wide), b""),
         "ambiguous": (
             fixture(section("12240", 15840, "landscape")),
             b"12240 15840",
         ),
         "continuous": (fixture(continuous, split=True), b"15840 12240"),
+        "deleted-break": (
+            fixture(deleted_mark + wide, split=True),
+            b"15840 12240",
+        ),
         "controls": (fixture(normal, _controls()), b"12240 15840"),
         "date": (fixture(normal, _SPACE + date_field), b"12240 15840"),
         "fields": (fixture(normal, _fields()), b"12240 15840"),

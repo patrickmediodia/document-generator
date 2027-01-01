@@ -7,6 +7,7 @@ import uuid
 import controlled_time
 import documents
 import filled
+import gallery_copies
 import pytest
 
 from app import errors
@@ -86,12 +87,33 @@ def _kind(kind: str) -> str:
 
 
 _TALL = _section(_size("5760", "11520"))
-_BOXED = (
-    "<w:p><w:r><w:pict>"
-    '<v:textbox xmlns:v="urn:schemas-microsoft-com:vml"><w:txbxContent>'
-    + _break(_TALL)
-    + "</w:txbxContent></v:textbox></w:pict></w:r></w:p>"
-)
+_TRACKED = ("ins", "del", "moveTo", "moveFrom")
+
+
+def _marked(mark: str) -> str:
+    """Returns a break whose paragraph mark is tracked."""
+    return _break(f'<w:rPr><w:{mark} w:id="1" w:author="a"/></w:rPr>' + _TALL)
+
+
+def _alternative(content: str) -> str:
+    return (
+        '<mc:AlternateContent><mc:Choice Requires="w14">'
+        f"{content}</mc:Choice></mc:AlternateContent>"
+    )
+
+
+def _cell(content: str) -> str:
+    return f"<w:tbl><w:tr><w:tc>{content}</w:tc></w:tr></w:tbl>"
+
+
+def _boxed(content: str) -> str:
+    return (
+        "<w:p><w:r><w:pict>"
+        '<v:textbox xmlns:v="urn:schemas-microsoft-com:vml"><w:txbxContent>'
+        f"{content}</w:txbxContent></v:textbox></w:pict></w:r></w:p>"
+    )
+
+
 _SIZES = {
     "no section": ("", b"12240 15840"),
     "no size": (_section(""), b"12240 15840"),
@@ -130,17 +152,12 @@ _SIZES = {
         ),
         b"15840 12240",
     ),
-    "break in a table cell": (
-        "<w:tbl><w:tr><w:tc>"
-        + _break(_TALL)
-        + "</w:tc></w:tr></w:tbl>"
-        + _LETTER,
-        b"5760 11520",
-    ),
-    "break in a text box": (_BOXED + _LETTER, b"12240 15840"),
-    "two final sections": (_TALL + _LETTER, b"12240 15840"),
-    "two sizes": (
-        _section(_size("5760", "11520") + _size("15840", "12240")),
+    **{
+        f"paragraph mark {mark}": (_marked(mark) + _LETTER, b"5760 11520")
+        for mark in _TRACKED
+    },
+    "wrapped later section": (
+        _FIRST_WIDE + _alternative(_TALL),
         b"15840 12240",
     ),
 }
@@ -172,11 +189,60 @@ def test_unusable_size(size: str) -> None:
     assert sizing.dimensions(documents.docx(_section(size))) == b""
 
 
-def test_keeps_the_pdf() -> None:
-    """An unusable page size leaves the published PDF intact."""
+_FIRST = _break(_TALL)
+# Writer also reads the names of Strict Open XML.
+_STRICT = 'xmlns:s="http://purl.oclc.org/ooxml/wordprocessingml/main"'
+_STRICT_SIZE = f'<s:pgSz {_STRICT} s:w="5760" s:h="11520"/>'
+_UNUSUAL_PLACES = {
+    **{
+        f"break in {change}": (
+            f'<w:{change} w:id="1" w:author="a">{_FIRST}</w:{change}>' + _LETTER
+        )
+        for change in _TRACKED
+    },
+    "break in alternative content": _alternative(_FIRST) + _LETTER,
+    "break in a table cell": _cell(_FIRST) + _LETTER,
+    "break in a text box": _boxed(_FIRST) + _LETTER,
+    "break in an unknown element": f"<w:unknown>{_FIRST}</w:unknown>" + _LETTER,
+    "alternative section in a break": _break(_alternative(_TALL)) + _LETTER,
+    "alternative final section": _alternative(_TALL),
+    "alternative size": _section(_alternative(_size("5760", "11520"))),
+    "strict size": _section(_STRICT_SIZE),
+    "strict section": f"<s:sectPr {_STRICT}>{_STRICT_SIZE}</s:sectPr>",
+    "two final sections": _TALL + _LETTER,
+    "text after the final section": _TALL + documents.paragraph("after"),
+    "two sizes": _section(_size("5760", "11520") + _size("15840", "12240")),
+}
+
+
+@pytest.mark.parametrize("body", _UNUSUAL_PLACES.values(), ids=_UNUSUAL_PLACES)
+def test_unusual_place(body: str) -> None:
+    """A section or size that Writer may skip gets no picture."""
+    assert sizing.dimensions(documents.docx(body)) == b""
+
+
+@pytest.mark.parametrize(
+    ("closing", "size"),
+    [("", b"5760 11520"), ("<w:sdtContent/>", b"")],
+    ids=["undamaged", "damaged"],
+)
+def test_break_in_a_control(closing: str, size: bytes) -> None:
+    """The copy takes a break out of an undamaged content control."""
+    control = documents.control(documents.TEXT, _FIRST)
     source = documents.docx(
-        documents.paragraph("{{name}}") + _section(_size("0", "0"))
+        control.replace("</w:sdt>", closing + "</w:sdt>") + gallery_copies.END
     )
+    assert sizing.dimensions(gallery_copies.make(source)[0]) == size
+
+
+@pytest.mark.parametrize(
+    "section",
+    [_section(_size("0", "0")), _alternative(_TALL)],
+    ids=["unusable size", "unusual place"],
+)
+def test_keeps_the_pdf(section: str) -> None:
+    """A page that gets no picture leaves the published PDF intact."""
+    source = documents.docx(documents.paragraph("{{name}}") + section)
     running = mock.Mock(spec=converters.Converters)
     running.prepare.return_value = b"pdf"
     publish = mock.AsyncMock(return_value=True)
@@ -184,6 +250,21 @@ def test_keeps_the_pdf() -> None:
         asyncio.run(_renderer(running).render(_ID, source, publish))
     publish.assert_awaited_once_with(b"pdf")
     running.prepare.assert_awaited_once()
+
+
+def test_failed_picture() -> None:
+    """A failed export of the picture leaves the published PDF intact."""
+    running = mock.Mock(spec=converters.Converters)
+    running.prepare.side_effect = [
+        b"pdf",
+        errors.RefusedError(*converters.FAILED),
+    ]
+    publish = mock.AsyncMock(return_value=True)
+    source = documents.docx(documents.paragraph("{{name}}") + _LETTER)
+    with pytest.raises(errors.RefusedError):
+        asyncio.run(_renderer(running).render(_ID, source, publish))
+    publish.assert_awaited_once_with(b"pdf")
+    assert running.prepare.await_count == 2
 
 
 def test_shared_deadline() -> None:
