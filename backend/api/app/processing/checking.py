@@ -258,9 +258,11 @@ class DocumentPrograms:
             raise errors.RefusedError(result.code, result.message)
         raise errors.RefusedError(*_NOT_FILLED)
 
-    async def page_size(self, blank: bytes) -> bytes:
+    async def page_size(self, document: bytes) -> bytes:
         """Returns the isolated first-section measurement, or an empty reply."""
-        return await self._run(_SIZE_COMMAND, blank, _MAX_SIZE_BYTES, _FILLING)
+        return await self._run(
+            _SIZE_COMMAND, document, _MAX_SIZE_BYTES, _FILLING
+        )
 
     async def verify(self) -> None:
         """Checks and fills the built-in sample, to find a broken program.

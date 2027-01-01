@@ -1,4 +1,4 @@
-/* Checks blank preview requests and supplies browser test responses. */
+/* Checks preview requests and supplies browser test responses. */
 import {Buffer} from 'node:buffer';
 import {expect} from '@playwright/test';
 import type {Page, Route} from '@playwright/test';

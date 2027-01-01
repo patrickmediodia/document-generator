@@ -1,4 +1,4 @@
-"""Declares local reads of stored blank previews."""
+"""Declares local reads of stored previews."""
 
 import uuid
 
@@ -124,7 +124,9 @@ _PDF_HEADERS = _HEADERS | {
 @router.get(
     "/{template_id}/preview",
     description=f"""\
-Returns the stored blank PDF without content coding. It has at most 25 MiB.
+Returns the stored PDF of the template as uploaded, without content
+coding. It can show values that the upload holds, and never submitted
+answers. It has at most 25 MiB.
 Supply no answers, query or body. This read never starts conversion.
 {_ACCESS}
 
@@ -228,9 +230,9 @@ async def get_preview(
     template_id: uuid.UUID,
     request: fastapi.Request,
     worker: dependencies.GalleryDep,
-    slots: dependencies.BlankTransfers,
+    slots: dependencies.PreviewTransfers,
 ) -> fastapi.Response:
-    """Returns the requested blank PDF or a display check."""
+    """Returns the requested PDF or a display check."""
     return await preview.Transfer(
         request, worker.reader, template_id, slots
     ).response()
@@ -239,9 +241,10 @@ async def get_preview(
 @router.get(
     "/{template_id}/thumbnail",
     description=f"""\
-Returns a stored PNG of page one of the same blank Word copy used for
-the PDF. It omits field defaults, placeholders and answers. Send the
-full PNG without content coding. Ignore Range and If-Range on file reads.
+Returns a stored PNG of page one of the same Word copy used for the PDF.
+It can show values that the upload holds, and never submitted answers.
+Send the full PNG without content coding. Ignore Range and If-Range on
+file reads.
 Supply no answers, query or body. This read never starts conversion.
 {_ACCESS}""",
     response_class=fastapi.Response,
@@ -285,7 +288,7 @@ async def get_thumbnail(
     template_id: uuid.UUID,
     request: fastapi.Request,
     worker: dependencies.GalleryDep,
-    slots: dependencies.BlankTransfers,
+    slots: dependencies.PreviewTransfers,
 ) -> fastapi.Response:
     """Returns the stored first page or a display check."""
     return await preview.Transfer(

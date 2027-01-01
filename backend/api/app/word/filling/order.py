@@ -23,3 +23,10 @@ class Order(pydantic.BaseModel, extra="forbid"):
     # The IDs of the fields whose answer is what they start with.
     kept: set[str] = pydantic.Field(default_factory=set)
     for_pdf: bool = False
+    as_uploaded: bool = False
+
+
+# The gallery's order. It holds no answers, so none can reach a preview.
+AS_UPLOADED = Order(
+    values={}, kinds={}, dates=[], for_pdf=True, as_uploaded=True
+)

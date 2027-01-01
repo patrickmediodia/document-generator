@@ -1,4 +1,4 @@
-"""Prepares blank gallery previews from committed uploads."""
+"""Prepares gallery previews from committed uploads."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -304,7 +304,7 @@ class Gallery:
         """Checks an active template without scheduling preparation.
 
         Returns:
-            A verified blank PDF or None.
+            A verified PDF or None.
         """
         try:
             return self.reader.pin(identifier).content

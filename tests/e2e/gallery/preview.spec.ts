@@ -1,4 +1,4 @@
-/* Checks recovery and form access when the blank preview fails. */
+/* Checks recovery and form access when the preview fails. */
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Page, Route} from '@playwright/test';
 

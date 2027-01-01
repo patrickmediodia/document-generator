@@ -150,7 +150,9 @@ export function PreviewDialog({
           <FingerprintPanel template={template} panel={panel} />
         </div>
         <div className={styles.details}>
-          <Caption1>Fields are blank in this preview.</Caption1>
+          <Caption1>
+            Shows the template as uploaded, without your answers.
+          </Caption1>
         </div>
         <div className={styles.reader}>
           <TemplatePreview

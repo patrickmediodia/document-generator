@@ -5,7 +5,7 @@ import type {ReactElement} from 'react';
 
 import {PdfViewer} from '@/components/pdf-viewer/pdf-viewer';
 import {TransportFailure} from '@/lib/api-config';
-import {blankPdf} from './blank-pdf';
+import {previewPdf} from './preview-pdf';
 
 const useStyles = makeStyles({
   waiting: {gridArea: '1 / 1'},
@@ -32,12 +32,12 @@ function PreviewPages({
   onFailure: () => void;
 }) {
   const styles = useStyles();
-  const [file, setFile] = useState<Awaited<ReturnType<typeof blankPdf>>>();
+  const [file, setFile] = useState<Awaited<ReturnType<typeof previewPdf>>>();
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
-    void blankPdf(templateId, signal).then(
+    void previewPdf(templateId, signal).then(
       (pdf) => {
         if (!signal.aborted) {
           setFile(pdf);

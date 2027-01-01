@@ -60,7 +60,7 @@ if __name__ == "__main__":
         "capacity settings",
         settings.app_memory_gib,
         settings.active_fills,
-        settings.blank_pdf_transfers,
+        settings.preview_transfers,
         flush=True,
     )
     with (
