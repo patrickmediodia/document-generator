@@ -238,12 +238,12 @@ def _in_branches(code: str, saved: str | None) -> str:
     ],
 )
 def test_unsettled_fields(body: str) -> None:
-    """Fields that the copy cannot settle stay, and keep the icon."""
+    """Fields that the copy cannot settle stay, and Writer draws them."""
     source = documents.docx(body + gallery_copies.END)
 
     copy, pictured = gallery_copies.make(source)
 
-    assert not pictured
+    assert pictured
     before = filled.find(filled.part(source), ".//w:instrText")
     after = filled.find(filled.part(copy), ".//w:instrText")
     assert [node.text for node in after] == [node.text for node in before]

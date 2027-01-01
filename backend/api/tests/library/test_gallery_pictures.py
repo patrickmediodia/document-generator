@@ -229,8 +229,11 @@ def test_picture_outage(data_directory: pathlib.Path) -> None:
     assert not record.exists()
 
 
+@pytest.mark.parametrize("recipe", ["blank-pdf-1", "uploaded-pdf-1"])
 @pytest.mark.parametrize("exhausted", ["neither", "pdf", "png"])
-def test_previous_recipe(data_directory: pathlib.Path, exhausted: str) -> None:
+def test_previous_recipe(
+    data_directory: pathlib.Path, exhausted: str, recipe: str
+) -> None:
     """Old previews and exhausted retries both trigger a full rebuild."""
     store = stores.store(data_directory)
     store.prepare()
@@ -250,7 +253,7 @@ def test_previous_recipe(data_directory: pathlib.Path, exhausted: str) -> None:
             assert await publish(_PDF)
         return b"invalid" if exhausted == "png" else prepared.PNG
 
-    with mock.patch.object(gallery_generation, "_RECIPE", "blank-pdf-1"):
+    with mock.patch.object(gallery_generation, "_RECIPE", recipe):
         attempts = mock.AsyncMock(side_effect=old)
         for _ in range(4):
             asyncio.run(worker.run_once(attempts))

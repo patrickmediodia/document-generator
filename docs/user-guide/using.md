@@ -38,15 +38,9 @@ app reads nearby thumbnails automatically, even before you open a card.
   there, scroll away and back or revisit the gallery to check again.
   If the picture still hasn’t appeared, reload the page later.
 - A document icon means the picture failed or is unavailable. The app also
-  leaves out the picture, but keeps the preview, for a document with:
-  - comments or tracked deletions
-  - a page size that it cannot be sure of, for example after a continuous
-    section break or a tracked change to the page setup
-  - a damaged content control
-  - a Word field that it cannot settle, which is rare. The preview can then
-    show another value than the saved one.
-
-  You can still [open the preview](#preview-a-template) or use the form.
+  leaves out the picture, but keeps the preview, for a page size that is
+  unusual (under 2 or over 22 inches on a side), or that the app cannot be sure
+  of. You can still [open the preview](#preview-a-template) or use the form.
 
 For other errors, the page says why and what to do next. It follows your
 system's light or dark setting, and everything works by keyboard.
@@ -82,6 +76,14 @@ in the form:
   cross-reference to a page, the page numbers in a table of contents or a sum
   such as "page number minus 1".
 - Nothing for a `DATE` or `TIME` field without a saved result.
+- No comments.
+- Text deleted with tracking on, crossed out, even if it was hidden, unless the
+  file was saved with the marks hidden. So deleted text can show on a card.
+- A new result for some fields, not the saved one. One tracked deletion or
+  move, or damaged field marks, leaves every field in the same part of the
+  document, such as the body or a header, to be worked out again. A field there
+  can show the day the preview or thumbnail was made, or "Error: Reference
+  source not found".
 
 Lines and page breaks can differ from Word and from the document that you
 download.
