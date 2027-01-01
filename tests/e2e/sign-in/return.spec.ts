@@ -97,7 +97,7 @@ test('keeps the form and saves nothing until the check passes', async ({
   await download;
 });
 
-test('keeps the gallery’s place and pictures, and starts no upload or deletion', async ({
+test('keeps the gallery’s place, and starts no upload or deletion', async ({
   page,
   browserName,
 }) => {
