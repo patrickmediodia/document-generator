@@ -9,6 +9,8 @@ export const useCardStyles = makeStyles({
     margin: 0,
     padding: 0,
     display: 'grid',
+    // The class's own display would otherwise show a hidden grid.
+    '[hidden]': {display: 'none'},
     gap: tokens.spacingHorizontalL,
     gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 232px), 1fr))',
     [belowSmall]: {gridTemplateColumns: '1fr', gap: tokens.spacingVerticalS},

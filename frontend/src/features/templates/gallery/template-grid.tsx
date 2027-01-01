@@ -4,26 +4,31 @@ import {useCardStyles} from './card-styles';
 import {useFingerprint} from './use-fingerprint';
 import {TemplateCard} from './template-card';
 import type {TemplateResults} from './template-controls';
+import type {TemplateSummary} from '../template-answers';
 import {createDateFormatter, formatDate} from '../format-date';
+
+interface TemplateGridProps extends TemplateResults {
+  /** The templates whose cards show. */
+  matches: TemplateSummary[];
+}
 
 export function TemplateGrid({
   templates,
+  matches,
   ...actions
-}: TemplateResults): ReactElement {
+}: TemplateGridProps): ReactElement {
   const panel = useFingerprint();
   const layout = useCardStyles();
   const formatter = createDateFormatter();
-  if (
-    panel.selection &&
-    !templates.some(({id}) => id === panel.selection?.id)
-  ) {
+  const shown = new Set(matches.map(({id}) => id));
+  if (panel.selection && !shown.has(panel.selection.id)) {
     panel.setSelection(undefined);
   }
 
   return (
-    <ul role="list" className={layout.grid}>
+    <ul role="list" className={layout.grid} hidden={shown.size === 0}>
       {templates.map((template) => (
-        <li key={template.id}>
+        <li key={template.id} hidden={!shown.has(template.id)}>
           <TemplateCard
             panel={panel}
             {...actions}

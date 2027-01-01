@@ -52,6 +52,13 @@ function leave() {
   updateAll('clear');
 }
 
+function actionFor({isIntersecting, target}: IntersectionObserverEntry) {
+  if (isIntersecting) {
+    return blocked() ? undefined : 'load';
+  }
+  return target.hasAttribute('hidden') ? 'reset' : 'clear';
+}
+
 function resume() {
   if (observer || blocked() || typeof IntersectionObserver === 'undefined') {
     return;
@@ -60,8 +67,9 @@ function resume() {
     (entries, source) => {
       if (source === observer) {
         for (const entry of entries) {
-          if (!entry.isIntersecting || !blocked()) {
-            tasks.get(entry.target)?.(entry.isIntersecting ? 'load' : 'clear');
+          const action = actionFor(entry);
+          if (action !== undefined) {
+            tasks.get(entry.target)?.(action);
           }
         }
       }
@@ -83,11 +91,17 @@ function stopOrRestart() {
   }
 }
 
-export function useThumbnailQueue(isShown: boolean): void {
+export function useThumbnailQueue(isShown: boolean, matches: unknown): void {
   useLayoutEffect(() => {
     covered = !isShown;
     stopOrRestart();
   }, [isShown]);
+  // An observer reports only changes, so one that a search brings back far
+  // from view would keep its picture. A new observer reports every card.
+  useLayoutEffect(() => {
+    disconnect();
+    resume();
+  }, [matches]);
   useLayoutEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
