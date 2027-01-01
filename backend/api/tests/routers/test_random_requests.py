@@ -223,6 +223,5 @@ def test_random_request_about_a_stored_template(
         case.path_parameters["template_id"] = str(stored_template.id)
     if case.operation.path.startswith("/api/recycle-bin"):
         client.delete(f"/api/templates/{stored_template.id}")
-    if case.operation.path.endswith(("/documents", "/pdfs")):
-        _fill_answers(case.body, stored_template)
+    _fill_answers(case.body, stored_template)
     statuses.append(_check(client, case))

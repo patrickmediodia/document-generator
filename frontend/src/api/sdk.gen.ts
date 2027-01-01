@@ -47,9 +47,6 @@ import type {
   ListTemplatesData,
   ListTemplatesErrors,
   ListTemplatesResponses,
-  PreviewTemplateData,
-  PreviewTemplateErrors,
-  PreviewTemplateResponses,
   RestoreTemplateData,
   RestoreTemplateErrors,
   RestoreTemplateResponses,
@@ -73,7 +70,6 @@ import {
   vHealthResponse2,
   vListRecycleBinResponse,
   vListTemplatesResponse,
-  vPreviewTemplateResponse,
   vRestoreTemplateResponse,
   vSignOutApiSessionLogoutPostResponse,
   vUploadTemplateResponse,
@@ -233,33 +229,6 @@ export const createPdf = <ThrowOnError extends boolean = false>(
     responseValidator: async (data) =>
       await v.parseAsync(vCreatePdfResponse, data),
     url: '/api/templates/{template_id}/pdfs',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  });
-
-/**
- * Preview Template
- *
- * Renders a blank PDF without field defaults, storage or an attachment.
- */
-export const previewTemplate = <ThrowOnError extends boolean = false>(
-  options: Options<PreviewTemplateData, ThrowOnError>,
-): RequestResult<
-  PreviewTemplateResponses,
-  PreviewTemplateErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    PreviewTemplateResponses,
-    PreviewTemplateErrors,
-    ThrowOnError
-  >({
-    responseValidator: async (data) =>
-      await v.parseAsync(vPreviewTemplateResponse, data),
-    url: '/api/templates/{template_id}/preview',
     ...options,
     headers: {
       'Content-Type': 'application/json',

@@ -73,18 +73,6 @@ export const vDateField = v.object({
 });
 
 /**
- * EmptyAnswers
- */
-export const vEmptyAnswers = v.strictObject({});
-
-/**
- * PreviewRequest
- */
-export const vPreviewRequest = v.strictObject({
-  answers: vEmptyAnswers,
-});
-
-/**
  * DocumentRequest
  */
 export const vDocumentRequest = v.object({
@@ -333,23 +321,6 @@ export const vCreatePdfPath = v.object({
  * With sign-in off, the finished file. With sign-in on, an ASCII text/plain stream only. After generation the server immediately flushes `ready <id>\n` with a fresh random lowercase UUIDv4 independent of identity. Keep the POST open and navigate an iframe to /api/downloads/{request_id} using that ID within 15 seconds of readiness. The final line is `released\n` on claim or `expired\n` on expiry if still connected. Each \n is one LF. Release confirms authorization only. The browser can still block or cancel the save. Disconnect, cancellation, logout, restart or failure ends any pending claim. Never redirect, compress, buffer or cache this stream.
  */
 export const vCreatePdfResponse = v.string();
-
-export const vPreviewTemplateBody = vPreviewRequest;
-
-export const vPreviewTemplateHeaders = v.object({
-  'X-Document-Account': v.optional(
-    v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-  ),
-});
-
-export const vPreviewTemplatePath = v.object({
-  template_id: v.pipe(v.string(), v.uuid()),
-});
-
-/**
- * The blank template for in-memory viewing.
- */
-export const vPreviewTemplateResponse = v.string();
 
 export const vGetAttachmentHeaders = v.object({
   'Sec-Fetch-Site': v.literal('same-origin'),

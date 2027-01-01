@@ -235,13 +235,6 @@ def test_pdf(issuer: provider.Provider, data_directory: pathlib.Path) -> None:
     ):
         template = _upload(site, issuer)
         converter_stand_in.wait_for_converter(site)
-        preview = site.post(template + "/preview", json={"answers": {}})
-        assert preview.status_code == 200
-        assert preview.headers["content-type"] == "application/pdf"
-        assert preview.headers["cache-control"] == "no-store"
-        assert preview.headers["x-content-type-options"] == "nosniff"
-        assert "content-disposition" not in preview.headers
-        assert preview.content == converter_stand_in.PDF
         with _ready(site, template + "/pdfs") as (path, stream):
             file = site.get(path, headers=_FRAME)
             assert file.headers["content-type"] == "application/pdf"

@@ -9,7 +9,6 @@ from uuid import UUID
 
 from pydantic import AwareDatetime
 from pydantic import BaseModel
-from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import RootModel
 from pydantic import StrictBool
@@ -63,19 +62,6 @@ class DateField(BaseModel):
         description="The template's date as YYYY-MM-DD, or empty.",
         title="Start",
     )
-
-
-class EmptyAnswers(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-
-
-class PreviewRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    answers: EmptyAnswers
 
 
 class DocumentRequest(BaseModel):

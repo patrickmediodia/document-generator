@@ -168,20 +168,6 @@ export type DateField = {
 };
 
 /**
- * EmptyAnswers
- */
-export type EmptyAnswers = {
-  [key: string]: never;
-};
-
-/**
- * PreviewRequest
- */
-export type PreviewRequest = {
-  answers: EmptyAnswers;
-};
-
-/**
  * DocumentRequest
  */
 export type DocumentRequest = {
@@ -867,68 +853,6 @@ export type CreatePdfResponses = {
 };
 
 export type CreatePdfResponse = CreatePdfResponses[keyof CreatePdfResponses];
-
-export type PreviewTemplateData = {
-  body: PreviewRequest;
-  headers?: {
-    /**
-     * Required with a live sign-in. Use the account_tag that the page opened the work with.
-     */
-    'X-Document-Account'?: string;
-  };
-  path: {
-    /**
-     * Template Id
-     */
-    template_id: string;
-  };
-  query?: never;
-  url: '/api/templates/{template_id}/preview';
-};
-
-export type PreviewTemplateErrors = {
-  /**
-   * Sign-in is on, and nobody is signed in or the session has ended.
-   */
-  401: ErrorResponse;
-  /**
-   * The request came from another website or host. Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
-   */
-  403: ErrorResponse;
-  /**
-   * No template has this ID, or it is in the recycle bin.
-   */
-  404: ErrorResponse;
-  /**
-   * The answers are too large.
-   */
-  413: ErrorResponse;
-  /**
-   * The request or an answer was rejected, or the document cannot be made into a PDF.
-   */
-  422: ErrorResponse;
-  /**
-   * The file of the template is missing or damaged.
-   */
-  500: ErrorResponse;
-  /**
-   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or no converter is connected. With sign-in on, server_busy also applies if two outputs across both formats are already active, from admission through transfer.
-   */
-  503: ErrorResponse;
-};
-
-export type PreviewTemplateError =
-  PreviewTemplateErrors[keyof PreviewTemplateErrors];
-
-export type PreviewTemplateResponses = {
-  /**
-   * The blank template for in-memory viewing.
-   */
-  200: Blob | File;
-};
-
-export type PreviewTemplateResponse =
-  PreviewTemplateResponses[keyof PreviewTemplateResponses];
 
 export type GetAttachmentData = {
   body?: never;

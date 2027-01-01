@@ -123,7 +123,6 @@ const requests = {
   open: () => api.getTemplate({path}),
   word: () => api.createDocument({path, body}),
   pdf: () => api.createPdf({path, body}),
-  preview: () => api.previewTemplate({path, body}),
   delete: () => api.deleteTemplate({path}),
   restore: () => api.restoreTemplate({path}),
   purge: () => api.deleteForGood({path}),
