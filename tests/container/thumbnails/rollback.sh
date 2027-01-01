@@ -31,7 +31,8 @@ phase() {
     --tmpfs /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777 \
     -v "$socket:/run/converter:ro" "$image")
   records=$(timeout 180 docker exec -i -e PYTHONPATH=/checks "$app" \
-    python - "$name" "$pictures" "$records" <tests/container/thumbnails/rollback.py)
+    python - "$name" "$mode" "$pictures" "$records" \
+    <tests/container/thumbnails/rollback.py)
   echo "$name verified ID, original SHA-256 and preview SHA-256" \
     "after restore and downloads"
   echo "$records"

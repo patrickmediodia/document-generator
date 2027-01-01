@@ -152,15 +152,27 @@ def _check_original(path: str, digest: str) -> str:
     return body
 
 
+def _check_previous(shown: str, previous: str, *, same_build: bool) -> None:
+    """Requires the same build to keep a preview, and another to redo it."""
+    if same_build:
+        failures.require(shown == previous, "preview changed across restart")
+    else:
+        failures.require(shown != previous, "preview kept by another recipe")
+
+
 def check(
-    identifier: str, digest: str, pictures: str, previous: str = ""
+    identifier: str,
+    digest: str,
+    pictures: str,
+    previous: str = "",
+    *,
+    same_build: bool = True,
 ) -> None:
     """Checks preservation, binning, restore and both download formats."""
     path = "/api/templates/" + identifier
     shown = preview(path)
-    failures.require(
-        not previous or shown == previous, "preview changed across restart"
-    )
+    if previous:
+        _check_previous(shown, previous, same_build=same_build)
     thumbnail(path, pictures)
     _bin_and_restore(path, identifier)
     body = _check_original(path, digest)
@@ -173,7 +185,7 @@ def check(
 def main() -> None:
     """Adds a distinct upload and rechecks every earlier record."""
     wait_for_app()
-    phase, pictures, records = sys.argv[1:]
+    phase, mode, pictures, records = sys.argv[1:]
     text = phase + " {{reader}}"
     upload = documents.letter(text)
     if pictures != "skip":
@@ -185,9 +197,13 @@ def main() -> None:
     check(identifier, hashlib.sha256(upload).hexdigest(), pictures)
     for record in records.splitlines():
         template, digest, shown = record.split()
-        # Only one app build throughout keeps its previews: another build
-        # can make them again, by another recipe.
-        check(template, digest, pictures, shown if pictures == "skip" else "")
+        check(
+            template,
+            digest,
+            pictures,
+            shown,
+            same_build=mode == "packages",
+        )
 
 
 if __name__ == "__main__":
