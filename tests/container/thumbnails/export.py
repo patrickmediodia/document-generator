@@ -16,7 +16,7 @@ from container_checks import failures
 _MIN_TWIPS = 2 * 1440
 _MAX_TWIPS = 22 * 1440
 _PAIR_SECONDS = 20
-_COPIES_WITH_A_SIZE = 11
+_COPIES_WITH_A_SIZE = 16
 type Size = tuple[int, int]
 
 

@@ -10,7 +10,7 @@ from app import errors
 from app.library import file_folder
 from app.library import gallery_ownership
 
-_RECIPE = "uploaded-pdf-1"
+_RECIPE = "uploaded-pdf-2"
 
 
 def retire(directory: pathlib.Path) -> None:
