@@ -54,8 +54,10 @@ _CONTROLS = {
         "", _inline(documents.TEXT, "Wrapped"), tag="goog_rdk_0"
     ),
     "table": "<w:tbl><w:tr><w:tc>"
-    f"{_inline(_LIST, 'In a cell')}</w:tc></w:tr>"
-    f"{documents.control('', '<w:tr><w:tc><w:p/></w:tc></w:tr>')}</w:tbl>",
+    + _inline(_LIST, "In a cell")
+    + "</w:tc></w:tr>"
+    + documents.control("", "<w:tr><w:tc><w:p/></w:tc></w:tr>")
+    + "</w:tbl>",
     "text box": _text_box(_inline(_DATE, "Boxed")),
 }
 

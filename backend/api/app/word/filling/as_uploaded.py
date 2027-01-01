@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from lxml import etree
 
 from app.word import markup
+from app.word.filling import saved_results
 
 _SETTINGS = (f"{markup.WORD}sdtPr", f"{markup.WORD}sdtEndPr")
 
@@ -28,7 +29,7 @@ def _unwrap(control: etree._Element) -> bool:
 
 
 def freeze(roots: Mapping[str, etree._Element]) -> set[str]:
-    """Leaves Writer nothing to read from the settings of controls.
+    """Leaves Writer no control settings, and no field that it could redo.
 
     Args:
         roots: The root of each part by its name.
@@ -41,4 +42,6 @@ def freeze(roots: Mapping[str, etree._Element]) -> set[str]:
         for control in list(root.iter(f"{markup.WORD}sdt")):
             if _unwrap(control):
                 changed.add(name)
+        if saved_results.keep(root):
+            changed.add(name)
     return changed

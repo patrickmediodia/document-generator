@@ -37,9 +37,7 @@ def make(source: bytes) -> tuple[bytes, bool]:
     running.prepare.side_effect = [b"pdf", b"png"]
     publish = mock.AsyncMock(return_value=True)
     try:
-        asyncio.run(
-            renderer(running).render(uuid.UUID(int=1), source, publish)
-        )
+        asyncio.run(renderer(running).render(uuid.UUID(int=1), source, publish))
         pictured = True
     except errors.RefusedError:
         pictured = False
