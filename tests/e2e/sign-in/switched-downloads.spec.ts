@@ -76,6 +76,16 @@ function watchDownloads(page: Page) {
   return seen;
 }
 
+/** Gives a claim that the page would make the time to be answered. */
+async function timeForAClaim(page: Page) {
+  await page.evaluate(
+    async () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 1000);
+      }),
+  );
+}
+
 /** The page dropped the answers, and told the new account of no file. */
 async function expectDiscarded(page: Page) {
   // The app gives up on a file that is not claimed after 15 seconds.
@@ -141,13 +151,13 @@ for (const {format, button, holdsOwnFile} of formats) {
   });
 }
 
-test('a download switched during an interruption saves no file', async ({
+test('a download switched while the tab is away claims no file', async ({
   page,
   browser,
   baseURL,
   browserName,
 }) => {
-  await startForm(page, `Interrupted ${browserName}`);
+  await startForm(page, `Away ${browserName}`);
   const other = await signedInProfile(browser, baseURL, 'other');
   const seen = watchDownloads(page);
   const reply = await holdAnswer(page, '**/api/session');
@@ -155,12 +165,13 @@ test('a download switched during an interruption saves no file', async ({
   expect((await reply.answer).status).toBe(200);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await takeSession(page, other);
+  // The reply names the first account, and the tab has not come back yet.
   await reply.release();
+  await timeForAClaim(page);
+  expect(seen.claims).toStrictEqual([]);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expectDiscarded(page);
-  // A claim that the page might still make can only be refused.
-  expect(seen.claims).not.toContain(200);
-  expect(seen).toMatchObject({submissions: 1, files: 0});
+  expect(seen).toStrictEqual({submissions: 1, claims: [], files: 0});
   await other.close();
 });
 
@@ -254,13 +265,7 @@ test('closing the form during the final check claims no file', async ({
   await page.getByRole('button', {name: 'Discard answers'}).click();
   await expect(field(page)).toHaveCount(0);
   release();
-  // Longer than the app takes to answer a claim that the page would make.
-  await page.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 1000);
-      }),
-  );
+  await timeForAClaim(page);
   expect(seen).toStrictEqual({submissions: 1, claims: [], files: 0});
   // The hidden frame is gone.
   await expect.poll(() => page.frames().length).toBe(1);

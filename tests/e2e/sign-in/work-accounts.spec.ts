@@ -8,7 +8,6 @@ import {
   signedInProfile,
   signInAtDex,
   switchDexAccount,
-  takeSession,
 } from '../helpers/sign-in';
 import {field, openForm, startForm} from '../helpers/signed-in-form';
 
@@ -27,33 +26,6 @@ async function signOut(context: BrowserContext) {
   await tab.close();
 }
 
-async function leave(page: Page) {
-  return page.evaluate(() => window.dispatchEvent(new Event('blur')));
-}
-
-async function comeBack(page: Page) {
-  return page.evaluate(() => window.dispatchEvent(new Event('focus')));
-}
-
-test('a silent switch is found on return', async ({
-  page,
-  browser,
-  baseURL,
-  browserName,
-}) => {
-  await startForm(page, `Missed ${browserName}`);
-  const other = await signedInProfile(browser, baseURL, 'other');
-  await takeSession(page, other);
-  // Nothing has told the tab, so the answers that it already shows stay.
-  await expect(field(page)).toHaveValue('Unsent');
-  await leave(page);
-  const checked = page.waitForResponse('**/api/session');
-  await comeBack(page);
-  await checked;
-  await expect(field(page)).toHaveValue('');
-  await other.close();
-});
-
 test('each browser profile keeps its own account, work and sign-out', async ({
   page,
   browser,
@@ -69,12 +41,15 @@ test('each browser profile keeps its own account, work and sign-out', async ({
   await field(other).fill('Namesake');
   await signOut(other.context());
   await expect(other.getByRole('link', {name: /Sign in/u})).toBeVisible();
-  await leave(page);
-  await comeBack(page);
-  await expect(field(page)).toHaveValue('Unsent');
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('focus'));
+  });
+  // The download goes only once the check on return has passed.
   const saved = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Download Word file'}).click();
   expect(await (await saved).failure()).toBeNull();
+  await expect(field(page)).toHaveValue('Unsent');
   await other.close();
 });
 
