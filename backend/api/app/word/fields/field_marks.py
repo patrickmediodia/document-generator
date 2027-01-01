@@ -22,12 +22,14 @@ class Field:
         nested: Whether its code holds another field.
         parts: A simple field's element, or else the marks and what the code
             holds.
+        branch: The branch of alternate content that the field begins in.
     """
 
     code: str = ""
     saved: bool = False
     nested: bool = False
     parts: list[etree._Element] = dataclasses.field(default_factory=list)
+    branch: etree._Element | None = None
 
 
 class _UnclearError(Exception):
@@ -61,7 +63,7 @@ class _Reader:
     ) -> None:
         """Adds what a node says to the fields."""
         if kind == "begin":
-            self._open.append(Field())
+            self._open.append(Field(branch=_branch_of(node)))
             self._add(self._open[-1], code_owner)
         elif kind is not None:
             self._require_open(kind)
@@ -114,11 +116,17 @@ class _Reader:
         if code_owner is None:
             raise _UnclearError
         if code_owner is self._open[-1]:
+            if _branch_of(node) != code_owner.branch:
+                raise _UnclearError
             code_owner.code += node.text or ""
 
     def _require_open(self, kind: str) -> None:
         if not self._open or (kind == "separate" and self._open[-1].saved):
             raise _UnclearError
+
+
+def _branch_of(node: etree._Element) -> etree._Element | None:
+    return next(node.iterancestors(*elements.BRANCHES), None)
 
 
 def _is_in_run(node: etree._Element) -> bool:

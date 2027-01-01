@@ -197,6 +197,17 @@ def test_field_in_a_result() -> None:
 _DATE = _complex("DATE", "1 May 2001")
 
 
+def _in_branches(code: str, saved: str | None) -> str:
+    """Returns a field whose code each branch of alternate content writes."""
+    result = "" if saved is None else _SEPARATE + documents.paragraph_run(saved)
+    written = f"<w:r><w:instrText>{code}</w:instrText></w:r>"
+    branches = (
+        f'<mc:AlternateContent><mc:Choice Requires="w14">{written}</mc:Choice>'
+        f"<mc:Fallback>{written}</mc:Fallback></mc:AlternateContent>"
+    )
+    return f"<w:p>{_BEGIN}{branches}{result}{_END}</w:p>"
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -207,8 +218,17 @@ _DATE = _complex("DATE", "1 May 2001")
         "</w:moveFrom></w:p>",
         _wrapped("MACROBUTTON a ", _INNER, None),
         "<w:p>" + _BEGIN + _code("DATE") + _SEPARATE * 2 + _END + "</w:p>",
+        _in_branches("DATE", None),
+        _in_branches("PAGE", "7"),
     ],
-    ids=["deletion", "move", "nested without result", "two separators"],
+    ids=[
+        "deletion",
+        "move",
+        "nested without result",
+        "two separators",
+        "date code in branches",
+        "page code in branches",
+    ],
 )
 def test_unsettled_fields(body: str) -> None:
     """Fields that the copy cannot settle stay, and keep the icon."""
