@@ -136,8 +136,7 @@ def _branch_of(node: etree._Element) -> etree._Element | None:
 
 def _is_paragraph_tab_stop(node: etree._Element) -> bool:
     return (
-        node.tag in _SHOWN
-        and markup.parent_of(node).tag not in elements.RUNS
+        node.tag in _SHOWN and markup.parent_of(node).tag not in elements.RUNS
     )
 
 
