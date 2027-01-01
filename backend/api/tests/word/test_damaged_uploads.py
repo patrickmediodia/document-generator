@@ -12,6 +12,7 @@ import random
 
 import damage
 import damage_samples
+from lxml import etree
 import pytest
 
 from app import api_models
@@ -21,12 +22,14 @@ from app.word import markup
 from app.word import opening
 from app.word import results
 from app.word.fields import notices
+from app.word.fields import starts
 from app.word.filling import order as orders
 from app.word.filling import prepare
 from app.word.places import controls
 from app.word.places import names
 from app.word.places import place_finder
 from app.word.places import places
+from app.word.rules import tracked_changes
 
 _FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
 _FILES = int(os.environ.get("DAMAGE_FILES", "5000"))
@@ -105,25 +108,62 @@ def _may_clash(
     )
 
 
-def _letters(content: bytes) -> list[str]:
-    """Reads the text that stands outside the settings of controls.
+def _is_box(run: etree._Element) -> bool:
+    shade = run.find(f"{markup.WORD}rPr/{markup.WORD}shd")
+    return shade is not None and shade.get(f"{markup.WORD}fill") == "DCE9F8"
+
+
+def _clear_empty_places(roots: list[etree._Element]) -> None:
+    """Takes out of an upload the text that boxes replace."""
+    empty = [
+        found
+        for found in place_finder.find(roots)
+        if isinstance(found, places.Place)
+        and found.kind is not places.Kind.CHECKBOX
+        and starts.read(found) == starts.Start()
+    ]
+    # From the end, so that the offsets before a marker still count.
+    for place in reversed(empty):
+        if not place.slices:
+            held = markup.child_of(place.element, f"{markup.WORD}sdtContent")
+            for node in held.iter(f"{markup.WORD}t"):
+                above = node.iterancestors(f"{markup.WORD}tr")
+                if not any(map(tracked_changes.is_deleted_row, above)):
+                    node.text = ""
+        elif all(
+            markup.parent_of(s.element).tag == f"{markup.WORD}r"
+            for s in place.slices
+        ):
+            for piece in place.slices:
+                # Damage can put a run in a text element, which Word does not
+                # show and a box does not keep.
+                del piece.element[:]
+                text = piece.element.text or ""
+                piece.element.text = text[: piece.start] + text[piece.end :]
+
+
+def _letters(roots: list[etree._Element]) -> list[str]:
+    """Reads the text outside the settings of controls and outside boxes.
 
     Returns:
-        The text of each part.
+        The text of each part, without spaces.
     """
     settings = (f"{markup.WORD}sdtPr", f"{markup.WORD}sdtEndPr")
     return [
         "".join(
-            node.text or ""
-            for node in root.iter(f"{markup.WORD}t")
-            if next(node.iterancestors(*settings), None) is None
+            "".join(
+                node.text or ""
+                for node in root.iter(f"{markup.WORD}t")
+                if next(node.iterancestors(*settings), None) is None
+                and not _is_box(markup.parent_of(node))
+            ).split()
         )
-        for root in opening.open_package(content)
+        for root in roots
     ]
 
 
 def _check_gallery_copy(content: bytes) -> None:
-    """Checks that the copy exists, can be uploaded and keeps the text."""
+    """Checks that the copy exists, can be uploaded and keeps the other text."""
     made = fill.make(fill.request(content, _GALLERY))
     assert made.startswith(b"PK"), made
     again = check.examine(made)
@@ -132,7 +172,9 @@ def _check_gallery_copy(content: bytes) -> None:
             api_models.ErrorCode.NO_FIELDS,
             api_models.ErrorCode.FIELD_CONFLICT,
         ), again
-    assert _letters(made) == _letters(content)
+    uploaded = list(opening.open_package(content))
+    _clear_empty_places(uploaded)
+    assert _letters(list(opening.open_package(made))) == _letters(uploaded)
 
 
 def _try(content: bytes, chooser: random.Random) -> str:
