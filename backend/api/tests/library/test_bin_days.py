@@ -367,8 +367,11 @@ def test_the_application_counts_every_hour(
                 time.sleep(0.005)
 
         assert client.get("/api/recycle-bin").json() == {"templates": []}
-
-    assert not stores.leftovers(data_directory)
+        # The files go after the bin is empty, and a stopping app leaves them.
+        deadline = time.monotonic() + 5
+        while stores.leftovers(data_directory):
+            assert time.monotonic() < deadline
+            time.sleep(0.005)
 
 
 def test_a_failed_clean_up_is_done_an_hour_later(
