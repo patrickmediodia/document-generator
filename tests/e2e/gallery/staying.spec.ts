@@ -337,7 +337,6 @@ test('clears thumbnails on leaving under a form, and reloads them on return', as
   await movePage(page, 'pagehide');
   await expect.poll(async () => widths(page)).toStrictEqual([0, 0, 0, 0]);
   await movePage(page, 'pageshow');
-  // A restored form is read anew, and stays open.
   await expectForm(page, 'Offer');
   await page.keyboard.press('Escape');
   await expectGallery(page);
@@ -383,6 +382,24 @@ test('keeps filtered-out thumbnails, out of reach, through a search', async ({
   expect(requests).toHaveLength(names.length * 2);
 });
 
+test('closes the fingerprint of a card that a search hides', async ({
+  page,
+  request,
+}) => {
+  await addTemplates(request, ...names);
+  await page.goto('/');
+  await page
+    .getByRole('button', {name: /^Fingerprint .* of Invoice$/u})
+    .click();
+  const panel = card(page, 'Invoice').getByRole('group', {
+    name: 'Fingerprint',
+    includeHidden: true,
+  });
+  await expect(panel).toHaveCount(1);
+  await search(page, 'Offer');
+  await expect(panel).toHaveCount(0);
+});
+
 test('leaves no picture of a template that is deleted during a search', async ({
   page,
   request,
@@ -420,7 +437,30 @@ test('drops a picture whose card a search leaves far away', async ({
   await search(page, 'Offer 0');
   await page.setViewportSize({width: 320, height: 568});
   await search(page, '');
-  // Hidden by the first search, so it was not near when the second one ended.
-  const hidden = card(page, 'Offer 1');
-  await expect.poll(async () => widthOf(hidden)).toBe(0);
+  const leftOutByFirstSearch = card(page, 'Offer 1');
+  await expect.poll(async () => widthOf(leftOutByFirstSearch)).toBe(0);
+});
+
+test('keeps only so many pictures for the cards that a search hides', async ({
+  page,
+}) => {
+  const count = 80;
+  const templates = Array.from({length: count}, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    name: `Offer ${index}`,
+    field_count: 1,
+    uploaded_at: '2026-12-20T12:00:00Z',
+    uploaded_by: null,
+    may_delete: true,
+    sha256: String(index).padStart(64, '0'),
+  }));
+  await page.route('/api/templates', async (route) =>
+    route.fulfill({json: {templates}}),
+  );
+  await serve(page);
+  await page.setViewportSize({width: 1280, height: 5000});
+  await page.goto('/');
+  await expectDrawn(page, count);
+  await search(page, 'nothing');
+  await expectDrawn(page, 50);
 });

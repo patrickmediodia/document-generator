@@ -1,4 +1,5 @@
 /* Lays out the cards of the templates. */
+import {mergeClasses} from '@fluentui/react-components';
 import type {ReactElement} from 'react';
 import {useCardStyles} from './card-styles';
 import {useFingerprint} from './use-fingerprint';
@@ -26,13 +27,17 @@ export function TemplateGrid({
   }
 
   return (
-    <ul role="list" className={layout.grid} hidden={shown.size === 0}>
+    <ul
+      role="list"
+      className={mergeClasses(layout.grid, shown.size === 0 && layout.none)}
+    >
       {templates.map((template) => (
         <li key={template.id} hidden={!shown.has(template.id)}>
           <TemplateCard
             panel={panel}
             {...actions}
             template={template}
+            isHidden={!shown.has(template.id)}
             uploadDate={formatDate(template.uploaded_at, formatter)}
             onPreview={(selected) => {
               panel.setSelection(undefined);
