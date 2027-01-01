@@ -4,13 +4,17 @@ import asyncio
 from collections.abc import Iterator, Mapping
 import concurrent.futures
 import contextlib
+import json
 import logging
 import pathlib
+import queue
 import re
+import threading
 import time
 
 import apps
 import converter_stand_in
+from fastapi import concurrency
 from fastapi import testclient
 import filled
 import httpx2
@@ -264,15 +268,16 @@ def test_disconnect(site: testclient.TestClient, template: str) -> None:
         _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
 
 
-def test_logout(site: testclient.TestClient, template: str) -> None:
-    """Logout immediately ends both pending claims."""
-    with (
-        _ready(site, template + "/documents") as (first, one),
-        _ready(site, template + "/documents") as (second, two),
-    ):
+def test_logout(
+    site: testclient.TestClient, template: str, issuer: provider.Provider
+) -> None:
+    """Logout ends both pending claims at once and frees their places."""
+    url = template + "/documents"
+    with _ready(site, url) as (first, one), _ready(site, url) as (second, two):
         assert first != second
         cookie = "__Host-session=" + site.cookies["__Host-session"]
         assert site.post("/api/session/logout").status_code == 204
+        start = time.monotonic()
         for path, stream in ((first, one), (second, two)):
             _refused(
                 site.get(path, headers=_FRAME | {"cookie": cookie}),
@@ -280,6 +285,83 @@ def test_logout(site: testclient.TestClient, template: str) -> None:
                 "login_required",
             )
             assert list(stream) == [b"expired\n"]
+        assert time.monotonic() - start < downloads.CLAIM_SECONDS / 3
+        assert issuer.login(site) == "/"
+        with _ready(site, url), _ready(site, url):
+            pass
+
+
+async def _save(
+    site: testclient.TestClient,
+    url: str,
+    ready: queue.SimpleQueue[str],
+    resume: threading.Event,
+) -> None:
+    """Posts a save whose stream stays on its first line until told."""
+    requests: list[types.Message] = [
+        {"type": "http.request", "body": json.dumps(_ANSWERS).encode()}
+    ]
+
+    async def receive() -> types.Message:
+        if requests:
+            return requests.pop()
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    async def send(message: types.Message) -> None:
+        line = message.get("body", b"")
+        if line.startswith(b"ready "):
+            ready.put(line.split()[1].decode())
+            await concurrency.run_in_threadpool(resume.wait, 10)
+
+    headers = {
+        "host": "app.example.org",
+        "origin": provider.ADDRESS,
+        "cookie": "__Host-session=" + site.cookies["__Host-session"],
+        "x-document-account": site.headers["X-Document-Account"],
+        "content-type": "application/json",
+    }
+    scope: types.Scope = {
+        "type": "http",
+        "method": "POST",
+        "scheme": "https",
+        "path": url,
+        "query_string": b"",
+        "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
+        "state": dict(site.app_state),
+    }
+    await site.app(scope, receive, send)
+
+
+def test_claim_once(site: testclient.TestClient, template: str) -> None:
+    """A second claim gets nothing, even before the save's stream goes on."""
+    ready: queue.SimpleQueue[str] = queue.SimpleQueue()
+    resume = threading.Event()
+    assert site.portal
+    save = site.portal.start_task_soon(
+        _save, site, template + "/documents", ready, resume
+    )
+    path = "/api/downloads/" + ready.get(timeout=10)
+    assert site.get(path, headers=_FRAME).status_code == 200
+    _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+    resume.set()
+    save.result(timeout=10)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"answers": {}}, {"format": "txt", "answers": {}}],
+    ids=["missing format", "invalid format"],
+)
+def test_body_outside_schema(
+    site: testclient.TestClient, template: str, body: dict[str, object]
+) -> None:
+    """Gets 422 without a place, even when none is free."""
+    url = template + "/documents"
+    unknown = "/api/templates/00000000-0000-4000-8000-000000000000/documents"
+    with _ready(site, url), _ready(site, url):
+        for target in (url, unknown):
+            _refused(site.post(target, json=body), 422, "invalid_request")
 
 
 def test_expiry(

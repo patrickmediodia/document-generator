@@ -11,6 +11,7 @@ import fastapi
 from fastapi import concurrency
 from starlette import types
 
+from app import api_models
 from app.authentication import downloads
 from app.authentication import installation
 from app.processing import departure
@@ -112,6 +113,9 @@ class Delivery:
 
 async def reserve(
     template_id: uuid.UUID,
+    # FastAPI calls this only for a body that matches the schema, so that no
+    # other body takes a place.
+    document: api_models.DocumentRequest,
     request: fastapi.Request,
     library: dependencies.LibraryDep,
 ) -> AsyncIterator[Delivery]:
@@ -120,6 +124,7 @@ async def reserve(
     Yields:
         A delivery for the requested template.
     """
+    del document
     if site := installation.active(request):
         with site.outputs.reserve(request.state.session) as output:
             template = await concurrency.run_in_threadpool(

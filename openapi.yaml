@@ -654,8 +654,9 @@ paths:
             identity. Keep the POST open and navigate an iframe to
             /api/downloads/{request_id} using that ID within 15 seconds of
             readiness. The file claimed there has the requested format. The
-            final line is `released\n` on claim or `expired\n` on expiry if
-            still connected. Each \n is one LF. Release confirms authorization
+            final line is `released\n` on claim. It is `expired\n` if the 15
+            seconds pass or the session ends first and the client is still
+            connected. Each \n is one LF. Release confirms authorization
             only. The browser can still block or cancel the save. Disconnect,
             cancellation, logout, restart or failure ends any pending claim.
             Never redirect, compress, buffer or cache this stream.
@@ -699,6 +700,10 @@ paths:
         '422':
           description: invalid_request for a missing or invalid format. The request
             or an answer can also be rejected. Only PDF can return conversion_failed.
+            With sign-in on, a body that does not match the request schema
+            (invalid_request), such as one with a missing or invalid format,
+            takes no download place. It gets this answer even when no download
+            place is free or no template has the ID.
           content:
             application/json:
               schema:

@@ -352,8 +352,9 @@ export const vCreateDocumentPath = v.object({
  * identity. Keep the POST open and navigate an iframe to
  * /api/downloads/{request_id} using that ID within 15 seconds of
  * readiness. The file claimed there has the requested format. The
- * final line is `released\n` on claim or `expired\n` on expiry if
- * still connected. Each \n is one LF. Release confirms authorization
+ * final line is `released\n` on claim. It is `expired\n` if the 15
+ * seconds pass or the session ends first and the client is still
+ * connected. Each \n is one LF. Release confirms authorization
  * only. The browser can still block or cancel the save. Disconnect,
  * cancellation, logout, restart or failure ends any pending claim.
  * Never redirect, compress, buffer or cache this stream.
