@@ -14,9 +14,10 @@ import {
   DocumentMultipleRegular,
 } from '@fluentui/react-icons';
 import {useState} from 'react';
-import type {ReactElement, ReactNode} from 'react';
+import type {ReactElement} from 'react';
 import {appName} from '@/app-name.json';
 import illustration from '@/components/document.svg?no-inline';
+import {focusOnMount} from '@/components/focus-on-mount';
 
 const small = '@media (max-width: 740px)';
 const useStyles = makeStyles({
@@ -63,6 +64,7 @@ const useStyles = makeStyles({
       marginBlock: '10px 20px',
     },
   },
+  actions: {display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalM},
   start: {minWidth: '128px'},
   guide: {margin: '40px 0 24px', [small]: {margin: '24px 0 16px'}},
   steps: {
@@ -99,13 +101,15 @@ function SafetyTips(): ReactElement {
 
 export function Welcome({
   notice,
-  retry,
+  onCheck,
 }: {
   notice: ReactElement | undefined;
-  retry: ReactNode;
+  onCheck: () => void;
 }): ReactElement {
   const s = useStyles();
   const [started, setStarted] = useState(false);
+  // Only a notice that the page opens with moves focus.
+  const [takesFocus] = useState(notice !== undefined);
   return (
     <main className={s.home}>
       <section className={s.hero}>
@@ -118,33 +122,35 @@ export function Welcome({
               Turn a template into a Word document or PDF.
             </p>
             {notice}
-            <Button
-              as="a"
-              onClick={() => setStarted(true)}
-              ref={(node: HTMLAnchorElement | null) => {
-                if (notice !== undefined && node) {
-                  node.focus();
-                }
-              }}
-              aria-label="Sign in (opens a new tab)"
-              href="/api/session/login"
-              target="_blank"
-              rel="noopener"
-              className={s.start}
-              appearance="primary"
-              size="large"
-              iconPosition="after"
-              icon={<ArrowRightRegular />}
-            >
-              Sign in
-            </Button>
+            <div className={s.actions}>
+              <Button
+                as="a"
+                onClick={() => setStarted(true)}
+                {...(takesFocus && {ref: focusOnMount})}
+                aria-label="Sign in (opens a new tab)"
+                href="/api/session/login"
+                target="_blank"
+                rel="noopener"
+                className={s.start}
+                appearance="primary"
+                size="large"
+                iconPosition="after"
+                icon={<ArrowRightRegular />}
+              >
+                Sign in
+              </Button>
+              {(started || notice !== undefined) && (
+                <Button size="large" onClick={onCheck}>
+                  Check again
+                </Button>
+              )}
+            </div>
             {started && (
               <p role="status">
                 Finish signing in in the new tab. If it didn’t open, allow new
                 tabs and select Sign in again.
               </p>
             )}
-            {(started || notice !== undefined) && retry}
             <p>
               Sharing this computer? Each person needs a separate browser
               profile, even in a private window.

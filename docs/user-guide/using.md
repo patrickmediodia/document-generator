@@ -40,11 +40,16 @@ fails, try **Sign in** again. The app won’t repeat a download. Check your
 browser’s downloads before requesting another copy.
 
 Reloading the page, switching accounts or changing the server’s account
-key also discards unsaved answers.
+key also discards unsaved answers. If the account changes while a form with
+answers is open, the form says that they were cleared.
 
 With sign-in on, switching windows cancels no upload or download, but the app
 sends nothing new until you return and it has checked who is signed in. A
 document that becomes ready while you are away may need **Try again**.
+Dropping a file on the window counts as returning.
+
+If that check fails, select **Check again**. Your answers stay until you
+reload or close the tab, and the browser asks before you do either.
 
 If the account changes silently while you stay in a tab, answers already
 on screen can stay visible until the app detects the change. There’s no
@@ -57,7 +62,8 @@ On a shared computer, follow these steps before you leave.
 2. Select **Sign out** and confirm. This clears unsent answers in every open
    tab in this profile. If the app cannot confirm sign-out, select
    **Retry sign-out** in the tab where you started. In other tabs, select
-   **Check again** to see whether you’re still signed in.
+   **Check again** to see whether you’re still signed in. If another account
+   has signed in meanwhile, the retry opens that account instead.
 3. Sign out of your sign-in provider too. Signing out of the app
    leaves that session open.
 4. Move or delete your downloaded files.

@@ -13,6 +13,7 @@ import {
   renderApp,
   resetApp,
   templateId,
+  documentResponse,
   templateResponse,
   text,
 } from '@/features/form/form.test-helper';
@@ -256,4 +257,154 @@ test.each([
   await expect
     .poll(() => screen.queryByRole('textbox', {name: 'Name'}) === field)
     .toBe(false);
+});
+
+function leaving() {
+  const event = new Event('beforeunload', {cancelable: true});
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+async function failedCheck(page: ReturnType<typeof open>) {
+  page.leaveAndReturn()(Response.error());
+  return screen.findByRole('button', {name: 'Check again'});
+}
+
+test('asks before leaving, and says answers are kept, while a failed check hides a form', async () => {
+  const page = open(form);
+  await typeName();
+
+  await failedCheck(page);
+
+  expect(leaving()).toBe(true);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Your answers are kept until you reload or close this tab.',
+  );
+});
+
+/** Presses Download, and has the check on return fail while it is made. */
+async function downloadCutOff() {
+  const made = later();
+  let reads = 0;
+  const page = open(form, () => {
+    reads += 1;
+    return reads === 1 ? templateResponse(fields) : made.answer;
+  });
+  await typeName();
+  await press('Download Word file');
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
+  const again = await failedCheck(page);
+  return {page, again, arrive: made.send};
+}
+
+test('lets a download go on under a failed check', async () => {
+  const {again, arrive} = await downloadCutOff();
+
+  fireEvent.click(again);
+  await nameField();
+  arrive(refusal(503, 'The app is busy.', 'busy'));
+
+  expect(await screen.findByText(/The app is busy/u)).toBeDefined();
+});
+
+test('says that a download arriving under a failed check is unconfirmed', async () => {
+  const {page, again, arrive} = await downloadCutOff();
+
+  arrive(documentResponse());
+  await page.requests();
+  fireEvent.click(again);
+
+  expect(
+    await screen.findByText(/couldn’t confirm the download/u),
+  ).toBeDefined();
+});
+
+test('lets an untouched form be left while a failed check hides it', async () => {
+  const page = open(form);
+  await nameField();
+
+  await failedCheck(page);
+
+  expect(leaving()).toBe(false);
+});
+
+test.each(['delete', 'restore', 'deletion for good'] as const)(
+  'shows no failure for a %s dropped by a failed check',
+  async (name) => {
+    const {address, ready, write} = actions[name];
+    const page = open(address);
+    await ready();
+    const answer = page.leaveAndReturn();
+    await write();
+    answer(Response.error());
+
+    fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
+
+    await expect
+      .poll(() => screen.queryByRole('button', {name: 'Check again'}))
+      .toBeNull();
+    await page.requests();
+    expect(screen.queryByText(/confirm|respond/iu)).toBeNull();
+    expect(await page.writes()).toHaveLength(0);
+  },
+);
+
+test('sends a file dropped on a window without focus', async () => {
+  const page = open('/');
+  await screen.findByRole('link', {name: 'Offer'});
+  fireEvent.blur(window);
+
+  fireEvent.drop(window, {
+    dataTransfer: {types: ['Files'], files: [wordFile('New.docx')]},
+  });
+
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
+});
+
+const changedNotice =
+  'The signed-in account changed, so the answers were cleared.';
+const other = {
+  name: 'Alex',
+  account_tag: 'b'.repeat(64),
+  is_administrator: false,
+};
+
+async function returnAs(page: ReturnType<typeof open>) {
+  page.leaveAndReturn()(Response.json({sign_in: true, person: other}));
+  expect(await screen.findByText('Alex')).toBeDefined();
+  return nameField();
+}
+
+test('says why answers were cleared when another account returns', async () => {
+  const page = open(form);
+  await typeName();
+
+  const field = await returnAs(page);
+
+  expect(field.value).toBe('');
+  expect(await screen.findByText(changedNotice)).toBeDefined();
+});
+
+test('says nothing of another account when no answers were cleared', async () => {
+  const page = open(form);
+  await nameField();
+
+  await returnAs(page);
+
+  expect(screen.queryByText(changedNotice)).toBeNull();
+});
+
+test('says why answers were cleared when the server finds another account', async () => {
+  let reads = 0;
+  open(form, () => {
+    reads += 1;
+    return reads === 2
+      ? refusal(403, 'Account changed.', 'account_changed')
+      : templateResponse(fields);
+  });
+  await typeName();
+
+  await press('Download Word file');
+
+  expect(await screen.findByText(changedNotice)).toBeDefined();
 });

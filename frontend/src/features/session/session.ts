@@ -7,6 +7,8 @@ import {
   signOutApiSessionLogoutPost,
 } from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
+import {failureOf} from '@/lib/api-failure';
+import {forgetCleared, noteAccountChange} from '@/lib/answers-at-risk';
 import type {Person, Session} from '@/api/types.gen';
 import {
   dropWaiting,
@@ -17,6 +19,16 @@ import {
 } from '@/lib/work-account';
 
 const logoutDeadlineMs = 10_000;
+const ended =
+  'Your session ended. Unsaved answers were lost. Sign in again to start at home.';
+/** What Check again says on finding nobody. Why a sign-in failed stays. */
+const stillOut = new Map([
+  [undefined, 'You’re still signed out. Select Sign in to try again.'],
+  [
+    ended,
+    'You’re still signed out. Unsaved answers were lost. Select Sign in to try again.',
+  ],
+]);
 
 type Phase =
   | 'checking'
@@ -34,6 +46,8 @@ export interface SessionState {
   /** Which check last opened the page. */
   openedBy: number;
   message: string | undefined;
+  /** Why the server refused the check, if it said. */
+  refusal: string | undefined;
 }
 
 function signInResult() {
@@ -64,6 +78,7 @@ export class TabSession {
     generation: 0,
     openedBy: 0,
     message: undefined,
+    refusal: undefined,
   };
   private deadline: number | undefined;
   private signingOut: string | undefined;
@@ -80,7 +95,11 @@ export class TabSession {
     if (this.state.phase === 'logoutFailed' && this.signingOut !== undefined) {
       this.signOut();
     } else {
-      this.check();
+      this.check(
+        this.state.phase === 'welcome'
+          ? stillOut.get(this.state.message)
+          : undefined,
+      );
     }
   };
   readonly signOut = (): void => {
@@ -107,12 +126,18 @@ export class TabSession {
           this.channel?.postMessage('signedOut');
         }
       })
-      .catch(() => {
-        if (attempt === this.revision) {
-          this.update({phase: 'logoutFailed'});
-          if (firstAttempt) {
-            this.channel?.postMessage('logoutFailed');
-          }
+      .catch((error: unknown) => {
+        if (attempt !== this.revision) {
+          return;
+        }
+        this.update({phase: 'logoutFailed'});
+        if (firstAttempt) {
+          this.channel?.postMessage('logoutFailed');
+        }
+        // Another account has the session, so a retry could never end.
+        if (failureOf(error).kind === 'cancelled') {
+          this.signingOut = undefined;
+          this.check();
         }
       });
   };
@@ -156,10 +181,17 @@ export class TabSession {
         returned();
       }
     }
+    // A file can be dropped on a window that has no focus.
+    const dropped = () => {
+      if (this.inactive) {
+        returned();
+      }
+    };
     window.addEventListener('blur', cover);
     window.addEventListener('pagehide', cover);
     window.addEventListener('focus', returned);
     window.addEventListener('pageshow', restored);
+    window.addEventListener('drop', dropped);
     document.addEventListener('visibilitychange', visible);
     this.channel?.addEventListener(
       'message',
@@ -181,6 +213,7 @@ export class TabSession {
       window.removeEventListener('pagehide', cover);
       window.removeEventListener('focus', returned);
       window.removeEventListener('pageshow', restored);
+      window.removeEventListener('drop', dropped);
       document.removeEventListener('visibilitychange', visible);
       this.channel?.close();
     };
@@ -253,7 +286,7 @@ export class TabSession {
     return false;
   }
 
-  private verified(session: Session) {
+  private verified(session: Session, note?: string) {
     if (!session.sign_in && session.person !== null) {
       throw new Error('Inconsistent session');
     }
@@ -263,22 +296,37 @@ export class TabSession {
       this.discard();
     }
     if (session.sign_in && !session.person) {
-      if (this.state.person) {
-        this.discard('welcome');
-      } else {
-        this.update({phase: 'welcome'});
-      }
+      this.foundNobody(note);
       return;
     }
     this.resume(session.person);
   }
 
+  /** A check found nobody signed in. */
+  private foundNobody(note: string | undefined) {
+    if (this.state.person) {
+      this.discard('welcome');
+    } else if (this.state.phase !== 'signedOut') {
+      this.update({
+        phase: 'welcome',
+        ...(note !== undefined && {message: note}),
+      });
+    }
+  }
+
+  /** Another account takes nothing over from the one whose work is here. */
+  private leaveWork() {
+    if (this.inactive || this.state.person) {
+      this.discard('checking');
+    }
+  }
+
   private resume(person: Person | null) {
     const changed = person?.account_tag !== this.state.person?.account_tag;
+    if (changed) {
+      this.leaveWork();
+    }
     if (this.inactive) {
-      if (changed) {
-        this.discard('checking');
-      }
       return;
     }
     if (this.startAtHome) {
@@ -296,15 +344,15 @@ export class TabSession {
       generation: this.state.generation + Number(changed),
       openedBy: this.revision,
       message: undefined,
+      refusal: undefined,
     });
   }
 
-  private check() {
+  private check(note?: string) {
     this.revision += 1;
     const attempt = this.revision;
     lockWork();
-    // An open page stays in view until the answer.
-    if (this.state.phase !== 'open') {
+    if (!['open', 'welcome', 'signedOut'].includes(this.state.phase)) {
       this.update({phase: 'checking'});
     }
     this.checks.clear();
@@ -318,7 +366,7 @@ export class TabSession {
         if (attempt !== this.revision) {
           return;
         }
-        this.verified(session);
+        this.verified(session, note);
         const first = this.entering;
         this.entering = false;
         if (
@@ -329,16 +377,26 @@ export class TabSession {
           this.channel?.postMessage('changed');
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (attempt === this.revision) {
           dropWaiting();
-          this.update({phase: 'failed'});
+          const failure = failureOf(error);
+          this.update({
+            phase: 'failed',
+            refusal: failure.kind === 'refused' ? failure.message : undefined,
+          });
         }
       });
   }
 
   private discard(phase: 'leaving' | 'checking' | 'welcome' = 'leaving') {
     this.revision += 1;
+    // 'checking' is how another account's arrival leaves the work.
+    if (phase !== 'checking') {
+      forgetCleared();
+    } else if (this.state.person) {
+      noteAccountChange();
+    }
     endWork();
     this.checks.clear();
     if (phase === 'welcome') {
@@ -349,10 +407,7 @@ export class TabSession {
       phase,
       generation: this.state.generation + 1,
       person: null,
-      message:
-        phase === 'welcome'
-          ? 'Your session ended. Unsaved answers were lost. Sign in again to start at home.'
-          : undefined,
+      message: phase === 'welcome' ? ended : undefined,
     });
   }
 }

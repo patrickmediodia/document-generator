@@ -48,7 +48,13 @@ export function useTemplateMutation<Data>({
     // Leaving the page does not end a change that has been asked for.
     mutationFn: async ({id}: TemplateName) => send(id),
     onSuccess,
-    onError: (error, template) => onError(failureOf(error), template),
+    onError(error, template) {
+      const failure = failureOf(error);
+      // A cancelled change was never sent, so there is nothing to report.
+      if (failure.kind !== 'cancelled') {
+        onError(failure, template);
+      }
+    },
     // Also after a failure, as what became of the template is not known.
     onSettled: () => refresh(),
   });

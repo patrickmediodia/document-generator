@@ -3,6 +3,7 @@ import {useBlocker, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import type {Closing} from '@/features/form/close-question';
+import {noteAnswersCheck} from '@/lib/answers-at-risk';
 
 export function useCloseForm(
   isOpen: boolean,
@@ -12,6 +13,10 @@ export function useCloseForm(
   const checkRef = useRef<() => boolean>(null);
   const leavingRef = useRef(false);
   const [asked, setAsked] = useState(false);
+  const setCheck = useCallback((check: (() => boolean) | null) => {
+    checkRef.current = check;
+    noteAnswersCheck(check);
+  }, []);
   const wouldLose = useCallback(
     () => !leavingRef.current && checkRef.current?.() === true,
     [],
@@ -72,7 +77,7 @@ export function useCloseForm(
   return {
     close,
     closing: {
-      checkRef,
+      checkRef: setCheck,
       isAsked: asked || (blocker.status === 'blocked' && !backAtForm),
       onStay: stay,
       onDiscard: leave,

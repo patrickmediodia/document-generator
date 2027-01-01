@@ -222,8 +222,10 @@ async function retryExpiredSignIn(page: Page) {
   const field = page.getByRole('textbox', {name: 'Client'});
   await expect(field).toHaveCount(0);
   await login(page, 'outsider');
-  await page.getByRole('button', {name: 'Check again'}).press('Enter');
-  await expect(link).toBeFocused();
+  const again = page.getByRole('button', {name: 'Check again'});
+  await again.press('Enter');
+  await expect(warning).toContainText('still signed out');
+  await expect(again).toBeFocused();
   await expect(warning).toContainText('Unsaved answers were lost');
   await page.context().clearCookies({domain: '127.0.0.1'});
   await login(page, 'member');
@@ -587,7 +589,9 @@ test.describe('sign-out retry', () => {
     const response = page.waitForResponse('/api/session/logout');
     await retry.press('Enter');
     expect((await response).status()).toBe(403);
-    await expect(retry).toBeFocused();
+    // The retry can never end, so the page opens the account signed in now.
+    await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
+    await expect(retry).toBeHidden();
     await expect(field).toHaveValue('Fresh');
   });
 });
