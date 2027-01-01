@@ -32,7 +32,7 @@ phase() {
     -v "$socket:/run/converter:ro" "$image")
   records=$(timeout 180 docker exec -i -e PYTHONPATH=/checks "$app" \
     python - "$name" "$pictures" "$records" <tests/container/thumbnails/rollback.py)
-  echo "$name verified ID, original SHA-256 and blank PDF SHA-256" \
+  echo "$name verified ID, original SHA-256 and preview SHA-256" \
     "after restore and downloads"
   echo "$records"
   docker stop -t 70 "$app"

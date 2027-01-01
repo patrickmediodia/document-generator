@@ -65,7 +65,7 @@ def ready(path: str, kind: str) -> tuple[int, bytes]:
 
 
 def preview(path: str) -> str:
-    """Returns the digest of a prepared blank PDF."""
+    """Returns the digest of a prepared preview."""
     status, data = ready(path, "preview")
     check_pdf(status, data)
     return hashlib.sha256(data).hexdigest()
@@ -106,8 +106,8 @@ def _download(path: str, field: str, kind: str) -> tuple[int, bytes]:
     )
 
 
-def downloads(path: str, body: str, blank: str) -> None:
-    """Checks the Word answer and that the PDF differs from the blank."""
+def downloads(path: str, body: str, shown: str) -> None:
+    """Checks the Word answer and that the PDF differs from the preview."""
     field = _field_id(body)
     status, word = _download(path, field, "word")
     failures.require(status == 200, f"Word response {status}")
@@ -120,7 +120,7 @@ def downloads(path: str, body: str, blank: str) -> None:
     status, pdf = _download(path, field, "pdf")
     check_pdf(status, pdf)
     failures.require(
-        hashlib.sha256(pdf).hexdigest() != blank, "received blank download"
+        hashlib.sha256(pdf).hexdigest() != shown, "received the preview"
     )
 
 
@@ -157,17 +157,17 @@ def check(
 ) -> None:
     """Checks preservation, binning, restore and both download formats."""
     path = "/api/templates/" + identifier
-    blank = preview(path)
+    shown = preview(path)
     failures.require(
-        not previous or blank == previous, "blank changed across restart"
+        not previous or shown == previous, "preview changed across restart"
     )
     thumbnail(path, pictures)
     _bin_and_restore(path, identifier)
     body = _check_original(path, digest)
-    downloads(path, body, blank)
-    failures.require(preview(path) == blank, "blank changed after restore")
+    downloads(path, body, shown)
+    failures.require(preview(path) == shown, "preview changed after restore")
     thumbnail(path, pictures)
-    sys.stdout.write(f"{identifier} {digest} {blank}\n")
+    sys.stdout.write(f"{identifier} {digest} {shown}\n")
 
 
 def main() -> None:
@@ -184,13 +184,10 @@ def main() -> None:
     identifier = api.upload(_PORT, phase + ".docx", upload)
     check(identifier, hashlib.sha256(upload).hexdigest(), pictures)
     for record in records.splitlines():
-        template, digest, blank = record.split()
-        check(
-            template,
-            digest,
-            pictures,
-            "" if phase == "rollback" and pictures == "absent" else blank,
-        )
+        template, digest, shown = record.split()
+        # Only one app build throughout keeps its previews: another build
+        # can make them again, by another recipe.
+        check(template, digest, pictures, shown if pictures == "skip" else "")
 
 
 if __name__ == "__main__":

@@ -13,10 +13,6 @@ from app.word import sizing
 from app.word.filling import order
 
 EXPORT_SECONDS = 20.0
-# It holds no answers, so none can reach a preview.
-_AS_UPLOADED = order.Order(
-    values={}, kinds={}, dates=[], for_pdf=True, as_uploaded=True
-)
 
 
 def _pixels(measured: bytes) -> tuple[int, int]:
@@ -89,7 +85,7 @@ class Renderer:
             await self._programs.find_fields(
                 checking.Source(identifier, content)
             )
-            return await self._programs.fill(content, _AS_UPLOADED)
+            return await self._programs.fill(content, order.AS_UPLOADED)
 
         document = await self._queue.idle(fill)
         if document is None:

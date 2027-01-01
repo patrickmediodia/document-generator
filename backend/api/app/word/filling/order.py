@@ -25,3 +25,9 @@ class Order(pydantic.BaseModel, extra="forbid"):
     for_pdf: bool = False
     # Show the upload as it is, and write no answers.
     as_uploaded: bool = False
+
+
+# The gallery's order. It holds no answers, so none can reach a preview.
+AS_UPLOADED = Order(
+    values={}, kinds={}, dates=[], for_pdf=True, as_uploaded=True
+)
