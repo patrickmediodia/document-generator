@@ -29,19 +29,11 @@ function near(card: Element) {
 type Action = 'load' | 'stop' | 'reset' | 'hide' | 'clear';
 const tasks = new Map<Element, (action: Action) => void>();
 const maxHiddenPictures = 50;
-/** The cards that a search hides and that keep a picture, oldest first. */
+/** The cards that a search hides and that keep a picture, first hidden first. */
 const hiddenKept = new Set<(action: Action) => void>();
 let observer: IntersectionObserver | undefined;
 
 let covered = false;
-
-function keepHidden(update: (action: Action) => void) {
-  hiddenKept.add(update);
-  if (hiddenKept.size > maxHiddenPictures) {
-    const [oldest] = hiddenKept;
-    oldest?.('clear');
-  }
-}
 
 function blocked() {
   return covered || document.hidden;
@@ -82,6 +74,10 @@ function resume() {
           if (action !== undefined) {
             tasks.get(entry.target)?.(action);
           }
+        }
+        // After the cards that come back have left, drop the last ones hidden.
+        for (const update of [...hiddenKept].slice(maxHiddenPictures)) {
+          update('clear');
         }
       }
     },
@@ -172,7 +168,7 @@ export function watchThumbnail(
     if (action === 'load') {
       load();
     } else if (action === 'hide' && isDrawn()) {
-      keepHidden(update);
+      hiddenKept.add(update);
     } else if (!(action === 'reset' && isDrawn())) {
       release(action === 'stop');
     }
