@@ -103,10 +103,12 @@ request of that kind.
 
 With sign-in on, full use of both limits needs about 7.6 of the default
 10 GiB. This is an estimate and was not measured. With 5 GiB and four fills,
-set `DOCGEN_SIGNED_IN_TRANSFERS=8`. The app does not check this. Below 5,
-lower the personal limit too, or the app does not start. Above about 40
-transfers, other requests can slow down. All open connections together must
-stay below 400, or every request is refused. A signed-in download uses two.
+set `DOCGEN_SIGNED_IN_TRANSFERS=8`. The app does not check this. If you set
+`DOCGEN_SIGNED_IN_TRANSFERS` below 5, lower
+`DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` too, or the app does not start. Above
+about 40 transfers, other requests can slow down. All open connections together
+must stay below 400, or every request is refused. A signed-in download uses
+two.
 
 1. Save the previous settings. Use whole numbers, one per line, such as
    `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.

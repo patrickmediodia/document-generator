@@ -1,8 +1,9 @@
 # Sign-in
 
-**Keep sign-in off and the app private to this computer** until the uploader
-rules and [matching page](https://github.com/patrickmediodia/document-studio/issues/220)
-are ready. This version lets you [test the API](authentik.md#run-a-local-trial).
+**Keep sign-in off and the app private to this computer** until
+[#280](https://github.com/patrickmediodia/document-studio/issues/280), which
+closes stalled download connections, is done and deployment is approved. To try
+sign-in before then, [run a local trial](authentik.md#run-a-local-trial).
 Deploy the matching page and API together. Older clients that expect the
 file in a signed-in POST response cannot download it.
 
@@ -136,7 +137,10 @@ Each ends within 60 seconds.
 Before updating or reverting, block new requests, let active transfers
 finish and keep shared access and sign-in off. Switch both components
 together. This download change needs no library migration. To undo it,
-restore the previous matching format 5 build and keep sign-in off.
+first lower `DOCGEN_ACTIVE_FILLS` to 10 or less, `DOCGEN_WAITING_FILLS` to 50
+or less and `DOCGEN_APP_MEMORY_GIB` to 10 or less, because the earlier build
+does not start above these. Then restore the previous matching format 5 build
+and keep sign-in off.
 
 ## End access
 
@@ -163,17 +167,9 @@ Signing in again opens the home page, even for the same account.
 Allow any authorized device and multiple tabs for the same account.
 Require a separate browser profile for each person. Never share a profile,
 even with private windows. Recommend separate operating system accounts
-and ask people to lock their screens. Anyone at an unlocked desktop may
-open another profile or read files in a shared downloads folder.
-
-A file requested before an account change can finish downloading afterward.
-Protect your downloads folder and lock your computer when you leave.
-
-If a session changes silently, answers already on screen in a continuously
-active tab can stay visible indefinitely. Give everyone the
-[shared computer instructions](../user-guide/using.md#sign-in-on-a-shared-computer).
-Before leaving, sign out of the app, authentik and Microsoft, then close
-the browser.
+and ask people to lock their screens. Give everyone the
+[shared computer instructions](../user-guide/using.md#sign-in-on-a-shared-computer),
+which say what can stay on screen or on disk and what to do before leaving.
 
 ## If sign-in stops working
 

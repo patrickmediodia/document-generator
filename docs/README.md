@@ -22,7 +22,7 @@ can reach it can see, use and delete every template.
 
 ## Test sign-in
 
-Only test the API on a disposable local host with test accounts.
+Only test sign-in on a disposable local host with test accounts.
 
 - [Review access requirements and session controls](security/authentication.md)
 - [Try authentik locally](security/authentik.md#run-a-local-trial)
