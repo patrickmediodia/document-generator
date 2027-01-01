@@ -169,7 +169,9 @@ async function signOutElsewhere(context: BrowserContext) {
     .getByRole('dialog')
     .getByRole('button', {name: 'Sign out'})
     .press('Enter');
-  await expect(tab.getByRole('status')).toContainText('signed out');
+  await expect(
+    tab.getByRole('status').filter({hasText: 'signed out'}),
+  ).toBeVisible();
   await tab.close();
 }
 
