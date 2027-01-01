@@ -29,6 +29,15 @@ export function failureOf(error: unknown): Failure {
   return error instanceof ApiFailure ? error.failure : {kind: 'unanswered'};
 }
 
+export function isBusy(error: unknown): boolean {
+  const failure = failureOf(error);
+  return (
+    failure.kind === 'refused' &&
+    failure.status === 503 &&
+    failure.code === 'server_busy'
+  );
+}
+
 /** Drops an answer whose caller has left while it was being checked. */
 export function dropIfLeft(signal: AbortSignal): void {
   if (signal.aborted) {

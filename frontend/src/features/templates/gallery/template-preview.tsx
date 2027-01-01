@@ -5,6 +5,7 @@ import type {ReactElement} from 'react';
 
 import {PdfViewer} from '@/components/pdf-viewer/pdf-viewer';
 import {TransportFailure} from '@/lib/api-config';
+import {isBusy} from '@/lib/api-failure';
 import {previewPdf} from './preview-pdf';
 
 const useStyles = makeStyles({
@@ -72,7 +73,7 @@ function PreviewPages({
                   if (file.signal.aborted) {
                     return;
                   }
-                  if (error instanceof TransportFailure) {
+                  if (error instanceof TransportFailure || isBusy(error)) {
                     onFailure();
                   } else {
                     onDismiss();
