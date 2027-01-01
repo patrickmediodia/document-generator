@@ -22,14 +22,14 @@ from app.word import markup
 from app.word import opening
 from app.word import results
 from app.word.fields import notices
-from app.word.fields import starts
+from app.word.filling import boxes as preview_boxes
 from app.word.filling import order as orders
 from app.word.filling import prepare
 from app.word.places import controls
 from app.word.places import names
 from app.word.places import place_finder
 from app.word.places import places
-from app.word.rules import tracked_changes
+from app.word.values import run_text
 
 _FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
 _FILES = int(os.environ.get("DAMAGE_FILES", "5000"))
@@ -113,51 +113,50 @@ def _is_box(run: etree._Element) -> bool:
     return shade is not None and shade.get(f"{markup.WORD}fill") == "DCE9F8"
 
 
-def _clear_empty_places(roots: list[etree._Element]) -> None:
+def _clear_boxed_places(roots: list[etree._Element]) -> None:
     """Takes out of an upload the text that boxes replace."""
-    empty = [
+    boxed = [
         found
         for found in place_finder.find(roots)
-        if isinstance(found, places.Place)
-        and found.kind is not places.Kind.CHECKBOX
-        and starts.read(found) == starts.Start()
+        if isinstance(found, places.Place) and preview_boxes.replaces(found)
     ]
+    # A copy leaves out the outer spaces that Word does not show in a text
+    # element that it parts.
+    hidden: dict[etree._Element, int] = {}
+    for place in boxed:
+        for piece in place.slices:
+            if piece.element not in hidden:
+                text, before = run_text.shown(piece.element)
+                run_text.retype(piece.element, text)
+                hidden[piece.element] = before
     # From the end, so that the offsets before a marker still count.
-    for place in reversed(empty):
+    for place in reversed(boxed):
         if not place.slices:
             held = markup.child_of(place.element, f"{markup.WORD}sdtContent")
             for node in held.iter(f"{markup.WORD}t"):
-                above = node.iterancestors(f"{markup.WORD}tr")
-                if not any(map(tracked_changes.is_deleted_row, above)):
-                    node.text = ""
-        elif all(
-            markup.parent_of(s.element).tag == f"{markup.WORD}r"
-            for s in place.slices
-        ):
-            for piece in place.slices:
-                # Damage can put a run in a text element, which Word does not
-                # show and a box does not keep.
-                del piece.element[:]
-                text = piece.element.text or ""
-                piece.element.text = text[: piece.start] + text[piece.end :]
+                node.text = ""
+        for piece in reversed(place.slices):
+            text = piece.element.text or ""
+            before = hidden[piece.element]
+            start = max(piece.start - before, 0)
+            end = max(piece.end - before, 0)
+            piece.element.text = text[:start] + text[end:]
 
 
 def _letters(roots: list[etree._Element]) -> list[str]:
     """Reads the text outside the settings of controls and outside boxes.
 
     Returns:
-        The text of each part, without spaces.
+        The text of each part, without the joiners that follow boxes.
     """
     settings = (f"{markup.WORD}sdtPr", f"{markup.WORD}sdtEndPr")
     return [
         "".join(
-            "".join(
-                node.text or ""
-                for node in root.iter(f"{markup.WORD}t")
-                if next(node.iterancestors(*settings), None) is None
-                and not _is_box(markup.parent_of(node))
-            ).split()
-        )
+            node.text or ""
+            for node in root.iter(f"{markup.WORD}t")
+            if next(node.iterancestors(*settings), None) is None
+            and not _is_box(markup.parent_of(node))
+        ).replace("\u2060", "")
         for root in roots
     ]
 
@@ -173,7 +172,7 @@ def _check_gallery_copy(content: bytes) -> None:
             api_models.ErrorCode.FIELD_CONFLICT,
         ), again
     uploaded = list(opening.open_package(content))
-    _clear_empty_places(uploaded)
+    _clear_boxed_places(uploaded)
     assert _letters(list(opening.open_package(made))) == _letters(uploaded)
 
 

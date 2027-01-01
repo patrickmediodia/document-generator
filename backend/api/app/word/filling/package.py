@@ -86,10 +86,10 @@ def _changed_parts(
         name: _parse(package, name)
         for name in parts.field_part_names(package, main)
     }
+    language = date_styles.document_language(content)
     if order.as_uploaded:
-        filled = boxes.draw(roots) | as_uploaded.freeze(roots)
+        filled = boxes.draw(roots, language) | as_uploaded.freeze(roots)
     else:
-        language = date_styles.document_language(content)
         filled = document.fill(roots, order, language)
     if order.for_pdf:
         filled |= pdf_symbols.prepare(roots)

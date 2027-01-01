@@ -86,7 +86,7 @@ def test_upload_prepares_previews(data_directory: pathlib.Path) -> None:
             base = f"/api/templates/{identifier}"
             document = await stand.read_document()
             shown = filled.paragraphs(filled.part(document))
-            assert shown == ["Visible \u202fname\u202f"]
+            assert shown == ["Visible \u202fname\u202f\u2060"]
             await _pending(client, base + "/preview", "X-Preview")
             await stand.answer()
             assert await stand.read_document(size=(396, 512)) == document

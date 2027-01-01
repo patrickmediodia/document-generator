@@ -1,14 +1,27 @@
 """Tests which places of an upload the gallery's copy shows as boxes."""
 
+from unittest import mock
+
 import documents
 import filled
 import gallery_copies
 from lxml import etree
 import pytest
 
+from app.word.filling import boxes
+from app.word.places import markers
+
+# After each box, so that a link does not take the box's look.
+_JOINER = "\u2060"
+
 
 def _box(name: str) -> str:
-    return f"\u202f{name}\u202f"
+    return f"\u202f{name}\u202f{_JOINER}"
+
+
+def _boxed(name: str, look: list[str]) -> list[tuple[str, list[str]]]:
+    """Returns the runs of one box over text with some properties."""
+    return [(f"\u202f{name}\u202f", [*look, *_BOX_LOOK]), (_JOINER, look)]
 
 
 def _run(text: str, look: str = "") -> str:
@@ -49,7 +62,15 @@ def _looks(root: etree._Element) -> list[tuple[str, list[str]]]:
     ]
 
 
-_BOX_LOOK = ["color=1B4470", "u=none", "shd=clearautoDCE9F8"]
+_BOX_LOOK = [
+    "color=1B4470",
+    "u=none",
+    "shd=clearautoDCE9F8",
+    "outline=0",
+    "shadow=0",
+    "emboss=0",
+    "imprint=0",
+]
 
 
 @pytest.mark.parametrize(
@@ -71,7 +92,8 @@ def test_look() -> None:
     other = (
         '<w:color w:val="FF0000"/><w:highlight w:val="black"/>'
         '<w:u w:val="single"/><w:shd w:val="clear" w:fill="000000"/>'
-        "<w14:glow/>"
+        "<w:outline/><w:shadow/><w:emboss/><w:imprint/><w14:glow/>"
+        '<w:rPrChange w:id="1" w:author="a"><w:rPr/></w:rPrChange>'
     )
     root = _copy(
         "<w:p>" + _run("A {{na", font + other) + _run("me}} b") + "</w:p>"
@@ -83,11 +105,18 @@ def test_look() -> None:
         "highlight=black",
         "u=single",
         "shd=clear000000",
+        "outline=",
+        "shadow=",
+        "emboss=",
+        "imprint=",
         "glow=",
+        "rPrChange=1a",
     ]
+    box, joiner = _boxed("name", kept)
     assert _looks(root) == [
         ("A ", original),
-        (_box("name"), [*kept, *_BOX_LOOK]),
+        box,
+        (joiner[0], original),
         (" b", []),
     ]
 
@@ -102,6 +131,17 @@ def test_beside_other_content() -> None:
     first = _box("a") + " and " + _box("b") + _box("c")
     text = first + "\t" + _box("e-f") + "\nend"
     assert _shown(body) == [text]
+
+
+def test_references_beside_a_name() -> None:
+    """A note or comment reference in the run of a name stays."""
+    root = _copy(
+        '<w:p><w:r><w:footnoteReference w:id="1"/><w:t>{{a}}</w:t>'
+        '<w:commentReference w:id="2"/></w:r></w:p>'
+    )
+    kept = filled.find(root, ".//w:footnoteReference")
+    kept += filled.find(root, ".//w:commentReference")
+    assert len(kept) == 2
 
 
 def test_unseen_spaces() -> None:
@@ -191,7 +231,7 @@ def test_deleted_name() -> None:
 def test_hidden_name() -> None:
     """A hidden name stays hidden."""
     root = _copy("<w:p>" + _run("{{a}}", "<w:vanish/>") + "</w:p>")
-    assert _looks(root) == [(_box("a"), ["vanish=", *_BOX_LOOK])]
+    assert _looks(root) == _boxed("a", ["vanish="])
 
 
 _PROMPT = "<w:showingPlcHdr/>"
@@ -238,16 +278,14 @@ def test_empty_control_look() -> None:
     """A box keeps the look of the prompt that it replaces."""
     prompt = _run("Click here", '<w:rStyle w:val="PlaceholderText"/>')
     root = _copy(_inline(_PROMPT + documents.TEXT, prompt))
-    assert _looks(root) == [
-        (_box("Text 1"), ["rStyle=PlaceholderText", *_BOX_LOOK])
-    ]
+    assert _looks(root) == _boxed("Text 1", ["rStyle=PlaceholderText"])
 
 
 def test_run_less_control_look() -> None:
     """A control that holds no text gives its box its own settings."""
     own = '<w:rPr><w:sz w:val="40"/></w:rPr>'
     root = _copy(_inline(own + documents.TEXT, ""))
-    assert _looks(root) == [(_box("Text 1"), ["sz=40", *_BOX_LOOK])]
+    assert _looks(root) == _boxed("Text 1", ["sz=40"])
 
 
 def test_hidden_control() -> None:
@@ -255,7 +293,7 @@ def test_hidden_control() -> None:
     root = _copy(
         _inline(_PROMPT + documents.TEXT, _run("Click", "<w:vanish/>"))
     )
-    assert _looks(root) == [(_box("Text 1"), ["vanish=", *_BOX_LOOK])]
+    assert _looks(root) == _boxed("Text 1", ["vanish="])
 
 
 @pytest.mark.parametrize(
@@ -287,3 +325,150 @@ def test_most_boxes(names: int, boxed: bool) -> None:
     assert ("{{" in shown) is not boxed
     assert shown.count("\u202f") == (2 * (names - 1) if boxed else 0)
     assert shown.endswith("Click here") is not boxed
+
+
+def _tagged(title: str = "") -> str:
+    prompt = _PROMPT + documents.TEXT
+    return _inline(prompt, tag="client_name", title=title)
+
+
+@pytest.mark.parametrize(
+    ("titles", "labels"),
+    [
+        (("Client", ""), ("Client", "Client")),
+        (("A", "B", ""), ("A", "B", "A / B")),
+    ],
+    ids=["one title", "two titles"],
+)
+def test_label_of_field(
+    titles: tuple[str, ...], labels: tuple[str, ...]
+) -> None:
+    """An untitled control shows what the form calls its field."""
+    body = "".join(map(_tagged, titles))
+    assert _shown(body) == [_box(label) for label in labels]
+
+
+def test_label_in_a_second_form_only() -> None:
+    """A control that only the second form has shows its own label."""
+    body = (
+        '<w:p><w:r><mc:AlternateContent><mc:Choice Requires="w14">'
+        "<w:drawing><w:txbxContent/></w:drawing></mc:Choice><mc:Fallback>"
+        f"<w:pict><w:txbxContent>{_tagged()}</w:txbxContent></w:pict>"
+        "</mc:Fallback></mc:AlternateContent></w:r></w:p>"
+        f"{_inline(_PROMPT + documents.TEXT)}"
+    )
+    assert _box("Client name") in "".join(filled.paragraphs(_copy(body)))
+
+
+_SMALL = '<w:sz w:val="40"/>'
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        '<w:hyperlink w:anchor="a">{}</w:hyperlink>',
+        '<w:fldSimple w:instr="HYPERLINK &quot;#a&quot;">{}</w:fldSimple>',
+    ],
+    ids=["link", "field"],
+)
+@pytest.mark.parametrize(
+    "held",
+    [
+        _run("{{a}}", _SMALL),
+        documents.control(_PROMPT + documents.TEXT, _run("?", _SMALL), tag="a"),
+    ],
+    ids=["name", "control"],
+)
+def test_box_that_ends_a_link(link: str, held: str) -> None:
+    """The text before it keeps its look, as the last run is not the box."""
+    body = "<w:p>" + link.format(_run("to ") + held) + "</w:p>"
+    assert _looks(_copy(body))[-1] == (_JOINER, ["sz=40"])
+
+
+_BRACE = _run("{{")
+_CLOSE = _run("}}")
+_HIDDEN = "<w:vanish/>"
+_HIDDEN_NAME = _run("a", _HIDDEN)
+_DELETION = (
+    '<w:del w:id="1" w:author="a"><w:r><w:delText>x</w:delText></w:r></w:del>'
+)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<w:p><w:r><w:t>{{a}}<!--c-->tail</w:t></w:r></w:p>",
+        f"<w:p>{_BRACE}{_HIDDEN_NAME}{_CLOSE}</w:p>",
+        "<w:p>"
+        + _run("{{", _HIDDEN)
+        + _run("a")
+        + _run("}}", _HIDDEN)
+        + "</w:p>",
+        _inline(_PROMPT + documents.TEXT, _run("?") + _DELETION),
+        _inline(documents.TEXT, _run(" ") + _DELETION),
+        "<w:p>"
+        + _run("{{a}}", f'<w:rFonts w:ascii="{"a" * 2000}"/>')
+        + "</w:p>",
+    ],
+    ids=[
+        "comment after a name",
+        "hidden name",
+        "hidden braces",
+        "prompt beside a deletion",
+        "spaces beside a deletion",
+        "huge properties",
+    ],
+)
+def test_left_as_typed(body: str) -> None:
+    """A place that a box could lose or show text of stays as it is."""
+    uploaded = filled.part(documents.docx(body + gallery_copies.END))
+    root = _copy(body)
+    expected = filled.find(uploaded, ".//w:p")[0]
+    shown = filled.find(root, ".//w:p")[0]
+    assert "\u202f" not in "".join(filled.paragraphs(shown))
+    texts = (".//w:t", ".//w:delText")
+    for path in texts:
+        assert [
+            node.xpath("string()") for node in filled.find(shown, path)
+        ] == [node.xpath("string()") for node in filled.find(expected, path)]
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        _run("{{client_name}}"),
+        _run("{{client_")
+        + '<w:proofErr w:type="spellStart"/>'
+        + _run("name}} "),
+        "<w:r><w:lastRenderedPageBreak/><w:t>{{client_name}}</w:t></w:r>",
+    ],
+    ids=["one run", "split", "at the top of a page"],
+)
+def test_control_that_holds_only_a_name(held: str) -> None:
+    """It is an empty field in the form, so it is a box."""
+    body = _inline(documents.TEXT, held, title="Client")
+    assert _shown(body) == [_box("Client")]
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        _run("Dear {{a}}"),
+        "<w:r><w:t>{{a}}</w:t><w:tab/></w:r>",
+        _run("{{a}}{{b}}"),
+    ],
+    ids=["words", "tab", "two names"],
+)
+def test_control_that_holds_more_than_a_name(held: str) -> None:
+    """It keeps what it holds."""
+    assert "\u202f" not in _shown(_inline(documents.TEXT, held))[0]
+
+
+def test_reads_each_text_once() -> None:
+    """Names in one long text take no longer than the text is."""
+    body = documents.paragraph("{{a}} {{b}} {{c}}")
+    root = etree.fromstring(documents.part("document", body))
+    with mock.patch.object(markers, "text_of", wraps=markers.text_of) as read:
+        boxes.draw({"word/document.xml": root}, None)
+    # Once to find the names, and once to read them.
+    assert read.call_count == 2
