@@ -22,6 +22,10 @@ function discard(attempt: Attempt | undefined) {
   attempt?.controller.abort();
 }
 
+function pixels(length: string) {
+  return Number(length.replace('px', ''));
+}
+
 export class Reader {
   private readonly host: HTMLElement;
   private readonly label: (text: string) => void;
@@ -29,6 +33,7 @@ export class Reader {
   private current: Attempt | undefined;
   private pending: Attempt | undefined;
   private zoom = 1;
+  private above = 0;
 
   constructor(host: HTMLElement, label: (text: string) => void) {
     this.host = host;
@@ -109,36 +114,35 @@ export class Reader {
   }
 
   private position() {
-    return (
-      this.current?.view?.position(
-        this.host.scrollTop,
-        this.host.clientHeight,
-      ) ?? {index: 0, offset: -1}
+    const {scrollTop, clientHeight} = this.host;
+    // The space above the first page does not zoom, but a narrow window has
+    // less of it, so the part scrolled past is kept as a share of it.
+    const share = Math.min(scrollTop / Math.max(this.above, 1), 1);
+    const found = this.current?.view?.position(
+      scrollTop - share * this.above,
+      clientHeight,
     );
+    return {...(found ?? {index: 0, offset: 0}), share};
   }
 
   private size(attempt: Attempt) {
     const {paddingLeft, paddingRight, paddingTop} = getComputedStyle(this.host);
     const space =
-      this.host.clientWidth -
-      Number(paddingLeft.replace('px', '')) -
-      Number(paddingRight.replace('px', ''));
+      this.host.clientWidth - pixels(paddingLeft) - pixels(paddingRight);
     const width = Math.max(1, Math.floor(space * this.zoom));
     if (attempt.view?.width !== width) {
       attempt.view?.dispose();
       attempt.target = -1;
-      const above = Number(paddingTop.replace('px', ''));
-      attempt.view = layout(attempt.pages, {width, above}, () =>
-        this.fail(attempt),
-      );
+      this.above = pixels(paddingTop);
+      attempt.view = layout(attempt.pages, width, () => this.fail(attempt));
       attempt.view.root.toggleAttribute('data-wide', width > space);
     }
     return attempt.view;
   }
 
-  private display(view: Layout, top: number) {
+  private display(view: Layout, at: ReturnType<Reader['position']>) {
     this.host.replaceChildren(view.root);
-    this.host.scrollTop = top;
+    this.host.scrollTop = view.top(at) + at.share * this.above;
   }
 
   private follow(next: Attempt) {
@@ -158,7 +162,7 @@ export class Reader {
       discard(this.current);
       this.current = next;
       this.pending = undefined;
-      this.display(view, view.top(position));
+      this.display(view, position);
       this.refresh();
       next.callbacks.ready();
     });
@@ -170,9 +174,10 @@ export class Reader {
       const previous = this.current.view;
       const view = this.size(this.current);
       if (previous !== view) {
-        this.display(view, view.top(position));
+        this.display(view, position);
       }
-      this.label(view.show(this.host.scrollTop, this.host.clientHeight));
+      const top = this.host.scrollTop - this.above;
+      this.label(view.show(top, this.host.clientHeight));
     }
     if (this.pending && this.pending.pages.length > 0) {
       this.follow(this.pending);

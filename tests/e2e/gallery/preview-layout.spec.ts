@@ -145,6 +145,39 @@ for (const width of [390, 1440]) {
   });
 }
 
+// A window under 480 px wide has less space above the first page.
+test('keeps the place when the window becomes narrow', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({width: 1440, height: 800});
+  await addTemplates(request, 'Offer');
+  await openPreview(page);
+  const reader = page.getByRole('region', {name: 'Preview', exact: true});
+  await reader.evaluate((region) => region.scrollTo(0, 500));
+  const {share} = await place(page);
+  await page.setViewportSize({width: 390, height: 800});
+  await expect
+    .poll(async () => Math.abs((await place(page)).share - share))
+    .toBeLessThan(0.005);
+});
+
+// With a short first page, the top of the view shows more of the second one.
+test('stays at the top while zooming before a longer page', async ({
+  page,
+  request,
+}) => {
+  const short = previewPdf
+    .toString()
+    .replace('360 540', '360 100')
+    .replace('32 480 Td', '32 040 Td');
+  await page.setViewportSize({width: 1440, height: 800});
+  await addTemplates(request, 'Offer');
+  await openPreview(page, Buffer.from(short));
+  await page.getByRole('button', {name: 'Zoom out'}).click();
+  expect((await place(page)).top).toBeLessThan(4);
+});
+
 /** Scrolls as far as it goes both ways, and measures what stays cut off. */
 async function cutOff(page: Page) {
   const reader = page.getByRole('region', {name: 'Preview', exact: true});
