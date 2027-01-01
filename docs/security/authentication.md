@@ -126,8 +126,8 @@ default one person has 5 places, across all their sessions, and the
 installation 20. A request above either limit returns 503. See
 [the limits and their memory use](../deployment/containers.md#set-the-download-and-preview-limits).
 A blocked send times out after 60 seconds, and sending one whole file after
-5 minutes. Sign-out and expiry do not stop a download that the browser has
-claimed.
+5 minutes. Data already handed to the connection may still arrive. Sign-out
+and expiry do not stop a download that the browser has claimed.
 
 Stored previews, thumbnails and their display checks have their own places,
 with the same two numbers, so that browsing never takes a place from saving.

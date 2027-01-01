@@ -42,6 +42,10 @@ browser’s downloads before requesting another copy.
 Reloading the page, switching accounts or changing the server’s account
 key also discards unsaved answers.
 
+With sign-in on, switching windows cancels no upload or download, but the app
+sends nothing new until you return and it has checked who is signed in. A
+document that becomes ready while you are away may need **Try again**.
+
 If the account changes silently while you stay in a tab, answers already
 on screen can stay visible until the app detects the change. There’s no
 time limit on how long that can take.
