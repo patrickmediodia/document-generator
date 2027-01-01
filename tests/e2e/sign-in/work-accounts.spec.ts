@@ -1,6 +1,6 @@
 /* Checks that one account's open work stays its own. */
 import {expect} from '@playwright/test';
-import type {BrowserContext, Page} from '@playwright/test';
+import type {BrowserContext} from '@playwright/test';
 
 import {leaveStoredFilesUnanswered, test} from '../helpers/pictured-uploads';
 import {
