@@ -2,6 +2,7 @@
 
 import pathlib
 import subprocess
+import typing
 
 import pytest
 import yaml
@@ -60,16 +61,25 @@ def test_each_sign_in_browser_runs_once() -> None:
         )
 
 
+class _Gate(typing.NamedTuple):
+    """A required job, and the jobs and variables that it compares."""
+
+    job: str
+    title: str
+    needs: list[str]
+    variables: list[str]
+
+
 @pytest.mark.parametrize(
-    ("name", "title", "needs", "variables"),
+    "gate",
     [
-        (
+        _Gate(
             "browser",
             "Tests / browser",
             ["browser1", "browser2"],
             ["FIRST", "SECOND"],
         ),
-        (
+        _Gate(
             "sign-in",
             "Tests / sign-in with Dex",
             ["sign-in-chromium", "sign-in-firefox"],
@@ -82,28 +92,23 @@ def test_each_sign_in_browser_runs_once() -> None:
     "result", ["success", "failure", "skipped", "cancelled", "timed_out", ""]
 )
 def test_gate_requires_both_successes(
-    name: str,
-    title: str,
-    needs: list[str],
-    variables: list[str],
-    side: int,
-    result: str,
+    gate: _Gate, side: int, result: str
 ) -> None:
     """Even a skipped or missing dependency must fail the required job."""
-    job = yaml.safe_load(_WORKFLOW.read_text())["jobs"][name]
-    assert job["name"] == title
-    assert job["needs"] == needs
+    job = yaml.safe_load(_WORKFLOW.read_text())["jobs"][gate.job]
+    assert job["name"] == gate.title
+    assert job["needs"] == gate.needs
     assert job["if"] == "always()"
     assert "continue-on-error" not in job
     (step,) = job["steps"]
     assert set(step) == {"name", "run", "env"}
     assert step["env"] == {
         variable: f"${{{{ needs.{job_id}.result }}}}"
-        for variable, job_id in zip(variables, needs, strict=True)
+        for variable, job_id in zip(gate.variables, gate.needs, strict=True)
     }
-    gate = subprocess.run(
-        ["bash", "-ec", step["run"]],
-        env=dict.fromkeys(variables, "success") | {variables[side]: result},
-        check=False,
+    env = dict.fromkeys(gate.variables, "success")
+    env[gate.variables[side]] = result
+    completed = subprocess.run(
+        ["bash", "-ec", step["run"]], env=env, check=False
     )
-    assert (gate.returncode == 0) == (result == "success")
+    assert (completed.returncode == 0) == (result == "success")
