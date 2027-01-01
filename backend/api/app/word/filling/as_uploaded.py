@@ -14,7 +14,7 @@ def _unwrap(control: etree._Element) -> bool:
     """Puts what a control holds in its place, and drops its settings.
 
     A control that holds anything but its settings and one content element
-    stays, and the picture check refuses it.
+    stays as it is.
 
     Returns:
         True if it was unwrapped.

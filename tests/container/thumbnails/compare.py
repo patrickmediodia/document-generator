@@ -41,6 +41,8 @@ def _colour(red: int, green: int, blue: int) -> str:
     ):
         if value > others + dominance:
             return name
+    if min(red, green) > blue + dominance:
+        return "gold"
     return "dark" if max(red, green, blue) <= dark_limit else ""
 
 
@@ -57,14 +59,15 @@ def _positions(
     for index, pixel in enumerate(pixels):
         if name := _colour(*pixel):
             ink.setdefault(name, []).append(index)
-    failures.require("magenta" not in ink, "page-two text")
+    failures.require("magenta" not in ink, "page-two, comment or hidden text")
     if label != "offer":
         minimum_pixels = 20
+        # Writer colors a tracked deletion gold for its first author.
+        inks = ["red", "green", "blue"]
+        if label == "review":
+            inks.append("gold")
         failures.require(
-            all(
-                len(ink.get(name, ())) > minimum_pixels
-                for name in ("red", "green", "blue")
-            ),
+            all(len(ink.get(name, ())) > minimum_pixels for name in inks),
             "missing static text or uploaded value",
         )
         failures.require(
@@ -90,6 +93,10 @@ _PAGE_WORDS_IN_ANY_ORDER = {
     "wide": _SAFE,
     "narrow": _SAFE,
     "sections": _SAFE,
+    "missing": _SAFE,
+    "two": _SAFE,
+    "ambiguous": _SAFE,
+    "continuous": _SAFE,
     "controls": [
         [*_PLAIN, "APRIL", "SECOND", "\u2612", "SHOWN", "STATIC"],
         ["LAST"],
@@ -105,6 +112,10 @@ _PAGE_WORDS_IN_ANY_ORDER = {
     ],
     "page": [[*_PLAIN, "STATIC", "P1OF2"], ["LAST", "P2OF2"]],
     "offer": [_OFFER.split()],
+    "review": [
+        [*_PLAIN, "NOTED", "DELETED", "DAMAGED", "STATIC"],
+        ["LAST"],
+    ],
 }
 _LINKS = {"fields": ["https://example.com/"]}
 
@@ -116,6 +127,20 @@ def _check_links(pdf: bytes, label: str) -> None:
     failures.require(
         links == _LINKS.get(label, []), f"wrong links in {label}: {links}"
     )
+
+
+def _check_private(pdf: bytes) -> None:
+    """Requires no annotation, and no comment or hidden text in properties."""
+    failures.require(b"/Annot" not in pdf, "annotation in the PDF")
+    for option in ("-isodates", "-meta"):
+        shown = subprocess.check_output(["pdfinfo", option, "-"], input=pdf)
+        failures.require(
+            not any(
+                word in shown
+                for word in (b"COMMENTTEXT", b"COMMENTAUTHOR", b"HIDDENTEXT")
+            ),
+            "comment or hidden text in the properties",
+        )
 
 
 def _reference(pdf: bytes, label: str) -> tuple[int, int, bytes]:
@@ -157,6 +182,8 @@ def _compare(line: str) -> None:
     width, height = int(columns), int(rows)
     pdf = base64.b64decode(encoded_pdf, validate=True)
     _check_links(pdf, label)
+    if label == "review":
+        _check_private(pdf)
     pdf_width, pdf_height, reference = _reference(pdf, label)
     failures.require(
         max(width, height) == _LONG_SIDE_PX

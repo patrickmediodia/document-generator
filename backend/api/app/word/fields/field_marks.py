@@ -20,7 +20,6 @@ class Field:
     Attributes:
         pieces: Its instruction, as the part splits it.
         saved: Whether it has a saved result, which can be empty.
-        nested: Whether its code holds another field.
         parts: A simple field's element, or else the marks and what the code
             holds.
         branch: The branch of alternate content that the field begins in.
@@ -28,7 +27,6 @@ class Field:
 
     pieces: list[str] = dataclasses.field(default_factory=list)
     saved: bool = False
-    nested: bool = False
     parts: list[etree._Element] = dataclasses.field(default_factory=list)
     branch: etree._Element | None = None
 
@@ -104,8 +102,6 @@ class _Reader:
     def _add(self, field: Field, code_owner: Field | None) -> None:
         if code_owner is None:
             self.fields.append(field)
-        else:
-            code_owner.nested = True
 
     def _add_simple(
         self, node: etree._Element, code_owner: Field | None

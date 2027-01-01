@@ -69,29 +69,114 @@ def test_same_copy(existing: bool) -> None:
         ]
 
 
-@pytest.mark.parametrize(
-    "extra",
-    [
-        "",
-        _LETTER + _LETTER,
-        _LETTER.replace("12240", "31681"),
-        _LETTER.replace("12240", "1224"),
-        _WIDE.replace("landscape", "portrait"),
-        _FIRST_WIDE.replace("<w:pgSz", '<w:type w:val="continuous"/><w:pgSz')
+def _size(width: str, height: str, extra: str = "") -> str:
+    return f'<w:pgSz w:w="{width}" w:h="{height}"{extra}/>'
+
+
+def _section(content: str) -> str:
+    return f"<w:sectPr>{content}</w:sectPr>"
+
+
+def _break(section: str) -> str:
+    return f"<w:p><w:pPr>{section}</w:pPr></w:p>"
+
+
+def _kind(kind: str) -> str:
+    return f'<w:type w:val="{kind}"/>'
+
+
+_TALL = _section(_size("5760", "11520"))
+_BOXED = (
+    "<w:p><w:r><w:pict>"
+    '<v:textbox xmlns:v="urn:schemas-microsoft-com:vml"><w:txbxContent>'
+    + _break(_TALL)
+    + "</w:txbxContent></v:textbox></w:pict></w:r></w:p>"
+)
+_SIZES = {
+    "no section": ("", b"12240 15840"),
+    "no size": (_section(""), b"12240 15840"),
+    "landscape without orientation": (
+        _section(_size("15840", "12240")),
+        b"15840 12240",
+    ),
+    "orientation against the size": (
+        _section(_size("12240", "15840", ' w:orient="landscape"')),
+        b"12240 15840",
+    ),
+    "smallest": (_section(_size("2880", "2880")), b"2880 2880"),
+    "largest": (_section(_size("31680", "31680")), b"31680 31680"),
+    **{
+        kind: (
+            _FIRST_WIDE + _section(_kind(kind) + _size("12240", "15840")),
+            b"15840 12240",
+        )
+        for kind in ("continuous", "nextColumn", "oddPage", "evenPage")
+    },
+    "continuous first break": (
+        _break(_section(_kind("continuous") + _size("5760", "11520")))
         + _LETTER,
-        '<w:p><w:fldSimple w:instr="DATE"/></w:p>' + _LETTER,
-        "<w:p><w:r><w:instrText>PAGE</w:instrText></w:r></w:p>" + _LETTER,
-        "<w:p>" + documents.control(documents.DATE) + "</w:p>" + _LETTER,
+        b"5760 11520",
+    ),
+    "first break without size": (
+        _break(_section(_kind("continuous"))) + _WIDE,
+        b"12240 15840",
+    ),
+    "tracked page setup": (
+        _section(
+            _size("15840", "12240")
+            + '<w:sectPrChange w:id="1" w:author="a"><w:sectPr>'
+            + _size("12240", "15840")
+            + "</w:sectPr></w:sectPrChange>"
+        ),
+        b"15840 12240",
+    ),
+    "break in a table cell": (
+        "<w:tbl><w:tr><w:tc>"
+        + _break(_TALL)
+        + "</w:tc></w:tr></w:tbl>"
+        + _LETTER,
+        b"5760 11520",
+    ),
+    "break in a text box": (_BOXED + _LETTER, b"12240 15840"),
+    "two final sections": (_TALL + _LETTER, b"12240 15840"),
+    "two sizes": (
+        _section(_size("5760", "11520") + _size("15840", "12240")),
+        b"15840 12240",
+    ),
+}
+
+
+@pytest.mark.parametrize(("body", "size"), _SIZES.values(), ids=_SIZES)
+def test_page_size(body: str, size: bytes) -> None:
+    """The picture takes the size that Writer gives page one."""
+    assert sizing.dimensions(documents.docx(body)) == size
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        _size("0", "15840"),
+        _size("12240", "0"),
+        _size("2879", "15840"),
+        _size("12240", "31681"),
+        _size("210mm", "297mm"),
+        _size("12240.5", "15840"),
+        _size("012240", "15840"),
+        _size("-12240", "15840"),
+        '<w:pgSz w:w="12240"/>',
+        '<w:pgSz w:h="15840"/>',
     ],
 )
-def test_unsafe_picture(extra: str) -> None:
-    """Ambiguous pages and unsafe fields have no eligible picture size."""
-    assert sizing.dimensions(documents.docx(extra)) == b""
+def test_unusable_size(size: str) -> None:
+    """A size that is not in usable whole twips gets no picture."""
+    assert sizing.dimensions(documents.docx(_section(size))) == b""
 
 
-def test_missing_size() -> None:
-    """An unsafe first page leaves the published PDF intact."""
-    source = documents.docx(documents.paragraph("{{name}}"))
+def test_keeps_the_pdf() -> None:
+    """An unusable page size leaves the published PDF intact."""
+    source = documents.docx(
+        documents.paragraph("{{name}}") + _section(_size("0", "0"))
+    )
     running = mock.Mock(spec=converters.Converters)
     running.prepare.return_value = b"pdf"
     publish = mock.AsyncMock(return_value=True)

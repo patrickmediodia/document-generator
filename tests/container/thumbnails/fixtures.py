@@ -70,6 +70,7 @@ def _relationships(*targets: tuple[str, str]) -> str:
 def _extra_types() -> bytes:
     """Returns the content types that the sample does not declare."""
     parts = (
+        ("word/comments.xml", "wordprocessingml.comments"),
         ("word/settings.xml", "wordprocessingml.settings"),
         ("word/footer1.xml", "wordprocessingml.footer"),
         ("customXml/itemProps1.xml", "customXmlProperties"),
@@ -105,7 +106,12 @@ def _package(document_xml: str, footer: str) -> bytes:
                 ("settings", "settings.xml"),
                 ("footer", "footer1.xml"),
                 ("customXml", "../customXml/item1.xml"),
+                ("comments", "comments.xml"),
             ),
+        )
+        doc.writestr(
+            "word/comments.xml",
+            f"<w:comments {_NAMESPACES}>{_COMMENT}</w:comments>",
         )
         doc.writestr(
             "word/settings.xml",
@@ -142,6 +148,11 @@ def _run(text: str, color: str = _BLUE, size: int = 32) -> str:
 
 
 _SPACE = _run(" ")
+_COMMENT_TEXT = _run("COMMENTTEXT", _MAGENTA)
+_COMMENT = (
+    '<w:comment w:id="1" w:author="COMMENTAUTHOR">'
+    f"<w:p>{_COMMENT_TEXT}</w:p></w:comment>"
+)
 
 
 def _control(kind: str, shown: str) -> str:
@@ -275,6 +286,29 @@ def offer() -> bytes:
     )
 
 
+def _review() -> bytes:
+    """Returns an upload with what a reviewer or a damaged file leaves."""
+    commented = (
+        f'{_SPACE}<w:commentRangeStart w:id="1"/>{_run("NOTED")}'
+        '<w:commentRangeEnd w:id="1"/>'
+        '<w:r><w:commentReference w:id="1"/></w:r>'
+    )
+    deleted = (
+        f'{_SPACE}<w:del w:id="2" w:author="EDITOR"><w:r><w:rPr>'
+        '<w:sz w:val="32"/></w:rPr><w:delText>DELETED</w:delText></w:r></w:del>'
+    )
+    hidden = (
+        f'{_SPACE}<w:r><w:rPr><w:vanish/><w:color w:val="{_MAGENTA}"/>'
+        "</w:rPr><w:t>HIDDENTEXT</w:t></w:r>"
+    )
+    shown = _run("DAMAGED")
+    damaged = (
+        f"{_SPACE}<w:sdt><w:sdtPr><w:text/></w:sdtPr>"
+        f"<w:sdtContent>{shown}</w:sdtContent><w:sdtContent/></w:sdt>"
+    )
+    return fixture(_LETTER_PAGE, commented + deleted + hidden + damaged)
+
+
 def isolated(code: list[str], data: bytes) -> bytes:
     """Returns one isolated worker's result."""
     return subprocess.check_output(
@@ -316,10 +350,13 @@ def _cases() -> dict[str, tuple[bytes, bytes]]:
         "wide": (fixture(wide), b"15840 12240"),
         "narrow": (fixture(section("5760", 11520)), b"5760 11520"),
         "sections": (fixture(wide, split=True), b"15840 12240"),
-        "missing": (fixture(""), b""),
-        "two": (fixture(normal + wide), b""),
-        "ambiguous": (fixture(section("12240", 15840, "landscape")), b""),
-        "continuous": (fixture(continuous, split=True), b""),
+        "missing": (fixture(""), b"12240 15840"),
+        "two": (fixture(normal + wide), b"15840 12240"),
+        "ambiguous": (
+            fixture(section("12240", 15840, "landscape")),
+            b"12240 15840",
+        ),
+        "continuous": (fixture(continuous, split=True), b"15840 12240"),
         "controls": (fixture(normal, _controls()), b"12240 15840"),
         "date": (fixture(normal, _SPACE + date_field), b"12240 15840"),
         "fields": (fixture(normal, _fields()), b"12240 15840"),
@@ -328,6 +365,7 @@ def _cases() -> dict[str, tuple[bytes, bytes]]:
             b"12240 15840",
         ),
         "offer": (offer(), b"12240 15840"),
+        "review": (_review(), b"12240 15840"),
     }
     for invalid in ("0", "-1", "NaN", "inf", "31681", "1", "012240", "100mm"):
         cases[invalid] = (fixture(section(invalid, 15840)), b"")
