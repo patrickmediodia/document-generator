@@ -34,12 +34,12 @@ _LOOK = {
     "shd": {"val": "clear", "color": "auto", "fill": "DCE9F8"},
     **{tag: {"val": "0"} for tag in _OFF_EVEN_IF_STYLED},
 }
-_RECOLORS_TEXT = ("highlight", "rPrChange")
-_REPLACED = tuple(f"{markup.WORD}{name}" for name in (*_LOOK, *_RECOLORS_TEXT))
+_RECOLORS_BOX = ("highlight", "rPrChange")
+_REPLACED = tuple(f"{markup.WORD}{name}" for name in (*_LOOK, *_RECOLORS_BOX))
 
 
-def _recolors(look: etree._Element) -> bool:
-    """Returns whether a run property would change the colors of a box."""
+def _is_replaced(look: etree._Element) -> bool:
+    """Returns whether a box sets or drops this run property."""
     tag = str(look.tag)
     return tag in _REPLACED or tag.startswith(markup.WORD_2010)
 
@@ -58,7 +58,7 @@ def _box(name: str, around: etree._Element | None) -> etree._Element:
         etree.Element(_PROPERTIES) if around is None else copy.deepcopy(around)
     )
     for child in list(look):
-        if _recolors(child):
+        if _is_replaced(child):
             look.remove(child)
     for tag, values in _LOOK.items():
         attributes = {
@@ -192,15 +192,12 @@ def _is_plain(place: places.Place) -> bool:
         deleted = next(held.iter(*controls.REMOVED), None)
         return deleted is None and _is_short(_styled_by(place))
     runs = [markup.parent_of(piece.element) for piece in place.slices]
+    if not all(map(_is_short, runs)):
+        return False
     outside_equations = all(run.tag == _RUN for run in runs)
     nothing_inside_text = not any(len(piece.element) for piece in place.slices)
     seen_or_hidden_as_one = len({_is_hidden(run) for run in runs}) == 1
-    return (
-        outside_equations
-        and nothing_inside_text
-        and seen_or_hidden_as_one
-        and all(map(_is_short, runs))
-    )
+    return outside_equations and nothing_inside_text and seen_or_hidden_as_one
 
 
 def replaces(place: places.Place) -> bool:

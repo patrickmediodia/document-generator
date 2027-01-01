@@ -318,8 +318,8 @@ def test_kept_control(body: str) -> None:
 )
 def test_most_boxes(names: int, boxed: bool) -> None:
     """With more than 5,000 empty places, every field shows as typed."""
-    in_last_paragraph = in_control = 1
-    typed = "{{a}}" * (names - in_last_paragraph - in_control)
+    in_control_and_last_paragraph = 2
+    typed = "{{a}}" * (names - in_control_and_last_paragraph)
     body = documents.paragraph(typed) + _inline(_PROMPT + documents.TEXT)
     shown = "".join(_shown(body))
     assert ("{{" in shown) is not boxed
@@ -476,5 +476,14 @@ def test_reads_each_text_once() -> None:
     root = etree.fromstring(documents.part("document", body))
     with mock.patch.object(markers, "text_of", wraps=markers.text_of) as read:
         boxes.draw({"word/document.xml": root}, None)
-    finding_names = reading_names = 1
-    assert read.call_count == finding_names + reading_names
+    to_find_and_to_read = 2
+    assert read.call_count == to_find_and_to_read
+
+
+def test_long_properties_are_not_copied() -> None:
+    """Their length is checked before anything copies them."""
+    body = "<w:p>" + _run("{{a}}", f"<w:b>{_BULK}</w:b>") + "</w:p>"
+    root = etree.fromstring(documents.part("document", body))
+    with mock.patch("app.word.filling.content.reveal") as reveal:
+        boxes.draw({"word/document.xml": root}, None)
+    reveal.assert_not_called()
