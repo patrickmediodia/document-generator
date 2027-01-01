@@ -59,22 +59,6 @@ test.each(['', '?sign_in=not_allowed'])(
   },
 );
 
-test('keeps the template’s name out while the form is covered', async () => {
-  const answer = await openForm();
-  const check = later();
-  answer(() => check.answer);
-  fireEvent.blur(window);
-  await expect
-    .poll(() => document.title, {timeout: 4000})
-    .toBe(named('Checking your session'));
-  fireEvent.focus(window);
-  await expect
-    .poll(() => document.title, {timeout: 4000})
-    .toBe(named('Checking your session'));
-  check.send(signedIn());
-  await expect.poll(() => document.title, {timeout: 4000}).toBe(named('Offer'));
-});
-
 test('names the failed check, and the form again after a retry', async () => {
   const answer = await openForm();
   answer(() => Response.error());

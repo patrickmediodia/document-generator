@@ -1,6 +1,6 @@
 /* Signs people in at Dex, for the tests with sign-in. */
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
+import type {Browser, Page} from '@playwright/test';
 
 export async function signInAtDex(
   provider: Page,
@@ -71,4 +71,24 @@ export async function switchDexAccount(page: Page): Promise<Page> {
   const tab = await page.context().newPage();
   await tab.goto('/api/session/login');
   return tab;
+}
+
+/** Signs in with another browser profile, which has cookies of its own. */
+export async function signedInProfile(
+  browser: Browser,
+  baseURL: string | undefined,
+  account: string,
+): Promise<Page> {
+  const context = await browser.newContext({baseURL: baseURL ?? ''});
+  const page = await context.newPage();
+  await page.goto('/');
+  await login(page, account);
+  await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
+  return page;
+}
+
+/** Gives this profile the app session of another, without telling any tab. */
+export async function takeSession(page: Page, from: Page): Promise<void> {
+  const app = new URL(page.url()).origin;
+  await page.context().addCookies(await from.context().cookies(app));
 }

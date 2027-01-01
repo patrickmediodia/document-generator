@@ -1,4 +1,4 @@
-/* Shows the current account and asks before discarding work across tabs. */
+/* Greets the current account and asks before discarding work across tabs. */
 import {
   Button,
   Dialog,
@@ -26,6 +26,7 @@ const useStyles = makeStyles({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
+  hello: {[belowSmall]: {display: 'none'}},
   exit: {
     flexShrink: 0,
     [belowSmall]: {minWidth: 0, paddingInline: tokens.spacingHorizontalS},
@@ -44,9 +45,10 @@ export function Account({
   const layout = useDialogStyles();
   return (
     <>
-      <bdi className={styles.name} title={name}>
-        {name}
-      </bdi>
+      <span className={styles.name} title={name}>
+        <span className={styles.hello}>Hi, </span>
+        <bdi>{name}</bdi>
+      </span>
       <Dialog>
         <DialogTrigger disableButtonEnhancement>
           <Button className={styles.exit} appearance="subtle">

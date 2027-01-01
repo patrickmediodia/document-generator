@@ -27,6 +27,9 @@ another profile or find files in a shared downloads folder.
 A file requested before an account change can finish downloading afterward.
 Protect your downloads folder and lock your computer when you leave.
 
+Signing out does not stop a download that your browser has already started,
+and it does not delete saved files.
+
 If the app asks you to sign in, select **Sign in**. Finish in the new tab,
 then return to the first one. If the page still asks you to sign in, select
 **Check again**.
@@ -39,20 +42,26 @@ browser’s downloads before requesting another copy.
 Reloading the page, switching accounts or changing the server’s account
 key also discards unsaved answers.
 
+With sign-in on, switching windows cancels no upload or download, but the app
+sends nothing new until you return and it has checked who is signed in. A
+document that becomes ready while you are away may need **Try again**.
+
 If the account changes silently while you stay in a tab, answers already
 on screen can stay visible until the app detects the change. There’s no
 time limit on how long that can take.
 
 On a shared computer, follow these steps before you leave.
 
-1. Save any documents you need.
+1. Save the documents that you need, and wait for them to finish
+   downloading.
 2. Select **Sign out** and confirm. This clears unsent answers in every open
    tab in this profile. If the app cannot confirm sign-out, select
    **Retry sign-out** in the tab where you started. In other tabs, select
    **Check again** to see whether you’re still signed in.
 3. Sign out of your sign-in provider too. Signing out of the app
    leaves that session open.
-4. Close the browser.
+4. Move or delete your downloaded files.
+5. Close the browser.
 
 ## Your templates
 
@@ -83,8 +92,9 @@ app reads nearby thumbnails automatically, even before you open a card.
 With sign-in on, everyone signed in sees the thumbnail and preview of every
 template in the gallery, whoever uploaded it, with any value left in the file.
 
-- A shaded block means the picture is in preparation or loading. If it stays
-  there, scroll away and back or revisit the gallery to check again.
+- A shaded block means the picture is in preparation or loading. While the
+  server is busy, the app tries up to three more times by itself. If the block
+  stays, scroll away and back or revisit the gallery to check again.
   If the picture still hasn’t appeared, reload the page later.
 - A document icon means the picture failed or is unavailable. The app also
   leaves out the picture, but keeps the preview, for a page size that is
@@ -187,6 +197,11 @@ the file. The browser can still block the download or you can cancel it.
 Check your browser’s downloads before closing the form or selecting **Try
 again**. The app still warns you before discarding answers because it
 cannot tell whether you saved the file.
+
+With sign-in on, the app
+[limits downloads in progress](../deployment/containers.md#set-the-download-and-preview-limits)
+for each person and for everyone together, and previews likewise. If it says
+there are too many, wait for one to finish, then try again.
 
 Answers are only kept while the form is open. Reloading or closing the tab loses
 them, so the browser asks first in the same cases. Some phone browsers do not

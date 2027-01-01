@@ -1,7 +1,8 @@
-"""Checks the browser jobs and runs their actual merge gate with bad results."""
+"""Checks the browser jobs and runs their merge gates with bad results."""
 
 import pathlib
 import subprocess
+import typing
 
 import pytest
 import yaml
@@ -40,33 +41,74 @@ def test_two_independent_shards() -> None:
             "browser-results-${{ env.SHARD }}",
             "new-screenshots",
         ]
-    dex = jobs["sign-in"]
-    assert dex["steps"][-2:] == [pull, {"run": "./scripts/test-sign-in.sh"}]
-    assert "needs" not in dex
-    assert dex["env"]["PLAYWRIGHT_IN_DOCKER"] == "1"
-    assert not any("upload-artifact" in s.get("uses", "") for s in dex["steps"])
 
 
-@pytest.mark.parametrize("side", ["FIRST", "SECOND"])
+def test_each_sign_in_browser_runs_once() -> None:
+    """The two jobs run the whole sign-in suite, a browser each."""
+    jobs = yaml.safe_load(_WORKFLOW.read_text())["jobs"]
+    pull = {"run": "./scripts/ci/playwright.sh pull"}
+    tests = {"run": './scripts/test-sign-in.sh --project="$SIGN_IN_BROWSER"'}
+    for browser in ("chromium", "firefox"):
+        job = jobs[f"sign-in-{browser}"]
+        assert "needs" not in job and "continue-on-error" not in job
+        assert job["env"] == {
+            "PLAYWRIGHT_IN_DOCKER": "1",
+            "SIGN_IN_BROWSER": browser,
+        }
+        assert job["steps"][-2:] == [pull, tests]
+        assert not any(
+            "upload-artifact" in s.get("uses", "") for s in job["steps"]
+        )
+
+
+class _Gate(typing.NamedTuple):
+    """A required job, and the jobs and variables that it compares."""
+
+    job: str
+    title: str
+    needs: list[str]
+    variables: list[str]
+
+
+@pytest.mark.parametrize(
+    "gate",
+    [
+        _Gate(
+            "browser",
+            "Tests / browser",
+            ["browser1", "browser2"],
+            ["FIRST", "SECOND"],
+        ),
+        _Gate(
+            "sign-in",
+            "Tests / sign-in with Dex",
+            ["sign-in-chromium", "sign-in-firefox"],
+            ["CHROMIUM", "FIREFOX"],
+        ),
+    ],
+)
+@pytest.mark.parametrize("side", [0, 1])
 @pytest.mark.parametrize(
     "result", ["success", "failure", "skipped", "cancelled", "timed_out", ""]
 )
-def test_gate_requires_both_successes(side: str, result: str) -> None:
+def test_gate_requires_both_successes(
+    gate: _Gate, side: int, result: str
+) -> None:
     """Even a skipped or missing dependency must fail the required job."""
-    job = yaml.safe_load(_WORKFLOW.read_text())["jobs"]["browser"]
-    assert job["name"] == "Tests / browser"
-    assert job["needs"] == ["browser1", "browser2"]
+    job = yaml.safe_load(_WORKFLOW.read_text())["jobs"][gate.job]
+    assert job["name"] == gate.title
+    assert job["needs"] == gate.needs
     assert job["if"] == "always()"
     assert "continue-on-error" not in job
     (step,) = job["steps"]
     assert set(step) == {"name", "run", "env"}
     assert step["env"] == {
-        "FIRST": "${{ needs.browser1.result }}",
-        "SECOND": "${{ needs.browser2.result }}",
+        variable: f"${{{{ needs.{job_id}.result }}}}"
+        for variable, job_id in zip(gate.variables, gate.needs, strict=True)
     }
-    gate = subprocess.run(
-        ["bash", "-ec", step["run"]],
-        env={"FIRST": "success", "SECOND": "success", side: result},
-        check=False,
+    env = dict.fromkeys(gate.variables, "success")
+    env[gate.variables[side]] = result
+    completed = subprocess.run(
+        ["bash", "-ec", step["run"]], env=env, check=False
     )
-    assert (gate.returncode == 0) == (result == "success")
+    assert (completed.returncode == 0) == (result == "success")

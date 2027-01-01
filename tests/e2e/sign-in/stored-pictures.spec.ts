@@ -2,6 +2,7 @@
 import {expect} from '@playwright/test';
 import type {BrowserContext, Locator, Page, Route} from '@playwright/test';
 
+import {holdAnswer} from '../helpers/hold-requests';
 import {errorStatus} from '../helpers/page-errors';
 import {templateId, test, upload} from '../helpers/pictured-uploads';
 import {login, signInAtDex, switchDexAccount} from '../helpers/sign-in';
@@ -118,43 +119,6 @@ test('shows a member another person’s stored pictures and pages, and saves not
   await other.close();
 });
 
-/**
- * Gets the real answer to the first matching request while the session lasts,
- * and gives it to the page only when released.
- */
-async function holdAnswer(page: Page, path: string) {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let arrived!: (status: number) => void;
-  const status = new Promise<number>((resolve) => {
-    arrived = resolve;
-  });
-  let delivered!: () => void;
-  const done = new Promise<void>((resolve) => {
-    delivered = resolve;
-  });
-  await page.route(
-    path,
-    async (route) => {
-      const response = await route.fetch();
-      arrived(response.status());
-      await released;
-      await route.fulfill({response});
-      delivered();
-    },
-    {times: 1},
-  );
-  return {
-    status,
-    async release() {
-      release();
-      await done;
-    },
-  };
-}
-
 /** Lets no further stored file arrive, so that only a late one can be drawn. */
 async function stopStoredFiles(page: Page) {
   await page.route(storedFiles, () => undefined);
@@ -246,10 +210,10 @@ async function holdStoredFiles(page: Page, drawn: string, held: string) {
   await page.goto('/');
   await expectPicture(cardOf(page, drawn));
   await cardOf(page, held).scrollIntoViewIfNeeded();
-  expect(await thumbnail.status).toBe(200);
+  expect((await thumbnail.answer).status).toBe(200);
   const preview = await holdAnswer(page, `**/templates/${id}/preview`);
   await page.getByRole('link', {name: held, exact: true}).click();
-  expect(await preview.status).toBe(200);
+  expect((await preview.answer).status).toBe(200);
   await expect(page.getByRole('dialog')).toBeVisible();
   return [thumbnail, preview];
 }

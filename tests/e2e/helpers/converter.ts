@@ -5,6 +5,7 @@
  */
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -22,6 +23,13 @@ export const converterFolder = join(
     ? 'docgen-sign-in-converter'
     : 'docgen-browser-converter',
 );
+
+/** Makes the stand-ins keep their PDFs until the returned call. */
+export function holdConversions(): () => void {
+  const held = join(converterFolder, 'hold');
+  writeFileSync(held, '');
+  return () => rmSync(held, {force: true});
+}
 
 interface Converter {
   /** Waits until it has written this line. */

@@ -1,0 +1,259 @@
+// @vitest-environment jsdom
+/* Checks what a person sees and can do while a return to the tab is checked. */
+import {fireEvent, screen, within} from '@testing-library/react';
+import {afterEach, describe, expect, test} from 'vitest';
+
+import {
+  chooseFiles,
+  hasFocus,
+  wordFile,
+} from '@/features/templates/gallery.test-helper';
+import {
+  listResponse,
+  renderApp,
+  resetApp,
+  templateId,
+  templateResponse,
+  text,
+} from '@/features/form/form.test-helper';
+import {later, refusal} from '@/lib/api-answers.test-helper';
+import {appName} from '@/app-name.json';
+
+afterEach(resetApp);
+
+const person = {
+  name: 'Sam',
+  account_tag: 'a'.repeat(64),
+  is_administrator: false,
+};
+const fields = [text('Name')];
+const form = `/templates/${templateId}`;
+
+function sessionOf(account: typeof person | null) {
+  return Response.json({sign_in: true, person: account});
+}
+
+function signedIn() {
+  return sessionOf(person);
+}
+
+function binned() {
+  const listed = {
+    id: templateId,
+    name: 'Offer',
+    may_delete: true,
+    uploaded_by: null,
+    uploaded_at: '2026-12-20T12:00:00Z',
+    deleted_at: '2026-12-20T12:00:00Z',
+    days_left: 7,
+    sha256: 'ab'.repeat(32),
+    size: 500,
+    field_count: 1,
+  };
+  return Response.json({templates: [listed]});
+}
+
+/** The app at an address, whose next session answer can be held back. */
+function open(
+  address: string,
+  template: () => Response | Promise<Response> = () => templateResponse(fields),
+) {
+  let session: () => Response | Promise<Response> = signedIn;
+  const {requests} = renderApp(
+    (request) => {
+      if (request === 'GET /api/templates') {
+        return listResponse(fields);
+      }
+      return request === 'GET /api/recycle-bin' ? binned() : template();
+    },
+    address,
+    () => session(),
+  );
+  function leaveAndReturn() {
+    const check = later();
+    // The check is sent later, and only it is held.
+    session = () => {
+      session = signedIn;
+      return check.answer;
+    };
+    fireEvent.blur(window);
+    fireEvent.focus(window);
+    return check.send;
+  }
+  async function writes() {
+    return (await requests()).filter(({method}) => method !== 'GET');
+  }
+  return {requests, writes, leaveAndReturn};
+}
+
+async function nameField() {
+  return screen.findByRole<HTMLTextAreaElement>('textbox', {name: 'Name'});
+}
+
+async function typeName() {
+  const field = await nameField();
+  fireEvent.change(field, {target: {value: 'Ada'}});
+  field.focus();
+  return field;
+}
+
+test('keeps the form, its answer and focus in view until the check passes', async () => {
+  const {leaveAndReturn} = open(form);
+  const field = await typeName();
+
+  fireEvent.blur(window);
+  expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
+  const answer = leaveAndReturn();
+  expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
+  expect(screen.queryByText('Checking your session…')).toBeNull();
+  expect(document.title).toBe(`Offer - ${appName}`);
+  answer(signedIn());
+
+  await expect.poll(() => hasFocus(field)).toBe(true);
+  expect(field.value).toBe('Ada');
+});
+
+async function press(name: string) {
+  fireEvent.click(await screen.findByRole('button', {name}));
+}
+
+const actions = {
+  download: {
+    address: form,
+    ready: typeName,
+    write: async () => press('Download Word file'),
+  },
+  upload: {
+    address: '/',
+    ready: async () => screen.findByRole('link', {name: 'Offer'}),
+    write: async () => {
+      await Promise.resolve();
+      chooseFiles(wordFile('New.docx'));
+    },
+  },
+  delete: {
+    address: '/',
+    ready: async () => screen.findByRole('link', {name: 'Offer'}),
+    write: async () => press('Delete Offer'),
+  },
+  restore: {
+    address: '/recycle-bin',
+    ready: async () => screen.findByRole('button', {name: 'Restore Offer'}),
+    write: async () => press('Restore Offer'),
+  },
+  'restore from the form': {
+    address: form,
+    ready: async () => screen.findByRole('button', {name: 'Restore template'}),
+    write: async () => press('Restore template'),
+  },
+  'deletion for good': {
+    address: '/recycle-bin',
+    ready: async () => press('Delete for good: Offer'),
+    write: async () => {
+      const dialog = await screen.findByRole('alertdialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', {name: 'Delete for good'}),
+      );
+    },
+  },
+};
+
+/** The template of the form, deleted only where the form offers a restore. */
+function answerFor(name: string) {
+  return name === 'restore from the form'
+    ? () => refusal(409, 'Deleted.', 'template_in_recycle_bin')
+    : undefined;
+}
+
+async function signOutElsewhere() {
+  const sibling = new BroadcastChannel('document-session');
+  sibling.postMessage('leaving');
+  sibling.close();
+  await screen.findByText('Signing out…');
+}
+
+const endings = {
+  'another account of the same name': () =>
+    sessionOf({...person, account_tag: 'b'.repeat(64)}),
+  'no session': () => sessionOf(null),
+  'a failed check': () => Response.error(),
+};
+
+test.each(Object.entries(actions))(
+  'sends a %s pressed during the check once, after it passes',
+  async (name, {address, ready, write}) => {
+    const page = open(address, answerFor(name));
+    await ready();
+    const answer = page.leaveAndReturn();
+
+    await write();
+    expect(await page.writes()).toHaveLength(0);
+    answer(signedIn());
+
+    await expect.poll(async () => (await page.writes()).length).toBe(1);
+  },
+);
+
+test('sends one request for two presses during the check', async () => {
+  const page = open('/');
+  await screen.findByRole('link', {name: 'Offer'});
+  const answer = page.leaveAndReturn();
+
+  await press('Delete Offer');
+  await press('Delete Offer');
+  answer(signedIn());
+
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
+});
+
+describe.each(Object.entries(actions))(
+  'a %s pressed during the check',
+  (name, {address, ready, write}) => {
+    async function pressed() {
+      const page = open(address, answerFor(name));
+      await ready();
+      const answer = page.leaveAndReturn();
+      await write();
+      return {...page, answer};
+    }
+
+    test.each(Object.entries(endings))(
+      'is never sent after %s',
+      async (_ending, respond) => {
+        const page = await pressed();
+
+        page.answer(respond());
+
+        await page.requests();
+        expect(await page.writes()).toHaveLength(0);
+      },
+    );
+
+    test('is never sent after a sign-out elsewhere', async () => {
+      const page = await pressed();
+
+      await signOutElsewhere();
+      page.answer(signedIn());
+
+      expect(await page.writes()).toHaveLength(0);
+    });
+  },
+);
+
+test.each([
+  {
+    answer: 'another account of the same name',
+    respond: () => sessionOf({...person, account_tag: 'b'.repeat(64)}),
+  },
+  {answer: 'no session', respond: () => sessionOf(null)},
+  {answer: 'a failure', respond: () => Response.error()},
+])('clears or hides the answer on $answer', async ({respond}) => {
+  const {leaveAndReturn} = open(form);
+  const field = await typeName();
+
+  leaveAndReturn()(respond());
+
+  await expect
+    .poll(() => screen.queryByRole('textbox', {name: 'Name'}) === field)
+    .toBe(false);
+});

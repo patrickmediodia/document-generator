@@ -242,7 +242,8 @@ CI's checks are named in groups:
 | `Tests / browser 1`, `Tests / browser 2` | One [shard](#browser-tests) of `test-browser.sh` each |
 | `Tests / browser` | Requires both shards to pass |
 | `Tests / proofs` | `check-proofs.sh` |
-| `Tests / sign-in with Dex` | `test-sign-in.sh` |
+| `Tests / sign-in Chromium`, `Tests / sign-in Firefox` | `test-sign-in.sh` in one browser each |
+| `Tests / sign-in with Dex` | Requires both browsers to pass |
 | `Tests / page` | `test-unit.sh page` |
 | `Tests / backend` | `test-unit.sh backend` with [live pytest results](verification.md#find-a-pytest-case) |
 | `Tests / unit` | Requires both suites and publishes [coverage](#coverage) |
