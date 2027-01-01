@@ -212,6 +212,9 @@ async function expectCardPosition(page: Page, trigger: Locator, width: number) {
   await expect(tooltip).toHaveText('Delete');
   const hint = await boundsOf(tooltip);
   expect(hint.right < icon.left - 2 || hint.top > icon.bottom + 2).toBe(true);
+  // A tooltip stays open under a pointer that reaches it before it closes.
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
 }
 
 async function inspectCard(page: Page, width: number) {

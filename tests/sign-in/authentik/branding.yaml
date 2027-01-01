@@ -1,0 +1,113 @@
+# Gives the trial host a local logo, illustration and native left-hand form.
+version: 1
+metadata:
+  name: Trial brand
+  labels:
+    blueprints.goauthentik.io/instantiate: "false"
+entries:
+  - model: authentik_flows.flow
+    id: sign-in
+    identifiers: {slug: default-authentication-flow}
+    attrs:
+      title: !Format ["Sign in to %s", !Env TRIAL_APP_NAME]
+      layout: content_left
+  - model: authentik_core.application
+    identifiers: {slug: studio}
+    attrs:
+      name: !Env TRIAL_APP_NAME
+  - model: authentik_brands.brand
+    identifiers: {domain: "localhost:18559"}
+    attrs:
+      branding_title: !Env TRIAL_APP_NAME
+      branding_logo: /static/dist/assets/studio/mark.svg
+      branding_favicon: /static/dist/assets/studio/mark.svg
+      flow_authentication: !KeyOf sign-in
+      flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      flow_user_settings: !Find [authentik_flows.flow, [slug, default-user-settings-flow]]
+      flow_request: !Find [authentik_flows.flow, [slug, default-request]]
+      branding_custom_css: |
+        ak-message-container::part(messages) {
+          min-width: 0;
+          max-width: min(32rem, 100vw - 2rem);
+        }
+        ak-flow-executor::part(login) {
+          --ak-c-login--MaxWidth: 32rem;
+          --ak-c-login--spacer: min(8vw, 2.5rem);
+          --ak-c-login__main--BoxShadow: 0 4px 16px #14263b14, 0 1px 3px #14263b24;
+          --pf-global--FontFamily--sans-serif: "Segoe UI", "Segoe UI Web (West European)",
+            -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+          --pf-global--FontFamily--heading--sans-serif: var(--pf-global--FontFamily--sans-serif);
+          --pf-global--primary-color--100: #0f6cbd;
+          font: 0.875rem/1.5 var(--pf-global--FontFamily--sans-serif);
+        }
+        ak-flow-executor::part(main) { border-radius: 0.875rem; }
+        ak-flow-executor::part(challenge) {
+          --pf-global--FontWeight--normal: 600;
+          --pf-global--Color--light-100: #fff;
+        }
+        ak-flow-executor::part(branding) { padding-block: 2rem 1rem; }
+        ak-flow-executor[slug=default-authentication-flow]::part(login) {
+          --ak-c-login__main--BoxShadow: 0 0 2px #0000001f, 0 8px 16px #00000024;
+        }
+        ak-flow-executor[slug=default-authentication-flow]::part(branding) {
+          justify-content: flex-start;
+          padding: 4rem var(--ak-c-login--spacer) 0;
+        }
+        ak-flow-executor[slug=default-authentication-flow]::part(challenge) {
+          --pf-c-login__main-header--PaddingTop: 0.75rem;
+          --pf-c-login__main-header--PaddingLeft: var(--ak-c-login--spacer);
+          --pf-c-login__main-header--PaddingRight: var(--ak-c-login--spacer);
+          --pf-global--spacer--xl: var(--ak-c-login--spacer);
+          --pf-global--gutter--md: 1rem;
+          --pf-global--spacer--form-element: 0.5rem;
+          --pf-global--BorderRadius--sm: 0.25rem;
+          --pf-global--BorderColor--200: #616161;
+          --pf-global--Color--dark-200: #707070;
+          --pf-global--primary-color--200: #115ea3;
+        }
+        @media (min-width: 48rem) {
+          ak-flow-executor[slug=default-authentication-flow]::part(challenge) {
+            --pf-global--spacer--2xl: var(--ak-c-login--spacer);
+            --pf-global--spacer--xl: 0.5rem;
+          }
+        }
+        @media (min-width: 36.26rem) {
+          ak-flow-executor::part(login) { background-color: #13233b; }
+          ak-flow-executor[slug=default-authentication-flow]::part(footer),
+          ak-flow-executor[slug=default-authentication-flow]::part(locale-select) {
+            --ak-global--BackgroundContrastFilter: none;
+          }
+        }
+        @media (min-width: 70rem) and (not (max-height: 27.5rem)) {
+          ak-flow-executor[slug=default-authentication-flow]::part(login) {
+            background-image: url(/static/dist/assets/studio/document.svg);
+            grid-template-rows: minmax(4rem, 1fr) auto 1fr;
+          }
+          ak-flow-executor[slug=default-authentication-flow]::part(branding) {
+            padding-top: 2rem;
+          }
+          ak-flow-executor[slug=default-authentication-flow]::part(footer) {
+            grid-area: footer;
+            align-self: end;
+          }
+        }
+        @media (min-width: 36.26rem) and (prefers-color-scheme: light) {
+          ak-flow-executor::part(login) { background-color: #eaf3fc; }
+          ak-flow-executor::part(footer) { color: #17365e; }
+          ak-flow-executor::part(locale-select) {
+            --ak-c-locale-select--label--Color: #17365e;
+            --ak-c-locale-select--Color: #17365e;
+          }
+        }
+        @media (prefers-color-scheme: dark) {
+          ak-flow-executor[slug=default-authentication-flow]::part(login) {
+            --ak-c-login__main--BackgroundColor: #292929;
+            --ak-c-login__main--BoxShadow: 0 0 2px #0000003d, 0 8px 16px #00000047;
+          }
+          ak-flow-executor[slug=default-authentication-flow]::part(challenge) {
+            --pf-global--primary-color--100: #115ea3;
+            --pf-global--primary-color--200: #0f6cbd;
+            --pf-global--BorderColor--200: #adadad;
+            --pf-global--Color--dark-200: #b3b3b3;
+          }
+        }
