@@ -80,12 +80,12 @@ def _positions(
 
 _PLAIN = ["FIRST", "{{placeholder}}", "PRIVATE"]
 _SAFE = [[*_PLAIN, "STATIC"], ["LAST"]]
-# The words of each page of each PDF, in no order.
 _OFFER = (
     "Offer of employment Dear {{name}}, We offer you the post of Engineer "
     "starting 2 April 2034 Contract Permanent \u2612 Relocation"
 )
-_PAGES = {
+_PAPER_PAGES = [[], ["LAST"]]
+_PAGE_WORDS_IN_ANY_ORDER = {
     "letter": _SAFE,
     "wide": _SAFE,
     "narrow": _SAFE,
@@ -106,14 +106,23 @@ _PAGES = {
     "page": [[*_PLAIN, "STATIC", "P1OF2"], ["LAST", "P2OF2"]],
     "offer": [_OFFER.split()],
 }
+_LINKS = {"fields": ["https://example.com/"]}
+
+
+def _check_links(pdf: bytes, label: str) -> None:
+    """Requires the web links of the upload, and no other, in the PDF."""
+    listed = subprocess.check_output(["pdfinfo", "-url", "-"], input=pdf)
+    links = [line.split()[-1] for line in listed.decode().splitlines()[1:]]
+    failures.require(
+        links == _LINKS.get(label, []), f"wrong links in {label}: {links}"
+    )
 
 
 def _reference(pdf: bytes, label: str) -> tuple[int, int, bytes]:
     """Returns page-one width, height and RGB after checking every page."""
     text = subprocess.check_output(["pdftotext", "-", "-"], input=pdf)
     pages = [sorted(page.split()) for page in text.decode().split("\f")]
-    # Paper fixtures hold no text.
-    expected = _PAGES.get(label, [[], ["LAST"]])
+    expected = _PAGE_WORDS_IN_ANY_ORDER.get(label, _PAPER_PAGES)
     failures.require(
         pages == [*map(sorted, expected), []],
         f"wrong words in {label}: {pages}",
@@ -147,6 +156,7 @@ def _compare(line: str) -> None:
     label, columns, rows, encoded_pdf, encoded_png = line.split()
     width, height = int(columns), int(rows)
     pdf = base64.b64decode(encoded_pdf, validate=True)
+    _check_links(pdf, label)
     pdf_width, pdf_height, reference = _reference(pdf, label)
     failures.require(
         max(width, height) == _LONG_SIDE_PX
@@ -192,7 +202,8 @@ def main() -> None:
     lines = sys.stdin.readlines()
     labels = [line.split()[0] for line in lines]
     failures.require(
-        labels == [*_PAGES, "white", "paper"], "wrong fixture sequence"
+        labels == [*_PAGE_WORDS_IN_ANY_ORDER, "white", "paper"],
+        "wrong fixture sequence",
     )
     for record in lines:
         _compare(record)

@@ -229,8 +229,8 @@ def test_picture_outage(data_directory: pathlib.Path) -> None:
     assert not record.exists()
 
 
-@pytest.mark.parametrize("failed", [False, True])
-def test_previous_recipe(data_directory: pathlib.Path, *, failed: bool) -> None:
+@pytest.mark.parametrize("exhausted", ["neither", "pdf", "png"])
+def test_previous_recipe(data_directory: pathlib.Path, exhausted: str) -> None:
     """Old previews and exhausted retries both trigger a full rebuild."""
     store = stores.store(data_directory)
     store.prepare()
@@ -242,18 +242,22 @@ def test_previous_recipe(data_directory: pathlib.Path, *, failed: bool) -> None:
         identifier: uuid.UUID, content: bytes, publish: gallery.Publish | None
     ) -> bytes:
         assert identifier == key and content == stores.LETTER
+        if exhausted == "pdf":
+            raise errors.RefusedError(
+                api_models.ErrorCode.PREVIEW_UNAVAILABLE, "Failed"
+            )
         if publish:
             assert await publish(_PDF)
-        return b"invalid" if failed else prepared.PNG
+        return b"invalid" if exhausted == "png" else prepared.PNG
 
     with mock.patch.object(gallery_generation, "_RECIPE", "blank-pdf-1"):
         attempts = mock.AsyncMock(side_effect=old)
         for _ in range(4):
             asyncio.run(worker.run_once(attempts))
             clock.time += datetime.timedelta(seconds=600)
-        assert worker.read(key) == _PDF
-        assert attempts.await_count == (3 if failed else 1)
-        if not failed:
+        assert worker.read(key) == (None if exhausted == "pdf" else _PDF)
+        assert attempts.await_count == (1 if exhausted == "neither" else 3)
+        if exhausted == "neither":
             assert worker.reader.pin(key, picture=True).content == prepared.PNG
 
     current = gallery.Gallery(stores.store(data_directory), data_directory)
