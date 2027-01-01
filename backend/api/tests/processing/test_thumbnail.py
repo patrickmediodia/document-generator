@@ -252,6 +252,19 @@ def test_keeps_the_pdf(section: str) -> None:
     running.prepare.assert_awaited_once()
 
 
+_NO_BODY = {"word/document.xml": documents.part("document", "")}
+
+
+@pytest.mark.parametrize(
+    "document",
+    [b"no package", documents.docx(parts=_NO_BODY)],
+    ids=["not a package", "no body"],
+)
+def test_nothing_to_measure(document: bytes) -> None:
+    """A file without a body to read gets no picture."""
+    assert sizing.dimensions(document) == b""
+
+
 def test_failed_picture() -> None:
     """A failed export of the picture leaves the published PDF intact."""
     running = mock.Mock(spec=converters.Converters)
