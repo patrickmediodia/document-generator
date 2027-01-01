@@ -26,29 +26,41 @@ function near(card: Element) {
   );
 }
 
-type Action = 'load' | 'cover' | 'clear';
+type Action = 'load' | 'stop' | 'reset' | 'clear';
 const tasks = new Map<Element, (action: Action) => void>();
 let observer: IntersectionObserver | undefined;
 
 let covered = false;
 
-function pause() {
-  observer?.disconnect();
-  observer = undefined;
+function blocked() {
+  return covered || document.hidden;
+}
+
+function updateAll(action: Action) {
   for (const update of tasks.values()) {
-    update('clear');
+    update(action);
   }
 }
 
+function disconnect() {
+  observer?.disconnect();
+  observer = undefined;
+}
+
+function leave() {
+  disconnect();
+  updateAll('clear');
+}
+
 function resume() {
-  if (observer || document.hidden) {
+  if (observer || blocked() || typeof IntersectionObserver === 'undefined') {
     return;
   }
   observer = new IntersectionObserver(
     (entries, source) => {
       if (source === observer) {
         for (const entry of entries) {
-          if (!entry.isIntersecting || !covered) {
+          if (!entry.isIntersecting || !blocked()) {
             tasks.get(entry.target)?.(entry.isIntersecting ? 'load' : 'clear');
           }
         }
@@ -61,10 +73,12 @@ function resume() {
   }
 }
 
-function visibilityChanged() {
-  if (document.hidden) {
-    pause();
+function stopOrRestart() {
+  if (blocked()) {
+    updateAll('stop');
   } else {
+    updateAll('reset');
+    disconnect();
     resume();
   }
 }
@@ -72,29 +86,17 @@ function visibilityChanged() {
 export function useThumbnailQueue(isShown: boolean): void {
   useLayoutEffect(() => {
     covered = !isShown;
-    if (covered) {
-      for (const update of tasks.values()) {
-        update('cover');
-      }
-    } else if (typeof IntersectionObserver !== 'undefined') {
-      pause();
-      resume();
-    }
+    stopOrRestart();
   }, [isShown]);
   useLayoutEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') {
-      return undefined;
-    }
     const controller = new AbortController();
     const {signal} = controller;
-    window.addEventListener('blur', pause, {signal});
-    window.addEventListener('focus', resume, {signal});
-    window.addEventListener('pagehide', pause, {signal});
+    window.addEventListener('pagehide', leave, {signal});
     window.addEventListener('pageshow', resume, {signal});
-    document.addEventListener('visibilitychange', visibilityChanged, {signal});
+    document.addEventListener('visibilitychange', stopOrRestart, {signal});
     return () => {
       controller.abort();
-      pause();
+      leave();
     };
   }, []);
 }
@@ -102,29 +104,35 @@ export function useThumbnailQueue(isShown: boolean): void {
 export function watchThumbnail(
   card: Element,
   show: (nearby: boolean) => void,
-  draw: (signal: AbortSignal, checkDistance: () => void) => Promise<void>,
+  draw: (signal: AbortSignal, checkDistance: () => void) => Promise<boolean>,
 ): () => void {
   let controller: AbortController | undefined;
+  let finished: AbortController | undefined;
   async function start() {
     const attempt = controller;
     if (attempt && near(card)) {
-      await draw(attempt.signal, () => {
+      const isFinal = await draw(attempt.signal, () => {
         if (!near(card)) {
           attempt.abort();
         }
       });
+      if (isFinal) {
+        finished = attempt;
+      }
     }
   }
   function update(action: Action) {
-    if (action === 'load' && !controller) {
-      controller = new AbortController();
-      show(true);
-      waiting.add(start);
-      startNext();
-    } else if (action !== 'load' && controller) {
+    if (action === 'load') {
+      if (!controller) {
+        controller = new AbortController();
+        show(true);
+        waiting.add(start);
+        startNext();
+      }
+    } else if (controller && !(action === 'reset' && finished === controller)) {
       controller.abort();
       waiting.delete(start);
-      if (action === 'clear') {
+      if (action !== 'stop') {
         controller = undefined;
         show(false);
       }
