@@ -45,6 +45,11 @@ const useStyles = makeStyles({
     overflowAnchor: 'none',
     flexGrow: 1,
     backgroundColor: tokens.colorNeutralBackground3,
+    // With a gutter on both edges, Chromium stops one gutter short of the end.
+    '& [data-wide]': {
+      minWidth: 'fit-content',
+      paddingInlineEnd: tokens.spacingHorizontalL,
+    },
     '& .pdfViewer .page': {boxShadow: tokens.shadow8},
     '& .pdfViewer .page.loadingIcon::after': {backgroundImage: 'none'},
   },

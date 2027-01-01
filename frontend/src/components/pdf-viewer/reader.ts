@@ -131,6 +131,7 @@ export class Reader {
       attempt.view?.dispose();
       attempt.target = -1;
       attempt.view = layout(attempt.pages, width, () => this.fail(attempt));
+      attempt.view.root.toggleAttribute('data-wide', width > space);
     }
     return attempt.view;
   }

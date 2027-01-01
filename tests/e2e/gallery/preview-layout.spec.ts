@@ -8,6 +8,9 @@ import {addTemplates, test} from '../helpers/library';
 import {previewPdf} from '../helpers/preview-pdf';
 import {pdfResponse, servePreview} from '../helpers/preview-route';
 
+// Headless Chromium hides scrollbars, which take room on many computers.
+test.use({launchOptions: {ignoreDefaultArgs: ['--hide-scrollbars']}});
+
 // The same file with only its first page listed, so that the offsets hold.
 const onePage = Buffer.from(
   previewPdf
@@ -94,6 +97,41 @@ test('centers a single page that needs no scrollbar', async ({
   const found = await expectPaper(page);
   expect(found.scrolls).toBe(false);
 });
+
+/** Scrolls as far as it goes both ways, and measures what stays cut off. */
+async function cutOff(page: Page) {
+  const reader = page.getByRole('region', {name: 'Preview', exact: true});
+  return reader.evaluate((region) => {
+    function edges() {
+      const sheet = region.querySelector('.page');
+      const area = region.getBoundingClientRect();
+      const paper = sheet?.getBoundingClientRect() ?? area;
+      const start = area.left + region.clientLeft;
+      return [start - paper.left, paper.right - start - region.clientWidth];
+    }
+    region.scrollLeft = 0;
+    const [left] = edges();
+    region.scrollLeft = region.scrollWidth;
+    const [, right] = edges();
+    return {left, right, scrolls: region.scrollLeft > 0};
+  });
+}
+
+for (const width of [320, 1440]) {
+  test(`scrolls to both sides of a zoomed page at ${width}`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await addTemplates(request, 'Offer');
+    await openPreview(page);
+    await page.getByRole('button', {name: 'Zoom in'}).click();
+    const found = await cutOff(page);
+    expect(found.scrolls).toBe(true);
+    expect(found.left).toBeLessThanOrEqual(0);
+    expect(found.right).toBeLessThanOrEqual(0);
+  });
+}
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(() => {
