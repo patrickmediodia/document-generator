@@ -181,7 +181,7 @@ test('closes on a failed display check without revealing the pages', async ({
   expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
 });
 
-test('clears a stored preview on blur and never reloads on focus', async ({
+test('keeps a stored preview through blur and focus without a reload', async ({
   page,
   request,
   startConverter,
@@ -207,9 +207,10 @@ test('clears a stored preview on blur and never reloads on focus', async ({
     'First page',
   );
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  await expect(link).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expectCleared(page);
+  await expect(page.getByRole('region', {name: 'Preview'})).toContainText(
+    'First page',
+  );
   expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
 });
 

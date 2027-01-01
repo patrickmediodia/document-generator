@@ -98,13 +98,13 @@ function FirstPage({
     }
     async function load(signal: AbortSignal, checkDistance: () => void) {
       if (pending > maxPendingRetries || !canvasRef.current) {
-        return;
+        return false;
       }
       try {
         const bitmap = await loadThumbnail(id, signal, checkDistance);
         if (bitmap === 'pending') {
           pending += 1;
-          return;
+          return false;
         }
         try {
           if (!signal.aborted) {
@@ -119,6 +119,7 @@ function FirstPage({
           setState('failed');
         }
       }
+      return !signal.aborted;
     }
     return watchThumbnail(card, show, load);
   }, [id]);

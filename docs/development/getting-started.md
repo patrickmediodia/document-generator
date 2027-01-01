@@ -395,7 +395,7 @@ the same script. Playwright has these projects:
 | --- | --- | --- | --- |
 | `chromium` | FastAPI, with the build | All | Locally and in CI |
 | `development` | Vite's development server | The main journey and the check on other origins | Locally and in CI |
-| `firefox` | FastAPI, with the build | The main journey, closing a form and an early refusal | In CI |
+| `firefox` | FastAPI, with the build | The main journey, closing a form, shown pages that stay and an early refusal | In CI |
 | `development-firefox` | Vite's development server | An early refusal | In CI |
 | `webkit` | FastAPI, with the build | The main journey | In CI |
 
@@ -585,7 +585,7 @@ checks imports in tests and scripts. Both tools read
 | Reject missing, altered or substituted Draw packages. Compare first pages on white and colored paper. Check isolation, interruption, cleanup and rollback on both architectures. | `Containers / converter` (amd64) and `Tests / arm` (arm64) run the [Writer assessment](../../tests/container/thumbnails/native.sh). Use the matching command in [Check the code](#check-the-code) on a disposable Linux Docker host with Buildx, jq and dpkg-deb. The converter maintainer repeats both checks monthly and promptly after advisories, reviews the actual versions, licenses and notices, and rechecks before distribution. |
 | Clean only owned gallery files. Reject stale work, hide binned PDFs and thumbnails and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | `Tests / backend` runs [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py) and [PNG recovery and deletion races](../../backend/api/tests/library/test_gallery_pictures.py). |
 | Keep private gallery records, keys and ownership files out of library copies. Recover originals independently. | `Containers / app` checks [backup, emergency copy and restore](../../tests/container/container_checks/backups.py). |
-| Read a stored PDF only on activation. Check its ETag before display and clear the reader on loss of focus or refusal. | Browser tests cover the [two requests](../../tests/e2e/app/journey.spec.ts) and [dismissal and retry](../../tests/e2e/gallery/preview.spec.ts). |
+| Read a stored PDF only on activation. Check its ETag before display and clear the reader on leaving the page or refusal. | Browser tests cover the [two requests](../../tests/e2e/app/journey.spec.ts) and [dismissal and retry](../../tests/e2e/gallery/preview.spec.ts). |
 | Refuse previews and thumbnails with sign-in configured. Share transfer places and validate each file again before display. | `Tests / backend` checks [access](../../backend/api/tests/authentication/test_access.py), [display checks](../../backend/api/tests/routers/test_preview.py) and [transfer cancellation](../../backend/api/tests/routers/test_preview_transfers.py). |
 | Load at most two thumbnails per tab within 300 px of the viewport. Keep the wave while pending, respect reduced motion and show the icon on failure. | [Browser checks](../../tests/e2e/gallery/thumbnail.spec.ts) cover scrolling, cancellation, one retry on re-entry, focus and layout. [Loader tests](../../frontend/src/features/templates/gallery/load-thumbnail.test.ts) reject bad responses. |
 | Send one filled request per save and require the selected file type. | [Browser download checks](../../tests/e2e/form/pdf.spec.ts) cover both formats. [Form API tests](../../frontend/src/features/form/form-api.test.ts) check the response before saving. |
