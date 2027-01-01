@@ -28,6 +28,16 @@ export class TransportFailure extends ApiFailure {
   }
 }
 
+function join(chunks: readonly Uint8Array[], size: number): ArrayBuffer {
+  const whole = new Uint8Array(size);
+  let end = 0;
+  for (const chunk of chunks) {
+    whole.set(chunk, end);
+    end += chunk.byteLength;
+  }
+  return whole.buffer;
+}
+
 async function readBody(
   response: Response,
   signal: AbortSignal,
@@ -40,19 +50,22 @@ async function readBody(
     void response.body.cancel().catch(() => undefined);
     throw new ApiFailure({kind: 'unanswered'});
   }
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  const bounded = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      size += chunk.byteLength;
-      if (size > maxBytes) {
-        throw new ApiFailure({kind: 'unanswered'});
-      }
-      controller.enqueue(chunk);
-    },
-  });
-  return new Response(
-    response.body.pipeThrough(bounded, {signal}),
-  ).arrayBuffer();
+  // Not `new Response(stream)`: Firefox then logs an error for a cancelled read.
+  await response.body.pipeTo(
+    new WritableStream<Uint8Array>({
+      write(chunk) {
+        size += chunk.byteLength;
+        if (size > maxBytes) {
+          throw new ApiFailure({kind: 'unanswered'});
+        }
+        chunks.push(chunk);
+      },
+    }),
+    {signal},
+  );
+  return join(chunks, size);
 }
 
 interface Limits {
