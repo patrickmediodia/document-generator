@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent import futures
 import contextlib
 import pathlib
 import threading
@@ -90,11 +91,12 @@ class _Reading:
         site: testclient.TestClient,
         template: str,
         kind: str,
+        blocked: threading.Event | None = None,
     ) -> None:
         """Starts the read as the browser that is signed in now."""
         assert site.portal
         self._portal = site.portal
-        self.blocked = threading.Event()
+        self.blocked = blocked or threading.Event()
         self.received = bytearray()
         self.status = 0
         self.tag = ""
@@ -144,9 +146,13 @@ class _Reading:
         self._portal.call(self._resume.set)
         self.task.result(timeout=10)
 
+    def depart(self) -> None:
+        """Ends the connection, without waiting for the app."""
+        self._portal.call(self._gone.set)
+
     def leave(self) -> None:
         """Ends the connection."""
-        self._portal.call(self._gone.set)
+        self.depart()
         self.task.result(timeout=10)
 
 
@@ -449,6 +455,75 @@ def test_frees_a_place(
     assert _get(member, template, kind).status_code == 200
     for reading in readings:
         reading.leave()
+
+
+@contextlib.contextmanager
+def _stalled(
+    step: str, *, fails: bool
+) -> Iterator[tuple[threading.Event, threading.Event]]:
+    """Holds up the first call of one step of a read, in its thread.
+
+    Yields:
+        What the call sets on entry, and what it then waits for.
+    """
+    entered, resume = threading.Event(), threading.Event()
+    original = getattr(gallery_reader.Reader, step)
+
+    def stall(*args: object, **options: object) -> object:
+        if not entered.is_set():
+            entered.set()
+            assert resume.wait(10)
+            if fails:
+                raise OSError("made-up failure")
+        return original(*args, **options)
+
+    with mock.patch.object(gallery_reader.Reader, step, stall):
+        try:
+            yield entered, resume
+        finally:
+            resume.set()
+
+
+@pytest.mark.usefixtures("one_place")
+@pytest.mark.parametrize(
+    "ending", ["leave", "sign-out", "failed read", "leave, then time limit"]
+)
+@pytest.mark.parametrize(
+    "case",
+    [(kind, step) for kind in _KINDS for step in ("pin", "require_current")],
+    ids="-".join,
+)
+def test_abandoned_read_keeps_its_place(
+    issuer: provider.Provider,
+    data_directory: pathlib.Path,
+    template: str,
+    case: tuple[str, str],
+    ending: str,
+) -> None:
+    """The place is taken until the thread that reads has finished."""
+    kind, step = case
+    limit = 0.2 if ending == "leave, then time limit" else 60
+    with members.started(data_directory) as site:
+        members.sign_in(site, issuer)
+        with (
+            _stalled(step, fails=ending == "failed read") as (entered, resume),
+            mock.patch.object(preview, "_SEND_SECONDS", limit),
+        ):
+            reading = _Reading(site, template, kind, entered)
+            if ending == "sign-out":
+                _sign_out(site, issuer)
+                members.sign_in(site, issuer)
+            else:
+                reading.depart()
+            assert not futures.wait([reading.task], timeout=0.5).done
+            _refused(_get(site, template, kind), 503, "server_busy")
+            resume.set()
+            assert futures.wait([reading.task], timeout=10).done
+        # The place came back once: one read fits, and no second one.
+        last = _Reading(site, template, kind)
+        assert last.status == 200
+        _refused(_get(site, template, kind), 503, "server_busy")
+        last.leave()
 
 
 @pytest.mark.parametrize("kind", _KINDS)

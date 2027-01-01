@@ -1,7 +1,9 @@
 """Delivers stored previews with bounded, revocable transfers."""
 
 import asyncio
+from collections.abc import Callable
 import contextlib
+import functools
 import re
 import uuid
 
@@ -49,6 +51,27 @@ async def _check_request(request: fastapi.Request, marker: str) -> str | None:
             if chunk:
                 raise invalid
     return checks[0] if checks else None
+
+
+async def _in_thread[T](function: Callable[[], T]) -> T:
+    """Runs a read in a thread, and outlasts every cancellation meanwhile.
+
+    A thread cannot be stopped, so whoever holds the read's place may only
+    give it back once the thread has finished.
+
+    Returns:
+        What the read returns.
+    """
+    work = asyncio.create_task(concurrency.run_in_threadpool(function))
+    try:
+        await asyncio.wait([work])
+    finally:
+        while not work.done():
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait([work])
+        # Nobody else asks an abandoned read why it failed.
+        work.exception()
+    return work.result()
 
 
 def _unsatisfiable(size: int) -> fastapi.Response:
@@ -148,8 +171,8 @@ class Transfer(fastapi.Response):
                     self._access.require()
 
     async def _release(self, preview: gallery_reader.Preview) -> None:
-        await concurrency.run_in_threadpool(
-            self._reader.require_current, preview
+        await _in_thread(
+            functools.partial(self._reader.require_current, preview)
         )
         self._access.require()
 
@@ -157,7 +180,7 @@ class Transfer(fastapi.Response):
         self, scope: types.Scope, receive: types.Receive, send: types.Send
     ) -> None:
         self._access.require()
-        preview, tag = await concurrency.run_in_threadpool(self._pin)
+        preview, tag = await _in_thread(self._pin)
         size = len(preview.content)
         interval = (
             None
