@@ -441,13 +441,11 @@ test('drops a picture whose card a search leaves far away', async ({
   await expect.poll(async () => widthOf(leftOutByFirstSearch)).toBe(0);
 });
 
-test('keeps only so many pictures for the cards that a search hides', async ({
-  page,
-}) => {
-  const count = 80;
-  const templates = Array.from({length: count}, (_, index) => ({
+/** Lists templates that the server does not hold, and draws them all. */
+async function openListed(page: Page, listed: string[]) {
+  const templates = listed.map((name, index) => ({
     id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-    name: `Offer ${index}`,
+    name,
     field_count: 1,
     uploaded_at: '2026-12-20T12:00:00Z',
     uploaded_by: null,
@@ -459,8 +457,41 @@ test('keeps only so many pictures for the cards that a search hides', async ({
   );
   await serve(page);
   await page.setViewportSize({width: 1280, height: 5000});
+  const requests = recordRequests(page);
   await page.goto('/');
-  await expectDrawn(page, count);
+  await expectDrawn(page, listed.length);
+  return {
+    requests,
+    paths: templates.map(({id}) => `/api/templates/${id}/thumbnail`),
+  };
+}
+
+test('keeps so many hidden pictures, those of the first cards first', async ({
+  page,
+}) => {
+  const {requests, paths} = await openListed(
+    page,
+    Array.from({length: 80}, (_, index) => `Offer ${index}`),
+  );
   await search(page, 'nothing');
   await expectDrawn(page, 50);
+  const before = requests.length;
+  await search(page, '');
+  await expectDrawn(page, 80);
+  expect(new Set(requests.slice(before))).toStrictEqual(
+    new Set(paths.slice(50)),
+  );
+});
+
+test('keeps a returning picture as another is hidden', async ({page}) => {
+  const {requests} = await openListed(page, [
+    'Alpha',
+    'Beta',
+    ...Array.from({length: 49}, (_, index) => `Filler ${index}`),
+  ]);
+  await search(page, 'Alpha');
+  const before = requests.length;
+  await search(page, 'Beta');
+  await expectDrawn(page, 51);
+  expect(requests).toHaveLength(before);
 });

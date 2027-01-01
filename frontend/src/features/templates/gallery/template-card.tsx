@@ -164,11 +164,12 @@ function CardBody({
 }
 
 // A hidden card is not drawn anew, which keeps typing quick in a large library.
-// The one with the open fingerprint is, once, so that the panel closes.
-export const TemplateCard = memo(
-  (props: TemplateCardProps & {isHidden: boolean}) => <CardBody {...props} />,
+// The one with the mark or the open fingerprint is, once, to let go of them.
+export const TemplateCard = memo<TemplateCardProps & {isHidden: boolean}>(
+  CardBody,
   (last, next) =>
     next.isHidden &&
     last.template === next.template &&
+    last.marked.id !== next.template.id &&
     last.panel.selection?.id !== next.template.id,
 );
