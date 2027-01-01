@@ -23,10 +23,11 @@ router = fastapi.APIRouter()
         "authorize release. A foreign request leaves the "
         "original operation and session untouched. Never log the"
         " ID or file URL. Once claimed, sign-out, back-channel "
-        "logout and expiry do not stop the transfer. It ends "
-        "within 5 minutes. No redirects, range resumes, HEAD "
-        "claims or retries. Errors carry no file or "
-        "Content-Disposition header."
+        "logout and expiry do not stop the transfer. The app "
+        "sends one file for at most 5 minutes. Data already "
+        "handed to the connection may still arrive after that."
+        " No redirects, range resumes, HEAD claims or retries."
+        " Errors carry no file or Content-Disposition header."
     ),
     openapi_extra={
         "parameters": [
