@@ -4,7 +4,7 @@ import type {CreateClientConfig} from '@/api/client.gen';
 import {bindWork, requestFailure} from './work-account';
 import {ApiFailure, readRefusal} from './api-failure';
 
-type Work = ReturnType<typeof bindWork>;
+type Work = Awaited<ReturnType<typeof bindWork>>;
 
 async function successOf(
   statuses: readonly number[],
@@ -100,7 +100,7 @@ export function fetchWithin(
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
-    const work = bindWork(request);
+    const work = await bindWork(request);
     const limit = new AbortController();
     // Not AbortSignal.timeout, which fake timers don't drive.
     const timer = setTimeout(() => limit.abort(), timeLimitMs);

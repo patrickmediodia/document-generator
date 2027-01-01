@@ -8,11 +8,37 @@ interface Work {
   controller: AbortController;
 }
 
-let current: Work | null | undefined;
+/** The work of the last account that opened, kept while the tab is locked. */
+let current: Work | undefined;
+/** Whether requests may go now, must wait for a check, or must be dropped. */
+let gate: 'open' | 'wait' | 'drop' = 'open';
+/** Wakes each held request, saying whether it goes on. */
+const waiting = new Set<(goesOn: boolean) => void>();
 
+function setGate(next: typeof gate) {
+  gate = next;
+  // Told now: by the time one runs, another account may have opened.
+  for (const wake of waiting) {
+    wake(next === 'open');
+  }
+  waiting.clear();
+}
+
+/** Holds new requests. Those under way carry their account's tag and go on. */
 export function lockWork(): void {
+  gate = 'wait';
+}
+
+/** Gives up on the held requests, as after a check that failed. */
+export function dropWaiting(): void {
+  setGate('drop');
+}
+
+/** Locks for good: the account's requests are cut off or dropped. */
+export function endWork(): void {
   current?.controller.abort();
-  current = null;
+  current = undefined;
+  dropWaiting();
 }
 
 export function openWork(
@@ -20,8 +46,37 @@ export function openWork(
   interrupt: Work['interrupt'],
   verify: Work['verify'],
 ): void {
-  lockWork();
-  current = {tag, interrupt, verify, controller: new AbortController()};
+  if (current && current.tag !== tag) {
+    endWork();
+  }
+  const controller = current?.controller ?? new AbortController();
+  current = {tag, interrupt, verify, controller};
+  setGate('open');
+}
+
+export function releaseWork(): void {
+  endWork();
+  gate = 'open';
+}
+
+/** Waits while the tab is locked, and fails if the request must not go on. */
+async function opened(signal: AbortSignal): Promise<void> {
+  if (gate === 'open') {
+    return;
+  }
+  const goesOn =
+    gate === 'wait' &&
+    current !== undefined &&
+    !signal.aborted &&
+    (await new Promise<boolean>((resolve) => {
+      waiting.add(resolve);
+      signal.addEventListener('abort', () => resolve(false), {once: true});
+    }));
+  if (!goesOn) {
+    throw new ApiFailure({kind: 'cancelled'});
+  }
+  // The tab may have been left again meanwhile.
+  await opened(signal);
 }
 
 export interface DownloadWork {
@@ -35,8 +90,12 @@ export function downloadWork(
   unconfirmed: () => void,
 ): DownloadWork {
   const work = current;
-  if (work === null) {
-    return {signal: AbortSignal.abort(), verify: undefined};
+  async function verify(bound: Work, signal: AbortSignal) {
+    await opened(signal);
+    const same = await bound.verify(signal, unconfirmed);
+    // Nothing is claimed while the tab is locked.
+    await opened(signal);
+    return same;
   }
   return {
     signal: work ? AbortSignal.any([cancel, work.controller.signal]) : cancel,
@@ -44,22 +103,15 @@ export function downloadWork(
     verify:
       work?.tag === undefined
         ? undefined
-        : (signal) => work.verify(signal, unconfirmed),
+        : async (signal) => verify(work, signal),
   };
 }
 
-export function releaseWork(): void {
-  lockWork();
-  current = undefined;
-}
-
-export function bindWork(request: Request): Work | undefined {
+export async function bindWork(request: Request): Promise<Work | undefined> {
   if (new URL(request.url).pathname.startsWith('/api/session')) {
     return undefined;
   }
-  if (current === null) {
-    throw new ApiFailure({kind: 'cancelled'});
-  }
+  await opened(request.signal);
   if (current?.tag !== undefined) {
     request.headers.set('X-Document-Account', current.tag);
   }

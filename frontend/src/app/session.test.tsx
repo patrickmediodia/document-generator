@@ -257,27 +257,6 @@ test.each([
   },
 );
 
-test('keeps inactive work covered until verified on focus', async () => {
-  stubColorScheme(false);
-  window.history.replaceState(null, '', '/');
-  const pending = later();
-  let checking = false;
-  serveApi(
-    () => Response.json({templates: []}),
-    () => (checking ? pending.answer : Response.json({sign_in: true, person})),
-  );
-  render(<App />);
-  await screen.findByText(person.name);
-  fireEvent.blur(window);
-  expect(screen.queryByText(person.name)).toBeNull();
-  checking = true;
-  fireEvent.focus(window);
-  await screen.findByText('Checking your session…');
-  expect(screen.queryByText(person.name)).toBeNull();
-  pending.send(Response.json({sign_in: true, person}));
-  await screen.findByText(person.name);
-});
-
 test.each(['superseded', 'failed'])(
   'signals a sign-in after a %s first check',
   async (result) => {

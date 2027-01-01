@@ -36,9 +36,11 @@ const useStyles = makeStyles({
 function Workspace({
   signedIn,
   open,
+  openedBy,
 }: {
   signedIn: boolean;
   open: boolean;
+  openedBy: number;
 }): ReactElement {
   const [queryClient] = useState(createQueryClient);
   const [router] = useState(() => createAppRouter(queryClient));
@@ -53,7 +55,7 @@ function Workspace({
       type: 'active',
       queryKey: binQuery.queryKey,
     });
-  }, [signedInClient]);
+  }, [signedInClient, openedBy]);
   return (
     <QueryClientProvider client={queryClient}>
       <SignedInContext value={signedIn}>
@@ -89,6 +91,7 @@ export function App(): ReactElement {
               <Workspace
                 key={state.generation}
                 open={open}
+                openedBy={state.openedBy}
                 signedIn={state.person !== null}
               />
             )}

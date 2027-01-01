@@ -482,12 +482,29 @@ async function expectCoveredUntilFocus(page: Page) {
   await expect(field).toHaveValue('Unsent');
 }
 
-test('a late sign-out keeps a blurred form covered until a fresh check on focus', async ({
+test('a late sign-out keeps a blurred form locked until a fresh check on focus', async ({
   page,
   browserName,
 }) => {
-  await startForm(page, `Covered ${browserName}`);
-  await expectCoveredUntilFocus(page);
+  await startForm(page, `Locked ${browserName}`);
+  const counts = countFileRequests(page);
+  const field = page.getByRole('textbox', {name: 'Client'});
+  const button = page.getByRole('button', {name: 'Download Word file'});
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const checked = page.waitForResponse('/api/session');
+  await sendSessionSignal(page, 'signedOut');
+  await (await checked).finished();
+  await button.press('Enter');
+  const release = await holdRequests(page, '/api/session');
+  const returning = page.waitForRequest('/api/session');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await returning;
+  await expect(field).toHaveValue('Unsent');
+  expect(counts.submissions).toBe(0);
+  const download = page.waitForEvent('download');
+  release();
+  await download;
+  expect(counts.submissions).toBe(1);
 });
 
 async function expectHomeAfterExpiry(page: Page) {
@@ -518,7 +535,7 @@ for (const {result, json, text, verify} of [
   }) => {
     await startForm(page, `Return ${result} ${browserName}`);
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    await expect(page.getByRole('textbox', {name: 'Client'})).toBeHidden();
+    await expect(page.getByRole('textbox', {name: 'Client'})).toBeVisible();
     await page.route(
       '/api/session',
       async (route) => {

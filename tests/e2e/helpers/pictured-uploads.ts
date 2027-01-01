@@ -54,20 +54,33 @@ function sizedUpload(name: string) {
   };
 }
 
-/** Uploads, and waits until the app has prepared the stored files. */
-export async function uploadPrepared(page: Page, name: string): Promise<void> {
-  await chooseFile(page, sizedUpload(name));
+/** The app prepares in the background, which takes long on a busy machine. */
+async function expectPrepared(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
-  // The app prepares it in the background, which takes long on a busy machine.
   await expect
     .poll(async () => thumbnailStatus(page, name), {timeout: 30_000})
     .toBe(200);
 }
 
-/** Uploads through the page, which gets the picture once it is ready. */
-export async function upload(page: Page, name: string): Promise<void> {
+/** Uploads, and waits until the app has prepared the stored files. */
+export async function uploadPrepared(page: Page, name: string): Promise<void> {
+  await chooseFile(page, sizedUpload(name));
+  await expectPrepared(page, name);
+}
+
+/**
+ * Uploads through the page, which gets the picture once it is ready. `chosen`
+ * runs between the choice of the file and that wait.
+ */
+export async function upload(
+  page: Page,
+  name: string,
+  chosen?: () => Promise<void>,
+): Promise<void> {
   const release = await holdRequests(page, '**/api/templates/*/thumbnail');
-  await uploadPrepared(page, name);
+  await chooseFile(page, sizedUpload(name));
+  await chosen?.();
+  await expectPrepared(page, name);
   release();
 }
 
