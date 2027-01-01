@@ -40,7 +40,8 @@ fails, try **Sign in** again. The app won’t repeat a download. Check your
 browser’s downloads before requesting another copy.
 
 Reloading the page, switching accounts or changing the server’s account
-key also discards unsaved answers.
+key also discards unsaved answers. If the account changes while a form with
+answers is open, the form says that they were cleared.
 
 With sign-in on, switching windows cancels no upload or download, but the app
 sends nothing new until you return and it has checked who is signed in. A
