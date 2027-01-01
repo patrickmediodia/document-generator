@@ -508,7 +508,7 @@ def test_closes_a_converter_that_is_not_ready_after_its_answer() -> None:
 
 
 def test_download_during_cleanup() -> None:
-    """A download waits for ready even after the blank PDF arrived."""
+    """A download waits for ready even after the preview arrived."""
 
     async def scenario(
         running: converters.Converters, stand_ins: list[_Stand]
@@ -543,7 +543,7 @@ def test_no_converter_pauses_preparation() -> None:
     _run(0, scenario)
 
 
-def test_blank_yields_template_limit() -> None:
+def test_preview_yields_template_limit() -> None:
     """Two downloads reclaim their template's turns even with idle peers."""
 
     async def scenario(

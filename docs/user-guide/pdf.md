@@ -18,6 +18,10 @@ needs none of this.
 draws some fonts with similar ones, above all Aptos. The Word file stays the
 original. If a contract depends on the layout, make its PDF in Word.
 
+**A `DATE` or `TIME` field shows when you downloaded the PDF.** The
+[preview](using.md#preview-a-template) shows what is saved in the template, so
+the two can differ.
+
 **Burmese and Khmer lose letters in a PDF.** Some vowel signs and letters are
 missing, also on a page with nothing else. Use the Word file for these two.
 
@@ -50,8 +54,8 @@ You can also [run without converters](../deployment/containers.md#without-conver
 A converter has no network, sees none of your templates and handles one
 document at a time. After each, it ends every process that the document could
 have left and empties its temporary files. The app discards filled PDFs after
-download. It can keep a [blank PDF and thumbnail](templates.md#data-directory)
-with the template's fixed text and pictures.
+download. It can keep a [preview PDF and thumbnail](templates.md#data-directory)
+of each template as uploaded.
 
 Each converter can use up to 1 GB of memory and two processors, only while it
 converts a heavy document. An idle one uses little. The app comes first when the

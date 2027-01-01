@@ -57,15 +57,15 @@ def _preview(
 
 @dataclasses.dataclass(frozen=True)
 class Form:
-    """A synthetic form and its reference blank PDF."""
+    """A synthetic form and its reference preview."""
 
     path: str
     answers: dict[str, str]
-    blank: bytes
+    preview: bytes
 
 
 def prepare(port: int, name: str) -> Form:
-    """Waits for the new form's real blank PDF.
+    """Waits for the new form's real preview.
 
     Returns:
         The form to read and fill.
@@ -86,7 +86,7 @@ def prepare(port: int, name: str) -> Form:
     while status == 409 and time.monotonic() < deadline:
         time.sleep(0.25)
         status, pdf = _preview(port, path, {}, 0)
-    failures.require(status == 200 and _five_pages(pdf), f"blank PDF: {status}")
+    failures.require(status == 200 and _five_pages(pdf), f"preview: {status}")
     return Form(path, answers, pdf)
 
 
@@ -107,7 +107,7 @@ def _read(port: int, form: Form, kind: str, pause: float) -> str:
     status, body = _preview(port, form.path, headers, pause)
     if status == 503 and api.field(body.decode(), "code") == "server_busy":
         return kind + "_busy"
-    expected = (206, form.blank[256:]) if headers else (200, form.blank)
+    expected = (206, form.preview[256:]) if headers else (200, form.preview)
     failures.require((status, body) == expected, f"{kind} preview: {status}")
     return kind
 

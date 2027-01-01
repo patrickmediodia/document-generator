@@ -130,7 +130,7 @@ measure() {
   local variant=$1 mode=$2
   echo "Measure $variant: $mode" >&2
   timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-reader" python -c \
-    "$(cat "$CHECKS/blank.py")" \
+    "$(cat "$CHECKS/fixtures.py")" \
     | timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-$variant" python -u -c \
       "$EXPORT" "$variant" "$mode"
 }
@@ -186,7 +186,7 @@ main() {
       <(grep '^pkg ' "$work/draw$pass" | sort)
     measure draw compare \
       | timeout "$TIMEOUT_SECONDS" "${RUN[@]}" "$TAG-test" \
-        python /checks/thumbnails/compare.py blank
+        python /checks/thumbnails/compare.py preview
   done
   bash "$CHECKS/rollback.sh" "$TAG" "$arch" packages
   build_baseline

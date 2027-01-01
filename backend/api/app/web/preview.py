@@ -1,4 +1,4 @@
-"""Delivers stored blank previews with bounded, revocable transfers."""
+"""Delivers stored previews with bounded, revocable transfers."""
 
 import asyncio
 import contextlib
@@ -83,15 +83,15 @@ class Transfer(fastapi.Response):
         self._access = preview_access.Access(request)
         self._started = False
 
-    def _pin(self) -> tuple[gallery_reader.Blank, str]:
-        blank = self._reader.pin(self._identifier, picture=self._picture)
-        return blank, blank.validator(self._access.context())
+    def _pin(self) -> tuple[gallery_reader.Preview, str]:
+        preview = self._reader.pin(self._identifier, picture=self._picture)
+        return preview, preview.validator(self._access.context())
 
     def _check(self, tag: str) -> None:
-        blank, current = self._pin()
+        preview, current = self._pin()
         if tag != current:
             raise gallery_reader.Unavailable()
-        self._reader.require_current(blank)
+        self._reader.require_current(preview)
 
     async def response(self) -> fastapi.Response:
         """Returns a checked no-body answer or the deferred transfer."""
@@ -147,22 +147,24 @@ class Transfer(fastapi.Response):
                 if sender.cancelled() and not self._started:
                     self._access.require()
 
-    async def _release(self, blank: gallery_reader.Blank) -> None:
-        await concurrency.run_in_threadpool(self._reader.require_current, blank)
+    async def _release(self, preview: gallery_reader.Preview) -> None:
+        await concurrency.run_in_threadpool(
+            self._reader.require_current, preview
+        )
         self._access.require()
 
     async def _send(
         self, scope: types.Scope, receive: types.Receive, send: types.Send
     ) -> None:
         self._access.require()
-        blank, tag = await concurrency.run_in_threadpool(self._pin)
-        size = len(blank.content)
+        preview, tag = await concurrency.run_in_threadpool(self._pin)
+        size = len(preview.content)
         interval = (
             None
             if self._picture
             else preview_range.select(self._request.headers, tag, size)
         )
-        await self._release(blank)
+        await self._release(preview)
         if interval is not None and not interval:
             self._started = True
             await _unsatisfiable(size)(scope, receive, send)
@@ -190,7 +192,7 @@ class Transfer(fastapi.Response):
         )
         for start in range(selected.start, selected.stop, _CHUNK):
             try:
-                await self._release(blank)
+                await self._release(preview)
             except errors.RefusedError, errors.StorageError:
                 # Leave the declared body incomplete so the server aborts it.
                 return
@@ -198,7 +200,7 @@ class Transfer(fastapi.Response):
             await send(
                 {
                     "type": "http.response.body",
-                    "body": blank.content[start:stop],
+                    "body": preview.content[start:stop],
                     "more_body": stop < selected.stop,
                 }
             )

@@ -232,13 +232,13 @@ def test_session_ends_after_the_file_is_read(
         identifier: uuid.UUID,
         *,
         picture: bool,
-    ) -> gallery_reader.Blank:
-        blank = original(reader, identifier, picture=picture)
+    ) -> gallery_reader.Preview:
+        found = original(reader, identifier, picture=picture)
         if ending == "sign-out":
             assert member.post("/api/session/logout").status_code == 204
         else:
             clock.side_effect = lambda: issuer.now + 43200
-        return blank
+        return found
 
     member.headers["cookie"] = (
         "__Host-session=" + member.cookies["__Host-session"]

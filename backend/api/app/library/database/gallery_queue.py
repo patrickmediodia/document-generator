@@ -1,4 +1,4 @@
-"""Finds immutable versions for blank gallery preparation."""
+"""Finds immutable versions for gallery preparation."""
 
 import re
 import typing

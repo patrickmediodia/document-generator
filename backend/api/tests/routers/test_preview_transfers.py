@@ -239,7 +239,7 @@ def test_delete_during_transfer(
                 identifier: uuid.UUID,
                 *,
                 picture: bool,
-            ) -> gallery_reader.Blank:
+            ) -> gallery_reader.Preview:
                 pinned = original(reader, identifier, picture=picture)
                 future = asyncio.run_coroutine_threadsafe(
                     client.delete(paths[1].removesuffix("/preview")), loop

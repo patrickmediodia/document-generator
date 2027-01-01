@@ -1,4 +1,4 @@
-/* Fetches a full stored blank and checks its pinned version before display. */
+/* Fetches a full stored preview and checks its pinned version before display. */
 import {getPreview} from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
 
@@ -18,7 +18,7 @@ async function request(id: string, signal: AbortSignal, check?: string) {
   });
 }
 
-interface BlankPdf {
+interface PreviewPdf {
   bytes: Uint8Array;
   signal: AbortSignal;
   check: () => Promise<void>;
@@ -34,10 +34,10 @@ function fullPdf(headers: Headers, size: number) {
   );
 }
 
-export async function blankPdf(
+export async function previewPdf(
   id: string,
   signal: AbortSignal,
-): Promise<BlankPdf> {
+): Promise<PreviewPdf> {
   // Strict Mode can unmount the dialog before the first request starts.
   await Promise.resolve();
   signal.throwIfAborted();

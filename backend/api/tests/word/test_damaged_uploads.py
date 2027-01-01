@@ -1,5 +1,7 @@
 """Checks and fills damaged documents, and uploads each filled copy again.
 
+The gallery's copy of each accepted file is one of those filled copies.
+
 `DAMAGE_FILES` sets how many files are tried and `DAMAGE_FIRST` the number of
 the first. A number always builds the same file, so a failure repeats.
 """
@@ -19,6 +21,7 @@ from app.word import markup
 from app.word import opening
 from app.word import results
 from app.word.fields import notices
+from app.word.filling import order as orders
 from app.word.filling import prepare
 from app.word.places import controls
 from app.word.places import names
@@ -28,6 +31,8 @@ from app.word.places import places
 _FIRST = int(os.environ.get("DAMAGE_FIRST", "0"))
 _FILES = int(os.environ.get("DAMAGE_FILES", "5000"))
 _TEXTS = ("", "x", "two\nlines", "\tindented", "<w:br/> & ]]>")
+# The gallery's order without the symbol step, which changes characters.
+_GALLERY = orders.Order(values={}, kinds={}, dates=[], as_uploaded=True)
 
 
 def _answer(
@@ -100,6 +105,36 @@ def _may_clash(
     )
 
 
+def _letters(content: bytes) -> list[str]:
+    """Reads the text that stands outside the settings of controls.
+
+    Returns:
+        The text of each part.
+    """
+    settings = (f"{markup.WORD}sdtPr", f"{markup.WORD}sdtEndPr")
+    return [
+        "".join(
+            node.text or ""
+            for node in root.iter(f"{markup.WORD}t")
+            if next(node.iterancestors(*settings), None) is None
+        )
+        for root in opening.open_package(content)
+    ]
+
+
+def _check_gallery_copy(content: bytes) -> None:
+    """Checks that the copy exists, can be uploaded and keeps the text."""
+    made = fill.make(fill.request(content, _GALLERY))
+    assert made.startswith(b"PK"), made
+    again = check.examine(made)
+    if isinstance(again, results.Refused):
+        assert again.code in (
+            api_models.ErrorCode.NO_FIELDS,
+            api_models.ErrorCode.FIELD_CONFLICT,
+        ), again
+    assert _letters(made) == _letters(content)
+
+
 def _try(content: bytes, chooser: random.Random) -> str:
     """Uploads a file, fills it and uploads the filled copy.
 
@@ -109,6 +144,7 @@ def _try(content: bytes, chooser: random.Random) -> str:
     scan = check.examine(content)
     if isinstance(scan, results.Refused):
         return scan.code
+    _check_gallery_copy(content)
     answers = {field.root.id: _answer(chooser, field) for field in scan.fields}
     order = prepare.make(scan, answers)
     made = fill.make(fill.request(content, order))

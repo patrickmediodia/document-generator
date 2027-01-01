@@ -159,7 +159,7 @@ class Converters:
                 raise errors.RefusedError(*FAILED) from error
 
     def spare(self, template: uuid.UUID, *, picture: bool = False) -> bool:
-        """Returns whether a blank fill could use a converter now."""
+        """Returns whether a preview copy could use a converter now."""
         return self._turns.spare(
             template, lambda peer: not picture or peer.pictures
         )
@@ -167,7 +167,7 @@ class Converters:
     async def prepare(
         self,
         template: uuid.UUID,
-        blank: bytes,
+        document: bytes,
         size: tuple[int, int] | None = None,
     ) -> bytes | None:
         """Borrows a converter through cleanup for one gallery export.
@@ -178,7 +178,7 @@ class Converters:
         Raises:
             errors.RefusedError: The conversion failed.
         """
-        if len(blank) > wire.MAX_DOCUMENT_BYTES:
+        if len(document) > wire.MAX_DOCUMENT_BYTES:
             raise errors.RefusedError(*FAILED)
         loan = None
         try:
@@ -188,7 +188,7 @@ class Converters:
                 )
                 if loan is None:
                     return None
-                return await loan.converter.convert(template, blank, size)
+                return await loan.converter.convert(template, document, size)
         except TimeoutError, conversation.NotSentError:
             return None
         except conversation.FailedError as error:

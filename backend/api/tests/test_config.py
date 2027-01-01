@@ -223,7 +223,7 @@ def test_capacity_defaults(
     assert settings.active_fills == 10
     assert settings.waiting_fills == 50
     assert settings.fill_wait_seconds == 10
-    assert settings.blank_pdf_transfers == 4
+    assert settings.preview_transfers == 4
     assert settings.app_memory_gib == 10
     assert settings.signed_in_transfers == 20
     assert settings.signed_in_transfers_per_person == 5
@@ -240,7 +240,7 @@ def test_capacity_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.active_fills == 1
     assert settings.waiting_fills == 0
     assert settings.fill_wait_seconds == 1
-    assert settings.blank_pdf_transfers == 1
+    assert settings.preview_transfers == 1
     assert settings.app_memory_gib == 5
 
 

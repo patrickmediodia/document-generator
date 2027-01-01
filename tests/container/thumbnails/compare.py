@@ -1,4 +1,4 @@
-"""Compares two-page blank PDFs and their page-one Writer PNGs."""
+"""Compares the Writer PDFs of gallery copies with their page-one PNGs."""
 
 import base64
 import subprocess
@@ -23,46 +23,109 @@ def _bounds(pixels: list[int], width: int) -> tuple[int, ...]:
     )
 
 
-def _positions(rgb: bytes, width: int, height: int) -> tuple[int, ...]:
-    """Returns red and green marker bounds, rejecting saved and page-two ink."""
+def _colour(red: int, green: int, blue: int) -> str:
+    """Names the ink of one pixel.
+
+    Returns:
+        The name, or an empty string for paper.
+    """
     # The green source is only 128 above black. Ignore near-white fringes.
     dominance = 60
     dark_limit = 128
-    minimum_pixels = 20
-    first = []
-    static = []
-    pixels = zip(rgb[::3], rgb[1::3], rgb[2::3], strict=True)
-    for index, (red, green, blue) in enumerate(pixels):
-        failures.require(
-            blue <= max(red, green) + dominance, "blue saved or page-two text"
-        )
-        if red > max(green, blue) + dominance:
-            first.append(index)
-        elif green > max(red, blue) + dominance:
-            static.append(index)
-        else:
-            failures.require(
-                max(red, green, blue) > dark_limit, "unexpected dark ink"
-            )
+    if min(red, blue) > green + dominance:
+        return "magenta"
+    for name, value, others in (
+        ("red", red, max(green, blue)),
+        ("green", green, max(red, blue)),
+        ("blue", blue, max(red, green)),
+    ):
+        if value > others + dominance:
+            return name
+    return "dark" if max(red, green, blue) <= dark_limit else ""
 
+
+def _positions(
+    rgb: bytes, width: int, height: int, label: str
+) -> dict[str, tuple[int, ...]]:
+    """Checks the inks of a first page.
+
+    Returns:
+        The bounds of each.
+    """
+    ink: dict[str, list[int]] = {}
+    pixels = zip(rgb[::3], rgb[1::3], rgb[2::3], strict=True)
+    for index, pixel in enumerate(pixels):
+        if name := _colour(*pixel):
+            ink.setdefault(name, []).append(index)
+    failures.require("magenta" not in ink, "page-two text")
+    if label != "offer":
+        minimum_pixels = 20
+        failures.require(
+            all(
+                len(ink.get(name, ())) > minimum_pixels
+                for name in ("red", "green", "blue")
+            ),
+            "missing static text or uploaded value",
+        )
+        failures.require(
+            max(ink["red"]) // width < height // 4
+            and min(ink["green"]) // width > height // 3,
+            "misplaced static text",
+        )
+        # Grey fringes of coloured text come and go between renderers.
+        if label not in ("fields", "page"):
+            ink.pop("dark", None)
+    return {name: _bounds(found, width) for name, found in ink.items()}
+
+
+_PLAIN = ["FIRST", "{{placeholder}}", "PRIVATE"]
+_SAFE = [[*_PLAIN, "STATIC"], ["LAST"]]
+_OFFER = (
+    "Offer of employment Dear {{name}}, We offer you the post of Engineer "
+    "starting 2 April 2034 Contract Permanent \u2612 Relocation"
+)
+_PAPER_PAGES = [[], ["LAST"]]
+_PAGE_WORDS_IN_ANY_ORDER = {
+    "letter": _SAFE,
+    "wide": _SAFE,
+    "narrow": _SAFE,
+    "sections": _SAFE,
+    "controls": [
+        [*_PLAIN, "APRIL", "SECOND", "\u2612", "SHOWN", "STATIC"],
+        ["LAST"],
+    ],
+    "date": [[*_PLAIN, "SAVED", "STATIC"], ["LAST"]],
+    "fields": [
+        [
+            *_PLAIN,
+            *("09:15", "CLAUSE", "CONTENTS", "LINK", "TYPED", "CHOSEN"),
+            "STATIC",
+        ],
+        ["LAST"],
+    ],
+    "page": [[*_PLAIN, "STATIC", "P1OF2"], ["LAST", "P2OF2"]],
+    "offer": [_OFFER.split()],
+}
+_LINKS = {"fields": ["https://example.com/"]}
+
+
+def _check_links(pdf: bytes, label: str) -> None:
+    """Requires the web links of the upload, and no other, in the PDF."""
+    listed = subprocess.check_output(["pdfinfo", "-url", "-"], input=pdf)
+    links = [line.split()[-1] for line in listed.decode().splitlines()[1:]]
     failures.require(
-        min(len(first), len(static)) > minimum_pixels, "missing static text"
+        links == _LINKS.get(label, []), f"wrong links in {label}: {links}"
     )
-    failures.require(
-        max(first) // width < height // 4
-        and min(static) // width > height // 3,
-        "misplaced static text",
-    )
-    return _bounds(first, width) + _bounds(static, width)
 
 
 def _reference(pdf: bytes, label: str) -> tuple[int, int, bytes]:
-    """Returns page-one width, height and RGB after checking both pages."""
+    """Returns page-one width, height and RGB after checking every page."""
     text = subprocess.check_output(["pdftotext", "-", "-"], input=pdf)
-    first_page = [b"FIRST", b"STATIC"] if label == "safe" else []
-    pages = [page.split() for page in text.split(b"\f")]
+    pages = [sorted(page.split()) for page in text.decode().split("\f")]
+    expected = _PAGE_WORDS_IN_ANY_ORDER.get(label, _PAPER_PAGES)
     failures.require(
-        pages == [first_page, [b"LAST"], []], "wrong pages or nonblank fields"
+        pages == [*map(sorted, expected), []],
+        f"wrong words in {label}: {pages}",
     )
 
     raster = subprocess.check_output(
@@ -89,10 +152,11 @@ def _reference(pdf: bytes, label: str) -> tuple[int, int, bytes]:
 
 
 def _compare(line: str) -> None:
-    """Checks paper, privacy and static marks against the actual blank PDF."""
+    """Checks the words of the PDF, and the PNG against its first page."""
     label, columns, rows, encoded_pdf, encoded_png = line.split()
     width, height = int(columns), int(rows)
     pdf = base64.b64decode(encoded_pdf, validate=True)
+    _check_links(pdf, label)
     pdf_width, pdf_height, reference = _reference(pdf, label)
     failures.require(
         max(width, height) == _LONG_SIDE_PX
@@ -114,14 +178,18 @@ def _compare(line: str) -> None:
         paper.check(reference, image, label)
         return
 
-    expected = _positions(reference, pdf_width, pdf_height)
-    actual = _positions(image, width, height)
+    expected = _positions(reference, pdf_width, pdf_height, label)
+    actual = _positions(image, width, height, label)
     max_text_shift_px = 4
-    for before, after in zip(expected, actual, strict=True):
-        failures.require(
-            abs(before - after) <= max_text_shift_px,
-            f"text moved from {expected} to {actual}",
-        )
+    failures.require(
+        expected.keys() == actual.keys()
+        and all(
+            abs(before - after) <= max_text_shift_px
+            for name, bounds in expected.items()
+            for before, after in zip(bounds, actual[name], strict=True)
+        ),
+        f"ink moved from {expected} to {actual}",
+    )
     for raster in (reference, image):
         failures.require(
             raster[:3] == raster[-3:] == b"\xff" * 3,
@@ -130,11 +198,12 @@ def _compare(line: str) -> None:
 
 
 def main() -> None:
-    """Checks all six exports in the order produced by the blank fixtures."""
+    """Checks all the exports in the order produced by the fixtures."""
     lines = sys.stdin.readlines()
     labels = [line.split()[0] for line in lines]
     failures.require(
-        labels == ["safe"] * 4 + ["white", "paper"], "wrong fixture sequence"
+        labels == [*_PAGE_WORDS_IN_ANY_ORDER, "white", "paper"],
+        "wrong fixture sequence",
     )
     for record in lines:
         _compare(record)

@@ -197,7 +197,9 @@ export const getTemplate = <ThrowOnError extends boolean = false>(
 /**
  * Get Preview
  *
- * Returns the stored blank PDF without content coding. It has at most 25 MiB.
+ * Returns the stored PDF of the template as uploaded, without content
+ * coding. It can show values that the upload holds, and never submitted
+ * answers. It has at most 25 MiB.
  * Supply no answers, query or body. This read never starts conversion.
  * With sign-in off, only the app on this computer may read. Check the local
  * Host and browser source first.
@@ -250,9 +252,10 @@ export const getPreview = <ThrowOnError extends boolean = false>(
 /**
  * Get Thumbnail
  *
- * Returns a stored PNG of page one of the same blank Word copy used for
- * the PDF. It omits field defaults, placeholders and answers. Send the
- * full PNG without content coding. Ignore Range and If-Range on file reads.
+ * Returns a stored PNG of page one of the same Word copy used for the PDF.
+ * It can show values that the upload holds, and never submitted answers.
+ * Send the full PNG without content coding. Ignore Range and If-Range on
+ * file reads.
  * Supply no answers, query or body. This read never starts conversion.
  * With sign-in off, only the app on this computer may read. Check the local
  * Host and browser source first.

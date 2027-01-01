@@ -6,10 +6,11 @@ are ready. This version lets you [test the API](authentik.md#run-a-local-trial).
 Deploy the matching page and API together. Older clients that expect the
 file in a signed-in POST response cannot download it.
 
-Stored blank PDFs and thumbnails can contain private text and pictures. With
-sign-in off, only the app on this computer serves them. With sign-in on, every
-signed-in member can read them for any active template. Under `/api/templates/{template_id}`,
-the page sends `X-Preview: 1` for `GET /preview` and `X-Thumbnail: 1` for
+Stored preview PDFs and thumbnails show templates as uploaded, so they can
+contain private text and pictures, including values left in a template's
+fields. With sign-in off, only the app on this computer serves them. With
+sign-in on, every signed-in member can read them for any active template.
+Under `/api/templates/{template_id}`, the page sends `X-Preview: 1` for `GET /preview` and `X-Thumbnail: 1` for
 `GET /thumbnail`. For either file, it repeats the GET with `X-Preview-Check`
 set to the returned ETag. Only 204 allows display. Closing a preview or
 hiding a card cannot recall copies already released.
