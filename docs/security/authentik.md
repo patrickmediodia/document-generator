@@ -142,7 +142,7 @@ For Microsoft cancellation, invitations and WebAuthn, run the
    trial=$(mktemp -d) || exit 1
    export COMPOSE_FILE="$PWD/tests/sign-in/authentik/compose.yaml"
    export COMPOSE_ENV_FILES="$trial/vars"
-   for name in DB_PASSWORD KEY ADMIN_PASSWORD TOKEN CLIENT_SECRET PASSWORD
+   for name in DB_PASSWORD KEY ADMIN_PASSWORD CLIENT_SECRET PASSWORD
    do
      value=$(openssl rand -hex 32) || exit 1
      printf 'TRIAL_%s=%s\n' "$name" "$value"
