@@ -20,18 +20,17 @@ from app.word.places import places
 from app.word.values import run_text
 
 _RUN = f"{markup.WORD}r"
-_TEXT = f"{markup.WORD}t"
 _PROPERTIES = f"{markup.WORD}rPr"
 # Each box takes time here and in Writer, which both have a deadline.
 _MOST = 5_000
-# Properties longer than this, which no one writes by hand or with Word, would
-# take too much memory to copy for each box.
-_MOST_IN_PROPERTIES = 1_000
+# Word stays well below this. Longer run properties, copied for each box, could
+# take more time and memory than a preview has.
+_MOST_IN_PROPERTIES = 10_000
 # Writer breaks the shade at U+00A0, but not at U+202F.
 _NARROW_SPACE = "\u202f"
-# A word joiner, which is not seen. Writer gives a whole link the look of its
-# last run, so this one follows each box in the look of the text.
-_JOINER = "\u2060"
+# A left-to-right mark, which is not seen. Writer gives a whole link the look of
+# its last run, so one follows each box in the look of the text.
+_MARK = "\u200e"
 _LOOK = {
     "color": {"val": "1B4470"},
     # An underline would hide the underscores of a name.
@@ -92,7 +91,7 @@ def _parted(
         look: The run properties of the element.
 
     Yields:
-        The text that stays, and the run of each box with its joiner, in order.
+        The text that stays, and the run of each box with its mark, in order.
     """
     text, hidden = run_text.shown(element)
     done = 0
@@ -101,7 +100,7 @@ def _parted(
             yield run_text.text_element(kept)
         if name:
             yield _box(name, look)
-            yield run_text.text_element(_JOINER)
+            yield run_text.text_element(_MARK)
         done = max(end - hidden, 0)
     if kept := text[done:]:
         yield run_text.text_element(kept)
@@ -146,23 +145,14 @@ def _mark(
 
 
 def _holds_only_a_name(held: etree._Element) -> bool:
-    """Returns whether a control holds one `{{name}}` as text, and no more."""
-    parts = [
-        part
-        for run in held.iter(_RUN)
-        for part in run
-        # Word notes in the run where a page last started.
-        if part.tag not in (_PROPERTIES, f"{markup.WORD}lastRenderedPageBreak")
-    ]
-    if any(part.tag != _TEXT or len(part) for part in parts):
-        return False
-    text = "".join(part.text or "" for part in parts).strip()
+    """Returns whether a control shows one `{{name}}` and no other text."""
+    text = (starts.shown_text(held) or "").strip(" ")
     found = next(markers.read(text), None)
     return found is not None and found.match[0] == text
 
 
 def _is_empty(place: places.Place) -> bool:
-    """Returns whether the form's field starts empty here, and not by fault.
+    """Returns whether the form's field holds no value here.
 
     A check box always shows a value.
     """
@@ -188,9 +178,7 @@ def _styled_by(place: places.Place) -> etree._Element:
 def _is_short(owner: etree._Element) -> bool:
     """Returns whether its run properties are short enough to copy."""
     look = owner.find(_PROPERTIES)
-    nodes = [] if look is None else look.iter()
-    size = sum(1 + sum(map(len, node.attrib.values())) for node in nodes)
-    return size <= _MOST_IN_PROPERTIES
+    return look is None or len(etree.tostring(look)) <= _MOST_IN_PROPERTIES
 
 
 def _is_hidden(run: etree._Element) -> bool:
@@ -230,20 +218,8 @@ def _replace_control(place: places.Place, label: str) -> None:
     look = _styled_by(place).find(_PROPERTIES)
     box = _box(label, look)
     emptying.replace_content(place.element, box)
-    joiner = run_text.text_element(_JOINER)
-    box.addnext(content.run(copy.deepcopy(look), [joiner]))
-
-
-def _form_labels(
-    roots: Mapping[str, etree._Element], language: str | None
-) -> dict[str, str]:
-    """Reads what the form calls each field.
-
-    Returns:
-        The label of each field by its ID.
-    """
-    fields = field_list.scan(list(roots.values()), language).fields
-    return {field.root.id: field.root.label for field in fields}
+    mark = run_text.text_element(_MARK)
+    box.addnext(content.run(copy.deepcopy(look), [mark]))
 
 
 def draw(roots: Mapping[str, etree._Element], language: str | None) -> set[str]:
@@ -269,7 +245,8 @@ def draw(roots: Mapping[str, etree._Element], language: str | None) -> set[str]:
     # its field, which can come from a title elsewhere.
     labels: dict[str, str] = {}
     if any(not place.slices and not place.titled for place in boxed):
-        labels = _form_labels(roots, language)
+        fields = field_list.scan(list(roots.values()), language).fields
+        labels = {field.root.id: field.root.label for field in fields}
     edits: dict[etree._Element, list[tuple[int, int, str]]]
     edits = collections.defaultdict(list)
     # Many names can share one text element, which is read once.
@@ -277,11 +254,10 @@ def draw(roots: Mapping[str, etree._Element], language: str | None) -> set[str]:
     for place in boxed:
         if place.slices:
             _mark(place, edits, text_of)
-        elif place.titled:
-            _replace_control(place, place.label)
         else:
             # A key that only the second form of a text box has is not listed.
-            _replace_control(place, labels.get(place.key, place.label))
+            label = None if place.titled else labels.get(place.key)
+            _replace_control(place, label or place.label)
     for run in dict.fromkeys(map(markup.parent_of, edits)):
         _rebuild(run, edits)
     return set(roots)

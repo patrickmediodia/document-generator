@@ -147,7 +147,7 @@ def _letters(roots: list[etree._Element]) -> list[str]:
     """Reads the text outside the settings of controls and outside boxes.
 
     Returns:
-        The text of each part, without the joiners that follow boxes.
+        The text of each part, without the marks that follow boxes.
     """
     settings = (f"{markup.WORD}sdtPr", f"{markup.WORD}sdtEndPr")
     return [
@@ -156,7 +156,7 @@ def _letters(roots: list[etree._Element]) -> list[str]:
             for node in root.iter(f"{markup.WORD}t")
             if next(node.iterancestors(*settings), None) is None
             and not _is_box(markup.parent_of(node))
-        ).replace("\u2060", "")
+        ).replace("\u200e", "")
         for root in roots
     ]
 

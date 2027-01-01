@@ -65,7 +65,7 @@ _CONTROLS = {
 
 def _boxed(text: str) -> str:
     """Returns the text with each `{{name}}` as its box shows it."""
-    return re.sub(r"\{\{(\w+)\}\}", "\u202f\\1\u202f\u2060", text)
+    return re.sub(r"\{\{(\w+)\}\}", "\u202f\\1\u202f\u200e", text)
 
 
 def _assert_as_uploaded(source: bytes, *names: str) -> None:

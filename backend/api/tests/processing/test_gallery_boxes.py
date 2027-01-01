@@ -12,16 +12,16 @@ from app.word.filling import boxes
 from app.word.places import markers
 
 # After each box, so that a link does not take the box's look.
-_JOINER = "\u2060"
+_MARK = "\u200e"
 
 
 def _box(name: str) -> str:
-    return f"\u202f{name}\u202f{_JOINER}"
+    return f"\u202f{name}\u202f{_MARK}"
 
 
 def _boxed(name: str, look: list[str]) -> list[tuple[str, list[str]]]:
     """Returns the runs of one box over text with some properties."""
-    return [(f"\u202f{name}\u202f", [*look, *_BOX_LOOK]), (_JOINER, look)]
+    return [(f"\u202f{name}\u202f", [*look, *_BOX_LOOK]), (_MARK, look)]
 
 
 def _run(text: str, look: str = "") -> str:
@@ -112,11 +112,11 @@ def test_look() -> None:
         "glow=",
         "rPrChange=1a",
     ]
-    box, joiner = _boxed("name", kept)
+    box, mark = _boxed("name", kept)
     assert _looks(root) == [
         ("A ", original),
         box,
-        (joiner[0], original),
+        (mark[0], original),
         (" b", []),
     ]
 
@@ -382,11 +382,12 @@ _SMALL = '<w:sz w:val="40"/>'
 def test_box_that_ends_a_link(link: str, held: str) -> None:
     """The text before it keeps its look, as the last run is not the box."""
     body = "<w:p>" + link.format(_run("to ") + held) + "</w:p>"
-    assert _looks(_copy(body))[-1] == (_JOINER, ["sz=40"])
+    assert _looks(_copy(body))[-1] == (_MARK, ["sz=40"])
 
 
 _BRACE = _run("{{")
 _CLOSE = _run("}}")
+_BULK = "a" * 20_000
 _HIDDEN = "<w:vanish/>"
 _HIDDEN_NAME = _run("a", _HIDDEN)
 _DELETION = (
@@ -406,9 +407,9 @@ _DELETION = (
         + "</w:p>",
         _inline(_PROMPT + documents.TEXT, _run("?") + _DELETION),
         _inline(documents.TEXT, _run(" ") + _DELETION),
-        "<w:p>"
-        + _run("{{a}}", f'<w:rFonts w:ascii="{"a" * 2000}"/>')
-        + "</w:p>",
+        "<w:p>" + _run("{{a}}", f'<w:rFonts w:ascii="{_BULK}"/>') + "</w:p>",
+        "<w:p>" + _run("{{a}}", f"<!--{_BULK}-->") + "</w:p>",
+        "<w:p>" + _run("{{a}}", f"<w:b>{_BULK}</w:b>") + "</w:p>",
     ],
     ids=[
         "comment after a name",
@@ -417,6 +418,8 @@ _DELETION = (
         "prompt beside a deletion",
         "spaces beside a deletion",
         "huge properties",
+        "huge comment in properties",
+        "huge text in properties",
     ],
 )
 def test_left_as_typed(body: str) -> None:
@@ -456,8 +459,11 @@ def test_control_that_holds_only_a_name(held: str) -> None:
         _run("Dear {{a}}"),
         "<w:r><w:t>{{a}}</w:t><w:tab/></w:r>",
         _run("{{a}}{{b}}"),
+        _run("{{a}}")
+        + '<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/'
+        '2006/math"><m:r><m:t>x</m:t></m:r></m:oMath>',
     ],
-    ids=["words", "tab", "two names"],
+    ids=["words", "tab", "two names", "equation"],
 )
 def test_control_that_holds_more_than_a_name(held: str) -> None:
     """It keeps what it holds."""
