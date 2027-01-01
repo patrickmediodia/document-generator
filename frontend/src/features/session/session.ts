@@ -8,7 +8,7 @@ import {
 } from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
 import type {Person, Session} from '@/api/types.gen';
-import {lockWork, openWork, releaseWork} from '@/lib/work-account';
+import {endWork, lockWork, openWork, releaseWork} from '@/lib/work-account';
 
 const logoutDeadlineMs = 10_000;
 
@@ -25,6 +25,8 @@ export interface SessionState {
   phase: Phase;
   person: Person | null;
   generation: number;
+  /** Which check last opened the page. */
+  openedBy: number;
   message: string | undefined;
 }
 
@@ -54,6 +56,7 @@ export class TabSession {
     phase: 'checking',
     person: null,
     generation: 0,
+    openedBy: 0,
     message: undefined,
   };
   private deadline: number | undefined;
@@ -116,14 +119,9 @@ export class TabSession {
         ? undefined
         : new BroadcastChannel('document-session');
     const cover = () => {
-      if (!this.state.person) {
-        return;
-      }
-      this.inactive = true;
-      if (['open', 'checking'].includes(this.state.phase)) {
-        this.revision += 1;
+      if (this.state.person) {
+        this.inactive = true;
         lockWork();
-        this.update({phase: 'checking'});
       }
     };
     const returned = () => {
@@ -290,6 +288,7 @@ export class TabSession {
       phase: 'open',
       person,
       generation: this.state.generation + Number(changed),
+      openedBy: this.revision,
       message: undefined,
     });
   }
@@ -298,7 +297,10 @@ export class TabSession {
     this.revision += 1;
     const attempt = this.revision;
     lockWork();
-    this.update({phase: 'checking'});
+    // An open page stays in view, without writes, until the answer.
+    if (this.state.phase !== 'open') {
+      this.update({phase: 'checking'});
+    }
     this.checks.clear();
     void this.checks
       .query({
@@ -330,7 +332,7 @@ export class TabSession {
 
   private discard(phase: 'leaving' | 'checking' | 'welcome' = 'leaving') {
     this.revision += 1;
-    lockWork();
+    endWork();
     this.checks.clear();
     if (phase === 'welcome') {
       this.startAtHome = true;

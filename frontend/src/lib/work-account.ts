@@ -9,10 +9,25 @@ interface Work {
 }
 
 let current: Work | null | undefined;
+let openTag: string | undefined;
+const heldReads = new Set<() => void>();
+
+export function isWorkLocked(): boolean {
+  return current === null;
+}
 
 export function lockWork(): void {
   current?.controller.abort();
   current = null;
+}
+
+/** Lets held reads go on if they were made for this account. */
+function resumeReads(tag: string | undefined) {
+  openTag = tag;
+  for (const resume of heldReads) {
+    resume();
+  }
+  heldReads.clear();
 }
 
 export function openWork(
@@ -22,6 +37,13 @@ export function openWork(
 ): void {
   lockWork();
   current = {tag, interrupt, verify, controller: new AbortController()};
+  resumeReads(tag);
+}
+
+/** Locks for good: the account's work is gone, so its reads are dropped. */
+export function endWork(): void {
+  lockWork();
+  resumeReads(undefined);
 }
 
 export interface DownloadWork {
@@ -49,13 +71,29 @@ export function downloadWork(
 }
 
 export function releaseWork(): void {
-  lockWork();
+  endWork();
   current = undefined;
 }
 
-export function bindWork(request: Request): Work | undefined {
+/** Waits until a session opens, and drops a read meant for another account. */
+async function heldRead(signal: AbortSignal) {
+  const account = openTag;
+  await new Promise<void>((resolve) => {
+    heldReads.add(resolve);
+    signal.addEventListener('abort', () => resolve(), {once: true});
+  });
+  if (openTag !== account) {
+    throw new ApiFailure({kind: 'cancelled'});
+  }
+}
+
+export async function bindWork(request: Request): Promise<Work | undefined> {
   if (new URL(request.url).pathname.startsWith('/api/session')) {
     return undefined;
+  }
+  // A locked session takes no writes, and reads wait for it to open.
+  if (current === null && request.method === 'GET') {
+    await heldRead(request.signal);
   }
   if (current === null) {
     throw new ApiFailure({kind: 'cancelled'});
@@ -64,6 +102,16 @@ export function bindWork(request: Request): Work | undefined {
     request.headers.set('X-Document-Account', current.tag);
   }
   return current;
+}
+
+/** Whether only a lock stopped this read, so that it can be sent again. */
+export function lockCutOff(work: Work | undefined, request: Request): boolean {
+  return (
+    request.method === 'GET' &&
+    !request.signal.aborted &&
+    work?.controller.signal.aborted === true &&
+    work.tag === openTag
+  );
 }
 
 function changedAccount(error: unknown) {

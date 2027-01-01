@@ -271,10 +271,9 @@ test('drops an interrupted claim and rechecks on return without replay', async (
   fireEvent.blur(window);
   await requests();
   expect(screen.queryByTitle('Document download')).toBeNull();
-  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByRole('textbox', {name: 'Client'})).toBeDefined();
   fireEvent.focus(window);
-  await screen.findByRole('textbox', {name: 'Client'});
-  expect(check).toHaveBeenCalledTimes(initial + 1);
+  await waitFor(() => expect(check).toHaveBeenCalledTimes(initial + 1));
   expect(screen.queryByText(requested)).toBeNull();
   expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(1);
 });

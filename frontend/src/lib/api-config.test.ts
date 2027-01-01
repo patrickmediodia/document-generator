@@ -5,6 +5,7 @@ import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {listTemplates} from '@/api/sdk.gen';
 
 import {TransportFailure} from './api-config';
+import {endWork, lockWork, openWork, releaseWork} from './work-account';
 
 import {serveApi} from './api-server.test-helper';
 import {ended} from './ended.test-helper';
@@ -119,4 +120,80 @@ test('tells a lost network from an answer that it refuses', async () => {
   await expect(listTemplates({throwOnError: true})).rejects.not.toBeInstanceOf(
     TransportFailure,
   );
+});
+
+function openFor(tag: string) {
+  openWork(
+    tag,
+    () => undefined,
+    () => Promise.resolve(true),
+  );
+}
+
+test.each([
+  {held: 'sends a held read when the same account opens', tag: 'a', sends: 1},
+  {held: 'drops a held read when another account opens', tag: 'b', sends: 0},
+])('$held', async ({tag, sends}) => {
+  const send = vi.fn<() => Promise<Response>>(() =>
+    Promise.resolve(Response.json({templates: []})),
+  );
+  vi.stubGlobal('fetch', send);
+  openFor('a');
+  lockWork();
+
+  const result = ended(listTemplates({throwOnError: true}));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(send).not.toHaveBeenCalled();
+  openFor(tag);
+
+  await expect(result).resolves.toMatchObject({
+    kind: sends === 1 ? 'ok' : 'cancelled',
+  });
+  expect(send).toHaveBeenCalledTimes(sends);
+  releaseWork();
+});
+
+/** Fails as `fetch` does, once the signal aborts. */
+async function cutOff(signal: AbortSignal) {
+  await new Promise((resolve) => {
+    signal.addEventListener('abort', resolve);
+  });
+  throw new DOMException('Aborted', 'AbortError');
+}
+
+test('repeats a read that the lock cut off', async () => {
+  const send = vi
+    .fn<() => Promise<Response>>()
+    .mockReturnValueOnce(Promise.race<Response>([]))
+    .mockResolvedValue(Response.json({templates: []}));
+  vi.stubGlobal('fetch', (_request: Request, {signal}: {signal: AbortSignal}) =>
+    Promise.race([send(), cutOff(signal)]),
+  );
+  openFor('a');
+
+  const result = ended(listTemplates({throwOnError: true}));
+  await vi.advanceTimersByTimeAsync(0);
+  lockWork();
+  await vi.advanceTimersByTimeAsync(0);
+  openFor('a');
+
+  await expect(result).resolves.toMatchObject({kind: 'ok'});
+  expect(send).toHaveBeenCalledTimes(2);
+  releaseWork();
+});
+
+test('drops a cut-off read when the session ends', async () => {
+  const send = vi.fn<() => Promise<Response>>(() => Promise.race([]));
+  vi.stubGlobal('fetch', (_request: Request, {signal}: {signal: AbortSignal}) =>
+    Promise.race([send(), cutOff(signal)]),
+  );
+  openFor('a');
+
+  const result = ended(listTemplates({throwOnError: true}));
+  await vi.advanceTimersByTimeAsync(0);
+  endWork();
+
+  await expect(result).resolves.toMatchObject({kind: 'cancelled'});
+  expect(send).toHaveBeenCalledTimes(1);
+  releaseWork();
 });
