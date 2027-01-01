@@ -366,7 +366,7 @@ test.each([
     const templates = [
       summary('Invoice A'),
       {...summary('Invoice B'), uploaded_by: '<Alex>', may_delete: false},
-      summary('Offer'),
+      {...summary('Offer'), uploaded_by: 'Sam'},
     ];
     serveApi(
       () => Response.json({templates}),
@@ -380,9 +380,14 @@ test.each([
     expect(
       screen.queryAllByRole('columnheader', {name: 'Uploaded by'}),
     ).toHaveLength(columns);
-    expect(screen.queryByText('Offer')).toBeNull();
+    expect(screen.queryByRole('link', {name: 'Offer'})).toBeNull();
     expect(screen.getByText('<Alex>')).toBeDefined();
-    expect(screen.getByText('Uploader unknown')).toBeDefined();
+    expect(
+      screen.getByText(view === 'Table' ? 'Unknown' : 'Uploader unknown'),
+    ).toBeDefined();
+    expect(screen.queryAllByText(/Uploaded by/u)).toHaveLength(
+      view === 'Table' ? 3 : 1,
+    );
     expect(screen.queryByRole('button', {name: 'Delete Invoice B'})).toBeNull();
     expect(
       screen.getByRole('button', {name: 'Delete Invoice A'}),
