@@ -145,3 +145,20 @@ def test_refuses_a_result_that_is_not_a_pdf() -> None:
             [steps.accept(), steps.convert("text"), steps.convert()]
         )
     assert [result["answer"] for result in results[1:]] == ["failed", "done"]
+
+
+def test_rejects_bad_picture_sizes() -> None:
+    """Both dimensions must be bounded integers before any file is sent."""
+    for pair in (
+        "0 512",
+        "512 -1",
+        "513 512",
+        "512 513",
+        "nan 512",
+        "512",
+        "512 512 9",
+    ):
+        refused = _refused_then_works(
+            [steps.send(f"picture 1 {pair}\n"), steps.line()]
+        )
+        assert _closed(refused[-1]), pair

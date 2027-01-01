@@ -3,10 +3,12 @@
 import select
 import socket
 import time
+from typing import NamedTuple
 
 LINE_BYTES = 32
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 ARRIVAL_SECONDS = 5
+_MAX_SIDE = 512
 
 
 class BrokenError(Exception):
@@ -37,14 +39,22 @@ def _read_line(connection: socket.socket) -> bytes:
     raise BrokenError
 
 
-def _document_length(line: bytes) -> int:
-    word, _, digits = line.partition(b" ")
-    if word != b"convert" or not digits.isdigit():
+class Request(NamedTuple):
+    """A Word document with optional first-page PNG dimensions."""
+
+    document: bytes
+    size: tuple[int, int] | None
+
+
+def _number(digits: bytes, limit: int) -> int:
+    """Returns a bounded positive integer.
+
+    Raises:
+        BrokenError: The value cannot be used.
+    """
+    if not digits.isdigit() or not 0 < int(digits) <= limit:
         raise BrokenError
-    length = int(digits)
-    if not 0 < length <= MAX_DOCUMENT_BYTES:
-        raise BrokenError
-    return length
+    return int(digits)
 
 
 def _read_exactly(connection: socket.socket, length: int) -> bytes:
@@ -67,17 +77,30 @@ def _read_exactly(connection: socket.socket, length: int) -> bytes:
     return bytes(data)
 
 
-def read_document(connection: socket.socket) -> bytes:
+def read_document(connection: socket.socket) -> Request:
     """Waits for the next document. A "stop" without a conversion is ignored.
 
     Returns:
-        The document.
+        The document and requested format.
+
+    Raises:
+        BrokenError: The request is invalid.
     """
     connection.settimeout(None)
     line = _read_line(connection)
     while line == b"stop":
         line = _read_line(connection)
-    return _read_exactly(connection, _document_length(line))
+    match line.split(b" "):
+        case [b"convert", digits]:
+            size = None
+        case [b"picture", digits, width, height]:
+            size = (_number(width, _MAX_SIDE), _number(height, _MAX_SIDE))
+            if min(size) < 2 or max(size) != _MAX_SIDE:
+                raise BrokenError
+        case _:
+            raise BrokenError
+    length = _number(digits, MAX_DOCUMENT_BYTES)
+    return Request(_read_exactly(connection, length), size)
 
 
 def has_spoken(connection: socket.socket) -> bool:
@@ -106,11 +129,14 @@ def send_ready(connection: socket.socket) -> None:
     connection.sendall(b"ready\n")
 
 
-def send_answer(connection: socket.socket, pdf: bytes | None) -> None:
-    """Answers with the PDF, or says that there is none."""
+def send_answer(
+    connection: socket.socket, data: bytes | None, *, picture: bool
+) -> None:
+    """Answers with the requested output or reports failure."""
     connection.settimeout(None)
-    if pdf is None:
+    if data is None:
         connection.sendall(b"failed\n")
     else:
-        connection.sendall(b"done %d\n" % len(pdf))
-        connection.sendall(pdf)
+        header = b"picture %d\n" if picture else b"done %d\n"
+        connection.sendall(header % len(data))
+        connection.sendall(data)

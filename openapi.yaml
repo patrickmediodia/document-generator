@@ -248,10 +248,376 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}/preview:
+    get:
+      summary: Get Preview
+      operationId: get_preview
+      description: |-
+        Returns the stored blank PDF without content coding. It has at most 25 MiB.
+        Supply no answers, query or body. This read never starts conversion.
+        Available only on a local installation with sign-in off. Check the local
+        Host and browser source first. With sign-in configured, enforce normal
+        access checks and refuse even a valid session before disclosing file
+        information. This includes display checks and range requests.
+        Before each release, verify local access, the active template version
+        and its current rendering recipe. Stop sending
+        if these checks fail. All responses carry Cache-Control: no-store,
+        X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
+        Omit Content-Disposition.
+
+        Pin one immutable file per response. Set a strong opaque ETag that changes
+        with the bytes, active version, recipe or local access context.
+        Never expose a session credential or source fingerprint.
+        Before display, send X-Preview-Check on this same GET with the original
+        ETag and access headers. Accept only 204. Otherwise cancel and clear the
+        attempt. Never display a late response after locking or leaving.
+
+        Pin the first response's ETag and total length for this reader attempt.
+        Use If-Range on later slices. Check the tag, length and requested interval
+        before joining bytes. A full response replaces all fragments. On a changed
+        or missing tag, inconsistent length or wrong interval, cancel and clear
+        the attempt. Require a fresh open.
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      - in: header
+        name: X-Preview
+        required: true
+        schema:
+          type: string
+          const: '1'
+      - in: header
+        name: X-Preview-Check
+        required: false
+        description: |-
+          Check the quoted strong ETag from this attempt without transferring
+          the file. Send once without Range or If-Range. Recheck access and
+          readiness before comparing. A check never returns file bytes.
+        schema:
+          type: string
+          pattern: '^"[a-zA-Z0-9_-]+"$'
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required by the access guard with a live sign-in. Cannot enable this local-only read.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+      - in: header
+        name: Range
+        required: false
+        description: |-
+          Request one byte range under RFC 9110 section 14. Use bytes=start-end,
+          bytes=start- or bytes=-count. Positions start at zero and include both
+          ends. Clip the end or suffix to the PDF length. Ignore malformed,
+          repeated, multiple or unsupported ranges and return the full PDF.
+        schema:
+          type: string
+      - in: header
+        name: If-Range
+        required: false
+        description: |-
+          Supply the exact strong ETag from this attempt. Ignore If-Range without
+          Range. If supplied without a single strong match, including a date or
+          weak tag, ignore Range and return the full current PDF after access checks.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The full PDF when Range is absent or ignored. Content-Length counts all bytes.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                const: nosniff
+            Cross-Origin-Resource-Policy:
+              required: true
+              schema:
+                type: string
+                const: same-origin
+            Accept-Ranges:
+              required: true
+              schema:
+                type: string
+                const: bytes
+            ETag:
+              required: true
+              schema:
+                type: string
+                pattern: '^"[a-zA-Z0-9_-]+"$'
+            Content-Length:
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+                maximum: 26214400
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '204':
+          description: X-Preview-Check matches the current file and local access. No body.
+        '206':
+          description: One satisfiable byte range. Content-Length counts only the returned bytes.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                const: nosniff
+            Cross-Origin-Resource-Policy:
+              required: true
+              schema:
+                type: string
+                const: same-origin
+            Accept-Ranges:
+              required: true
+              schema:
+                type: string
+                const: bytes
+            ETag:
+              required: true
+              schema:
+                type: string
+                pattern: '^"[a-zA-Z0-9_-]+"$'
+            Content-Length:
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+                maximum: 26214400
+            Content-Range:
+              required: true
+              schema:
+                type: string
+                pattern: '^bytes [0-9]+-[0-9]+/[1-9][0-9]*$'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: request_not_allowed for a refused source or for a valid
+            signed-in account on this local-only operation. With a live session,
+            a missing, repeated, malformed or different account header still
+            returns account_changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID, or it is in the recycle bin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: preview_pending while preparation is queued or running.
+            Otherwise preview_unavailable if this file is missing, stale, damaged
+            or failed preparation, or if X-Preview-Check no longer matches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '416':
+          description: invalid_request for a valid single range starting at or beyond
+            the PDF length or a zero suffix. Content-Range gives the full length.
+          headers:
+            Content-Range:
+              required: true
+              schema:
+                type: string
+                pattern: '^bytes [*]/[1-9][0-9]*$'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: invalid_request for an invalid template ID, any query or body,
+            a malformed or repeated X-Preview-Check, a check combined with
+            Range or If-Range, or a missing, repeated or invalid X-Preview header.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: storage_unavailable if the store is unavailable, or server_busy
+            if no transfer slot is free.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/templates/{template_id}/thumbnail:
+    get:
+      summary: Get Thumbnail
+      operationId: get_thumbnail
+      description: |-
+        Returns a stored PNG of page one of the same blank Word copy used for
+        the PDF. It omits field defaults, placeholders and answers. Send the
+        full PNG without content coding. Ignore Range and If-Range on file reads.
+        Supply no answers, query or body. This read never starts conversion.
+        Available only on a local installation with sign-in off. Check the local
+        Host and browser source first. With sign-in configured, enforce normal
+        access checks and refuse even a valid session before disclosing file
+        information. This includes display checks and range requests.
+        Before each release, verify local access, the active template version
+        and its current rendering recipe. Stop sending
+        if these checks fail. All responses carry Cache-Control: no-store,
+        X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
+        Omit Content-Disposition.
+
+        Pin one immutable file per response. Set a strong opaque ETag that changes
+        with the bytes, active version, recipe or local access context.
+        Never expose a session credential or source fingerprint.
+        Before display, send X-Preview-Check on this same GET with the original
+        ETag and access headers. Accept only 204. Otherwise cancel and clear the
+        attempt. Never display a late response after locking or leaving.
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Template Id
+      - in: header
+        name: X-Thumbnail
+        required: true
+        schema:
+          type: string
+          const: '1'
+      - in: header
+        name: X-Preview-Check
+        required: false
+        description: |-
+          Check the quoted strong ETag from this attempt without transferring
+          the file. Send once without Range or If-Range. Recheck access and
+          readiness before comparing. A check never returns file bytes.
+        schema:
+          type: string
+          pattern: '^"[a-zA-Z0-9_-]+"$'
+      - in: header
+        name: X-Document-Account
+        required: false
+        description: Required by the access guard with a live sign-in. Cannot enable this local-only read.
+        schema:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+      responses:
+        '200':
+          description: A PNG of at most 512 by 512 pixels and 128 KiB.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                const: nosniff
+            Cross-Origin-Resource-Policy:
+              required: true
+              schema:
+                type: string
+                const: same-origin
+            ETag:
+              required: true
+              schema:
+                type: string
+                pattern: '^"[a-zA-Z0-9_-]+"$'
+            Content-Length:
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+                maximum: 131072
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '204':
+          description: X-Preview-Check matches the current file and local access. No body.
+        '401':
+          description: Sign-in is on, and nobody is signed in or the session has ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: request_not_allowed for a refused source or for a valid
+            signed-in account on this local-only operation. With a live session,
+            a missing, repeated, malformed or different account header still
+            returns account_changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No template has this ID, or it is in the recycle bin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: preview_pending while preparation is queued or running.
+            Otherwise preview_unavailable if this file is missing, stale, damaged
+            or failed preparation, or if X-Preview-Check no longer matches.
+            A failed thumbnail leaves a ready PDF readable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: invalid_request for an invalid template ID, any query or body,
+            a malformed or repeated X-Preview-Check, a check combined with
+            Range or If-Range, or a missing, repeated or invalid X-Thumbnail header.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: storage_unavailable if the store is unavailable, or server_busy
+            if no transfer slot is free.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/templates/{template_id}/documents:
     post:
       summary: Create Document
-      description: Fills a template and returns the Word document. Stores nothing.
+      description: |-
+        Fills the template once. The required format selects Word (word)
+        or PDF (pdf). Only PDF uses a converter. Stores nothing.
+        Ignore Accept even if it excludes the requested type. Never
+        substitute another format or a prepared preview.
+        Local requests need no sign-in. On a configured installation require
+        the live session and matching account header before reading answers.
       operationId: create_document
       parameters:
       - name: template_id
@@ -276,86 +642,15 @@ paths:
               $ref: '#/components/schemas/DocumentRequest'
       responses:
         '200':
-          description: The finished document.
+          description: |-
+            word returns a Word document (.docx) with Content-Type
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document.
+            pdf returns a PDF (.pdf) with Content-Type application/pdf.
           content:
             application/vnd.openxmlformats-officedocument.wordprocessingml.document:
               schema:
                 type: string
                 format: binary
-        '401':
-          description: Sign-in is on, and nobody is signed in or the session has ended.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: The request came from another website or host.
-            Also returned with account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: No template has this ID, or it is in the recycle bin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '413':
-          description: The answers are too large.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '422':
-          description: The request or an answer was rejected.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: The file of the template is missing or damaged.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '503':
-          description: The template store is unavailable, too many documents are
-            being made, or documents cannot be filled just now.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/templates/{template_id}/pdfs:
-    post:
-      summary: Create Pdf
-      description: Fills a template and returns it as a PDF. Stores nothing.
-      operationId: create_pdf
-      parameters:
-      - name: template_id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-          title: Template Id
-      - in: header
-        name: X-Document-Account
-        required: false
-        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
-        schema:
-          type: string
-          pattern: '^[0-9a-f]{64}$'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DocumentRequest'
-      responses:
-        '200':
-          description: The finished document as a PDF.
-          content:
             application/pdf:
               schema:
                 type: string
@@ -386,8 +681,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: The request or an answer was rejected, or the document cannot
-            be made into a PDF.
+          description: invalid_request for a missing or invalid format. The request
+            or an answer can also be rejected. Only PDF can return conversion_failed.
           content:
             application/json:
               schema:
@@ -400,7 +695,8 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: The template store is unavailable, too many documents are
-            being made, documents cannot be filled just now, or no converter is connected.
+            being made, documents cannot be filled just now, or, for PDF only,
+            no converter is connected (converter_unavailable).
           content:
             application/json:
               schema:
@@ -838,10 +1134,16 @@ components:
       - occurrences
       - type
       - date_format
+    DocumentFormat:
+      title: DocumentFormat
+      type: string
+      enum: [word, pdf]
     DocumentRequest:
       title: DocumentRequest
       type: object
       properties:
+        format:
+          $ref: '#/components/schemas/DocumentFormat'
         answers:
           title: Answers
           type: object
@@ -850,6 +1152,7 @@ components:
             - type: string
             - type: boolean
       required:
+      - format
       - answers
     ErrorResponse:
       title: ErrorResponse
@@ -898,6 +1201,8 @@ components:
       - invalid_answers
       - conversion_failed
       - converter_unavailable
+      - preview_pending
+      - preview_unavailable
     Notice:
       title: Notice
       type: object

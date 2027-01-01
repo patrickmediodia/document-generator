@@ -30,4 +30,4 @@ curl -fs --retry 10 --retry-connrefused --retry-delay 1 \
   exit 1
 }
 cd tests/e2e
-DOCGEN_TEST_SIGN_IN=1 ./node_modules/.bin/playwright test "$@"
+DOCGEN_TEST_SIGN_IN=1 ../../scripts/ci/playwright.sh test "$@"

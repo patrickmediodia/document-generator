@@ -33,11 +33,11 @@ async function colorOf(locator: Locator) {
   return locator.evaluate((element) => getComputedStyle(element).color);
 }
 
-/** Notes each PDF that the page asks for and each file that it saves. */
+/** Notes each document that the page asks for and each file that it saves. */
 function watch(page: Page) {
   const seen = {requests: 0, saved: 0};
   page.on('request', (sent) => {
-    seen.requests += sent.url().endsWith('/pdfs') ? 1 : 0;
+    seen.requests += sent.url().endsWith('/documents') ? 1 : 0;
   });
   page.on('download', () => {
     seen.saved += 1;
@@ -63,7 +63,7 @@ test.describe(() => {
 
   test('says that many documents are being made', async ({page, request}) => {
     await openFilledForm(page, request);
-    await page.route('**/pdfs', (route) =>
+    await page.route('**/documents', (route) =>
       route.fulfill({status: 503, json: {code: 'server_busy', message: busy}}),
     );
 
@@ -100,7 +100,7 @@ test.describe(() => {
     request,
   }) => {
     await openFilledForm(page, request);
-    await page.route('**/pdfs', (route) => route.abort('failed'));
+    await page.route('**/documents', (route) => route.abort('failed'));
 
     await button(page, 'Download PDF').click();
 
@@ -164,9 +164,9 @@ test('makes one PDF for a double click', async ({
   await expect.poll(() => seen).toStrictEqual({requests: 2, saved: 2});
 });
 
-for (const {name, file} of [
-  {name: 'Download PDF', file: 'Offer.pdf'},
-  {name: 'Download Word file', file: 'Offer.docx'},
+for (const {name, file, format} of [
+  {name: 'Download PDF', file: 'Offer.pdf', format: 'pdf'},
+  {name: 'Download Word file', file: 'Offer.docx', format: 'word'},
 ]) {
   test(`makes one document for a held Enter on ${name}`, async ({
     page,
@@ -175,10 +175,8 @@ for (const {name, file} of [
   }) => {
     await startConverter('convert');
     await openFilledForm(page, request);
-    const seen = {saved: 0};
-    page.on('download', () => {
-      seen.saved += 1;
-    });
+    const seen = watch(page);
+    const sent = page.waitForRequest('**/documents');
     await button(page, name).focus();
 
     await page.keyboard.down('Enter');
@@ -189,7 +187,11 @@ for (const {name, file} of [
     await page.keyboard.up('Enter');
     await expect(button(page, name)).toBeEnabled();
 
-    await expect.poll(() => seen.saved).toBe(1);
+    await expect.poll(() => seen).toStrictEqual({requests: 1, saved: 1});
+    expect((await sent).postDataJSON()).toStrictEqual({
+      format,
+      answers: {'name:client': 'Ada'},
+    });
   });
 }
 
@@ -198,8 +200,8 @@ test('waits for a PDF, and gives it up when the drawer closes', async ({
   request,
   startConverter,
 }) => {
-  const converter = await startConverter('hold');
   await openFilledForm(page, request);
+  const converter = await startConverter('hold');
   const seen = watch(page);
 
   await button(page, 'Download PDF').dblclick();
@@ -252,10 +254,7 @@ for (const name of ['Download PDF', 'Download Word file']) {
     await openFilledForm(page, request);
     const before = await downloadWidths(page);
     // Never answered, so the page stays as it is while it waits.
-    await page.route(
-      name === 'Download PDF' ? '**/pdfs' : '**/documents',
-      () => undefined,
-    );
+    await page.route('**/documents', () => undefined);
 
     await button(page, name).click();
 

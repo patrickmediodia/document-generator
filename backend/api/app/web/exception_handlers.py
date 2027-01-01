@@ -13,6 +13,8 @@ from app import errors
 _LOGGER = logging.getLogger("uvicorn.error")
 # Any other refusal is 422.
 _STATUSES = {
+    api_models.ErrorCode.PREVIEW_PENDING: 409,
+    api_models.ErrorCode.PREVIEW_UNAVAILABLE: 409,
     api_models.ErrorCode.REQUEST_NOT_ALLOWED: 403,
     api_models.ErrorCode.NOT_PERMITTED: 403,
     api_models.ErrorCode.TEMPLATE_NOT_FOUND: 404,
@@ -105,8 +107,8 @@ async def _invalid(
     # An answer may be named like a parameter, so the body comes first.
     if any(location[0] == "body" for location in locations):
         advice = (
-            'Send {"answers": {field ID: value}} as JSON, with each value '
-            "text, true or false."
+            'Send "format" ("word" or "pdf") and "answers" as JSON. '
+            "Use field IDs with text, true or false values."
         )
     elif any("filename" in location for location in locations):
         advice = (

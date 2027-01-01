@@ -4,7 +4,9 @@ A lifespan dependency is created once when an application starts and belongs
 to that application alone.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Callable, Iterator
+import contextlib
 import datetime
 import logging
 import sys
@@ -18,6 +20,7 @@ from app.authentication import installation
 from app.backup import leftovers
 from app.library import bin_days
 from app.library import file_folder
+from app.library import gallery
 from app.library import library_use
 from app.library import recycle_bin
 from app.library import template_library
@@ -30,6 +33,7 @@ from app.processing import document_maker
 from app.processing import hourly
 from app.processing import upload_queue
 from app.processing import work_queue
+from app.processing.pdf import blank
 from app.processing.pdf import converters
 from app.word.isolation import limits
 
@@ -173,13 +177,26 @@ UploadQueueDep = Annotated[
 ]
 
 
-async def get_document_queue() -> work_queue.WorkQueue:
+async def get_blank_transfers(
+    settings: SettingsDep,
+) -> asyncio.BoundedSemaphore:
+    """Returns the installation's shared limit for stored preview sends."""
+    return asyncio.BoundedSemaphore(settings.blank_pdf_transfers)
+
+
+BlankTransfers = Annotated[
+    asyncio.BoundedSemaphore,
+    fastapi.Depends(get_blank_transfers, scope="lifespan"),
+]
+
+
+async def get_document_queue(settings: SettingsDep) -> work_queue.WorkQueue:
     """Creates the queue of documents at startup.
 
     Returns:
         The queue.
     """
-    return document_maker.create_queue()
+    return document_maker.create_queue(settings)
 
 
 DocumentQueueDep = Annotated[
@@ -249,14 +266,19 @@ LibraryDep = Annotated[
 
 
 async def get_document_maker(
-    library: LibraryDep, programs: DocumentProgramsDep, queue: DocumentQueueDep
+    request: fastapi.Request,
+    library: LibraryDep,
+    programs: DocumentProgramsDep,
+    queue: DocumentQueueDep,
 ) -> document_maker.DocumentMaker:
     """Puts together what makes documents for one request.
 
     Returns:
         The maker.
     """
-    return document_maker.DocumentMaker(library, programs, queue)
+    return document_maker.DocumentMaker(
+        library, programs, queue, request.state.fill_place
+    )
 
 
 DocumentMakerDep = Annotated[
@@ -264,8 +286,23 @@ DocumentMakerDep = Annotated[
 ]
 
 
+async def get_gallery(
+    settings: SettingsDep, store: StoreDep, clock: LifespanClockDep
+) -> gallery.Gallery:
+    """Returns the gallery shared by preparation and preview requests."""
+    return gallery.Gallery(store, settings.data_directory, clock)
+
+
+GalleryDep = Annotated[
+    gallery.Gallery, fastapi.Depends(get_gallery, scope="lifespan")
+]
+
+
 async def get_converters(
     settings: SettingsDep,
+    worker: GalleryDep,
+    programs: DocumentProgramsDep,
+    queue: DocumentQueueDep,
 ) -> AsyncIterator[converters.Converters]:
     """Listens for converters from startup to shutdown.
 
@@ -273,7 +310,18 @@ async def get_converters(
         The converters, which the app does not wait for.
     """
     async with converters.Converters(settings.converter_folders) as running:
-        yield running
+        renderer = blank.Renderer(programs, queue, running)
+        task = asyncio.create_task(
+            worker.run(
+                renderer.render, lambda: running.available, renderer.spare
+            )
+        )
+        try:
+            yield running
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
 
 ConvertersDep = Annotated[

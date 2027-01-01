@@ -12,6 +12,7 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import {test as base} from './library';
+import {previewPdf} from './preview-pdf';
 
 /** Shared by the app and the stand-in, as the two share a volume. */
 export const converterFolder = join(tmpdir(), 'docgen-browser-converter');
@@ -38,9 +39,10 @@ function spawnConverter(mode: Mode, page: Page): Converter {
     ],
     {
       cwd: join(import.meta.dirname, '../../../backend/api'),
-      stdio: ['ignore', 'pipe', 'inherit'],
+      stdio: ['pipe', 'pipe', 'inherit'],
     },
   );
+  process.stdin.end(previewPdf);
   function terminate() {
     process.kill();
   }

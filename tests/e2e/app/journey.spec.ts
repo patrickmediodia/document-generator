@@ -4,9 +4,9 @@ import type {Dialog, Page} from '@playwright/test';
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 import {chooseFile, draggedFile, wordUpload} from '../helpers/files';
 import {download, everyKind, expectForm} from '../helpers/form-template';
-import {test} from '../helpers/library';
+import {test, thumbnailPath} from '../helpers/library';
 import {waitForMotion} from '../helpers/motion';
-import {previewPdf} from '../helpers/preview-pdf';
+import {servePreview} from '../helpers/preview-route';
 import {formDocument} from '../helpers/word-file';
 
 /** Collects every host the page asks. */
@@ -112,18 +112,20 @@ async function reloadAsking(page: Page) {
 }
 
 async function watchPreview(page: Page) {
-  const requests: unknown[] = [];
+  const requests: string[] = [];
+  page.on('frameattached', () => requests.push('frame'));
+  page.on('download', () => requests.push('download'));
   const adapters: string[] = [];
   page.on('request', (sent) => {
     const path = new URL(sent.url()).pathname;
+    if (path.startsWith('/api/') && path !== '/api/templates') {
+      requests.push(sent.headers()['x-preview-check'] ?? path);
+    }
     if (/\/adapter(?:-[^/]+\.js|\.ts)$/u.test(path)) {
       adapters.push(path);
     }
   });
-  await page.route('**/pdfs', async (route) => {
-    requests.push(route.request().postDataJSON());
-    await route.fulfill({contentType: 'application/pdf', body: previewPdf});
-  });
+  await servePreview(page);
   return {requests, adapters};
 }
 
@@ -136,8 +138,11 @@ async function uploadAndOpen(page: Page) {
     mimeType: '',
     buffer: formDocument(everyKind),
   });
+
   expect(adapters).toHaveLength(0);
-  expect(requests).toHaveLength(0);
+  await expect
+    .poll(() => requests)
+    .toStrictEqual([expect.stringMatching(thumbnailPath)]);
   await page.getByRole('link', {name: 'Offer', exact: true}).click();
   await expect(
     page.getByRole('dialog', {name: 'Preview of Offer', exact: true}),
@@ -154,7 +159,11 @@ async function uploadAndOpen(page: Page) {
     page.getByRole('toolbar', {name: 'Preview controls'}),
   ).toContainText('Page 2 of 2');
   await expect(preview.getByText('Final page')).toBeInViewport();
-  expect(requests).toStrictEqual([{answers: {}}]);
+  expect(requests).toStrictEqual([
+    expect.stringMatching(thumbnailPath),
+    expect.stringMatching(/^\/api\/templates\/[^/]+\/preview$/u),
+    '"current"',
+  ]);
   expect(adapters).toHaveLength(1);
   await page.getByRole('button', {name: 'Use this template'}).click();
   await expectForm(page, 'Offer');

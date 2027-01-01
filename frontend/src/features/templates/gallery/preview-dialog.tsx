@@ -10,7 +10,7 @@ import {
   tokens,
   useMergedRefs,
 } from '@fluentui/react-components';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 
 import {belowSmall} from '@/components/breakpoints';
@@ -18,7 +18,8 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 import {isolated} from '@/lib/isolate-name';
 
 import {useOpenForm} from '@/components/form-link';
-import {PreviewFingerprint} from './preview-fingerprint';
+import {FingerprintPanel} from './fingerprint-panel';
+import {useFingerprint} from './use-fingerprint';
 import {TemplatePreview} from './template-preview';
 import type {TemplateSummary} from '../template-answers';
 
@@ -38,11 +39,17 @@ const useStyles = makeStyles({
       gap: tokens.spacingVerticalS,
     },
   },
+  header: {
+    display: 'flex',
+    flexShrink: 0,
+    alignItems: 'start',
+    justifyContent: 'space-between',
+    gap: tokens.spacingHorizontalS,
+  },
   title: {
     overflowWrap: 'anywhere',
     maxHeight: '20dvh',
     overflowY: 'auto',
-    flexShrink: 0,
   },
   details: {
     display: 'flex',
@@ -78,12 +85,44 @@ export function PreviewDialog({
   onLeave,
 }: PreviewProps): ReactElement {
   const styles = useStyles();
+  const panel = useFingerprint();
+  const name = isolated(template.name);
   const navigateToForm = useOpenForm(template.id);
   const [attempt, setAttempt] = useState(0);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
   }, [attempt]);
+
+  useLayoutEffect(() => {
+    function dismiss() {
+      if (surfaceRef.current) {
+        surfaceRef.current.style.display = 'none';
+      }
+      onClose();
+    }
+    function visibilityChanged() {
+      if (document.hidden) {
+        dismiss();
+      }
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) {
+        dismiss();
+      }
+    }
+    window.addEventListener('blur', dismiss);
+    window.addEventListener('pagehide', dismiss);
+    window.addEventListener('pageshow', restored);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    return () => {
+      window.removeEventListener('blur', dismiss);
+      window.removeEventListener('pagehide', dismiss);
+      window.removeEventListener('pageshow', restored);
+      document.removeEventListener('visibilitychange', visibilityChanged);
+    };
+  }, [onClose]);
 
   function openForm() {
     onLeave();
@@ -100,22 +139,28 @@ export function PreviewDialog({
       }}
     >
       <DialogSurface
+        ref={useMergedRefs(surfaceRef)}
         className={styles.surface}
+        aria-label={`Preview of ${name}`}
         {...countsOncePerPress}
         backdrop={countsOncePerPress}
       >
-        <DialogTitle
-          className={styles.title}
-        >{`Preview of ${isolated(template.name)}`}</DialogTitle>
+        <div className={styles.header}>
+          <DialogTitle className={styles.title}>{name}</DialogTitle>
+          <FingerprintPanel template={template} panel={panel} />
+        </div>
         <div className={styles.details}>
-          <PreviewFingerprint key={attempt} template={template} />
           <Caption1>Fields are blank in this preview.</Caption1>
         </div>
         <div className={styles.reader}>
           <TemplatePreview
             key={attempt}
             templateId={template.id}
-            onRetry={() => setAttempt(attempt + 1)}
+            onDismiss={onClose}
+            onRetry={() => {
+              panel.setSelection(undefined);
+              setAttempt(attempt + 1);
+            }}
           />
         </div>
         <DialogActions className={styles.actions}>

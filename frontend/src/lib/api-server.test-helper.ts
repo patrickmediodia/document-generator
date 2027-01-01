@@ -7,7 +7,8 @@ import {onTestFinished} from 'vitest';
 
 import type {
   CreateDocumentData,
-  CreatePdfData,
+  GetPreviewData,
+  GetThumbnailData,
   DeleteForGoodData,
   DeleteTemplateData,
   GetTemplateData,
@@ -36,7 +37,8 @@ export interface SentRequest {
 
 type ApiPath = (
   | CreateDocumentData
-  | CreatePdfData
+  | GetPreviewData
+  | GetThumbnailData
   | DeleteForGoodData
   | DeleteTemplateData
   | GetTemplateData
@@ -53,7 +55,8 @@ const operations = [
   ['get', '/api/templates/{template_id}'],
   ['delete', '/api/templates/{template_id}'],
   ['post', '/api/templates/{template_id}/documents'],
-  ['post', '/api/templates/{template_id}/pdfs'],
+  ['get', '/api/templates/{template_id}/preview'],
+  ['get', '/api/templates/{template_id}/thumbnail'],
   ['get', '/api/recycle-bin'],
   ['delete', '/api/recycle-bin/{template_id}'],
   ['post', '/api/recycle-bin/{template_id}/restore'],

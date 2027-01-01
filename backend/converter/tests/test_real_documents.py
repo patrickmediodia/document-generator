@@ -4,6 +4,7 @@ from collections.abc import Iterator, Sequence
 from concurrent import futures
 import io
 import itertools
+import struct
 import time
 import zipfile
 
@@ -353,3 +354,28 @@ def test_two_hundred_documents_leave_nothing_behind() -> None:
         assert converter.restarts() == 0
     answers = [result["answer"] for result in results[1:201]]
     assert answers == ["done"] * 200
+
+
+def test_picture_and_pdf() -> None:
+    """The same real converter exports a bounded PNG then another PDF."""
+    document = samples.document(
+        samples.paragraph("First page"),
+        samples.picture(1),
+        samples.paragraph("Second page", new_page=True),
+        '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>',
+        pictures=[samples.png(*PHOTO)],
+    )
+    with containers.Converter(containers.REAL_IMAGE) as converter:
+        _, picture, pdf = converter.results(
+            [
+                steps.accept(),
+                {**steps.document(document), "picture": True},
+                steps.document(document),
+            ]
+        )
+    assert picture["answer"] == "picture" and picture["ready"]
+    assert 0 < steps.number(picture, "length") <= 128 * 1024
+    header = str(picture["text"]).encode("latin-1")
+    assert header.startswith(b"\x89PNG\r\n\x1a\n")
+    assert struct.unpack_from(">II2B", header, 16) == (396, 512, 8, 2)
+    assert _described(pdf)["pages"] == ["First page", "Second page"]

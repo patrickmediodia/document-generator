@@ -21,7 +21,7 @@ export async function openPendingPreview(
   page: Page,
   activate: () => Promise<void>,
 ): Promise<void> {
-  const pdf = '/api/templates/*/pdfs';
+  const pdf = '/api/templates/*/preview';
   await page.route(pdf, () => undefined, {times: 1});
   await Promise.all([page.waitForRequest(pdf), activate()]);
 }

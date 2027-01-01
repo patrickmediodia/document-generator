@@ -5,10 +5,9 @@ checks the answers and asks about blank fields as **Download Word file** does,
 and saves `{name}.pdf`. A PDF can wait for its turn, so the button says
 "Preparing…" until it arrives. Closing the form asks first, and then stops it.
 
-The page uses `POST /api/templates/{template_id}/pdfs`, which takes the same
-request as [filling](templates.md#filling).
+The page asks for `"format": "pdf"` when [filling](templates.md#filling).
 
-LibreOffice makes each PDF, in containers beside the app. So PDFs need the app
+LibreOffice makes each PDF in a container beside the app. PDF downloads need the app
 to [run in a container](../deployment/containers.md). The Word download
 needs none of this.
 
@@ -43,11 +42,13 @@ when:
 
 [Install the app](../deployment/containers.md#install) with its four converters,
 or [choose fewer](../deployment/containers.md#on-a-smaller-computer).
-You can also [run without PDFs](../deployment/containers.md#without-converters).
+You can also [run without converters](../deployment/containers.md#without-converters).
 
 A converter has no network, sees none of your templates and handles one
 document at a time. After each, it ends every process that the document could
-have left and empties its temporary files. The app keeps no PDF.
+have left and empties its temporary files. The app discards filled PDFs after
+download. It can keep a [blank PDF and thumbnail](templates.md#data-directory)
+with the template's fixed text and pictures.
 
 Each converter can use up to 1 GB of memory and two processors, only while it
 converts a heavy document. An idle one uses little. The app comes first when the

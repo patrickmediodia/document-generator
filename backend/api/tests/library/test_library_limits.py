@@ -81,7 +81,9 @@ def _require_reading_filling_and_deleting(
     assert client.get("/api/templates").status_code == 200
     address = f"/api/templates/{identifier}"
     assert client.get(address).status_code == 200
-    filled = client.post(f"{address}/documents", json={"answers": {}})
+    filled = client.post(
+        f"{address}/documents", json={"format": "word", "answers": {}}
+    )
     assert filled.status_code == 200
     assert client.delete(address).status_code == 204
     in_the_bin = f"/api/recycle-bin/{identifier}"

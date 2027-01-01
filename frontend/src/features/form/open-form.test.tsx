@@ -6,7 +6,11 @@ import {afterEach, expect, test, vi} from 'vitest';
 import {appName} from '@/app-name.json';
 
 import {noAnswer} from '@/lib/api-answers.test-helper';
-import {hasFocus} from '../templates/gallery.test-helper';
+import {
+  chooseTable,
+  hasFocus,
+  standInForMovements,
+} from '../templates/gallery.test-helper';
 import {
   goTo,
   library,
@@ -195,9 +199,9 @@ test('opens in a drawer over the gallery, named by the template', async () => {
 
 async function openFromPendingPreview() {
   const api = library([text('Name')]);
-  const pdf = `/api/templates/${templateId}/pdfs`;
+  const pdf = `/api/templates/${templateId}/preview`;
   const {requests} = renderApp((request, sent) =>
-    request === `POST ${pdf}` ? noAnswer() : api(request, sent),
+    request === `GET ${pdf}` ? noAnswer() : api(request, sent),
   );
   const card = await screen.findByRole('link', {name: 'Offer'});
   fireEvent.click(card);
@@ -206,9 +210,7 @@ async function openFromPendingPreview() {
   });
   const previews = (await requests()).filter(({path}) => path === pdf);
   expect(previews).toHaveLength(1);
-  expect(JSON.parse((await previews[0]?.text()) ?? 'null')).toStrictEqual({
-    answers: {},
-  });
+  await expect(previews[0]?.text()).resolves.toBe('');
   fireEvent.click(useTemplate);
   await screen.findByLabelText('Close');
   expect(previews[0]?.signal.aborted).toBe(true);
@@ -270,8 +272,16 @@ test.each([
   expect(window.location.pathname).toBe('/');
 });
 
-test('a fingerprint dialog that a form covered does not come back', async () => {
+test('a fingerprint dialog that a form covered does not come back', async ({
+  onTestFinished,
+}) => {
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'animate');
+  });
   renderApp(library([text('Name')]));
+  await screen.findByRole('link', {name: 'Offer'});
+  standInForMovements();
+  chooseTable();
   fireEvent.click(
     await screen.findByRole('button', {name: /^Fingerprint .* of Offer$/u}),
   );

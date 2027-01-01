@@ -29,29 +29,52 @@ found and when you uploaded it.
   the message has "Undo". For 30 days, everyone can restore it from "Recycle
   bin" or delete it there for good.
 
-When something fails, the page says why and what to do next. It follows your
+Use the thumbnail to tell similar templates apart. It shows page one of
+the blank Word copy used for the PDF. Line breaks can differ. The app reads
+nearby thumbnails automatically, even before you open a card.
+
+- A shaded block means the picture is in preparation or loading. If it stays
+  there, scroll away and back or revisit the gallery to check again.
+  If the picture still hasn’t appeared, reload the page later.
+- A document icon means the picture failed or is unavailable. For example,
+  the app skips uncertain page sizes and fields that could show saved text.
+  You can still [open the preview](#preview-a-template) or use the form.
+
+For other errors, the page says why and what to do next. It follows your
 system's light or dark setting, and everything works by keyboard.
+
+## Compare files
+
+To see the [fingerprint](templates.md#fingerprints) of the original upload,
+hover over the circled **i** at the top right of a card or preview, or Tab to
+it. The upload date stays on the card. In Table view, select the first eight
+characters to open the full fingerprint.
+
+1. Click or tap the **i**, or press Enter or Space, to keep the panel open.
+2. Choose **Copy fingerprint**. If copying fails, select all 64 characters
+   and copy them yourself.
+3. Choose **Hide fingerprint** or press Escape to hide the panel. In the
+   preview, press Escape again to return to the gallery.
 
 ## Preview a template
 
 Select a card to see the whole document with blank fields. Text outside the
-fields stays in place. The preview needs the [PDF converter](pdf.md).
-Page breaks can change when you fill in the form.
+fields stays in place. The app uses a [converter](pdf.md) to prepare a
+blank PDF after upload. Opening a card reads that copy without sending
+answers or saving a file. Page breaks can change when you fill in the form.
 
 - To read later pages, scroll inside the preview. With a keyboard, Tab to the
   document and use Page Down or Page Up.
 - To enlarge the text, choose **Zoom in**. Use **Fit to width** to see the
   full width again. In the toolbar, use the left and right arrows to move
   between buttons.
-- To check the original upload, choose **Fingerprint** under the title.
-  Compare the upload date or use **Copy fingerprint** to
-  [compare files](templates.md#fingerprints). If copying fails, select all
-  64 characters and copy them yourself. Escape hides the fingerprint first.
 - To return to the gallery, choose **Close**, press Escape or click outside
   the preview.
 
-If the preview fails, choose **Try again** to make another attempt. You can
-still check the fingerprint and open the form.
+If the preview fails, the copy may still be in preparation. Choose **Try
+again** when you want to retry. You can still check the fingerprint and open
+the form. If you switch windows or the app can no longer verify the copy,
+the preview closes. Select the card again to reopen it.
 
 ## Fill in a template
 

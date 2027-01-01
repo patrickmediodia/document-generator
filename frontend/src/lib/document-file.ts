@@ -1,6 +1,6 @@
 /* Requests a Word or PDF file, checking the response before use. */
-import type {DocumentRequest} from '@/api/types.gen';
-import type * as api from '@/api/sdk.gen';
+import type {DocumentFormat, DocumentRequest} from '@/api/types.gen';
+import {createDocument} from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
 import {ApiFailure, dropIfLeft} from '@/lib/api-failure';
 
@@ -11,21 +11,22 @@ const mediaTypes = {
 
 /** Asks for the document of one kind that the answers fill. */
 export async function documentFile(
-  operation: typeof api.createDocument | typeof api.createPdf,
   {
     id,
     format,
     answers,
   }: {
     id: string;
-    format: keyof typeof mediaTypes;
+    format: DocumentFormat;
     answers: DocumentRequest['answers'];
   },
   signal: AbortSignal,
 ): Promise<Blob> {
-  const {data, response} = await operation({
+  const {data, response} = await createDocument({
+    redirect: 'error',
+    cache: 'no-store',
     parseAs: 'blob',
-    body: {answers},
+    body: {format, answers},
     path: {template_id: id},
     fetch: fetchWithin(60_000),
     signal,

@@ -235,14 +235,17 @@ CI's checks are named in groups:
 | --- | --- |
 | `Code / static` | `check-static.sh` |
 | `Containers / app` | `test-container.sh` |
-| `Containers / converter` | `test-converter.sh` |
+| `Containers / converter` | `test-converter.sh` and `bash tests/container/thumbnails/native.sh amd64` |
 | `Security / code scan (actions)`, `(javascript-typescript)` and `(python)` | CodeQL |
 | `Security / packages` | GitHub's dependency review |
-| `Tests / arm` | `test-arm.sh` |
-| `Tests / browser` | `test-browser.sh` |
+| `Tests / arm` | `test-arm.sh` and `bash tests/container/thumbnails/native.sh arm64` |
+| `Tests / browser 1`, `Tests / browser 2` | One [shard](#browser-tests) of `test-browser.sh` each |
+| `Tests / browser` | Requires both shards to pass |
 | `Tests / proofs` | `check-proofs.sh` |
 | `Tests / sign-in with Dex` | `test-sign-in.sh` |
-| `Tests / unit` | `test-unit.sh` |
+| `Tests / page` | `test-unit.sh page` |
+| `Tests / backend` | `test-unit.sh backend` with [live pytest results](verification.md#find-a-pytest-case) |
+| `Tests / unit` | Requires both suites and publishes [coverage](#coverage) |
 
 Two of them run only on GitHub, for every pull request:
 
@@ -312,7 +315,7 @@ CI runs each of these on every pull request.
 [`test_database.py`](../../backend/api/tests/library/database/test_database.py) runs
 the database's operations on SQLite and on Postgres. Without Postgres its
 Postgres half is skipped, and in CI, where `CI` is set, it fails. CI's
-`Tests / unit` job starts one. To run it yourself, start a throwaway Postgres and
+`Tests / backend` job starts one. To run it yourself, start a throwaway Postgres and
 name it, in `backend/`:
 
 ```sh
@@ -333,8 +336,11 @@ page the tests run, including files that no test loads. It writes the reports
 to `coverage/`: open `coverage/backend/html/index.html` or
 `coverage/page/index.html`. Nothing fails on a percentage.
 
-In CI, the `Tests / unit` job puts both totals on the run's summary page and uploads
-the reports as `coverage`.
+To run both suites in order, use `./scripts/test-unit.sh`. CI runs them in
+parallel with ten minutes each. Each job uploads its report with the run
+attempt number. After both pass, `Tests / unit` checks both reports, adds
+the totals to the run summary and uploads `coverage`. GitHub keeps all
+three artifacts for seven days.
 
 **Code that only a child process runs is not counted.** The app checks and
 fills each document in a process of its own, so a line that only that path
@@ -408,7 +414,10 @@ needs Ubuntu's libraries, so it may not start on other systems.
 
 For PDFs, [`pdf.spec.ts`](../../tests/e2e/form/pdf.spec.ts) starts
 [a stand-in](../../backend/api/tests/helpers/server/browser_converter.py) in the converter's place, so
-the tests need neither LibreOffice nor a container.
+the tests need neither LibreOffice nor a container. The stand-in refuses
+picture requests. [Thumbnail tests](../../tests/e2e/gallery/thumbnail.spec.ts)
+supply browser responses. Use the matched app and converters for end-to-end
+measurements.
 
 Keep ports `18000` and `15173` free for FastAPI and Vite. The tests delete every
 template in their own data directory, `docgen-browser-tests` in the system's
@@ -421,6 +430,14 @@ on first use and after Playwright upgrades.
 (cd tests/e2e && npx playwright install chromium --only-shell)
 ./scripts/test-browser.sh
 ```
+
+CI runs the two shards and the separate Dex suite in the same
+[Playwright image](../../scripts/ci/playwright.sh). After a Playwright upgrade,
+update the Noble tag and digest together in that script. CI checks the tag
+against the installed package before it [downloads](../../scripts/ci/download.sh)
+the image. The [discovery check](../../scripts/ci/check-browser-shards.sh)
+compares both shards with the full list and checks that one shard owns all
+screenshot tests.
 
 #### Page errors
 
@@ -443,9 +460,11 @@ images come from CI and only CI compares them. A color may be off
 by 1 of 255, and blue by up to 3. Nobody sees that, and it happens between CI's
 computers.
 
-When the browser tests fail in CI, the job makes new images. If any differs from
-the commit, it uploads them all as `new-screenshots`. It stays failed until the
-right images are committed. After an intended visual change, or for a new
+If the shard that runs the screenshot tests fails, CI saves its results, then
+makes a full set of Chromium images. If any differ from the commit, CI uploads
+the set as `new-screenshots` for seven days. The failed check stays red.
+
+After an intended visual change, or for a new
 screenshot:
 
 1. Replace the images with the ones from the failed run. The run's number is the
@@ -462,10 +481,20 @@ screenshot:
 2. Look at every changed image, then commit them.
 3. In the pull request, name each changed image and why it changed.
 
-If images change twice without a code change, CI's computer has probably changed
-its fonts. Consider running the job in Playwright's own image.
+If images change twice without a code change, check whether the image or
+its fonts changed.
 
 #### Failures
+
+Open the failed shard and find `BROWSER_SEED` in the log. CI keeps traces,
+videos and screenshots for seven days in `browser-results-1` or
+`browser-results-2`. Dex uploads no diagnostics. For example, to download
+shard 2 and replay its tests with all three browsers installed, run
+
+```sh
+gh run download <run-id> --name browser-results-2
+BROWSER_SEED=42 ./scripts/test-browser.sh --shard=2/2
+```
 
 Replay failures with the seed from the test title, for example
 `BROWSER_SEED=42 ./scripts/test-browser.sh` (default seed `42`).
@@ -551,6 +580,17 @@ checks imports in tests and scripts. Both tools read
 | --- | --- |
 | Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
 | Keep PDF.js in the [reader adapter](../../frontend/src/components/pdf-viewer/adapter.ts). Only the reader loads that adapter on demand. Only the adapter may import the core, viewer module, worker URL and viewer stylesheet from PDF.js. | Run `npm --prefix frontend run lint` and the [import tests](../../frontend/eslint/imports.test.ts). On upgrades, check that the [distributed notice](../../frontend/public/pdfjs-license.txt) still covers the assets in the build. |
+| Reuse only verified inspection results. Keep answers and filled documents out of blank PDFs and thumbnails. | `Tests / backend` checks [inspection reuse](../../backend/api/tests/processing/test_inspections.py) and [blank rendering](../../backend/api/tests/processing/test_gallery_render.py). |
+| Export page one from the same blank after publishing the PDF. Enforce [both PNG limits](../deployment/gallery.md#if-preparation-stalls). | `Tests / backend` checks [export order, deadline and eligibility](../../backend/api/tests/processing/test_thumbnail.py) and [PNG framing](../../backend/api/tests/processing/pdf/test_png.py). |
+| Reject missing, altered or substituted Draw packages. Compare blank first pages on white and colored paper. Check isolation, interruption, cleanup and rollback on both architectures. | `Containers / converter` (amd64) and `Tests / arm` (arm64) run the [Writer assessment](../../tests/container/thumbnails/native.sh). Use the matching command in [Check the code](#check-the-code) on a disposable Linux Docker host with Buildx, jq and dpkg-deb. The converter maintainer repeats both checks monthly and promptly after advisories, reviews the actual versions, licenses and notices, and rechecks before distribution. |
+| Clean only owned gallery files. Reject stale work, hide binned PDFs and thumbnails and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | `Tests / backend` runs [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py) and [PNG recovery and deletion races](../../backend/api/tests/library/test_gallery_pictures.py). |
+| Keep private gallery records, keys and ownership files out of library copies. Recover originals independently. | `Containers / app` checks [backup, emergency copy and restore](../../tests/container/container_checks/backups.py). |
+| Read a stored PDF only on activation. Check its ETag before display and clear the reader on loss of focus or refusal. | Browser tests cover the [two requests](../../tests/e2e/app/journey.spec.ts) and [dismissal and retry](../../tests/e2e/gallery/preview.spec.ts). |
+| Refuse previews and thumbnails with sign-in configured. Share transfer places and validate each file again before display. | `Tests / backend` checks [access](../../backend/api/tests/authentication/test_access.py), [display checks](../../backend/api/tests/routers/test_preview.py) and [transfer cancellation](../../backend/api/tests/routers/test_preview_transfers.py). |
+| Load at most two thumbnails per tab within 300 px of the viewport. Keep the wave while pending, respect reduced motion and show the icon on failure. | [Browser checks](../../tests/e2e/gallery/thumbnail.spec.ts) cover scrolling, cancellation, one retry on re-entry, focus and layout. [Loader tests](../../frontend/src/features/templates/gallery/load-thumbnail.test.ts) reject bad responses. |
+| Send one filled request per save and require the selected file type. | [Browser download checks](../../tests/e2e/form/pdf.spec.ts) cover both formats. [Form API tests](../../frontend/src/features/form/form-api.test.ts) check the response before saving. |
+| Give downloads priority over blank preparation through cleanup. | `Tests / backend` checks [fill turns](../../backend/api/tests/processing/test_queue.py), [PDF turns](../../backend/api/tests/processing/pdf/test_pdf_queue.py) and [converter reuse](../../backend/api/tests/processing/pdf/test_pdf_converters.py). |
+| Require both unit suites, valid reports and a combined upload | [Workflow tests](../../scripts/ci/tests/test_unit_workflow.py) and [report tests](../../scripts/ci/tests/test_coverage_summary.py) in `./scripts/test-unit.sh backend` and CI |
 | Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
 | Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |
 
@@ -590,8 +630,9 @@ Review [unresolved imports, aliases and typing exemptions](../../AGENTS.md#backe
 container without a network. `backend/api/app/processing/pdf/` is the app's side. Developing
 the app and `./scripts/test-unit.sh` need neither LibreOffice nor a container:
 their tests play the converter with
-[a stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py). Without converters, the
-PDF operation answers `converter_unavailable`.
+[a stand-in](../../backend/api/tests/helpers/server/converter_stand_in.py). Without
+[converters](../deployment/containers.md#without-converters), a filled
+request with `"format": "pdf"` gets 503 `converter_unavailable`.
 
 **Never run the service outside a container,** also not to see it fail. It ends
 every process it can reach, which on your computer is your whole session. It

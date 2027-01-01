@@ -12,7 +12,7 @@ import {MessageArea} from '@/components/message-area';
 import {blankFields} from '../answer-checks';
 import {hasAnswers} from '../answers';
 import type {FormValues} from '../answers';
-import type {DocumentFormat} from '../form-api';
+import type {DocumentFormat} from '@/api/types.gen';
 import type {FormField} from '../form-template';
 import {BlankFieldsDialog} from './blank-fields-dialog';
 import {BottomBar} from './bottom-bar';

@@ -19,6 +19,8 @@ from starlette import types
 
 from app import api_models
 from app import config
+from app.processing import checking
+from app.processing import document_maker
 from app.processing import uploads
 from app.processing import work_queue
 from app.web import dependencies
@@ -84,17 +86,22 @@ class _Programs:
         self.running.discard(content)
         return _RESULT
 
+    def remember(
+        self, identifier: uuid.UUID, sha256: str, scan: results.Accepted
+    ) -> None:
+        """Leaves all filling gates in place."""
+
     def finish(self, content: bytes) -> None:
         """Lets a held check end."""
         self._gates[content].set()
 
-    async def find_fields(self, content: bytes) -> results.Accepted:
+    async def find_fields(self, source: checking.Source) -> results.Accepted:
         """Records the start of a filling and waits if fillings are held.
 
         Returns:
             One field.
         """
-        del content
+        del source
         gate = asyncio.Event()
         self.fillings.append(gate)
         if self.hold_fillings:
@@ -250,7 +257,7 @@ class _App:
         """
         path = f"/api/templates/{template}/documents"
         request = self.upload("application/json", path)
-        request.send(b'{"answers": {}}')
+        request.send(b'{"format":"word","answers": {}}')
         await _settle()
         return request
 
@@ -681,7 +688,7 @@ def test_a_full_upload_queue_holds_up_no_document(
     _run(data_directory, test)
 
 
-def test_fills_four_at_once_and_holds_fifty_four(
+def test_fills_ten_at_once_and_holds_sixty(
     data_directory: pathlib.Path,
 ) -> None:
     """Checks the turns, the places and the longest wait for documents."""
@@ -689,8 +696,8 @@ def test_fills_four_at_once_and_holds_fifty_four(
     async def test(app: _App) -> None:
         template = await app.template()
         app.programs.hold_fillings = True
-        requests = [await app.fill(template) for _ in range(54)]
-        assert len(app.programs.fillings) == 4
+        requests = [await app.fill(template) for _ in range(60)]
+        assert len(app.programs.fillings) == 10
         assert not any(request.status for request in requests)
 
         extra = await app.fill(template)
@@ -710,11 +717,11 @@ def test_fills_four_at_once_and_holds_fifty_four(
         await _pass(9.999)
         assert not requests[-1].status
         await _pass(0.001)
-        for request in requests[9:]:
+        for request in requests[15:]:
             assert await request.answer() == (503, "server_busy")
         for gate in app.programs.fillings[5:]:
             gate.set()
-        for request in requests[:9]:
+        for request in requests[:15]:
             assert await request.answer() == (200, "")
 
     _run(data_directory, test)
@@ -728,7 +735,7 @@ def test_a_full_document_queue_holds_up_no_upload(
     async def test(app: _App) -> None:
         template = await app.template()
         app.programs.hold_fillings = True
-        held = [await app.fill(template) for _ in range(54)]
+        held = [await app.fill(template) for _ in range(60)]
 
         upload = await app.send(b"new")
 
@@ -778,22 +785,22 @@ def test_one_who_stops_waiting_for_a_document_frees_the_place_at_once(
     async def test(app: _App) -> None:
         template = await app.template()
         app.programs.hold_fillings = True
-        sent = [await app.fill(template) for _ in range(54)]
+        sent = [await app.fill(template) for _ in range(60)]
 
-        sent[4].disconnect()
+        sent[10].disconnect()
         await _settle()
 
-        assert sent[4].task.done()
+        assert sent[10].task.done()
         next_request = await app.fill(template)
         assert not next_request.status
         app.programs.hold_fillings = False
         for gate in app.programs.fillings:
             gate.set()
         assert await next_request.answer() == (200, "")
-        for request in [*sent[:4], *sent[5:]]:
+        for request in [*sent[:10], *sent[11:]]:
             assert await request.answer() == (200, "")
         # One made no document: that of the one who left.
-        assert len(app.programs.fillings) == 54
+        assert len(app.programs.fillings) == 60
 
     _run(data_directory, test)
 
@@ -806,7 +813,7 @@ def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
     # answers, and nothing but the connection limit bounds how many do.
     events: list[str] = []
     run_sync = to_thread.run_sync
-    hold = work_queue.WorkQueue.hold
+    place = work_queue.WorkQueue.place
 
     async def recorded_thread[*Arguments](
         function: Callable[[*Arguments], object],
@@ -818,16 +825,114 @@ def test_a_filling_takes_its_place_before_it_waits_for_a_thread(
         return await run_sync(function, *arguments)
 
     def recorded_place(
-        queue: work_queue.WorkQueue, request: fastapi.Request
-    ) -> contextlib.AbstractAsyncContextManager[None]:
+        queue: work_queue.WorkQueue,
+    ) -> contextlib.AbstractContextManager[None]:
         events.append("place")
-        return hold(queue, request)
+        return place(queue)
 
     monkeypatch.setattr(to_thread, "run_sync", recorded_thread)
-    monkeypatch.setattr(work_queue.WorkQueue, "hold", recorded_place)
+    monkeypatch.setattr(work_queue.WorkQueue, "place", recorded_place)
 
     client.post(
-        f"/api/templates/{uuid.uuid4()}/documents", json={"answers": {}}
+        f"/api/templates/{uuid.uuid4()}/documents",
+        json={"format": "word", "answers": {}},
     )
 
     assert events[0] == "place"
+
+
+async def receive() -> dict[str, object]:
+    """Returns nothing while the client stays connected."""
+    await asyncio.Event().wait()
+    return {}
+
+
+def test_download_reclaims_fill_turn() -> None:
+    """A download interrupts filling but waits until its process is gone."""
+
+    async def scenario() -> None:
+        queue = work_queue.WorkQueue(
+            at_once=1, places=1, wait_seconds=10, busy=document_maker.BUSY
+        )
+        started = asyncio.Event()
+        stopping = asyncio.Event()
+        ended = asyncio.Event()
+
+        async def fill() -> bytes:
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopping.set()
+                await ended.wait()
+            return b"unreachable"
+
+        async def download() -> None:
+            request = fastapi.Request({"type": "http"}, receive)
+            async with queue.hold(request):
+                assert ended.is_set()
+
+        blank = asyncio.create_task(queue.idle(fill))
+        await started.wait()
+        job = asyncio.create_task(download())
+        try:
+            await asyncio.wait_for(stopping.wait(), 1)
+            assert not job.done()
+        finally:
+            ended.set()
+        await job
+        assert await blank is None
+
+    asyncio.run(scenario())
+
+
+def test_counts_incomplete_answers_and_releases_on_refusal(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks admission with no waiting places, even before format is known."""
+    monkeypatch.setenv("DOCGEN_ACTIVE_FILLS", "1")
+    monkeypatch.setenv("DOCGEN_WAITING_FILLS", "0")
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        path = f"/api/templates/{template}/documents"
+        slow = app.upload("application/json", path)
+        slow.send(b"{", more=True)
+        await _settle()
+        extra = app.upload("application/json", path)
+        await _settle()
+        assert (extra.status, extra.read) == (503, 0)
+        extra.send(b'{"format":"pdf","answers":{}}')
+        assert await extra.answer() == (503, "server_busy")
+        slow.send(b"}")
+        assert await slow.answer() == (422, "invalid_request")
+        assert await (await app.fill(template)).answer() == (200, "")
+
+    _run(data_directory, test)
+
+
+def test_uses_configured_wait_for_a_fill_turn(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that only one waits and the wait expires at one second."""
+    monkeypatch.setenv("DOCGEN_ACTIVE_FILLS", "1")
+    monkeypatch.setenv("DOCGEN_WAITING_FILLS", "1")
+    monkeypatch.setenv("DOCGEN_FILL_WAIT_SECONDS", "1")
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        app.programs.hold_fillings = True
+        busy = await app.fill(template)
+        waiting = await app.fill(template)
+        extra = await app.fill(template)
+        assert extra.status == 503
+        assert await extra.answer() == (503, "server_busy")
+        await _pass(0.999)
+        assert not waiting.status
+        await _pass(0.001)
+        assert waiting.task.done()
+        assert await waiting.answer() == (503, "server_busy")
+        app.programs.fillings[0].set()
+        assert await busy.answer() == (200, "")
+
+    _run(data_directory, test)

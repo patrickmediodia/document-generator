@@ -19,21 +19,56 @@ async function successOf(
   return new Response(status === 204 ? null : body, {status, headers});
 }
 
+export class TransportFailure extends ApiFailure {
+  constructor() {
+    super({kind: 'unanswered'});
+  }
+}
+
+async function readBody(
+  response: Response,
+  signal: AbortSignal,
+  maxBytes?: number,
+) {
+  if (maxBytes === undefined || !response.body) {
+    return response.arrayBuffer();
+  }
+  if (Number(response.headers.get('content-length')) > maxBytes) {
+    void response.body.cancel().catch(() => undefined);
+    throw new ApiFailure({kind: 'unanswered'});
+  }
+  let size = 0;
+  const bounded = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > maxBytes) {
+        throw new ApiFailure({kind: 'unanswered'});
+      }
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(
+    response.body.pipeThrough(bounded, {signal}),
+  ).arrayBuffer();
+}
+
 export function fetchWithin(
   timeLimitMs: number,
   statuses: readonly number[] = [200],
+  maxBytes?: number,
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
     const limit = new AbortController();
     // Not AbortSignal.timeout, which fake timers don't drive.
     const timer = setTimeout(() => limit.abort(), timeLimitMs);
+    let response: Response | undefined;
     try {
       const signal = AbortSignal.any([request.signal, limit.signal]);
-      const response = await fetch(request, {signal});
+      response = await fetch(request, {signal});
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.
-      const body = await response.arrayBuffer();
+      const body = await readBody(response, signal, maxBytes);
       signal.throwIfAborted();
       return await successOf(
         request.method === 'DELETE' ? [204] : statuses,
@@ -43,6 +78,9 @@ export function fetchWithin(
     } catch (error) {
       if (request.signal.aborted) {
         throw new ApiFailure({kind: 'cancelled'});
+      }
+      if (!response) {
+        throw new TransportFailure();
       }
       throw error instanceof ApiFailure
         ? error

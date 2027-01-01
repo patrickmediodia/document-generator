@@ -1,3 +1,4 @@
+/* Checks tab order, focus indicators and keyboard actions in the library. */
 import {expect} from '@playwright/test';
 import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
@@ -44,12 +45,13 @@ async function expectEveryStop(page: Page, request: APIRequestContext) {
   await expectNextStop(page, button(page, 'Upload'));
   await expectNextStop(page, button(page, 'View, Gallery'));
   await expectNextStop(page, button(page, 'More'));
-  await expectNextStop(page, cardLink(page, 'Invoice'));
-  await expectNextStop(page, fingerprint(page, 'Invoice'));
-  await expectNextStop(page, button(page, 'Delete Invoice'));
-  await expectNextStop(page, cardLink(page, 'Offer'));
-  await expectNextStop(page, fingerprint(page, 'Offer'));
-  await expectNextStop(page, button(page, 'Delete Offer'));
+  for (const name of ['Invoice', 'Offer']) {
+    await expectNextStop(page, cardLink(page, name));
+    await expectNextStop(page, fingerprint(page, name));
+    await expectNextStop(page, button(page, 'Copy fingerprint'));
+    await expectNextStop(page, button(page, 'Hide fingerprint'));
+    await expectNextStop(page, button(page, `Delete ${name}`));
+  }
 
   await search.focus();
   await page.keyboard.type('inv');
@@ -136,6 +138,7 @@ test.describe(() => {
     await expect(page.getByRole('heading', {level: 1})).toBeFocused();
     await expect(button(page, 'Try again')).toBeVisible();
 
+    await expect(button(page, 'Upload')).toBeEnabled();
     await chooseAfterRefusal(page);
     await expect(
       page.getByText('Notes uploaded.', {exact: true}),

@@ -64,7 +64,13 @@ class DateField(BaseModel):
     )
 
 
+class DocumentFormat(StrEnum):
+    WORD = "word"
+    PDF = "pdf"
+
+
 class DocumentRequest(BaseModel):
+    format: DocumentFormat
     answers: dict[str, str | StrictBool] = Field(..., title="Answers")
 
 
@@ -95,6 +101,8 @@ class ErrorCode(StrEnum):
     INVALID_ANSWERS = "invalid_answers"
     CONVERSION_FAILED = "conversion_failed"
     CONVERTER_UNAVAILABLE = "converter_unavailable"
+    PREVIEW_PENDING = "preview_pending"
+    PREVIEW_UNAVAILABLE = "preview_unavailable"
 
 
 class NoticeCode(StrEnum):

@@ -106,11 +106,19 @@ export function FingerprintButton({
 export function DeleteButton({
   template,
   className,
+  tooltipPosition = 'above',
   deleting,
   onDelete,
-}: Control & Pick<TemplateResults, 'deleting' | 'onDelete'>): ReactElement {
+}: Control &
+  Pick<TemplateResults, 'deleting' | 'onDelete'> & {
+    tooltipPosition?: 'before' | 'above';
+  }): ReactElement {
   return (
-    <Tooltip content="Delete" relationship="inaccessible">
+    <Tooltip
+      content="Delete"
+      relationship="inaccessible"
+      positioning={tooltipPosition}
+    >
       <Button
         className={className}
         appearance="subtle"

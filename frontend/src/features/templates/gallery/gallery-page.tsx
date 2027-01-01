@@ -26,6 +26,7 @@ import {useFileDrop} from '../upload/use-file-drop';
 import {useTemplateDialogs} from './use-template-dialogs';
 import {galleryQuery} from '../template-lists';
 import {useServerList} from '../use-server-list';
+import {useThumbnailQueue} from './thumbnail-queue';
 import {useViewEntrance} from './use-view-entrance';
 
 const useStyles = makeStyles({
@@ -74,6 +75,7 @@ export function GalleryPage({
     query: galleryQuery,
     isCovered,
   });
+  useThumbnailQueue(isShown);
   useFocusFromBin(fromBin, moreButtonRef);
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);

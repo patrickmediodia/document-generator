@@ -1,15 +1,18 @@
 """Runs the programs that check and fill documents, and reads their answers."""
 
 import asyncio
+import hashlib
 import logging
 import pathlib
 import sys
 from typing import NamedTuple
+import uuid
 
 import pydantic
 
 from app import api_models
 from app import errors
+from app.processing import inspections
 from app.processing import limited_process
 from app.word import fill
 from app.word import results
@@ -20,8 +23,10 @@ from app.word.isolation import system_calls
 
 CHECK_COMMAND = (sys.executable, "-B", "-m", "app.word.check")
 FILL_COMMAND = (sys.executable, "-B", "-m", "app.word.fill")
+_SIZE_COMMAND = (sys.executable, "-B", "-m", "app.word.sizing")
 RUN_SECONDS = 10.0
 MAX_RESULT_BYTES = 8 * 1024 * 1024
+_MAX_SIZE_BYTES = len(b"31680 31680")
 # A file of 10 MB with 5 million characters added to it, and room to spare.
 MAX_DOCUMENT_BYTES = 48 * 1024 * 1024
 # The child finds the app package here, as it has no environment.
@@ -101,6 +106,13 @@ def _parse(output: bytes, failure: _Failure) -> results.Result:
         raise errors.RefusedError(*failure) from error
 
 
+class Source(NamedTuple):
+    """A stored template and its verified file."""
+
+    identifier: uuid.UUID
+    content: bytes
+
+
 class DocumentPrograms:
     """Checks and fills documents, each in a process of its own."""
 
@@ -120,6 +132,7 @@ class DocumentPrograms:
         self._check_command = check_command
         self._seconds = seconds
         self._fill_command = fill_command
+        self._inspections = inspections.Cache()
 
     async def _run(
         self,
@@ -188,11 +201,17 @@ class DocumentPrograms:
         """
         return await self._accepted(content, _UPLOAD)
 
-    async def find_fields(self, content: bytes) -> results.Accepted:
-        """Checks a stored document again, to fill it.
+    def remember(
+        self, identifier: uuid.UUID, sha256: str, scan: results.Accepted
+    ) -> None:
+        """Keeps an immutable copy of the inspection for this file."""
+        self._inspections.remember(identifier, sha256, scan, MAX_RESULT_BYTES)
+
+    async def find_fields(self, source: Source) -> results.Accepted:
+        """Finds fields for filling, checking again if needed.
 
         Args:
-            content: The file.
+            source: The stored template.
 
         Returns:
             Its fields, and what filling needs.
@@ -200,7 +219,20 @@ class DocumentPrograms:
         Raises:
             errors.RefusedError: The file cannot be used or filled.
         """
-        return await self._accepted(content, _FILLING)
+        digest = (
+            await asyncio.to_thread(hashlib.sha256, source.content)
+        ).hexdigest()
+        record = await asyncio.to_thread(
+            self._inspections.lookup,
+            source.identifier,
+            digest,
+            MAX_RESULT_BYTES,
+        )
+        if record is not None:
+            return record
+        scan = await self._accepted(source.content, _FILLING)
+        await asyncio.to_thread(self.remember, source.identifier, digest, scan)
+        return scan
 
     async def fill(self, content: bytes, written: order.Order) -> bytes:
         """Fills a document that has been checked.
@@ -225,6 +257,10 @@ class DocumentPrograms:
         if isinstance(result, results.Refused):
             raise errors.RefusedError(result.code, result.message)
         raise errors.RefusedError(*_NOT_FILLED)
+
+    async def page_size(self, blank: bytes) -> bytes:
+        """Returns the isolated first-section measurement, or an empty reply."""
+        return await self._run(_SIZE_COMMAND, blank, _MAX_SIZE_BYTES, _FILLING)
 
     async def verify(self) -> None:
         """Checks and fills the built-in sample, to find a broken program.

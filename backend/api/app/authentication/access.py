@@ -1,6 +1,7 @@
 """Applies the installation's request policy before any API reads a body."""
 
 import hmac
+import re
 import urllib.parse
 
 import fastapi
@@ -10,6 +11,7 @@ from starlette.middleware import sessions
 from app import api_models
 from app.authentication import installation
 from app.web import exception_handlers
+from app.web import local_source
 
 
 class Access:
@@ -41,13 +43,37 @@ class Access:
                     max_age=600,
                     https_only=True,
                 )
+        if _preview(request):
+            if not local_source.permits_preview(request):
+                denied = exception_handlers.refusal(
+                    api_models.ErrorCode.REQUEST_NOT_ALLOWED,
+                    "Open the preview on the local app with sign-in off.",
+                )
+                await denied(scope, receive, send)
+                return
+            if scope["path"].endswith("/"):
+                await fastapi.Response(status_code=404)(scope, receive, send)
+                return
         await app(scope, receive, send)
+
+
+def _preview(request: fastapi.Request) -> bool:
+    return request.method == "GET" and bool(
+        re.fullmatch(
+            r"/api/templates/[^/]+/(?:preview|thumbnail)/*",
+            request.scope["path"],
+        )
+    )
 
 
 def _source(request: fastapi.Request, address: str) -> bool:
     headers = request.headers
     if headers.getlist("host") != [urllib.parse.urlsplit(address).netloc]:
         return False
+    if _preview(request):
+        return headers.getlist("origin") in ([], [address]) and headers.getlist(
+            "sec-fetch-site"
+        ) in ([], ["same-origin"])
     if (
         request.method == "GET"
         or request.scope["path"] == "/api/session/backchannel-logout"

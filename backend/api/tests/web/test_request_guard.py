@@ -23,7 +23,7 @@ def _body(size: int) -> bytes:
     Returns:
         The request body.
     """
-    start, end = b'{"answers":{"a":"', b'","b":null}}'
+    start, end = b'{"format":"word","answers":{"a":"', b'","b":null}}'
     return start + b"x" * (size - len(start) - len(end)) + end
 
 
@@ -95,14 +95,14 @@ def _post(client: testclient.TestClient, content: bytes) -> httpx2.Response:
     [
         b"",
         b"secret",
-        b'{"answers": "secret"}',
+        b'{"format":"word","answers": "secret"}',
         b'{"secret": {}}',
-        b'{"answers": {"filename": null}}',
-        b'{"answers": {"a": ["secret"]}}',
-        b'{"answers": {"a": 1.5}}',
-        b'{"answers": {"a": "secret\xff"}}',
+        b'{"format":"word","answers": {"filename": null}}',
+        b'{"format":"word","answers": {"a": ["secret"]}}',
+        b'{"format":"word","answers": {"a": 1.5}}',
+        b'{"format":"word","answers": {"a": "secret\xff"}}',
         b"[" * 500_000,
-        b'{"answers": {"a": ' + b"9" * 10_000 + b"}}",
+        b'{"format":"word","answers": {"a": ' + b"9" * 10_000 + b"}}",
     ],
     ids=[
         "empty",

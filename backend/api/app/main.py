@@ -9,12 +9,13 @@ from app.authentication import access
 from app.authentication import installation
 from app.routers import documents
 from app.routers import health
-from app.routers import pdfs
+from app.routers import preview
 from app.routers import recycle_bin
 from app.routers import session
 from app.routers import templates
 from app.web import early_answers
 from app.web import exception_handlers
+from app.web import request_guard
 from app.web import response_headers
 
 
@@ -72,10 +73,13 @@ def create_app(
     application.add_middleware(early_answers.EarlyAnswers)
     exception_handlers.register(application)
     application.include_router(health.router)
+    application.include_router(preview.router)
     application.include_router(session.router)
     application.include_router(templates.router)
-    application.include_router(documents.router)
-    application.include_router(pdfs.router)
+    application.include_router(
+        documents.router,
+        dependencies=[request_guard.register_queue(application)],
+    )
     application.include_router(recycle_bin.router)
     if frontend_directory is not None:
         if not frontend_directory.is_dir():
