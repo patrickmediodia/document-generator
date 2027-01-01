@@ -503,10 +503,12 @@ test('a late sign-out keeps a blurred form locked until a fresh check on focus',
   const returning = page.waitForRequest('/api/session');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await returning;
-  await button.press('Enter');
   await expect(field).toHaveValue('Unsent');
   expect(counts.submissions).toBe(0);
+  const download = page.waitForEvent('download');
   release();
+  await download;
+  expect(counts.submissions).toBe(1);
 });
 
 async function expectHomeAfterExpiry(page: Page) {

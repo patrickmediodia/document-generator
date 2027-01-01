@@ -8,26 +8,37 @@ interface Work {
   controller: AbortController;
 }
 
-let current: Work | null | undefined;
-let openTag: string | undefined;
-const heldReads = new Set<() => void>();
+/** The work of the last account that opened, kept while the tab is locked. */
+let current: Work | undefined;
+/** Whether requests may go now, must wait for a check, or must be dropped. */
+let gate: 'open' | 'wait' | 'drop' = 'open';
+/** Wakes each held request, saying whether it goes on. */
+const waiting = new Set<(goesOn: boolean) => void>();
 
-export function isWorkLocked(): boolean {
-  return current === null;
-}
-
-export function lockWork(): void {
-  current?.controller.abort();
-  current = null;
-}
-
-/** Lets held reads go on if they were made for this account. */
-function resumeReads(tag: string | undefined) {
-  openTag = tag;
-  for (const resume of heldReads) {
-    resume();
+function setGate(next: typeof gate) {
+  gate = next;
+  // Told now: by the time one runs, another account may have opened.
+  for (const wake of waiting) {
+    wake(next === 'open');
   }
-  heldReads.clear();
+  waiting.clear();
+}
+
+/** Holds new requests. Those under way carry their account's tag and go on. */
+export function lockWork(): void {
+  gate = 'wait';
+}
+
+/** Gives up on the held requests, as after a check that failed. */
+export function dropWaiting(): void {
+  setGate('drop');
+}
+
+/** Locks for good: the account's requests are cut off or dropped. */
+export function endWork(): void {
+  current?.controller.abort();
+  current = undefined;
+  dropWaiting();
 }
 
 export function openWork(
@@ -35,15 +46,37 @@ export function openWork(
   interrupt: Work['interrupt'],
   verify: Work['verify'],
 ): void {
-  lockWork();
-  current = {tag, interrupt, verify, controller: new AbortController()};
-  resumeReads(tag);
+  if (current && current.tag !== tag) {
+    endWork();
+  }
+  const controller = current?.controller ?? new AbortController();
+  current = {tag, interrupt, verify, controller};
+  setGate('open');
 }
 
-/** Locks for good: the account's work is gone, so its reads are dropped. */
-export function endWork(): void {
-  lockWork();
-  resumeReads(undefined);
+export function releaseWork(): void {
+  endWork();
+  gate = 'open';
+}
+
+/** Waits while the tab is locked, and fails if the request must not go on. */
+async function opened(signal: AbortSignal): Promise<void> {
+  if (gate === 'open') {
+    return;
+  }
+  const goesOn =
+    gate === 'wait' &&
+    current !== undefined &&
+    !signal.aborted &&
+    (await new Promise<boolean>((resolve) => {
+      waiting.add(resolve);
+      signal.addEventListener('abort', () => resolve(false), {once: true});
+    }));
+  if (!goesOn) {
+    throw new ApiFailure({kind: 'cancelled'});
+  }
+  // The tab may have been left again meanwhile.
+  await opened(signal);
 }
 
 export interface DownloadWork {
@@ -57,8 +90,12 @@ export function downloadWork(
   unconfirmed: () => void,
 ): DownloadWork {
   const work = current;
-  if (work === null) {
-    return {signal: AbortSignal.abort(), verify: undefined};
+  async function verify(bound: Work, signal: AbortSignal) {
+    await opened(signal);
+    const same = await bound.verify(signal, unconfirmed);
+    // Nothing is claimed while the tab is locked.
+    await opened(signal);
+    return same;
   }
   return {
     signal: work ? AbortSignal.any([cancel, work.controller.signal]) : cancel,
@@ -66,52 +103,19 @@ export function downloadWork(
     verify:
       work?.tag === undefined
         ? undefined
-        : (signal) => work.verify(signal, unconfirmed),
+        : async (signal) => verify(work, signal),
   };
-}
-
-export function releaseWork(): void {
-  endWork();
-  current = undefined;
-}
-
-/** Waits until a session opens, and drops a read meant for another account. */
-async function heldRead(signal: AbortSignal) {
-  const account = openTag;
-  await new Promise<void>((resolve) => {
-    heldReads.add(resolve);
-    signal.addEventListener('abort', () => resolve(), {once: true});
-  });
-  if (openTag !== account) {
-    throw new ApiFailure({kind: 'cancelled'});
-  }
 }
 
 export async function bindWork(request: Request): Promise<Work | undefined> {
   if (new URL(request.url).pathname.startsWith('/api/session')) {
     return undefined;
   }
-  // A locked session takes no writes, and reads wait for it to open.
-  if (current === null && request.method === 'GET') {
-    await heldRead(request.signal);
-  }
-  if (current === null) {
-    throw new ApiFailure({kind: 'cancelled'});
-  }
+  await opened(request.signal);
   if (current?.tag !== undefined) {
     request.headers.set('X-Document-Account', current.tag);
   }
   return current;
-}
-
-/** Whether only a lock stopped this read, so that it can be sent again. */
-export function lockCutOff(work: Work | undefined, request: Request): boolean {
-  return (
-    request.method === 'GET' &&
-    !request.signal.aborted &&
-    work?.controller.signal.aborted === true &&
-    work.tag === openTag
-  );
 }
 
 function changedAccount(error: unknown) {

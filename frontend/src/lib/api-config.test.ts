@@ -5,9 +5,16 @@ import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 import {listTemplates} from '@/api/sdk.gen';
 
 import {TransportFailure} from './api-config';
-import {endWork, lockWork, openWork, releaseWork} from './work-account';
+import {
+  dropWaiting,
+  endWork,
+  lockWork,
+  openWork,
+  releaseWork,
+} from './work-account';
 
 import {serveApi} from './api-server.test-helper';
+import {later} from './api-answers.test-helper';
 import {ended} from './ended.test-helper';
 
 beforeEach(() => {
@@ -130,21 +137,44 @@ function openFor(tag: string) {
   );
 }
 
-test.each([
-  {held: 'sends a held read when the same account opens', tag: 'a', sends: 1},
-  {held: 'drops a held read when another account opens', tag: 'b', sends: 0},
-])('$held', async ({tag, sends}) => {
-  const send = vi.fn<() => Promise<Response>>(() =>
-    Promise.resolve(Response.json({templates: []})),
-  );
+/** A `fetch` that answers only when told, or fails once its signal aborts. */
+function slowFetch() {
+  const answer = later();
+  const send = vi.fn<typeof fetch>(async (_request, init) => {
+    const aborted = new Promise<never>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+    });
+    return Promise.race([answer.answer, aborted]);
+  });
   vi.stubGlobal('fetch', send);
+  return {send, answer: () => answer.send(Response.json({templates: []}))};
+}
+
+test.each([
+  {when: 'the same account opens', then: () => openFor('a'), sends: 1},
+  {when: 'another account opens', then: () => openFor('b'), sends: 0},
+  {when: 'the session ends', then: endWork, sends: 0},
+  {when: 'the check fails', then: dropWaiting, sends: 0},
+  {
+    when: 'its caller leaves',
+    then: (caller: AbortController) => caller.abort(),
+    sends: 0,
+  },
+])('holds a request until $when', async ({then, sends}) => {
+  const {send, answer} = slowFetch();
   openFor('a');
   lockWork();
 
-  const result = ended(listTemplates({throwOnError: true}));
+  const caller = new AbortController();
+  const result = ended(
+    listTemplates({throwOnError: true, signal: caller.signal}),
+  );
   await vi.advanceTimersByTimeAsync(0);
   expect(send).not.toHaveBeenCalled();
-  openFor(tag);
+  then(caller);
+  answer();
 
   await expect(result).resolves.toMatchObject({
     kind: sends === 1 ? 'ok' : 'cancelled',
@@ -153,47 +183,18 @@ test.each([
   releaseWork();
 });
 
-/** Fails as `fetch` does, once the signal aborts. */
-async function cutOff(signal: AbortSignal) {
-  await new Promise((resolve) => {
-    signal.addEventListener('abort', resolve);
-  });
-  throw new DOMException('Aborted', 'AbortError');
-}
-
-test('repeats a read that the lock cut off', async () => {
-  const send = vi
-    .fn<() => Promise<Response>>()
-    .mockReturnValueOnce(Promise.race<Response>([]))
-    .mockResolvedValue(Response.json({templates: []}));
-  vi.stubGlobal('fetch', (_request: Request, {signal}: {signal: AbortSignal}) =>
-    Promise.race([send(), cutOff(signal)]),
-  );
+test.each([
+  {name: 'a lock', then: lockWork, kind: 'ok'},
+  {name: 'the end of the work', then: endWork, kind: 'cancelled'},
+])('ends a request under way as $kind after $name', async ({then, kind}) => {
+  const {answer} = slowFetch();
   openFor('a');
 
   const result = ended(listTemplates({throwOnError: true}));
   await vi.advanceTimersByTimeAsync(0);
-  lockWork();
-  await vi.advanceTimersByTimeAsync(0);
-  openFor('a');
+  then();
+  answer();
 
-  await expect(result).resolves.toMatchObject({kind: 'ok'});
-  expect(send).toHaveBeenCalledTimes(2);
-  releaseWork();
-});
-
-test('drops a cut-off read when the session ends', async () => {
-  const send = vi.fn<() => Promise<Response>>(() => Promise.race([]));
-  vi.stubGlobal('fetch', (_request: Request, {signal}: {signal: AbortSignal}) =>
-    Promise.race([send(), cutOff(signal)]),
-  );
-  openFor('a');
-
-  const result = ended(listTemplates({throwOnError: true}));
-  await vi.advanceTimersByTimeAsync(0);
-  endWork();
-
-  await expect(result).resolves.toMatchObject({kind: 'cancelled'});
-  expect(send).toHaveBeenCalledTimes(1);
+  await expect(result).resolves.toMatchObject({kind});
   releaseWork();
 });

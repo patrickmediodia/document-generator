@@ -4,7 +4,7 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {useLatestMessage} from '@/components/message';
-import {downloadWork, isWorkLocked} from '@/lib/work-account';
+import {downloadWork} from '@/lib/work-account';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
@@ -241,7 +241,7 @@ export function useDownload({
     format,
     isGone,
     send(answers, asked) {
-      if (isPreparingNow() || isWorkLocked()) {
+      if (isPreparingNow()) {
         return;
       }
       clear();

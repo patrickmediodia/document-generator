@@ -1,11 +1,9 @@
-/* Checks that a return to the tab keeps the page, and saves nothing early. */
+/* Checks that a return to the tab keeps the page, and sends nothing early. */
 import {expect} from '@playwright/test';
 import type {Browser, Locator, Page} from '@playwright/test';
 
-import {chooseFile} from '../helpers/files';
 import {test, upload} from '../helpers/pictured-uploads';
 import {login} from '../helpers/sign-in';
-import {run, wordPackage} from '../helpers/word-file';
 
 /** Records the requests that would change something on the server. */
 function watchWrites(page: Page) {
@@ -19,20 +17,16 @@ function watchWrites(page: Page) {
   return writes;
 }
 
-/** Leaves the tab and comes back, with the check on return held. */
+/** Leaves the tab and comes back, with every check from then on held. */
 async function leaveAndReturn(page: Page) {
   let release!: (json: object | undefined) => void;
   const released = new Promise<object | undefined>((resolve) => {
     release = resolve;
   });
-  await page.route(
-    '**/api/session',
-    async (route) => {
-      const json = await released;
-      await (json === undefined ? route.continue() : route.fulfill({json}));
-    },
-    {times: 1},
-  );
+  await page.route('**/api/session', async (route) => {
+    const json = await released;
+    await (json === undefined ? route.continue() : route.fulfill({json}));
+  });
   const checking = page.waitForRequest('**/api/session');
   await page.evaluate(() => {
     window.dispatchEvent(new Event('blur'));
@@ -74,7 +68,7 @@ async function view(focused: Locator) {
   }));
 }
 
-test('keeps the form and saves nothing until the check passes', async ({
+test('keeps the form, and sends a download pressed with focus once checked', async ({
   page,
   browserName,
 }) => {
@@ -85,19 +79,15 @@ test('keeps the form and saves nothing until the check passes', async ({
   await expect(field).toHaveValue('Unsent');
   await expect(field).toBeFocused();
   await expect(page.getByText('Checking your session…')).toHaveCount(0);
-  const word = page.getByRole('button', {name: 'Download Word file'});
-  await word.click();
-  await page.getByRole('button', {name: 'Download PDF'}).click();
-  expect(writes).toStrictEqual([]);
-  await answer();
-  await expect(field).toHaveValue('Unsent');
+  await page.getByRole('button', {name: 'Download Word file'}).click();
   expect(writes).toStrictEqual([]);
   const download = page.waitForEvent('download');
-  await word.click();
+  await answer();
   await download;
+  expect(writes).toStrictEqual(['POST']);
 });
 
-test('keeps the gallery’s place, and starts no upload or deletion', async ({
+test('keeps the gallery’s place, and sends a deletion and a chosen file once checked', async ({
   page,
   browserName,
 }) => {
@@ -109,58 +99,87 @@ test('keeps the gallery’s place, and starts no upload or deletion', async ({
   const before = await view(remove);
   const writes = watchWrites(page);
   const answer = await leaveAndReturn(page);
-  await remove.press('Enter');
   expect(await view(remove)).toStrictEqual(before);
-  await chooseFile(page, {
-    name: `${name} late.docx`,
-    mimeType: '',
-    buffer: wordPackage(`<w:p>${run(`${name} late {{Client}}`)}</w:p>`),
+  await remove.press('Enter');
+  await upload(page, `${name} late`, async () => {
+    expect(writes).toStrictEqual([]);
+    await answer();
   });
-  await answer();
-  expect(writes).toStrictEqual([]);
-  await expect(
-    page
-      .getByRole('listitem')
-      .filter({has: page.getByRole('link', {name, exact: true})})
-      .getByRole('progressbar', {includeHidden: true}),
-  ).toHaveCount(0);
+  await expect.poll(() => [...writes].sort()).toStrictEqual(['DELETE', 'POST']);
 });
 
-test('starts no restore or deletion for good, and keeps the question open', async ({
-  page,
-  browserName,
-}) => {
-  const name = `Return bin ${browserName}`;
+async function startInBin(page: Page, name: string) {
   await start(page, name);
   await page.getByRole('button', {name: `Delete ${name}`}).click();
   await openBin(page);
+}
+
+test('sends a restore once checked', async ({page, browserName}) => {
+  const name = `Return restore ${browserName}`;
+  await startInBin(page, name);
   const restore = page.getByRole('button', {name: `Restore ${name}`});
   await expect(restore).toBeVisible();
   const writes = watchWrites(page);
-  const first = await leaveAndReturn(page);
+  const answer = await leaveAndReturn(page);
   await restore.click();
-  await first();
+  expect(writes).toStrictEqual([]);
+  await answer();
+  await expect.poll(() => writes).toStrictEqual(['POST']);
+});
+
+test('keeps the question open, and deletes for good once checked', async ({
+  page,
+  browserName,
+}) => {
+  const name = `Return purge ${browserName}`;
+  await startInBin(page, name);
   await page.getByRole('button', {name: `Delete for good: ${name}`}).click();
   const question = page.getByRole('alertdialog');
-  const second = await leaveAndReturn(page);
+  const writes = watchWrites(page);
+  const answer = await leaveAndReturn(page);
   await question.getByRole('button', {name: 'Delete for good'}).click();
   await expect(question).toBeVisible();
-  await second();
-  await expect(question).toBeVisible();
   expect(writes).toStrictEqual([]);
+  await answer();
+  await expect.poll(() => writes).toStrictEqual(['DELETE']);
 });
+
+/** Asks for a PDF, and leaves the tab before the server hears of it. */
+async function leaveWhilePreparing(page: Page) {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/documents', async (route) => {
+    await released;
+    await route.continue();
+  });
+  const downloads: string[] = [];
+  page.on('download', (download) => downloads.push(download.url()));
+  const sent = page.waitForRequest('**/documents');
+  await page.getByRole('button', {name: 'Download PDF'}).click();
+  await sent;
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const answered = page.waitForResponse('**/documents');
+  release();
+  await answered;
+  return downloads;
+}
+
+/** Signs another account, of the same name, into this profile. */
+async function takeOver(page: Page, browser: Browser) {
+  const other = await browser.newContext();
+  const tab = await other.newPage();
+  await tab.goto(new URL(page.url()).origin);
+  await login(tab, 'other');
+  await page.context().addCookies(await other.cookies());
+  await other.close();
+}
 
 const endings = [
   {
     name: 'another account of the same name',
-    async change(page: Page, browser: Browser) {
-      const other = await browser.newContext();
-      const tab = await other.newPage();
-      await tab.goto(new URL(page.url()).origin);
-      await login(tab, 'other');
-      await page.context().addCookies(await other.cookies());
-      await other.close();
-    },
+    change: takeOver,
     answer: undefined,
     shows: async (page: Page) =>
       expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue(''),
@@ -182,7 +201,7 @@ const endings = [
 ];
 
 for (const ending of endings) {
-  test(`clears or hides the answer on ${ending.name}`, async ({
+  test(`sends nothing and clears or hides the answer on ${ending.name}`, async ({
     page,
     browser,
     browserName,
@@ -193,6 +212,7 @@ for (const ending of endings) {
     await ending.change(page, browser);
     const writes = watchWrites(page);
     const answer = await leaveAndReturn(page);
+    await page.getByRole('button', {name: 'Download Word file'}).click();
     await expect(field).toHaveValue('Unsent');
     await answer(ending.answer);
     await ending.shows(page);
@@ -207,7 +227,9 @@ test('a sign-out in another tab clears at once while the check is held', async (
 }) => {
   const field = await openForm(page, `Return exit ${browserName}`);
   await page.route('**/api/templates/*/thumbnail', () => undefined);
+  const writes = watchWrites(page);
   const answer = await leaveAndReturn(page);
+  await page.getByRole('button', {name: 'Download Word file'}).click();
   const tab = await context.newPage();
   await tab.route('**/api/templates/*/thumbnail', () => undefined);
   await tab.goto('/');
@@ -220,4 +242,31 @@ test('a sign-out in another tab clears at once while the check is held', async (
   await answer();
   await expect(page.getByRole('link', {name: /Sign in/u})).toBeVisible();
   await expect(field).toHaveCount(0);
+  expect(writes).toStrictEqual([]);
+});
+
+test('saves a download prepared while away once, after the return', async ({
+  page,
+  browserName,
+}) => {
+  await openForm(page, `Return away ${browserName}`);
+  const downloads = await leaveWhilePreparing(page);
+  const download = page.waitForEvent('download');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await download;
+  expect(downloads).toHaveLength(1);
+});
+
+test('saves nothing prepared while away once another account takes over', async ({
+  page,
+  browser,
+  browserName,
+}) => {
+  const field = await openForm(page, `Return swap ${browserName}`);
+  await page.route('**/api/templates/*/thumbnail', () => undefined);
+  const downloads = await leaveWhilePreparing(page);
+  await takeOver(page, browser);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(field).toHaveValue('');
+  expect(downloads).toStrictEqual([]);
 });

@@ -54,10 +54,18 @@ function sizedUpload(name: string) {
   };
 }
 
-/** Uploads through the page, which gets the picture once it is ready. */
-export async function upload(page: Page, name: string): Promise<void> {
+/**
+ * Uploads through the page, which gets the picture once it is ready. `chosen`
+ * runs between the choice of the file and that wait.
+ */
+export async function upload(
+  page: Page,
+  name: string,
+  chosen?: () => Promise<void>,
+): Promise<void> {
   const release = await holdRequests(page, '**/api/templates/*/thumbnail');
   await chooseFile(page, sizedUpload(name));
+  await chosen?.();
   await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
   await expect.poll(async () => thumbnailStatus(page, name)).toBe(200);
   release();

@@ -1,7 +1,7 @@
 /* Sets up the generated client's requests and the failures that they throw. */
 import type {CreateClientConfig} from '@/api/client.gen';
 
-import {bindWork, lockCutOff, requestFailure} from './work-account';
+import {bindWork, requestFailure} from './work-account';
 import {ApiFailure, readRefusal} from './api-failure';
 
 type Work = Awaited<ReturnType<typeof bindWork>>;
@@ -98,7 +98,7 @@ export function fetchWithin(
   timeLimitMs: number,
   {statuses = [200], maxBytes, stream = false}: Limits = {},
 ): typeof fetch {
-  const fetchBound: typeof fetch = async (input, init) => {
+  return async (input, init) => {
     const request = new Request(input, init);
     const work = await bindWork(request);
     const limit = new AbortController();
@@ -125,15 +125,11 @@ export function fetchWithin(
         body,
       );
     } catch (error) {
-      if (lockCutOff(work, request)) {
-        return await fetchBound(request);
-      }
       throw withTransport(requestFailure(work, request, error), response);
     } finally {
       clearTimeout(timer);
     }
   };
-  return fetchBound;
 }
 
 export const createClientConfig: CreateClientConfig = (config) => ({

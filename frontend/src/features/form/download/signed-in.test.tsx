@@ -226,6 +226,22 @@ test.each(['preparation', 'claim'])('limits the %s wait', async (phase) => {
   expect(screen.queryByTitle('Document download')).toBeNull();
 });
 
+test('gives up on a claim that the lock outlasts', async () => {
+  const {send, response} = stream();
+  const {requests} = await open(response);
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  await requests();
+  fireEvent.blur(window);
+  vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+  send(ready);
+  await requests();
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  vi.useRealTimers();
+
+  await screen.findByText(uncertain, {}, {timeout: 5000});
+  expect(screen.queryByTitle('Document download')).toBeNull();
+});
+
 test('offers manual recovery after a failed check at readiness', async () => {
   const {send, response} = stream();
   const check = vi.fn<typeof signedIn>(signedIn);
@@ -260,22 +276,74 @@ test('rejects a release that arrives before the readiness check finishes', async
   expect(screen.queryByTitle('Document download')).toBeNull();
 });
 
-test('drops an interrupted claim and rechecks on return without replay', async () => {
-  const {send, response} = stream();
-  const check = vi.fn<typeof signedIn>(signedIn);
+/** A PDF asked for, then ready only after the tab was left. */
+async function readyWhileAway() {
+  const {send, end, response} = stream();
+  const check = vi.fn<() => Response | Promise<Response>>(signedIn);
   const {requests} = await open(response, check);
   fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
-  send(ready);
-  await screen.findByTitle('Document download');
+  await requests();
   const initial = check.mock.calls.length;
   fireEvent.blur(window);
+  send(ready);
   await requests();
-  expect(screen.queryByTitle('Document download')).toBeNull();
-  expect(screen.getByRole('textbox', {name: 'Client'})).toBeDefined();
+  // Not even verified before the tab's own check.
+  expect(check).toHaveBeenCalledTimes(initial);
+  async function posts() {
+    return (await requests()).filter((r) => r.method === 'POST');
+  }
+  return {send, end, check, posts};
+}
+
+test('claims a download once, when the check on return passes', async () => {
+  const {send, end, check, posts} = await readyWhileAway();
+  const pending = later();
+  check.mockImplementationOnce(() => pending.answer);
   fireEvent.focus(window);
-  await waitFor(() => expect(check).toHaveBeenCalledTimes(initial + 1));
+  await posts();
+  expect(screen.queryByTitle('Document download')).toBeNull();
+
+  pending.send(signedIn());
+  await screen.findByTitle('Document download');
+  send('released\n');
+  end();
+
+  await screen.findByText(requested);
+  expect(await posts()).toHaveLength(1);
+});
+
+test('claims nothing if the tab is left during the verification', async () => {
+  const {send, response} = stream();
+  const check = vi.fn<() => Response | Promise<Response>>(signedIn);
+  const {requests} = await open(response, check);
+  const pending = later();
+  check.mockImplementationOnce(() => pending.answer);
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  send(ready);
+  await requests();
+
+  fireEvent.blur(window);
+  pending.send(signedIn());
+  await requests();
+
+  expect(screen.queryByTitle('Document download')).toBeNull();
+});
+
+test('claims nothing for an account that took the session over', async () => {
+  const {check, posts} = await readyWhileAway();
+  check.mockImplementation(() =>
+    Response.json({
+      sign_in: true,
+      person: {...person, account_tag: 'b'.repeat(64)},
+    }),
+  );
+
+  fireEvent.focus(window);
+
+  await posts();
+  expect(screen.queryByTitle('Document download')).toBeNull();
   expect(screen.queryByText(requested)).toBeNull();
-  expect((await requests()).filter((r) => r.method === 'POST')).toHaveLength(1);
+  expect(await posts()).toHaveLength(1);
 });
 
 test('discards on account_changed even when rechecking fails', async () => {

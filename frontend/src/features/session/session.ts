@@ -8,7 +8,13 @@ import {
 } from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
 import type {Person, Session} from '@/api/types.gen';
-import {endWork, lockWork, openWork, releaseWork} from '@/lib/work-account';
+import {
+  dropWaiting,
+  endWork,
+  lockWork,
+  openWork,
+  releaseWork,
+} from '@/lib/work-account';
 
 const logoutDeadlineMs = 10_000;
 
@@ -240,7 +246,7 @@ export class TabSession {
     } catch {
       if (!signal.aborted) {
         unconfirmed();
-        lockWork();
+        dropWaiting();
         this.update({phase: 'failed'});
       }
     }
@@ -297,7 +303,7 @@ export class TabSession {
     this.revision += 1;
     const attempt = this.revision;
     lockWork();
-    // An open page stays in view, without writes, until the answer.
+    // An open page stays in view until the answer.
     if (this.state.phase !== 'open') {
       this.update({phase: 'checking'});
     }
@@ -325,6 +331,7 @@ export class TabSession {
       })
       .catch(() => {
         if (attempt === this.revision) {
+          dropWaiting();
           this.update({phase: 'failed'});
         }
       });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* Checks what a person sees and can do while a return to the tab is checked. */
 import {fireEvent, screen, within} from '@testing-library/react';
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, describe, expect, test} from 'vitest';
 
 import {
   chooseFiles,
@@ -9,7 +9,6 @@ import {
   wordFile,
 } from '@/features/templates/gallery.test-helper';
 import {
-  goTo,
   listResponse,
   renderApp,
   resetApp,
@@ -60,7 +59,7 @@ function open(
   template: () => Response | Promise<Response> = () => templateResponse(fields),
 ) {
   let session: () => Response | Promise<Response> = signedIn;
-  const {announce, requests} = renderApp(
+  const {requests} = renderApp(
     (request) => {
       if (request === 'GET /api/templates') {
         return listResponse(fields);
@@ -84,7 +83,7 @@ function open(
   async function writes() {
     return (await requests()).filter(({method}) => method !== 'GET');
   }
-  return {announce, requests, writes, leaveAndReturn};
+  return {requests, writes, leaveAndReturn};
 }
 
 async function nameField() {
@@ -142,6 +141,11 @@ const actions = {
     ready: async () => screen.findByRole('button', {name: 'Restore Offer'}),
     write: async () => press('Restore Offer'),
   },
+  'restore from the form': {
+    address: form,
+    ready: async () => screen.findByRole('button', {name: 'Restore template'}),
+    write: async () => press('Restore template'),
+  },
   'deletion for good': {
     address: '/recycle-bin',
     ready: async () => press('Delete for good: Offer'),
@@ -154,38 +158,87 @@ const actions = {
   },
 };
 
+/** The template of the form, deleted only where the form offers a restore. */
+function answerFor(name: string) {
+  return name === 'restore from the form'
+    ? () => refusal(409, 'Deleted.', 'template_in_recycle_bin')
+    : undefined;
+}
+
+async function signOutElsewhere() {
+  const sibling = new BroadcastChannel('document-session');
+  sibling.postMessage('leaving');
+  sibling.close();
+  await screen.findByText('Signing out…');
+}
+
+const endings = {
+  'another account of the same name': () =>
+    sessionOf({...person, account_tag: 'b'.repeat(64)}),
+  'no session': () => sessionOf(null),
+  'a failed check': () => Response.error(),
+};
+
 test.each(Object.entries(actions))(
-  'does nothing for a %s asked for during the check',
-  async (_name, {address, ready, write}) => {
-    const page = open(address);
+  'sends a %s pressed during the check once, after it passes',
+  async (name, {address, ready, write}) => {
+    const page = open(address, answerFor(name));
     await ready();
     const answer = page.leaveAndReturn();
-    page.announce.mockClear();
 
     await write();
-
     expect(await page.writes()).toHaveLength(0);
-    expect(page.announce).not.toHaveBeenCalled();
-    expect(screen.queryByRole('group')).toBeNull();
     answer(signedIn());
-    await page.requests();
-    expect(await page.writes()).toHaveLength(0);
-    await write();
+
     await expect.poll(async () => (await page.writes()).length).toBe(1);
   },
 );
 
-test('does nothing for a restore from the form asked for during the check', async () => {
-  const page = open(form, () =>
-    refusal(409, 'Deleted.', 'template_in_recycle_bin'),
-  );
-  const restore = await screen.findByRole('button', {name: 'Restore template'});
-  page.leaveAndReturn();
+test('sends one request for two presses during the check', async () => {
+  const page = open('/');
+  await screen.findByRole('link', {name: 'Offer'});
+  const answer = page.leaveAndReturn();
 
-  fireEvent.click(restore);
+  await press('Delete Offer');
+  await press('Delete Offer');
+  answer(signedIn());
 
-  expect(await page.writes()).toHaveLength(0);
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
 });
+
+describe.each(Object.entries(actions))(
+  'a %s pressed during the check',
+  (name, {address, ready, write}) => {
+    async function pressed() {
+      const page = open(address, answerFor(name));
+      await ready();
+      const answer = page.leaveAndReturn();
+      await write();
+      return {...page, answer};
+    }
+
+    test.each(Object.entries(endings))(
+      'is never sent after %s',
+      async (_ending, respond) => {
+        const page = await pressed();
+
+        page.answer(respond());
+
+        await page.requests();
+        expect(await page.writes()).toHaveLength(0);
+      },
+    );
+
+    test('is never sent after a sign-out elsewhere', async () => {
+      const page = await pressed();
+
+      await signOutElsewhere();
+      page.answer(signedIn());
+
+      expect(await page.writes()).toHaveLength(0);
+    });
+  },
+);
 
 test.each([
   {
@@ -203,17 +256,4 @@ test.each([
   await expect
     .poll(() => screen.queryByRole('textbox', {name: 'Name'}) === field)
     .toBe(false);
-});
-
-test('holds a read asked for during the check until it passes', async () => {
-  const page = open('/');
-  await screen.findByRole('link', {name: 'Offer'});
-  const answer = page.leaveAndReturn();
-
-  await goTo(form);
-  const sent = await page.requests();
-  expect(sent.filter(({path}) => path.endsWith(templateId))).toHaveLength(0);
-  answer(signedIn());
-
-  await expect(nameField()).resolves.toBeDefined();
 });
