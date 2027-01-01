@@ -26,8 +26,11 @@ function near(card: Element) {
   );
 }
 
-type Action = 'load' | 'stop' | 'reset' | 'clear';
+type Action = 'load' | 'stop' | 'reset' | 'hide' | 'clear';
 const tasks = new Map<Element, (action: Action) => void>();
+const maxHiddenPictures = 50;
+/** The cards that a search hides and that keep a picture, first hidden first. */
+const hiddenKept = new Set<(action: Action) => void>();
 let observer: IntersectionObserver | undefined;
 
 let covered = false;
@@ -52,6 +55,13 @@ function leave() {
   updateAll('clear');
 }
 
+function actionFor({isIntersecting, target}: IntersectionObserverEntry) {
+  if (isIntersecting) {
+    return blocked() ? undefined : 'load';
+  }
+  return target.hasAttribute('hidden') ? 'hide' : 'clear';
+}
+
 function resume() {
   if (observer || blocked() || typeof IntersectionObserver === 'undefined') {
     return;
@@ -60,9 +70,14 @@ function resume() {
     (entries, source) => {
       if (source === observer) {
         for (const entry of entries) {
-          if (!entry.isIntersecting || !blocked()) {
-            tasks.get(entry.target)?.(entry.isIntersecting ? 'load' : 'clear');
+          const action = actionFor(entry);
+          if (action !== undefined) {
+            tasks.get(entry.target)?.(action);
           }
+        }
+        // After the cards that come back have left, drop the last ones hidden.
+        for (const update of [...hiddenKept].slice(maxHiddenPictures)) {
+          update('clear');
         }
       }
     },
@@ -83,11 +98,17 @@ function stopOrRestart() {
   }
 }
 
-export function useThumbnailQueue(isShown: boolean): void {
+export function useThumbnailQueue(isShown: boolean, matches: unknown): void {
   useLayoutEffect(() => {
     covered = !isShown;
     stopOrRestart();
   }, [isShown]);
+  // An observer reports only changes, so a card that a search brings back far
+  // from view would keep its picture. A new observer reports every card.
+  useLayoutEffect(() => {
+    disconnect();
+    resume();
+  }, [matches]);
   useLayoutEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
@@ -121,21 +142,35 @@ export function watchThumbnail(
       }
     }
   }
+  function isDrawn() {
+    return controller !== undefined && finished === controller;
+  }
+  function load() {
+    if (!controller) {
+      controller = new AbortController();
+      show(true);
+      waiting.add(start);
+      startNext();
+    }
+  }
+  function release(isPaused: boolean) {
+    controller?.abort();
+    waiting.delete(start);
+    if (controller && !isPaused) {
+      controller = undefined;
+      show(false);
+    }
+  }
   function update(action: Action) {
+    if (action === 'load' || action === 'clear') {
+      hiddenKept.delete(update);
+    }
     if (action === 'load') {
-      if (!controller) {
-        controller = new AbortController();
-        show(true);
-        waiting.add(start);
-        startNext();
-      }
-    } else if (controller && !(action === 'reset' && finished === controller)) {
-      controller.abort();
-      waiting.delete(start);
-      if (action !== 'stop') {
-        controller = undefined;
-        show(false);
-      }
+      load();
+    } else if (action === 'hide' && isDrawn()) {
+      hiddenKept.add(update);
+    } else if (!(action === 'reset' && isDrawn())) {
+      release(action === 'stop');
     }
   }
   tasks.set(card, update);

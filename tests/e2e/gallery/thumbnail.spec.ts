@@ -56,24 +56,25 @@ async function imageOf(card: Locator) {
   });
 }
 
+/** The page is uncovered, at once or by its cover fading out. */
 async function expectPageMotion(card: Locator, duration: string) {
   async function motion() {
     return card.evaluate((element) => {
       const canvas = element.querySelector('canvas');
-      if (!canvas || canvas.hidden) {
+      if (!canvas?.parentElement || canvas.hidden) {
         return undefined;
       }
-      const style = getComputedStyle(canvas);
+      const cover = getComputedStyle(canvas.parentElement, '::before');
       return {
-        duration: style.animationDuration,
-        delay: style.animationDelay,
-        opacity: style.opacity,
+        duration: cover.transitionDuration,
+        delay: cover.transitionDelay,
+        opacity: cover.opacity,
       };
     });
   }
   await expect
     .poll(motion)
-    .toStrictEqual({duration, delay: '0s', opacity: '1'});
+    .toStrictEqual({duration, delay: '0s', opacity: '0'});
 }
 
 async function expectFocusClear(card: Locator) {
@@ -411,9 +412,7 @@ test.describe('generation', () => {
     });
     await page.clock.install();
     await page.goto('/');
-    const wave = offer(page, 0).getByRole('progressbar', {
-      includeHidden: true,
-    });
+    const wave = offer(page, 0).getByRole('progressbar', {includeHidden: true});
     await expect.poll(() => attempts).toBe(1);
     await page.clock.fastForward(60000);
     await expect(wave).toBeVisible();

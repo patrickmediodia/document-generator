@@ -114,6 +114,7 @@ def _boxed(content: str) -> str:
     )
 
 
+_FOREIGN = 'xmlns:x="urn:example:other"'
 _SIZES = {
     "no section": ("", b"12240 15840"),
     "no size": (_section(""), b"12240 15840"),
@@ -156,6 +157,14 @@ _SIZES = {
         f"paragraph mark {mark}": (_marked(mark) + _LETTER, b"5760 11520")
         for mark in _TRACKED
     },
+    "foreign section": (
+        _break(f"<x:sectPr {_FOREIGN}/>") + _TALL,
+        b"5760 11520",
+    ),
+    "foreign size": (
+        _section(f"<x:pgSz {_FOREIGN}/>" + _size("5760", "11520")),
+        b"5760 11520",
+    ),
     "wrapped later section": (
         _FIRST_WIDE + _alternative(_TALL),
         b"15840 12240",
@@ -193,6 +202,7 @@ _FIRST = _break(_TALL)
 # Writer also reads the names of Strict Open XML.
 _STRICT = 'xmlns:s="http://purl.oclc.org/ooxml/wordprocessingml/main"'
 _STRICT_SIZE = f'<s:pgSz {_STRICT} s:w="5760" s:h="11520"/>'
+_SEPARATOR = "<w:rPr><w:specVanish/></w:rPr>"
 _UNUSUAL_PLACES = {
     **{
         f"break in {change}": (
@@ -209,6 +219,21 @@ _UNUSUAL_PLACES = {
     "alternative size": _section(_alternative(_size("5760", "11520"))),
     "strict size": _section(_STRICT_SIZE),
     "strict section": f"<s:sectPr {_STRICT}>{_STRICT_SIZE}</s:sectPr>",
+    "two sections in one paragraph": _break(_TALL + _LETTER) + _LETTER,
+    "specVanish on the break": (
+        _break("<w:rPr><w:specVanish/></w:rPr>" + _TALL) + _LETTER
+    ),
+    "style separator before the break": (
+        f"<w:p><w:pPr>{_SEPARATOR}</w:pPr></w:p>" + _FIRST + _LETTER
+    ),
+    "specVanish on a run of the break": (
+        f"<w:p><w:pPr>{_TALL}</w:pPr><w:r>{_SEPARATOR}</w:r></w:p>" + _LETTER
+    ),
+    "specVanish in second settings": (
+        f"<w:p><w:pPr>{_TALL}</w:pPr><w:pPr>{_SEPARATOR}</w:pPr></w:p>"
+        + _LETTER
+    ),
+    "framed break": _break("<w:framePr/>" + _TALL) + _LETTER,
     "two final sections": _TALL + _LETTER,
     "text after the final section": _TALL + documents.paragraph("after"),
     "two sizes": _section(_size("5760", "11520") + _size("15840", "12240")),
@@ -250,6 +275,19 @@ def test_keeps_the_pdf(section: str) -> None:
         asyncio.run(_renderer(running).render(_ID, source, publish))
     publish.assert_awaited_once_with(b"pdf")
     running.prepare.assert_awaited_once()
+
+
+_NO_BODY = {"word/document.xml": documents.part("document", "")}
+
+
+@pytest.mark.parametrize(
+    "document",
+    [b"no package", documents.docx(parts=_NO_BODY)],
+    ids=["not a package", "no body"],
+)
+def test_nothing_to_measure(document: bytes) -> None:
+    """A file without a body to read gets no picture."""
+    assert sizing.dimensions(document) == b""
 
 
 def test_failed_picture() -> None:
