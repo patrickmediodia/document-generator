@@ -411,9 +411,7 @@ test.describe('generation', () => {
     });
     await page.clock.install();
     await page.goto('/');
-    const wave = offer(page, 0).getByRole('progressbar', {
-      includeHidden: true,
-    });
+    const wave = offer(page, 0).getByRole('progressbar', {includeHidden: true});
     await expect.poll(() => attempts).toBe(1);
     await page.clock.fastForward(60000);
     await expect(wave).toBeVisible();
