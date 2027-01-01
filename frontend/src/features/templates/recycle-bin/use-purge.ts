@@ -36,7 +36,11 @@ function reasonOf(error: Error | null): string | undefined {
     return undefined;
   }
   const failure = failureOf(error);
-  if (hasLeftBin(failure) || denialReason(failure) !== undefined) {
+  if (
+    failure.kind === 'cancelled' ||
+    hasLeftBin(failure) ||
+    denialReason(failure) !== undefined
+  ) {
     return undefined;
   }
   return failure.kind === 'refused'

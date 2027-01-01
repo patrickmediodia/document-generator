@@ -257,3 +257,25 @@ test.each([
     .poll(() => screen.queryByRole('textbox', {name: 'Name'}) === field)
     .toBe(false);
 });
+
+test.each(['delete', 'restore', 'deletion for good'] as const)(
+  'shows no failure for a %s dropped by a failed check',
+  async (name) => {
+    const {address, ready, write} = actions[name];
+    const page = open(address);
+    await ready();
+    const answer = page.leaveAndReturn();
+    await write();
+    answer(Response.error());
+
+    fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
+
+    await expect
+      .poll(() => screen.queryByRole('button', {name: 'Check again'}))
+      .toBeNull();
+    await page.requests();
+    expect(screen.queryByText(/confirm|respond/iu)).toBeNull();
+    expect(await page.writes()).toHaveLength(0);
+  },
+);
+
