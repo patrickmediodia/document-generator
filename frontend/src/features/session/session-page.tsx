@@ -58,6 +58,16 @@ const waitMessages = {
   leaving: 'Signing out…',
 };
 
+const titles: Record<Exclude<SessionState['phase'], 'open'>, string> = {
+  checking: 'Checking your session',
+  welcome: 'Sign in',
+  signedOut: 'Sign in',
+  leaving: 'Signing out',
+  unconfirmed: 'Sign-out failed',
+  logoutFailed: 'Sign-out failed',
+  failed: 'Couldn’t check your session',
+};
+
 function LockedPage({
   phase,
   message,
@@ -123,6 +133,9 @@ export function SessionPage({
     return null;
   }
   return (
-    <LockedPage phase={state.phase} message={state.message} retry={retry} />
+    <>
+      <title>{`${titles[state.phase]} - ${appName}`}</title>
+      <LockedPage phase={state.phase} message={state.message} retry={retry} />
+    </>
   );
 }
