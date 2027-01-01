@@ -124,7 +124,9 @@ _PDF_HEADERS = _HEADERS | {
 @router.get(
     "/{template_id}/preview",
     description=f"""\
-Returns the stored blank PDF without content coding. It has at most 25 MiB.
+Returns the stored PDF of the template as uploaded, without content
+coding. It can show values that the upload holds, and never submitted
+answers. It has at most 25 MiB.
 Supply no answers, query or body. This read never starts conversion.
 {_ACCESS}
 
@@ -239,9 +241,10 @@ async def get_preview(
 @router.get(
     "/{template_id}/thumbnail",
     description=f"""\
-Returns a stored PNG of page one of the same blank Word copy used for
-the PDF. It omits field defaults, placeholders and answers. Send the
-full PNG without content coding. Ignore Range and If-Range on file reads.
+Returns a stored PNG of page one of the same Word copy used for the PDF.
+It can show values that the upload holds, and never submitted answers.
+Send the full PNG without content coding. Ignore Range and If-Range on
+file reads.
 Supply no answers, query or body. This read never starts conversion.
 {_ACCESS}""",
     response_class=fastapi.Response,
