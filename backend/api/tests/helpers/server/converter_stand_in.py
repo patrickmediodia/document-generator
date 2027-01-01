@@ -144,13 +144,18 @@ class StandIn:
 def _convert_all(connection: socket.socket) -> None:
     with connection.makefile("rb") as requests:
         for line in requests:
-            requests.read(int(line.removeprefix(b"convert ")))
-            connection.sendall(b"done %d\n" % len(PDF) + PDF + b"ready\n")
+            if line == b"stop\n":
+                continue
+            word, length, *_ = line.split()
+            requests.read(int(length))
+            converted = b"done %d\n" % len(PDF) + PDF
+            answer = converted if word == b"convert" else b"failed\n"
+            connection.sendall(answer + b"ready\n")
 
 
 @contextlib.contextmanager
 def converting(folder: pathlib.Path) -> Iterator[None]:
-    """Answers every document with a PDF, from its own thread.
+    """Answers each PDF request and refuses pictures, from its own thread.
 
     For tests whose requests are not asynchronous. The app has to listen in the
     folder already, and notices the converter a moment after this begins.
