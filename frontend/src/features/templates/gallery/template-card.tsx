@@ -164,7 +164,7 @@ function CardBody({
 }
 
 // A hidden card is not drawn anew, which keeps typing quick in a large library.
-// The one with the mark or the open fingerprint is, once, to let go of them.
+// One that holds the mark or the open fingerprint is, so that it lets go of them.
 export const TemplateCard = memo<TemplateCardProps & {isHidden: boolean}>(
   CardBody,
   (last, next) =>
