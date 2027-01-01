@@ -293,7 +293,7 @@ def _one_place(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("kind", _KINDS)
 @pytest.mark.parametrize(
     "case",
-    [(_sign_out, 43200), (_back_channel, 43200), (_wait, 2)],
+    [(_sign_out, 43200), (_back_channel, 43200), (_wait, 5)],
     ids=["sign-out", "back-channel logout", "expiry"],
 )
 def test_session_ends_during_a_stalled_send(
@@ -307,8 +307,9 @@ def test_session_ends_during_a_stalled_send(
 ) -> None:
     """Stops a reader who takes nothing, and frees the only place."""
     end, seconds_left = case
-    issuer.claims["auth_time"] = issuer.now - 43200 + seconds_left
     with members.started(data_directory) as site:
+        # Read here, so that only the sign-in and the read spend the time left.
+        issuer.claims["auth_time"] = int(time.time()) - 43200 + seconds_left
         members.sign_in(site, issuer)
         reading = _Reading(site, template, kind)
         assert reading.status == 200
