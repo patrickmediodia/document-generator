@@ -1,6 +1,7 @@
 """Reads what each Word field of a checked part is made of."""
 
 import dataclasses
+import functools
 
 from lxml import etree
 
@@ -17,7 +18,7 @@ class Field:
     """A field that stands in no other field's code.
 
     Attributes:
-        code: Its instruction.
+        pieces: Its instruction, as the part splits it.
         saved: Whether it has a saved result, which can be empty.
         nested: Whether its code holds another field.
         parts: A simple field's element, or else the marks and what the code
@@ -25,11 +26,16 @@ class Field:
         branch: The branch of alternate content that the field begins in.
     """
 
-    code: str = ""
+    pieces: list[str] = dataclasses.field(default_factory=list)
     saved: bool = False
     nested: bool = False
     parts: list[etree._Element] = dataclasses.field(default_factory=list)
     branch: etree._Element | None = None
+
+    @functools.cached_property
+    def code(self) -> str:
+        """Its instruction, to be read once the part is."""
+        return "".join(self.pieces)
 
 
 class _UnclearError(Exception):
@@ -110,7 +116,7 @@ class _Reader:
             for child in node.iterchildren(etree.Element)
         )
         instruction = node.get(f"{markup.WORD}instr", "")
-        self._add(Field(instruction, saved=held, parts=[node]), code_owner)
+        self._add(Field([instruction], saved=held, parts=[node]), code_owner)
 
     def _add_code(self, node: etree._Element, code_owner: Field | None) -> None:
         if code_owner is None:
@@ -118,7 +124,7 @@ class _Reader:
         if code_owner is self._open[-1]:
             if _branch_of(node) != code_owner.branch:
                 raise _UnclearError
-            code_owner.code += node.text or ""
+            code_owner.pieces.append(node.text or "")
 
     def _require_open(self, kind: str) -> None:
         if not self._open or (kind == "separate" and self._open[-1].saved):
