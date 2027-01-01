@@ -8,6 +8,25 @@ export function noteAnswersCheck(next: (() => boolean) | null): void {
   }
 }
 
+/** Whether the form on screen holds answers that leaving it would lose. */
 export function holdsAnswers(): boolean {
-  return check?.() === true;
+  return (
+    window.location.pathname.startsWith('/templates/') && check?.() === true
+  );
+}
+
+/** Whether another account's arrival cleared answers, still to be said. */
+let cleared = false;
+
+/** Called before the work of the account that had the answers goes. */
+export function noteAccountChange(): void {
+  cleared = holdsAnswers();
+}
+
+export function forgetCleared(): void {
+  cleared = false;
+}
+
+export function wereCleared(): boolean {
+  return cleared;
 }

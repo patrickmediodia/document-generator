@@ -360,3 +360,51 @@ test('sends a file dropped on a window without focus', async () => {
 
   await expect.poll(async () => (await page.writes()).length).toBe(1);
 });
+
+const changedNotice =
+  'The signed-in account changed, so the answers were cleared.';
+const other = {
+  name: 'Alex',
+  account_tag: 'b'.repeat(64),
+  is_administrator: false,
+};
+
+async function returnAs(page: ReturnType<typeof open>) {
+  page.leaveAndReturn()(Response.json({sign_in: true, person: other}));
+  expect(await screen.findByText('Alex')).toBeDefined();
+  return nameField();
+}
+
+test('says why answers were cleared when another account returns', async () => {
+  const page = open(form);
+  await typeName();
+
+  const field = await returnAs(page);
+
+  expect(field.value).toBe('');
+  expect(await screen.findByText(changedNotice)).toBeDefined();
+});
+
+test('says nothing of another account when no answers were cleared', async () => {
+  const page = open(form);
+  await nameField();
+
+  await returnAs(page);
+
+  expect(screen.queryByText(changedNotice)).toBeNull();
+});
+
+test('says why answers were cleared when the server finds another account', async () => {
+  let reads = 0;
+  open(form, () => {
+    reads += 1;
+    return reads === 2
+      ? refusal(403, 'Account changed.', 'account_changed')
+      : templateResponse(fields);
+  });
+  await typeName();
+
+  await press('Download Word file');
+
+  expect(await screen.findByText(changedNotice)).toBeDefined();
+});

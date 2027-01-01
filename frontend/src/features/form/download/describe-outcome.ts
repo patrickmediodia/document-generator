@@ -164,6 +164,12 @@ export function describeOutcome(
       actions: [{label: 'Try again', does: 'retry'}],
     };
   }
+  if (outcome.kind === 'accountChanged') {
+    return {
+      intent: 'warning',
+      title: 'The signed-in account changed, so the answers were cleared.',
+    };
+  }
   if (outcome.kind === 'saved') {
     return {
       intent: 'success',

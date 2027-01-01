@@ -8,6 +8,7 @@ import {
 } from '@/api/sdk.gen';
 import {fetchWithin} from '@/lib/api-config';
 import {failureOf} from '@/lib/api-failure';
+import {forgetCleared, noteAccountChange} from '@/lib/answers-at-risk';
 import type {Person, Session} from '@/api/types.gen';
 import {
   dropWaiting,
@@ -313,12 +314,19 @@ export class TabSession {
     }
   }
 
+  /** Another account takes nothing over from the one whose work is here. */
+  private leaveWork() {
+    if (this.inactive || this.state.person) {
+      this.discard('checking');
+    }
+  }
+
   private resume(person: Person | null) {
     const changed = person?.account_tag !== this.state.person?.account_tag;
+    if (changed) {
+      this.leaveWork();
+    }
     if (this.inactive) {
-      if (changed) {
-        this.discard('checking');
-      }
       return;
     }
     if (this.startAtHome) {
@@ -383,6 +391,12 @@ export class TabSession {
 
   private discard(phase: 'leaving' | 'checking' | 'welcome' = 'leaving') {
     this.revision += 1;
+    // 'checking' is how another account's arrival leaves the work.
+    if (phase !== 'checking') {
+      forgetCleared();
+    } else if (this.state.person) {
+      noteAccountChange();
+    }
     endWork();
     this.checks.clear();
     if (phase === 'welcome') {

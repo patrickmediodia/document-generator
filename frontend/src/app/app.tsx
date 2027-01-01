@@ -79,11 +79,7 @@ export function App(): ReactElement {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   const open = state.phase === 'open';
   // A form stays, hidden, while its account cannot be checked.
-  const keepsAnswers =
-    !open &&
-    state.person !== null &&
-    window.location.pathname.startsWith('/templates/') &&
-    holdsAnswers();
+  const keepsAnswers = !open && state.person !== null && holdsAnswers();
   useAskBeforeLeaving(keepsAnswers);
 
   return (
