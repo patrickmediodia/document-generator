@@ -119,7 +119,8 @@ uses Docker Compose from the repository root.
 Each generation request holds one of two places until the transfer ends.
 Two Word results can hold 96 MiB in memory, plus generation and network
 overhead. A third request can return 503. A blocked send times out after
-60 seconds.
+60 seconds, and sending one whole file after 5 minutes. Sign-out and expiry
+do not stop a download that the browser has claimed.
 
 Before updating or reverting, block new requests, let active transfers
 finish and keep shared access and sign-in off. Switch both components

@@ -11,6 +11,8 @@ from app.authentication import installation
 from app.authentication import registry
 from app.web import exception_handlers
 
+TOTAL_SECONDS = 300
+
 
 def _key(request: fastapi.Request) -> str:
     values = [
@@ -57,23 +59,24 @@ class _Transfer(fastapi.Response):
                 await send(message)
 
         try:
-            await bounded(
-                {
-                    "type": "http.response.start",
-                    "status": 200,
-                    "headers": self.raw_headers,
-                }
-            )
-            with memoryview(self.body) as view:
-                for start in range(0, len(view), 65536):
-                    await bounded(
-                        {
-                            "type": "http.response.body",
-                            "body": view[start : start + 65536],
-                            "more_body": True,
-                        }
-                    )
-            await bounded({"type": "http.response.body", "body": b""})
+            async with asyncio.timeout(TOTAL_SECONDS):
+                await bounded(
+                    {
+                        "type": "http.response.start",
+                        "status": 200,
+                        "headers": self.raw_headers,
+                    }
+                )
+                with memoryview(self.body) as view:
+                    for start in range(0, len(view), 65536):
+                        await bounded(
+                            {
+                                "type": "http.response.body",
+                                "body": view[start : start + 65536],
+                                "more_body": True,
+                            }
+                        )
+                await bounded({"type": "http.response.body", "body": b""})
         finally:
             self._outputs.finish(self._output)
 

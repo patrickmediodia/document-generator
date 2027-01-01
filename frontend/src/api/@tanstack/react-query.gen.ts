@@ -270,7 +270,7 @@ export const getAttachmentQueryKey = (options: Options<GetAttachmentData>) =>
 /**
  * Get Attachment
  *
- * Navigate a same-origin iframe on the configured public host with exactly one valid __Host-session cookie. No X-Document-Account header is needed. Immediately before sending bytes the server atomically checks that the original POST session is still live for the original account and claims the file once. The ID, an account tag or a different session for the same account cannot authorize release. A foreign request leaves the original operation and session untouched. Never log the ID or file URL. No redirects, range resumes, HEAD claims or retries. Errors carry no file or Content-Disposition header.
+ * Navigate a same-origin iframe on the configured public host with exactly one valid __Host-session cookie. No X-Document-Account header is needed. Immediately before sending bytes the server atomically checks that the original POST session is still live for the original account and claims the file once. The ID, an account tag or a different session for the same account cannot authorize release. A foreign request leaves the original operation and session untouched. Never log the ID or file URL. Once claimed, sign-out, back-channel logout and expiry do not stop the transfer. It ends within 5 minutes. No redirects, range resumes, HEAD claims or retries. Errors carry no file or Content-Disposition header.
  */
 export const getAttachmentOptions = (options: Options<GetAttachmentData>) =>
   queryOptions<

@@ -25,6 +25,7 @@ import stores
 from app import api_models
 from app import main
 from app.authentication import downloads
+from app.web import attachment
 from authentication import provider
 
 _FRAME = {
@@ -142,6 +143,7 @@ def test_word(site: testclient.TestClient, template: str) -> None:
         assert file.headers["content-type"] == stores.DOCX
         assert file.headers["cache-control"] == "no-store"
         assert file.headers["x-content-type-options"] == "nosniff"
+        assert file.headers["content-length"] == str(len(file.content))
         assert (
             file.headers["content-disposition"]
             == "attachment; filename*=UTF-8''R%C3%A9port_.docx"
@@ -468,15 +470,13 @@ def test_logs(
             assert private not in str(file.headers)
 
 
-async def _stall(site: testclient.TestClient, path: str) -> None:
+async def _fetch(
+    site: testclient.TestClient, path: str, send: types.Send
+) -> None:
+    """Claims a file through a sender that the test controls."""
+
     async def receive() -> types.Message:
         return {"type": "http.request", "body": b""}
-
-    async def send(message: types.Message) -> None:
-        if message["type"] == "http.response.start":
-            assert message["status"] == 200
-        else:
-            await asyncio.Event().wait()
 
     headers = _FRAME | {
         "host": "app.example.org",
@@ -494,6 +494,58 @@ async def _stall(site: testclient.TestClient, path: str) -> None:
     await site.app(scope, receive, send)
 
 
+async def _stall(message: types.Message) -> None:
+    if message["type"] == "http.response.start":
+        assert message["status"] == 200
+    else:
+        await asyncio.Event().wait()
+
+
+def test_total_deadline(
+    site: testclient.TestClient, template: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reader inside the limit for each piece ends and frees its place."""
+    assert attachment.TOTAL_SECONDS == 300
+    monkeypatch.setattr(attachment, "TOTAL_SECONDS", 0.25)
+
+    async def slowly(message: types.Message) -> None:
+        del message
+        await asyncio.sleep(0.1)
+
+    url = template + "/documents"
+    assert site.portal
+    with _ready(site, url) as (path, stream):
+        transfer = site.portal.start_task_soon(_fetch, site, path, slowly)
+        assert list(stream) == [b"released\n"]
+        assert isinstance(transfer.exception(timeout=10), TimeoutError)
+    with _ready(site, url), _ready(site, url):
+        pass
+
+
+def test_logout_after_claim(site: testclient.TestClient, template: str) -> None:
+    """A claimed file arrives whole even if its session ends meanwhile."""
+    started = threading.Event()
+    resume = threading.Event()
+    messages: list[types.Message] = []
+
+    async def pause(message: types.Message) -> None:
+        messages.append(message)
+        started.set()
+        await concurrency.run_in_threadpool(resume.wait, 10)
+
+    assert site.portal
+    with _ready(site, template + "/documents") as (path, stream):
+        transfer = site.portal.start_task_soon(_fetch, site, path, pause)
+        assert started.wait(10)
+        assert list(stream) == [b"released\n"]
+        assert site.post("/api/session/logout").status_code == 204
+        resume.set()
+        transfer.result(timeout=10)
+    length = int(dict(messages[0]["headers"])[b"content-length"])
+    assert length == sum(len(m.get("body", b"")) for m in messages[1:])
+    assert messages[-1] == {"type": "http.response.body", "body": b""}
+
+
 def test_stalled_send(
     site: testclient.TestClient, template: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -503,7 +555,7 @@ def test_stalled_send(
     url = template + "/documents"
     assert site.portal
     with _ready(site, url) as (path, stream):
-        transfer = site.portal.start_task_soon(_stall, site, path)
+        transfer = site.portal.start_task_soon(_fetch, site, path, _stall)
         assert list(stream) == [b"released\n"]
         assert isinstance(transfer.exception(timeout=3), TimeoutError)
         _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")

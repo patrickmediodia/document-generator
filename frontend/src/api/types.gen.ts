@@ -1014,7 +1014,7 @@ export type GetAttachmentError = GetAttachmentErrors[keyof GetAttachmentErrors];
 
 export type GetAttachmentResponses = {
   /**
-   * The claimed file in the format requested by the POST.
+   * The claimed file in the format requested by the POST. Sending the whole file may take 5 minutes in total, and one blocked piece 60 seconds. Past either limit the response stays incomplete and the download place is freed.
    */
   200: Blob | File;
 };

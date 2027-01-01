@@ -373,7 +373,7 @@ export const vGetAttachmentPath = v.object({
 });
 
 /**
- * The claimed file in the format requested by the POST.
+ * The claimed file in the format requested by the POST. Sending the whole file may take 5 minutes in total, and one blocked piece 60 seconds. Past either limit the response stays incomplete and the download place is freed.
  */
 export const vGetAttachmentResponse = v.string();
 

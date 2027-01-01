@@ -22,7 +22,9 @@ router = fastapi.APIRouter()
         "tag or a different session for the same account cannot "
         "authorize release. A foreign request leaves the "
         "original operation and session untouched. Never log the"
-        " ID or file URL. No redirects, range resumes, HEAD "
+        " ID or file URL. Once claimed, sign-out, back-channel "
+        "logout and expiry do not stop the transfer. It ends "
+        "within 5 minutes. No redirects, range resumes, HEAD "
         "claims or retries. Errors carry no file or "
         "Content-Disposition header."
     ),
@@ -70,7 +72,10 @@ router = fastapi.APIRouter()
     responses={
         200: {
             "description": (
-                "The claimed file in the format requested by the POST."
+                "The claimed file in the format requested by the POST. "
+                "Sending the whole file may take 5 minutes in total, and one "
+                "blocked piece 60 seconds. Past either limit the response "
+                "stays incomplete and the download place is freed."
             ),
             "headers": {
                 "Cache-Control": {
@@ -80,6 +85,10 @@ router = fastapi.APIRouter()
                 "X-Content-Type-Options": {
                     "required": True,
                     "schema": {"type": "string", "const": "nosniff"},
+                },
+                "Content-Length": {
+                    "required": True,
+                    "schema": {"type": "integer", "minimum": 1},
                 },
                 "Content-Disposition": {
                     "required": True,
