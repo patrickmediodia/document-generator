@@ -3,6 +3,8 @@ import {getThumbnail} from '@/api/sdk.gen';
 import {failureOf} from '@/lib/api-failure';
 import {fetchWithin} from '@/lib/api-config';
 
+import {retryWhenBusy} from './retry-when-busy';
+
 async function request(id: string, signal: AbortSignal, check?: string) {
   const timeoutMs = 10_000;
   const maxBytes = 128 * 1024;
@@ -68,7 +70,7 @@ function pendingOrThrow(error: unknown): 'pending' {
   throw error;
 }
 
-export async function loadThumbnail(
+async function loadOnce(
   id: string,
   signal: AbortSignal,
   checkDistance: () => void,
@@ -97,4 +99,12 @@ export async function loadThumbnail(
     bitmap.close();
     return pendingOrThrow(error);
   }
+}
+
+export async function loadThumbnail(
+  id: string,
+  signal: AbortSignal,
+  checkDistance: () => void,
+): Promise<ImageBitmap | 'pending'> {
+  return retryWhenBusy(() => loadOnce(id, signal, checkDistance), signal);
 }
