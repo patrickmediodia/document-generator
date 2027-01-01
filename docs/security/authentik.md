@@ -217,13 +217,18 @@ the whole instance. Its Microsoft stand-in always refuses access.
    docker compose ps
    ```
 
-3. Wait for all three services to be healthy. Migrations can take longer
-   than the first health checks. As in [local trial step 2](#run-a-local-trial),
-   wait for the default flows and scope mappings at <http://localhost:18559>.
-   Apply each blueprint once. Stop on any validation failure, even if the
-   exit status is zero.
+3. Wait for all three services to be healthy, then run these commands. They
+   wait for authentik's own blueprints first. One applied later replaces the
+   trial's sign-in fields, even after the default flows appear. Stop on any
+   validation failure, even if the exit status is zero.
 
    ```sh
+   until docker compose exec -T worker ak shell -c '
+   from authentik.blueprints.models import BlueprintInstance as B
+   ready = B.objects.filter(name="Default - Authentication flow", status="successful")
+   raise SystemExit(not ready.exists() or B.objects.filter(status="unknown").exists())
+   ' >/dev/null 2>&1
+   do sleep 5; done
    for file in trial choices invited branding
    do
      docker compose cp "$config/$file.yaml" "worker:/blueprints/$file.yaml" || exit 1
