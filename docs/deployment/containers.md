@@ -133,7 +133,7 @@ docker compose -f docker/compose.yaml up --build --detach --wait app
 ```
 
 The app starts without waiting for a converter. A converter must connect
-before the app can prepare new blank previews or make filled PDF downloads.
+before the app can prepare new previews or make filled PDF downloads.
 
 ## Stop, update and go back
 
@@ -163,7 +163,8 @@ For an app run [from source](#from-source), follow the source steps instead.
 4. Let downloads finish, then stop the old app and converters.
 5. Run the install command in the new folder for the app and converters.
 6. Reload open tabs. Check both [fingerprint panels](../user-guide/using.md#compare-files)
-   on a known template, including when its preview fails.
+   on a known template, including when its preview fails. Some updates
+   [make every preview again](gallery.md#after-an-update).
 
 If you update a folder in place instead, as with `git pull`, move a `.env` file
 from the main folder into `docker/` before the install command. Compose silently ignores

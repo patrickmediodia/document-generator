@@ -29,15 +29,23 @@ found and when you uploaded it.
   the message has "Undo". For 30 days, everyone can restore it from "Recycle
   bin" or delete it there for good.
 
-Use the thumbnail to tell similar templates apart. It shows page one of
-the blank Word copy used for the PDF. Line breaks can differ. The app reads
-nearby thumbnails automatically, even before you open a card.
+Use the thumbnail to tell similar templates apart. It shows page one of the
+template [as you uploaded it](#preview-a-template). So a private value left in
+the file shows on its card, also to someone who is looking at your screen. The
+app reads nearby thumbnails automatically, even before you open a card.
 
 - A shaded block means the picture is in preparation or loading. If it stays
   there, scroll away and back or revisit the gallery to check again.
   If the picture still hasn’t appeared, reload the page later.
-- A document icon means the picture failed or is unavailable. For example,
-  the app skips uncertain page sizes and fields that could show saved text.
+- A document icon means the picture failed or is unavailable. The app also
+  leaves out the picture, but keeps the preview, for a document with:
+  - comments or tracked deletions
+  - a page size that it cannot be sure of, for example after a continuous
+    section break or a tracked change to the page setup
+  - a damaged content control
+  - a Word field that it cannot settle, which is rare. The preview can then
+    show another value than the saved one.
+
   You can still [open the preview](#preview-a-template) or use the form.
 
 For other errors, the page says why and what to do next. It follows your
@@ -58,10 +66,21 @@ characters to open the full fingerprint.
 
 ## Preview a template
 
-Select a card to see the whole document with blank fields. Text outside the
-fields stays in place. The app uses a [converter](pdf.md) to prepare a
-blank PDF after upload. Opening a card reads that copy without sending
-answers or saving a file. Page breaks can change when you fill in the form.
+Select a card to see the whole document as you uploaded it. The app uses a
+[converter](pdf.md) to prepare a PDF of it after upload. Opening a card reads
+that PDF without sending answers or saving a file.
+
+The preview and the thumbnail show what the file holds, and never your answers
+in the form:
+
+- The text, with each `{{name}}` as typed.
+- The text, date, choice or tick in each content control, and Word's prompts.
+- The result of each Word field as saved in the file, which can be old. Page
+  numbers and page counts are worked out.
+- Nothing for a `DATE` or `TIME` field without a saved result.
+
+Lines and page breaks can differ from Word and from the document that you
+download.
 
 - To read later pages, scroll inside the preview. With a keyboard, Tab to the
   document and use Page Down or Page Up.

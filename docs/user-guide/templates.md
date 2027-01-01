@@ -18,16 +18,18 @@ directory the server is started in. The server creates the directory. A
 data/
   templates.sqlite3     names, dates, fields and which files there are
   files/b8/b832002d…    each uploaded file, named by its fingerprint
-  gallery/              private blank PDFs, thumbnails and retry records
+  gallery/              private preview PDFs, thumbnails and retry records
   gallery.owner         identifies the app's gallery
   gallery.key           verifies gallery records
   restore.unfinished    only after an interrupted restore, until the next start
 ```
 
-With a converter, the app prepares blank PDFs and first-page thumbnails in
-the background after upload. It checks earlier active templates at startup.
-Both files keep fixed text and pictures, which may be private. The app never
-adds your answers or filled downloads to the gallery.
+With a converter, the app prepares a preview PDF and a first-page thumbnail of
+each template in the background after upload. It checks earlier active
+templates at startup. Both files show the
+[template as uploaded](using.md#preview-a-template), so they can hold private
+text and pictures, including values left in its fields. The app never adds your
+answers or filled downloads to the gallery.
 
 Only the user who runs the app can read the database and the files. The `files`
 folder may be a link, for example to a larger disk. Use a disk of the computer
@@ -88,7 +90,7 @@ filled. It can be restored, and comes back with a number behind its name if
 another template has that name by then. The app removes it for good after 30
 days, or at once when someone selects "Delete for good" there.
 
-Moving a template to the bin hides its blank PDF and thumbnail. The app
+Moving a template to the bin hides its preview PDF and thumbnail. The app
 checks both before reuse on restore. After permanent deletion or expiry,
 the files and retry records may stay on disk until cleanup succeeds.
 
