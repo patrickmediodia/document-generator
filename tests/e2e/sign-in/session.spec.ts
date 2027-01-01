@@ -3,78 +3,10 @@ import {expect} from '@playwright/test';
 import type {Browser, Page} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
-import {spawnConverter} from '../helpers/converter';
-import {chooseFile} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
-import {errorStatus, test as base} from '../helpers/page-errors';
-import {run, wordPackage} from '../helpers/word-file';
-
-// Prepares the stored preview and thumbnail of each template that is uploaded.
-const test = base.extend<{preparesFiles: undefined}>({
-  preparesFiles: [
-    async ({page}, use) => {
-      const converter = spawnConverter('pictures', page);
-      await converter.says('connected');
-      await use(undefined);
-      await converter.stop();
-    },
-    {auto: true},
-  ],
-});
-
-async function signInAtDex(provider: Page, account: string) {
-  await provider.getByLabel('Email Address').fill(`${account}@example.org`);
-  await provider.getByLabel('Password').fill('password');
-  await provider.getByRole('button', {name: 'Login'}).click();
-  if (account === 'outsider') {
-    await expect(provider.getByRole('alert')).toContainText('access');
-  } else {
-    await expect(
-      provider.getByRole('button', {name: 'Sign out'}),
-    ).toBeVisible();
-  }
-  await provider.close();
-}
-
-async function login(page: Page, account: string) {
-  const tab = page.context().waitForEvent('page');
-  await page
-    .getByRole('link', {name: 'Sign in (opens a new tab)'})
-    .press('Enter');
-  const provider = await tab;
-  expect(await provider.evaluate(() => window.opener === null)).toBe(true);
-  await signInAtDex(provider, account);
-}
-
-function parsePerson(user: unknown) {
-  if (user === null) {
-    return null;
-  }
-  if (
-    typeof user === 'object' &&
-    'name' in user &&
-    'is_administrator' in user &&
-    'account_tag' in user &&
-    typeof user.account_tag === 'string'
-  ) {
-    return {
-      name: user.name,
-      admin: user.is_administrator,
-      tag: user.account_tag,
-    };
-  }
-  throw new Error('Invalid user');
-}
-
-async function person(page: Page) {
-  const data = await page.evaluate(async (): Promise<unknown> =>
-    (await fetch('/api/session')).json(),
-  );
-  if (typeof data === 'object' && data !== null && 'person' in data) {
-    return parsePerson(data.person);
-  }
-  throw new Error('Expected a session');
-}
+import {errorStatus} from '../helpers/page-errors';
+import {test, upload} from '../helpers/pictured-uploads';
+import {login, person, signInAtDex, switchDexAccount} from '../helpers/sign-in';
 
 // Compare in memory. A failing assertion must never print an account tag.
 function sameAccount(left: string, right: string) {
@@ -91,51 +23,9 @@ async function member(page: Page) {
   return user.tag;
 }
 
-async function switchDexAccount(page: Page) {
-  // Keep the app session while asking Dex to prompt for another account.
-  await page.context().clearCookies({domain: '127.0.0.1'});
-  const tab = await page.context().newPage();
-  await tab.goto('/api/session/login');
-  return tab;
-}
-
 async function openForm(page: Page, name: string) {
   await page.getByRole('link', {name, exact: true}).click();
   await page.getByRole('button', {name: 'Use this template'}).click();
-}
-
-/** The status of the stored thumbnail of the template with this name. */
-async function thumbnailStatus(page: Page, name: string) {
-  const user = await person(page);
-  const headers = {'X-Document-Account': user?.tag ?? ''};
-  const list: unknown = await (
-    await page.request.get('/api/templates', {headers})
-  ).json();
-  const entry = new RegExp(`"id":"([^"]+)","name":"${name}"`, 'u');
-  const id = entry.exec(JSON.stringify(list))?.[1] ?? '';
-  const response = await page.request.get(`/api/templates/${id}/thumbnail`, {
-    headers: {...headers, 'X-Thumbnail': '1'},
-  });
-  return response.status();
-}
-
-/** A Word file with a page size, without which it gets no picture. */
-function sizedUpload(name: string) {
-  const size = '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>';
-  return {
-    name: `${name}.docx`,
-    mimeType: '',
-    buffer: wordPackage(`<w:p>${run(`${name} {{Client}}`)}</w:p>${size}`),
-  };
-}
-
-/** Uploads through the page, which gets the picture once it is ready. */
-async function upload(page: Page, name: string) {
-  const release = await holdRequests(page, '**/api/templates/*/thumbnail');
-  await chooseFile(page, sizedUpload(name));
-  await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
-  await expect.poll(async () => thumbnailStatus(page, name)).toBe(200);
-  release();
 }
 
 async function startForm(page: Page, name: string) {
@@ -365,7 +255,11 @@ test.describe('an expired session', () => {
     await page.goBack();
     await expectFreshHome(page);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(started);
-    expect(counts).toStrictEqual({staleReads: 0, submissions: 1, downloads: 0});
+    expect(counts).toStrictEqual({
+      staleReads: 0,
+      submissions: 1,
+      downloads: 0,
+    });
     await openForm(page, name);
     await expect(field).toHaveValue('');
     await field.fill('Fresh');
@@ -426,31 +320,6 @@ test('clears answers on a switch to a namesake during a download', async ({
   await page.goForward();
   await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue('');
   expect(saved).toStrictEqual([]);
-});
-
-test('shows a member the stored pictures of another person’s template', async ({
-  page,
-  browser,
-  baseURL,
-  browserName,
-}) => {
-  const name = `Pictures ${browserName}`;
-  await login(page, 'member');
-  await upload(page, name);
-  const other = await browser.newPage({baseURL: baseURL ?? ''});
-  await other.goto('/');
-  await login(other, 'other');
-  const card = other.getByRole('listitem').filter({hasText: name});
-  await expect
-    .poll(async () =>
-      card.evaluate((node) => node.querySelector('canvas')?.hidden),
-    )
-    .toBe(false);
-  await other.getByRole('link', {name, exact: true}).click();
-  await expect(other.getByRole('region', {name: 'Preview'})).toContainText(
-    'First page',
-  );
-  await other.close();
 });
 
 test('restarts an interrupted list when the gallery code arrives late', async ({
