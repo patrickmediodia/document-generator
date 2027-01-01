@@ -18,7 +18,16 @@ import {
 } from '@/lib/work-account';
 
 const logoutDeadlineMs = 10_000;
-const stillOut = 'You’re still signed out. Select Sign in to try again.';
+const ended =
+  'Your session ended. Unsaved answers were lost. Sign in again to start at home.';
+/** What Check again says on finding nobody. Why a sign-in failed stays. */
+const stillOut = new Map([
+  [undefined, 'You’re still signed out. Select Sign in to try again.'],
+  [
+    ended,
+    'You’re still signed out. Unsaved answers were lost. Select Sign in to try again.',
+  ],
+]);
 
 type Phase =
   | 'checking'
@@ -85,7 +94,11 @@ export class TabSession {
     if (this.state.phase === 'logoutFailed' && this.signingOut !== undefined) {
       this.signOut();
     } else {
-      this.check(this.state.phase === 'welcome' ? stillOut : undefined);
+      this.check(
+        this.state.phase === 'welcome'
+          ? stillOut.get(this.state.message)
+          : undefined,
+      );
     }
   };
   readonly signOut = (): void => {
@@ -380,10 +393,7 @@ export class TabSession {
       phase,
       generation: this.state.generation + 1,
       person: null,
-      message:
-        phase === 'welcome'
-          ? 'Your session ended. Unsaved answers were lost. Sign in again to start at home.'
-          : undefined,
+      message: phase === 'welcome' ? ended : undefined,
     });
   }
 }

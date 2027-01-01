@@ -38,9 +38,10 @@ function sessionOf(account: typeof person | null) {
 function open(
   session: () => Response,
   api: (name: string) => Response = () => Response.json({templates: []}),
+  address = '/',
 ) {
   stubColorScheme(false);
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', address);
   serveApi(api, session);
   render(<App />);
 }
@@ -80,8 +81,21 @@ test('replaces the ended-session warning once Check again finds nobody', async (
 
   fireEvent.click(screen.getByRole('button', {name: 'Check again'}));
 
-  await screen.findByText(stillOut);
+  await screen.findByText(
+    'You’re still signed out. Unsaved answers were lost. Select Sign in to try again.',
+  );
   expect(screen.queryByText(/Your session ended/u)).toBeNull();
+});
+
+test('keeps why a sign-in was refused after Check again', async () => {
+  const session = vi.fn<() => Response>(() => sessionOf(null));
+  open(session, undefined, '/?sign_in=not_allowed');
+  fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
+  await checked(session, 2);
+
+  expect(screen.getByRole('alert').textContent).toContain(
+    'This account doesn’t have access.',
+  );
 });
 
 async function signOut() {
