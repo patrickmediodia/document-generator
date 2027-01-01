@@ -6,8 +6,9 @@ are ready. This version lets you [test the API](authentik.md#run-a-local-trial).
 Deploy the matching page and API together. Older clients that expect the
 file in a signed-in POST response cannot download it.
 
-Only a local app with sign-in off serves stored blank PDFs and thumbnails.
-Both can contain private text and pictures. Under `/api/templates/{template_id}`,
+Stored blank PDFs and thumbnails can contain private text and pictures. With
+sign-in off, only the app on this computer serves them. With sign-in on, every
+signed-in member can read them for any active template. Under `/api/templates/{template_id}`,
 the page sends `X-Preview: 1` for `GET /preview` and `X-Thumbnail: 1` for
 `GET /thumbnail`. For either file, it repeats the GET with `X-Preview-Check`
 set to the returned ETag. Only 204 allows display. Closing a preview or
@@ -16,8 +17,11 @@ hiding a card cannot recall copies already released.
 With sign-in configured, the app checks the source, session and
 `X-Document-Account` before both [filled downloads](../user-guide/templates.md#filling).
 The same checks apply to previews and thumbnails, including ranges and
-display checks. Even a valid account gets 403 `request_not_allowed` before file
-lookup. Losing contact with the provider never enables local previews.
+display checks, before file lookup. The app checks the session again before
+the first byte, each range, each display check and each further piece. Sign-out,
+back-channel logout and expiry stop a running transfer. A preview's ETag works
+only in the session that received it. Losing contact with the provider never
+enables local previews.
 
 ## Prepare a shared installation
 
@@ -123,6 +127,10 @@ installation 20. A request above either limit returns 503. See
 A blocked send times out after 60 seconds, and sending one whole file after
 5 minutes. Sign-out and expiry do not stop a download that the browser has
 claimed.
+
+Stored previews, thumbnails and their display checks have their own places,
+with the same two numbers, so that browsing never takes a place from saving.
+Each ends within 60 seconds.
 
 Before updating or reverting, block new requests, let active transfers
 finish and keep shared access and sign-in off. Switch both components

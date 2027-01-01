@@ -116,6 +116,7 @@ export default process.env.DOCGEN_TEST_SIGN_IN === '1'
         cwd: '../../backend/api',
         command:
           'uv run --locked uvicorn app.main:app --no-access-log --host 127.0.0.1 --port 18557',
+        env: {DOCGEN_CONVERTER_FOLDERS: converterFolder},
         port: 18557,
       },
     })

@@ -3,10 +3,24 @@ import {expect} from '@playwright/test';
 import type {Browser, Page} from '@playwright/test';
 
 import {recordAnnouncements} from '../helpers/announced';
-import {chooseFile, wordUpload} from '../helpers/files';
+import {spawnConverter} from '../helpers/converter';
+import {chooseFile} from '../helpers/files';
 import {holdRequests} from '../helpers/hold-requests';
-import {errorStatus, test} from '../helpers/page-errors';
-import {pdfResponse} from '../helpers/preview-route';
+import {errorStatus, test as base} from '../helpers/page-errors';
+import {run, wordPackage} from '../helpers/word-file';
+
+// Prepares the stored preview and thumbnail of each template that is uploaded.
+const test = base.extend<{preparesFiles: undefined}>({
+  preparesFiles: [
+    async ({page}, use) => {
+      const converter = spawnConverter('pictures', page);
+      await converter.says('connected');
+      await use(undefined);
+      await converter.stop();
+    },
+    {auto: true},
+  ],
+});
 
 async function signInAtDex(provider: Page, account: string) {
   await provider.getByLabel('Email Address').fill(`${account}@example.org`);
@@ -90,9 +104,43 @@ async function openForm(page: Page, name: string) {
   await page.getByRole('button', {name: 'Use this template'}).click();
 }
 
+/** The status of the stored thumbnail of the template with this name. */
+async function thumbnailStatus(page: Page, name: string) {
+  const user = await person(page);
+  const headers = {'X-Document-Account': user?.tag ?? ''};
+  const list: unknown = await (
+    await page.request.get('/api/templates', {headers})
+  ).json();
+  const entry = new RegExp(`"id":"([^"]+)","name":"${name}"`, 'u');
+  const id = entry.exec(JSON.stringify(list))?.[1] ?? '';
+  const response = await page.request.get(`/api/templates/${id}/thumbnail`, {
+    headers: {...headers, 'X-Thumbnail': '1'},
+  });
+  return response.status();
+}
+
+/** A Word file with a page size, without which it gets no picture. */
+function sizedUpload(name: string) {
+  const size = '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>';
+  return {
+    name: `${name}.docx`,
+    mimeType: '',
+    buffer: wordPackage(`<w:p>${run(`${name} {{Client}}`)}</w:p>${size}`),
+  };
+}
+
+/** Uploads through the page, which gets the picture once it is ready. */
+async function upload(page: Page, name: string) {
+  const release = await holdRequests(page, '**/api/templates/*/thumbnail');
+  await chooseFile(page, sizedUpload(name));
+  await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
+  await expect.poll(async () => thumbnailStatus(page, name)).toBe(200);
+  release();
+}
+
 async function startForm(page: Page, name: string) {
   await login(page, 'member');
-  await chooseFile(page, wordUpload(`${name}.docx`, `${name} {{Client}}`));
+  await upload(page, name);
   await openForm(page, name);
   await page.getByRole('textbox', {name: 'Client'}).fill('Unsent');
 }
@@ -116,18 +164,7 @@ async function refuseAfterSwitch(
   expect(data).toMatchObject({code: 'account_changed'});
 }
 
-test.beforeEach(async ({context, page}) => {
-  // Members are refused stored files, and browsers log each refusal.
-  await context.route('**/api/templates/*/thumbnail', async (route) =>
-    route.fulfill({contentType: 'text/plain', body: 'No picture'}),
-  );
-  await context.route('**/api/templates/*/preview', async (route) =>
-    route.fulfill(
-      route.request().headers()['x-preview-check'] === undefined
-        ? pdfResponse()
-        : {status: 204},
-    ),
-  );
+test.beforeEach(async ({page}) => {
   await page.goto('/');
 });
 
@@ -391,6 +428,31 @@ test('clears answers on a switch to a namesake during a download', async ({
   expect(saved).toStrictEqual([]);
 });
 
+test('shows a member the stored pictures of another person’s template', async ({
+  page,
+  browser,
+  baseURL,
+  browserName,
+}) => {
+  const name = `Pictures ${browserName}`;
+  await login(page, 'member');
+  await upload(page, name);
+  const other = await browser.newPage({baseURL: baseURL ?? ''});
+  await other.goto('/');
+  await login(other, 'other');
+  const card = other.getByRole('listitem').filter({hasText: name});
+  await expect
+    .poll(async () =>
+      card.evaluate((node) => node.querySelector('canvas')?.hidden),
+    )
+    .toBe(false);
+  await other.getByRole('link', {name, exact: true}).click();
+  await expect(other.getByRole('region', {name: 'Preview'})).toContainText(
+    'First page',
+  );
+  await other.close();
+});
+
 test('restarts an interrupted list when the gallery code arrives late', async ({
   page,
 }) => {
@@ -617,8 +679,7 @@ test.describe('sign-out retry', () => {
   }) => {
     await login(page, 'member');
     const name = `Retry ${browserName}`;
-    await chooseFile(page, wordUpload(`${name}.docx`, `${name} {{Client}}`));
-    await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
+    await upload(page, name);
     await page.route(
       '/api/session/logout',
       async (route) => {

@@ -13,6 +13,8 @@ from app.authentication import installation
 from app.web import exception_handlers
 from app.web import local_source
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
 
 class Access:
     """Installs the login cookie and settings for one server lifetime."""
@@ -44,7 +46,7 @@ class Access:
                     https_only=True,
                 )
         if _preview(request):
-            if not local_source.permits_preview(request):
+            if not site and not local_source.permits_preview(request):
                 denied = exception_handlers.refusal(
                     api_models.ErrorCode.REQUEST_NOT_ALLOWED,
                     "Open the preview on the local app with sign-in off.",
@@ -105,6 +107,10 @@ def _denial(
     request: fastapi.Request, site: installation.Installation
 ) -> fastapi.Response | None:
     path = request.scope["path"]
+    # A path with a line break still reaches its route, but no rule below
+    # that matches on the path.
+    if _CONTROL.search(path):
+        return fastapi.Response(status_code=404)
     if path == "/api/health" and request.method == "GET":
         return None
     if not _source(request, site.config.address):

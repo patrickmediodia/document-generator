@@ -1,14 +1,12 @@
 """Checks who may claim a signed-in save, and how many can be in progress."""
 
 import asyncio
-from collections.abc import Iterator, Mapping
 import concurrent.futures
 import contextlib
 import json
 import logging
 import pathlib
 import queue
-import re
 import threading
 import time
 
@@ -26,15 +24,10 @@ from app import api_models
 from app import main
 from app.authentication import downloads
 from app.web import attachment
+from authentication import members
 from authentication import provider
 
-_FRAME = {
-    "sec-fetch-site": "same-origin",
-    "sec-fetch-mode": "navigate",
-    "sec-fetch-dest": "iframe",
-}
-_ANSWERS = {"format": "word", "answers": {"name:a": "Private"}}
-_PDF = {**_ANSWERS, "format": "pdf"}
+_PDF = {**members.ANSWERS, "format": "pdf"}
 
 
 def _refused(response: httpx2.Response, status: int, code: str) -> None:
@@ -90,47 +83,9 @@ def _template(site: testclient.TestClient, issuer: provider.Provider) -> str:
     return _upload(site, issuer)
 
 
-def _sign_in(
-    site: testclient.TestClient,
-    issuer: provider.Provider,
-    subject: str = "subject-1",
-) -> None:
-    issuer.claims["sub"] = subject
-    assert issuer.login(site) == "/"
-    session = api_models.Session.model_validate_json(
-        site.get("/api/session").content
-    )
-    assert session.person
-    site.headers.update(
-        {
-            "origin": provider.ADDRESS,
-            "X-Document-Account": session.person.account_tag,
-        }
-    )
-
-
-def _limit(
-    monkeypatch: pytest.MonkeyPatch, per_person: int, overall: int
-) -> None:
-    for name, value in (("_PER_PERSON", per_person), ("", overall)):
-        monkeypatch.setenv("DOCGEN_SIGNED_IN_TRANSFERS" + name, str(value))
-
-
 @pytest.fixture(name="two_places")
 def _two_places(monkeypatch: pytest.MonkeyPatch) -> None:
-    _limit(monkeypatch, 2, 2)
-
-
-@contextlib.contextmanager
-def _started(
-    data_directory: pathlib.Path,
-) -> Iterator[testclient.TestClient]:
-    with testclient.TestClient(
-        apps.create(data_directory),
-        base_url=provider.ADDRESS,
-        follow_redirects=False,
-    ) as site:
-        yield site
+    members.limit(monkeypatch, 2, 2)
 
 
 def _upload(
@@ -138,40 +93,18 @@ def _upload(
     issuer: provider.Provider,
     filename: str = "Réport?.docx",
 ) -> str:
-    _sign_in(site, issuer)
+    members.sign_in(site, issuer)
     template = api_models.Template.model_validate_json(
         stores.upload(site, filename=filename).content
     )
     return f"/api/templates/{template.id}"
 
 
-@contextlib.contextmanager
-def _ready(
-    site: testclient.TestClient,
-    url: str,
-    body: Mapping[str, object] | None = None,
-) -> Iterator[tuple[str, Iterator[bytes]]]:
-    with site.stream("POST", url, json=body or _ANSWERS) as response:
-        assert response.status_code == 200
-        assert response.headers["content-type"].startswith("text/plain")
-        assert response.headers["cache-control"] == "no-store"
-        assert "content-encoding" not in response.headers
-        assert response.headers["x-accel-buffering"] == "no"
-        stream = response.iter_bytes()
-        match = re.fullmatch(
-            rb"ready ([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-"
-            rb"[89ab][0-9a-f]{3}-[0-9a-f]{12})\n",
-            next(stream),
-        )
-        assert match
-        yield "/api/downloads/" + match[1].decode(), stream
-
-
 def test_word(site: testclient.TestClient, template: str) -> None:
     """Releases one file with a safe UTF-8 name to the original browser."""
-    with _ready(site, template + "/documents") as (path, stream):
+    with members.ready(site, template + "/documents") as (path, stream):
         site.headers.clear()
-        file = site.get(path, headers=_FRAME)
+        file = site.get(path, headers=members.FRAME)
         assert file.status_code == 200
         assert file.headers["content-type"] == stores.DOCX
         assert file.headers["cache-control"] == "no-store"
@@ -183,52 +116,54 @@ def test_word(site: testclient.TestClient, template: str) -> None:
         )
         assert filled.shown(filled.part(file.content)) == "Private"
         assert list(stream) == [b"released\n"]
-        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+        _refused(
+            site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
+        )
 
 
 def test_source(site: testclient.TestClient, template: str) -> None:
     """Rejects missing, repeated or foreign navigation headers."""
-    with _ready(site, template + "/documents") as (path, stream):
+    with members.ready(site, template + "/documents") as (path, stream):
         site.headers.clear()
-        for header in _FRAME:
-            partial = _FRAME.copy()
+        for header in members.FRAME:
+            partial = members.FRAME.copy()
             value = partial.pop(header)
             for headers in (
                 list(partial.items()),
-                [*_FRAME.items(), (header, value)],
+                [*members.FRAME.items(), (header, value)],
             ):
                 _refused(
                     site.get(path, headers=headers), 403, "request_not_allowed"
                 )
-        for header in (*_FRAME, "origin", "host"):
+        for header in (*members.FRAME, "origin", "host"):
             _refused(
-                site.get(path, headers=_FRAME | {header: "foreign"}),
+                site.get(path, headers=members.FRAME | {header: "foreign"}),
                 403,
                 "request_not_allowed",
             )
-        assert site.head(path, headers=_FRAME).status_code != 200
+        assert site.head(path, headers=members.FRAME).status_code != 200
         for invalid in (
             "bad",
             path.split("/")[-1].replace("-", ""),
             "00000000-0000-4000-8000-000000000000",
         ):
             _refused(
-                site.get("/api/downloads/" + invalid, headers=_FRAME),
+                site.get("/api/downloads/" + invalid, headers=members.FRAME),
                 404,
                 "attachment_unavailable",
             )
         for suffix in ("/", "/more"):
             _refused(
-                site.get(path + suffix, headers=_FRAME),
+                site.get(path + suffix, headers=members.FRAME),
                 404,
                 "attachment_unavailable",
             )
         _refused(
-            site.get(path, headers=_FRAME | {"range": "bytes=0-12"}),
+            site.get(path, headers=members.FRAME | {"range": "bytes=0-12"}),
             404,
             "attachment_unavailable",
         )
-        assert site.get(path, headers=_FRAME).status_code == 200
+        assert site.get(path, headers=members.FRAME).status_code == 200
         assert list(stream) == [b"released\n"]
 
 
@@ -236,7 +171,7 @@ def test_cookies(
     site: testclient.TestClient, template: str, issuer: provider.Provider
 ) -> None:
     """Another session cannot consume the file, even for the same user."""
-    with _ready(site, template + "/documents") as (path, stream):
+    with members.ready(site, template + "/documents") as (path, stream):
         original = "__Host-session=" + site.cookies["__Host-session"]
         site.cookies.clear()
         for values in (
@@ -246,7 +181,7 @@ def test_cookies(
             [original + "; " + original],
         ):
             headers = [
-                *_FRAME.items(),
+                *members.FRAME.items(),
                 *(("cookie", value) for value in values),
             ]
             _refused(site.get(path, headers=headers), 401, "login_required")
@@ -254,11 +189,15 @@ def test_cookies(
             issuer.claims["sub"] = subject
             assert issuer.login(site) == "/"
             _refused(
-                site.get(path, headers=_FRAME), 404, "attachment_unavailable"
+                site.get(path, headers=members.FRAME),
+                404,
+                "attachment_unavailable",
             )
             assert site.get("/api/session").json()["person"]
         assert (
-            site.get(path, headers=_FRAME | {"cookie": original}).status_code
+            site.get(
+                path, headers=members.FRAME | {"cookie": original}
+            ).status_code
             == 200
         )
         assert list(stream) == [b"released\n"]
@@ -277,8 +216,11 @@ def test_pdf(issuer: provider.Provider, data_directory: pathlib.Path) -> None:
     ):
         template = _upload(site, issuer)
         converter_stand_in.wait_for_converter(site)
-        with _ready(site, template + "/documents", _PDF) as (path, stream):
-            file = site.get(path, headers=_FRAME)
+        with members.ready(site, template + "/documents", _PDF) as (
+            path,
+            stream,
+        ):
+            file = site.get(path, headers=members.FRAME)
             assert file.headers["content-type"] == "application/pdf"
             assert file.headers["content-disposition"].endswith(".pdf")
             assert file.content == converter_stand_in.PDF
@@ -290,18 +232,22 @@ def test_stale_client(
 ) -> None:
     """A client that waits for a binary POST gets only an expired status."""
     monkeypatch.setattr(downloads, "CLAIM_SECONDS", 0.1)
-    with _ready(site, template + "/documents") as (path, stream):
+    with members.ready(site, template + "/documents") as (path, stream):
         assert list(stream) == [b"expired\n"]
-        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+        _refused(
+            site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
+        )
 
 
 @pytest.mark.usefixtures("two_places")
 def test_disconnect(site: testclient.TestClient, template: str) -> None:
     """Dropping the open stream cancels its claim and frees its place."""
     for _ in range(3):
-        with _ready(site, template + "/documents") as (path, _):
+        with members.ready(site, template + "/documents") as (path, _):
             pass
-        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+        _refused(
+            site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
+        )
 
 
 @pytest.mark.usefixtures("two_places")
@@ -310,21 +256,24 @@ def test_logout(
 ) -> None:
     """Logout ends both pending claims at once and frees their places."""
     url = template + "/documents"
-    with _ready(site, url) as (first, one), _ready(site, url) as (second, two):
+    with (
+        members.ready(site, url) as (first, one),
+        members.ready(site, url) as (second, two),
+    ):
         assert first != second
         cookie = "__Host-session=" + site.cookies["__Host-session"]
         assert site.post("/api/session/logout").status_code == 204
         start = time.monotonic()
         for path, stream in ((first, one), (second, two)):
             _refused(
-                site.get(path, headers=_FRAME | {"cookie": cookie}),
+                site.get(path, headers=members.FRAME | {"cookie": cookie}),
                 401,
                 "login_required",
             )
             assert list(stream) == [b"expired\n"]
         assert time.monotonic() - start < downloads.CLAIM_SECONDS / 3
         assert issuer.login(site) == "/"
-        with _ready(site, url), _ready(site, url):
+        with members.ready(site, url), members.ready(site, url):
             pass
 
 
@@ -336,7 +285,7 @@ async def _save(
 ) -> None:
     """Posts a save whose stream stays on its first line until told."""
     requests: list[types.Message] = [
-        {"type": "http.request", "body": json.dumps(_ANSWERS).encode()}
+        {"type": "http.request", "body": json.dumps(members.ANSWERS).encode()}
     ]
 
     async def receive() -> types.Message:
@@ -379,8 +328,10 @@ def test_claim_once(site: testclient.TestClient, template: str) -> None:
         _save, site, template + "/documents", ready, resume
     )
     path = "/api/downloads/" + ready.get(timeout=10)
-    assert site.get(path, headers=_FRAME).status_code == 200
-    _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
+    assert site.get(path, headers=members.FRAME).status_code == 200
+    _refused(
+        site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
+    )
     resume.set()
     save.result(timeout=10)
 
@@ -397,7 +348,7 @@ def test_body_outside_schema(
     """Gets 422 without a place, even when none is free."""
     url = template + "/documents"
     unknown = "/api/templates/00000000-0000-4000-8000-000000000000/documents"
-    with _ready(site, url), _ready(site, url):
+    with members.ready(site, url), members.ready(site, url):
         for target in (url, unknown):
             _refused(site.post(target, json=body), 422, "invalid_request")
 
@@ -410,24 +361,25 @@ def test_expiry(
 ) -> None:
     """Applies the full session lifetime at both admission and release."""
     url = template + "/documents"
-    with _ready(site, url) as (path, stream):
+    with members.ready(site, url) as (path, stream):
         site.headers["cookie"] = (
             "__Host-session=" + site.cookies["__Host-session"]
         )
         monkeypatch.setattr(time, "time", lambda: issuer.now + 43200)
-        _refused(site.get(path, headers=_FRAME), 401, "login_required")
-        _refused(site.post(url, json=_ANSWERS), 401, "login_required")
+        _refused(site.get(path, headers=members.FRAME), 401, "login_required")
+        _refused(site.post(url, json=members.ANSWERS), 401, "login_required")
         assert list(stream) == [b"expired\n"]
 
 
 def test_competing(site: testclient.TestClient, template: str) -> None:
     """Only one simultaneous GET can release the file."""
     with (
-        _ready(site, template + "/documents") as (path, stream),
+        members.ready(site, template + "/documents") as (path, stream),
         concurrent.futures.ThreadPoolExecutor(max_workers=2) as workers,
     ):
         requests = [
-            workers.submit(site.get, path, headers=_FRAME) for _ in range(2)
+            workers.submit(site.get, path, headers=members.FRAME)
+            for _ in range(2)
         ]
         winner, loser = sorted(
             (f.result() for f in requests), key=lambda r: r.status_code
@@ -441,12 +393,15 @@ def test_competing(site: testclient.TestClient, template: str) -> None:
 def test_capacity(site: testclient.TestClient, template: str) -> None:
     """Counts pending and claimed results until even a stalled transfer ends."""
     url = template + "/documents"
-    with _ready(site, url) as (first, one), _ready(site, url) as (_, two):
-        with site.stream("GET", first, headers=_FRAME) as transfer:
+    with (
+        members.ready(site, url) as (first, one),
+        members.ready(site, url) as (_, two),
+    ):
+        with site.stream("GET", first, headers=members.FRAME) as transfer:
             assert transfer.status_code == 200
             assert list(one) == [b"released\n"]
             _refused(site.post(url, json=_PDF), 503, "server_busy")
-        with _ready(site, url):
+        with members.ready(site, url):
             assert site.post("/api/session/logout").status_code == 204
             assert list(two) == [b"expired\n"]
 
@@ -459,7 +414,7 @@ _EVERYONE = "Many documents are being made just now. Try again in a minute."
 
 
 def _busy(site: testclient.TestClient, url: str, message: str) -> None:
-    response = site.post(url, json=_ANSWERS)
+    response = site.post(url, json=members.ANSWERS)
     _refused(response, 503, "server_busy")
     assert response.json()["message"] == message
 
@@ -470,15 +425,15 @@ def test_person_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Counts one person's saves across sessions, and nobody else's."""
-    _limit(monkeypatch, 2, 10)
-    with _started(data_directory) as site:
+    members.limit(monkeypatch, 2, 10)
+    with members.started(data_directory) as site:
         url = _upload(site, issuer) + "/documents"
-        with _ready(site, url):
-            _sign_in(site, issuer)
-            with _ready(site, url):
+        with members.ready(site, url):
+            members.sign_in(site, issuer)
+            with members.ready(site, url):
                 _busy(site, url, _OWN)
-                _sign_in(site, issuer, "subject-2")
-                with _ready(site, url):
+                members.sign_in(site, issuer, "subject-2")
+                with members.ready(site, url):
                     pass
 
 
@@ -488,15 +443,15 @@ def test_overall_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Says only that it is busy, after checking the person's own limit."""
-    _limit(monkeypatch, 2, 3)
-    with _started(data_directory) as site:
+    members.limit(monkeypatch, 2, 3)
+    with members.started(data_directory) as site:
         url = _upload(site, issuer) + "/documents"
-        with _ready(site, url), _ready(site, url):
-            _sign_in(site, issuer, "subject-2")
-            with _ready(site, url):
-                _sign_in(site, issuer, "subject-3")
+        with members.ready(site, url), members.ready(site, url):
+            members.sign_in(site, issuer, "subject-2")
+            with members.ready(site, url):
+                members.sign_in(site, issuer, "subject-3")
                 _busy(site, url, _EVERYONE)
-                _sign_in(site, issuer)
+                members.sign_in(site, issuer)
                 _busy(site, url, _OWN)
 
 
@@ -506,21 +461,21 @@ def test_limits_above_twenty(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Refuses at exactly the configured numbers, then frees every place."""
-    _limit(monkeypatch, 25, 30)
+    members.limit(monkeypatch, 25, 30)
     monkeypatch.setattr(downloads, "CLAIM_SECONDS", 300)
-    with _started(data_directory) as site:
+    with members.started(data_directory) as site:
         url = _upload(site, issuer) + "/documents"
         with contextlib.ExitStack() as saves:
             for _ in range(25):
-                saves.enter_context(_ready(site, url))
+                saves.enter_context(members.ready(site, url))
             _busy(site, url, _OWN)
-            _sign_in(site, issuer, "subject-2")
+            members.sign_in(site, issuer, "subject-2")
             for _ in range(5):
-                saves.enter_context(_ready(site, url))
+                saves.enter_context(members.ready(site, url))
             _busy(site, url, _EVERYONE)
-        with _ready(site, url):
-            _sign_in(site, issuer)
-            with _ready(site, url):
+        with members.ready(site, url):
+            members.sign_in(site, issuer)
+            with members.ready(site, url):
                 pass
 
 
@@ -535,7 +490,7 @@ def test_restart(
     ) as site:
         template = _upload(site, issuer)
         cookie = "__Host-session=" + site.cookies["__Host-session"]
-        with _ready(site, template + "/documents") as (path, _):
+        with members.ready(site, template + "/documents") as (path, _):
             pass
     with testclient.TestClient(
         apps.create(data_directory),
@@ -543,13 +498,15 @@ def test_restart(
         follow_redirects=False,
     ) as restarted:
         _refused(
-            restarted.get(path, headers=_FRAME | {"cookie": cookie}),
+            restarted.get(path, headers=members.FRAME | {"cookie": cookie}),
             401,
             "login_required",
         )
         assert issuer.login(restarted) == "/"
         _refused(
-            restarted.get(path, headers=_FRAME), 404, "attachment_unavailable"
+            restarted.get(path, headers=members.FRAME),
+            404,
+            "attachment_unavailable",
         )
 
 
@@ -560,9 +517,9 @@ def test_logs(
     caplog.clear()
     with (
         caplog.at_level(logging.DEBUG, logger="uvicorn"),
-        _ready(site, template + "/documents") as (path, stream),
+        members.ready(site, template + "/documents") as (path, stream),
     ):
-        file = site.get(path, headers=_FRAME)
+        file = site.get(path, headers=members.FRAME)
         assert list(stream) == [b"released\n"]
         logs = " ".join(
             record.getMessage()
@@ -588,7 +545,7 @@ async def _fetch(
     async def receive() -> types.Message:
         return {"type": "http.request", "body": b""}
 
-    headers = _FRAME | {
+    headers = members.FRAME | {
         "host": "app.example.org",
         "cookie": "__Host-session=" + site.cookies["__Host-session"],
     }
@@ -625,11 +582,11 @@ def test_total_deadline(
 
     url = template + "/documents"
     assert site.portal
-    with _ready(site, url) as (path, stream):
+    with members.ready(site, url) as (path, stream):
         transfer = site.portal.start_task_soon(_fetch, site, path, slowly)
         assert list(stream) == [b"released\n"]
         assert isinstance(transfer.exception(timeout=10), TimeoutError)
-    with _ready(site, url), _ready(site, url):
+    with members.ready(site, url), members.ready(site, url):
         pass
 
 
@@ -645,7 +602,7 @@ def test_logout_after_claim(site: testclient.TestClient, template: str) -> None:
         await concurrency.run_in_threadpool(resume.wait, 10)
 
     assert site.portal
-    with _ready(site, template + "/documents") as (path, stream):
+    with members.ready(site, template + "/documents") as (path, stream):
         transfer = site.portal.start_task_soon(_fetch, site, path, pause)
         assert started.wait(10)
         assert list(stream) == [b"released\n"]
@@ -666,12 +623,14 @@ def test_stalled_send(
     monkeypatch.setattr(downloads, "SEND_SECONDS", 0.05)
     url = template + "/documents"
     assert site.portal
-    with _ready(site, url) as (path, stream):
+    with members.ready(site, url) as (path, stream):
         transfer = site.portal.start_task_soon(_fetch, site, path, _stall)
         assert list(stream) == [b"released\n"]
         assert isinstance(transfer.exception(timeout=3), TimeoutError)
-        _refused(site.get(path, headers=_FRAME), 404, "attachment_unavailable")
-    with _ready(site, url), _ready(site, url):
+        _refused(
+            site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
+        )
+    with members.ready(site, url), members.ready(site, url):
         pass
 
 
@@ -680,8 +639,8 @@ def test_reserved_name(
 ) -> None:
     """A Windows device name cannot become the suggested file name."""
     template = _upload(site, issuer, "NUL.docx")
-    with _ready(site, template + "/documents") as (path, stream):
-        file = site.get(path, headers=_FRAME)
+    with members.ready(site, template + "/documents") as (path, stream):
+        file = site.get(path, headers=members.FRAME)
         assert file.headers["content-disposition"].endswith("'_NUL.docx")
         assert list(stream) == [b"released\n"]
 
@@ -692,9 +651,11 @@ def test_invalid_answers(site: testclient.TestClient, template: str) -> None:
     url = template + "/documents"
     for _ in range(2):
         _refused(
-            site.post(url, json={**_ANSWERS, "answers": {"name:a": True}}),
+            site.post(
+                url, json={**members.ANSWERS, "answers": {"name:a": True}}
+            ),
             422,
             "invalid_answers",
         )
-    with _ready(site, url), _ready(site, url):
+    with members.ready(site, url), members.ready(site, url):
         pass

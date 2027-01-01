@@ -176,18 +176,29 @@ export const getPreviewQueryKey = (options: Options<GetPreviewData>) =>
  *
  * Returns the stored blank PDF without content coding. It has at most 25 MiB.
  * Supply no answers, query or body. This read never starts conversion.
- * Available only on a local installation with sign-in off. Check the local
- * Host and browser source first. With sign-in configured, enforce normal
- * access checks and refuse even a valid session before disclosing file
- * information. This includes display checks and range requests.
- * Before each release, verify local access, the active template version
- * and its current rendering recipe. Stop sending
+ * With sign-in off, only the app on this computer may read. Check the local
+ * Host and browser source first.
+ * With sign-in on, every signed-in member may read this file of any active
+ * template. Require the configured public host, a live session and the
+ * matching X-Document-Account header. Origin, when present, must be the
+ * public origin, and Sec-Fetch-Site, when present, must be same-origin.
+ * In both modes, check access before looking up the template or its file.
+ * This includes display checks and range requests.
+ * Before each release, verify access, the active template version
+ * and its current rendering recipe. A release is a response start, a display
+ * check or a further piece of the body. With sign-in on, access means the
+ * same live session and account that began the request. Sign-out,
+ * back-channel logout or expiry stops a running transfer before its next
+ * piece and frees its transfer slot. Stop sending
  * if these checks fail. All responses carry Cache-Control: no-store,
  * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
  * Omit Content-Disposition.
  *
  * Pin one immutable file per response. Set a strong opaque ETag that changes
- * with the bytes, active version, recipe or local access context.
+ * with the bytes, active version, recipe or access context. With sign-in on,
+ * the session is part of that context, so a tag works only in the session
+ * that received it. X-Preview-Check with a tag from another session,
+ * also a new one of the same account, gets 409 preview_unavailable.
  * Never expose a session credential or source fingerprint.
  * Before display, send X-Preview-Check on this same GET with the original
  * ETag and access headers. Accept only 204. Otherwise cancel and clear the
@@ -228,18 +239,29 @@ export const getThumbnailQueryKey = (options: Options<GetThumbnailData>) =>
  * the PDF. It omits field defaults, placeholders and answers. Send the
  * full PNG without content coding. Ignore Range and If-Range on file reads.
  * Supply no answers, query or body. This read never starts conversion.
- * Available only on a local installation with sign-in off. Check the local
- * Host and browser source first. With sign-in configured, enforce normal
- * access checks and refuse even a valid session before disclosing file
- * information. This includes display checks and range requests.
- * Before each release, verify local access, the active template version
- * and its current rendering recipe. Stop sending
+ * With sign-in off, only the app on this computer may read. Check the local
+ * Host and browser source first.
+ * With sign-in on, every signed-in member may read this file of any active
+ * template. Require the configured public host, a live session and the
+ * matching X-Document-Account header. Origin, when present, must be the
+ * public origin, and Sec-Fetch-Site, when present, must be same-origin.
+ * In both modes, check access before looking up the template or its file.
+ * This includes display checks and range requests.
+ * Before each release, verify access, the active template version
+ * and its current rendering recipe. A release is a response start, a display
+ * check or a further piece of the body. With sign-in on, access means the
+ * same live session and account that began the request. Sign-out,
+ * back-channel logout or expiry stops a running transfer before its next
+ * piece and frees its transfer slot. Stop sending
  * if these checks fail. All responses carry Cache-Control: no-store,
  * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
  * Omit Content-Disposition.
  *
  * Pin one immutable file per response. Set a strong opaque ETag that changes
- * with the bytes, active version, recipe or local access context.
+ * with the bytes, active version, recipe or access context. With sign-in on,
+ * the session is part of that context, so a tag works only in the session
+ * that received it. X-Preview-Check with a tag from another session,
+ * also a new one of the same account, gets 409 preview_unavailable.
  * Never expose a session credential or source fingerprint.
  * Before display, send X-Preview-Check on this same GET with the original
  * ETag and access headers. Accept only 204. Otherwise cancel and clear the

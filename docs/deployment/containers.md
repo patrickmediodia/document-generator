@@ -75,7 +75,7 @@ delivery. Active fills plus waiting places give 60 places by default. The
 | `DOCGEN_FILL_WAIT_SECONDS` | Seconds waiting for a fill | 1–10 | 10 |
 | `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF and PNG responses in flight | 1–4 | 4 |
 | `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5 or more | 10 |
-| `DOCGEN_SIGNED_IN_TRANSFERS` | Signed-in downloads in progress | 1 or more | 20 |
+| `DOCGEN_SIGNED_IN_TRANSFERS` | Signed-in transfers of each kind | 1 or more | 20 |
 | `DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` | The same for one person | 1 or more | 5 |
 
 Values above the defaults were not measured. To estimate the memory for the
@@ -89,18 +89,24 @@ fills can serve them within 10 seconds.
 PDF range or thumbnail uses one of these transfers until sending ends. All
 templates share this limit. Display checks and saves use none.
 
-The two `DOCGEN_SIGNED_IN_` settings apply only with sign-in on. Each Word or
-PDF save uses one download until its file is sent, and all of a person's
-sessions count together. The personal limit may not be above the overall one,
-or the app does not start. A full queue or a full set of transfers gives 503
-`server_busy` for the next request of that kind.
+The two `DOCGEN_SIGNED_IN_` settings apply only with sign-in on. Each sets the
+limit of two separate pools:
+
+- **Downloads.** Each Word or PDF save uses one place until its file is sent.
+- **Stored files.** Each stored PDF, PDF range or thumbnail uses one place
+  until sending ends. Display checks take a place too.
+
+A full pool never affects the other, and all of a person's sessions count
+together. The personal limit may not be above the overall one, or the app does
+not start. A full queue or a full pool gives 503 `server_busy` for the next
+request of that kind.
 
 With sign-in on, full use of both limits needs about 7.6 of the default
 10 GiB. This is an estimate and was not measured. With 5 GiB and four fills,
 set `DOCGEN_SIGNED_IN_TRANSFERS=8`. The app does not check this. Below 5,
-lower the personal limit too, or the app does not start. All open connections
-together must stay below 400, or every request is refused. A signed-in
-download uses two.
+lower the personal limit too, or the app does not start. Above about 40
+transfers, other requests can slow down. All open connections together must
+stay below 400, or every request is refused. A signed-in download uses two.
 
 1. Save the previous settings. Use whole numbers, one per line, such as
    `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.
@@ -147,8 +153,7 @@ it uses one, so another template never waits behind it.
 
 If the converters cannot be built, for example without a connection to Debian,
 start the app alone. You can still open forms, download Word files and
-read current thumbnails and [stored previews](../user-guide/using.md#preview-a-template)
-with sign-in off.
+read current thumbnails and [stored previews](../user-guide/using.md#preview-a-template).
 
 ```sh
 docker compose -f docker/compose.yaml up --build --detach --wait app

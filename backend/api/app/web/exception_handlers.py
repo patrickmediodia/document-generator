@@ -15,6 +15,7 @@ _LOGGER = logging.getLogger("uvicorn.error")
 _STATUSES = {
     api_models.ErrorCode.PREVIEW_PENDING: 409,
     api_models.ErrorCode.PREVIEW_UNAVAILABLE: 409,
+    api_models.ErrorCode.LOGIN_REQUIRED: 401,
     api_models.ErrorCode.REQUEST_NOT_ALLOWED: 403,
     api_models.ErrorCode.NOT_PERMITTED: 403,
     api_models.ErrorCode.TEMPLATE_NOT_FOUND: 404,

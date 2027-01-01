@@ -751,7 +751,7 @@ export type GetPreviewData = {
      */
     'X-Preview-Check'?: string;
     /**
-     * Required by the access guard with a live sign-in. Cannot enable this local-only read.
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
      */
     'X-Document-Account'?: string;
     /**
@@ -784,7 +784,7 @@ export type GetPreviewErrors = {
    */
   401: ErrorResponse;
   /**
-   * request_not_allowed for a refused source or for a valid signed-in account on this local-only operation. With a live session, a missing, repeated, malformed or different account header still returns account_changed.
+   * request_not_allowed for a refused host or browser source. account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -804,7 +804,7 @@ export type GetPreviewErrors = {
    */
   422: ErrorResponse;
   /**
-   * storage_unavailable if the store is unavailable, or server_busy if no transfer slot is free.
+   * storage_unavailable if the store is unavailable, or server_busy. With sign-in on, server_busy applies when this person, across all their sessions, or the installation already has its configured number of stored previews, thumbnails and display checks in progress, by default 5 for a person and 20 for the installation. With sign-in on, the message says whether it is this person's own limit and nothing about other people. A display check can then get it too. With sign-in off, it applies when no transfer slot is free.
    */
   503: ErrorResponse;
 };
@@ -817,7 +817,7 @@ export type GetPreviewResponses = {
    */
   200: Blob | File;
   /**
-   * X-Preview-Check matches the current file and local access. No body.
+   * X-Preview-Check matches the current file and access. No body.
    */
   204: void;
   /**
@@ -839,7 +839,7 @@ export type GetThumbnailData = {
      */
     'X-Preview-Check'?: string;
     /**
-     * Required by the access guard with a live sign-in. Cannot enable this local-only read.
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
      */
     'X-Document-Account'?: string;
   };
@@ -859,7 +859,7 @@ export type GetThumbnailErrors = {
    */
   401: ErrorResponse;
   /**
-   * request_not_allowed for a refused source or for a valid signed-in account on this local-only operation. With a live session, a missing, repeated, malformed or different account header still returns account_changed.
+   * request_not_allowed for a refused host or browser source. account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -875,7 +875,7 @@ export type GetThumbnailErrors = {
    */
   422: ErrorResponse;
   /**
-   * storage_unavailable if the store is unavailable, or server_busy if no transfer slot is free.
+   * storage_unavailable if the store is unavailable, or server_busy. With sign-in on, server_busy applies when this person, across all their sessions, or the installation already has its configured number of stored previews, thumbnails and display checks in progress, by default 5 for a person and 20 for the installation. With sign-in on, the message says whether it is this person's own limit and nothing about other people. A display check can then get it too. With sign-in off, it applies when no transfer slot is free.
    */
   503: ErrorResponse;
 };
@@ -888,7 +888,7 @@ export type GetThumbnailResponses = {
    */
   200: Blob | File;
   /**
-   * X-Preview-Check matches the current file and local access. No body.
+   * X-Preview-Check matches the current file and access. No body.
    */
   204: void;
 };

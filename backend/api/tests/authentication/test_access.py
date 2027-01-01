@@ -137,11 +137,7 @@ def test_account(
             assert response.json()["code"] == "account_changed"
             assert _person(site) == second
         response = site.request(method, path, headers=[tag])
-        if path.endswith(("/preview", "/thumbnail")):
-            assert response.status_code == 403
-            assert response.json()["code"] == "request_not_allowed"
-        else:
-            assert response.status_code in (200, 204, 422)
+        assert response.status_code in (200, 204, 422)
     assert site.get("/api/session").json()["person"] is None
 
 
@@ -256,10 +252,10 @@ def _denied(response: httpx2.Response, status: int, code: str) -> None:
 
 
 @pytest.mark.parametrize("route", ["preview", "thumbnail"])
-def test_local_only_preview(
+def test_refused_before_lookup(
     route: str, site: testclient.TestClient, issuer: provider.Provider
 ) -> None:
-    """Refuse before validation and lookup, even with a matching account."""
+    """Refuses a stored read before validation and lookup."""
     invalid = f"/api/templates/bad-id/{route}"
     marker = {f"X-{route}": "1"}
     attempts = (
@@ -273,22 +269,34 @@ def test_local_only_preview(
         _denied(site.get(invalid, headers=headers), 401, "login_required")
     assert issuer.login(site) == "/"
     site.headers["Origin"] = provider.ADDRESS
-    site.headers["X-Document-Account"] = _person(site).account_tag
+    account = _person(site).account_tag
+    site.headers["X-Document-Account"] = account
     saved = api_models.Template.model_validate_json(stores.upload(site).content)
     path = f"/api/templates/{saved.id}/{route}"
     with mock.patch.object(gallery_reader.Reader, "pin") as lookup:
+        del site.headers["X-Document-Account"]
+        tag = ("X-Document-Account", account)
         for headers in attempts:
-            for target in (invalid, path):
+            foreign = {**headers, "origin": "https://other.example.org"}
+            _denied(site.get(path, headers=foreign), 403, "request_not_allowed")
+            for wrong in (
+                [],
+                [tag, tag],
+                [(tag[0], "malformed")],
+                [(tag[0], "0" * 64)],
+            ):
                 _denied(
-                    site.get(target, headers=headers),
+                    site.get(path, headers=[*headers.items(), *wrong]),
                     403,
-                    "request_not_allowed",
+                    "account_changed",
                 )
-            wrong = {**headers, "X-Document-Account": "0" * 64}
-            _denied(site.get(path, headers=wrong), 403, "account_changed")
+        site.headers["X-Document-Account"] = account
         with mock.patch.object(time, "time", return_value=issuer.now + 86400):
             for headers in attempts:
                 _denied(site.get(path, headers=headers), 401, "login_required")
+        assert site.post("/api/session/logout").status_code == 204
+        for headers in attempts:
+            _denied(site.get(path, headers=headers), 401, "login_required")
         lookup.assert_not_called()
 
 

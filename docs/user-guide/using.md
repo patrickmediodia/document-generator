@@ -79,6 +79,9 @@ Use the thumbnail to tell similar templates apart. It shows page one of
 the blank Word copy used for the PDF. Line breaks can differ. The app reads
 nearby thumbnails automatically, even before you open a card.
 
+With sign-in on, everyone signed in sees the thumbnail and preview of every
+template in the gallery, whoever uploaded it.
+
 - A shaded block means the picture is in preparation or loading. If it stays
   there, scroll away and back or revisit the gallery to check again.
   If the picture still hasn’t appeared, reload the page later.
@@ -117,8 +120,9 @@ answers or saving a file. Page breaks can change when you fill in the form.
 - To return to the gallery, choose **Close**, press Escape or click outside
   the preview.
 
-If the preview fails, the copy may still be in preparation. Choose **Try
-again** when you want to retry. You can still check the fingerprint and open
+If the preview fails, the copy may still be in preparation, or, with sign-in
+on, too many previews may be loading at once. Choose **Try again** when you
+want to retry. You can still check the fingerprint and open
 the form. If you switch windows or the app can no longer verify the copy,
 the preview closes. Select the card again to reopen it.
 

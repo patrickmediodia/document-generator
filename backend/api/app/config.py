@@ -54,7 +54,7 @@ class Settings(pydantic_settings.BaseSettings):
         fill_wait_seconds: Longest wait for a turn to fill.
         blank_pdf_transfers: Concurrent responses sending stored blank PDFs.
         signed_in_transfers: With sign-in on, the most downloads in progress
-            for the installation.
+            for the installation, and separately the most stored reads.
         signed_in_transfers_per_person: The same for one account.
         library_limit_gigabytes: How much the library may hold, as written.
     """
@@ -150,7 +150,7 @@ def read_frontend_directory() -> pathlib.Path | None:
 
 
 def read_transfer_limits() -> tuple[int, int]:
-    """Reads how many downloads a signed-in installation has in progress.
+    """Reads how many transfers a signed-in installation has in progress.
 
     Returns:
         The limit for one account, then the limit for the installation.

@@ -15,7 +15,13 @@ import {test as base} from './library';
 import {previewPdf} from './preview-pdf';
 
 /** Shared by the app and the stand-in, as the two share a volume. */
-export const converterFolder = join(tmpdir(), 'docgen-browser-converter');
+export const converterFolder = join(
+  tmpdir(),
+  // The sign-in tests have their own, so that both suites can run at once.
+  process.env.DOCGEN_TEST_SIGN_IN === '1'
+    ? 'docgen-sign-in-converter'
+    : 'docgen-browser-converter',
+);
 
 interface Converter {
   /** Waits until it has written this line. */
@@ -23,10 +29,10 @@ interface Converter {
   stop: () => Promise<void>;
 }
 
-type Mode = 'convert' | 'fail' | 'hold';
+type Mode = 'convert' | 'fail' | 'hold' | 'pictures';
 
 /** Starts a converter's process, which is not yet connected. */
-function spawnConverter(mode: Mode, page: Page): Converter {
+export function spawnConverter(mode: Mode, page: Page): Converter {
   const process = spawn(
     'uv',
     [
