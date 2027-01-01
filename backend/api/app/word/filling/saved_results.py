@@ -8,9 +8,7 @@ from app.word import markup
 from app.word.fields import field_marks
 from app.word.rules import elements
 
-# Writer draws these: page numbers, links, form boxes, and fields that set a
-# value without showing it.
-_DRAWN = frozenset(
+_DRAWN_BY_WRITER = frozenset(
     [
         "PAGE",
         "NUMPAGES",
@@ -29,7 +27,7 @@ _NAME = re.compile(r"\s*([A-Za-z]*)")
 def _is_drawn(field: field_marks.Field) -> bool:
     found = _NAME.match(field.code)
     name = found.group(1).upper() if found else ""
-    return name in _DRAWN or not (field.saved or name in _CLOCK)
+    return name in _DRAWN_BY_WRITER or not (field.saved or name in _CLOCK)
 
 
 def _drop(node: etree._Element) -> None:

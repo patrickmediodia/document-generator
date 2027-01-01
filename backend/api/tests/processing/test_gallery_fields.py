@@ -1,5 +1,7 @@
 """Tests what the gallery's copy of an upload shows of its Word fields."""
 
+from typing import NamedTuple
+
 import documents
 import filled
 import gallery_copies
@@ -32,40 +34,45 @@ def _simple(code: str, saved: str | None) -> str:
     return f"<w:p>{field}</w:p>"
 
 
-# Each code, its saved result, and whether Writer is left to draw it.
+class _Case(NamedTuple):
+    code: str
+    saved: str | None
+    drawn: bool
+
+
 _FIELDS = (
-    ("PAGE", "7", True),
-    ("NUMPAGES", "9", True),
-    ("PAGE", None, True),
-    ('HYPERLINK "https://example.com"', "Example", True),
-    ("FORMCHECKBOX", "", True),
-    ("FORMDROPDOWN", "", True),
-    ("SET kept 1", None, True),
-    ('ASK name "Who?"', None, True),
-    ('MACROBUTTON none "Click"', None, True),
-    ("REF lost", None, True),
-    ("DATE", "1 May 2001", False),
-    ("DATE", None, False),
-    ("TIME", "09:15", False),
-    ("TIME", None, False),
-    ("CREATEDATE", "2 May 2001", False),
-    ("SAVEDATE", "3 May 2001", False),
-    ("PRINTDATE", "4 May 2001", False),
-    ("TITLE", "Offer", False),
-    ("REF gone", "Clause 4", False),
-    ("PAGEREF gone", "12", False),
-    ('STYLEREF "Heading 1"', "Terms", False),
-    ("TOC \\o", "Contents", False),
-    ("FILENAME", "offer.docx", False),
-    ('IF 1 = 1 "yes" "no"', "no", False),
-    ("= 1 + 1", "3", False),
-    ("= 1 + 2", "", False),
-    ("SECTION", "2", False),
-    ("SEQ Figure", "5", False),
-    ("AUTHOR", "Ada", False),
-    ("MERGEFIELD city", "London", False),
-    ("CITATION doe", "(Doe)", False),
-    ("FORMTEXT", "Typed", False),
+    _Case("PAGE", "7", True),
+    _Case("NUMPAGES", "9", True),
+    _Case("PAGE", None, True),
+    _Case('HYPERLINK "https://example.com"', "Example", True),
+    _Case("FORMCHECKBOX", "", True),
+    _Case("FORMDROPDOWN", "", True),
+    _Case("SET kept 1", None, True),
+    _Case('ASK name "Who?"', None, True),
+    _Case('MACROBUTTON none "Click"', None, True),
+    _Case("REF lost", None, True),
+    _Case("DATE", "1 May 2001", False),
+    _Case("DATE", None, False),
+    _Case("TIME", "09:15", False),
+    _Case("TIME", None, False),
+    _Case("CREATEDATE", "2 May 2001", False),
+    _Case("SAVEDATE", "3 May 2001", False),
+    _Case("PRINTDATE", "4 May 2001", False),
+    _Case("TITLE", "Offer", False),
+    _Case("REF gone", "Clause 4", False),
+    _Case("PAGEREF gone", "12", False),
+    _Case('STYLEREF "Heading 1"', "Terms", False),
+    _Case("TOC \\o", "Contents", False),
+    _Case("FILENAME", "offer.docx", False),
+    _Case('IF 1 = 1 "yes" "no"', "no", False),
+    _Case("= 1 + 1", "3", False),
+    _Case("= 1 + 2", "", False),
+    _Case("SECTION", "2", False),
+    _Case("SEQ Figure", "5", False),
+    _Case("AUTHOR", "Ada", False),
+    _Case("MERGEFIELD city", "London", False),
+    _Case("CITATION doe", "(Doe)", False),
+    _Case("FORMTEXT", "Typed", False),
 )
 
 
@@ -112,7 +119,7 @@ def test_fields(place: str, form: object) -> None:
     """Fields give way to their saved results, unless Writer draws them."""
     build = _complex if form is _complex else _simple
     paragraphs = "".join(
-        build(code.lower(), saved) for code, saved, _ in _FIELDS
+        build(case.code.lower(), case.saved) for case in _FIELDS
     )
     source, name = _placed(place, paragraphs)
 
@@ -120,9 +127,9 @@ def test_fields(place: str, form: object) -> None:
 
     assert pictured
     expected = [
-        (code.lower() if live else "", saved or "")
-        for code, saved, live in _FIELDS
-        if live or saved
+        (case.code.lower() if case.drawn else "", case.saved or "")
+        for case in _FIELDS
+        if case.drawn or case.saved
     ]
     shown = _shows(copy, name)
     if name == "word/document.xml":

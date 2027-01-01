@@ -16,6 +16,7 @@ from container_checks import failures
 _MIN_TWIPS = 2 * 1440
 _MAX_TWIPS = 22 * 1440
 _PAIR_SECONDS = 20
+_COPIES_WITH_A_SIZE = 11
 type Size = tuple[int, int]
 
 
@@ -233,5 +234,4 @@ def main(writer: Writer) -> None:
     count = 0
     for count, line in enumerate(sys.stdin, 1):
         _measure(writer, line, variant, run, first=count == 1)
-    # One for each fixture whose page size is certain.
-    failures.require(count == 11, "incomplete set of copies")
+    failures.require(count == _COPIES_WITH_A_SIZE, "incomplete set of copies")

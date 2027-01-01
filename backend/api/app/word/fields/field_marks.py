@@ -83,8 +83,7 @@ class _Reader:
     ) -> None:
         """Notes what goes when a field gives way to its result."""
         if code_owner is not None:
-            # Tab stops in a paragraph's settings are no part of a code.
-            if node.tag not in _SHOWN or _is_in_run(node):
+            if not _is_paragraph_tab_stop(node):
                 code_owner.parts.append(node)
         elif kind is not None:
             self._open[-1].parts.append(node)
@@ -135,8 +134,8 @@ def _branch_of(node: etree._Element) -> etree._Element | None:
     return next(node.iterancestors(*elements.BRANCHES), None)
 
 
-def _is_in_run(node: etree._Element) -> bool:
-    return markup.parent_of(node).tag in elements.RUNS
+def _is_paragraph_tab_stop(node: etree._Element) -> bool:
+    return node.tag in _SHOWN and markup.parent_of(node).tag not in elements.RUNS
 
 
 def read(root: etree._Element) -> list[Field] | None:
