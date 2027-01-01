@@ -23,8 +23,8 @@ def _bounds(pixels: list[int], width: int) -> tuple[int, ...]:
     )
 
 
-# The shade of a box, DCE9F8, which renderers round a little.
-_BOX = (220, 233, 248)
+_BOX_SHADE = tuple(bytes.fromhex("DCE9F8"))
+_RENDERER_ROUNDING = 2
 
 
 def _colour(red: int, green: int, blue: int) -> str:
@@ -33,8 +33,8 @@ def _colour(red: int, green: int, blue: int) -> str:
     Returns:
         The name, or an empty string for paper.
     """
-    pixel = zip((red, green, blue), _BOX, strict=True)
-    if all(abs(value - box) <= 2 for value, box in pixel):
+    pixel = zip((red, green, blue), _BOX_SHADE, strict=True)
+    if all(abs(value - box) <= _RENDERER_ROUNDING for value, box in pixel):
         return "box"
     # The green source is only 128 above black. Ignore near-white fringes.
     dominance = 60
@@ -50,7 +50,6 @@ def _colour(red: int, green: int, blue: int) -> str:
             return name
     if min(red, green) > blue + dominance:
         return "gold"
-    # Black is gray. The text of a box is not, and its edges vary.
     gray = max(red, green, blue) - min(red, green, blue) <= dominance // 2
     return "dark" if gray and max(red, green, blue) <= dark_limit else ""
 

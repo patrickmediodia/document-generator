@@ -11,17 +11,19 @@ import pytest
 from app.word.filling import boxes
 from app.word.places import markers
 
-# After each box, so that a link does not take the box's look.
-_MARK = "\u200e"
+_LINK_LOOK_MARK = "\u200e"
 
 
 def _box(name: str) -> str:
-    return f"\u202f{name}\u202f{_MARK}"
+    return f"\u202f{name}\u202f{_LINK_LOOK_MARK}"
 
 
 def _boxed(name: str, look: list[str]) -> list[tuple[str, list[str]]]:
     """Returns the runs of one box over text with some properties."""
-    return [(f"\u202f{name}\u202f", [*look, *_BOX_LOOK]), (_MARK, look)]
+    return [
+        (f"\u202f{name}\u202f", [*look, *_BOX_LOOK]),
+        (_LINK_LOOK_MARK, look),
+    ]
 
 
 def _run(text: str, look: str = "") -> str:
@@ -151,7 +153,6 @@ def test_unseen_spaces() -> None:
 
 _BOXED_TEXT = documents.paragraph("{{boxed}}")
 _TABLE = f"<w:tbl><w:tr><w:tc>{_BOXED_TEXT}</w:tc></w:tr></w:tbl>"
-# Word saves a text box in two forms.
 _TEXT_BOX = (
     '<w:p><w:r><mc:AlternateContent><mc:Choice Requires="w14">'
     f"<w:drawing><w:txbxContent>{_BOXED_TEXT}</w:txbxContent></w:drawing>"
@@ -317,10 +318,9 @@ def test_kept_control(body: str) -> None:
 )
 def test_most_boxes(names: int, boxed: bool) -> None:
     """With more than 5,000 empty places, every field shows as typed."""
-    # The last paragraph holds one of them, and the control another.
-    body = documents.paragraph("{{a}}" * (names - 2)) + _inline(
-        _PROMPT + documents.TEXT
-    )
+    in_last_paragraph = in_control = 1
+    typed = "{{a}}" * (names - in_last_paragraph - in_control)
+    body = documents.paragraph(typed) + _inline(_PROMPT + documents.TEXT)
     shown = "".join(_shown(body))
     assert ("{{" in shown) is not boxed
     assert shown.count("\u202f") == (2 * (names - 1) if boxed else 0)
@@ -382,7 +382,7 @@ _SMALL = '<w:sz w:val="40"/>'
 def test_box_that_ends_a_link(link: str, held: str) -> None:
     """The text before it keeps its look, as the last run is not the box."""
     body = "<w:p>" + link.format(_run("to ") + held) + "</w:p>"
-    assert _looks(_copy(body))[-1] == (_MARK, ["sz=40"])
+    assert _looks(_copy(body))[-1] == (_LINK_LOOK_MARK, ["sz=40"])
 
 
 _BRACE = _run("{{")
@@ -476,5 +476,5 @@ def test_reads_each_text_once() -> None:
     root = etree.fromstring(documents.part("document", body))
     with mock.patch.object(markers, "text_of", wraps=markers.text_of) as read:
         boxes.draw({"word/document.xml": root}, None)
-    # Once to find the names, and once to read them.
-    assert read.call_count == 2
+    finding_names = reading_names = 1
+    assert read.call_count == finding_names + reading_names

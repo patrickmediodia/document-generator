@@ -218,6 +218,9 @@ def _fields() -> str:
     )
 
 
+_UNSEEN_BUT_NOT_EMPTY = "\u200b"
+
+
 def fixture(
     layout: str,
     extra: str = "",
@@ -239,10 +242,10 @@ def fixture(
     first_section = layout if split else ""
     final_section = section("12240", 15840) if split else layout
     page_break = "" if split else '<w:r><w:br w:type="page"/></w:r>'
-    # On bare paper the control holds a zero-width space. It draws nothing,
-    # while an empty control would be a box.
     top, value, bottom = (
-        ("", "\u200b", "") if paper else ("FIRST", "PRIVATE", "STATIC")
+        ("", _UNSEEN_BUT_NOT_EMPTY, "")
+        if paper
+        else ("FIRST", "PRIVATE", "STATIC")
     )
     marker = "" if paper else _run(" {{placeholder}}")
     kept = (

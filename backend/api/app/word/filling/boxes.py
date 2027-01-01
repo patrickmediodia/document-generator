@@ -21,32 +21,27 @@ from app.word.values import run_text
 
 _RUN = f"{markup.WORD}r"
 _PROPERTIES = f"{markup.WORD}rPr"
-# Each box takes time here and in Writer, which both have a deadline.
-_MOST = 5_000
-# Word stays well below this. Longer run properties, copied for each box, could
-# take more time and memory than a preview has.
-_MOST_IN_PROPERTIES = 10_000
-# Writer breaks the shade at U+00A0, but not at U+202F.
-_NARROW_SPACE = "\u202f"
-# A left-to-right mark, which is not seen. Writer gives a whole link the look of
-# its last run, so one follows each box in the look of the text.
-_MARK = "\u200e"
+_MOST_BOXES_IN_TIME = 5_000
+_LONGEST_COPIED_PROPERTIES = 10_000
+_UNBROKEN_SHADE_SPACE = "\u202f"
+# Writer gives a whole link the look of its last run. U+2060 moves line breaks.
+_LINK_LOOK_MARK = "\u200e"
+_SHOWS_UNDERSCORES = {"val": "none"}
+_OFF_EVEN_IF_STYLED = ("outline", "shadow", "emboss", "imprint")
 _LOOK = {
     "color": {"val": "1B4470"},
-    # An underline would hide the underscores of a name.
-    "u": {"val": "none"},
+    "u": _SHOWS_UNDERSCORES,
     "shd": {"val": "clear", "color": "auto", "fill": "DCE9F8"},
-    # Switched off, as a style can switch them on.
-    "outline": {"val": "0"},
-    "shadow": {"val": "0"},
-    "emboss": {"val": "0"},
-    "imprint": {"val": "0"},
+    **{tag: {"val": "0"} for tag in _OFF_EVEN_IF_STYLED},
 }
-# What would change the color of the box or of its text. A tracked change of
-# format colors the text by its author.
-_REPLACED = tuple(
-    f"{markup.WORD}{name}" for name in (*_LOOK, "highlight", "rPrChange")
-)
+_RECOLORS_TEXT = ("highlight", "rPrChange")
+_REPLACED = tuple(f"{markup.WORD}{name}" for name in (*_LOOK, *_RECOLORS_TEXT))
+
+
+def _recolors(look: etree._Element) -> bool:
+    """Returns whether a run property would change the colors of a box."""
+    tag = str(look.tag)
+    return tag in _REPLACED or tag.startswith(markup.WORD_2010)
 
 
 def _box(name: str, around: etree._Element | None) -> etree._Element:
@@ -63,17 +58,14 @@ def _box(name: str, around: etree._Element | None) -> etree._Element:
         etree.Element(_PROPERTIES) if around is None else copy.deepcopy(around)
     )
     for child in list(look):
-        # Word 2010 added text effects, such as a gradient, over the color.
-        if child.tag in _REPLACED or str(child.tag).startswith(
-            markup.WORD_2010
-        ):
+        if _recolors(child):
             look.remove(child)
     for tag, values in _LOOK.items():
         attributes = {
             f"{markup.WORD}{key}": value for key, value in values.items()
         }
         etree.SubElement(look, f"{markup.WORD}{tag}", attributes)
-    padded = f"{_NARROW_SPACE}{name}{_NARROW_SPACE}"
+    padded = f"{_UNBROKEN_SHADE_SPACE}{name}{_UNBROKEN_SHADE_SPACE}"
     return content.run(look, [run_text.text_element(padded)])
 
 
@@ -100,7 +92,7 @@ def _parted(
             yield run_text.text_element(kept)
         if name:
             yield _box(name, look)
-            yield run_text.text_element(_MARK)
+            yield run_text.text_element(_LINK_LOOK_MARK)
         done = max(end - hidden, 0)
     if kept := text[done:]:
         yield run_text.text_element(kept)
@@ -178,7 +170,9 @@ def _styled_by(place: places.Place) -> etree._Element:
 def _is_short(owner: etree._Element) -> bool:
     """Returns whether its run properties are short enough to copy."""
     look = owner.find(_PROPERTIES)
-    return look is None or len(etree.tostring(look)) <= _MOST_IN_PROPERTIES
+    return (
+        look is None or len(etree.tostring(look)) <= _LONGEST_COPIED_PROPERTIES
+    )
 
 
 def _is_hidden(run: etree._Element) -> bool:
@@ -198,13 +192,14 @@ def _is_plain(place: places.Place) -> bool:
         deleted = next(held.iter(*controls.REMOVED), None)
         return deleted is None and _is_short(_styled_by(place))
     runs = [markup.parent_of(piece.element) for piece in place.slices]
+    outside_equations = all(run.tag == _RUN for run in runs)
+    nothing_inside_text = not any(len(piece.element) for piece in place.slices)
+    seen_or_hidden_as_one = len({_is_hidden(run) for run in runs}) == 1
     return (
-        # Not so in an equation.
-        all(run.tag == _RUN and _is_short(run) for run in runs)
-        # A comment or element in a text element would be lost.
-        and not any(len(piece.element) for piece in place.slices)
-        # The name and its braces are seen or hidden together.
-        and len({_is_hidden(run) for run in runs}) == 1
+        outside_equations
+        and nothing_inside_text
+        and seen_or_hidden_as_one
+        and all(map(_is_short, runs))
     )
 
 
@@ -218,8 +213,24 @@ def _replace_control(place: places.Place, label: str) -> None:
     look = _styled_by(place).find(_PROPERTIES)
     box = _box(label, look)
     emptying.replace_content(place.element, box)
-    mark = run_text.text_element(_MARK)
+    mark = run_text.text_element(_LINK_LOOK_MARK)
     box.addnext(content.run(copy.deepcopy(look), [mark]))
+
+
+def _labels_for_untitled(
+    boxed: Sequence[places.Place],
+    roots: Mapping[str, etree._Element],
+    language: str | None,
+) -> dict[str, str]:
+    """Reads what the form calls each field, if a control has no title.
+
+    Returns:
+        The label of each field by its ID, or none if no control needs one.
+    """
+    if all(place.slices or place.titled for place in boxed):
+        return {}
+    fields = field_list.scan(list(roots.values()), language).fields
+    return {field.root.id: field.root.label for field in fields}
 
 
 def draw(roots: Mapping[str, etree._Element], language: str | None) -> set[str]:
@@ -238,26 +249,19 @@ def draw(roots: Mapping[str, etree._Element], language: str | None) -> set[str]:
         for place in place_finder.find(roots.values())
         if isinstance(place, places.Place) and replaces(place)
     )
-    boxed = list(itertools.islice(found, _MOST + 1))
-    if not boxed or len(boxed) > _MOST:
+    boxed = list(itertools.islice(found, _MOST_BOXES_IN_TIME + 1))
+    if not boxed or len(boxed) > _MOST_BOXES_IN_TIME:
         return set()
-    # A titled control shows its title. Another one shows what the form calls
-    # its field, which can come from a title elsewhere.
-    labels: dict[str, str] = {}
-    if any(not place.slices and not place.titled for place in boxed):
-        fields = field_list.scan(list(roots.values()), language).fields
-        labels = {field.root.id: field.root.label for field in fields}
+    form_labels = _labels_for_untitled(boxed, roots, language)
     edits: dict[etree._Element, list[tuple[int, int, str]]]
     edits = collections.defaultdict(list)
-    # Many names can share one text element, which is read once.
-    text_of = functools.cache(markers.text_of)
+    read_once = functools.cache(markers.text_of)
     for place in boxed:
         if place.slices:
-            _mark(place, edits, text_of)
+            _mark(place, edits, read_once)
         else:
-            # A key that only the second form of a text box has is not listed.
-            label = None if place.titled else labels.get(place.key)
-            _replace_control(place, label or place.label)
+            form_label = None if place.titled else form_labels.get(place.key)
+            _replace_control(place, form_label or place.label)
     for run in dict.fromkeys(map(markup.parent_of, edits)):
         _rebuild(run, edits)
     return set(roots)

@@ -113,15 +113,14 @@ def _is_box(run: etree._Element) -> bool:
     return shade is not None and shade.get(f"{markup.WORD}fill") == "DCE9F8"
 
 
-def _clear_boxed_places(roots: list[etree._Element]) -> None:
-    """Takes out of an upload the text that boxes replace."""
-    boxed = [
-        found
-        for found in place_finder.find(roots)
-        if isinstance(found, places.Place) and preview_boxes.replaces(found)
-    ]
-    # A copy leaves out the outer spaces that Word does not show in a text
-    # element that it parts.
+def _drop_unshown_spaces(
+    boxed: list[places.Place],
+) -> dict[etree._Element, int]:
+    """Takes the spaces that Word does not show out of the text with names.
+
+    Returns:
+        How many characters went from the start of each text element.
+    """
     hidden: dict[etree._Element, int] = {}
     for place in boxed:
         for piece in place.slices:
@@ -129,7 +128,17 @@ def _clear_boxed_places(roots: list[etree._Element]) -> None:
                 text, before = run_text.shown(piece.element)
                 run_text.retype(piece.element, text)
                 hidden[piece.element] = before
-    # From the end, so that the offsets before a marker still count.
+    return hidden
+
+
+def _clear_boxed_places(roots: list[etree._Element]) -> None:
+    """Takes out of an upload the text that boxes replace."""
+    boxed = [
+        found
+        for found in place_finder.find(roots)
+        if isinstance(found, places.Place) and preview_boxes.replaces(found)
+    ]
+    hidden = _drop_unshown_spaces(boxed)
     for place in reversed(boxed):
         if not place.slices:
             held = markup.child_of(place.element, f"{markup.WORD}sdtContent")
