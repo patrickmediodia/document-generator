@@ -41,7 +41,8 @@ verification. Keep its credentials in memory only.
 6. Open the source [sign-in](http://localhost:18559/if/flow/studio-source-authentication/)
    and [enrollment](http://localhost:18559/if/flow/studio-source-enrollment/)
    flows directly. Neither may create a user or sign in.
-   Verify recovery and check that account settings and sign-out still work.
+   Check that account settings and sign-out still work. A recovery link
+   signs in without a key, which the owner accepted for this trial only.
 
 ## Check readability
 
@@ -59,3 +60,5 @@ disappears on the narrow side and never overlaps the form or footer.
 
 Repeat with artwork blocked, with custom brand CSS removed in the trial
 admin interface, then with both unavailable. Reload after each change.
+Without the CSS, a long alert is cut off at 320 pixels. Expect it to go away
+after about 8 seconds, with both choices still usable.

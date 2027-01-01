@@ -127,7 +127,7 @@ Never skip a major release. Downgrades are unsupported.
 
 ## Run a local trial
 
-Use Docker Compose on a disposable Linux host with ports 18559–18562 free.
+Use Docker Compose on a disposable Linux host with ports 18559–18562 and 18564 free.
 The [trial](../../tests/sign-in/authentik/compose.yaml) uses host networking
 for its worker and bootstrap credentials. Never use it for real accounts.
 For Microsoft cancellation, invitations and WebAuthn, run the
@@ -188,7 +188,7 @@ For Microsoft cancellation, invitations and WebAuthn, run the
 ## Try the branded flow
 
 Use a separate, disposable Linux installation. Stop and remove the original
-trial first. Keep ports 18559–18563 free. Never attach existing data,
+trial first. Keep ports 18559–18564 free. Never attach existing data,
 credentials or browser profiles. Only use the test form and local services.
 
 The branded trial uses `localhost` for WebAuthn. Its issuer differs from the
@@ -219,8 +219,9 @@ the whole instance. Its Microsoft stand-in always refuses access.
 
 3. Wait for all three services to be healthy, then run these commands. They
    wait for authentik's own blueprints first. One applied later replaces the
-   trial's sign-in fields, even after the default flows appear. Stop on any
-   validation failure, even if the exit status is zero.
+   trial's sign-in fields, even after the default flows appear. If the wait
+   takes over 10 minutes, stop it and start again with fresh state. Stop on
+   any validation failure, even if the exit status is zero.
 
    ```sh
    until docker compose exec -T worker ak shell -c '
@@ -261,14 +262,13 @@ the whole instance. Its Microsoft stand-in always refuses access.
 - The [administrator recovery link](#recover-authentik) signs someone in
   directly, without WebAuthn. Keep that emergency procedure private. Do
   not use the trial as a deployment template.
+  [#287](https://github.com/patrickmediodia/document-studio/issues/287) must
+  block these links before real users sign in.
+- Without the brand CSS, a narrow screen cuts off a long alert. The alert
+  goes away after about 8 seconds, and both sign-in choices stay usable.
 - The brand covers the dedicated host. Its styling uses native flow parts.
   Authentik keeps the username field before Microsoft and asks for the
-  password separately. The panel prefers local Segoe UI or the system font.
-  Native controls can keep their own fonts. Repeat the checks after every
-  authentik upgrade.
-- Docker's VFS storage driver copies the image for each container. Allow
-  at least 8 GB free after pulling the images. If startup reports an
-  unhealthy service, check migration progress before restarting.
+  password separately. Repeat the checks after every authentik upgrade.
 
 ### Remove the brand
 

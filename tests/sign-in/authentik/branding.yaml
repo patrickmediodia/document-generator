@@ -11,6 +11,10 @@ entries:
     attrs:
       title: !Format ["Sign in to %s", !Env TRIAL_APP_NAME]
       layout: content_left
+  - model: authentik_core.application
+    identifiers: {slug: studio}
+    attrs:
+      name: !Env TRIAL_APP_NAME
   - model: authentik_brands.brand
     identifiers: {domain: "localhost:18559"}
     attrs:
