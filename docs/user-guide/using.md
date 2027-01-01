@@ -75,8 +75,12 @@ in the form:
 
 - The text, with each `{{name}}` as typed.
 - The text, date, choice or tick in each content control, and Word's prompts.
-- The result of each Word field as saved in the file, which can be old. Page
-  numbers and page counts are worked out.
+- The result of each Word field as saved in the file, which can be old.
+- The number of each page and the total number of pages, as in "Page 2 of 3"
+  (`PAGE` and `NUMPAGES` fields). These are worked out. Other numbers about
+  pages show what the file holds, such as the pages in a section, a
+  cross-reference to a page, the page numbers in a table of contents or a sum
+  such as "page number minus 1".
 - Nothing for a `DATE` or `TIME` field without a saved result.
 
 Lines and page breaks can differ from Word and from the document that you

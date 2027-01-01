@@ -260,6 +260,9 @@ If `restore` in step 1 refuses the older copy, because the format changed, and
 the older folder's guide has these commands too, build the app and `restore` in
 the older folder, as that guide writes the commands, before its install command.
 
+Going back to a version that makes previews another way also
+[makes every preview again](gallery.md#after-an-update).
+
 To return to the newer version, run its install command in its folder.
 
 ## Roll back the download change
