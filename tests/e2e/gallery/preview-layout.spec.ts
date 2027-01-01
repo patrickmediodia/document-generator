@@ -1,0 +1,115 @@
+/* Checks that the preview shows its pages as paper on one gray area. */
+import {Buffer} from 'node:buffer';
+import {expect} from '@playwright/test';
+import type {Page} from '@playwright/test';
+
+import {expectNoViolations} from '../helpers/axe';
+import {addTemplates, test} from '../helpers/library';
+import {previewPdf} from '../helpers/preview-pdf';
+import {pdfResponse, servePreview} from '../helpers/preview-route';
+
+// The same file with only its first page listed, so that the offsets hold.
+const onePage = Buffer.from(
+  previewPdf
+    .toString()
+    .replace('2 /Kids [4 0 R 6 0 R]', '1 /Kids [4 0 R]      '),
+);
+
+async function openPreview(page: Page, body = previewPdf) {
+  await servePreview(page, async (route) => route.fulfill(pdfResponse(body)));
+  await page.goto('/');
+  await page.getByRole('link', {name: 'Offer'}).click();
+  await expect(
+    page.getByRole('region', {name: 'Preview', exact: true}),
+  ).toContainText('First page');
+}
+
+/** Measures the first two pages against the dialog and the scroll area. */
+async function spaces(page: Page) {
+  const reader = page.getByRole('region', {name: 'Preview', exact: true});
+  return reader.evaluate((region) => {
+    const dialog = region.closest('[role="dialog"]');
+    const [sheet, next] = region.querySelectorAll('.page');
+    if (!dialog || !sheet) {
+      throw new Error('Missing dialog or page');
+    }
+    const first = sheet.getBoundingClientRect();
+    const area = region.getBoundingClientRect();
+    const outer = dialog.getBoundingClientRect();
+    return {
+      left: first.left - area.left,
+      right: area.right - first.right,
+      above: first.top - area.top,
+      between: next ? next.getBoundingClientRect().top - first.bottom : next,
+      edges: [area.left - outer.left, outer.right - area.right],
+      width: first.width,
+      overflow: region.scrollWidth - region.clientWidth,
+      scrolls: region.scrollHeight > region.clientHeight,
+      dialogOverflow: dialog.scrollWidth - dialog.clientWidth,
+      shadow: getComputedStyle(sheet).boxShadow,
+    };
+  });
+}
+
+async function expectPaper(page: Page) {
+  const found = await spaces(page);
+  expect(Math.abs(found.left - found.right)).toBeLessThanOrEqual(1);
+  expect(found.above).toBeGreaterThanOrEqual(12);
+  // The dialog's own border is 1 px.
+  expect(found.edges).toStrictEqual([1, 1]);
+  expect(found.overflow).toBe(0);
+  expect(found.dialogOverflow).toBe(0);
+  expect(found.shadow).not.toBe('none');
+  return found;
+}
+
+// A 320 px window is also what 400% zoom leaves of a 1280 px one. At 390 px the
+// page keeps 97% of the 336 px that it had beside a scrollbar.
+for (const [width, least] of [
+  [320, 0],
+  [390, 326],
+  [768, 0],
+  [1440, 0],
+] as const) {
+  test(`centers the pages on the gray area at ${width}`, async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await addTemplates(request, 'Offer');
+    await openPreview(page);
+    const found = await expectPaper(page);
+    expect(found.between).toBeGreaterThanOrEqual(8);
+    expect(found.width).toBeGreaterThanOrEqual(least);
+  });
+}
+
+test('centers a single page that needs no scrollbar', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({width: 768, height: 1400});
+  await addTemplates(request, 'Offer');
+  await openPreview(page, onePage);
+  const found = await expectPaper(page);
+  expect(found.scrolls).toBe(false);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(() => {
+    test.use({colorScheme});
+    test(`reads the line under the title in ${colorScheme}`, async ({
+      page,
+      request,
+    }) => {
+      await addTemplates(request, 'Offer');
+      await openPreview(page);
+      const line = page.getByText('Original template, before your answers', {
+        exact: true,
+      });
+      await expect(line).toHaveCSS('font-size', '14px');
+      // Includes the contrast of at least 4.5:1.
+      await expectNoViolations(page);
+    });
+  });
+}

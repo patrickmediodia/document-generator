@@ -22,6 +22,11 @@ function discard(attempt: Attempt | undefined) {
   attempt?.controller.abort();
 }
 
+function pixels(length: string) {
+  const size = Number.parseFloat(length);
+  return Number.isNaN(size) ? 0 : size;
+}
+
 export class Reader {
   private readonly host: HTMLElement;
   private readonly label: (text: string) => void;
@@ -118,7 +123,10 @@ export class Reader {
   }
 
   private size(attempt: Attempt) {
-    const width = Math.max(1, Math.floor(this.host.clientWidth * this.zoom));
+    const {paddingLeft, paddingRight} = getComputedStyle(this.host);
+    const space =
+      this.host.clientWidth - pixels(paddingLeft) - pixels(paddingRight);
+    const width = Math.max(1, Math.floor(space * this.zoom));
     if (attempt.view?.width !== width) {
       attempt.view?.dispose();
       attempt.target = -1;

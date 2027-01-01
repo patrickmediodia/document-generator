@@ -1,7 +1,7 @@
 /* Keeps form access and dismissal available throughout a template preview. */
 import {
+  Body1,
   Button,
-  Caption1,
   Dialog,
   DialogActions,
   DialogSurface,
@@ -31,6 +31,7 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
+    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXXL}`,
     overflowY: 'auto',
     [belowSmall]: {
       width: 'calc(100% - 16px)',
@@ -52,10 +53,8 @@ const useStyles = makeStyles({
     overflowY: 'auto',
   },
   details: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    color: tokens.colorNeutralForeground2,
+    marginTop: `calc(-1 * ${tokens.spacingVerticalS})`,
+    color: tokens.colorNeutralForeground3,
   },
   reader: {
     flexGrow: 1,
@@ -63,7 +62,8 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     gridTemplateRows: 'minmax(0, 1fr)',
-    borderRadius: tokens.borderRadiusMedium,
+    marginInline: `calc(-1 * ${tokens.spacingHorizontalXXL})`,
+    [belowSmall]: {marginInline: `calc(-1 * ${tokens.spacingHorizontalS})`},
     backgroundColor: tokens.colorNeutralBackground3,
   },
   actions: {
@@ -140,11 +140,9 @@ export function PreviewDialog({
           <DialogTitle className={styles.title}>{name}</DialogTitle>
           <FingerprintPanel template={template} panel={panel} />
         </div>
-        <div className={styles.details}>
-          <Caption1>
-            Shows the template as uploaded, without your answers.
-          </Caption1>
-        </div>
+        <Body1 className={styles.details}>
+          Original template, before your answers
+        </Body1>
         <div className={styles.reader}>
           <TemplatePreview
             key={attempt}
