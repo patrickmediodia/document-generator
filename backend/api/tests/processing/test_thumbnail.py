@@ -202,6 +202,7 @@ _FIRST = _break(_TALL)
 # Writer also reads the names of Strict Open XML.
 _STRICT = 'xmlns:s="http://purl.oclc.org/ooxml/wordprocessingml/main"'
 _STRICT_SIZE = f'<s:pgSz {_STRICT} s:w="5760" s:h="11520"/>'
+_SEPARATOR = "<w:rPr><w:specVanish/></w:rPr>"
 _UNUSUAL_PLACES = {
     **{
         f"break in {change}": (
@@ -222,6 +223,17 @@ _UNUSUAL_PLACES = {
     "specVanish on the break": (
         _break("<w:rPr><w:specVanish/></w:rPr>" + _TALL) + _LETTER
     ),
+    "style separator before the break": (
+        f"<w:p><w:pPr>{_SEPARATOR}</w:pPr></w:p>" + _FIRST + _LETTER
+    ),
+    "specVanish on a run of the break": (
+        f"<w:p><w:pPr>{_TALL}</w:pPr><w:r>{_SEPARATOR}</w:r></w:p>" + _LETTER
+    ),
+    "specVanish in second settings": (
+        f"<w:p><w:pPr>{_TALL}</w:pPr><w:pPr>{_SEPARATOR}</w:pPr></w:p>"
+        + _LETTER
+    ),
+    "framed break": _break("<w:framePr/>" + _TALL) + _LETTER,
     "two final sections": _TALL + _LETTER,
     "text after the final section": _TALL + documents.paragraph("after"),
     "two sizes": _section(_size("5760", "11520") + _size("15840", "12240")),

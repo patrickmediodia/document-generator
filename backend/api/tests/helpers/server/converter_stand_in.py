@@ -144,6 +144,8 @@ class StandIn:
 def _convert_all(connection: socket.socket) -> None:
     with connection.makefile("rb") as requests:
         for line in requests:
+            if line == b"stop\n":
+                continue
             word, length, *_ = line.split()
             requests.read(int(length))
             converted = b"done %d\n" % len(PDF) + PDF

@@ -79,11 +79,11 @@ in the form:
 - No comments.
 - Text deleted with tracking on, crossed out, even if it was hidden, unless the
   file was saved with the marks hidden. So deleted text can show on a card.
-- Not always the saved result of a field. One tracked deletion or move, or
-  damaged field marks, leaves every field in the same part of the document, such
-  as the body or a header, to be worked out again. A field there can show the
-  day the preview or thumbnail was made, or "Error: Reference source not found",
-  in place of the saved value.
+- A new result for some fields, not the saved one. One tracked deletion or
+  move, or damaged field marks, leaves every field in the same part of the
+  document, such as the body or a header, to be worked out again. A field there
+  can show the day the preview or thumbnail was made, or "Error: Reference
+  source not found".
 
 Lines and page breaks can differ from Word and from the document that you
 download.

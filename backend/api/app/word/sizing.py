@@ -25,11 +25,25 @@ _ABOVE_A_BREAK_IN_THE_BODY = tuple(
 _WHOLE_NUMBER = re.compile("[1-9][0-9]{3,4}")
 
 
-def _is_plain_break(settings: etree._Element) -> bool:
-    """Returns whether a paragraph's settings hold one break, not set apart."""
+def _is_plain_break(paragraph: etree._Element) -> bool:
+    """Returns whether a break paragraph passes the checks on its settings.
+
+    It must hold one section break and no frame, and neither it nor the
+    paragraph before it may hold a style separator (specVanish).
+    """
+    before = paragraph.itersiblings(f"{_WORD}p", preceding=True)
+    breaks = [
+        section
+        for settings in paragraph.iterchildren(f"{_WORD}pPr")
+        for section in settings.iterchildren(*_SECTION_TAGS)
+    ]
     return (
-        len(list(settings.iterchildren(*_SECTION_TAGS))) == 1
-        and next(settings.iter(*_SPEC_VANISH), None) is None
+        len(breaks) == 1
+        and paragraph.find(f"{_WORD}pPr/{_WORD}framePr") is None
+        and all(
+            next(node.iter(*_SPEC_VANISH), None) is None
+            for node in (paragraph, next(before, paragraph))
+        )
     )
 
 
@@ -43,7 +57,7 @@ def _page_one_sides(body: etree._Element) -> tuple[str, str]:
         return _WRITER_DEFAULT_SIDES
     above = tuple(node.tag for node in section.iterancestors())
     if above == _ABOVE_A_BREAK_IN_THE_BODY:
-        usual = _is_plain_break(markup.parent_of(section))
+        usual = _is_plain_break(markup.parent_of(markup.parent_of(section)))
     else:
         usual = section is body[-1]
     if not usual:
