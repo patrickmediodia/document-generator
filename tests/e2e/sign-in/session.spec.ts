@@ -84,6 +84,8 @@ test('even administrators need membership and a refusal ends the old session', a
 });
 
 test('signing out at Dex ends the app session', async ({page}) => {
+  // Chromium would report a picture that the sign-out cuts off.
+  await page.route('**/api/templates/*/thumbnail', () => undefined);
   await login(page, 'member');
   await member(page);
   const provider = await page.context().newPage();
