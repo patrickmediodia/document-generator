@@ -3,6 +3,8 @@
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
+import {appName} from '@/app-name.json';
+
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
 import {later} from '@/lib/api-answers.test-helper';
 import {
@@ -24,7 +26,7 @@ const person = {
   is_administrator: false,
 };
 const microsoft = 'Sign in with Microsoft';
-const local = 'Use a Document Studio account';
+const local = `Use a ${appName} account`;
 
 function sessionOf(account: typeof person | null, chooser = true) {
   return Response.json({
@@ -61,12 +63,10 @@ test('offers both ways to sign in, in this tab', async () => {
     [local, '/api/session/login?method=local', null],
   ]);
   expect(first).toBeDefined();
-  expect(
-    screen.getByRole('heading', {level: 1, name: 'Document Studio'}),
-  ).toBeDefined();
+  expect(screen.getByRole('heading', {level: 1, name: appName})).toBeDefined();
   expect(screen.queryByRole('banner')).toBeNull();
   expect(screen.queryByText('How it works')).toBeNull();
-  expect(document.title).toBe('Sign in - Document Studio');
+  expect(document.title).toBe(`Sign in - ${appName}`);
   expect(await sentRequests()).toHaveLength(0);
 });
 
