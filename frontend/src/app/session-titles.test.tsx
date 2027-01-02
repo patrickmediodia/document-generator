@@ -28,7 +28,6 @@ async function expectTitle(title: string) {
   await expect.poll(() => document.title, {timeout: 4000}).toBe(title);
 }
 
-/** A form that is open under a session whose next answers can be replaced. */
 async function openForm() {
   let session: () => Response | Promise<Response> = signedIn;
   renderApp(library([text('Name')]), `/templates/${templateId}`, () =>

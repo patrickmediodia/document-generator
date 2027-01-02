@@ -180,8 +180,7 @@ function busy() {
   return refusal(503, 'Busy', 'server_busy');
 }
 
-/** Serves these answers in turn, then the last one, and counts the requests. */
-function answering(...answers: (() => Response)[]) {
+function answerInTurn(...answers: (() => Response)[]) {
   const checks: (string | null)[] = [];
   serveApi((_path, request) => {
     checks.push(request.headers.get('x-preview-check'));
@@ -202,7 +201,7 @@ test.each([
   'starts again with a new file after a busy %s',
   async (_request, answers, sent) => {
     vi.useFakeTimers();
-    const checks = answering(...answers);
+    const checks = answerInTurn(...answers);
     const result = loadThumbnail(
       id,
       new AbortController().signal,
@@ -233,7 +232,7 @@ test.each([
   async (_length, random, [first, second, third]) => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(random);
-    const checks = answering(busy);
+    const checks = answerInTurn(busy);
     const result = ended(
       loadThumbnail(id, new AbortController().signal, () => undefined),
     );
@@ -249,7 +248,7 @@ test.each([
 
 test('sends nothing more once cancelled while it waits', async () => {
   vi.useFakeTimers();
-  const checks = answering(busy);
+  const checks = answerInTurn(busy);
   const caller = new AbortController();
   const result = loadThumbnail(id, caller.signal, () => undefined).catch(
     (error: unknown) => error,
@@ -262,7 +261,9 @@ test('sends nothing more once cancelled while it waits', async () => {
 });
 
 test('does not retry another reason for no service', async () => {
-  const checks = answering(() => refusal(503, 'Gone', 'storage_unavailable'));
+  const checks = answerInTurn(() =>
+    refusal(503, 'Gone', 'storage_unavailable'),
+  );
   await expect(
     loadThumbnail(id, new AbortController().signal, () => undefined),
   ).rejects.toThrow(Error);

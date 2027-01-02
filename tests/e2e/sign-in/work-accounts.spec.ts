@@ -31,7 +31,6 @@ test('each browser profile keeps its own account, work and sign-out', async ({
     window.dispatchEvent(new Event('blur'));
     window.dispatchEvent(new Event('focus'));
   });
-  // The download goes only once the check on return has passed.
   const saved = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Download Word file'}).click();
   expect(await (await saved).failure()).toBeNull();
@@ -39,7 +38,6 @@ test('each browser profile keeps its own account, work and sign-out', async ({
   await other.close();
 });
 
-/** Collects what any tab logs, and what tabs tell each other. */
 async function listen(context: BrowserContext) {
   const logged: string[] = [];
   const messages: unknown[] = [];

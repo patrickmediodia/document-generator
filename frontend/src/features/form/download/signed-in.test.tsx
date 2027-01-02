@@ -269,7 +269,6 @@ test('rejects a release that arrives before the readiness check finishes', async
   expect(screen.queryByTitle('Document download')).toBeNull();
 });
 
-/** A PDF asked for, then ready only after the tab was left. */
 async function readyWhileAway() {
   const {send, end, response} = stream();
   const check = vi.fn<() => Response | Promise<Response>>(signedIn);
@@ -280,7 +279,6 @@ async function readyWhileAway() {
   fireEvent.blur(window);
   send(ready);
   await requests();
-  // Not even verified before the tab's own check.
   expect(check).toHaveBeenCalledTimes(initial);
   async function posts() {
     return (await requests()).filter((r) => r.method === 'POST');

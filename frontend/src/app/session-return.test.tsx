@@ -49,7 +49,6 @@ function binned() {
   return Response.json({templates: [listed]});
 }
 
-/** The app at an address, whose next session answer can be held back. */
 function open(
   address: string,
   template: () => Response | Promise<Response> = () => templateResponse(fields),
@@ -67,7 +66,6 @@ function open(
   );
   function holdNextCheck() {
     const check = later();
-    // The check is sent later, and only it is held.
     session = () => {
       session = signedIn;
       return check.answer;
@@ -158,8 +156,7 @@ const actions = {
   },
 };
 
-/** The template of the form, deleted only where the form offers a restore. */
-function answerFor(name: string) {
+function deletedTemplateFor(name: string) {
   return name === 'restore from the form'
     ? () => refusal(409, 'Deleted.', 'template_in_recycle_bin')
     : undefined;
@@ -182,7 +179,7 @@ const endings = {
 test.each(Object.entries(actions))(
   'sends a %s pressed during the check once, after it passes',
   async (name, {address, ready, write}) => {
-    const page = open(address, answerFor(name));
+    const page = open(address, deletedTemplateFor(name));
     await ready();
     const answer = page.leaveAndReturn();
 
@@ -210,7 +207,7 @@ describe.each(Object.entries(actions))(
   'a %s pressed during the check',
   (name, {address, ready, write}) => {
     async function pressed() {
-      const page = open(address, answerFor(name));
+      const page = open(address, deletedTemplateFor(name));
       await ready();
       const answer = page.leaveAndReturn();
       await write();
@@ -281,7 +278,6 @@ test('asks before leaving, and says answers are kept, while a failed check hides
   );
 });
 
-/** Presses Download, and has the check on return fail while it is made. */
 async function downloadCutOff() {
   const made = later();
   let reads = 0;

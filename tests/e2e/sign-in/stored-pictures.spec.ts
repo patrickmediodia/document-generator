@@ -3,6 +3,7 @@ import {expect} from '@playwright/test';
 import type {BrowserContext, Locator, Page, Route} from '@playwright/test';
 
 import {holdAnswer} from '../helpers/hold-requests';
+import {passTime} from '../helpers/page-time';
 import {errorStatus} from '../helpers/page-errors';
 import {
   leaveThumbnailsUnanswered,
@@ -20,8 +21,8 @@ import {
 const thumbnails = '**/api/templates/*/thumbnail';
 const storedFiles = /\/api\/templates\/[^/]+\/(?:preview|thumbnail)$/u;
 const unavailable = 'Preview unavailable. You can still open the form.';
+const pastAllBusyWaits = {timeout: 15_000};
 
-/** Only Chromium reports HTTP errors in the console. */
 function refusedWith(status: number) {
   return {
     expectedErrors: async (
@@ -39,8 +40,7 @@ function cardOf(page: Page, name: string) {
   });
 }
 
-/** What the card shows in place of its picture. */
-async function shownBy(card: Locator) {
+async function pictureShownBy(card: Locator) {
   return card.evaluate((item) => {
     const frame = item.querySelector('[aria-hidden="true"]');
     if (frame?.querySelector('canvas:not([hidden])')) {
@@ -62,7 +62,7 @@ async function canvasesIn(scope: Locator) {
 
 async function expectPicture(card: Locator) {
   await card.scrollIntoViewIfNeeded();
-  await expect.poll(async () => shownBy(card)).toBe('picture');
+  await expect.poll(async () => pictureShownBy(card)).toBe('picture');
 }
 
 function countSaves(page: Page) {
@@ -129,13 +129,11 @@ test('shows a member another person’s stored pictures and pages, and saves not
   await other.close();
 });
 
-/** Lets no further stored file arrive, so that only a late one can be drawn. */
 async function stopStoredFiles(page: Page) {
   await page.route(storedFiles, () => undefined);
   return async () => page.unroute(storedFiles);
 }
 
-/** The library is shared, so the namesake has the same cards, still blank. */
 async function expectBlankGallery(page: Page) {
   await expect(page.getByRole('button', {name: 'Upload'})).toBeEnabled();
   await expect.poll(async () => drawnCanvases(page)).toBe(0);
@@ -189,8 +187,7 @@ const endings: readonly Ending[] = [
   },
 ];
 
-/** Saves a Word file, so that a repeat would be seen. */
-async function saveOnce(page: Page, name: string) {
+async function saveWordFileOnce(page: Page, name: string) {
   await page.getByRole('link', {name, exact: true}).click();
   await page.getByRole('button', {name: 'Use this template'}).click();
   await page.getByRole('textbox', {name: 'Client'}).fill('Unsent');
@@ -199,7 +196,6 @@ async function saveOnce(page: Page, name: string) {
   await saved;
 }
 
-/** Shows one picture, and holds the other one and a preview on their way. */
 async function holdStoredFiles(page: Page, drawn: string, held: string) {
   const id = await templateId(page, held);
   const thumbnail = await holdAnswer(page, `**/templates/${id}/thumbnail`);
@@ -214,16 +210,14 @@ async function holdStoredFiles(page: Page, drawn: string, held: string) {
   return [thumbnail, preview];
 }
 
+async function timeToDrawALateAnswer(page: Page) {
+  await passTime(page, 500);
+}
+
 async function expectNothingLate(page: Page, ending: Ending) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await ending.expectEnded(page);
-  // Time for a late answer to be decoded and drawn.
-  await page.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 500);
-      }),
-  );
+  await timeToDrawALateAnswer(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await ending.expectEnded(page);
 }
@@ -240,7 +234,7 @@ for (const ending of endings) {
         `${ending.name} ${browserName}`,
       );
       const counts = countSaves(page);
-      await saveOnce(page, drawn);
+      await saveWordFileOnce(page, drawn);
       const answers = await holdStoredFiles(page, drawn, held);
       const resume = await stopStoredFiles(page);
       await ending.end(page, context);
@@ -267,7 +261,6 @@ async function busy(route: Route) {
   });
 }
 
-/** Refuses this many reads of one thumbnail, or their display checks. */
 async function refuseThumbnail(
   page: Page,
   name: string,
@@ -290,7 +283,6 @@ async function refuseThumbnail(
   return sent;
 }
 
-/** Refuses this many display checks of a preview as busy. */
 async function refusePreviewChecks(page: Page, times: number) {
   const sent: string[] = [];
   await page.route('**/api/templates/*/preview', async (route) => {
@@ -346,9 +338,8 @@ test.describe('a busy server', () => {
     await expect(
       card.getByRole('progressbar', {includeHidden: true}),
     ).toHaveCount(1);
-    // The longest waits add up to seven seconds.
     await expect
-      .poll(async () => shownBy(card), {timeout: 15_000})
+      .poll(async () => pictureShownBy(card), pastAllBusyWaits)
       .toBe('icon');
     expect(sent).toStrictEqual(['file', 'file', 'file', 'file']);
   });
@@ -387,7 +378,6 @@ test.describe('a busy server', () => {
   });
 });
 
-/** Answers every display check of this kind of file with this refusal. */
 async function refuseChecks(
   page: Page,
   file: 'preview' | 'thumbnail',
@@ -402,7 +392,6 @@ async function refuseChecks(
   });
 }
 
-/** A 401 ends the session, and any other refusal leaves the gallery. */
 async function expectAfterRefusal(page: Page, status: number) {
   if (status === 401) {
     await expectWelcome(page);
@@ -417,7 +406,7 @@ async function expectIconUnlessEnded(page: Page, name: string, status: number) {
   if (status !== 401) {
     const card = cardOf(page, name);
     await card.scrollIntoViewIfNeeded();
-    await expect.poll(async () => shownBy(card)).toBe('icon');
+    await expect.poll(async () => pictureShownBy(card)).toBe('icon');
   }
 }
 
@@ -439,7 +428,6 @@ for (const refusal of [
       await page.goto('/');
       await login(page, 'member');
       await upload(page, name);
-      // Left unanswered, so that only the preview is refused.
       await leaveThumbnailsUnanswered(page);
       await refuseChecks(page, 'preview', refusal);
       const checked = page.waitForResponse(/\/preview$/u);

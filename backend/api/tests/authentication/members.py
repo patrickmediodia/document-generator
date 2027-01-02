@@ -55,7 +55,11 @@ def scope(
     path: str,
     headers: Mapping[str, str],
 ) -> types.Scope:
-    """Describes this browser's request, for a test that answers it by hand."""
+    """Describes this browser's request, for a test that answers it by hand.
+
+    Returns:
+        The request's ASGI scope.
+    """
     sent = {
         "host": "app.example.org",
         "cookie": "__Host-session=" + site.cookies["__Host-session"],

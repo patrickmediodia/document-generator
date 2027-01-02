@@ -67,10 +67,6 @@ const browserTests = defineConfig({
       testMatch: ['journey.spec.ts', 'origins.spec.ts'],
       use: {baseURL: 'http://127.0.0.1:15173'},
     },
-    // The journey is enough to find where browser engines differ, apart from
-    // closing, where Firefox keeps the history in its own way, a refusal
-    // that comes while the file is still being sent, and a thumbnail that the
-    // page stops reading, which Firefox reports in its own way.
     {
       // Firefox doesn't report HTTP error statuses in the console.
       name: 'firefox',

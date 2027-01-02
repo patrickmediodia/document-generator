@@ -121,6 +121,10 @@ def test_word(site: testclient.TestClient, template: str) -> None:
         )
 
 
+def _store_unchecked_name(data_directory: pathlib.Path, name: str) -> None:
+    stores.query(data_directory, "UPDATE templates SET name = ?", name)
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -147,8 +151,7 @@ def test_saved_name(
 ) -> None:
     """Names the file after the template, safely for a header and a path."""
     name, saved = case
-    # Set directly, because an upload already drops some of these.
-    stores.query(data_directory, "UPDATE templates SET name = ?", name)
+    _store_unchecked_name(data_directory, name)
     with members.ready(site, template + "/documents") as (path, stream):
         site.headers.clear()
         file = site.get(path, headers=members.FRAME)
@@ -290,14 +293,13 @@ def test_disconnect(site: testclient.TestClient, template: str) -> None:
             gone.set()
 
     assert site.portal
-    # TestClient cancels a request that it stops reading, so that the app never
-    # gets the message that a server sends it.
+    # TestClient cancels a request it stops reading, and sends no disconnect.
     save = site.portal.start_task_soon(
         _post, site, template + "/documents", leave_once_ready, gone
     )
     path = "/api/downloads/" + ready.get(timeout=10)
-    # Ends before the claim time would, which also withdraws the file.
-    save.result(timeout=downloads.CLAIM_SECONDS / 2)
+    before_the_claim_expires = downloads.CLAIM_SECONDS / 2
+    save.result(timeout=before_the_claim_expires)
     _refused(
         site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
     )
@@ -689,7 +691,6 @@ def test_unread_status(
         try:
             assert isinstance(save.exception(timeout=5), TimeoutError)
         finally:
-            # Lets a test that fails end too.
             save.cancel()
         with members.ready(site, url):
             pass

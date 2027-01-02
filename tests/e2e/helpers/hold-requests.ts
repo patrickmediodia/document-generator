@@ -17,20 +17,14 @@ export async function holdRequests(
 }
 
 interface HeldAnswer {
-  /** The status and address of the request, once the answer is here. */
   answer: Promise<{status: number; url: string}>;
   release: () => Promise<void>;
 }
 
-/**
- * Gets the real answer to the first matching request at once, and gives it to
- * the page only when released. Give the headers that only the browser itself
- * adds, and Playwright would leave out.
- */
 export async function holdAnswer(
   page: Page,
   path: string | RegExp,
-  headers: Record<string, string> = {},
+  browserOnlyHeaders: Record<string, string> = {},
 ): Promise<HeldAnswer> {
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
@@ -49,7 +43,7 @@ export async function holdAnswer(
     async (route) => {
       const request = route.request();
       const response = await route.fetch({
-        headers: {...(await request.allHeaders()), ...headers},
+        headers: {...(await request.allHeaders()), ...browserOnlyHeaders},
       });
       arrived({status: response.status(), url: request.url()});
       await released;

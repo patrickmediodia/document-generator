@@ -13,7 +13,6 @@ import select
 import socket
 import sys
 import time
-import zlib
 
 import png_frames
 
@@ -78,12 +77,10 @@ def _answers(mode: str) -> dict[bytes, bytes]:
 
 def _picture(width: int, height: int) -> bytes:
     """Returns the reply with a blank picture of the size that was asked."""
-    # Each row is its filter byte and then three bytes for each pixel.
-    rows = bytes(height * (width * 3 + 1))
     image = (
         png_frames.header(width, height)
         + png_frames.SCALE
-        + png_frames.chunk(b"IDAT", zlib.compress(rows))
+        + png_frames.pixels(width, height)
         + png_frames.END
     )
     return b"picture %d\n" % len(image) + image + b"ready\n"

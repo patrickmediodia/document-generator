@@ -42,8 +42,7 @@ function open(
   render(<App />);
 }
 
-/** Waits until the session has been asked for this many times, and drawn. */
-async function checked(session: () => Response, times: number) {
+async function expectChecks(session: () => Response, times: number) {
   await expect.poll(() => vi.mocked(session).mock.calls.length).toBe(times);
   await sentRequests();
 }
@@ -57,9 +56,9 @@ test('keeps the sign-in help, Check again and focus through a check', async () =
   again.focus();
 
   fireEvent.focus(window);
-  await checked(session, 2);
+  await expectChecks(session, 2);
   fireEvent.click(again);
-  await checked(session, 3);
+  await expectChecks(session, 3);
 
   expect(screen.getByText(/allow new tabs/u)).toBeDefined();
   expect(screen.getByRole('button', {name: 'Check again'})).toBe(again);
@@ -87,7 +86,7 @@ test('keeps why a sign-in was refused after Check again', async () => {
   const session = vi.fn<() => Response>(() => sessionOf(null));
   open(session, undefined, '/?sign_in=not_allowed');
   fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
-  await checked(session, 2);
+  await expectChecks(session, 2);
 
   expect(screen.getByRole('alert').textContent).toContain(
     'This account doesn’t have access.',
@@ -113,7 +112,7 @@ test('keeps the signed-out notice after a return', async () => {
   account = null;
 
   fireEvent.focus(window);
-  await checked(session, 2);
+  await expectChecks(session, 2);
 
   expect(screen.getByText(/You’re signed out/u)).toBeDefined();
 });

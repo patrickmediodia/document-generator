@@ -19,7 +19,6 @@ async function startTitled(page: Page, name: string) {
   await upload(page, name);
   await openForm(page, name);
   await expect(page).toHaveTitle(`${name} - ${app.appName}`);
-  // Chromium would report a picture that the session's end cuts off.
   await leaveThumbnailsUnanswered(page);
 }
 

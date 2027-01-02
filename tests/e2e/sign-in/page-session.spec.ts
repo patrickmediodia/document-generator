@@ -386,7 +386,6 @@ test.describe('sign-out retry', () => {
     const response = page.waitForResponse('/api/session/logout');
     await retry.press('Enter');
     expect((await response).status()).toBe(403);
-    // The retry can never end, so the page opens the account signed in now.
     await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
     await expect(retry).toBeHidden();
     await expect(draft).toHaveValue('Fresh');

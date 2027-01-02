@@ -127,7 +127,6 @@ class _Reading:
         else:
             self.received.extend(message["body"])
             self.blocked.set()
-            # A refusal is read whole, so that a failing test ends.
             if self.status == 200:
                 await self._resume.wait()
 
@@ -279,6 +278,14 @@ def _one_place(monkeypatch: pytest.MonkeyPatch) -> None:
     members.limit(monkeypatch, 1, 1)
 
 
+def _sign_in_near_expiry(
+    site: testclient.TestClient, issuer: provider.Provider, seconds_left: int
+) -> None:
+    auth_time = int(time.time()) - 43200 + seconds_left
+    issuer.claims["auth_time"] = min(issuer.now, auth_time)
+    members.sign_in(site, issuer)
+
+
 @pytest.mark.usefixtures("one_place")
 @pytest.mark.parametrize("kind", _KINDS)
 @pytest.mark.parametrize(
@@ -298,11 +305,7 @@ def test_session_ends_during_a_stalled_send(
     """Stops a reader who takes nothing, and frees the only place."""
     end, seconds_left = case
     with members.started(data_directory) as site:
-        # Read here, so that only the sign-in and the read spend the time left.
-        # A token may not name a sign-in later than its own time.
-        auth_time = int(time.time()) - 43200 + seconds_left
-        issuer.claims["auth_time"] = min(issuer.now, auth_time)
-        members.sign_in(site, issuer)
+        _sign_in_near_expiry(site, issuer, seconds_left)
         reading = _Reading(site, template, kind)
         assert reading.status == 200
         sent = len(reading.received)
@@ -477,6 +480,15 @@ def _stalled(
             resume.set()
 
 
+def _expect_one_free_place(
+    site: testclient.TestClient, template: str, kind: str
+) -> None:
+    last = _Reading(site, template, kind)
+    assert last.status == 200
+    _refused(_get(site, template, kind), 503, "server_busy")
+    last.leave()
+
+
 @pytest.mark.usefixtures("one_place")
 @pytest.mark.parametrize(
     "ending", ["leave", "sign-out", "failed read", "leave, then time limit"]
@@ -512,11 +524,7 @@ def test_abandoned_read_keeps_its_place(
             _refused(_get(site, template, kind), 503, "server_busy")
             resume.set()
             assert futures.wait([reading.task], timeout=10).done
-        # The place came back once: one read fits, and no second one.
-        last = _Reading(site, template, kind)
-        assert last.status == 200
-        _refused(_get(site, template, kind), 503, "server_busy")
-        last.leave()
+        _expect_one_free_place(site, template, kind)
 
 
 @pytest.mark.parametrize("kind", _KINDS)

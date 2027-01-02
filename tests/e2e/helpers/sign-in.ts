@@ -37,7 +37,6 @@ export async function signOut(tab: Page): Promise<void> {
     .press('Enter');
 }
 
-/** Signs out from a second tab, as an open form covers the first one's. */
 export async function signOutElsewhere(context: BrowserContext): Promise<void> {
   const tab = await context.newPage();
   await tab.goto('/');
@@ -85,14 +84,13 @@ export async function person(page: Page): Promise<Person | null> {
 }
 
 export async function switchDexAccount(page: Page): Promise<Page> {
-  // Keep the app session while asking Dex to prompt for another account.
-  await page.context().clearCookies({domain: '127.0.0.1'});
+  const dexOnly = {domain: '127.0.0.1'};
+  await page.context().clearCookies(dexOnly);
   const tab = await page.context().newPage();
   await tab.goto('/api/session/login');
   return tab;
 }
 
-/** Signs in with another browser profile, which has cookies of its own. */
 export async function signedInProfile(
   browser: Browser,
   baseURL: string | undefined,
@@ -106,7 +104,6 @@ export async function signedInProfile(
   return page;
 }
 
-/** Gives this profile the app session of another, without telling any tab. */
 export async function takeSession(page: Page, from: Page): Promise<void> {
   const app = new URL(page.url()).origin;
   await page.context().addCookies(await from.context().cookies(app));

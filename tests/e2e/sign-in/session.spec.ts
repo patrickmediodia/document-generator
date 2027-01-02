@@ -51,7 +51,6 @@ test('even administrators need membership and a refusal ends the old session', a
 });
 
 test('signing out at Dex ends the app session', async ({page}) => {
-  // Chromium would report a picture that the sign-out cuts off.
   await leaveThumbnailsUnanswered(page);
   await login(page, 'member');
   await member(page);
@@ -70,7 +69,6 @@ test.describe('refusals', () => {
   });
 
   test('refuses work checked before a namesake signed in', async ({page}) => {
-    // Chromium would report a picture that the switch cuts off.
     await leaveThumbnailsUnanswered(page);
     await login(page, 'member');
     const tag = await member(page);

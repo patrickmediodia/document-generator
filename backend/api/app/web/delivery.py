@@ -123,8 +123,7 @@ class Delivery:
 
 async def reserve(
     template_id: uuid.UUID,
-    # FastAPI calls this only for a body that matches the schema, so that no
-    # other body takes a place.
+    # FastAPI calls this for a valid body only, so that no other takes a place.
     document: api_models.DocumentRequest,
     request: fastapi.Request,
     library: dependencies.LibraryDep,
