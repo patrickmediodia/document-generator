@@ -23,6 +23,10 @@ import {useFingerprint} from './use-fingerprint';
 import {TemplatePreview} from './template-preview';
 import type {TemplateSummary} from '../template-answers';
 
+const sidePadding = tokens.spacingHorizontalXXL;
+const whereFluentNarrowsPadding =
+  '@media (max-height: 359px) and (min-width: 480px)';
+
 const useStyles = makeStyles({
   surface: {
     width: 'calc(100% - 48px)',
@@ -31,13 +35,9 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
-    padding: `${tokens.spacingVerticalL} ${tokens.spacingHorizontalXXL}`,
+    padding: `${tokens.spacingVerticalL} ${sidePadding}`,
     overflowY: 'auto',
-    // Fluent narrows this padding in short windows, and the reader's margin
-    // takes back the full amount.
-    '@media (max-height: 359px) and (min-width: 480px)': {
-      paddingRight: tokens.spacingHorizontalXXL,
-    },
+    [whereFluentNarrowsPadding]: {paddingRight: sidePadding},
     [belowSmall]: {
       width: 'calc(100% - 16px)',
       height: 'calc(100dvh - 16px)',
@@ -67,7 +67,7 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     gridTemplateRows: 'minmax(0, 1fr)',
-    marginInline: `calc(-1 * ${tokens.spacingHorizontalXXL})`,
+    marginInline: `calc(-1 * ${sidePadding})`,
     [belowSmall]: {marginInline: `calc(-1 * ${tokens.spacingHorizontalS})`},
     backgroundColor: tokens.colorNeutralBackground3,
   },

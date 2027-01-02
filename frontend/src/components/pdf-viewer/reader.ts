@@ -33,7 +33,7 @@ export class Reader {
   private current: Attempt | undefined;
   private pending: Attempt | undefined;
   private zoom = 1;
-  private above = 0;
+  private spaceAbove = 0;
 
   constructor(host: HTMLElement, label: (text: string) => void) {
     this.host = host;
@@ -115,14 +115,12 @@ export class Reader {
 
   private position() {
     const {scrollTop, clientHeight} = this.host;
-    // The space above the first page does not zoom, but a narrow window has
-    // less of it, so the part scrolled past is kept as a share of it.
-    const share = Math.min(scrollTop / Math.max(this.above, 1), 1);
+    const shareAbove = Math.min(scrollTop / Math.max(this.spaceAbove, 1), 1);
     const found = this.current?.view?.position(
-      scrollTop - share * this.above,
+      scrollTop - shareAbove * this.spaceAbove,
       clientHeight,
     );
-    return {...(found ?? {index: 0, offset: 0}), share};
+    return {...(found ?? {index: 0, offset: 0}), shareAbove};
   }
 
   private size(attempt: Attempt) {
@@ -133,7 +131,7 @@ export class Reader {
     if (attempt.view?.width !== width) {
       attempt.view?.dispose();
       attempt.target = -1;
-      this.above = pixels(paddingTop);
+      this.spaceAbove = pixels(paddingTop);
       attempt.view = layout(attempt.pages, width, () => this.fail(attempt));
       attempt.view.root.toggleAttribute('data-wide', width > space);
     }
@@ -142,7 +140,7 @@ export class Reader {
 
   private display(view: Layout, at: ReturnType<Reader['position']>) {
     this.host.replaceChildren(view.root);
-    this.host.scrollTop = view.top(at) + at.share * this.above;
+    this.host.scrollTop = view.top(at) + at.shareAbove * this.spaceAbove;
   }
 
   private follow(next: Attempt) {
@@ -176,7 +174,7 @@ export class Reader {
       if (previous !== view) {
         this.display(view, position);
       }
-      const top = this.host.scrollTop - this.above;
+      const top = this.host.scrollTop - this.spaceAbove;
       this.label(view.show(top, this.host.clientHeight));
     }
     if (this.pending && this.pending.pages.length > 0) {

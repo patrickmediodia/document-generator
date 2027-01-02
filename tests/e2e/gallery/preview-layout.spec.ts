@@ -8,14 +8,11 @@ import {addTemplates, test} from '../helpers/library';
 import {previewPdf} from '../helpers/preview-pdf';
 import {pdfResponse, servePreview} from '../helpers/preview-route';
 
-// Headless Chromium hides scrollbars, which take room on many computers. Less
-// motion shows the dialog at its full size at once, to be measured.
 test.use({
   launchOptions: {ignoreDefaultArgs: ['--hide-scrollbars']},
   contextOptions: {reducedMotion: 'reduce'},
 });
 
-// The same file with only its first page listed, so that the offsets hold.
 const onePage = Buffer.from(
   previewPdf
     .toString()
@@ -31,7 +28,6 @@ async function openPreview(page: Page, body = previewPdf) {
   ).toContainText('First page');
 }
 
-/** Measures the first two pages against the dialog and the scroll area. */
 async function spaces(page: Page) {
   const reader = page.getByRole('region', {name: 'Preview', exact: true});
   return reader.evaluate((region) => {
@@ -62,7 +58,6 @@ async function expectPaper(page: Page) {
   const found = await spaces(page);
   expect(Math.abs(found.left - found.right)).toBeLessThanOrEqual(1);
   expect(found.above).toBeGreaterThanOrEqual(12);
-  // The dialog's own border is 1 px.
   expect(found.edges).toStrictEqual([1, 1]);
   expect(found.overflow).toBe(0);
   expect(found.dialogOverflow).toBe(0);
@@ -70,8 +65,6 @@ async function expectPaper(page: Page) {
   return found;
 }
 
-// A 320 px window is also what 400% zoom leaves of a 1280 px one. At 390 px the
-// page keeps 97% of the 336 px that it had beside a scrollbar.
 for (const [width, least] of [
   [320, 0],
   [390, 326],
@@ -102,8 +95,6 @@ test('centers a single page that needs no scrollbar', async ({
   expect(found.scrolls).toBe(false);
 });
 
-// Fluent narrows the dialog's padding in a window this short, as at 400% zoom
-// of a 1920 by 1080 one.
 test('does not scroll the dialog sideways in a short window', async ({
   page,
   request,
@@ -114,7 +105,6 @@ test('does not scroll the dialog sideways in a short window', async ({
   expect((await spaces(page)).dialogOverflow).toBe(0);
 });
 
-/** Where in the first page the top of the view is, in px and as its share. */
 async function place(page: Page) {
   const reader = page.getByRole('region', {name: 'Preview', exact: true});
   return reader.evaluate((region) => {
@@ -145,7 +135,6 @@ for (const width of [390, 1440]) {
   });
 }
 
-// A window under 480 px wide has less space above the first page.
 test('keeps the place when the window becomes narrow', async ({
   page,
   request,
@@ -162,7 +151,6 @@ test('keeps the place when the window becomes narrow', async ({
     .toBeLessThan(0.005);
 });
 
-// With a short first page, the top of the view shows more of the second one.
 test('stays at the top while zooming before a longer page', async ({
   page,
   request,
@@ -178,7 +166,6 @@ test('stays at the top while zooming before a longer page', async ({
   expect((await place(page)).top).toBeLessThan(4);
 });
 
-/** Scrolls as far as it goes both ways, and measures what stays cut off. */
 async function cutOff(page: Page) {
   const reader = page.getByRole('region', {name: 'Preview', exact: true});
   return reader.evaluate((region) => {
@@ -226,7 +213,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
         exact: true,
       });
       await expect(line).toHaveCSS('font-size', '14px');
-      // Includes the contrast of at least 4.5:1.
       await expectNoViolations(page);
     });
   });
