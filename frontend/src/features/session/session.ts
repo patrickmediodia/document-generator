@@ -93,7 +93,7 @@ export class TabSession {
       this.signOut();
     } else {
       this.check(
-        this.state.phase === 'welcome'
+        this.state.phase === 'welcome' || this.state.phase === 'signedOut'
           ? stillOut.get(this.state.message)
           : undefined,
       );
@@ -131,7 +131,7 @@ export class TabSession {
         if (firstAttempt) {
           this.channel?.postMessage('logoutFailed');
         }
-        if (failureOf(error).kind === 'cancelled') {
+        if (!firstAttempt && failureOf(error).kind === 'cancelled') {
           this.signingOut = undefined;
           this.check();
         }
@@ -191,10 +191,12 @@ export class TabSession {
     this.channel?.addEventListener(
       'message',
       (event: MessageEvent<unknown>) => {
-        if (event.data === 'changed' && !this.inactive) {
-          returned();
-        } else {
+        if (event.data !== 'changed') {
           this.siblingLogout(event.data);
+        } else if (!this.inactive) {
+          returned();
+        } else if (this.state.phase === 'open') {
+          this.check();
         }
       },
     );
@@ -299,9 +301,9 @@ export class TabSession {
   private foundNobody(note: string | undefined) {
     if (this.state.person) {
       this.discard('welcome');
-    } else if (this.state.phase !== 'signedOut') {
+    } else {
       this.update({
-        phase: 'welcome',
+        ...(this.state.phase !== 'signedOut' && {phase: 'welcome' as const}),
         ...(note !== undefined && {message: note}),
       });
     }

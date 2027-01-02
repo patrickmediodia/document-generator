@@ -1,9 +1,10 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
-import {useImperativeHandle, useRef, useState} from 'react';
+import {useImperativeHandle, useInsertionEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {forgetAnswers} from '@/lib/answers-at-risk';
 import {isUnsaved, startValues} from './answers';
 import type {FormValues} from './answers';
 import {CloseQuestion} from './close-question';
@@ -92,6 +93,8 @@ export function TemplateForm({
   function unsaved() {
     return isUnsaved(fields, getValues(), defaultValues);
   }
+  // React cleans up no insertion effect when it only hides the form.
+  useInsertionEffect(() => forgetAnswers, []);
   // Close can run before isSubmitting renders or Query sees the request.
   const checkingDownloadRef = useRef(false);
   useImperativeHandle(

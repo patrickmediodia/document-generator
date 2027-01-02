@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* Checks that no answer of a form stays behind once it is closed. */
 import type {QueryClient} from '@tanstack/react-query';
-import {fireEvent, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {
@@ -12,6 +12,7 @@ import {
   templateId,
   text,
 } from '@/features/form/form.test-helper';
+import {formTemplateQuery} from '@/features/form/form-template-query';
 import {person} from '@/lib/session.test-helper';
 
 import {createQueryClient} from './query-client';
@@ -95,4 +96,60 @@ test('clears private queries on expiry', async () => {
   fireEvent.focus(window);
   await screen.findByText(/unsaved answers were lost/u);
   expect(keptBy(client)).not.toContain('Offer');
+});
+
+const endings = {
+  expiry: () => Response.json({sign_in: true, person: null}),
+  'another account': () =>
+    Response.json({
+      sign_in: true,
+      person: {...person, account_tag: 'b'.repeat(64)},
+    }),
+  'a sign-out': undefined,
+};
+
+test.each(Object.entries(endings))(
+  'drops the template that a failed check had hidden, at %s',
+  async (_name, answer) => {
+    let session = () => Response.json({sign_in: true, person});
+    renderApp(library([text('Client')]), `/templates/${templateId}`, () =>
+      session(),
+    );
+    await screen.findByRole('textbox', {name: 'Client'});
+    const client = appClient();
+    session = () => Response.error();
+    fireEvent.focus(window);
+    await screen.findByRole('button', {name: 'Check again'});
+    expect(keptBy(client)).toContain('Client');
+
+    if (answer) {
+      session = answer;
+      fireEvent.focus(window);
+    } else {
+      const sibling = new BroadcastChannel('document-session');
+      sibling.postMessage('leaving');
+      sibling.close();
+    }
+
+    await waitFor(() => expect(keptBy(client)).not.toContain('Client'));
+  },
+);
+
+test('drops the template of a closed form once it has stayed unused', async () => {
+  vi.useFakeTimers({shouldAdvanceTime: true});
+  renderApp(library([text('Client')]), `/templates/${templateId}`);
+  await screen.findByRole('textbox', {name: 'Client'});
+  const client = appClient();
+  const kept = formTemplateQuery(templateId);
+  const find = () => client.getQueryCache().find({queryKey: kept.queryKey});
+
+  await goTo('/');
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('textbox', {name: 'Client', hidden: true}),
+    ).toBeNull(),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+
+  expect(find()).toBeUndefined();
 });

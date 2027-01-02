@@ -8,7 +8,9 @@ import {
   hasFocus,
   wordFile,
 } from '@/features/templates/gallery.test-helper';
+import {holdsAnswers} from '@/lib/answers-at-risk';
 import {
+  goTo,
   listResponse,
   renderApp,
   resetApp,
@@ -72,6 +74,9 @@ function open(
     };
     return check.send;
   }
+  function answerNextCheck(answer: Response) {
+    holdNextCheck()(answer);
+  }
   function leaveAndReturn() {
     const answer = holdNextCheck();
     fireEvent.blur(window);
@@ -81,7 +86,7 @@ function open(
   async function writes() {
     return (await requests()).filter(({method}) => method !== 'GET');
   }
-  return {requests, writes, holdNextCheck, leaveAndReturn};
+  return {requests, writes, holdNextCheck, answerNextCheck, leaveAndReturn};
 }
 
 async function nameField() {
@@ -103,7 +108,7 @@ test('keeps the form, its answer and focus in view until the check passes', asyn
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
   const answer = leaveAndReturn();
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
-  expect(screen.queryByText('Checking your sign-in…')).toBeNull();
+  expect(screen.queryByText(`Opening ${appName}…`)).toBeNull();
   expect(document.title).toBe(`Offer - ${appName}`);
   answer(signedIn());
 
@@ -485,5 +490,98 @@ test('stays locked when another tab signs in while this one is away', async () =
   await actions.download.write();
   await page.requests();
 
+  expect(await page.writes()).toHaveLength(0);
+});
+
+test('keeps an answer through a check that stays failed for longer than unused data is kept', async () => {
+  vi.useFakeTimers({shouldAdvanceTime: true});
+  const page = open(form);
+  const field = await typeName();
+  const again = await failedCheck(page);
+
+  await vi.advanceTimersByTimeAsync(6 * 60_000);
+  fireEvent.click(again);
+
+  const named = () => screen.queryByRole('textbox', {name: 'Name'});
+  await expect.poll(named).toBe(field);
+  expect(field.value).toBe('Ada');
+});
+
+async function discardThenOpenALoadingForm() {
+  const loading = later();
+  let reads = 0;
+  const page = open(form, () => {
+    reads += 1;
+    return reads === 1 ? templateResponse(fields) : loading.answer;
+  });
+  fireEvent.change(await nameField(), {target: {value: 'Ada'}});
+  await goTo('/');
+  await press('Discard answers');
+  await expect
+    .poll(() => screen.queryByRole('textbox', {name: 'Name', hidden: true}))
+    .toBeNull();
+  await goTo(`/templates/${templateId.replace(/.$/u, '2')}`);
+  await screen.findByText('Loading template…');
+  return {page, arrive: () => loading.send(templateResponse(fields))};
+}
+
+test('claims no answers after they were discarded', async () => {
+  const {page} = await discardThenOpenALoadingForm();
+
+  await failedCheck(page);
+
+  expect(leaving()).toBe(false);
+  expect(screen.getByRole('alert').textContent).not.toContain('answers');
+});
+
+test('reports nothing cleared for another account after answers were discarded', async () => {
+  const {page, arrive} = await discardThenOpenALoadingForm();
+
+  page.leaveAndReturn()(sessionOf(other));
+  await screen.findByText('Alex');
+  arrive();
+
+  await nameField();
+  expect(screen.queryByText(changedNotice)).toBeNull();
+});
+
+test('lets go of the form and its answers when the session ends', async () => {
+  const page = open(form);
+  await typeName();
+  page.leaveAndReturn()(sessionOf(null));
+  await screen.findByRole('link', {name: /^Sign in/u});
+
+  window.history.replaceState(null, '', form);
+
+  expect(holdsAnswers()).toBe(false);
+});
+
+async function signInElsewhereWhileAway(account: typeof person) {
+  const page = open(form);
+  const field = await typeName();
+  fireEvent.blur(window);
+  page.answerNextCheck(sessionOf(account));
+  await hearFromAnotherTab('changed');
+  return {page, field};
+}
+
+test('clears a window left behind when another account signs in elsewhere', async () => {
+  await signInElsewhereWhileAway(other);
+
+  await expect
+    .poll(() => screen.queryByRole('textbox', {name: 'Name'}))
+    .toBeNull();
+  expect(screen.queryByText(person.name, {exact: false})).toBeNull();
+});
+
+test('keeps a window left behind as it was when the same account signs in elsewhere', async () => {
+  const {page, field} = await signInElsewhereWhileAway(person);
+  await page.requests();
+
+  expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
+  expect(field.value).toBe('Ada');
+  expect(hasFocus(field)).toBe(true);
+  await actions.download.write();
+  await page.requests();
   expect(await page.writes()).toHaveLength(0);
 });

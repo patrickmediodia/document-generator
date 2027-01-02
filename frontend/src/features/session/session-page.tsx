@@ -50,19 +50,21 @@ function SignOutFailure({
   );
 }
 
+const failedTitle = `Couldn’t open ${appName}`;
+
 const waitMessages = {
-  checking: 'Checking your sign-in…',
+  checking: `Opening ${appName}…`,
   leaving: 'Signing out…',
 };
 
 const titles: Record<Exclude<SessionState['phase'], 'open'>, string> = {
-  checking: 'Checking your sign-in',
-  welcome: 'Sign in',
-  signedOut: 'Sign in',
-  leaving: 'Signing out',
-  unconfirmed: 'Sign-out failed',
-  logoutFailed: 'Sign-out failed',
-  failed: 'Couldn’t check your sign-in',
+  checking: `Opening ${appName}`,
+  welcome: `Sign in - ${appName}`,
+  signedOut: `Sign in - ${appName}`,
+  leaving: `Signing out - ${appName}`,
+  unconfirmed: `Sign-out failed - ${appName}`,
+  logoutFailed: `Sign-out failed - ${appName}`,
+  failed: failedTitle,
 };
 
 function FailedCheck({
@@ -76,7 +78,7 @@ function FailedCheck({
 }): ReactElement {
   return (
     <CenteredState
-      title="Couldn’t check your sign-in"
+      title={failedTitle}
       role="alert"
       icon={<LockClosedRegular />}
       action={
@@ -107,10 +109,13 @@ function LockedPage({
       return (
         <Welcome
           notice={
-            <p role="status">
-              You’re signed out of {appName}. On a shared computer, sign out of
-              your work account too, then close the browser.
-            </p>
+            <>
+              <p role="status">
+                You’re signed out of {appName}. On a shared computer, sign out
+                of your work account too, then close the browser.
+              </p>
+              {alertOf(message)}
+            </>
           }
           onCheck={retry}
         />
@@ -153,7 +158,7 @@ export function SessionPage({
   }
   return (
     <>
-      <title>{`${titles[phase]} - ${appName}`}</title>
+      <title>{titles[phase]}</title>
       <LockedPage
         state={{...state, phase}}
         keepsAnswers={keepsAnswers}

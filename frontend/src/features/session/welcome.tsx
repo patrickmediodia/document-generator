@@ -142,7 +142,10 @@ export function Welcome({
                 again.
               </p>
             )}
-            <p>Sharing this computer? Use your own browser profile.</p>
+            <p>
+              Sharing this computer? Use your own browser profile, not a private
+              window.
+            </p>
           </div>
           <img alt="" src={illustration} className={s.heroArt} />
         </div>
