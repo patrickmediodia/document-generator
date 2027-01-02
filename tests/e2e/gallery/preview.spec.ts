@@ -21,7 +21,7 @@ function recordEvents(page: Page, id: string) {
   page.on('frameattached', () => events.push('frame'));
   page.on('request', (sent) => {
     const url = new URL(sent.url());
-    if (url.pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/api/') && url.pathname !== '/api/session') {
       const call = `${sent.method()} ${url.pathname}${url.search}`;
       if (call === `GET /api/templates/${id}/preview`) {
         events.push(

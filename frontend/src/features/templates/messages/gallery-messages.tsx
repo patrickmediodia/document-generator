@@ -4,10 +4,12 @@ import type {ReactElement} from 'react';
 import {MessageArea} from '@/components/message-area';
 import type {LatestMessage} from '@/components/message';
 import {UploadProgress} from '../upload/upload-progress';
+import type {TemplateSummary} from '../template-answers';
 import type {GalleryRefs} from '../gallery/use-gallery-refs';
 import type {GalleryAction, GalleryMessage} from './gallery-message';
 
 interface GalleryMessagesProps {
+  templates: TemplateSummary[];
   uploadingFile: string | undefined;
   refs: GalleryRefs;
   result: LatestMessage<GalleryMessage>;
@@ -15,7 +17,27 @@ interface GalleryMessagesProps {
   onAction: (action: GalleryAction) => void;
 }
 
+function permitted(
+  message: GalleryMessage | undefined,
+  templates: TemplateSummary[],
+): GalleryMessage | undefined {
+  if (!message?.actions) {
+    return message;
+  }
+  const actions = message.actions.filter((action) => {
+    if (!('does' in action) || action.does.kind !== 'delete') {
+      return true;
+    }
+    const {template} = action.does;
+    return !templates.some(
+      (item) => item.id === template.id && !item.may_delete,
+    );
+  });
+  return {...message, actions};
+}
+
 export function GalleryMessages({
+  templates,
   uploadingFile,
   result: {id, message, clear},
   refs,
@@ -31,7 +53,7 @@ export function GalleryMessages({
       )}
       <MessageArea
         id={id}
-        message={message}
+        message={permitted(message, templates)}
         resultRef={refs.resultRef}
         fallbackRef={message ? onArrival : refs.uploadButtonRef}
         scroll="nearest"

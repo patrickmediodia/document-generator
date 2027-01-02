@@ -12,6 +12,7 @@ const useStyles = makeStyles({
     textAlign: 'center',
     rowGap: tokens.spacingVerticalS,
     paddingBlock: tokens.spacingVerticalXXXL,
+    paddingInline: tokens.spacingHorizontalXL,
   },
   icon: {
     display: 'flex',

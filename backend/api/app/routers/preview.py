@@ -1,4 +1,4 @@
-"""Declares local reads of stored previews."""
+"""Declares reads of stored previews."""
 
 import uuid
 
@@ -51,25 +51,36 @@ _CHECK_HEADERS = [
         "name": "X-Document-Account",
         "required": False,
         "description": (
-            "Required by the access guard with a live sign-in. "
-            "Cannot enable this local-only read."
+            "Required with a live sign-in. Use the account_tag that the page "
+            "opened the work with."
         ),
         "schema": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     },
 ]
 _ACCESS = """\
-Available only on a local installation with sign-in off. Check the local
-Host and browser source first. With sign-in configured, enforce normal
-access checks and refuse even a valid session before disclosing file
-information. This includes display checks and range requests.
-Before each release, verify local access, the active template version
-and its current rendering recipe. Stop sending
+With sign-in off, only the app on this computer may read. Check the local
+Host and browser source first.
+With sign-in on, every signed-in member may read this file of any active
+template. Require the configured public host, a live session and the
+matching X-Document-Account header. Origin, when present, must be the
+public origin, and Sec-Fetch-Site, when present, must be same-origin.
+In both modes, check access before looking up the template or its file.
+This includes display checks and range requests.
+Before each release, verify access, the active template version
+and its current rendering recipe. A release is a response start, a display
+check or a further piece of the body. With sign-in on, access means the
+same live session and account that began the request. Sign-out,
+back-channel logout or expiry stops a running transfer before its next
+piece and frees its transfer slot. Stop sending
 if these checks fail. All responses carry Cache-Control: no-store,
 X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
 Omit Content-Disposition.
 
 Pin one immutable file per response. Set a strong opaque ETag that changes
-with the bytes, active version, recipe or local access context.
+with the bytes, active version, recipe or access context. With sign-in on,
+the session is part of that context, so a tag works only in the session
+that received it. X-Preview-Check with a tag from another session,
+also a new one of the same account, gets 409 preview_unavailable.
 Never expose a session credential or source fingerprint.
 Before display, send X-Preview-Check on this same GET with the original
 ETag and access headers. Accept only 204. Otherwise cancel and clear the
@@ -77,26 +88,27 @@ attempt. Never display a late response after locking or leaving."""
 _COMMON_RESPONSES: dict[int | str, dict[str, object]] = {
     204: {
         "description": (
-            "X-Preview-Check matches the current file and local access. No "
-            "body."
+            "X-Preview-Check matches the current file and access. No body."
         ),
     },
     401: error_responses.PROTECTED[401],
     403: error_responses.error(
-        "request_not_allowed for a refused source or for a valid "
-        "signed-in "
-        "account on this local-only operation. With a live session, a "
-        "missing, "
-        "repeated, malformed or different account header still returns "
-        "account_changed."
+        "request_not_allowed for a refused host or browser source. "
+        "account_changed when a live session needs an account header and it "
+        "is missing, repeated, malformed or different."
     ),
     404: error_responses.error(
         "No template has this ID, or it is in the recycle bin."
     ),
     503: error_responses.error(
-        "storage_unavailable if the store is unavailable, or "
-        "server_busy if no "
-        "transfer slot is free."
+        "storage_unavailable if the store is unavailable, or server_busy. "
+        "With sign-in on, server_busy applies when this person, across all "
+        "their sessions, or the installation already has its configured "
+        "number of stored previews, thumbnails and display checks in "
+        "progress, by default 5 for a person and 20 for the installation. "
+        "With sign-in on, the message says whether it is this person's own "
+        "limit and nothing about other people. A display check can then get "
+        "it too. With sign-in off, it applies when no transfer slot is free."
     ),
 }
 _CONFLICT = (

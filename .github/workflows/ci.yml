@@ -111,21 +111,45 @@ jobs:
         timeout-minutes: 35
         run: bash tests/container/thumbnails/native.sh arm64
 
-  sign-in:
-    name: Tests / sign-in with Dex
+  sign-in-chromium:
+    name: Tests / sign-in Chromium
     env:
       PLAYWRIGHT_IN_DOCKER: '1'
+      SIGN_IN_BROWSER: chromium
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
+    timeout-minutes: 15
+    steps: &sign-in-steps
       - *checkout
       - *setup-node
       - *setup-uv
       - *install-backend
+      - *install-frontend
       - *install-browser-tests
       - &pull-playwright
         run: ./scripts/ci/playwright.sh pull
-      - run: ./scripts/test-sign-in.sh
+      - run: ./scripts/test-sign-in.sh --project="$SIGN_IN_BROWSER"
+
+  sign-in-firefox:
+    name: Tests / sign-in Firefox
+    env:
+      PLAYWRIGHT_IN_DOCKER: '1'
+      SIGN_IN_BROWSER: firefox
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps: *sign-in-steps
+
+  sign-in:
+    name: Tests / sign-in with Dex
+    needs: [sign-in-chromium, sign-in-firefox]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both browsers
+        env:
+          CHROMIUM: ${{ needs.sign-in-chromium.result }}
+          FIREFOX: ${{ needs.sign-in-firefox.result }}
+        run: test "$CHROMIUM/$FIREFOX" = success/success
 
   browser1:
     name: Tests / browser 1

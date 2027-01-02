@@ -72,9 +72,6 @@ def test_upload_prepares_previews(data_directory: pathlib.Path) -> None:
     ) -> None:
         await stand.connect()
         try:
-            await asyncio.to_thread(
-                converter_stand_in.wait_for_converter, client
-            )
             source = documents.docx(
                 documents.paragraph("Visible {{name}}") + _LETTER
             )

@@ -242,7 +242,8 @@ CI's checks are named in groups:
 | `Tests / browser 1`, `Tests / browser 2` | One [shard](#browser-tests) of `test-browser.sh` each |
 | `Tests / browser` | Requires both shards to pass |
 | `Tests / proofs` | `check-proofs.sh` |
-| `Tests / sign-in with Dex` | `test-sign-in.sh` |
+| `Tests / sign-in Chromium`, `Tests / sign-in Firefox` | `test-sign-in.sh` in one browser each |
+| `Tests / sign-in with Dex` | Requires both browsers to pass |
 | `Tests / page` | `test-unit.sh page` |
 | `Tests / backend 1`, `Tests / backend 2` | One shard of `test-unit.sh backend` each, as in `backend 1/2`, with [live pytest results](verification.md#find-a-pytest-case) |
 | `Tests / unit` | Requires these three jobs, checks that the shards ran every backend test once and publishes [coverage](#coverage) |
@@ -382,7 +383,7 @@ keep ports 18556 and 18557 free. From the repository root run
 ```
 
 Dex uses host networking and disposable accounts. The script starts the API
-with a temporary library and a [test form](../../tests/sign-in/client/index.html).
+with a temporary library and the built page.
 It runs both browsers without traces or screenshots. The regular browser
 suite excludes these specs. For a manual check with a second provider, follow
 the [authentik trial](../security/authentik.md#run-a-local-trial).
@@ -587,7 +588,7 @@ checks imports in tests and scripts. Both tools read
 | Clean only owned gallery files. Reject stale work, hide binned PDFs and thumbnails and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | The backend jobs run [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py) and [PNG recovery and deletion races](../../backend/api/tests/library/test_gallery_pictures.py). |
 | Keep private gallery records, keys and ownership files out of library copies. Recover originals independently. | `Containers / app` checks [backup, emergency copy and restore](../../tests/container/container_checks/backups.py). |
 | Read a stored PDF only on activation. Check its ETag before display and clear the reader on leaving the page or refusal. | Browser tests cover the [two requests](../../tests/e2e/app/journey.spec.ts) and [dismissal and retry](../../tests/e2e/gallery/preview.spec.ts). |
-| Refuse previews and thumbnails with sign-in configured. Share transfer places and validate each file again before display. | The backend jobs check [access](../../backend/api/tests/authentication/test_access.py), [display checks](../../backend/api/tests/routers/test_preview.py) and [transfer cancellation](../../backend/api/tests/routers/test_preview_transfers.py). |
+| With sign-in on, release previews and thumbnails only to the live session that asked, and limit them for each person and overall. Share transfer places and validate each file again before display. | The backend jobs check [access](../../backend/api/tests/authentication/test_access.py), [members' reads](../../backend/api/tests/authentication/test_stored_reads.py), [display checks](../../backend/api/tests/routers/test_preview.py) and [transfer cancellation](../../backend/api/tests/routers/test_preview_transfers.py). |
 | Load at most two thumbnails per tab within 300 px of the viewport. Keep the wave while pending, respect reduced motion and show the icon on failure. | [Browser checks](../../tests/e2e/gallery/thumbnail.spec.ts) cover scrolling, cancellation, one retry on re-entry, focus and layout. [Loader tests](../../frontend/src/features/templates/gallery/load-thumbnail.test.ts) reject bad responses. |
 | Send one filled request per save and require the selected file type. | [Browser download checks](../../tests/e2e/form/pdf.spec.ts) cover both formats. [Form API tests](../../frontend/src/features/form/form-api.test.ts) check the response before saving. |
 | Give downloads priority over preview preparation through cleanup. | The backend jobs check [fill turns](../../backend/api/tests/processing/test_queue.py), [PDF turns](../../backend/api/tests/processing/pdf/test_pdf_queue.py) and [converter reuse](../../backend/api/tests/processing/pdf/test_pdf_converters.py). |

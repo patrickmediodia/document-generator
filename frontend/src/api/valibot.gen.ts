@@ -341,11 +341,41 @@ export const vCreateDocumentPath = v.object({
 });
 
 /**
- * word returns a Word document (.docx) with Content-Type
+ * With sign-in off, the finished file. word returns a Word document
+ * (.docx) with Content-Type
  * application/vnd.openxmlformats-officedocument.wordprocessingml.document.
  * pdf returns a PDF (.pdf) with Content-Type application/pdf.
+ *
+ * With sign-in on, either format returns an ASCII text/plain stream
+ * and no file bytes. After generation the server immediately flushes
+ * `ready <id>\n` with a fresh random lowercase UUIDv4 independent of
+ * identity. Keep the POST open and navigate an iframe to
+ * /api/downloads/{request_id} using that ID within 15 seconds of
+ * readiness. The file claimed there has the requested format. The
+ * final line is `released\n` on claim. It is `expired\n` if the 15
+ * seconds pass or the session ends first and the client is still
+ * connected. Each \n is one LF. Release confirms authorization
+ * only. The browser can still block or cancel the save. Disconnect,
+ * cancellation, logout, restart or failure ends any pending claim.
+ * Never redirect, compress, buffer or cache this stream.
  */
 export const vCreateDocumentResponse = v.string();
+
+export const vGetAttachmentHeaders = v.object({
+  'Sec-Fetch-Site': v.literal('same-origin'),
+  'Sec-Fetch-Mode': v.literal('navigate'),
+  'Sec-Fetch-Dest': v.literal('iframe'),
+  Origin: v.optional(v.string()),
+});
+
+export const vGetAttachmentPath = v.object({
+  request_id: v.pipe(v.string(), v.uuid()),
+});
+
+/**
+ * The claimed file in the format requested by the POST. Sending the whole file may take 5 minutes in total, and one blocked piece 60 seconds. Past either limit the response stays incomplete and the download place is freed.
+ */
+export const vGetAttachmentResponse = v.string();
 
 export const vListRecycleBinHeaders = v.object({
   'X-Document-Account': v.optional(

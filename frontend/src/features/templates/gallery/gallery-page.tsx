@@ -114,6 +114,7 @@ export function GalleryPage({
         <TemplateView />
       </GalleryToolbar>
       <GalleryMessages
+        templates={templates}
         uploadingFile={upload.fileName}
         refs={refs}
         result={messages}

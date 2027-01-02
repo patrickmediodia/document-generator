@@ -727,6 +727,31 @@ def test_fills_ten_at_once_and_holds_sixty(
     _run(data_directory, test)
 
 
+def test_takes_fills_and_waiting_places_above_the_defaults(
+    data_directory: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Checks that 14 fill together, 84 are held and all of them finish."""
+    monkeypatch.setenv("DOCGEN_ACTIVE_FILLS", "14")
+    monkeypatch.setenv("DOCGEN_WAITING_FILLS", "70")
+
+    async def test(app: _App) -> None:
+        template = await app.template()
+        app.programs.hold_fillings = True
+        requests = [await app.fill(template) for _ in range(84)]
+        assert len(app.programs.fillings) == 14
+        assert not any(request.status for request in requests)
+
+        extra = await app.fill(template)
+
+        assert await extra.answer() == (503, "server_busy")
+        for number, request in enumerate(requests):
+            app.programs.fillings[number].set()
+            assert await request.answer() == (200, "")
+            await _settle()
+
+    _run(data_directory, test)
+
+
 def test_a_full_document_queue_holds_up_no_upload(
     data_directory: pathlib.Path,
 ) -> None:

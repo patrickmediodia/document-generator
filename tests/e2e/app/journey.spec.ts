@@ -118,7 +118,11 @@ async function watchPreview(page: Page) {
   const adapters: string[] = [];
   page.on('request', (sent) => {
     const path = new URL(sent.url()).pathname;
-    if (path.startsWith('/api/') && path !== '/api/templates') {
+    if (
+      path.startsWith('/api/') &&
+      path !== '/api/session' &&
+      path !== '/api/templates'
+    ) {
       requests.push(sent.headers()['x-preview-check'] ?? path);
     }
     if (/\/adapter(?:-[^/]+\.js|\.ts)$/u.test(path)) {

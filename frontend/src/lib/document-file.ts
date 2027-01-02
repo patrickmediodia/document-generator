@@ -23,8 +23,6 @@ export async function documentFile(
   signal: AbortSignal,
 ): Promise<Blob> {
   const {data, response} = await createDocument({
-    redirect: 'error',
-    cache: 'no-store',
     parseAs: 'blob',
     body: {format, answers},
     path: {template_id: id},

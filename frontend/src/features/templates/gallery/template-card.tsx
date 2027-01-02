@@ -20,6 +20,7 @@ import {Thumbnail} from './thumbnail';
 import {FingerprintPanel} from './fingerprint-panel';
 import type {FingerprintState} from './use-fingerprint';
 import {shortFingerprint} from '../short-fingerprint';
+import {Uploader} from '../uploader';
 import type {TemplateSummary} from '../template-answers';
 
 const useStyles = makeStyles({
@@ -143,6 +144,7 @@ function CardBody({
         <Caption1 className={styles.detail}>
           Uploaded <time dateTime={uploadedAt}>{uploadDate}</time>
         </Caption1>
+        <Uploader name={template.uploaded_by} />
       </div>
       <div className={styles.actions}>
         <FingerprintPanel

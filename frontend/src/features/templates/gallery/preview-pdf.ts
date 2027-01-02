@@ -10,10 +10,10 @@ async function request(id: string, signal: AbortSignal, check?: string) {
       ...(check === undefined ? {} : {'X-Preview-Check': check}),
     },
     signal,
-    cache: 'no-store',
-    redirect: 'error',
     parseAs: 'blob',
-    fetch: fetchWithin(60_000, check === undefined ? [200] : [204]),
+    fetch: fetchWithin(60_000, {
+      statuses: check === undefined ? [200] : [204],
+    }),
     throwOnError: true,
   });
 }

@@ -30,6 +30,7 @@ options=()
 if [[ ${DOCGEN_TEST_SIGN_IN:-} == 1 ]]; then
   trial=$(dirname "$DOCGEN_ACCOUNT_KEY_FILE")
   options+=(-v "$trial:$trial:ro" -v "$DOCGEN_FRONTEND_DIR:$DOCGEN_FRONTEND_DIR:ro"
+    -v "$root/frontend/src/app-name.json:$root/frontend/src/app-name.json:ro"
     -e DOCGEN_TEST_SIGN_IN -e DOCGEN_ACCOUNT_KEY_FILE -e DOCGEN_SIGN_IN_SECRET_FILE
     -e DOCGEN_DATA_DIR=/tmp/library -e DOCGEN_FRONTEND_DIR -e DOCGEN_PUBLIC_ADDRESS
     -e DOCGEN_SIGN_IN_ISSUER -e DOCGEN_SIGN_IN_CLIENT_ID -e DOCGEN_SIGN_IN_GROUP

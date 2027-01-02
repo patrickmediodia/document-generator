@@ -1,9 +1,11 @@
 """Plays a converter for the browser tests, as a process of its own.
 
 Its arguments are the folder shared with the app, and what it does with a
-PDF request: "convert" answers with the PDF from stdin, "fail" refuses it, and
-"hold" answers only once the app says "stop". It refuses pictures in all
-modes. It reports connections, PDF requests and stops on standard output.
+PDF request: "convert" and "pictures" answer with the PDF from stdin, "fail"
+refuses it, and "hold" answers only once the app says "stop". Only "pictures"
+makes pictures, which are blank, and the others refuse them. It reports
+connections, PDF requests and stops on standard output. It keeps a PDF back
+while the shared folder holds a file named "hold".
 """
 
 import pathlib
@@ -11,6 +13,8 @@ import select
 import socket
 import sys
 import time
+
+import png_frames
 
 # The app closes a second connection at once, and keeps a folder taken for a
 # moment after the last one. One that stays open this long is held.
@@ -63,11 +67,23 @@ def _answers(mode: str) -> dict[bytes, bytes]:
     failed = b"failed\nready\n"
     answers = {
         "convert": {b"convert": converted},
+        "pictures": {b"convert": converted},
         "fail": {b"convert": failed},
         "hold": {b"stop": failed},
     }[mode]
     answers[b"picture"] = failed
     return answers
+
+
+def _picture(width: int, height: int) -> bytes:
+    """Returns the reply with a blank picture of the size that was asked."""
+    image = (
+        png_frames.header(width, height)
+        + png_frames.SCALE
+        + png_frames.pixels(width, height)
+        + png_frames.END
+    )
+    return b"picture %d\n" % len(image) + image + b"ready\n"
 
 
 def main() -> None:
@@ -83,8 +99,13 @@ def main() -> None:
             word, *arguments = line.split()
             if word in (b"convert", b"picture"):
                 requests.read(int(arguments[0]))
+            if word == b"picture" and mode == "pictures":
+                connection.sendall(_picture(*map(int, arguments[1:])))
+                continue
             if word == b"convert":
                 _say("received")
+                while pathlib.Path(folder, "hold").exists():
+                    time.sleep(0.05)
             elif word == b"stop":
                 _say("stopped")
             connection.sendall(answers.get(word, b""))

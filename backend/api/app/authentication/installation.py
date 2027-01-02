@@ -11,18 +11,35 @@ from authlib.integrations import starlette_client
 import fastapi
 from joserfc import jwk
 
+from app import config as app_config
+from app.authentication import downloads
+from app.authentication import places
 from app.authentication import registry
 from app.authentication import settings
+
+PREVIEWS_BUSY = "Too many previews are loading. Try again later."
+_OWN_PREVIEWS_FULL = (
+    "You have too many previews loading. Try again when one finishes."
+)
 
 
 class Installation:
     """Holds the configured provider and its live sessions."""
 
-    def __init__(self, config: settings.Settings) -> None:
+    def __init__(
+        self,
+        config: settings.Settings,
+        transfers_per_person: int,
+        transfers: int,
+    ) -> None:
         """Defers discovery until a browser starts signing in."""
         self.config = config
         self.cookie_key = secrets.token_urlsafe(32)
         self.registry = registry.Registry()
+        self.outputs = downloads.Outputs(transfers_per_person, transfers)
+        self.previews = places.Places(
+            transfers_per_person, transfers, _OWN_PREVIEWS_FULL, PREVIEWS_BUSY
+        )
         # Authlib's debug messages can include a PKCE verifier.
         logging.getLogger("authlib.integrations.base_client.sync_app").setLevel(
             logging.WARNING
@@ -103,7 +120,11 @@ async def lifespan(
     """
     del application  # The server supplies the state on each request.
     config = settings.read()
-    yield {"installation": Installation(config) if config else None}
+    yield {
+        "installation": Installation(config, *app_config.read_transfer_limits())
+        if config
+        else None
+    }
 
 
 def active(request: fastapi.Request) -> Installation | None:

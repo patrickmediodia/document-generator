@@ -7,6 +7,7 @@ import fastapi
 from app import config
 from app.authentication import access
 from app.authentication import installation
+from app.routers import attachments
 from app.routers import documents
 from app.routers import health
 from app.routers import preview
@@ -76,6 +77,7 @@ def create_app(
     application.include_router(preview.router)
     application.include_router(session.router)
     application.include_router(templates.router)
+    application.include_router(attachments.router)
     application.include_router(
         documents.router,
         dependencies=[request_guard.register_queue(application)],

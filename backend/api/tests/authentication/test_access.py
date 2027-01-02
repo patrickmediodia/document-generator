@@ -21,6 +21,7 @@ from app import main
 from app.library import gallery_reader
 from app.processing import hourly
 from app.processing import uploads
+from authentication import members
 from authentication import provider
 
 
@@ -47,7 +48,14 @@ def test_no_session(site: testclient.TestClient) -> None:
     """Only named public operations may run without a session."""
     site.headers["Origin"] = provider.ADDRESS
     site.headers["X-Document-Account"] = "a" * 64
-    assert len(_protected()) == 10
+    assert len(_protected()) == 11
+    site.headers.update(
+        {
+            "sec-fetch-mode": "navigate",
+            "sec-fetch-site": "same-origin",
+            "sec-fetch-dest": "iframe",
+        }
+    )
     for method, path in _protected():
         response = site.request(method, path, content=b"bad")
         assert response.status_code == 401
@@ -114,6 +122,8 @@ def test_account(
     site.headers["Origin"] = provider.ADDRESS
     tag = ("X-Document-Account", second.account_tag)
     for method, path in [*_protected(), ("POST", "/api/session/logout")]:
+        if path.startswith("/api/downloads/"):
+            continue
         for headers in (
             [],
             [tag, tag],
@@ -126,13 +136,12 @@ def test_account(
             assert response.status_code == 403
             assert response.headers["connection"] == "close"
             assert response.json()["code"] == "account_changed"
+            assert response.json()["message"] == (
+                "You are signed in with a different account. Reload the page."
+            )
             assert _person(site) == second
         response = site.request(method, path, headers=[tag])
-        if path.endswith(("/preview", "/thumbnail")):
-            assert response.status_code == 403
-            assert response.json()["code"] == "request_not_allowed"
-        else:
-            assert response.status_code in (200, 204, 422)
+        assert response.status_code in (200, 204, 422)
     assert site.get("/api/session").json()["person"] is None
 
 
@@ -247,10 +256,10 @@ def _denied(response: httpx2.Response, status: int, code: str) -> None:
 
 
 @pytest.mark.parametrize("route", ["preview", "thumbnail"])
-def test_local_only_preview(
+def test_refused_before_lookup(
     route: str, site: testclient.TestClient, issuer: provider.Provider
 ) -> None:
-    """Refuse before validation and lookup, even with a matching account."""
+    """Refuses a stored read before validation and lookup."""
     invalid = f"/api/templates/bad-id/{route}"
     marker = {f"X-{route}": "1"}
     attempts = (
@@ -264,23 +273,43 @@ def test_local_only_preview(
         _denied(site.get(invalid, headers=headers), 401, "login_required")
     assert issuer.login(site) == "/"
     site.headers["Origin"] = provider.ADDRESS
-    site.headers["X-Document-Account"] = _person(site).account_tag
+    account = _person(site).account_tag
+    site.headers["X-Document-Account"] = account
     saved = api_models.Template.model_validate_json(stores.upload(site).content)
     path = f"/api/templates/{saved.id}/{route}"
     with mock.patch.object(gallery_reader.Reader, "pin") as lookup:
+        del site.headers["X-Document-Account"]
+        tag = ("X-Document-Account", account)
         for headers in attempts:
-            for target in (invalid, path):
+            foreign = {**headers, "origin": "https://other.example.org"}
+            _denied(site.get(path, headers=foreign), 403, "request_not_allowed")
+            for wrong in (
+                [],
+                [tag, tag],
+                [(tag[0], "malformed")],
+                [(tag[0], "0" * 64)],
+            ):
                 _denied(
-                    site.get(target, headers=headers),
+                    site.get(path, headers=[*headers.items(), *wrong]),
                     403,
-                    "request_not_allowed",
+                    "account_changed",
                 )
-            wrong = {**headers, "X-Document-Account": "0" * 64}
-            _denied(site.get(path, headers=wrong), 403, "account_changed")
+        site.headers["X-Document-Account"] = account
         with mock.patch.object(time, "time", return_value=issuer.now + 86400):
             for headers in attempts:
                 _denied(site.get(path, headers=headers), 401, "login_required")
+        assert site.post("/api/session/logout").status_code == 204
+        for headers in attempts:
+            _denied(site.get(path, headers=headers), 401, "login_required")
         lookup.assert_not_called()
+
+
+def _claimed(site: testclient.TestClient, path: str, choice: str) -> bytes:
+    body = {"format": choice, "answers": {}}
+    with members.ready(site, path, body) as (file_path, stream):
+        file = site.get(file_path, headers=members.FRAME)
+        assert list(stream) == [b"released\n"]
+    return file.content
 
 
 def test_guarded_saves(
@@ -301,7 +330,7 @@ def test_guarded_saves(
             )
             path = f"/api/templates/{template.id}/documents"
             with (
-                converter_stand_in.converting(folders.paths[0]),
+                converter_stand_in.connected(folders.paths[0]),
                 mock.patch.object(
                     uploads, "read_within", wraps=uploads.read_within
                 ) as reader,
@@ -312,17 +341,10 @@ def test_guarded_saves(
                     side_effect=fastapi.Request.json,
                 ) as parser,
             ):
-                converter_stand_in.wait_for_converter(site)
                 reader.reset_mock()
                 parser.reset_mock()
-                for choice in ("word", "pdf"):
-                    response = site.post(
-                        path, json={"format": choice, "answers": {}}
-                    )
-                    assert response.status_code == 200
-                    assert response.content.startswith(
-                        b"PK" if choice == "word" else b"%PDF"
-                    )
+                for choice, start in (("word", b"PK"), ("pdf", b"%PDF")):
+                    assert _claimed(site, path, choice).startswith(start)
                 assert reader.call_count == parser.call_count == 2
                 del site.headers["X-Document-Account"]
                 header = ("X-Document-Account", tag)

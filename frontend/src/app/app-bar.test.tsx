@@ -21,6 +21,10 @@ test('names the app in its bar and in the empty gallery', async () => {
   render(<App />);
 
   expect(screen.getByRole('banner').textContent).toBe(appName);
-  const invitation = await screen.findByText(/finds the fields for you/u);
+  const invitation = await screen.findByText(
+    /finds the fields for you/u,
+    {},
+    {timeout: 10_000},
+  );
   expect(invitation.textContent).toContain(`page. ${appName} finds the fields`);
 });

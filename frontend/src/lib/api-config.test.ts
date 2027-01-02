@@ -4,7 +4,17 @@ import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import {listTemplates} from '@/api/sdk.gen';
 
+import {TransportFailure} from './api-config';
+import {
+  dropWaiting,
+  endWork,
+  lockWork,
+  openWork,
+  releaseWork,
+} from './work-account';
+
 import {serveApi} from './api-server.test-helper';
+import {later} from './api-answers.test-helper';
 import {ended} from './ended.test-helper';
 
 beforeEach(() => {
@@ -89,4 +99,117 @@ test('keeps a refusal whose other name is not one', async () => {
     code: 'x',
     message: 'Why.',
   });
+});
+
+test('lets no request follow a redirect or use a cache', async () => {
+  vi.useRealTimers();
+  const sent = vi.fn<typeof fetch>(() =>
+    Promise.resolve(Response.json({templates: []})),
+  );
+  vi.stubGlobal('fetch', sent);
+
+  await listTemplates({throwOnError: true});
+
+  expect(sent.mock.lastCall?.[1]).toMatchObject({
+    cache: 'no-store',
+    redirect: 'error',
+  });
+});
+
+test('tells a lost network from an answer that it refuses', async () => {
+  vi.useRealTimers();
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
+  await expect(listTemplates({throwOnError: true})).rejects.toBeInstanceOf(
+    TransportFailure,
+  );
+
+  vi.stubGlobal('fetch', () => Promise.resolve(Response.json({})));
+  await expect(listTemplates({throwOnError: true})).rejects.not.toBeInstanceOf(
+    TransportFailure,
+  );
+});
+
+function openFor(tag: string) {
+  openWork(
+    tag,
+    () => undefined,
+    () => Promise.resolve(true),
+  );
+}
+
+function heldFetch() {
+  const answer = later();
+  const send = vi.fn<typeof fetch>(async (_request, init) => {
+    const aborted = new Promise<never>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('Aborted', 'AbortError'));
+      });
+    });
+    return Promise.race([answer.answer, aborted]);
+  });
+  vi.stubGlobal('fetch', send);
+  return {send, answer: () => answer.send(Response.json({templates: []}))};
+}
+
+test.each([
+  {when: 'the same account opens', then: () => openFor('a'), sends: 1},
+  {when: 'another account opens', then: () => openFor('b'), sends: 0},
+  {when: 'the session ends', then: endWork, sends: 0},
+  {when: 'the check fails', then: dropWaiting, sends: 0},
+  {
+    when: 'its caller leaves',
+    then: (caller: AbortController) => caller.abort(),
+    sends: 0,
+  },
+])('holds a request until $when', async ({then, sends}) => {
+  const {send, answer} = heldFetch();
+  openFor('a');
+  lockWork();
+
+  const caller = new AbortController();
+  const result = ended(
+    listTemplates({throwOnError: true, signal: caller.signal}),
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  expect(send).not.toHaveBeenCalled();
+  then(caller);
+  answer();
+
+  await expect(result).resolves.toMatchObject({
+    kind: sends === 1 ? 'ok' : 'cancelled',
+  });
+  expect(send).toHaveBeenCalledTimes(sends);
+  releaseWork();
+});
+
+test('holds a request again when the tab is left before it goes', async () => {
+  const {send} = heldFetch();
+  openFor('a');
+  lockWork();
+  const result = ended(listTemplates({throwOnError: true}));
+  await vi.advanceTimersByTimeAsync(0);
+
+  openFor('a');
+  lockWork();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(send).not.toHaveBeenCalled();
+  releaseWork();
+  await result;
+});
+
+test.each([
+  {name: 'a lock', then: lockWork, kind: 'ok'},
+  {name: 'the end of the work', then: endWork, kind: 'cancelled'},
+])('ends a request under way as $kind after $name', async ({then, kind}) => {
+  const {answer} = heldFetch();
+  openFor('a');
+
+  const result = ended(listTemplates({throwOnError: true}));
+  await vi.advanceTimersByTimeAsync(0);
+  then();
+  answer();
+
+  await expect(result).resolves.toMatchObject({kind});
+  releaseWork();
 });

@@ -25,7 +25,7 @@ export async function uploadTemplate(
     body: file,
     headers: {'Content-Type': contentType},
     query: {filename: file.name},
-    fetch: fetchWithin(60_000, [200, 201]),
+    fetch: fetchWithin(60_000, {statuses: [200, 201]}),
     signal,
     throwOnError: true,
   });

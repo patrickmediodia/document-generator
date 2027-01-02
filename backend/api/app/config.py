@@ -17,6 +17,8 @@ _DEFAULT_ACTIVE_FILLS = 10
 _DEFAULT_WAITING_FILLS = 50
 _DEFAULT_FILL_WAIT_SECONDS = 10
 _DEFAULT_PREVIEW_TRANSFERS = 4
+_DEFAULT_SIGNED_IN_TRANSFERS = 20
+_DEFAULT_SIGNED_IN_TRANSFERS_PER_PERSON = 5
 _GIGABYTE = 1024**3
 
 
@@ -51,6 +53,9 @@ class Settings(pydantic_settings.BaseSettings):
         waiting_fills: Extra places for requests reading answers or waiting.
         fill_wait_seconds: Longest wait for a turn to fill.
         preview_transfers: Concurrent responses sending stored previews.
+        signed_in_transfers: With sign-in on, the most downloads in progress
+            for the installation, and separately the most stored reads.
+        signed_in_transfers_per_person: The same for one account.
         library_limit_gigabytes: How much the library may hold, as written.
     """
 
@@ -82,19 +87,16 @@ class Settings(pydantic_settings.BaseSettings):
     app_memory_gib: _WholeNumber = pydantic.Field(
         _DEFAULT_APP_MEMORY_GIB,
         ge=5,
-        le=10,
         validation_alias="DOCGEN_APP_MEMORY_GIB",
     )
     active_fills: _WholeNumber = pydantic.Field(
         _DEFAULT_ACTIVE_FILLS,
         ge=1,
-        le=10,
         validation_alias="DOCGEN_ACTIVE_FILLS",
     )
     waiting_fills: _WholeNumber = pydantic.Field(
         _DEFAULT_WAITING_FILLS,
         ge=0,
-        le=50,
         validation_alias="DOCGEN_WAITING_FILLS",
     )
     fill_wait_seconds: _WholeNumber = pydantic.Field(
@@ -108,6 +110,16 @@ class Settings(pydantic_settings.BaseSettings):
         ge=1,
         le=4,
         validation_alias="DOCGEN_BLANK_PDF_TRANSFERS",
+    )
+    signed_in_transfers: _WholeNumber = pydantic.Field(
+        _DEFAULT_SIGNED_IN_TRANSFERS,
+        ge=1,
+        validation_alias="DOCGEN_SIGNED_IN_TRANSFERS",
+    )
+    signed_in_transfers_per_person: _WholeNumber = pydantic.Field(
+        _DEFAULT_SIGNED_IN_TRANSFERS_PER_PERSON,
+        ge=1,
+        validation_alias="DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON",
     )
     # Text, so that a wrong limit does not stop what reads other settings.
     library_limit_gigabytes: str = pydantic.Field(
@@ -135,6 +147,28 @@ def read_frontend_directory() -> pathlib.Path | None:
         the frontend unserved.
     """
     return read_settings().frontend_directory
+
+
+def read_transfer_limits() -> tuple[int, int]:
+    """Reads how many transfers a signed-in installation has in progress.
+
+    Returns:
+        The limit for one account, then the limit for the installation.
+
+    Raises:
+        StartError: One account's limit is above the installation's.
+    """
+    settings = read_settings()
+    per_person = settings.signed_in_transfers_per_person
+    overall = settings.signed_in_transfers
+    if per_person > overall:
+        raise errors.StartError(
+            "DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON is"
+            f" {per_person}, above DOCGEN_SIGNED_IN_TRANSFERS, which is"
+            f" {overall}. Nothing was changed. Lower the first or raise the"
+            " second."
+        )
+    return per_person, overall
 
 
 def read_library_limit() -> int:

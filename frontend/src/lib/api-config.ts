@@ -1,7 +1,10 @@
 /* Sets up the generated client's requests and the failures that they throw. */
 import type {CreateClientConfig} from '@/api/client.gen';
 
+import {bindWork, requestFailure} from './work-account';
 import {ApiFailure, readRefusal} from './api-failure';
+
+type Work = Awaited<ReturnType<typeof bindWork>>;
 
 async function successOf(
   statuses: readonly number[],
@@ -65,20 +68,51 @@ async function readBody(
   return join(chunks, size);
 }
 
+interface Limits {
+  statuses?: readonly number[];
+  maxBytes?: number;
+  stream?: boolean;
+}
+
+async function send(request: Request, signal: AbortSignal, work: Work) {
+  const response = await fetch(request, {
+    signal,
+    cache: 'no-store',
+    redirect: 'error',
+  });
+  if (response.status === 401 && !signal.aborted) {
+    work?.interrupt('ended');
+  }
+  return response;
+}
+
+function withTransport(failure: ApiFailure, response?: Response): ApiFailure {
+  return response === undefined && failure.failure.kind === 'unanswered'
+    ? new TransportFailure()
+    : failure;
+}
+
 export function fetchWithin(
   timeLimitMs: number,
-  statuses: readonly number[] = [200],
-  maxBytes?: number,
+  {statuses = [200], maxBytes, stream = false}: Limits = {},
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
+    const work = await bindWork(request);
     const limit = new AbortController();
     // Not AbortSignal.timeout, which fake timers don't drive.
     const timer = setTimeout(() => limit.abort(), timeLimitMs);
     let response: Response | undefined;
     try {
-      const signal = AbortSignal.any([request.signal, limit.signal]);
-      response = await fetch(request, {signal});
+      const signals = [request.signal, limit.signal];
+      if (work) {
+        signals.push(work.controller.signal);
+      }
+      const signal = AbortSignal.any(signals);
+      response = await send(request, signal, work);
+      if (stream && response.status === 200) {
+        return response;
+      }
       // Read here, so that the limit covers it. Not as a Blob: WebKit reads
       // one again through a blob: URL, which is a request of its own.
       const body = await readBody(response, signal, maxBytes);
@@ -89,15 +123,7 @@ export function fetchWithin(
         body,
       );
     } catch (error) {
-      if (request.signal.aborted) {
-        throw new ApiFailure({kind: 'cancelled'});
-      }
-      if (!response) {
-        throw new TransportFailure();
-      }
-      throw error instanceof ApiFailure
-        ? error
-        : new ApiFailure({kind: 'unanswered'});
+      throw withTransport(requestFailure(work, request, error), response);
     } finally {
       clearTimeout(timer);
     }

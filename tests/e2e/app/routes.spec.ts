@@ -84,7 +84,11 @@ test('preloads only code and asks once for each page', async ({
 
   await expect
     .poll(() => asked)
-    .toStrictEqual(['/api/templates', expect.stringMatching(thumbnailPath)]);
+    .toStrictEqual([
+      '/api/session',
+      '/api/templates',
+      expect.stringMatching(thumbnailPath),
+    ]);
   await openPendingPreview(page, () => link.click());
   await page.getByRole('button', {name: 'Use this template'}).click();
   await expect(page).toHaveTitle(`Offer - ${app.appName}`);
@@ -95,6 +99,7 @@ test('preloads only code and asks once for each page', async ({
   await expect(page.getByText('The recycle bin is empty.')).toBeVisible();
   await expect(page).toHaveTitle(`Recycle bin - ${app.appName}`);
   expect(asked).toStrictEqual([
+    '/api/session',
     '/api/templates',
     expect.stringMatching(thumbnailPath),
     expect.stringMatching(/^\/api\/templates\/[^/]+\/preview$/u),

@@ -333,7 +333,8 @@ bug in Word. Keep Word up to date.
 Send `POST /api/templates/{template_id}/documents` with `format` and
 `answers`. Use `word` for a Word file or `pdf` for a [PDF](pdf.md).
 The API ignores `Accept`. In `answers`, use field IDs as keys.
-A missing answer is blank. For example, to make a Word file:
+A missing answer is blank. With sign-in off, the response is the finished
+file. For example, to make a Word file:
 
 ```sh
 curl -H 'Content-Type: application/json' \
@@ -341,9 +342,14 @@ curl -H 'Content-Type: application/json' \
   'http://127.0.0.1:8000/api/templates/TEMPLATE_ID/documents'
 ```
 
-The app never stores or logs answers or finished documents. Before saving,
-check for a nonempty 200 response with the selected [media type](../../openapi.yaml).
-Use the matching extension, even if a response suggests another filename.
+With sign-in on, the response reports progress instead. The browser
+[requests the file separately](../development/http-api.md#receiving-a-generated-file).
+[Check your downloads](using.md#fill-in-a-template) before trying again.
+
+The app never stores or logs answers or finished documents. With sign-in off,
+before saving, check for a nonempty 200 response with the selected
+[media type](../../openapi.yaml). Use the matching extension, even if a response
+suggests another filename.
 
 **Upgrade the page, API, converters and external clients together.** Keep sharing off,
 let active requests finish and reload old tabs after the switch. A missing or

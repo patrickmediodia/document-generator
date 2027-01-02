@@ -18,7 +18,11 @@ fields as boxes, before you open the form.
 
 **Keep sign-in off and the app private to this computer.** Anyone who can
 reach it can see, use and delete every template. Keep it off the network
-and the internet. See [sign-in restrictions](docs/security/authentication.md).
+and the internet. See
+[sign-in restrictions](docs/security/authentication.md).
+
+If you’re testing sign-in locally, see
+[using a shared computer](docs/user-guide/using.md#sign-in-on-a-shared-computer).
 
 Use Docker 28 or later, or [Podman 5 with docker-compose](docs/deployment/containers.md#install).
 The app has been tested on Linux. Windows and macOS are untested.

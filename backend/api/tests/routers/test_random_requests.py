@@ -85,9 +85,8 @@ def _client(data_directory: pathlib.Path) -> Iterator[testclient.TestClient]:
         )
         with (
             testclient.TestClient(application, base_url=_BASE_URL) as client,
-            converter_stand_in.converting(folders.paths[0]),
+            converter_stand_in.connected(folders.paths[0]),
         ):
-            converter_stand_in.wait_for_converter(client)
             yield client
 
 

@@ -179,7 +179,22 @@ test('offers a fresh attempt if the display check loses the connection', async (
   expect(await gallery.requests()).toHaveLength(3);
 });
 
-test.each([403, 409, 200])(
+test('offers a fresh attempt if the display check finds the server busy', async () => {
+  const {check, gallery} = await checkPending();
+  check.send(refusal(503, 'Busy', 'server_busy'));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Preview unavailable. You can still open the form.',
+  );
+  expect(screen.queryByText('Private preview')).toBeNull();
+  expect(openPdf.mock.calls.at(-1)?.[1].aborted).toBe(true);
+  expect(await gallery.requests()).toHaveLength(3);
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
+  await waitFor(async () => expect(await gallery.requests()).toHaveLength(4));
+  const fresh = (await gallery.requests()).at(-1);
+  expect(fresh?.headers.has('X-Preview-Check')).toBe(false);
+});
+
+test.each([401, 403, 409, 200])(
   'discards the reader if the display check returns %i',
   async (status) => {
     const {check, gallery} = await checkPending();

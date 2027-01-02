@@ -70,15 +70,49 @@ delivery. Active fills plus waiting places give 60 places by default. The
 
 | Setting in `docker/.env` | Unit | Range | Default |
 | --- | --- | --- | --- |
-| `DOCGEN_ACTIVE_FILLS` | Simultaneous fills | 1–10 | 10 |
-| `DOCGEN_WAITING_FILLS` | Extra places | 0–50 | 50 |
+| `DOCGEN_ACTIVE_FILLS` | Simultaneous fills | 1 or more | 10 |
+| `DOCGEN_WAITING_FILLS` | Extra places | 0 or more | 50 |
 | `DOCGEN_FILL_WAIT_SECONDS` | Seconds waiting for a fill | 1–10 | 10 |
 | `DOCGEN_BLANK_PDF_TRANSFERS` | Stored PDF and PNG responses in flight | 1–4 | 4 |
-| `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5–10 | 10 |
+| `DOCGEN_APP_MEMORY_GIB` | GiB for both memory and memory plus swap | 5 or more | 10 |
+| `DOCGEN_SIGNED_IN_TRANSFERS` | Signed-in transfers of each kind | 1 or more | 20 |
+| `DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` | The same for one person | 1 or more | 5 |
 
-Each stored PDF, PDF range or thumbnail uses one transfer until sending ends.
-All templates share this limit. Display checks and saves use none. A full queue
-or a full set of transfers gives 503 `server_busy` for the next request of that kind.
+The app container's `pids_limit`, 128 in
+[compose.yaml](../../docker/compose.yaml), also limits how many fills can run.
+Raise it when you raise `DOCGEN_ACTIVE_FILLS`.
+
+Values above the defaults were not measured. To estimate the memory for the
+largest files, add 1.5 GiB, 0.5 GiB for each fill and 0.07 GiB for each place
+in `DOCGEN_SIGNED_IN_TRANSFERS`, then divide by 0.8. Leave room for the
+converters and the system. Have about as many processor cores as fills that run
+at once, or they may run out of time. More waiting places help only if the
+fills can serve them within 10 seconds.
+
+`DOCGEN_BLANK_PDF_TRANSFERS` applies only with sign-in off. Each stored PDF,
+PDF range or thumbnail uses one of these transfers until sending ends. All
+templates share this limit. Display checks and saves use none.
+
+The two `DOCGEN_SIGNED_IN_` settings apply only with sign-in on. Each sets the
+limit of two separate pools:
+
+- **Downloads.** Each Word or PDF save uses one place until its file is sent.
+- **Stored files.** Each stored PDF, PDF range or thumbnail uses one place
+  until sending ends. Display checks take a place too.
+
+A full pool never affects the other, and all of a person's sessions count
+together. The personal limit may not be above the overall one, or the app does
+not start. A full queue or a full pool gives 503 `server_busy` for the next
+request of that kind.
+
+With sign-in on, the default limits in full use need an estimated 9.9 GiB by
+the formula above, within the default 10 GiB. This was not measured. With
+5 GiB and four fills, set `DOCGEN_SIGNED_IN_TRANSFERS=7`. The app does not
+check this. If you set `DOCGEN_SIGNED_IN_TRANSFERS` below 5, lower
+`DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` too, or the app does not start. Above
+about 40 transfers, other requests can slow down. All open connections together
+must stay below 400, or every request is refused. A signed-in download uses
+two.
 
 1. Save the previous settings. Use whole numbers, one per line, such as
    `DOCGEN_ACTIVE_FILLS=4`. Empty and unset values use the defaults.
@@ -125,8 +159,7 @@ it uses one, so another template never waits behind it.
 
 If the converters cannot be built, for example without a connection to Debian,
 start the app alone. You can still open forms, download Word files and
-read current thumbnails and [stored previews](../user-guide/using.md#preview-a-template)
-with sign-in off.
+read current thumbnails and [stored previews](../user-guide/using.md#preview-a-template).
 
 ```sh
 docker compose -f docker/compose.yaml up --build --detach --wait app
@@ -275,9 +308,11 @@ records in place. For the same library format, no data restore is needed.
 1. Revert integrations that depend on the new download or preview API.
 2. Let active requests finish, then stop the app and converters.
 3. Restore the previous settings, including any shell overrides. With Compose,
-   use the previous Compose file and saved `docker/.env`. Check the
-   [limits](#set-the-download-and-preview-limits) with
-   `docker compose -f docker/compose.yaml config`.
+   use the previous Compose file and saved `docker/.env`. The earlier build
+   does not start with more than 10 in `DOCGEN_ACTIVE_FILLS`, 50 in
+   `DOCGEN_WAITING_FILLS` or 10 in `DOCGEN_APP_MEMORY_GIB`, so lower them if
+   you raised them. Show the values that Compose uses with
+   `docker compose -f docker/compose.yaml config`, which does not check them.
 4. Switch the page, API, converters and external clients back together.
    Start them with the previous version’s instructions.
 5. Reload open tabs and check existing templates and direct form links.

@@ -7,6 +7,7 @@ import {unlessRunning} from '@/components/unless-running';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
+import {denialReason} from '../denied';
 import {useTemplateLists} from '../template-lists';
 
 interface Purge {
@@ -19,6 +20,7 @@ interface Purge {
 }
 
 interface PurgeOptions {
+  onDenied: (reason: string) => void;
   onPurged: () => void;
   /** The bin no longer has it. */
   onLeftBin: () => void;
@@ -34,7 +36,11 @@ function reasonOf(error: Error | null): string | undefined {
     return undefined;
   }
   const failure = failureOf(error);
-  if (hasLeftBin(failure)) {
+  if (
+    failure.kind === 'cancelled' ||
+    hasLeftBin(failure) ||
+    denialReason(failure) !== undefined
+  ) {
     return undefined;
   }
   return failure.kind === 'refused'
@@ -48,11 +54,11 @@ async function purgeTemplate(id: string): Promise<void> {
 
 export function usePurge(
   templateId: string,
-  {onPurged, onLeftBin}: PurgeOptions,
+  {onPurged, onLeftBin, onDenied}: PurgeOptions,
 ): Purge {
   const client = useQueryClient();
   const [id, setId] = useState(0);
-  const {refresh} = useTemplateLists();
+  const {refresh, revokeDeletion} = useTemplateLists();
   const mutationKey = ['purge', templateId];
   const {mutate, isPending, error, submittedAt, reset} = useMutation({
     mutationKey,
@@ -60,7 +66,12 @@ export function usePurge(
     mutationFn: async () => purgeTemplate(templateId),
     onSuccess: onPurged,
     onError(failed) {
-      if (hasLeftBin(failureOf(failed))) {
+      const failure = failureOf(failed);
+      const reason = denialReason(failure);
+      if (reason !== undefined) {
+        revokeDeletion(templateId);
+        onDenied(reason);
+      } else if (hasLeftBin(failure)) {
         onLeftBin();
       }
     },

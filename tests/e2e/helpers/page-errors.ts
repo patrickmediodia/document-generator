@@ -30,16 +30,22 @@ export function errorStatus(status: number): RegExp {
 /** What the browser logs when a request gets no answer. */
 export const noAnswer = /net::ERR_FAILED/u;
 
+function privateMessage(message: string) {
+  return message.includes('/api/downloads/')
+    ? 'Browser error on a private document request'
+    : message;
+}
+
 /** Collects console errors and uncaught errors from every page. */
 function collectErrors(context: BrowserContext) {
   const errors: string[] = [];
   context.on('console', (message) => {
     if (message.type() === 'error') {
-      errors.push(message.text());
+      errors.push(privateMessage(message.text()));
     }
   });
   context.on('weberror', (webError) => {
-    errors.push(webError.error().message);
+    errors.push(privateMessage(webError.error().message));
   });
   return errors;
 }
@@ -48,7 +54,7 @@ function collectErrors(context: BrowserContext) {
 async function collectViolations(context: BrowserContext) {
   const violations: string[] = [];
   await context.exposeFunction('reportViolation', (violation: string) => {
-    violations.push(violation);
+    violations.push(privateMessage(violation));
   });
   await context.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) => {

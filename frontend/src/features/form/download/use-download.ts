@@ -1,9 +1,17 @@
 /* Asks for the document, saves it, and remembers how that went. */
 import {useAnnounce} from '@fluentui/react-components';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useInsertionEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {useLatestMessage} from '@/components/message';
+import {forgetCleared, wereCleared} from '@/lib/answers-at-risk';
+import {downloadWork} from '@/lib/work-account';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
 
@@ -18,6 +26,9 @@ import type {BinOutcome} from '../use-restore-template';
 export type Outcome =
   /** The form has fields to correct, so nothing was sent. */
   | {kind: 'invalid'; count: number}
+  | {kind: 'requested'; hasLaterChanges: boolean}
+  | {kind: 'uncertain'}
+  | {kind: 'accountChanged'}
   | {kind: 'saved'; fileName: string}
   | {kind: 'failed'; reason: string | undefined}
   | BinOutcome;
@@ -27,6 +38,7 @@ const showsWhetherGone: Partial<Record<Outcome['kind'], boolean>> = {
   binned: true,
   purged: true,
   saved: false,
+  requested: false,
   restored: false,
 };
 
@@ -87,15 +99,15 @@ interface DownloadTarget {
   templateId: string;
   templateName: string;
   fields: readonly FormField[];
+  getValues: () => FormValues;
   onSaved: (answers: FormValues) => void;
   /** What to say from the start. */
   restored: Outcome | undefined;
 }
 
-interface Asked {
+interface Asked extends ReturnType<typeof downloadWork> {
   format: DocumentFormat;
   answers: FormValues;
-  signal: AbortSignal;
 }
 
 function saveFile(file: Blob, name: string): void {
@@ -111,35 +123,56 @@ function useDocument({
   templateId,
   templateName,
   fields,
+  getValues,
   onSaved,
   report,
 }: Omit<DownloadTarget, 'restored'> & {report: (outcome: Outcome) => void}) {
   const sentRef = useRef<AbortController>(null);
   const cancel = useCallback(() => sentRef.current?.abort(), []);
-  useEffect(() => cancel, [cancel]);
+  // React cleans up no insertion effect when it only hides the form.
+  useInsertionEffect(() => cancel, [cancel]);
   const client = useQueryClient();
   const mutationKey = ['document', templateId];
   const {mutate, isPending} = useMutation({
     mutationKey,
     // The answers are kept no longer than the form.
     gcTime: 0,
-    mutationFn: async ({format, answers, signal}: Asked) =>
-      createDocument(
-        {id: templateId, format},
-        answersToSend(fields, answers),
+    mutationFn: async ({format, answers, signal, verify}: Asked) =>
+      createDocument({id: templateId, format}, answersToSend(fields, answers), {
         signal,
-      ),
-    onSuccess(file, {format, answers}) {
+        verify,
+      }),
+    onSuccess(file, {format, answers, signal}) {
+      if (signal.aborted) {
+        return;
+      }
+      if (!file) {
+        const now = getValues();
+        report({
+          kind: 'requested',
+          hasLaterChanges: fields.some(({name}) => answers[name] !== now[name]),
+        });
+        return;
+      }
       const fileName = `${templateName}.${extensions[format]}`;
       saveFile(file, fileName);
       onSaved(answers);
       report({kind: 'saved', fileName});
     },
-    onError(error) {
-      const failure = failureOf(error);
-      if (failure.kind !== 'cancelled') {
-        report(toOutcome(failure));
+    onError(error, {signal, verify, recheck}) {
+      if (signal.aborted) {
+        return;
       }
+      const failure = failureOf(error);
+      const unanswered = verify !== undefined && failure.kind === 'unanswered';
+      if (unanswered) {
+        recheck?.();
+      }
+      report(
+        unanswered || failure.kind === 'cancelled'
+          ? {kind: 'uncertain'}
+          : toOutcome(failure),
+      );
     },
   });
 
@@ -147,8 +180,16 @@ function useDocument({
     isPreparing: isPending,
     isPreparingNow: () => client.isMutating({mutationKey}) > 0,
     make: (answers: FormValues, format: DocumentFormat) => {
-      sentRef.current = new AbortController();
-      mutate({format, answers, signal: sentRef.current.signal});
+      if (!sentRef.current || sentRef.current.signal.aborted) {
+        sentRef.current = new AbortController();
+      }
+      mutate({
+        format,
+        answers,
+        ...downloadWork(sentRef.current.signal, () =>
+          report({kind: 'uncertain'}),
+        ),
+      });
     },
     cancel,
   };
@@ -158,6 +199,7 @@ export function useDownload({
   templateId,
   templateName,
   fields,
+  getValues,
   onSaved,
   restored,
   onRenamed,
@@ -167,7 +209,10 @@ export function useDownload({
     message: outcome,
     show,
     clear,
-  } = useLatestMessage<Outcome>(restored);
+  } = useLatestMessage<Outcome>(
+    restored ?? (wereCleared() ? {kind: 'accountChanged'} : undefined),
+  );
+  useEffect(forgetCleared, []);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
   const {announce} = useAnnounce();
@@ -192,6 +237,7 @@ export function useDownload({
     templateId,
     templateName,
     fields,
+    getValues,
     onSaved,
     report,
   });

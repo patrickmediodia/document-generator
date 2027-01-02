@@ -6,6 +6,7 @@ import {type DefaultError, queryOptions} from '@tanstack/react-query';
 import {client} from '../client.gen';
 import {
   finishSignInApiSessionCallbackGet,
+  getAttachment,
   getPreview,
   getSessionApiSessionGet,
   getTemplate,
@@ -19,6 +20,9 @@ import {
 import type {
   FinishSignInApiSessionCallbackGetData,
   FinishSignInApiSessionCallbackGetError,
+  GetAttachmentData,
+  GetAttachmentError,
+  GetAttachmentResponse,
   GetPreviewData,
   GetPreviewError,
   GetPreviewResponse,
@@ -174,18 +178,29 @@ export const getPreviewQueryKey = (options: Options<GetPreviewData>) =>
  * coding. It can show values that the upload holds, and never submitted
  * answers. It has at most 25 MiB.
  * Supply no answers, query or body. This read never starts conversion.
- * Available only on a local installation with sign-in off. Check the local
- * Host and browser source first. With sign-in configured, enforce normal
- * access checks and refuse even a valid session before disclosing file
- * information. This includes display checks and range requests.
- * Before each release, verify local access, the active template version
- * and its current rendering recipe. Stop sending
+ * With sign-in off, only the app on this computer may read. Check the local
+ * Host and browser source first.
+ * With sign-in on, every signed-in member may read this file of any active
+ * template. Require the configured public host, a live session and the
+ * matching X-Document-Account header. Origin, when present, must be the
+ * public origin, and Sec-Fetch-Site, when present, must be same-origin.
+ * In both modes, check access before looking up the template or its file.
+ * This includes display checks and range requests.
+ * Before each release, verify access, the active template version
+ * and its current rendering recipe. A release is a response start, a display
+ * check or a further piece of the body. With sign-in on, access means the
+ * same live session and account that began the request. Sign-out,
+ * back-channel logout or expiry stops a running transfer before its next
+ * piece and frees its transfer slot. Stop sending
  * if these checks fail. All responses carry Cache-Control: no-store,
  * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
  * Omit Content-Disposition.
  *
  * Pin one immutable file per response. Set a strong opaque ETag that changes
- * with the bytes, active version, recipe or local access context.
+ * with the bytes, active version, recipe or access context. With sign-in on,
+ * the session is part of that context, so a tag works only in the session
+ * that received it. X-Preview-Check with a tag from another session,
+ * also a new one of the same account, gets 409 preview_unavailable.
  * Never expose a session credential or source fingerprint.
  * Before display, send X-Preview-Check on this same GET with the original
  * ETag and access headers. Accept only 204. Otherwise cancel and clear the
@@ -227,18 +242,29 @@ export const getThumbnailQueryKey = (options: Options<GetThumbnailData>) =>
  * Send the full PNG without content coding. Ignore Range and If-Range on
  * file reads.
  * Supply no answers, query or body. This read never starts conversion.
- * Available only on a local installation with sign-in off. Check the local
- * Host and browser source first. With sign-in configured, enforce normal
- * access checks and refuse even a valid session before disclosing file
- * information. This includes display checks and range requests.
- * Before each release, verify local access, the active template version
- * and its current rendering recipe. Stop sending
+ * With sign-in off, only the app on this computer may read. Check the local
+ * Host and browser source first.
+ * With sign-in on, every signed-in member may read this file of any active
+ * template. Require the configured public host, a live session and the
+ * matching X-Document-Account header. Origin, when present, must be the
+ * public origin, and Sec-Fetch-Site, when present, must be same-origin.
+ * In both modes, check access before looking up the template or its file.
+ * This includes display checks and range requests.
+ * Before each release, verify access, the active template version
+ * and its current rendering recipe. A release is a response start, a display
+ * check or a further piece of the body. With sign-in on, access means the
+ * same live session and account that began the request. Sign-out,
+ * back-channel logout or expiry stops a running transfer before its next
+ * piece and frees its transfer slot. Stop sending
  * if these checks fail. All responses carry Cache-Control: no-store,
  * X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
  * Omit Content-Disposition.
  *
  * Pin one immutable file per response. Set a strong opaque ETag that changes
- * with the bytes, active version, recipe or local access context.
+ * with the bytes, active version, recipe or access context. With sign-in on,
+ * the session is part of that context, so a tag works only in the session
+ * that received it. X-Preview-Check with a tag from another session,
+ * also a new one of the same account, gets 409 preview_unavailable.
  * Never expose a session credential or source fingerprint.
  * Before display, send X-Preview-Check on this same GET with the original
  * ETag and access headers. Accept only 204. Otherwise cancel and clear the
@@ -261,6 +287,33 @@ export const getThumbnailOptions = (options: Options<GetThumbnailData>) =>
       return data;
     },
     queryKey: getThumbnailQueryKey(options),
+  });
+
+export const getAttachmentQueryKey = (options: Options<GetAttachmentData>) =>
+  createQueryKey('getAttachment', options);
+
+/**
+ * Get Attachment
+ *
+ * Navigate a same-origin iframe on the configured public host with exactly one valid __Host-session cookie. No X-Document-Account header is needed. Immediately before sending bytes the server atomically checks that the original POST session is still live for the original account and claims the file once. The ID, an account tag or a different session for the same account cannot authorize release. A foreign request leaves the original operation and session untouched. Never log the ID or file URL. Once claimed, sign-out, back-channel logout and expiry do not stop the transfer. The app sends one file for at most 5 minutes. Data already handed to the connection may still arrive after that. No redirects, range resumes, HEAD claims or retries. Errors carry no file or Content-Disposition header.
+ */
+export const getAttachmentOptions = (options: Options<GetAttachmentData>) =>
+  queryOptions<
+    GetAttachmentResponse,
+    GetAttachmentError,
+    GetAttachmentResponse,
+    ReturnType<typeof getAttachmentQueryKey>
+  >({
+    queryFn: async ({queryKey, signal}) => {
+      const {data} = await getAttachment({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getAttachmentQueryKey(options),
   });
 
 export const listRecycleBinQueryKey = (options?: Options<ListRecycleBinData>) =>

@@ -13,6 +13,8 @@ from app.authentication import installation
 from app.web import exception_handlers
 from app.web import local_source
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
 
 class Access:
     """Installs the login cookie and settings for one server lifetime."""
@@ -44,7 +46,7 @@ class Access:
                     https_only=True,
                 )
         if _preview(request):
-            if not local_source.permits_preview(request):
+            if not site and not local_source.permits_preview(request):
                 denied = exception_handlers.refusal(
                     api_models.ErrorCode.REQUEST_NOT_ALLOWED,
                     "Open the preview on the local app with sign-in off.",
@@ -55,6 +57,12 @@ class Access:
                 await fastapi.Response(status_code=404)(scope, receive, send)
                 return
         await app(scope, receive, send)
+
+
+def _attachment(request: fastapi.Request) -> bool:
+    return request.method == "GET" and request.scope["path"].startswith(
+        "/api/downloads/"
+    )
 
 
 def _preview(request: fastapi.Request) -> bool:
@@ -70,6 +78,13 @@ def _source(request: fastapi.Request, address: str) -> bool:
     headers = request.headers
     if headers.getlist("host") != [urllib.parse.urlsplit(address).netloc]:
         return False
+    if _attachment(request):
+        return (
+            headers.getlist("origin") in ([], [address])
+            and headers.getlist("sec-fetch-site") == ["same-origin"]
+            and headers.getlist("sec-fetch-mode") == ["navigate"]
+            and headers.getlist("sec-fetch-dest") == ["iframe"]
+        )
     if _preview(request):
         return headers.getlist("origin") in ([], [address]) and headers.getlist(
             "sec-fetch-site"
@@ -92,6 +107,9 @@ def _denial(
     request: fastapi.Request, site: installation.Installation
 ) -> fastapi.Response | None:
     path = request.scope["path"]
+    # Security: a path with a line break routes, but escapes the rules below.
+    if _CONTROL.search(path):
+        return fastapi.Response(status_code=404)
     if path == "/api/health" and request.method == "GET":
         return None
     if not _source(request, site.config.address):
@@ -100,6 +118,8 @@ def _denial(
             "Open the app at its public address and try again.",
             403,
         )
+    if _attachment(request):
+        return None
     if not path.startswith("/api/") or path in {
         "/api/session",
         "/api/session/login",
@@ -126,7 +146,7 @@ def _check_account(
     ):
         return exception_handlers.refusal(
             api_models.ErrorCode.ACCOUNT_CHANGED,
-            "The signed-in account changed. Open the page again.",
+            "You are signed in with a different account. Reload the page.",
             403,
         )
     request.state.session = session

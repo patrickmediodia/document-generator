@@ -313,10 +313,9 @@ for (const width of [320, 479, 480, 1280]) {
         await servePreview(page);
         const calls: string[] = [];
         page.on('request', (requestEvent) => {
-          if (requestEvent.url().includes('/api/')) {
-            calls.push(
-              requestEvent.headers()['x-preview-check'] ?? requestEvent.url(),
-            );
+          const url = requestEvent.url();
+          if (url.includes('/api/') && !url.endsWith('/api/session')) {
+            calls.push(requestEvent.headers()['x-preview-check'] ?? url);
           }
         });
         await Promise.all([

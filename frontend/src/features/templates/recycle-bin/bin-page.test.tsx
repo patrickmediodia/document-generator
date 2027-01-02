@@ -421,3 +421,70 @@ test('keeps focus when a second click lands beside the rows', async () => {
     false,
   );
 });
+
+test('a 403 not_permitted closes the dialog and allows only restore if refresh fails', async () => {
+  let reads = 0;
+  const {requests} = await openBin({
+    list: () => {
+      reads += 1;
+      return reads === 1 ? binOf(deleted('Invoice')) : Response.error();
+    },
+    purge: () =>
+      refusal(403, 'Only an administrator can delete.', 'not_permitted'),
+  });
+  fireEvent.click(await askToPurge());
+  await screen.findByText('Only an administrator can delete.');
+  await waitFor(() => expect(reads).toBe(2));
+  expect(screen.queryByRole('alertdialog', {hidden: true})).toBeNull();
+  expect(screen.queryByRole('button', {name: /Delete for good/u})).toBeNull();
+  expect(screen.getByRole('button', {name: 'Restore Invoice'})).toBeDefined();
+  expect(
+    (await sent(requests)).filter((request) => request.startsWith('DELETE')),
+  ).toHaveLength(1);
+});
+
+test('keeps the question open after an unrelated 403', async () => {
+  await openBin({
+    purge: () => refusal(403, 'Check the source.', 'request_not_allowed'),
+  });
+  const confirm = await askToPurge();
+  fireEvent.click(confirm);
+  await screen.findByText('Check the source.');
+  expect(confirm.isConnected).toBe(true);
+  expect(confirm.disabled).toBe(false);
+});
+
+test('keeps the question, its reason and focus when a deletion that happened gets no answer', async () => {
+  let isThere = true;
+  const {requests} = await openBin({
+    list: () => (isThere ? binOf(deleted('Invoice')) : binOf()),
+    async purge() {
+      isThere = false;
+      return noAnswer();
+    },
+  });
+  const confirm = await askToPurge();
+  confirm.focus();
+  vi.useFakeTimers();
+
+  fireEvent.click(confirm);
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  vi.useRealTimers();
+
+  await screen.findByText("The app didn't respond.");
+  await waitFor(async () => expect(await requests()).toHaveLength(3));
+  expect(confirm.isConnected).toBe(true);
+  expect(hasFocus(confirm)).toBe(true);
+});
+
+test('closes an open question if a new list revokes permission', async () => {
+  let allowed = true;
+  const {client} = await openBin({
+    list: () => binOf({...deleted('Invoice'), may_delete: allowed}),
+  });
+  const confirm = await askToPurge();
+  allowed = false;
+  await act(async () => client.invalidateQueries());
+  await waitFor(() => expect(confirm.isConnected).toBe(false));
+  expect(screen.getByRole('button', {name: 'Restore Invoice'})).toBeDefined();
+});

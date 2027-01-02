@@ -1,51 +1,10 @@
-/* Checks the API with a test form and a real sign-in at Dex. */
+/* Checks who the API lets in, with the app and a real sign-in at Dex. */
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
-import {errorStatus, test} from '../helpers/page-errors';
-
-async function login(page: Page, account: string) {
-  const tab = page.context().waitForEvent('page');
-  await page.getByRole('link', {name: 'Sign in'}).click();
-  const provider = await tab;
-  await provider.getByLabel('Email Address').fill(`${account}@example.org`);
-  await provider.getByLabel('Password').fill('password');
-  await provider.getByRole('button', {name: 'Login'}).click();
-  await provider.waitForURL(
-    account === 'outsider' ? '/?sign_in=not_allowed' : '/',
-  );
-  await provider.close();
-}
-
-function parsePerson(user: unknown) {
-  if (user === null) {
-    return null;
-  }
-  if (
-    typeof user === 'object' &&
-    'name' in user &&
-    'is_administrator' in user &&
-    'account_tag' in user &&
-    typeof user.account_tag === 'string'
-  ) {
-    return {
-      name: user.name,
-      admin: user.is_administrator,
-      tag: user.account_tag,
-    };
-  }
-  throw new Error('Invalid user');
-}
-
-async function person(page: Page) {
-  const data = await page.evaluate(async (): Promise<unknown> =>
-    (await fetch('/api/session')).json(),
-  );
-  if (typeof data === 'object' && data !== null && 'person' in data) {
-    return parsePerson(data.person);
-  }
-  throw new Error('Expected a session');
-}
+import {errorStatus} from '../helpers/page-errors';
+import {leaveThumbnailsUnanswered, test} from '../helpers/pictured-uploads';
+import {login, person, signInAtDex, switchDexAccount} from '../helpers/sign-in';
 
 // Compare in memory. A failing assertion must never print an account tag.
 function sameAccount(left: string, right: string) {
@@ -62,20 +21,14 @@ async function member(page: Page) {
   return user.tag;
 }
 
-async function switchDexAccount(page: Page) {
-  // Keep the app session while asking Dex to prompt for another account.
-  await page.context().clearCookies({domain: '127.0.0.1'});
-}
-
 test.beforeEach(async ({page}) => {
+  await leaveThumbnailsUnanswered(page);
   await page.goto('/');
 });
 
 test('resumes the first tab after signing in from the second', async ({
   page,
 }) => {
-  const answer = page.getByLabel('Answer');
-  await answer.fill('Unsent');
   await login(page, 'member');
   const tag = await member(page);
   const status = await page.evaluate(async (account) => {
@@ -85,7 +38,7 @@ test('resumes the first tab after signing in from the second', async ({
     return response.status;
   }, tag);
   expect(status).toBe(200);
-  await expect(answer).toHaveValue('Unsent');
+  await expect(page.getByRole('button', {name: 'Sign out'})).toBeVisible();
 });
 
 test('even administrators need membership and a refusal ends the old session', async ({
@@ -93,8 +46,7 @@ test('even administrators need membership and a refusal ends the old session', a
 }) => {
   await login(page, 'admin');
   expect((await person(page))?.admin).toBe(true);
-  await switchDexAccount(page);
-  await login(page, 'outsider');
+  await signInAtDex(await switchDexAccount(page), 'outsider');
   const signedOut = (await person(page)) === null;
   expect(signedOut).toBe(true);
 });
@@ -119,8 +71,7 @@ test.describe('refusals', () => {
   test('refuses work checked before a namesake signed in', async ({page}) => {
     await login(page, 'member');
     const tag = await member(page);
-    await switchDexAccount(page);
-    await login(page, 'other');
+    await signInAtDex(await switchDexAccount(page), 'other');
     const replacement = await member(page);
     expect(sameAccount(replacement, tag)).toBe(false);
     const result = await page.evaluate(async (account) => {

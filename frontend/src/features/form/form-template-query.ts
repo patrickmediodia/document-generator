@@ -2,6 +2,7 @@
 import {queryOptions} from '@tanstack/react-query';
 
 import {getTemplateOptions} from '@/api/@tanstack/react-query.gen';
+import {failureOf} from '@/lib/api-failure';
 
 export function formTemplateQuery(
   templateId: string,
@@ -9,6 +10,6 @@ export function formTemplateQuery(
   return queryOptions({
     ...getTemplateOptions({path: {template_id: templateId}}),
     staleTime: Infinity,
-    retryOnMount: false,
+    retryOnMount: (query) => failureOf(query.state.error).kind === 'cancelled',
   });
 }

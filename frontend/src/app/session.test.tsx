@@ -1,0 +1,287 @@
+// @vitest-environment jsdom
+/* Checks that the app only opens a route for a verified session. */
+import {
+  within,
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import {afterEach, expect, test, vi} from 'vitest';
+
+import {appName} from '@/app-name.json';
+import {later} from '@/lib/api-answers.test-helper';
+import * as api from '@/api/sdk.gen';
+import {ended} from '@/lib/ended.test-helper';
+import {stubColorScheme} from '@/components/color-scheme.test-helper';
+import {
+  sentRequests,
+  serveApi,
+  unmountPage,
+} from '@/lib/api-server.test-helper';
+import {person, signedIn} from '@/lib/session.test-helper';
+
+import {App} from './app';
+
+afterEach(async () => {
+  await unmountPage(cleanup);
+  vi.unstubAllGlobals();
+});
+
+test('waits on a direct link and retries a malformed session before opening it', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/recycle-bin');
+  const pending = later();
+  let session = pending.answer;
+  serveApi(
+    () => Response.json({templates: []}),
+    () => session,
+  );
+  render(<App />);
+  await screen.findByText(`Opening ${appName}…`);
+  expect(document.title).toBe(`Opening ${appName}`);
+  expect(await sentRequests()).toHaveLength(0);
+  pending.send(Response.json({sign_in: false}));
+  const retry = await screen.findByRole('button', {name: 'Check again'});
+  expect(screen.getByRole('alert').textContent).toContain(
+    `Couldn’t open ${appName}`,
+  );
+  expect(await sentRequests()).toHaveLength(0);
+  session = Promise.resolve(Response.json({sign_in: false, person: null}));
+  fireEvent.click(retry);
+  await screen.findByRole('heading', {name: 'Recycle bin'}, {timeout: 10000});
+  expect((await sentRequests()).map(({path}) => path)).toStrictEqual([
+    '/api/recycle-bin',
+  ]);
+});
+
+test.each([
+  ['not_allowed', /doesn’t have access\. Ask your administrator\./u],
+  ['failed', /^Sign-in failed\. Try again\.$/u],
+  ['unavailable', /^Sign-in isn’t working right now\. Try again later\.$/u],
+])(
+  'handles %s once and never starts a private request',
+  async (result, message) => {
+    stubColorScheme(false);
+    window.history.replaceState(null, '', `/?sign_in=${result}`);
+    serveApi(
+      () => Response.error(),
+      () => Response.json({sign_in: true, person: null}),
+    );
+    render(<App />);
+    const link = await screen.findByRole('link', {
+      name: 'Sign in (opens a new tab)',
+    });
+    expect(link.getAttribute('href')).toBe('/api/session/login');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(screen.getByRole('alert').textContent).toMatch(message);
+    expect(screen.getByRole('heading', {name: 'How it works'})).toBeDefined();
+    expect(window.location.search).toBe('');
+    expect(await sentRequests()).toHaveLength(0);
+  },
+);
+
+const path = {template_id: '6f2b7c1e-0000-4000-8000-000000000001'};
+const body = {format: 'word', answers: {}} as const;
+const requests = {
+  gallery: () => api.listTemplates(),
+  bin: () => api.listRecycleBin(),
+  upload: () =>
+    api.uploadTemplate({body: new Blob(), query: {filename: 'Sample.docx'}}),
+  open: () => api.getTemplate({path}),
+  word: () => api.createDocument({path, body}),
+  pdf: () => api.createDocument({path, body: {...body, format: 'pdf'}}),
+  preview: () => api.getPreview({path, headers: {'X-Preview': '1'}}),
+  thumbnail: () => api.getThumbnail({path, headers: {'X-Thumbnail': '1'}}),
+  delete: () => api.deleteTemplate({path}),
+  restore: () => api.restoreTemplate({path}),
+  purge: () => api.deleteForGood({path}),
+};
+
+test.each(Object.entries(requests))(
+  'binds %s to the original account and discards work on 401',
+  async (_name, send) => {
+    stubColorScheme(false);
+    window.history.replaceState(null, '', '/');
+    let expired = false;
+    serveApi(
+      () =>
+        expired
+          ? new Response(null, {status: 401})
+          : Response.json({templates: []}),
+      signedIn,
+    );
+    render(<App />);
+    await screen.findByRole(
+      'heading',
+      {name: 'Add your first template'},
+      {timeout: 10000},
+    );
+    expired = true;
+    await act(async () => {
+      await ended<unknown>(send());
+    });
+    const last = (await sentRequests()).at(-1);
+    const matches =
+      last?.headers.get('X-Document-Account') === person.account_tag;
+    expect(matches).toBe(true);
+    await screen.findByRole('link', {name: /Sign in/u});
+    expect(screen.getByRole('alert').textContent).toBe(
+      'You’ve been signed out. Any unsaved answers were lost. Sign in to start again.',
+    );
+    expect(screen.queryByText('Add your first template')).toBeNull();
+  },
+);
+
+test('stays locked on unconfirmed sign-out and retries for the original account', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  let status = 200;
+  serveApi(
+    (name) =>
+      name === 'POST /api/session/logout'
+        ? new Response(null, {status})
+        : Response.json({templates: []}),
+    signedIn,
+  );
+  render(<App />);
+  const exit = await screen.findByRole('button', {name: 'Sign out'});
+  fireEvent.click(exit);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Sign out'}));
+  const retry = await screen.findByRole('button', {name: 'Try again'});
+  expect(screen.getByRole('alert').textContent).toContain(
+    'You may still be signed in. Your answers were cleared. Make sure you’re signed out before you leave this computer.',
+  );
+  expect(screen.queryByText(person.name)).toBeNull();
+  fireEvent.focus(window);
+  expect(screen.queryByText(person.name)).toBeNull();
+  status = 204;
+  fireEvent.click(retry);
+  await screen.findByText(
+    `You’re signed out of ${appName}. On a shared computer, sign out of your work account too, then close the browser.`,
+  );
+  const attempts = (await sentRequests()).filter((request) =>
+    request.path.endsWith('/logout'),
+  );
+  expect(attempts).toHaveLength(2);
+  expect(
+    attempts.every(
+      ({headers}) => headers.get('X-Document-Account') === person.account_tag,
+    ),
+  ).toBe(true);
+});
+
+test('rechecks a list on resume, even if the original list was fresh', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  let reads = 0;
+  serveApi(() => {
+    reads += 1;
+    return Response.json({templates: []});
+  }, signedIn);
+  render(<App />);
+  const title = {name: 'Add your first template'};
+  await screen.findByRole('heading', title, {timeout: 10000});
+  expect(reads).toBe(1);
+  fireEvent.focus(window);
+  await screen.findByRole('heading', title, {timeout: 10000});
+  await sentRequests();
+  expect(reads).toBe(2);
+});
+
+test.each(['superseded', 'failed'])(
+  'signals a sign-in after a %s first check',
+  async (result) => {
+    stubColorScheme(false);
+    window.history.replaceState(null, '', '/');
+    const pending = later();
+    let checking = true;
+    serveApi(
+      () => Response.json({templates: []}),
+      () => (checking ? pending.answer : signedIn()),
+    );
+    const sibling = new BroadcastChannel('document-session');
+    const changed = vi.fn<() => void>();
+    sibling.onmessage = (event: MessageEvent<unknown>) => {
+      if (event.data === 'changed') {
+        changed();
+      }
+    };
+    try {
+      render(<App />);
+      await screen.findByText(`Opening ${appName}…`);
+      await sentRequests();
+      if (result === 'failed') {
+        pending.send(Response.json({}));
+        await screen.findByRole('button', {name: 'Check again'});
+      }
+      checking = false;
+      fireEvent.focus(window);
+      await screen.findByText(person.name);
+      await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
+    } finally {
+      sibling.close();
+    }
+  },
+);
+
+async function signalFromSibling(signal: string) {
+  const sender = new BroadcastChannel('document-session');
+  const observer = new BroadcastChannel('document-session');
+  await act(async () => {
+    const delivered = new Promise<void>((resolve) => {
+      observer.onmessage = () => resolve();
+    });
+    sender.postMessage(signal);
+    await delivered;
+  });
+  sender.close();
+  observer.close();
+}
+
+test('a simultaneous sign-out and late failure cannot override confirmed sign-out', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  const logout = later();
+  serveApi(
+    (request) =>
+      request.endsWith('/logout')
+        ? logout.answer
+        : Response.json({templates: []}),
+    signedIn,
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', {name: 'Sign out'}));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', {name: 'Sign out'}));
+  await screen.findByText('Signing out…');
+  await signalFromSibling('leaving');
+  logout.send(new Response(null, {status: 204}));
+  await screen.findByText(/You’re signed out/u);
+  await signalFromSibling('logoutFailed');
+  expect(screen.getByText(/You’re signed out/u)).toBeDefined();
+});
+
+test('checks the replacement session after a sibling failure without signing it out', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  let active = person;
+  serveApi(
+    () => Response.json({templates: []}),
+    () => Response.json({sign_in: true, person: active}),
+  );
+  render(<App />);
+  await screen.findByText(person.name);
+  await signalFromSibling('leaving');
+  active = {...person, name: 'Replacement', account_tag: 'b'.repeat(64)};
+  await signalFromSibling('logoutFailed');
+  fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
+  await screen.findByText(active.name);
+  const requestsSent = await sentRequests();
+  expect(requestsSent.some(({method}) => method === 'POST')).toBe(false);
+  await signalFromSibling('signedOut');
+  await screen.findByText(active.name);
+});

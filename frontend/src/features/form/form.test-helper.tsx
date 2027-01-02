@@ -138,7 +138,11 @@ export async function goTo(address: string): Promise<void> {
   });
 }
 
-export function renderApp(api: Api, address = ''): Page {
+export function renderApp(
+  api: Api,
+  address = '',
+  session?: () => Response | Promise<Response>,
+): Page {
   stubColorScheme(false);
   // Queries are slow with the gallery and the drawer both on the page, and
   // slower while other test files run.
@@ -163,7 +167,7 @@ export function renderApp(api: Api, address = ''): Page {
   Object.assign(Element.prototype, {
     scrollIntoView: vi.fn<Element['scrollIntoView']>(),
   });
-  serveApi(api);
+  serveApi(api, session);
   window.history.replaceState(
     {__TSR_index: window.history.length - 1, __TSR_key: 'start'},
     '',

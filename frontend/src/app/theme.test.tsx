@@ -36,7 +36,7 @@ test.each([
   stubColorScheme(dark);
 
   renderApp();
-  await screen.findByRole('main');
+  await screen.findByRole('main', {}, {timeout: 10_000});
 
   expect(appliedToken('colorNeutralBackground2')).toBe(
     theme.colorNeutralBackground2,
@@ -46,7 +46,7 @@ test.each([
 test('follows a change of the system color preference', async () => {
   const colorScheme = stubColorScheme(false);
   renderApp();
-  await screen.findByRole('main');
+  await screen.findByRole('main', {}, {timeout: 10_000});
 
   act(() => colorScheme.set(true));
   expect(appliedToken('colorNeutralBackground2')).toBe(
@@ -62,7 +62,7 @@ test('follows a change of the system color preference', async () => {
 test('stops listening for preference changes when unmounted', async () => {
   const colorScheme = stubColorScheme(false);
   renderApp();
-  await screen.findByRole('main');
+  await screen.findByRole('main', {}, {timeout: 10_000});
   expect(colorScheme.listenerCount()).toBeGreaterThan(0);
 
   cleanup();

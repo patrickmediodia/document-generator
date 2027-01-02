@@ -53,7 +53,7 @@ export function useServerList<Answer, Failed, Item, Key extends QueryKey>({
   const {data, error, dataUpdatedAt, isFetched, isFetching, refetch} = useQuery(
     {
       ...query,
-      retryOnMount: false,
+      retryOnMount: (list) => failureOf(list.state.error).kind === 'cancelled',
       // The loader already checked freshness. A change can still invalidate its result.
       refetchOnMount: (list) => list.state.isInvalidated,
       refetchOnWindowFocus: isCovered ? false : 'always',

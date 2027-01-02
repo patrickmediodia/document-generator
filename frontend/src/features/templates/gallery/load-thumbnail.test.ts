@@ -23,6 +23,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 function png(width = 512, height = 256, length = 128 * 1024) {
@@ -197,4 +198,98 @@ test('discards dimensions that disagree with the PNG header', async () => {
     loadThumbnail(id, new AbortController().signal, () => undefined),
   ).rejects.toThrow('Invalid thumbnail dimensions');
   expect(bitmap.close).toHaveBeenCalledOnce();
+});
+
+function busy() {
+  return refusal(503, 'Busy', 'server_busy');
+}
+
+function answerInTurn(...answers: (() => Response)[]) {
+  const checks: (string | null)[] = [];
+  serveApi((_path, request) => {
+    checks.push(request.headers.get('x-preview-check'));
+    const answer = answers[Math.min(checks.length, answers.length) - 1];
+    return (answer ?? busy)();
+  });
+  return checks;
+}
+
+test.each([
+  ['file', [busy, file, check], [null, null, '"first"']],
+  [
+    'display check',
+    [file, busy, file, check],
+    [null, '"first"', null, '"first"'],
+  ],
+] as const)(
+  'starts again with a new file after a busy %s',
+  async (_request, answers, sent) => {
+    vi.useFakeTimers();
+    const checks = answerInTurn(...answers);
+    const result = loadThumbnail(
+      id,
+      new AbortController().signal,
+      () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(result).resolves.toBe(bitmap);
+    expect(checks).toStrictEqual(sent);
+  },
+);
+
+async function expectNextAfter(
+  checks: readonly unknown[],
+  waitMs: number,
+  count: number,
+) {
+  await vi.advanceTimersByTimeAsync(waitMs - 1);
+  expect(checks).toHaveLength(count - 1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(checks).toHaveLength(count);
+}
+
+test.each([
+  ['shortest', 0, [500, 1000, 2000]],
+  ['longest', 1, [1000, 2000, 4000]],
+] as const)(
+  'gives up after three retries with the %s growing waits',
+  async (_length, random, [first, second, third]) => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(random);
+    const checks = answerInTurn(busy);
+    const result = ended(
+      loadThumbnail(id, new AbortController().signal, () => undefined),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await expectNextAfter(checks, first, 2);
+    await expectNextAfter(checks, second, 3);
+    await expectNextAfter(checks, third, 4);
+    await expect(result).resolves.toMatchObject({code: 'server_busy'});
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(checks).toHaveLength(4);
+  },
+);
+
+test('sends nothing more once cancelled while it waits', async () => {
+  vi.useFakeTimers();
+  const checks = answerInTurn(busy);
+  const caller = new AbortController();
+  const result = loadThumbnail(id, caller.signal, () => undefined).catch(
+    (error: unknown) => error,
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  caller.abort();
+  expect(await result).toMatchObject({name: 'AbortError'});
+  expect(vi.getTimerCount()).toBe(0);
+  expect(checks).toHaveLength(1);
+});
+
+test('does not retry another reason for no service', async () => {
+  const checks = answerInTurn(() =>
+    refusal(503, 'Gone', 'storage_unavailable'),
+  );
+  await expect(
+    loadThumbnail(id, new AbortController().signal, () => undefined),
+  ).rejects.toThrow(Error);
+  expect(checks).toHaveLength(1);
 });

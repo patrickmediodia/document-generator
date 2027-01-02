@@ -11,7 +11,8 @@ head -c 32 /dev/urandom >"$trial/key"
 export DOCGEN_ACCOUNT_KEY_FILE="$trial/key"
 export DOCGEN_SIGN_IN_SECRET_FILE="$trial/client"
 export DOCGEN_DATA_DIR="$trial/library"
-export DOCGEN_FRONTEND_DIR="$PWD/tests/sign-in/client"
+(cd frontend && npm run build)
+export DOCGEN_FRONTEND_DIR="$PWD/frontend/dist"
 export DOCGEN_PUBLIC_ADDRESS=http://localhost:18557
 export DOCGEN_SIGN_IN_ISSUER=http://127.0.0.1:18556
 export DOCGEN_SIGN_IN_CLIENT_ID=studio

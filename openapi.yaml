@@ -257,18 +257,29 @@ paths:
         coding. It can show values that the upload holds, and never submitted
         answers. It has at most 25 MiB.
         Supply no answers, query or body. This read never starts conversion.
-        Available only on a local installation with sign-in off. Check the local
-        Host and browser source first. With sign-in configured, enforce normal
-        access checks and refuse even a valid session before disclosing file
-        information. This includes display checks and range requests.
-        Before each release, verify local access, the active template version
-        and its current rendering recipe. Stop sending
+        With sign-in off, only the app on this computer may read. Check the local
+        Host and browser source first.
+        With sign-in on, every signed-in member may read this file of any active
+        template. Require the configured public host, a live session and the
+        matching X-Document-Account header. Origin, when present, must be the
+        public origin, and Sec-Fetch-Site, when present, must be same-origin.
+        In both modes, check access before looking up the template or its file.
+        This includes display checks and range requests.
+        Before each release, verify access, the active template version
+        and its current rendering recipe. A release is a response start, a display
+        check or a further piece of the body. With sign-in on, access means the
+        same live session and account that began the request. Sign-out,
+        back-channel logout or expiry stops a running transfer before its next
+        piece and frees its transfer slot. Stop sending
         if these checks fail. All responses carry Cache-Control: no-store,
         X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
         Omit Content-Disposition.
 
         Pin one immutable file per response. Set a strong opaque ETag that changes
-        with the bytes, active version, recipe or local access context.
+        with the bytes, active version, recipe or access context. With sign-in on,
+        the session is part of that context, so a tag works only in the session
+        that received it. X-Preview-Check with a tag from another session,
+        also a new one of the same account, gets 409 preview_unavailable.
         Never expose a session credential or source fingerprint.
         Before display, send X-Preview-Check on this same GET with the original
         ETag and access headers. Accept only 204. Otherwise cancel and clear the
@@ -306,7 +317,7 @@ paths:
       - in: header
         name: X-Document-Account
         required: false
-        description: Required by the access guard with a live sign-in. Cannot enable this local-only read.
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
         schema:
           type: string
           pattern: '^[0-9a-f]{64}$'
@@ -370,7 +381,7 @@ paths:
                 type: string
                 format: binary
         '204':
-          description: X-Preview-Check matches the current file and local access. No body.
+          description: X-Preview-Check matches the current file and access. No body.
         '206':
           description: One satisfiable byte range. Content-Length counts only the returned bytes.
           headers:
@@ -422,10 +433,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: request_not_allowed for a refused source or for a valid
-            signed-in account on this local-only operation. With a live session,
-            a missing, repeated, malformed or different account header still
-            returns account_changed.
+          description: request_not_allowed for a refused host or browser source.
+            account_changed when a live session needs an account header and it
+            is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -466,8 +476,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: storage_unavailable if the store is unavailable, or server_busy
-            if no transfer slot is free.
+          description: >-
+            storage_unavailable if the store is unavailable, or server_busy.
+            With sign-in on, server_busy applies when this person, across all
+            their sessions, or the installation already has its configured number
+            of stored previews, thumbnails and display checks in progress, by
+            default 5 for a person and 20 for the installation. With sign-in on,
+            the message says whether it is this person's own limit and nothing
+            about other people. A display check can then get it too.
+            With sign-in off, it applies when no transfer slot is free.
           content:
             application/json:
               schema:
@@ -482,18 +499,29 @@ paths:
         Send the full PNG without content coding. Ignore Range and If-Range on
         file reads.
         Supply no answers, query or body. This read never starts conversion.
-        Available only on a local installation with sign-in off. Check the local
-        Host and browser source first. With sign-in configured, enforce normal
-        access checks and refuse even a valid session before disclosing file
-        information. This includes display checks and range requests.
-        Before each release, verify local access, the active template version
-        and its current rendering recipe. Stop sending
+        With sign-in off, only the app on this computer may read. Check the local
+        Host and browser source first.
+        With sign-in on, every signed-in member may read this file of any active
+        template. Require the configured public host, a live session and the
+        matching X-Document-Account header. Origin, when present, must be the
+        public origin, and Sec-Fetch-Site, when present, must be same-origin.
+        In both modes, check access before looking up the template or its file.
+        This includes display checks and range requests.
+        Before each release, verify access, the active template version
+        and its current rendering recipe. A release is a response start, a display
+        check or a further piece of the body. With sign-in on, access means the
+        same live session and account that began the request. Sign-out,
+        back-channel logout or expiry stops a running transfer before its next
+        piece and frees its transfer slot. Stop sending
         if these checks fail. All responses carry Cache-Control: no-store,
         X-Content-Type-Options: nosniff and Cross-Origin-Resource-Policy: same-origin.
         Omit Content-Disposition.
 
         Pin one immutable file per response. Set a strong opaque ETag that changes
-        with the bytes, active version, recipe or local access context.
+        with the bytes, active version, recipe or access context. With sign-in on,
+        the session is part of that context, so a tag works only in the session
+        that received it. X-Preview-Check with a tag from another session,
+        also a new one of the same account, gets 409 preview_unavailable.
         Never expose a session credential or source fingerprint.
         Before display, send X-Preview-Check on this same GET with the original
         ETag and access headers. Accept only 204. Otherwise cancel and clear the
@@ -525,7 +553,7 @@ paths:
       - in: header
         name: X-Document-Account
         required: false
-        description: Required by the access guard with a live sign-in. Cannot enable this local-only read.
+        description: Required with a live sign-in. Use the account_tag that the page opened the work with.
         schema:
           type: string
           pattern: '^[0-9a-f]{64}$'
@@ -565,7 +593,7 @@ paths:
                 type: string
                 format: binary
         '204':
-          description: X-Preview-Check matches the current file and local access. No body.
+          description: X-Preview-Check matches the current file and access. No body.
         '401':
           description: Sign-in is on, and nobody is signed in or the session has ended.
           content:
@@ -573,10 +601,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: request_not_allowed for a refused source or for a valid
-            signed-in account on this local-only operation. With a live session,
-            a missing, repeated, malformed or different account header still
-            returns account_changed.
+          description: request_not_allowed for a refused host or browser source.
+            account_changed when a live session needs an account header and it
+            is missing, repeated, malformed or different.
           content:
             application/json:
               schema:
@@ -605,8 +632,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: storage_unavailable if the store is unavailable, or server_busy
-            if no transfer slot is free.
+          description: >-
+            storage_unavailable if the store is unavailable, or server_busy.
+            With sign-in on, server_busy applies when this person, across all
+            their sessions, or the installation already has its configured number
+            of stored previews, thumbnails and display checks in progress, by
+            default 5 for a person and 20 for the installation. With sign-in on,
+            the message says whether it is this person's own limit and nothing
+            about other people. A display check can then get it too.
+            With sign-in off, it applies when no transfer slot is free.
           content:
             application/json:
               schema:
@@ -646,9 +680,23 @@ paths:
       responses:
         '200':
           description: |-
-            word returns a Word document (.docx) with Content-Type
+            With sign-in off, the finished file. word returns a Word document
+            (.docx) with Content-Type
             application/vnd.openxmlformats-officedocument.wordprocessingml.document.
             pdf returns a PDF (.pdf) with Content-Type application/pdf.
+
+            With sign-in on, either format returns an ASCII text/plain stream
+            and no file bytes. After generation the server immediately flushes
+            `ready <id>\n` with a fresh random lowercase UUIDv4 independent of
+            identity. Keep the POST open and navigate an iframe to
+            /api/downloads/{request_id} using that ID within 15 seconds of
+            readiness. The file claimed there has the requested format. The
+            final line is `released\n` on claim. It is `expired\n` if the 15
+            seconds pass or the session ends first and the client is still
+            connected. Each \n is one LF. Release confirms authorization
+            only. The browser can still block or cancel the save. Disconnect,
+            cancellation, logout, restart or failure ends any pending claim.
+            Never redirect, compress, buffer or cache this stream.
           content:
             application/vnd.openxmlformats-officedocument.wordprocessingml.document:
               schema:
@@ -658,6 +706,9 @@ paths:
               schema:
                 type: string
                 format: binary
+            text/plain:
+              schema:
+                type: string
         '401':
           description: Sign-in is on, and nobody is signed in or the session has ended.
           content:
@@ -686,6 +737,10 @@ paths:
         '422':
           description: invalid_request for a missing or invalid format. The request
             or an answer can also be rejected. Only PDF can return conversion_failed.
+            With sign-in on, a body that does not match the request schema
+            (invalid_request), such as one with a missing or invalid format,
+            takes no download place. It gets this answer even when no download
+            place is free or no template has the ID.
           content:
             application/json:
               schema:
@@ -699,7 +754,122 @@ paths:
         '503':
           description: The template store is unavailable, too many documents are
             being made, documents cannot be filled just now, or, for PDF only,
-            no converter is connected (converter_unavailable).
+            no converter is connected (converter_unavailable). With sign-in on,
+            server_busy also applies at either transfer limit, when this person,
+            across all their sessions, or the installation already has its
+            configured number of downloads in progress, by default 5 for a person
+            and 20 for the installation. Both formats count, from admission through
+            transfer. The message says which limit applies and nothing about other
+            people.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/downloads/{request_id}:
+    get:
+      summary: Get Attachment
+      description: >-
+        Navigate a same-origin iframe on the configured public host with exactly
+        one valid __Host-session cookie. No X-Document-Account header is needed.
+        Immediately before sending bytes the server atomically checks that the
+        original POST session is still live for the original account and claims
+        the file once. The ID, an account tag or a different session for the
+        same account cannot authorize release. A foreign request leaves the
+        original operation and session untouched. Never log the ID or file URL.
+        Once claimed, sign-out, back-channel logout and expiry do not stop
+        the transfer. The app sends one file for at most 5 minutes. Data
+        already handed to the connection may still arrive after that. No
+        redirects, range resumes, HEAD claims or retries. Errors carry no file
+        or Content-Disposition header.
+      operationId: get_attachment
+      parameters:
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Request Id
+      - name: Sec-Fetch-Site
+        in: header
+        required: true
+        schema:
+          type: string
+          const: same-origin
+      - name: Sec-Fetch-Mode
+        in: header
+        required: true
+        schema:
+          type: string
+          const: navigate
+      - name: Sec-Fetch-Dest
+        in: header
+        required: true
+        schema:
+          type: string
+          const: iframe
+      - name: Origin
+        in: header
+        required: false
+        description: Must match the configured public origin when present.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: >-
+            The claimed file in the format requested by the POST. Sending the
+            whole file may take 5 minutes in total, and one blocked piece 60
+            seconds. Past either limit the response stays incomplete and the
+            download place is freed.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                const: nosniff
+            Content-Length:
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+            Content-Disposition:
+              required: true
+              description: >-
+                Use attachment with a safe template filename, the matching
+                .docx or .pdf extension and UTF-8 filename*. Never use answers.
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: login_required when there is no single live session cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: request_not_allowed for a refused host, origin or navigation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: >-
+            If sign-in is off or the ID is invalid, unknown, foreign, expired
+            or used, return attachment_unavailable with the message
+            "This download is unavailable."
           content:
             application/json:
               schema:
@@ -1183,6 +1353,7 @@ components:
       - login_required
       - not_permitted
       - account_changed
+      - attachment_unavailable
       - template_not_found
       - template_in_recycle_bin
       - file_too_large

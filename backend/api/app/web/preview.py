@@ -1,7 +1,11 @@
-"""Delivers local previews with bounded, revocable transfers."""
+"""Delivers stored previews with bounded, revocable transfers."""
 
 import asyncio
+from collections.abc import Callable
+import contextlib
+import functools
 import re
+import traceback
 import uuid
 
 import fastapi
@@ -10,11 +14,12 @@ from starlette import types
 
 from app import api_models
 from app import errors
+from app.authentication import installation
 from app.library import gallery_reader
 from app.processing import departure
 from app.processing import uploads
 from app.web import exception_handlers
-from app.web import local_source
+from app.web import preview_access
 from app.web import preview_range
 
 _SEND_SECONDS = 60
@@ -49,6 +54,27 @@ async def _check_request(request: fastapi.Request, marker: str) -> str | None:
     return checks[0] if checks else None
 
 
+async def _in_thread[T](function: Callable[[], T]) -> T:
+    """Runs a read in a thread, and outlasts every cancellation meanwhile.
+
+    A thread cannot be stopped, so whoever holds the read's place may only
+    give it back once the thread has finished.
+
+    Returns:
+        What the read returns.
+    """
+    work = asyncio.create_task(concurrency.run_in_threadpool(function))
+    try:
+        await asyncio.wait([work])
+    finally:
+        while not work.done():
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait([work])
+        # asyncio logs a failure that nobody retrieves.
+        work.exception()
+    return work.result()
+
+
 def _unsatisfiable(size: int) -> fastapi.Response:
     response = exception_handlers.refusal(
         api_models.ErrorCode.INVALID_REQUEST,
@@ -60,7 +86,7 @@ def _unsatisfiable(size: int) -> fastapi.Response:
 
 
 class Transfer(fastapi.Response):
-    """Holds an installation slot from loading until the last ASGI send."""
+    """Holds a transfer place from loading until the last ASGI send."""
 
     def __init__(
         self,
@@ -78,11 +104,12 @@ class Transfer(fastapi.Response):
         self._identifier = identifier
         self._slots = slots
         self._picture = picture
-        self._context = local_source.preview_origin(request)
+        self._access = preview_access.Access(request)
+        self._started = False
 
     def _pin(self) -> tuple[gallery_reader.Preview, str]:
         preview = self._reader.pin(self._identifier, picture=self._picture)
-        return preview, preview.validator(self._context)
+        return preview, preview.validator(self._access.context())
 
     def _check(self, tag: str) -> None:
         preview, current = self._pin()
@@ -95,55 +122,78 @@ class Transfer(fastapi.Response):
         marker = "x-thumbnail" if self._picture else "x-preview"
         check = await _check_request(self._request, marker)
         if check:
-            await concurrency.run_in_threadpool(self._check, check)
-            self._require_local()
+            self._access.require()
+            with self._access.place():
+                await concurrency.run_in_threadpool(self._check, check)
+                self._access.require()
             return fastapi.Response(status_code=204)
         return self
 
-    def _require_local(self) -> None:
-        if not local_source.permits_preview(self._request):
+    def _slot(self) -> contextlib.AbstractAsyncContextManager[None]:
+        if not self._access.local:
+            return contextlib.nullcontext()
+        if self._slots.locked():
             raise errors.RefusedError(
-                api_models.ErrorCode.REQUEST_NOT_ALLOWED,
-                "Open the preview on the local app with sign-in off.",
+                api_models.ErrorCode.SERVER_BUSY, installation.PREVIEWS_BUSY
             )
+        return self._slots
 
     async def __call__(
         self, scope: types.Scope, receive: types.Receive, send: types.Send
     ) -> None:
-        """Stops on departure, cancellation or a blocked connection.
+        """Stops on departure, the session's end or a blocked connection.
 
         Raises:
-            errors.RefusedError: All transfer slots are occupied.
+            errors.RefusedError: All transfer places are occupied, or the
+                session ended before the first byte.
         """
-        if self._slots.locked():
-            raise errors.RefusedError(
-                api_models.ErrorCode.SERVER_BUSY,
-                "Many previews are being sent. Try again later.",
-            )
-        async with self._slots, asyncio.timeout(_SEND_SECONDS):
-            sender = asyncio.create_task(self._send(scope, receive, send))
-            watcher = asyncio.create_task(departure.wait(self._request))
-            try:
-                await asyncio.wait(
-                    (sender, watcher), return_when=asyncio.FIRST_COMPLETED
+        with self._access.place():
+            async with self._slot(), asyncio.timeout(_SEND_SECONDS):
+                sender = asyncio.create_task(
+                    self._send_and_let_go(scope, receive, send)
                 )
-                if sender.done():
-                    await sender
-            finally:
-                sender.cancel()
-                watcher.cancel()
-                await asyncio.gather(sender, watcher, return_exceptions=True)
+                watchers = (
+                    asyncio.create_task(departure.wait(self._request)),
+                    asyncio.create_task(self._access.ended()),
+                )
+                try:
+                    await asyncio.wait(
+                        (sender, *watchers),
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    if sender.done():
+                        await sender
+                finally:
+                    sender.cancel()
+                    for watcher in watchers:
+                        watcher.cancel()
+                    await asyncio.gather(
+                        sender, *watchers, return_exceptions=True
+                    )
+                if sender.cancelled() and not self._started:
+                    self._access.require()
 
     async def _release(self, preview: gallery_reader.Preview) -> None:
-        await concurrency.run_in_threadpool(
-            self._reader.require_current, preview
+        await _in_thread(
+            functools.partial(self._reader.require_current, preview)
         )
-        self._require_local()
+        self._access.require()
+
+    async def _send_and_let_go(
+        self, scope: types.Scope, receive: types.Receive, send: types.Send
+    ) -> None:
+        try:
+            await self._send(scope, receive, send)
+        except asyncio.CancelledError as error:
+            # A traceback keeps its frames' locals, here the file, in a cycle.
+            traceback.clear_frames(error.__traceback__)
+            raise
 
     async def _send(
         self, scope: types.Scope, receive: types.Receive, send: types.Send
     ) -> None:
-        preview, tag = await concurrency.run_in_threadpool(self._pin)
+        self._access.require()
+        preview, tag = await _in_thread(self._pin)
         size = len(preview.content)
         interval = (
             None
@@ -152,6 +202,7 @@ class Transfer(fastapi.Response):
         )
         await self._release(preview)
         if interval is not None and not interval:
+            self._started = True
             await _unsatisfiable(size)(scope, receive, send)
             return
         selected = interval or range(size)
@@ -167,6 +218,7 @@ class Transfer(fastapi.Response):
                 f"bytes {interval.start}-{interval.stop - 1}/{size}"
             )
         self.init_headers(headers)
+        self._started = True
         await send(
             {
                 "type": "http.response.start",

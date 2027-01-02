@@ -112,7 +112,10 @@ export function DeleteButton({
 }: Control &
   Pick<TemplateResults, 'deleting' | 'onDelete'> & {
     tooltipPosition?: 'before' | 'above';
-  }): ReactElement {
+  }): ReactElement | null {
+  if (!template.may_delete) {
+    return null;
+  }
   return (
     <Tooltip
       content="Delete"

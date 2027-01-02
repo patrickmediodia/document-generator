@@ -38,6 +38,7 @@ export interface TemplateLists {
   /** Takes out a template that no change of the page's has removed. */
   dropFoundGone: (templateId: string) => void;
   removeFromBin: (templateId: string) => void;
+  revokeDeletion: (templateId: string) => void;
   refresh: () => void;
 }
 
@@ -83,6 +84,17 @@ export function useTemplateLists(): TemplateLists {
       }
     },
     removeFromBin: (templateId) => edit(binQuery.queryKey, without(templateId)),
+    revokeDeletion(templateId) {
+      function deny<Item extends {id: string; may_delete: boolean}>(
+        templates: Item[],
+      ) {
+        return templates.map((item) =>
+          item.id === templateId ? {...item, may_delete: false} : item,
+        );
+      }
+      edit(galleryQuery.queryKey, deny);
+      edit(binQuery.queryKey, deny);
+    },
     refresh() {
       askAgain(client, galleryQuery.queryKey);
       askAgain(client, binQuery.queryKey);

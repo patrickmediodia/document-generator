@@ -11,10 +11,12 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {DocumentRegular} from '@fluentui/react-icons';
+import {use} from 'react';
 import type {ReactElement} from 'react';
 
 import {countsOncePerPress} from '@/components/repeated-presses';
 
+import {SignedInContext} from '../signed-in';
 import {columns, narrow} from './table-layout';
 import {formatDate} from '../format-date';
 import {
@@ -51,10 +53,11 @@ const useStyles = makeStyles({
   },
   fields: {width: columns.fields},
   date: {width: columns.date},
+  uploader: {width: columns.uploader},
   hash: {width: columns.hash},
   actions: {
     width: columns.actions,
-    [narrow]: {gridColumn: '2', gridRow: '1 / span 4', width: 'auto'},
+    [narrow]: {gridColumn: '2', gridRow: '1 / span 5', width: 'auto'},
   },
   row: {
     [narrow]: {
@@ -92,6 +95,7 @@ export function TemplateTable({
   onShowFingerprint,
 }: TemplateResults): ReactElement {
   const styles = useStyles();
+  const signedIn = use(SignedInContext);
   return (
     <Table aria-label="Templates" className={styles.table}>
       <TableHeader>
@@ -99,6 +103,11 @@ export function TemplateTable({
           <TableHeaderCell>Name</TableHeaderCell>
           <TableHeaderCell className={styles.fields}>Fields</TableHeaderCell>
           <TableHeaderCell className={styles.date}>Uploaded</TableHeaderCell>
+          {signedIn && (
+            <TableHeaderCell className={styles.uploader}>
+              Uploaded by
+            </TableHeaderCell>
+          )}
           <TableHeaderCell className={styles.hash}>Fingerprint</TableHeaderCell>
           <TableHeaderCell className={styles.actions}>Actions</TableHeaderCell>
         </TableRow>
@@ -137,6 +146,14 @@ export function TemplateTable({
                 {formatDate(template.uploaded_at)}
               </time>
             </TableCell>
+            {signedIn && (
+              <TableCell>
+                <span className={styles.label} aria-hidden>
+                  Uploaded by
+                </span>
+                <bdi>{template.uploaded_by ?? 'Unknown'}</bdi>
+              </TableCell>
+            )}
             <TableCell>
               <span className={styles.label} aria-hidden>
                 Fingerprint

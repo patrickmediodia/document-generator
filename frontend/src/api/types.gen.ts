@@ -209,6 +209,7 @@ export type ErrorCode =
   | 'login_required'
   | 'not_permitted'
   | 'account_changed'
+  | 'attachment_unavailable'
   | 'template_not_found'
   | 'template_in_recycle_bin'
   | 'file_too_large'
@@ -750,7 +751,7 @@ export type GetPreviewData = {
      */
     'X-Preview-Check'?: string;
     /**
-     * Required by the access guard with a live sign-in. Cannot enable this local-only read.
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
      */
     'X-Document-Account'?: string;
     /**
@@ -783,7 +784,7 @@ export type GetPreviewErrors = {
    */
   401: ErrorResponse;
   /**
-   * request_not_allowed for a refused source or for a valid signed-in account on this local-only operation. With a live session, a missing, repeated, malformed or different account header still returns account_changed.
+   * request_not_allowed for a refused host or browser source. account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -803,7 +804,7 @@ export type GetPreviewErrors = {
    */
   422: ErrorResponse;
   /**
-   * storage_unavailable if the store is unavailable, or server_busy if no transfer slot is free.
+   * storage_unavailable if the store is unavailable, or server_busy. With sign-in on, server_busy applies when this person, across all their sessions, or the installation already has its configured number of stored previews, thumbnails and display checks in progress, by default 5 for a person and 20 for the installation. With sign-in on, the message says whether it is this person's own limit and nothing about other people. A display check can then get it too. With sign-in off, it applies when no transfer slot is free.
    */
   503: ErrorResponse;
 };
@@ -816,7 +817,7 @@ export type GetPreviewResponses = {
    */
   200: Blob | File;
   /**
-   * X-Preview-Check matches the current file and local access. No body.
+   * X-Preview-Check matches the current file and access. No body.
    */
   204: void;
   /**
@@ -838,7 +839,7 @@ export type GetThumbnailData = {
      */
     'X-Preview-Check'?: string;
     /**
-     * Required by the access guard with a live sign-in. Cannot enable this local-only read.
+     * Required with a live sign-in. Use the account_tag that the page opened the work with.
      */
     'X-Document-Account'?: string;
   };
@@ -858,7 +859,7 @@ export type GetThumbnailErrors = {
    */
   401: ErrorResponse;
   /**
-   * request_not_allowed for a refused source or for a valid signed-in account on this local-only operation. With a live session, a missing, repeated, malformed or different account header still returns account_changed.
+   * request_not_allowed for a refused host or browser source. account_changed when a live session needs an account header and it is missing, repeated, malformed or different.
    */
   403: ErrorResponse;
   /**
@@ -874,7 +875,7 @@ export type GetThumbnailErrors = {
    */
   422: ErrorResponse;
   /**
-   * storage_unavailable if the store is unavailable, or server_busy if no transfer slot is free.
+   * storage_unavailable if the store is unavailable, or server_busy. With sign-in on, server_busy applies when this person, across all their sessions, or the installation already has its configured number of stored previews, thumbnails and display checks in progress, by default 5 for a person and 20 for the installation. With sign-in on, the message says whether it is this person's own limit and nothing about other people. A display check can then get it too. With sign-in off, it applies when no transfer slot is free.
    */
   503: ErrorResponse;
 };
@@ -887,7 +888,7 @@ export type GetThumbnailResponses = {
    */
   200: Blob | File;
   /**
-   * X-Preview-Check matches the current file and local access. No body.
+   * X-Preview-Check matches the current file and access. No body.
    */
   204: void;
 };
@@ -931,7 +932,7 @@ export type CreateDocumentErrors = {
    */
   413: ErrorResponse;
   /**
-   * invalid_request for a missing or invalid format. The request or an answer can also be rejected. Only PDF can return conversion_failed.
+   * invalid_request for a missing or invalid format. The request or an answer can also be rejected. Only PDF can return conversion_failed. With sign-in on, a body that does not match the request schema (invalid_request), such as one with a missing or invalid format, takes no download place. It gets this answer even when no download place is free or no template has the ID.
    */
   422: ErrorResponse;
   /**
@@ -939,7 +940,7 @@ export type CreateDocumentErrors = {
    */
   500: ErrorResponse;
   /**
-   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or, for PDF only, no converter is connected (converter_unavailable).
+   * The template store is unavailable, too many documents are being made, documents cannot be filled just now, or, for PDF only, no converter is connected (converter_unavailable). With sign-in on, server_busy also applies at either transfer limit, when this person, across all their sessions, or the installation already has its configured number of downloads in progress, by default 5 for a person and 20 for the installation. Both formats count, from admission through transfer. The message says which limit applies and nothing about other people.
    */
   503: ErrorResponse;
 };
@@ -949,15 +950,77 @@ export type CreateDocumentError =
 
 export type CreateDocumentResponses = {
   /**
-   * word returns a Word document (.docx) with Content-Type
+   * With sign-in off, the finished file. word returns a Word document
+   * (.docx) with Content-Type
    * application/vnd.openxmlformats-officedocument.wordprocessingml.document.
    * pdf returns a PDF (.pdf) with Content-Type application/pdf.
+   *
+   * With sign-in on, either format returns an ASCII text/plain stream
+   * and no file bytes. After generation the server immediately flushes
+   * `ready <id>\n` with a fresh random lowercase UUIDv4 independent of
+   * identity. Keep the POST open and navigate an iframe to
+   * /api/downloads/{request_id} using that ID within 15 seconds of
+   * readiness. The file claimed there has the requested format. The
+   * final line is `released\n` on claim. It is `expired\n` if the 15
+   * seconds pass or the session ends first and the client is still
+   * connected. Each \n is one LF. Release confirms authorization
+   * only. The browser can still block or cancel the save. Disconnect,
+   * cancellation, logout, restart or failure ends any pending claim.
+   * Never redirect, compress, buffer or cache this stream.
    */
   200: Blob | File;
 };
 
 export type CreateDocumentResponse =
   CreateDocumentResponses[keyof CreateDocumentResponses];
+
+export type GetAttachmentData = {
+  body?: never;
+  headers: {
+    'Sec-Fetch-Site': 'same-origin';
+    'Sec-Fetch-Mode': 'navigate';
+    'Sec-Fetch-Dest': 'iframe';
+    /**
+     * Must match the configured public origin when present.
+     */
+    Origin?: string;
+  };
+  path: {
+    /**
+     * Request Id
+     */
+    request_id: string;
+  };
+  query?: never;
+  url: '/api/downloads/{request_id}';
+};
+
+export type GetAttachmentErrors = {
+  /**
+   * login_required when there is no single live session cookie.
+   */
+  401: ErrorResponse;
+  /**
+   * request_not_allowed for a refused host, origin or navigation.
+   */
+  403: ErrorResponse;
+  /**
+   * If sign-in is off or the ID is invalid, unknown, foreign, expired or used, return attachment_unavailable with the message "This download is unavailable."
+   */
+  404: ErrorResponse;
+};
+
+export type GetAttachmentError = GetAttachmentErrors[keyof GetAttachmentErrors];
+
+export type GetAttachmentResponses = {
+  /**
+   * The claimed file in the format requested by the POST. Sending the whole file may take 5 minutes in total, and one blocked piece 60 seconds. Past either limit the response stays incomplete and the download place is freed.
+   */
+  200: Blob | File;
+};
+
+export type GetAttachmentResponse =
+  GetAttachmentResponses[keyof GetAttachmentResponses];
 
 export type ListRecycleBinData = {
   body?: never;

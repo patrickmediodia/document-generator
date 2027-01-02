@@ -16,26 +16,98 @@ with content controls from Word's Developer tab.
 | Combo box | List of choices, or type your own |
 | Check box | Check box |
 
+## Sign in on a shared computer
+
+You can use any authorized device and open several tabs for the same account.
+On a shared computer, **use a separate browser profile for each person**.
+Never share a profile, even in a private window. We recommend separate
+operating system accounts too. Anyone at an unlocked desktop can open
+another profile or find files in a shared downloads folder.
+
+A file requested before an account change can finish downloading afterward.
+Protect your downloads folder and lock your computer when you leave.
+
+Signing out does not stop a download that your browser has already started,
+and it does not delete saved files.
+
+If the app asks you to sign in, select **Sign in**. Finish in the new tab,
+then return to the first one. If the page still asks you to sign in, select
+**Check again**.
+
+When the app detects that you’ve been signed out, it clears unsaved
+answers. Sign in again to start at home, even with the same account. If
+sign-in fails, try **Sign in** again. The app won’t repeat a download.
+Check your browser’s downloads before you download another copy.
+
+Reloading the page, switching accounts or changing the server’s account
+key also discards unsaved answers. If the account changes while a form with
+answers is open, the form says that they were cleared.
+
+With sign-in on, switching windows cancels no upload or download, but the app
+sends nothing more for your account until you return and it has checked who is
+signed in. The earlier screen can stay for up to 10 seconds after you return,
+while the app checks. A document that becomes ready while you are away may need
+**Try again**. Dropping a file on the window counts as returning.
+
+If that check fails, select **Check again**. Your answers stay until you
+reload or close the tab, and the browser asks before you do either.
+
+If the account changes silently while you stay in a tab or a window, answers
+already on screen can stay visible until the app detects the change. There’s
+no time limit on how long that can take. A sign-in from another tab of the
+same browser profile is noticed at once: a window that you left then checks
+again. If the account is different, it clears its answers and opens for that
+account.
+
+On a shared computer, follow these steps before you leave.
+
+1. Save the documents that you need, and wait for them to finish
+   downloading.
+2. Select **Sign out** and confirm. This clears unsaved answers in every
+   open tab in this profile. If the app says **You may still be signed in**,
+   select **Try again** in the tab where you started. In other tabs, select
+   **Check again** to see whether you’re still signed in. If another account
+   has signed in meanwhile, **Try again** opens that account instead.
+3. Sign out of your work account too, because signing out of the app leaves
+   you signed in there. Open your organization's sign-in page (authentik) and
+   sign out. If you signed in with Microsoft, sign out of Microsoft too, for
+   example from your account menu on microsoft365.com. Closing the browser
+   alone can leave you signed in.
+4. Move or delete your downloaded files.
+5. Close the browser.
+
 ## Your templates
 
 The page shows each template as a card with its name, how many fields the app
-found and when you uploaded it.
+found and when someone uploaded it. When sign-in is on, the gallery and
+recycle bin also show who uploaded it. Uploading the same file again keeps
+the original uploader. To see the same templates in rows, select **View**,
+then **Table**. To switch back, select **View**, then **Gallery**.
 
 - **Find** one by typing part of its name in the search box.
 - **Add** one with **Upload**, or by dropping a `.docx` or `.dotx` file anywhere
   on the page. Upload one file at a time. If the app left anything in the
   document as it was, it lists it once, after the upload.
-- **Delete** one with the button on its card. It goes to the recycle bin, and
-  the message has "Undo". For 30 days, everyone can restore it from "Recycle
-  bin" or delete it there for good.
+- **Delete** one with the button on its card or row. It goes to the recycle
+  bin, and the message has "Undo".
+- To open the bin, select **More**, then **Recycle bin**. Anyone can restore
+  a template for 30 days. To remove it sooner, select **Delete for good**.
+
+With sign-in on, only the uploader or an administrator can delete a template
+or delete it for good. If the uploader is unknown, ask an administrator.
+With sign-in off, anyone who can reach the app can do both.
 
 Use the thumbnail to tell similar templates apart. It shows page one of the
 template [as you uploaded it](#preview-a-template). So a private value left in
 the file shows on its card, also to someone who is looking at your screen. The
 app reads nearby thumbnails automatically, even before you open a card.
 
-- A shaded block means the picture is in preparation or loading. If it stays
-  there, scroll away and back or revisit the gallery to check again.
+With sign-in on, everyone signed in sees the thumbnail and preview of every
+template in the gallery, whoever uploaded it, with any value left in the file.
+
+- A shaded block means the picture is in preparation or loading. While the
+  server is busy, the app tries up to three more times by itself. If the block
+  stays, scroll away and back or revisit the gallery to check again.
   If the picture still hasn’t appeared, reload the page later.
 - A document icon means the picture failed or is unavailable. The app also
   leaves out the picture, but keeps the preview, for a page size that is
@@ -104,8 +176,9 @@ download, also because a box is not as wide as your answer.
 - To return to the gallery, choose **Close**, press Escape or click outside
   the preview.
 
-If the preview fails, the copy may still be in preparation. Choose **Try
-again** when you want to retry. You can still check the fingerprint and open
+If the preview fails, the copy may still be in preparation, or, with sign-in
+on, too many previews may be loading at once. Choose **Try again** when you
+want to retry. You can still check the fingerprint and open
 the form. If the app can no longer verify the copy, the preview closes. Select
 the card again to reopen it.
 
@@ -139,6 +212,18 @@ some places starts unticked and says so in the form.
   Back button. If the form holds changes that you have not
   downloaded, the app asks whether to discard them or to keep editing. Discarded
   answers are gone, and the form opens fresh the next time.
+
+When you’re signed in, **Check your browser’s downloads for your
+document** means the browser asked for the file. The browser can still
+block the download or you can cancel it. Check your browser’s downloads
+before closing the form or selecting **Try again**. The app still warns you
+before discarding answers because it cannot tell whether you saved the
+file.
+
+With sign-in on, the app
+[limits downloads in progress](../deployment/containers.md#set-the-download-and-preview-limits)
+for each person and for everyone together, and previews likewise. If it says
+there are too many, wait for one to finish, then try again.
 
 Answers are only kept while the form is open. Reloading or closing the tab loses
 them, so the browser asks first in the same cases. Some phone browsers do not

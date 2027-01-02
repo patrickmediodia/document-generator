@@ -79,7 +79,7 @@ function pathOf(request: Request): string {
 
 function record(request: Request): void {
   const path = pathOf(request);
-  if (path === markerPath) {
+  if (path === markerPath || path === '/api/session') {
     return;
   }
   const copy = request.clone();
@@ -132,7 +132,11 @@ async function closeApi(): Promise<void> {
  * when the test has finished, and fails the test if a request came that the test
  * did not expect. A test can start it once.
  */
-export function serveApi(api: Api): void {
+export function serveApi(
+  api: Api,
+  session = (): Response | Promise<Response> =>
+    Response.json({sign_in: false, person: null}),
+): void {
   if (server) {
     throw new Error('This test serves the API already.');
   }
@@ -154,6 +158,8 @@ export function serveApi(api: Api): void {
   received.length = 0;
   unexpected.length = 0;
   server = setupServer(
+    http.post('/api/session/logout', answer),
+    http.get('/api/session', () => session()),
     http.get(markerPath, () => new HttpResponse(null, {status: 204})),
     ...operations.map(([method, path]) =>
       http[method](path.replaceAll(/\{(?<name>\w+)\}/gu, ':$<name>'), answer),

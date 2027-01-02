@@ -19,6 +19,15 @@ def header(width: int, height: int, color: int = 2) -> bytes:
 
 START = header(396, 512)
 SCALE = chunk(b"pHYs", struct.pack(">IIB", 1700, 1700, 1))
-PIXELS = chunk(b"IDAT", zlib.compress(bytes(512 * (396 * 3 + 1))))
+
+
+def pixels(width: int, height: int) -> bytes:
+    """Returns the data of a blank picture of this size."""
+    filter_byte, rgb = 1, 3
+    rows = bytes(height * (filter_byte + width * rgb))
+    return chunk(b"IDAT", zlib.compress(rows))
+
+
+PIXELS = pixels(396, 512)
 END = chunk(b"IEND")
 IMAGE = START + SCALE + PIXELS + END

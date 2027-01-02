@@ -179,14 +179,13 @@ def test_says_why_a_limit_is_refused(
     [
         ("DOCGEN_ACTIVE_FILLS", "0"),
         ("DOCGEN_APP_MEMORY_GIB", "4"),
-        ("DOCGEN_APP_MEMORY_GIB", "11"),
-        ("DOCGEN_ACTIVE_FILLS", "11"),
         ("DOCGEN_WAITING_FILLS", "-1"),
-        ("DOCGEN_WAITING_FILLS", "51"),
         ("DOCGEN_FILL_WAIT_SECONDS", "0"),
         ("DOCGEN_FILL_WAIT_SECONDS", "11"),
         ("DOCGEN_BLANK_PDF_TRANSFERS", "0"),
         ("DOCGEN_BLANK_PDF_TRANSFERS", "5"),
+        ("DOCGEN_SIGNED_IN_TRANSFERS", "0"),
+        ("DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON", "0"),
         *(
             ("DOCGEN_ACTIVE_FILLS", text)
             for text in ["+1", " 1", "1.0", "1_0", "\uff11", "9" * 4301, "1\n"]
@@ -213,6 +212,8 @@ def test_capacity_defaults(
         "DOCGEN_FILL_WAIT_SECONDS",
         "DOCGEN_BLANK_PDF_TRANSFERS",
         "DOCGEN_APP_MEMORY_GIB",
+        "DOCGEN_SIGNED_IN_TRANSFERS",
+        "DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON",
     ):
         if value is None:
             monkeypatch.delenv(name, raising=False)
@@ -224,6 +225,8 @@ def test_capacity_defaults(
     assert settings.fill_wait_seconds == 10
     assert settings.preview_transfers == 4
     assert settings.app_memory_gib == 10
+    assert settings.signed_in_transfers == 20
+    assert settings.signed_in_transfers_per_person == 5
 
 
 def test_capacity_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -239,3 +242,28 @@ def test_capacity_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.fill_wait_seconds == 1
     assert settings.preview_transfers == 1
     assert settings.app_memory_gib == 5
+
+
+def test_takes_capacity_above_the_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks that memory, fills and waiting places have no maximum."""
+    monkeypatch.setenv("DOCGEN_APP_MEMORY_GIB", "11")
+    monkeypatch.setenv("DOCGEN_ACTIVE_FILLS", "11")
+    monkeypatch.setenv("DOCGEN_WAITING_FILLS", "51")
+
+    settings = config.read_settings()
+
+    assert settings.app_memory_gib == 11
+    assert settings.active_fills == 11
+    assert settings.waiting_fills == 51
+
+
+def test_transfer_limits_have_no_maximum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Checks that values far above the defaults are taken as written."""
+    monkeypatch.setenv("DOCGEN_SIGNED_IN_TRANSFERS", "1000000")
+    monkeypatch.setenv("DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON", "999999")
+
+    assert config.read_transfer_limits() == (999999, 1000000)

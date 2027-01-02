@@ -5,6 +5,7 @@
  */
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -15,7 +16,18 @@ import {test as base} from './library';
 import {previewPdf} from './preview-pdf';
 
 /** Shared by the app and the stand-in, as the two share a volume. */
-export const converterFolder = join(tmpdir(), 'docgen-browser-converter');
+export const converterFolder = join(
+  tmpdir(),
+  process.env.DOCGEN_TEST_SIGN_IN === '1'
+    ? 'docgen-sign-in-converter'
+    : 'docgen-browser-converter',
+);
+
+export function holdConversions(): () => void {
+  const held = join(converterFolder, 'hold');
+  writeFileSync(held, '');
+  return () => rmSync(held, {force: true});
+}
 
 interface Converter {
   /** Waits until it has written this line. */
@@ -23,10 +35,10 @@ interface Converter {
   stop: () => Promise<void>;
 }
 
-type Mode = 'convert' | 'fail' | 'hold';
+type Mode = 'convert' | 'fail' | 'hold' | 'pictures';
 
 /** Starts a converter's process, which is not yet connected. */
-function spawnConverter(mode: Mode, page: Page): Converter {
+export function spawnConverter(mode: Mode, page: Page): Converter {
   const process = spawn(
     'uv',
     [

@@ -1,14 +1,19 @@
 # Sign-in
 
-**Keep sign-in off and the app private to this computer** until the uploader
-rules and [matching page](https://github.com/patrickmediodia/document-studio/issues/220)
-are ready. This version lets you [test the API](authentik.md#run-a-local-trial).
-This page cannot send the account check that the configured API requires.
+**Keep sign-in off and the app private to this computer** until
+[#280](https://github.com/patrickmediodia/document-studio/issues/280), which
+closes stalled download connections, and
+[#288](https://github.com/patrickmediodia/document-studio/issues/288), which
+keeps one person's slow requests from blocking everyone's saves, are done and
+deployment is approved. To try sign-in before then, [run a local trial](authentik.md#run-a-local-trial).
+Deploy the matching page and API together. Older clients that expect the
+file in a signed-in POST response cannot download it.
 
-Only a local app with sign-in off serves stored preview PDFs and thumbnails.
-Both show templates as uploaded, so they can contain private text and pictures,
-including values left in a template's fields. Under `/api/templates/{template_id}`,
-the page sends `X-Preview: 1` for `GET /preview` and `X-Thumbnail: 1` for
+Stored preview PDFs and thumbnails show templates as uploaded, so they can
+contain private text and pictures, including values left in a template's
+fields. With sign-in off, only the app on this computer serves them. With
+sign-in on, every signed-in member can read them for any active template.
+Under `/api/templates/{template_id}`, the page sends `X-Preview: 1` for `GET /preview` and `X-Thumbnail: 1` for
 `GET /thumbnail`. For either file, it repeats the GET with `X-Preview-Check`
 set to the returned ETag. Only 204 allows display. Closing a preview or
 hiding a card cannot recall copies already released.
@@ -16,8 +21,11 @@ hiding a card cannot recall copies already released.
 With sign-in configured, the app checks the source, session and
 `X-Document-Account` before both [filled downloads](../user-guide/templates.md#filling).
 The same checks apply to previews and thumbnails, including ranges and
-display checks. Even a valid account gets 403 `request_not_allowed` before file
-lookup. Losing contact with the provider never enables local previews.
+display checks, before file lookup. The app checks the session again before
+the first byte, each range, each display check and each further piece. Sign-out,
+back-channel logout and expiry stop a running transfer. A preview's ETag works
+only in the session that received it. Losing contact with the provider never
+enables local previews.
 
 ## Prepare a shared installation
 
@@ -27,9 +35,11 @@ lookup. Losing contact with the provider never enables local previews.
    Only administrators will then be able to delete earlier templates.
 2. Give the app one HTTPS address on the private network. Run one process,
    with one replica. Keep the container port on loopback.
-3. Configure the proxy to preserve `Host`, `Origin` and `Sec-Fetch-Site`.
-   Disable caching and access logs for the API. Exclude callback URLs,
-   cookies, account tags, headers and bodies from diagnostics and traces.
+3. Configure the proxy to preserve `Host`, `Origin`, `Sec-Fetch-Site`,
+   `Sec-Fetch-Mode` and `Sec-Fetch-Dest` as sent by the browser.
+   Disable caching and access logs for the API. Exclude callback and download
+   URLs, request IDs, cookies, account tags, headers and bodies from diagnostics
+   and traces.
    When running from source, add `--no-access-log` to uvicorn.
 4. Check DNS, certificates and connectivity in both directions. The app
    must reach the issuer and its endpoints. The provider's worker must
@@ -78,7 +88,8 @@ uses Docker Compose from the repository root.
 
 6. Check `/api/session` in a fresh browser at the public address. Expect
    `sign_in` true and `person` null. Check that `/api/templates` returns 401.
-   Complete the [access checks](authentik.md#check-access) before sharing.
+   Complete the [access checks](authentik.md#check-access) and
+   [download checks](#check-signed-in-downloads) before sharing.
    A healthy `/api/health` proves neither sign-in nor provider availability.
 
 ### Settings and provider requirements
@@ -99,6 +110,40 @@ uses Docker Compose from the repository root.
   at login. For [backup](../deployment/containers.md#save) use the base file alone, even
   if the sign-in settings are broken.
 
+## Check signed-in downloads
+
+1. Allow concurrent requests through the proxy. Disable response buffering,
+   caching, compression, retries and redirects for generation and downloads.
+   Preserve the app's security headers. The page permits a frame only under
+   `/api/downloads/` at the configured HTTPS address. The same rule uses the
+   configured loopback origin for local HTTP tests.
+2. Sign in through the proxy with a test account. Fill a sample template
+   with invented answers. Request Word and PDF separately.
+3. Check that the browser starts each file request while its generation
+   POST is still open. Confirm the file contents. Never save network traces.
+   If status lines arrive together after 15 seconds or the frame is blocked,
+   keep access off and check buffering, security headers and proxy limits.
+
+Each generation request holds a download place until the transfer ends. By
+default one person has 5 places, across all their sessions, and the
+installation 20. A request above either limit returns 503. See
+[the limits and their memory use](../deployment/containers.md#set-the-download-and-preview-limits).
+A blocked send times out after 60 seconds, and sending one whole file after
+5 minutes. Data already handed to the connection may still arrive. Sign-out
+and expiry do not stop a download that the browser has claimed.
+
+Stored previews, thumbnails and their display checks have their own places,
+with the same two numbers, so that browsing never takes a place from saving.
+Each ends within 60 seconds.
+
+Before updating or reverting, block new requests, let active transfers
+finish and keep shared access and sign-in off. Switch both components
+together. This download change needs no library migration. To undo it,
+first lower `DOCGEN_ACTIVE_FILLS` to 10 or less, `DOCGEN_WAITING_FILLS` to 50
+or less and `DOCGEN_APP_MEMORY_GIB` to 10 or less, because the earlier build
+does not start above these. Then restore the previous matching format 5 build
+and keep sign-in off.
+
 ## End access
 
 1. Remove the person from the app groups in authentik. For a departure,
@@ -113,8 +158,20 @@ uses Docker Compose from the repository root.
 
 Sessions live in memory for at most 12 hours from login at the provider,
 even during use. There is no idle timeout. App sign-out leaves authentik
-and Microsoft signed in. On shared computers use a private browser window,
-sign out of all three and close every private window.
+and Microsoft signed in.
+
+Warn people before restarting the app. A restart ends all sessions.
+When a tab detects that its session ended, it discards unsaved answers.
+Signing in again opens the home page, even for the same account.
+
+## Shared computers
+
+Allow any authorized device and multiple tabs for the same account.
+Require a separate browser profile for each person. Never share a profile,
+even with private windows. Recommend separate operating system accounts
+and ask people to lock their screens. Give everyone the
+[shared computer instructions](../user-guide/using.md#sign-in-on-a-shared-computer),
+which say what can stay on screen or on disk and what to do before leaving.
 
 ## If sign-in stops working
 

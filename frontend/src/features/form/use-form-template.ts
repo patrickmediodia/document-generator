@@ -1,5 +1,11 @@
 /* Loads the template that a form is for. */
-import {useQuery} from '@tanstack/react-query';
+import {
+  noop,
+  QueryObserver,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {useInsertionEffect} from 'react';
 
 import {formTemplateQuery} from './form-template-query';
 import type {TemplateName} from '@/api/types.gen';
@@ -37,6 +43,13 @@ export function useFormTemplate(templateId: string): {
   retry: () => void;
 } {
   const isId = isTemplateId(templateId);
+  const client = useQueryClient();
+  // Keeps the template while the form is hidden: React cleans up no insertion
+  // effect then, and a form rebuilt from a new read would lose its answers.
+  useInsertionEffect(() => {
+    const options = {...formTemplateQuery(templateId), enabled: false};
+    return new QueryObserver(client, options).subscribe(noop);
+  }, [client, templateId]);
   const {data, error, isPending, isFetching, isSuccess, refetch} = useQuery({
     ...formTemplateQuery(templateId),
     select: readFormTemplate,

@@ -8,6 +8,7 @@ import {
   deletedForGoodWords,
 } from '@/lib/template-words';
 
+import type {BinOutcome} from '../use-restore-template';
 import type {Outcome} from './use-download';
 
 type FormMessage = Message<'retry' | 'restore'>;
@@ -110,22 +111,24 @@ function purged(name: string, keepsAnswers: boolean): FormMessage {
   };
 }
 
-export function describeOutcome(
-  outcome: Outcome,
-  context: Context,
+function requested(format: DocumentFormat, later: boolean): FormMessage {
+  return {
+    intent: 'success',
+    title: 'Check your browser’s downloads for your document.',
+    text: [
+      format === 'pdf' && 'Lines and pages can differ slightly from Word.',
+      later && "This file doesn't include your latest changes.",
+    ]
+      .filter(Boolean)
+      .join(' '),
+  };
+}
+
+function describeBin(
+  outcome: BinOutcome,
+  {name, hasAnswers: keepsAnswers}: Context,
 ): FormMessage {
-  const {format, name, hasAnswers: keepsAnswers} = context;
   switch (outcome.kind) {
-    case 'invalid':
-      return invalid(outcome.count);
-    case 'saved':
-      return {
-        intent: 'success',
-        title: `${isolated(outcome.fileName)} downloaded.`,
-        text: savedText(context),
-      };
-    case 'failed':
-      return failed(format, outcome.reason, keepsAnswers);
     case 'binned':
       return binned(outcome.sameName, keepsAnswers);
     case 'restored':
@@ -140,4 +143,43 @@ export function describeOutcome(
       break;
   }
   return purged(name, keepsAnswers);
+}
+
+export function describeOutcome(
+  outcome: Outcome,
+  context: Context,
+): FormMessage {
+  const {format, hasAnswers: keepsAnswers} = context;
+  if (outcome.kind === 'invalid') {
+    return invalid(outcome.count);
+  }
+  if (outcome.kind === 'requested') {
+    return requested(format, outcome.hasLaterChanges);
+  }
+  if (outcome.kind === 'uncertain') {
+    return {
+      intent: 'error',
+      title:
+        'The download may not have worked. Check your browser’s downloads before you try again.',
+      actions: [{label: 'Try again', does: 'retry'}],
+    };
+  }
+  if (outcome.kind === 'accountChanged') {
+    return {
+      intent: 'warning',
+      title:
+        'You’re signed in with a different account, so your answers were cleared.',
+    };
+  }
+  if (outcome.kind === 'saved') {
+    return {
+      intent: 'success',
+      title: `${isolated(outcome.fileName)} downloaded.`,
+      text: savedText(context),
+    };
+  }
+  if (outcome.kind === 'failed') {
+    return failed(format, outcome.reason, keepsAnswers);
+  }
+  return describeBin(outcome, context);
 }
