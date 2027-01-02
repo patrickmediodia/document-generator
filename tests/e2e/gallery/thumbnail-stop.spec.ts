@@ -19,27 +19,30 @@ test('logs nothing when it stops reading a thumbnail', async ({
     response.write('x');
   }).listen(0, '127.0.0.1');
   await once(stalled, 'listening');
-  const address = stalled.address();
-  assert(typeof address === 'object' && address !== null);
-  await addTemplates(request, 'Offer');
-  const elsewhere = `http://127.0.0.1:${address.port}/`;
-  await page.route('/api/templates/*/thumbnail', async (route) =>
-    route.continue({url: elsewhere}),
-  );
-  // The browser reports the answer under the address that sent it.
-  const started = page.waitForResponse(
-    (response) =>
-      response.url() === elsewhere || response.url().endsWith('/thumbnail'),
-  );
-  await page.goto('/');
-  await started;
+  try {
+    const address = stalled.address();
+    assert(typeof address === 'object' && address !== null);
+    await addTemplates(request, 'Offer');
+    const elsewhere = `http://127.0.0.1:${address.port}/`;
+    await page.route('/api/templates/*/thumbnail', async (route) =>
+      route.continue({url: elsewhere}),
+    );
+    // The browser reports the answer under the address that sent it.
+    const started = page.waitForResponse(
+      (response) =>
+        response.url() === elsewhere || response.url().endsWith('/thumbnail'),
+    );
+    await page.goto('/');
+    await started;
 
-  await page.getByRole('button', {name: 'More'}).click();
-  await page.getByRole('menuitem', {name: 'Recycle bin'}).click();
+    await page.getByRole('button', {name: 'More'}).click();
+    await page.getByRole('menuitem', {name: 'Recycle bin'}).click();
 
-  await expect(
-    page.getByRole('heading', {name: 'Recycle bin', exact: true}),
-  ).toBeVisible();
-  stalled.closeAllConnections();
-  stalled.close();
+    await expect(
+      page.getByRole('heading', {name: 'Recycle bin', exact: true}),
+    ).toBeVisible();
+  } finally {
+    stalled.closeAllConnections();
+    stalled.close();
+  }
 });
