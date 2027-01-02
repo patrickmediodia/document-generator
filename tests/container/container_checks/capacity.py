@@ -69,14 +69,7 @@ def _resources(app: stack.Stack, gib: int) -> None:
         "converter-3",
         "converter-4",
     ):
-        output = app.compose(
-            "exec",
-            "-T",
-            service,
-            "python",
-            "-",
-            stdin=(_INSIDE / "cgroup.py").read_text(),
-        ).stdout
+        output = app.python_outside("cgroup.py", service)
         _limits(service, output, gib if service == "app" else 1)
         failures.require(
             app.inspect(service).get("RestartCount") == 0,

@@ -1,8 +1,11 @@
-"""Reports enforced cgroup v2 limits and usage for one service."""
+"""Reports the cgroup v2 limits and usage of one container, from outside."""
 
 import pathlib
+import sys
 
-_group = pathlib.Path("/sys/fs/cgroup")
+_process = sys.argv[1]
+_line = pathlib.Path(f"/proc/{_process}/cgroup").read_text(encoding="utf-8")
+_group = pathlib.Path("/sys/fs/cgroup") / _line.strip().partition("::/")[2]
 
 
 def _counter(name: str, key: str) -> str:
