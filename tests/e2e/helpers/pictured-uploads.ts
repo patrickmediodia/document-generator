@@ -91,3 +91,7 @@ export async function leaveStoredFilesUnanswered(page: Page): Promise<void> {
     () => undefined,
   );
 }
+
+export async function leaveThumbnailsUnanswered(page: Page): Promise<void> {
+  await page.route('**/api/templates/*/thumbnail', () => undefined);
+}

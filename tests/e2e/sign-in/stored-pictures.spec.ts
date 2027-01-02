@@ -4,8 +4,18 @@ import type {BrowserContext, Locator, Page, Route} from '@playwright/test';
 
 import {holdAnswer} from '../helpers/hold-requests';
 import {errorStatus} from '../helpers/page-errors';
-import {templateId, test, upload} from '../helpers/pictured-uploads';
-import {login, signInAtDex, switchDexAccount} from '../helpers/sign-in';
+import {
+  leaveThumbnailsUnanswered,
+  templateId,
+  test,
+  upload,
+} from '../helpers/pictured-uploads';
+import {
+  login,
+  signInAtDex,
+  signOutElsewhere,
+  switchDexAccount,
+} from '../helpers/sign-in';
 
 const thumbnails = '**/api/templates/*/thumbnail';
 const storedFiles = /\/api\/templates\/[^/]+\/(?:preview|thumbnail)$/u;
@@ -123,20 +133,6 @@ test('shows a member another person’s stored pictures and pages, and saves not
 async function stopStoredFiles(page: Page) {
   await page.route(storedFiles, () => undefined);
   return async () => page.unroute(storedFiles);
-}
-
-async function signOutElsewhere(context: BrowserContext) {
-  const tab = await context.newPage();
-  await tab.goto('/');
-  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
-  await tab
-    .getByRole('dialog')
-    .getByRole('button', {name: 'Sign out'})
-    .press('Enter');
-  await expect(
-    tab.getByRole('status').filter({hasText: 'signed out'}),
-  ).toBeVisible();
-  await tab.close();
 }
 
 /** The library is shared, so the namesake has the same cards, still blank. */
@@ -444,7 +440,7 @@ for (const refusal of [
       await login(page, 'member');
       await upload(page, name);
       // Left unanswered, so that only the preview is refused.
-      await page.route(thumbnails, () => undefined);
+      await leaveThumbnailsUnanswered(page);
       await refuseChecks(page, 'preview', refusal);
       const checked = page.waitForResponse(/\/preview$/u);
       await page.reload();

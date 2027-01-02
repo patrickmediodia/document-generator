@@ -1,6 +1,6 @@
 /* Signs people in at Dex, for the tests with sign-in. */
 import {expect} from '@playwright/test';
-import type {Browser, Page} from '@playwright/test';
+import type {Browser, BrowserContext, Page} from '@playwright/test';
 
 export async function signInAtDex(
   provider: Page,
@@ -27,6 +27,25 @@ export async function login(page: Page, account: string): Promise<void> {
   const provider = await tab;
   expect(await provider.evaluate(() => window.opener === null)).toBe(true);
   await signInAtDex(provider, account);
+}
+
+export async function signOut(tab: Page): Promise<void> {
+  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
+  await tab
+    .getByRole('dialog')
+    .getByRole('button', {name: 'Sign out'})
+    .press('Enter');
+}
+
+/** Signs out from a second tab, as an open form covers the first one's. */
+export async function signOutElsewhere(context: BrowserContext): Promise<void> {
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await signOut(tab);
+  await expect(
+    tab.getByRole('status').filter({hasText: 'signed out'}),
+  ).toBeVisible();
+  await tab.close();
 }
 
 interface Person {

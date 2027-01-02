@@ -13,6 +13,7 @@ import type {Page} from '@playwright/test';
 import {chooseFile, wordUpload} from '../helpers/files';
 import {errorStatus, test} from '../helpers/page-errors';
 import {login, person} from '../helpers/sign-in';
+import {field, openForm} from '../helpers/signed-in-form';
 
 /** Dex knows this address too, as it does the one that the other specs use. */
 const address = 'http://localhost:18579';
@@ -108,15 +109,10 @@ test.afterEach(async () => server.stop());
 
 test.afterAll(async () => server.remove());
 
-function field(page: Page) {
-  return page.getByRole('textbox', {name: 'Client'});
-}
-
 async function startForm(page: Page, name: string) {
   await login(page, 'member');
   await chooseFile(page, wordUpload(`${name}.docx`, `${name} {{Client}}`));
-  await page.getByRole('link', {name, exact: true}).click();
-  await page.getByRole('button', {name: 'Use this template'}).click();
+  await openForm(page, name);
   await field(page).fill('Unsent');
 }
 

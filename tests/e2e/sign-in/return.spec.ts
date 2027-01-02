@@ -2,8 +2,13 @@
 import {expect} from '@playwright/test';
 import type {Browser, Locator, Page} from '@playwright/test';
 
-import {test, upload} from '../helpers/pictured-uploads';
-import {login} from '../helpers/sign-in';
+import {
+  leaveThumbnailsUnanswered,
+  test,
+  upload,
+} from '../helpers/pictured-uploads';
+import {login, signOut} from '../helpers/sign-in';
+import {field, openForm} from '../helpers/signed-in-form';
 
 /** Records the requests that would change something on the server. */
 function watchWrites(page: Page) {
@@ -46,13 +51,12 @@ async function start(page: Page, name: string) {
   await upload(page, name);
 }
 
-async function openForm(page: Page, name: string) {
+async function startTyping(page: Page, name: string) {
   await start(page, name);
-  await page.getByRole('link', {name, exact: true}).click();
-  await page.getByRole('button', {name: 'Use this template'}).click();
-  const field = page.getByRole('textbox', {name: 'Client'});
-  await field.fill('Unsent');
-  return field;
+  await openForm(page, name);
+  const draft = field(page);
+  await draft.fill('Unsent');
+  return draft;
 }
 
 async function openBin(page: Page) {
@@ -72,12 +76,12 @@ test('keeps the form, and sends a download pressed with focus once checked', asy
   page,
   browserName,
 }) => {
-  const field = await openForm(page, `Return form ${browserName}`);
-  await field.focus();
+  const draft = await startTyping(page, `Return form ${browserName}`);
+  await draft.focus();
   const writes = watchWrites(page);
   const answer = await leaveAndReturn(page);
-  await expect(field).toHaveValue('Unsent');
-  await expect(field).toBeFocused();
+  await expect(draft).toHaveValue('Unsent');
+  await expect(draft).toBeFocused();
   await expect(page.getByText('Checking your session…')).toHaveCount(0);
   await page.getByRole('button', {name: 'Download Word file'}).click();
   expect(writes).toStrictEqual([]);
@@ -206,14 +210,14 @@ for (const ending of endings) {
     browser,
     browserName,
   }) => {
-    const field = await openForm(page, `${ending.name} ${browserName}`);
+    const draft = await startTyping(page, `${ending.name} ${browserName}`);
     // Chromium would report a picture that the change cuts off.
-    await page.route('**/api/templates/*/thumbnail', () => undefined);
+    await leaveThumbnailsUnanswered(page);
     await ending.change(page, browser);
     const writes = watchWrites(page);
     const answer = await leaveAndReturn(page);
     await page.getByRole('button', {name: 'Download Word file'}).click();
-    await expect(field).toHaveValue('Unsent');
+    await expect(draft).toHaveValue('Unsent');
     await answer(ending.answer);
     await ending.shows(page);
     expect(writes).toStrictEqual([]);
@@ -225,23 +229,19 @@ test('a sign-out in another tab clears at once while the check is held', async (
   context,
   browserName,
 }) => {
-  const field = await openForm(page, `Return exit ${browserName}`);
-  await page.route('**/api/templates/*/thumbnail', () => undefined);
+  const draft = await startTyping(page, `Return exit ${browserName}`);
+  await leaveThumbnailsUnanswered(page);
   const writes = watchWrites(page);
   const answer = await leaveAndReturn(page);
   await page.getByRole('button', {name: 'Download Word file'}).click();
   const tab = await context.newPage();
-  await tab.route('**/api/templates/*/thumbnail', () => undefined);
+  await leaveThumbnailsUnanswered(tab);
   await tab.goto('/');
-  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
-  await tab
-    .getByRole('dialog')
-    .getByRole('button', {name: 'Sign out'})
-    .press('Enter');
-  await expect(field).toHaveCount(0);
+  await signOut(tab);
+  await expect(draft).toHaveCount(0);
   await answer();
   await expect(page.getByRole('link', {name: /Sign in/u})).toBeVisible();
-  await expect(field).toHaveCount(0);
+  await expect(draft).toHaveCount(0);
   expect(writes).toStrictEqual([]);
 });
 
@@ -249,7 +249,7 @@ test('saves a download prepared while away once, after the return', async ({
   page,
   browserName,
 }) => {
-  await openForm(page, `Return away ${browserName}`);
+  await startTyping(page, `Return away ${browserName}`);
   const downloads = await leaveWhilePreparing(page);
   const download = page.waitForEvent('download');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -262,11 +262,11 @@ test('saves nothing prepared while away once another account takes over', async 
   browser,
   browserName,
 }) => {
-  const field = await openForm(page, `Return swap ${browserName}`);
-  await page.route('**/api/templates/*/thumbnail', () => undefined);
+  const draft = await startTyping(page, `Return swap ${browserName}`);
+  await leaveThumbnailsUnanswered(page);
   const downloads = await leaveWhilePreparing(page);
   await takeOver(page, browser);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(field).toHaveValue('');
+  await expect(draft).toHaveValue('');
   expect(downloads).toStrictEqual([]);
 });
