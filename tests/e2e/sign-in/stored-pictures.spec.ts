@@ -240,6 +240,48 @@ test('clears pictures in a window left behind on a sign-out in another tab', asy
   await expectWelcome(page);
 });
 
+async function signInElsewhere(page: Page, account: string) {
+  const checked = page.waitForResponse('/api/session');
+  await signInAtDex(await switchDexAccount(page), account);
+  await (await checked).finished();
+}
+
+test('keeps an open preview and its focus through a sign-in to the same account, and a return', async ({
+  page,
+  browserName,
+}) => {
+  await openPreviewAndSwitchAway(page, `Same ${browserName}`);
+  const dialog = page.getByRole('dialog');
+  const close = dialog.getByRole('button', {name: 'Close'});
+  await close.focus();
+  const kept = await dialog.elementHandle();
+  await signInElsewhere(page, 'member');
+  await expect(close).toBeFocused();
+  const checked = page.waitForResponse('/api/session');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await (await checked).finished();
+  await expect(close).toBeFocused();
+  await expect(dialog.getByRole('region', {name: 'Preview'})).toContainText(
+    'First page',
+  );
+  expect(await kept.evaluate((node) => node.isConnected)).toBe(true);
+  expect(await drawnCanvases(page)).toBeGreaterThan(0);
+});
+
+test('clears a window left behind and opens it for another account, without focus', async ({
+  page,
+  browserName,
+}) => {
+  await openPreviewAndSwitchAway(page, `Another ${browserName}`);
+  const dialog = page.getByRole('dialog');
+  const replaced = await dialog.elementHandle();
+  await signInElsewhere(page, 'other');
+  await expect
+    .poll(async () => replaced.evaluate((node) => node.isConnected))
+    .toBe(false);
+  await expect(page.getByRole('heading', {name: 'Templates'})).toBeVisible();
+});
+
 async function saveWordFileOnce(page: Page, name: string) {
   await page.getByRole('link', {name, exact: true}).click();
   await page.getByRole('button', {name: 'Use this template'}).click();

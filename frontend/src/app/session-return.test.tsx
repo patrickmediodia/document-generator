@@ -9,6 +9,7 @@ import {
   wordFile,
 } from '@/features/templates/gallery.test-helper';
 import {
+  goTo,
   listResponse,
   renderApp,
   resetApp,
@@ -72,6 +73,9 @@ function open(
     };
     return check.send;
   }
+  function answerNextCheck(answer: Response) {
+    holdNextCheck()(answer);
+  }
   function leaveAndReturn() {
     const answer = holdNextCheck();
     fireEvent.blur(window);
@@ -81,7 +85,7 @@ function open(
   async function writes() {
     return (await requests()).filter(({method}) => method !== 'GET');
   }
-  return {requests, writes, holdNextCheck, leaveAndReturn};
+  return {requests, writes, holdNextCheck, answerNextCheck, leaveAndReturn};
 }
 
 async function nameField() {
@@ -103,7 +107,7 @@ test('keeps the form, its answer and focus in view until the check passes', asyn
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
   const answer = leaveAndReturn();
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
-  expect(screen.queryByText('Checking your sign-in…')).toBeNull();
+  expect(screen.queryByText(`Opening ${appName}…`)).toBeNull();
   expect(document.title).toBe(`Offer - ${appName}`);
   answer(signedIn());
 
@@ -255,6 +259,25 @@ test.each([
     .toBe(false);
 });
 
+test('keeps the question about a template that another member restored meanwhile', async () => {
+  let isBinned = true;
+  const {requests} = renderApp(
+    () => (isBinned ? binned() : Response.json({templates: []})),
+    '/recycle-bin',
+    signedIn,
+  );
+  await press('Delete for good: Offer');
+  const dialog = await screen.findByRole('alertdialog');
+  isBinned = false;
+
+  fireEvent.blur(window);
+  fireEvent.focus(window);
+
+  await expect.poll(async () => (await requests()).length).toBe(2);
+  await requests();
+  expect(dialog.isConnected).toBe(true);
+});
+
 function leaving() {
   const event = new Event('beforeunload', {cancelable: true});
   window.dispatchEvent(event);
@@ -275,6 +298,22 @@ test('asks before leaving, and says answers are kept, while a failed check hides
   expect(leaving()).toBe(true);
   expect(screen.getByRole('alert').textContent).toContain(
     'Your answers are still here. Don’t reload or close this tab.',
+  );
+});
+
+test('keeps the answers at risk when a second check fails too', async () => {
+  const page = open(form);
+  await typeName();
+  const again = await failedCheck(page);
+  page.answerNextCheck(Response.error());
+
+  fireEvent.click(again);
+  await page.requests();
+
+  await screen.findByRole('button', {name: 'Check again'});
+  expect(leaving()).toBe(true);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Your answers are still here.',
   );
 });
 
@@ -485,5 +524,90 @@ test('stays locked when another tab signs in while this one is away', async () =
   await actions.download.write();
   await page.requests();
 
+  expect(await page.writes()).toHaveLength(0);
+});
+
+test('keeps an answer through a check that stays failed for longer than unused data is kept', async () => {
+  vi.useFakeTimers({shouldAdvanceTime: true});
+  const page = open(form);
+  const field = await typeName();
+  const again = await failedCheck(page);
+
+  await vi.advanceTimersByTimeAsync(6 * 60_000);
+  fireEvent.click(again);
+
+  function named() {
+    return screen.queryByRole('textbox', {name: 'Name'});
+  }
+  await expect.poll(named).toBe(field);
+  expect(field.value).toBe('Ada');
+});
+
+async function discardThenOpenALoadingForm() {
+  const loading = later();
+  let reads = 0;
+  const page = open(form, () => {
+    reads += 1;
+    return reads === 1 ? templateResponse(fields) : loading.answer;
+  });
+  fireEvent.change(await nameField(), {target: {value: 'Ada'}});
+  await goTo('/');
+  await press('Discard answers');
+  await expect
+    .poll(() => screen.queryByRole('textbox', {name: 'Name', hidden: true}))
+    .toBeNull();
+  await goTo(`/templates/${templateId.replace(/.$/u, '2')}`);
+  await screen.findByText('Loading template…');
+  return {page, arrive: () => loading.send(templateResponse(fields))};
+}
+
+test('claims no answers after they were discarded', async () => {
+  const {page} = await discardThenOpenALoadingForm();
+
+  await failedCheck(page);
+
+  expect(leaving()).toBe(false);
+  expect(screen.getByRole('alert').textContent).not.toContain('answers');
+});
+
+test('reports nothing cleared for another account after answers were discarded', async () => {
+  const {page, arrive} = await discardThenOpenALoadingForm();
+
+  page.leaveAndReturn()(sessionOf(other));
+  await screen.findByText('Alex');
+  arrive();
+
+  await nameField();
+  expect(screen.queryByText(changedNotice)).toBeNull();
+});
+
+async function signInElsewhereWhileAway(account: typeof person) {
+  const page = open(form);
+  const field = await typeName();
+  fireEvent.blur(window);
+  page.answerNextCheck(sessionOf(account));
+  await hearFromAnotherTab('changed');
+  return {page, field};
+}
+
+test('clears a window left behind and opens it for another account that signed in elsewhere', async () => {
+  const {field} = await signInElsewhereWhileAway(other);
+
+  await screen.findByText('Alex');
+  expect(field.isConnected).toBe(false);
+  expect((await nameField()).value).toBe('');
+  const {name} = person;
+  expect(screen.queryByText(name, {exact: false})).toBeNull();
+});
+
+test('keeps a window left behind as it was when the same account signs in elsewhere', async () => {
+  const {page, field} = await signInElsewhereWhileAway(person);
+  await page.requests();
+
+  expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
+  expect(field.value).toBe('Ada');
+  expect(hasFocus(field)).toBe(true);
+  await actions.download.write();
+  await page.requests();
   expect(await page.writes()).toHaveLength(0);
 });

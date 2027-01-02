@@ -141,10 +141,7 @@ export function BinPage(): ReactElement {
   const isCovered = doomed !== undefined;
   const bin = useServerList({query: binQuery, isCovered});
   const {templates} = bin;
-  if (
-    doomed &&
-    !templates.some((item) => item.id === doomed.id && item.may_delete)
-  ) {
+  if (templates.some((item) => item.id === doomed?.id && !item.may_delete)) {
     setDoomed(undefined);
   }
   const lists = useTemplateLists();

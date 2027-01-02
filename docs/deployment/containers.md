@@ -78,6 +78,10 @@ delivery. Active fills plus waiting places give 60 places by default. The
 | `DOCGEN_SIGNED_IN_TRANSFERS` | Signed-in transfers of each kind | 1 or more | 20 |
 | `DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` | The same for one person | 1 or more | 5 |
 
+The app container's `pids_limit`, 128 in
+[compose.yaml](../../docker/compose.yaml), also limits how many fills can run.
+Raise it when you raise `DOCGEN_ACTIVE_FILLS`.
+
 Values above the defaults were not measured. To estimate the memory for the
 largest files, add 1.5 GiB, 0.5 GiB for each fill and 0.07 GiB for each place
 in `DOCGEN_SIGNED_IN_TRANSFERS`, then divide by 0.8. Leave room for the
@@ -101,10 +105,10 @@ together. The personal limit may not be above the overall one, or the app does
 not start. A full queue or a full pool gives 503 `server_busy` for the next
 request of that kind.
 
-With sign-in on, the default limits in full use need an estimated 7.9 GiB,
-which is 9.9 GiB after the division, within the default 10 GiB. This was not
-measured. With 5 GiB and four fills, set `DOCGEN_SIGNED_IN_TRANSFERS=7`. The
-app does not check this. If you set `DOCGEN_SIGNED_IN_TRANSFERS` below 5, lower
+With sign-in on, the default limits in full use need an estimated 9.9 GiB by
+the formula above, within the default 10 GiB. This was not measured. With
+5 GiB and four fills, set `DOCGEN_SIGNED_IN_TRANSFERS=7`. The app does not
+check this. If you set `DOCGEN_SIGNED_IN_TRANSFERS` below 5, lower
 `DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` too, or the app does not start. Above
 about 40 transfers, other requests can slow down. All open connections together
 must stay below 400, or every request is refused. A signed-in download uses

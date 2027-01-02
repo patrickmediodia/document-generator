@@ -117,6 +117,21 @@ test('opens home once another tab has signed in', async () => {
   expect(window.location.pathname).toBe('/');
 });
 
+test('opens home from a card left behind when another tab signs in', async () => {
+  let account: typeof person | null = null;
+  open('/sign-in', () => sessionOf(account));
+  await screen.findByRole('link', {name: microsoft});
+  fireEvent.blur(window);
+  account = person;
+
+  const otherTab = new BroadcastChannel('document-session');
+  otherTab.postMessage('changed');
+
+  await screen.findByRole('button', {name: 'Sign out'});
+  expect(window.location.pathname).toBe('/');
+  otherTab.close();
+});
+
 test('leaves the address of a signed-in person without the chooser', async () => {
   open('/sign-in', () => sessionOf(person, false));
 

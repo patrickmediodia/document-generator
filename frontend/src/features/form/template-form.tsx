@@ -1,9 +1,10 @@
 /* The form of a loaded template: its heading, fields and actions. */
 import {DrawerBody, makeStyles, tokens} from '@fluentui/react-components';
-import {useImperativeHandle, useRef, useState} from 'react';
+import {useImperativeHandle, useInsertionEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {forgetAnswers, keepLastAnswersCheck} from '@/lib/answers-at-risk';
 import {isUnsaved, startValues} from './answers';
 import type {FormValues} from './answers';
 import {CloseQuestion} from './close-question';
@@ -47,6 +48,19 @@ interface TemplateFormProps {
   closing: Closing;
   /** What the restore that brought this form has to say. */
   restored: BinOutcome | undefined;
+}
+
+/** Answers Close's question, and keeps the answers' check while it lives. */
+function useCloseCheck(
+  checkRef: Closing['checkRef'],
+  isAtRisk: () => boolean,
+): void {
+  // React cleans up no insertion effect when it only hides the form.
+  useInsertionEffect(() => forgetAnswers, []);
+  useImperativeHandle(checkRef, () => {
+    keepLastAnswersCheck(isAtRisk);
+    return isAtRisk;
+  });
 }
 
 /** A date box can hold part of a date before the form knows about it. */
@@ -94,9 +108,9 @@ export function TemplateForm({
   }
   // Close can run before isSubmitting renders or Query sees the request.
   const checkingDownloadRef = useRef(false);
-  useImperativeHandle(
+  useCloseCheck(
     checkRef,
-    () => () =>
+    () =>
       checkingDownloadRef.current ||
       download.isPreparingNow() ||
       hasHalfDate(formRef) ||

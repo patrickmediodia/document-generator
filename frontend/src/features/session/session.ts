@@ -102,7 +102,7 @@ export class TabSession {
       this.signOut();
     } else {
       this.check(
-        this.state.phase === 'welcome'
+        this.state.phase === 'welcome' || this.state.phase === 'signedOut'
           ? stillOut.get(this.state.message)
           : undefined,
       );
@@ -140,7 +140,7 @@ export class TabSession {
         if (firstAttempt) {
           this.channel?.postMessage('logoutFailed');
         }
-        if (failureOf(error).kind === 'cancelled') {
+        if (!firstAttempt && failureOf(error).kind === 'cancelled') {
           this.signingOut = undefined;
           this.check();
         }
@@ -200,10 +200,12 @@ export class TabSession {
     this.channel?.addEventListener(
       'message',
       (event: MessageEvent<unknown>) => {
-        if (event.data === 'changed' && !this.inactive) {
-          returned();
-        } else {
+        if (event.data !== 'changed') {
           this.siblingLogout(event.data);
+        } else if (!this.inactive) {
+          returned();
+        } else if (this.state.phase === 'open') {
+          this.check();
         }
       },
     );
@@ -312,16 +314,18 @@ export class TabSession {
   private foundNobody(note: string | undefined, choosing: boolean) {
     if (this.state.person) {
       this.discard('welcome');
-    } else if (this.state.phase !== 'signedOut') {
+    } else {
       this.update({
-        phase: choosing ? 'choosing' : 'welcome',
+        ...(this.state.phase !== 'signedOut' && {
+          phase: choosing ? ('choosing' as const) : ('welcome' as const),
+        }),
         ...(note !== undefined && {message: note}),
       });
     }
   }
 
   private leaveWork() {
-    if (this.inactive || this.state.person) {
+    if (this.state.person) {
       this.discard('checking');
     }
   }
@@ -331,7 +335,8 @@ export class TabSession {
     if (changed) {
       this.leaveWork();
     }
-    if (this.inactive) {
+    const sameAccountLeftBehind = this.inactive && !changed;
+    if (sameAccountLeftBehind) {
       return;
     }
     if (this.startAtHome) {

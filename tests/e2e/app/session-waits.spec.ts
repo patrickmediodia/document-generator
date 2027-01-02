@@ -1,9 +1,10 @@
-/* Checks the placement and announcement of pending session messages. */
+/* Checks the placement and announcement of session waits and refusals. */
 import {expect} from '@playwright/test';
 import type {Page, Route} from '@playwright/test';
+import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 
 import {recordAnnouncements} from '../helpers/announced';
-import {test} from '../helpers/page-errors';
+import {errorStatus, test} from '../helpers/page-errors';
 
 async function checkWait(page: Page, message: string, polite: string[]) {
   const wait = page.getByText(message, {exact: true});
@@ -54,7 +55,7 @@ for (const viewport of [
     );
     await page.goto('/');
     const request = await session;
-    await checkWait(page, 'Checking your sign-in…', polite);
+    await checkWait(page, `Opening ${app.appName}…`, polite);
 
     const person = {
       name: 'Sam',
@@ -74,3 +75,30 @@ for (const viewport of [
     await checkWait(page, 'Signing out…', polite);
   });
 }
+
+test.describe('a refused first check', () => {
+  test.use({expectedErrors: [errorStatus(403)]});
+
+  test('keeps its words off the edges of a narrow screen', async ({page}) => {
+    await page.setViewportSize({width: 320, height: 568});
+    const reason =
+      'The app accepts this page only at its own address, so open it there and check the address again.';
+    await page.route('/api/session', (route) =>
+      route.fulfill({
+        status: 403,
+        json: {code: 'request_not_allowed', message: reason},
+      }),
+    );
+    await page.goto('/');
+    const words = page.getByText(reason);
+    await expect(words).toBeVisible();
+    await expect(page).toHaveTitle(`Couldn’t open ${app.appName}`);
+    const space = await words.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      return Math.min(text.left, innerWidth - text.right);
+    });
+    expect(space).toBeGreaterThanOrEqual(16);
+  });
+});

@@ -67,17 +67,18 @@ class _Transfer(fastapi.Response):
                         "headers": self.raw_headers,
                     }
                 )
-                with memoryview(self.body) as view:
-                    for start in range(0, len(view), 65536):
-                        await bounded(
-                            {
-                                "type": "http.response.body",
-                                "body": view[start : start + 65536],
-                                "more_body": True,
-                            }
-                        )
+                for start in range(0, len(self.body), 65536):
+                    # A copy: a failure's traceback would keep a view's file.
+                    await bounded(
+                        {
+                            "type": "http.response.body",
+                            "body": self.body[start : start + 65536],
+                            "more_body": True,
+                        }
+                    )
                 await bounded({"type": "http.response.body", "body": b""})
         finally:
+            self.body = b""
             self._outputs.finish(self._output)
 
 

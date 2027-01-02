@@ -1,6 +1,7 @@
 /* Checks what a member can do when a download does not go as asked. */
 import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
+import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 
 import {recordAnnouncements} from '../helpers/announced';
 import {holdAnswer} from '../helpers/hold-requests';
@@ -49,7 +50,7 @@ test('offers keyboard recovery without saving after a failed download check', as
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();
   await expect(page.getByRole('alert')).toContainText(
-    'Couldn’t check your sign-in',
+    `Couldn’t open ${app.appName}`,
   );
   await check.press('Enter');
   await expect(field(page)).toHaveValue('Unsent');

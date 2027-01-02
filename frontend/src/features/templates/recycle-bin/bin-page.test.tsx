@@ -454,6 +454,29 @@ test('keeps the question open after an unrelated 403', async () => {
   expect(confirm.disabled).toBe(false);
 });
 
+test('keeps the question, its reason and focus when a deletion that happened gets no answer', async () => {
+  let isThere = true;
+  const {requests} = await openBin({
+    list: () => (isThere ? binOf(deleted('Invoice')) : binOf()),
+    async purge() {
+      isThere = false;
+      return noAnswer();
+    },
+  });
+  const confirm = await askToPurge();
+  confirm.focus();
+  vi.useFakeTimers();
+
+  fireEvent.click(confirm);
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  vi.useRealTimers();
+
+  await screen.findByText("The app didn't respond.");
+  await waitFor(async () => expect(await requests()).toHaveLength(3));
+  expect(confirm.isConnected).toBe(true);
+  expect(hasFocus(confirm)).toBe(true);
+});
+
 test('closes an open question if a new list revokes permission', async () => {
   let allowed = true;
   const {client} = await openBin({

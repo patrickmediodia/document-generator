@@ -44,16 +44,20 @@ key also discards unsaved answers. If the account changes while a form with
 answers is open, the form says that they were cleared.
 
 With sign-in on, switching windows cancels no upload or download, but the app
-sends nothing new until you return and it has checked who is signed in. A
-document that becomes ready while you are away may need **Try again**.
+sends nothing more for your account until you return and it has checked who is
+signed in. The earlier screen can stay for up to 10 seconds after you return, while the app
+checks. A document that becomes ready while you are away may need **Try again**.
 Dropping a file on the window counts as returning.
 
 If that check fails, select **Check again**. Your answers stay until you
 reload or close the tab, and the browser asks before you do either.
 
-If the account changes silently while you stay in a tab, answers already
-on screen can stay visible until the app detects the change. There’s no
-time limit on how long that can take.
+If the account changes silently while you stay in a tab or a window, answers
+already on screen can stay visible until the app detects the change. There’s
+no time limit on how long that can take. A sign-in from another tab of the
+same browser profile is noticed at once: a window that you left then checks
+again. If the account is different, it clears its answers and opens for that
+account.
 
 On a shared computer, follow these steps before you leave.
 
@@ -64,8 +68,11 @@ On a shared computer, follow these steps before you leave.
    select **Try again** in the tab where you started. In other tabs, select
    **Check again** to see whether you’re still signed in. If another account
    has signed in meanwhile, **Try again** opens that account instead.
-3. Sign out of your work account too. Signing out of the app leaves you
-   signed in there.
+3. Sign out of your work account too, because signing out of the app leaves
+   you signed in there. Open your organization's sign-in page (authentik) and
+   sign out. If you signed in with Microsoft, sign out of Microsoft too, for
+   example from your account menu on microsoft365.com. Closing the browser
+   alone can leave you signed in.
 4. Move or delete your downloaded files.
 5. Close the browser.
 

@@ -97,6 +97,34 @@ test('keeps why a sign-in was refused after Check again', async () => {
   );
 });
 
+test('introduces sign-in before profile guidance, steps and download advice', async () => {
+  stubColorScheme(false);
+  window.history.replaceState(null, '', '/');
+  serveApi(
+    () => Response.error(),
+    () => Response.json({sign_in: true, person: null}),
+  );
+  render(<App />);
+  await screen.findByRole('link', {name: 'Sign in (opens a new tab)'});
+  const main = screen.getByRole('main');
+  const intro = 'Fill in a Word template, then download it as Word or PDF.';
+  const profile =
+    'Sharing this computer? Use your own browser profile, not a private window.';
+  expect(main.textContent).toContain(`${intro}Sign in${profile}How it works`);
+  expect(
+    within(main)
+      .getAllByRole('paragraph')
+      .map((p) => p.textContent),
+  ).toStrictEqual([
+    intro,
+    profile,
+    'Pick one from the gallery or upload your own.',
+    'Enter the details the template asks for.',
+    'Choose Word to edit it or PDF to share it.',
+    'Your answers aren’t saved here. Download your document before you leave.',
+  ]);
+});
+
 async function signOut() {
   fireEvent.click(await screen.findByRole('button', {name: 'Sign out'}));
   const dialog = await screen.findByRole('dialog');
@@ -165,4 +193,38 @@ test('shows why the server refused the check', async () => {
   open(() => refusal(403, reason, 'request_not_allowed'));
 
   expect((await screen.findByRole('alert')).textContent).toContain(reason);
+});
+
+test('says so when Check again on the signed-out page finds nobody', async () => {
+  let account: typeof person | null = person;
+  open(
+    () => sessionOf(account),
+    (name) =>
+      name.endsWith('/logout')
+        ? new Response(null, {status: 204})
+        : Response.json({templates: []}),
+  );
+  await signOut();
+  account = null;
+
+  fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
+
+  expect((await screen.findByRole('alert')).textContent).toBe(stillOut);
+  expect(screen.getByText(/You’re signed out of/u)).toBeDefined();
+});
+
+test('says sign-out failed when the first attempt finds another account', async () => {
+  open(
+    () => sessionOf(person),
+    (name) =>
+      name.endsWith('/logout')
+        ? refusal(403, 'Account changed.', 'account_changed')
+        : Response.json({templates: []}),
+  );
+
+  await signOut();
+
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'You may still be signed in.',
+  );
 });

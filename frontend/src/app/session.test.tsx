@@ -39,43 +39,20 @@ test('waits on a direct link and retries a malformed session before opening it',
     () => session,
   );
   render(<App />);
-  await screen.findByText('Checking your sign-in…');
+  await screen.findByText(`Opening ${appName}…`);
+  expect(document.title).toBe(`Opening ${appName}`);
   expect(await sentRequests()).toHaveLength(0);
   pending.send(Response.json({sign_in: false}));
   const retry = await screen.findByRole('button', {name: 'Check again'});
+  expect(screen.getByRole('alert').textContent).toContain(
+    `Couldn’t open ${appName}`,
+  );
   expect(await sentRequests()).toHaveLength(0);
   session = Promise.resolve(Response.json({sign_in: false, person: null}));
   fireEvent.click(retry);
   await screen.findByRole('heading', {name: 'Recycle bin'}, {timeout: 10000});
   expect((await sentRequests()).map(({path}) => path)).toStrictEqual([
     '/api/recycle-bin',
-  ]);
-});
-
-test('introduces sign-in before profile guidance, steps and download advice', async () => {
-  stubColorScheme(false);
-  window.history.replaceState(null, '', '/');
-  serveApi(
-    () => Response.error(),
-    () => Response.json({sign_in: true, person: null}),
-  );
-  render(<App />);
-  await screen.findByRole('link', {name: 'Sign in (opens a new tab)'});
-  const main = screen.getByRole('main');
-  const intro = 'Fill in a Word template, then download it as Word or PDF.';
-  const profile = 'Sharing this computer? Use your own browser profile.';
-  expect(main.textContent).toContain(`${intro}Sign in${profile}How it works`);
-  expect(
-    within(main)
-      .getAllByRole('paragraph')
-      .map((p) => p.textContent),
-  ).toStrictEqual([
-    intro,
-    profile,
-    'Pick one from the gallery or upload your own.',
-    'Enter the details the template asks for.',
-    'Choose Word to edit it or PDF to share it.',
-    'Your answers aren’t saved here. Download your document before you leave.',
   ]);
 });
 
@@ -235,7 +212,7 @@ test.each(['superseded', 'failed'])(
     };
     try {
       render(<App />);
-      await screen.findByText('Checking your sign-in…');
+      await screen.findByText(`Opening ${appName}…`);
       await sentRequests();
       if (result === 'failed') {
         pending.send(Response.json({}));

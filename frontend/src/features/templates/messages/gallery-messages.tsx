@@ -29,7 +29,9 @@ function permitted(
       return true;
     }
     const {template} = action.does;
-    return templates.some((item) => item.id === template.id && item.may_delete);
+    return !templates.some(
+      (item) => item.id === template.id && !item.may_delete,
+    );
   });
   return {...message, actions};
 }

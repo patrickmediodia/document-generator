@@ -56,7 +56,7 @@ test('names the failed check, and the form again after a retry', async () => {
   fireEvent.focus(window);
   await expect
     .poll(() => document.title, {timeout: 4000})
-    .toBe(named('Couldn’t check your sign-in'));
+    .toBe(`Couldn’t open ${appName}`);
   answer(signedIn);
   fireEvent.click(screen.getByRole('button', {name: 'Check again'}));
   await expect.poll(() => document.title, {timeout: 4000}).toBe(named('Offer'));

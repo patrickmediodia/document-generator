@@ -2,8 +2,10 @@
 
 **Keep sign-in off and the app private to this computer** until
 [#280](https://github.com/patrickmediodia/document-studio/issues/280), which
-closes stalled download connections, is done and deployment is approved. To try
-sign-in before then, [run a local trial](authentik.md#run-a-local-trial).
+closes stalled download connections, and
+[#288](https://github.com/patrickmediodia/document-studio/issues/288), which
+keeps one person's slow requests from blocking everyone's saves, are done and
+deployment is approved. To try sign-in before then, [run a local trial](authentik.md#run-a-local-trial).
 Deploy the matching page and API together. Older clients that expect the
 file in a signed-in POST response cannot download it.
 
