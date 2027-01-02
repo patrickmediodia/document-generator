@@ -56,7 +56,7 @@ function placesOf(page: Element): Map<Element, Place> {
   }
   const origin = grid.getBoundingClientRect();
   return new Map(
-    [...grid.children].map((card) => {
+    [...grid.querySelectorAll(':scope > li:not([hidden])')].map((card) => {
       const rect = card.getBoundingClientRect();
       const [x, y] = [rect.left - origin.left, rect.top - origin.top];
       return [card, {rect, x, y}];

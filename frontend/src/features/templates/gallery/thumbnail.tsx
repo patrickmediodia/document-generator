@@ -31,7 +31,7 @@ const placeholder = {
 } as const;
 
 const useStyles = makeStyles({
-  frame: {position: 'relative', overflow: 'hidden'},
+  frame: {position: 'relative', overflow: 'hidden', isolation: 'isolate'},
   paper,
   placeholder,
   stencil: {
@@ -41,17 +41,13 @@ const useStyles = makeStyles({
       backgroundColor: tokens.colorNeutralStencil1,
     },
   },
+  // An animation would replay each time a search shows the card again.
   ready: {
-    '::before': {opacity: 0},
+    '::before': {opacity: 0, zIndex: 1},
     '@media (prefers-reduced-motion: no-preference)': {
       '::before': {
         transitionProperty: 'opacity',
         transitionDuration: tokens.durationFast,
-      },
-      '& canvas': {
-        animationName: {from: {opacity: 0}, to: {opacity: 1}},
-        animationDuration: tokens.durationFast,
-        animationTimingFunction: tokens.curveDecelerateMin,
       },
     },
   },
@@ -98,13 +94,13 @@ function FirstPage({
     }
     async function load(signal: AbortSignal, checkDistance: () => void) {
       if (pending > maxPendingRetries || !canvasRef.current) {
-        return;
+        return false;
       }
       try {
         const bitmap = await loadThumbnail(id, signal, checkDistance);
         if (bitmap === 'pending') {
           pending += 1;
-          return;
+          return false;
         }
         try {
           if (!signal.aborted) {
@@ -119,6 +115,7 @@ function FirstPage({
           setState('failed');
         }
       }
+      return !signal.aborted;
     }
     return watchThumbnail(card, show, load);
   }, [id]);

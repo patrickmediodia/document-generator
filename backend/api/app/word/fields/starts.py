@@ -165,8 +165,25 @@ def _add_paragraphs(node: etree._Element, lines: list[str]) -> None:
             raise _UnshowableError
 
 
-def _text(content: etree._Element) -> str:
+def shown_text(content: etree._Element) -> str | None:
     """Reads the text of a control, with line breaks between paragraphs.
+
+    Returns:
+        The text as a reader sees it, or None if the control holds something
+        that is not known to be text.
+    """
+    try:
+        if next(content.iter(_PARAGRAPH), None) is None:
+            return _line(content)
+        lines: list[str] = []
+        _add_paragraphs(content, lines)
+    except _UnshowableError:
+        return None
+    return "\n".join(lines)
+
+
+def _text(content: etree._Element) -> str:
+    """Reads what a control starts its field with.
 
     Returns:
         The text, as an answer would be sent.
@@ -175,13 +192,8 @@ def _text(content: etree._Element) -> str:
         _UnshowableError: It holds something that is not known to be text, or
             `{{name}}`.
     """
-    if next(content.iter(_PARAGRAPH), None) is None:
-        text = _line(content)
-    else:
-        lines: list[str] = []
-        _add_paragraphs(content, lines)
-        text = "\n".join(lines)
-    if next(markers.read(text), None) is not None:
+    text = shown_text(content)
+    if text is None or next(markers.read(text), None) is not None:
         raise _UnshowableError
     return run_text.clean(text)
 

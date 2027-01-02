@@ -1,4 +1,5 @@
 /* One template's card in the gallery. */
+import {memo} from 'react';
 import type {ReactElement} from 'react';
 import {
   buttonClassNames,
@@ -95,7 +96,7 @@ interface TemplateCardProps extends Omit<TemplateResults, 'templates'> {
   panel: FingerprintState;
 }
 
-export function TemplateCard({
+function CardBody({
   template,
   uploadDate,
   marked,
@@ -161,3 +162,14 @@ export function TemplateCard({
     </Card>
   );
 }
+
+// A hidden card is not drawn anew, which keeps typing quick in a large library.
+// One that holds the mark or the open fingerprint is, so that it lets go of them.
+export const TemplateCard = memo<TemplateCardProps & {isHidden: boolean}>(
+  CardBody,
+  (last, next) =>
+    next.isHidden &&
+    last.template === next.template &&
+    last.marked.id !== next.template.id &&
+    last.panel.selection?.id !== next.template.id,
+);

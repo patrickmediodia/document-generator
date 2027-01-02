@@ -1,7 +1,7 @@
 /* Keeps form access and dismissal available throughout a template preview. */
 import {
+  Body1,
   Button,
-  Caption1,
   Dialog,
   DialogActions,
   DialogSurface,
@@ -23,6 +23,10 @@ import {useFingerprint} from './use-fingerprint';
 import {TemplatePreview} from './template-preview';
 import type {TemplateSummary} from '../template-answers';
 
+const sidePadding = tokens.spacingHorizontalXXL;
+const whereFluentNarrowsPadding =
+  '@media (max-height: 359px) and (min-width: 480px)';
+
 const useStyles = makeStyles({
   surface: {
     width: 'calc(100% - 48px)',
@@ -31,7 +35,9 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     gap: tokens.spacingVerticalM,
+    padding: `${tokens.spacingVerticalL} ${sidePadding}`,
     overflowY: 'auto',
+    [whereFluentNarrowsPadding]: {paddingRight: sidePadding},
     [belowSmall]: {
       width: 'calc(100% - 16px)',
       height: 'calc(100dvh - 16px)',
@@ -52,10 +58,8 @@ const useStyles = makeStyles({
     overflowY: 'auto',
   },
   details: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    color: tokens.colorNeutralForeground2,
+    marginTop: `calc(-1 * ${tokens.spacingVerticalS})`,
+    color: tokens.colorNeutralForeground3,
   },
   reader: {
     flexGrow: 1,
@@ -63,7 +67,8 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 1fr)',
     gridTemplateRows: 'minmax(0, 1fr)',
-    borderRadius: tokens.borderRadiusMedium,
+    marginInline: `calc(-1 * ${sidePadding})`,
+    [belowSmall]: {marginInline: `calc(-1 * ${tokens.spacingHorizontalS})`},
     backgroundColor: tokens.colorNeutralBackground3,
   },
   actions: {
@@ -102,25 +107,16 @@ export function PreviewDialog({
       }
       onClose();
     }
-    function visibilityChanged() {
-      if (document.hidden) {
-        dismiss();
-      }
-    }
     function restored(event: PageTransitionEvent) {
       if (event.persisted) {
         dismiss();
       }
     }
-    window.addEventListener('blur', dismiss);
     window.addEventListener('pagehide', dismiss);
     window.addEventListener('pageshow', restored);
-    document.addEventListener('visibilitychange', visibilityChanged);
     return () => {
-      window.removeEventListener('blur', dismiss);
       window.removeEventListener('pagehide', dismiss);
       window.removeEventListener('pageshow', restored);
-      document.removeEventListener('visibilitychange', visibilityChanged);
     };
   }, [onClose]);
 
@@ -149,11 +145,9 @@ export function PreviewDialog({
           <DialogTitle className={styles.title}>{name}</DialogTitle>
           <FingerprintPanel template={template} panel={panel} />
         </div>
-        <div className={styles.details}>
-          <Caption1>
-            Shows the template as uploaded, without your answers.
-          </Caption1>
-        </div>
+        <Body1 className={styles.details}>
+          Your template, with empty fields as boxes
+        </Body1>
         <div className={styles.reader}>
           <TemplatePreview
             key={attempt}

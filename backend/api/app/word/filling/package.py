@@ -10,6 +10,7 @@ from app.word import markup
 from app.word import media_types
 from app.word.fields import date_styles
 from app.word.filling import as_uploaded
+from app.word.filling import boxes
 from app.word.filling import document
 from app.word.filling import order as orders
 from app.word.filling import pdf_symbols
@@ -85,10 +86,10 @@ def _changed_parts(
         name: _parse(package, name)
         for name in parts.field_part_names(package, main)
     }
+    language = date_styles.document_language(content)
     if order.as_uploaded:
-        filled = as_uploaded.freeze(roots)
+        filled = boxes.draw(roots, language) | as_uploaded.freeze(roots)
     else:
-        language = date_styles.document_language(content)
         filled = document.fill(roots, order, language)
     if order.for_pdf:
         filled |= pdf_symbols.prepare(roots)

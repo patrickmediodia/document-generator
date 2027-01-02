@@ -181,38 +181,6 @@ test('closes on a failed display check without revealing the pages', async ({
   expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
 });
 
-test('clears a stored preview on blur and never reloads on focus', async ({
-  page,
-  request,
-  startConverter,
-}) => {
-  const converter = await startConverter('convert');
-  const id = await addDocument(request, 'Offer', wordDocument('To {{client}}'));
-  const path = `/api/templates/${id}/preview`;
-  await expect
-    .poll(
-      async () =>
-        (await request.get(path, {headers: {'X-Preview': '1'}})).status(),
-      {timeout: 15_000},
-    )
-    .toBe(200);
-  await converter.stop();
-  const events = recordEvents(page, id);
-  await openGallery(page);
-  const link = page.getByRole('link', {name: 'Offer'});
-  await expect(link).toBeVisible();
-  expect(events).toStrictEqual(['list', 'thumbnail']);
-  await link.press('Enter');
-  await expect(page.getByRole('region', {name: 'Preview'})).toContainText(
-    'First page',
-  );
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  await expect(link).toBeFocused();
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expectCleared(page);
-  expect(events).toStrictEqual(['list', 'thumbnail', 'read', 'check']);
-});
-
 test.describe(() => {
   test.use(causesErrors(noAnswer));
 
