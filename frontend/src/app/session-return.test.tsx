@@ -19,26 +19,18 @@ import {
 } from '@/features/form/form.test-helper';
 import {later, refusal} from '@/lib/api-answers.test-helper';
 import {appName} from '@/app-name.json';
+import {person, signedIn} from '@/lib/session.test-helper';
 
 afterEach(async () => {
   await resetApp();
   vi.restoreAllMocks();
 });
 
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
 const fields = [text('Name')];
 const form = `/templates/${templateId}`;
 
 function sessionOf(account: typeof person | null) {
   return Response.json({sign_in: true, person: account});
-}
-
-function signedIn() {
-  return sessionOf(person);
 }
 
 function binned() {
@@ -440,7 +432,9 @@ test.each([
 test.each([
   {
     after: 'the page is hidden',
-    leave: () => fireEvent(window, new PageTransitionEvent('pagehide')),
+    leave: () => {
+      fireEvent(window, new PageTransitionEvent('pagehide'));
+    },
   },
   {
     after: 'the document is hidden',

@@ -12,17 +12,9 @@ import {
   text,
 } from '@/features/form/form.test-helper';
 import {later} from '@/lib/api-answers.test-helper';
+import {signedIn} from '@/lib/session.test-helper';
 
 afterEach(resetApp);
-
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
-function signedIn() {
-  return Response.json({sign_in: true, person});
-}
 
 function signedOut() {
   return Response.json({sign_in: true, person: null});

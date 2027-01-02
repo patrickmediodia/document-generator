@@ -4,6 +4,7 @@ import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {idOf, later} from '@/lib/api-answers.test-helper';
+import {person, signedIn} from '@/lib/session.test-helper';
 import {
   goTo,
   library,
@@ -13,14 +14,6 @@ import {
   text,
 } from '../form.test-helper';
 
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
-function signedIn() {
-  return Response.json({sign_in: true, person});
-}
 const ready = `ready ${idOf('output')}\n`;
 const requested = 'Download requested. Check your browser’s downloads.';
 

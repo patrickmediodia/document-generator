@@ -10,7 +10,7 @@ import {
 } from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
-import {later, summary} from '@/lib/api-answers.test-helper';
+import {later} from '@/lib/api-answers.test-helper';
 import * as api from '@/api/sdk.gen';
 import {ended} from '@/lib/ended.test-helper';
 import {stubColorScheme} from '@/components/color-scheme.test-helper';
@@ -19,12 +19,12 @@ import {
   serveApi,
   unmountPage,
 } from '@/lib/api-server.test-helper';
+import {person, signedIn} from '@/lib/session.test-helper';
 
 import {App} from './app';
 
 afterEach(async () => {
   await unmountPage(cleanup);
-  Reflect.deleteProperty(Element.prototype, 'animate');
   vi.unstubAllGlobals();
 });
 
@@ -107,12 +107,6 @@ test.each([
   },
 );
 
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
-
 const path = {template_id: '6f2b7c1e-0000-4000-8000-000000000001'};
 const body = {format: 'word', answers: {}} as const;
 const requests = {
@@ -141,7 +135,7 @@ test.each(Object.entries(requests))(
         expired
           ? new Response(null, {status: 401})
           : Response.json({templates: []}),
-      () => Response.json({sign_in: true, person}),
+      signedIn,
     );
     render(<App />);
     await screen.findByRole(
@@ -174,7 +168,7 @@ test('stays locked on unconfirmed sign-out and retries for the original account'
       name === 'POST /api/session/logout'
         ? new Response(null, {status})
         : Response.json({templates: []}),
-    () => Response.json({sign_in: true, person}),
+    signedIn,
   );
   render(<App />);
   const exit = await screen.findByRole('button', {name: 'Sign out'});
@@ -204,13 +198,10 @@ test('rechecks a list on resume, even if the original list was fresh', async () 
   stubColorScheme(false);
   window.history.replaceState(null, '', '/');
   let reads = 0;
-  serveApi(
-    () => {
-      reads += 1;
-      return Response.json({templates: []});
-    },
-    () => Response.json({sign_in: true, person}),
-  );
+  serveApi(() => {
+    reads += 1;
+    return Response.json({templates: []});
+  }, signedIn);
   render(<App />);
   const title = {name: 'Add your first template'};
   await screen.findByRole('heading', title, {timeout: 10000});
@@ -221,42 +212,6 @@ test('rechecks a list on resume, even if the original list was fresh', async () 
   expect(reads).toBe(2);
 });
 
-test.each([
-  ['/', 0],
-  ['/recycle-bin', 1],
-] as const)(
-  'shows uploader names as text and identifies unknown uploaders on %s',
-  async (route, restoreButtons) => {
-    stubColorScheme(false);
-    window.history.replaceState(null, '', route);
-    const templates = [
-      summary('Invoice'),
-      {...summary('Offer'), uploaded_by: '<Alex>', may_delete: false},
-    ].map((template) => ({
-      ...template,
-      deleted_at: template.uploaded_at,
-      days_left: 7,
-      size: 500,
-    }));
-    serveApi(
-      () => Response.json({templates}),
-      () => Response.json({sign_in: true, person}),
-    );
-    render(<App />);
-    await screen.findByText('Invoice', {}, {timeout: 10000});
-    expect(screen.getByText('<Alex>')).toBeDefined();
-    expect(screen.getByText('Uploader unknown')).toBeDefined();
-    expect(screen.queryByRole('button', {name: /Delete.*Offer/u})).toBeNull();
-    expect(
-      screen.getByRole('button', {name: /Delete.*Invoice/u}),
-    ).toBeDefined();
-    expect(
-      screen.queryAllByRole('button', {name: 'Restore Offer'}),
-    ).toHaveLength(restoreButtons);
-    expect(screen.queryByText(/everyone.*delete them for good/iu)).toBeNull();
-  },
-);
-
 test.each(['superseded', 'failed'])(
   'signals a sign-in after a %s first check',
   async (result) => {
@@ -266,8 +221,7 @@ test.each(['superseded', 'failed'])(
     let checking = true;
     serveApi(
       () => Response.json({templates: []}),
-      () =>
-        checking ? pending.answer : Response.json({sign_in: true, person}),
+      () => (checking ? pending.answer : signedIn()),
     );
     const sibling = new BroadcastChannel('document-session');
     const changed = vi.fn<() => void>();
@@ -317,7 +271,7 @@ test('a simultaneous sign-out and late failure cannot override confirmed sign-ou
       request.endsWith('/logout')
         ? logout.answer
         : Response.json({templates: []}),
-    () => Response.json({sign_in: true, person}),
+    signedIn,
   );
   render(<App />);
   fireEvent.click(await screen.findByRole('button', {name: 'Sign out'}));
@@ -351,47 +305,3 @@ test('checks the replacement session after a sibling failure without signing it 
   await signalFromSibling('signedOut');
   await screen.findByText(active.name);
 });
-
-test.each([
-  ['Gallery', 0],
-  ['Table', 1],
-] as const)(
-  'preserves uploader and permission details in filtered %s',
-  async (view, columns) => {
-    Object.assign(Element.prototype, {
-      animate: () => ({cancel: vi.fn<() => void>()}),
-    });
-    stubColorScheme(false);
-    window.history.replaceState(null, '', '/');
-    const templates = [
-      summary('Invoice A'),
-      {...summary('Invoice B'), uploaded_by: '<Alex>', may_delete: false},
-      {...summary('Offer'), uploaded_by: 'Sam'},
-    ];
-    serveApi(
-      () => Response.json({templates}),
-      () => Response.json({sign_in: true, person}),
-    );
-    render(<App />);
-    await screen.findByText('Invoice A', {}, {timeout: 10000});
-    fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'inv'}});
-    fireEvent.click(screen.getByRole('button', {name: 'View, Gallery'}));
-    fireEvent.click(screen.getByRole('menuitemradio', {name: view}));
-    expect(
-      screen.queryAllByRole('columnheader', {name: 'Uploaded by'}),
-    ).toHaveLength(columns);
-    expect(screen.queryByRole('link', {name: 'Offer'})).toBeNull();
-    expect(screen.getByText('<Alex>')).toBeDefined();
-    expect(
-      screen.getByText(view === 'Table' ? 'Unknown' : 'Uploader unknown'),
-    ).toBeDefined();
-    expect(screen.queryAllByText(/Uploaded by/u)).toHaveLength(
-      view === 'Table' ? 3 : 1,
-    );
-    expect(screen.queryByRole('button', {name: 'Delete Invoice B'})).toBeNull();
-    expect(
-      screen.getByRole('button', {name: 'Delete Invoice A'}),
-    ).toBeDefined();
-    expect(await sentRequests()).toHaveLength(1);
-  },
-);

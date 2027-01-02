@@ -16,6 +16,7 @@ import {
   serveApi,
   unmountPage,
 } from '@/lib/api-server.test-helper';
+import {person} from '@/lib/session.test-helper';
 
 import {App} from './app';
 
@@ -24,11 +25,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
 const stillOut = 'You’re still signed out. Select Sign in to try again.';
 
 function sessionOf(account: typeof person | null) {
