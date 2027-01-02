@@ -251,10 +251,9 @@ def test_pdf(issuer: provider.Provider, data_directory: pathlib.Path) -> None:
             base_url=provider.ADDRESS,
             follow_redirects=False,
         ) as site,
-        converter_stand_in.converting(folders.paths[0]),
+        converter_stand_in.connected(folders.paths[0]),
     ):
         template = _upload(site, issuer)
-        converter_stand_in.wait_for_converter(site)
         with members.ready(site, template + "/documents", _PDF) as (
             path,
             stream,

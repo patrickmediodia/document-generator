@@ -327,7 +327,7 @@ def test_guarded_saves(
             )
             path = f"/api/templates/{template.id}/documents"
             with (
-                converter_stand_in.converting(folders.paths[0]),
+                converter_stand_in.connected(folders.paths[0]),
                 mock.patch.object(
                     uploads, "read_within", wraps=uploads.read_within
                 ) as reader,
@@ -338,7 +338,6 @@ def test_guarded_saves(
                     side_effect=fastapi.Request.json,
                 ) as parser,
             ):
-                converter_stand_in.wait_for_converter(site)
                 reader.reset_mock()
                 parser.reset_mock()
                 for choice, start in (("word", b"PK"), ("pdf", b"%PDF")):

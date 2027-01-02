@@ -10,9 +10,9 @@ import threading
 import time
 import types
 from typing import Self
-import uuid
+from unittest import mock
 
-from fastapi import testclient
+from app.processing.pdf import dispatcher
 
 PDF = b"%PDF-1.7 an invented page"
 # Longer than the app keeps a folder after closing its connection.
@@ -173,6 +173,33 @@ def converting(folder: pathlib.Path) -> Iterator[None]:
             thread.join()
 
 
+@contextlib.contextmanager
+def connected(folder: pathlib.Path) -> Iterator[None]:
+    """Is converting() once the app has taken the converter.
+
+    Not for a test that runs the app on its own event loop.
+
+    Raises:
+        TimeoutError: The app did not take it.
+    """
+    taken = threading.Event()
+    join = dispatcher.Dispatcher.join
+
+    def notice[Converter](
+        turns: dispatcher.Dispatcher[Converter], converter: Converter
+    ) -> None:
+        join(turns, converter)
+        taken.set()
+
+    with (
+        mock.patch.object(dispatcher.Dispatcher, "join", notice),
+        converting(folder),
+    ):
+        if not taken.wait(_SILENCE_SECONDS):
+            raise TimeoutError("The app took no converter.")
+        yield
+
+
 class Folders:
     """Short temporary folders for sockets, whose names have a length limit."""
 
@@ -200,15 +227,3 @@ class Folders:
     ) -> None:
         """Removes the folders."""
         self._root.cleanup()
-
-
-def wait_for_converter(client: testclient.TestClient) -> None:
-    """Returns once the app has noticed the converter."""
-    path = f"/api/templates/{uuid.UUID(int=0)}/documents"
-    deadline = time.monotonic() + 5
-    while (
-        client.post(path, json={"format": "pdf", "answers": {}}).status_code
-        == 503
-    ):
-        assert time.monotonic() < deadline, "No converter is connected."
-        time.sleep(0.01)

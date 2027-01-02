@@ -337,9 +337,8 @@ def test_cannot_be_opened_or_filled(
             testclient.TestClient(
                 application, base_url="http://localhost"
             ) as client,
-            converter_stand_in.converting(folders.paths[0]),
+            converter_stand_in.connected(folders.paths[0]),
         ):
-            converter_stand_in.wait_for_converter(client)
             template = _add(client)
             _delete(client, template.id)
             present = _add(client, _SECOND) if taken else None
