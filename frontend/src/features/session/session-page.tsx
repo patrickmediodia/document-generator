@@ -102,7 +102,7 @@ function LockedPage({
   retry,
 }: {
   state: SessionState & {
-    phase: Exclude<SessionState['phase'], 'open'>;
+    phase: Exclude<SessionState['phase'], 'open' | 'choosing'>;
   };
   keepsAnswers: boolean;
   retry: () => void;
@@ -144,8 +144,6 @@ function LockedPage({
       );
     case 'welcome':
       return <Welcome notice={alertOf(message)} onCheck={retry} />;
-    case 'choosing':
-      return <SignInCard />;
   }
 }
 
@@ -165,11 +163,15 @@ export function SessionPage({
   return (
     <>
       <title>{titles[phase]}</title>
-      <LockedPage
-        state={{...state, phase}}
-        keepsAnswers={keepsAnswers}
-        retry={retry}
-      />
+      {phase === 'choosing' ? (
+        <SignInCard />
+      ) : (
+        <LockedPage
+          state={{...state, phase}}
+          keepsAnswers={keepsAnswers}
+          retry={retry}
+        />
+      )}
     </>
   );
 }
