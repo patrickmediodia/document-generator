@@ -22,6 +22,7 @@ async function member(page: Page) {
 }
 
 test.beforeEach(async ({page}) => {
+  await leaveThumbnailsUnanswered(page);
   await page.goto('/');
 });
 
@@ -51,7 +52,6 @@ test('even administrators need membership and a refusal ends the old session', a
 });
 
 test('signing out at Dex ends the app session', async ({page}) => {
-  await leaveThumbnailsUnanswered(page);
   await login(page, 'member');
   await member(page);
   const provider = await page.context().newPage();
@@ -69,7 +69,6 @@ test.describe('refusals', () => {
   });
 
   test('refuses work checked before a namesake signed in', async ({page}) => {
-    await leaveThumbnailsUnanswered(page);
     await login(page, 'member');
     const tag = await member(page);
     await signInAtDex(await switchDexAccount(page), 'other');
