@@ -50,6 +50,10 @@ Run these only with the
 [chooser](../../../docs/security/authentik.md#try-the-sign-in-chooser) on.
 Skip the first section. Its link now leads to the app.
 
+At <http://localhost:18562>, select **Sign in**. The new tab shows the card.
+Select each of its two actions, and press Back after each. Then open
+<http://localhost:18562/sign-in> while signed in. Expect the gallery.
+
 1. Open <http://localhost:18562/api/session/login?method=local>. Expect the
    Username field. Replace `local` with `microsoft`. Expect “Sign-in
    cancelled. Try again.” without seeing a Username field first. Repeat both,

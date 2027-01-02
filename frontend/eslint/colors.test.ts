@@ -25,7 +25,24 @@ function syntax(code: string): Sample {
   return {file: feature, code, rule: 'no-restricted-syntax'};
 }
 
+const signInCard = 'src/features/session/sign-in-card.tsx';
+const navy = "export const a = '#13233b';";
+
 const faults: Fault[] = [
+  {
+    fault: 'the navy of the sign-in card in another file',
+    file: feature,
+    code: navy,
+    rule: 'no-restricted-syntax',
+    message: 'Use a color from tokens',
+  },
+  {
+    fault: 'another fixed color in the sign-in card',
+    file: signInCard,
+    code: "export const a = '#13233c';",
+    rule: 'no-restricted-syntax',
+    message: 'Use a color from tokens',
+  },
   {
     fault: 'a fixed color',
     file: 'src/features/a/a.tsx',
@@ -142,7 +159,9 @@ const accepted: Sample[] = [
   'export const A = () => <a href="#add">Add</a>;',
   "shorthands.borderColor('transparent');",
   "shorthands.border('1px', 'solid', tokens.colorNeutralStroke1);",
-].map(syntax);
+]
+  .map(syntax)
+  .concat({file: signInCard, code: navy, rule: 'no-restricted-syntax'});
 
 test.each(accepted)(
   'lint accepts $code',

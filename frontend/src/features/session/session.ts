@@ -19,6 +19,7 @@ import {
 } from '@/lib/work-account';
 
 const logoutDeadlineMs = 10_000;
+const signInAddress = '/sign-in';
 const ended =
   'Your session ended. Unsaved answers were lost. Sign in again to start at home.';
 /** What Check again says on finding nobody. Why a sign-in failed stays. */
@@ -34,6 +35,7 @@ type Phase =
   | 'checking'
   | 'failed'
   | 'welcome'
+  | 'choosing'
   | 'open'
   | 'leaving'
   | 'unconfirmed'
@@ -68,6 +70,13 @@ function signInResult() {
     default:
       return undefined;
   }
+}
+
+function mayChooseHere(session: Session): boolean {
+  return (
+    session.sign_in_chooser === true &&
+    window.location.pathname === signInAddress
+  );
 }
 
 export class TabSession {
@@ -295,20 +304,24 @@ export class TabSession {
     if (clear) {
       this.discard();
     }
+    const choosing = mayChooseHere(session);
     if (session.sign_in && !session.person) {
-      this.foundNobody(note);
+      this.foundNobody(note, choosing);
       return;
+    }
+    if (choosing) {
+      this.startAtHome = true;
     }
     this.resume(session.person);
   }
 
   /** A check found nobody signed in. */
-  private foundNobody(note: string | undefined) {
+  private foundNobody(note: string | undefined, choosing: boolean) {
     if (this.state.person) {
       this.discard('welcome');
     } else if (this.state.phase !== 'signedOut') {
       this.update({
-        phase: 'welcome',
+        phase: choosing ? 'choosing' : 'welcome',
         ...(note !== undefined && {message: note}),
       });
     }
@@ -352,7 +365,8 @@ export class TabSession {
     this.revision += 1;
     const attempt = this.revision;
     lockWork();
-    if (!['open', 'welcome', 'signedOut'].includes(this.state.phase)) {
+    const staysShown = ['open', 'welcome', 'choosing', 'signedOut'];
+    if (!staysShown.includes(this.state.phase)) {
       this.update({phase: 'checking'});
     }
     this.checks.clear();

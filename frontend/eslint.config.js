@@ -1,7 +1,7 @@
 // Says which files get which lint rules. The rules are in eslint/, by topic.
 import {defineConfig, globalIgnores} from 'eslint/config';
 
-import {styleSyntax} from './eslint/colors.js';
+import {styleSyntax, styleSyntaxAllowing} from './eslint/colors.js';
 import {fluentNameSyntax, htmlProperties} from './eslint/components.js';
 import {
   applicationImports,
@@ -40,6 +40,7 @@ const sourceFiles = ['{src,eslint}/**/*.{ts,tsx}'];
 const testFiles = ['{src,eslint}/**/*.{test,test-helper}.{ts,tsx}'];
 const otherScriptFiles = ['**/*.{js,cjs,mjs,jsx,cts,mts}'];
 const lintFiles = ['eslint.config.js', 'eslint/*.js'];
+const ownerApprovedNavy = '#13233b';
 
 function restrictSyntax(...selectors) {
   return {'no-restricted-syntax': ['error', ...moduleSyntax, ...selectors]};
@@ -128,6 +129,14 @@ export default defineConfig(
       })),
     ];
   }),
+  {
+    files: ['src/features/session/sign-in-card.tsx'],
+    rules: restrictSyntax(
+      ...styleSyntaxAllowing(ownerApprovedNavy),
+      ...fluentNameSyntax,
+      lazyImport,
+    ),
+  },
   {
     files: ['src/components/**/*.{ts,tsx}'],
     ignores: testFiles,

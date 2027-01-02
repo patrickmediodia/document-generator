@@ -87,11 +87,13 @@ export function App(): ReactElement {
       <ErrorBoundary>
         <AriaLiveAnnouncer>
           <div className={styles.window}>
-            <AppBar>
-              {open && state.person && (
-                <Account name={state.person.name} signOut={session.signOut} />
-              )}
-            </AppBar>
+            {state.phase !== 'choosing' && (
+              <AppBar>
+                {open && state.person && (
+                  <Account name={state.person.name} signOut={session.signOut} />
+                )}
+              </AppBar>
+            )}
             <SessionPage
               state={state}
               keepsAnswers={keepsAnswers}

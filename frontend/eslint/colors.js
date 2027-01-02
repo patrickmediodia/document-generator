@@ -77,3 +77,10 @@ export const styleSyntax = [
   builtClassName,
   fixedInlineStyle,
 ];
+
+export function styleSyntaxAllowing(color) {
+  return styleSyntax.map(({selector, message}) => ({
+    selector: `${selector}:not([value="${color}"])`,
+    message,
+  }));
+}

@@ -264,9 +264,13 @@ preference and gives no access.
 
 1. Follow the steps above. In step 3, also apply `chooser.yaml`, after the
    other blueprints.
-2. Before starting the API, turn the chooser on in the same shell.
+2. Before starting the API, build the page, serve it in place of the test
+   form and turn the chooser on, in the same shell. Only the built page has
+   the sign-in card.
 
    ```sh
+   (cd frontend && npm run build)
+   export DOCGEN_FRONTEND_DIR="$PWD/frontend/dist"
    export DOCGEN_SIGN_IN_CHOOSER=authentik
    ```
 
