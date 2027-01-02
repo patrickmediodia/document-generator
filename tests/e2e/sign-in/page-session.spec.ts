@@ -251,9 +251,10 @@ test('late sign-out confirmation preserves answers entered after recovery', asyn
   const draft = field(page);
   await expect(draft).toHaveValue('');
   await draft.fill('Fresh');
-  const checked = page.waitForResponse('/api/session');
+  const refreshing = page.waitForRequest('/api/templates');
   await sendSessionSignal(page, 'signedOut');
-  await checked;
+  const refreshed = await (await refreshing).response();
+  await refreshed?.finished();
   await expect(draft).toHaveValue('Fresh');
   await page.context().clearCookies();
   await sendSessionSignal(page, 'signedOut');
