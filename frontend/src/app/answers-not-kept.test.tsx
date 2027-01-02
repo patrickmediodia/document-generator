@@ -98,20 +98,27 @@ test('clears private queries on expiry', async () => {
   expect(keptBy(client)).not.toContain('Offer');
 });
 
+function foundOnReturn(found: typeof person | null) {
+  return (answerWith: (next: () => Response) => void) => {
+    answerWith(() => Response.json({sign_in: true, person: found}));
+    fireEvent.focus(window);
+  };
+}
+
 const endings = {
-  expiry: () => Response.json({sign_in: true, person: null}),
-  'another account': () =>
-    Response.json({
-      sign_in: true,
-      person: {...person, account_tag: 'b'.repeat(64)},
-    }),
-  'a sign-out': undefined,
+  expiry: foundOnReturn(null),
+  'another account': foundOnReturn({...person, account_tag: 'b'.repeat(64)}),
+  'a sign-out': () => {
+    const sibling = new BroadcastChannel('document-session');
+    sibling.postMessage('leaving');
+    sibling.close();
+  },
 };
 
 test.each(Object.entries(endings))(
   'drops the template that a failed check had hidden, at %s',
-  async (_name, answer) => {
-    let session = () => Response.json({sign_in: true, person});
+  async (_name, end) => {
+    let session: () => Response = () => Response.json({sign_in: true, person});
     renderApp(library([text('Client')]), `/templates/${templateId}`, () =>
       session(),
     );
@@ -122,14 +129,9 @@ test.each(Object.entries(endings))(
     await screen.findByRole('button', {name: 'Check again'});
     expect(keptBy(client)).toContain('Client');
 
-    if (answer) {
-      session = answer;
-      fireEvent.focus(window);
-    } else {
-      const sibling = new BroadcastChannel('document-session');
-      sibling.postMessage('leaving');
-      sibling.close();
-    }
+    end((next) => {
+      session = next;
+    });
 
     await waitFor(() => expect(keptBy(client)).not.toContain('Client'));
   },
@@ -141,7 +143,9 @@ test('drops the template of a closed form once it has stayed unused', async () =
   await screen.findByRole('textbox', {name: 'Client'});
   const client = appClient();
   const kept = formTemplateQuery(templateId);
-  const find = () => client.getQueryCache().find({queryKey: kept.queryKey});
+  function find() {
+    return client.getQueryCache().find({queryKey: kept.queryKey});
+  }
 
   await goTo('/');
   await waitFor(() =>

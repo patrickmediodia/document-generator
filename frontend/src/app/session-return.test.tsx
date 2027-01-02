@@ -502,7 +502,9 @@ test('keeps an answer through a check that stays failed for longer than unused d
   await vi.advanceTimersByTimeAsync(6 * 60_000);
   fireEvent.click(again);
 
-  const named = () => screen.queryByRole('textbox', {name: 'Name'});
+  function named() {
+    return screen.queryByRole('textbox', {name: 'Name'});
+  }
   await expect.poll(named).toBe(field);
   expect(field.value).toBe('Ada');
 });
@@ -571,7 +573,8 @@ test('clears a window left behind when another account signs in elsewhere', asyn
   await expect
     .poll(() => screen.queryByRole('textbox', {name: 'Name'}))
     .toBeNull();
-  expect(screen.queryByText(person.name, {exact: false})).toBeNull();
+  const {name} = person;
+  expect(screen.queryByText(name, {exact: false})).toBeNull();
 });
 
 test('keeps a window left behind as it was when the same account signs in elsewhere', async () => {

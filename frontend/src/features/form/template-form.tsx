@@ -50,6 +50,16 @@ interface TemplateFormProps {
   restored: BinOutcome | undefined;
 }
 
+/** Answers Close's question, and drops the answers' check with the form. */
+function useCloseCheck(
+  checkRef: Closing['checkRef'],
+  isAtRisk: () => boolean,
+): void {
+  // React cleans up no insertion effect when it only hides the form.
+  useInsertionEffect(() => forgetAnswers, []);
+  useImperativeHandle(checkRef, () => isAtRisk);
+}
+
 /** A date box can hold part of a date before the form knows about it. */
 function hasHalfDate(formRef: RefObject<HTMLFormElement | null>): boolean {
   return [...(formRef.current?.elements ?? [])].some(
@@ -93,13 +103,11 @@ export function TemplateForm({
   function unsaved() {
     return isUnsaved(fields, getValues(), defaultValues);
   }
-  // React cleans up no insertion effect when it only hides the form.
-  useInsertionEffect(() => forgetAnswers, []);
   // Close can run before isSubmitting renders or Query sees the request.
   const checkingDownloadRef = useRef(false);
-  useImperativeHandle(
+  useCloseCheck(
     checkRef,
-    () => () =>
+    () =>
       checkingDownloadRef.current ||
       download.isPreparingNow() ||
       hasHalfDate(formRef) ||
