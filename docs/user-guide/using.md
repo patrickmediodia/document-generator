@@ -106,8 +106,11 @@ download, also because a box is not as wide as your answer.
 
 If the preview fails, the copy may still be in preparation. Choose **Try
 again** when you want to retry. You can still check the fingerprint and open
-the form. If you switch windows or the app can no longer verify the copy,
-the preview closes. Select the card again to reopen it.
+the form. If the app can no longer verify the copy, the preview closes. Select
+the card again to reopen it.
+
+Switching to another window or tab hides nothing. The thumbnails and an open
+preview stay on screen, also for someone else who can see it.
 
 ## Fill in a template
 

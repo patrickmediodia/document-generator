@@ -26,31 +26,58 @@ function near(card: Element) {
   );
 }
 
-type Action = 'load' | 'cover' | 'clear';
+type Action = 'load' | 'stop' | 'reset' | 'hide' | 'clear';
 const tasks = new Map<Element, (action: Action) => void>();
+const maxHiddenPictures = 50;
+/** The cards that a search hides and that keep a picture, first hidden first. */
+const hiddenKept = new Set<(action: Action) => void>();
 let observer: IntersectionObserver | undefined;
 
 let covered = false;
 
-function pause() {
-  observer?.disconnect();
-  observer = undefined;
+function blocked() {
+  return covered || document.hidden;
+}
+
+function updateAll(action: Action) {
   for (const update of tasks.values()) {
-    update('clear');
+    update(action);
   }
 }
 
+function disconnect() {
+  observer?.disconnect();
+  observer = undefined;
+}
+
+function leave() {
+  disconnect();
+  updateAll('clear');
+}
+
+function actionFor({isIntersecting, target}: IntersectionObserverEntry) {
+  if (isIntersecting) {
+    return blocked() ? undefined : 'load';
+  }
+  return target.hasAttribute('hidden') ? 'hide' : 'clear';
+}
+
 function resume() {
-  if (observer || document.hidden) {
+  if (observer || blocked() || typeof IntersectionObserver === 'undefined') {
     return;
   }
   observer = new IntersectionObserver(
     (entries, source) => {
       if (source === observer) {
         for (const entry of entries) {
-          if (!entry.isIntersecting || !covered) {
-            tasks.get(entry.target)?.(entry.isIntersecting ? 'load' : 'clear');
+          const action = actionFor(entry);
+          if (action !== undefined) {
+            tasks.get(entry.target)?.(action);
           }
+        }
+        // After the cards that come back have left, drop the last ones hidden.
+        for (const update of [...hiddenKept].slice(maxHiddenPictures)) {
+          update('clear');
         }
       }
     },
@@ -61,40 +88,36 @@ function resume() {
   }
 }
 
-function visibilityChanged() {
-  if (document.hidden) {
-    pause();
+function stopOrRestart() {
+  if (blocked()) {
+    updateAll('stop');
   } else {
+    updateAll('reset');
+    disconnect();
     resume();
   }
 }
 
-export function useThumbnailQueue(isShown: boolean): void {
+export function useThumbnailQueue(isShown: boolean, matches: unknown): void {
   useLayoutEffect(() => {
     covered = !isShown;
-    if (covered) {
-      for (const update of tasks.values()) {
-        update('cover');
-      }
-    } else if (typeof IntersectionObserver !== 'undefined') {
-      pause();
-      resume();
-    }
+    stopOrRestart();
   }, [isShown]);
+  // An observer reports only changes, so a card that a search brings back far
+  // from view would keep its picture. A new observer reports every card.
   useLayoutEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') {
-      return undefined;
-    }
+    disconnect();
+    resume();
+  }, [matches]);
+  useLayoutEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
-    window.addEventListener('blur', pause, {signal});
-    window.addEventListener('focus', resume, {signal});
-    window.addEventListener('pagehide', pause, {signal});
+    window.addEventListener('pagehide', leave, {signal});
     window.addEventListener('pageshow', resume, {signal});
-    document.addEventListener('visibilitychange', visibilityChanged, {signal});
+    document.addEventListener('visibilitychange', stopOrRestart, {signal});
     return () => {
       controller.abort();
-      pause();
+      leave();
     };
   }, []);
 }
@@ -102,32 +125,52 @@ export function useThumbnailQueue(isShown: boolean): void {
 export function watchThumbnail(
   card: Element,
   show: (nearby: boolean) => void,
-  draw: (signal: AbortSignal, checkDistance: () => void) => Promise<void>,
+  draw: (signal: AbortSignal, checkDistance: () => void) => Promise<boolean>,
 ): () => void {
   let controller: AbortController | undefined;
+  let finished: AbortController | undefined;
   async function start() {
     const attempt = controller;
     if (attempt && near(card)) {
-      await draw(attempt.signal, () => {
+      const isFinal = await draw(attempt.signal, () => {
         if (!near(card)) {
           attempt.abort();
         }
       });
+      if (isFinal) {
+        finished = attempt;
+      }
     }
   }
-  function update(action: Action) {
-    if (action === 'load' && !controller) {
+  function isDrawn() {
+    return controller !== undefined && finished === controller;
+  }
+  function load() {
+    if (!controller) {
       controller = new AbortController();
       show(true);
       waiting.add(start);
       startNext();
-    } else if (action !== 'load' && controller) {
-      controller.abort();
-      waiting.delete(start);
-      if (action === 'clear') {
-        controller = undefined;
-        show(false);
-      }
+    }
+  }
+  function release(isPaused: boolean) {
+    controller?.abort();
+    waiting.delete(start);
+    if (controller && !isPaused) {
+      controller = undefined;
+      show(false);
+    }
+  }
+  function update(action: Action) {
+    if (action === 'load' || action === 'clear') {
+      hiddenKept.delete(update);
+    }
+    if (action === 'load') {
+      load();
+    } else if (action === 'hide' && isDrawn()) {
+      hiddenKept.add(update);
+    } else if (!(action === 'reset' && isDrawn())) {
+      release(action === 'stop');
     }
   }
   tasks.set(card, update);

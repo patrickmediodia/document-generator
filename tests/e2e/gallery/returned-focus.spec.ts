@@ -142,3 +142,20 @@ test('focuses the gallery heading when a pending deletion removes the previewed 
     page.getByRole('heading', {level: 1, name: 'Templates'}),
   ).toBeFocused();
 });
+
+test('focuses the gallery heading when a search hides the returned card', async ({
+  page,
+}) => {
+  await openPendingPreview(page, () => cardLink(page, 'Offer').click());
+  await button(page, 'Use this template').press('Enter');
+  await expectForm(page, 'Offer');
+  await page.keyboard.press('Escape');
+  await expect(cardLink(page, 'Offer')).toBeFocused();
+  await page.getByRole('searchbox').fill('Report');
+
+  await page.goForward();
+  await expectForm(page, 'Offer');
+  await page.keyboard.press('Escape');
+
+  await expect(page.getByRole('heading', {name: 'Templates'})).toBeFocused();
+});
