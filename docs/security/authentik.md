@@ -302,9 +302,29 @@ sign-out and that `/api/session/login` leads to authentik.
   block these links before real users sign in.
 - Without the brand CSS, a narrow screen cuts off a long alert. The alert
   goes away after about 8 seconds, and both sign-in choices stay usable.
-- The brand covers the dedicated host. Its styling uses native flow parts.
-  Authentik keeps the username field before Microsoft and asks for the
-  password separately. Repeat the checks after every authentik upgrade.
+- The brand covers the dedicated host. authentik keeps the username field
+  before Microsoft and asks for the password separately. “Powered by
+  authentik” stays: its license allows removal, but 2026.11.1 has no setting
+  for it.
+
+### What the brand CSS relies on
+
+authentik 2026.11.1 applies a brand's custom CSS to its pages and inside each
+of its components. The [brand blueprint](../../tests/sign-in/authentik/branding.yaml)
+uses this to draw the pages like the app's sign-in card. These names are not
+a supported interface, so repeat the
+[readability checks](../../tests/sign-in/authentik/checks.md#check-readability)
+after every upgrade:
+
+- The elements `ak-flow-executor` and its `slug` attribute, `ak-locale-select`
+  and `ak-brand-links`.
+- PatternFly classes that start with `pf-c-login`, `pf-c-title`, `pf-c-form`,
+  `pf-c-button`, `pf-c-empty-state` or `pf-c-alert`.
+- authentik's `source-button` and `ak-c-form-static` classes, the
+  `primary-content`, `username` and `links` classes beside the latter, and the
+  names `source-microsoft`, `login-sources` and `flow-links`.
+- Variables that start with `--pf-global--`, `--ak-global--` and
+  `--ak-c-locale-select--`.
 
 ### Remove the brand
 

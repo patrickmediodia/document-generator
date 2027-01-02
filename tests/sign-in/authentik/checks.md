@@ -73,17 +73,17 @@ Select each of its two actions, and press Back after each. Then open
 
 ## Check readability
 
-Repeat at 320 and 1280 CSS pixels, in light and dark mode, then at 200%
-zoom. Check the heading, both paths, alerts, WebAuthn and recovery for
-clipping, contrast and visible focus. Record the rendered fonts and any
-wrapping. Check that the entire cancellation message and its dismiss
-button fit the screen. Dismiss it with the keyboard. Compare sign-in
-with the approved preview in both themes.
+Repeat at 320, 390, 900, 901 and 1280 CSS pixels, in light and dark mode,
+then at 200% zoom. Cover the username, password, security key, invitation,
+error, refusal and sign-out pages. Check for clipping, contrast, visible focus
+and keyboard order. Check that the whole cancellation message and its dismiss
+button fit the screen. Dismiss it with the keyboard.
 
-Check that the paper and pen appear on the panel and browser tab. In dark
-mode, check that neither the logo nor the wide illustration has rings.
-Resize across 1120 CSS pixels at default zoom. Check that the illustration
-disappears on the narrow side and never overlaps the form or footer.
+Compare each page with the approved sign-in card: the background, the card's
+width, corners and shadow, the logo beside the app name, the fields and the
+buttons. Above 900 pixels, the paper and pen appear beside the card. At 900
+and below, they are hidden. In dark mode they have no rings. With a screen
+reader, check that each page still has its heading.
 
 Repeat with artwork blocked, with custom brand CSS removed in the trial
 admin interface, then with both unavailable. Reload after each change.
