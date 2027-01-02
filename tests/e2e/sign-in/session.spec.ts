@@ -217,16 +217,16 @@ async function retryExpiredSignIn(page: Page) {
   await expect(link).toBeFocused();
   const warning = page.getByRole('alert');
   await expect(warning).toHaveText(
-    'Your session ended. Unsaved answers were lost. Sign in again to start at home.',
+    'You’ve been signed out. Any unsaved answers were lost. Sign in to start again.',
   );
   const field = page.getByRole('textbox', {name: 'Client'});
   await expect(field).toHaveCount(0);
   await login(page, 'outsider');
   const again = page.getByRole('button', {name: 'Check again'});
   await again.press('Enter');
-  await expect(warning).toContainText('still signed out');
+  await expect(warning).toContainText('not signed in yet');
   await expect(again).toBeFocused();
-  await expect(warning).toContainText('Unsaved answers were lost');
+  await expect(warning).toContainText('unsaved answers were lost');
   await page.context().clearCookies({domain: '127.0.0.1'});
   await login(page, 'member');
   return field;
@@ -280,7 +280,7 @@ test('sign-out clears open work in other tabs, including for the same account', 
   await tab.goto('/');
   await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
   const dialog = tab.getByRole('dialog');
-  await expect(dialog).toContainText('provider');
+  await expect(dialog).toContainText('work account');
   await dialog.getByRole('button', {name: 'Sign out'}).press('Enter');
   await expect(tab.getByRole('status')).toContainText('signed out');
   await expect(page.getByRole('link', {name: /Sign in/u})).toBeVisible();
@@ -395,7 +395,7 @@ test('recovers when the tab signing out closes before confirmation', async ({
   await context.clearCookies();
   await page.clock.fastForward(11000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByRole('alert')).toContainText('couldn’t confirm');
+  await expect(page.getByRole('alert')).toContainText('may still be signed in');
   await expect(page.getByRole('textbox', {name: 'Client'})).toBeHidden();
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();
@@ -426,7 +426,7 @@ test('offers keyboard recovery without saving after a failed download check', as
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();
   await expect(page.getByRole('alert')).toContainText(
-    'Couldn’t check your session',
+    'Couldn’t check your sign-in',
   );
   await check.press('Enter');
   await expect(page.getByRole('textbox', {name: 'Client'})).toHaveValue(
@@ -474,7 +474,7 @@ async function expectCoveredUntilFocus(page: Page) {
   await sendSessionSignal(page, 'signedOut');
   await (await checked).finished();
   const release = await holdRequests(page, '/api/session');
-  await expect(page.getByText('Checking your session…')).toBeVisible();
+  await expect(page.getByText('Checking your sign-in…')).toBeVisible();
   await expect(field).toBeHidden();
   const returning = page.waitForRequest('/api/session');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -511,7 +511,7 @@ test('a late sign-out keeps a blurred form locked until a fresh check on focus',
 
 async function expectHomeAfterExpiry(page: Page) {
   await expect(page.getByRole('alert')).toContainText(
-    'Unsaved answers were lost',
+    'unsaved answers were lost',
   );
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expectFreshHome(page);
@@ -521,7 +521,7 @@ for (const {result, json, text, verify} of [
   {
     result: 'failed',
     json: {},
-    text: 'Couldn’t check your session',
+    text: 'Couldn’t check your sign-in',
     verify: expectCoveredUntilFocus,
   },
   {
@@ -578,7 +578,7 @@ test.describe('sign-out retry', () => {
       .getByRole('dialog')
       .getByRole('button', {name: 'Sign out'})
       .press('Enter');
-    const retry = page.getByRole('button', {name: 'Retry sign-out'});
+    const retry = page.getByRole('button', {name: 'Try again'});
     await expect(retry).toBeFocused();
     await signInAtDex(await switchDexAccount(page), 'other');
     const tab = await context.newPage();
@@ -636,7 +636,7 @@ test('checks browser downloads before a manual retry on a narrow screen', async 
   const count = await expireFirstRequest(page);
   await page.getByRole('button', {name: 'Download Word file'}).press('Enter');
   const warning = page.getByText(
-    'We couldn’t confirm the download. Check your browser’s downloads before trying again.',
+    'The download may not have worked. Check your browser’s downloads before you try again.',
   );
   await expect(warning).toBeInViewport();
   const retry = page.getByRole('button', {name: 'Try again'});
@@ -646,11 +646,11 @@ test('checks browser downloads before a manual retry on a narrow screen', async 
   );
   await expect
     .poll(() => said.join(' '))
-    .toContain('We couldn’t confirm the download.');
+    .toContain('The download may not have worked.');
   expect(count()).toBe(1);
   await retryDownload(page, browserName);
   await expect(
-    page.getByText('Download requested. Check your browser’s downloads.'),
+    page.getByText('Check your browser’s downloads for your document.'),
   ).toBeInViewport();
   expect(count()).toBe(2);
   await page.keyboard.press('Escape');

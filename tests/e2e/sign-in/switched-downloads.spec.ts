@@ -15,9 +15,9 @@ import {field, startForm} from '../helpers/signed-in-form';
 import {textOf} from '../helpers/word-file';
 
 const attachments = '**/api/downloads/*';
-const requested = 'Download requested. Check your browser’s downloads.';
+const requested = 'Check your browser’s downloads for your document.';
 const unconfirmed =
-  'We couldn’t confirm the download. Check your browser’s downloads before trying again.';
+  'The download may not have worked. Check your browser’s downloads before you try again.';
 /** What the browser sends for the page's hidden frame. */
 const frameHeaders = {
   'sec-fetch-site': 'same-origin',
@@ -301,7 +301,7 @@ test.describe('a session that ends before the file request', () => {
     await page.getByRole('button', {name: 'Download Word file'}).click();
     // The app gives up on a file that is not claimed after 15 seconds.
     await expect(page.getByRole('alert')).toContainText(
-      'Unsaved answers were lost',
+      'unsaved answers were lost',
       {timeout: 25_000},
     );
     await expect(page.getByRole('textbox')).toHaveCount(0);

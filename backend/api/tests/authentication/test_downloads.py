@@ -445,10 +445,7 @@ def test_capacity(site: testclient.TestClient, template: str) -> None:
             assert list(two) == [b"expired\n"]
 
 
-_OWN = (
-    "You already have several downloads in progress. Wait for one to "
-    "finish, then try again."
-)
+_OWN = "You have too many downloads in progress. Try again when one finishes."
 _EVERYONE = "Many documents are being made just now. Try again in a minute."
 
 

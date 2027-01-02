@@ -32,7 +32,7 @@ function SignOutFailure({
   phase: 'unconfirmed' | 'logoutFailed';
   retry: () => void;
 }) {
-  const label = phase === 'unconfirmed' ? 'Check again' : 'Retry sign-out';
+  const label = phase === 'unconfirmed' ? 'Check again' : 'Try again';
   return (
     <CenteredState
       title="Sign-out failed"
@@ -44,25 +44,25 @@ function SignOutFailure({
         </Button>
       }
     >
-      We couldn’t confirm sign-out. Your answers have been cleared. Close the
-      browser if you’re sharing this computer.
+      You may still be signed in. Your answers were cleared. On a shared
+      computer, close the browser.
     </CenteredState>
   );
 }
 
 const waitMessages = {
-  checking: 'Checking your session…',
+  checking: 'Checking your sign-in…',
   leaving: 'Signing out…',
 };
 
 const titles: Record<Exclude<SessionState['phase'], 'open'>, string> = {
-  checking: 'Checking your session',
+  checking: 'Checking your sign-in',
   welcome: 'Sign in',
   signedOut: 'Sign in',
   leaving: 'Signing out',
   unconfirmed: 'Sign-out failed',
   logoutFailed: 'Sign-out failed',
-  failed: 'Couldn’t check your session',
+  failed: 'Couldn’t check your sign-in',
 };
 
 function FailedCheck({
@@ -76,7 +76,7 @@ function FailedCheck({
 }): ReactElement {
   return (
     <CenteredState
-      title="Couldn’t check your session"
+      title="Couldn’t check your sign-in"
       role="alert"
       icon={<LockClosedRegular />}
       action={
@@ -87,7 +87,7 @@ function FailedCheck({
     >
       {reason ?? 'Check your connection and try again.'}
       {keepsAnswers &&
-        ' Your answers are kept until you reload or close this tab.'}
+        ' Your answers are still here. Don’t reload or close this tab.'}
     </CenteredState>
   );
 }
@@ -109,7 +109,7 @@ function LockedPage({
           notice={
             <p role="status">
               You’re signed out of {appName}. On a shared computer, sign out of
-              your provider and close the browser.
+              your work account too, then close the browser.
             </p>
           }
           onCheck={retry}

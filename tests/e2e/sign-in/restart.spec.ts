@@ -122,7 +122,7 @@ async function startForm(page: Page, name: string) {
 
 async function signInAgain(page: Page) {
   await expect(page.getByRole('alert')).toContainText(
-    'Unsaved answers were lost',
+    'unsaved answers were lost',
   );
   await expect(field(page)).toHaveCount(0);
   await page.context().clearCookies({domain: '127.0.0.1'});

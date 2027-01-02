@@ -97,6 +97,6 @@ test('clears private queries on expiry', async () => {
   expect(keptBy(client)).toContain('Offer');
   expired = true;
   fireEvent.focus(window);
-  await screen.findByText(/Unsaved answers were lost/u);
+  await screen.findByText(/unsaved answers were lost/u);
   expect(keptBy(client)).not.toContain('Offer');
 });

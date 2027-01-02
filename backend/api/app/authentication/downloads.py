@@ -13,8 +13,7 @@ from app.processing import document_maker
 CLAIM_SECONDS = 15
 SEND_SECONDS = 60
 _OWN_FULL = (
-    "You already have several downloads in progress. Wait for one to finish, "
-    "then try again."
+    "You have too many downloads in progress. Try again when one finishes."
 )
 
 

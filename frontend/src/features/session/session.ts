@@ -20,12 +20,12 @@ import {
 
 const logoutDeadlineMs = 10_000;
 const ended =
-  'Your session ended. Unsaved answers were lost. Sign in again to start at home.';
+  'You’ve been signed out. Any unsaved answers were lost. Sign in to start again.';
 const stillOut = new Map([
-  [undefined, 'You’re still signed out. Select Sign in to try again.'],
+  [undefined, 'You’re not signed in yet. Select Sign in to try again.'],
   [
     ended,
-    'You’re still signed out. Unsaved answers were lost. Select Sign in to try again.',
+    'You’re not signed in yet. Any unsaved answers were lost. Select Sign in to try again.',
   ],
 ]);
 
@@ -57,11 +57,11 @@ function signInResult() {
   window.history.replaceState(window.history.state, '', url);
   switch (result) {
     case 'not_allowed':
-      return 'This account doesn’t have access. Ask your administrator for access.';
+      return 'This account doesn’t have access. Ask your administrator.';
     case 'unavailable':
-      return 'The sign-in service is unavailable. Try again later.';
+      return 'Sign-in isn’t working right now. Try again later.';
     case 'failed':
-      return 'We couldn’t sign you in. Try signing in again.';
+      return 'Sign-in failed. Try again.';
     default:
       return undefined;
   }

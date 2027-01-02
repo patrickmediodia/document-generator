@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
+import {appName} from '@/app-name.json';
 import {later, summary} from '@/lib/api-answers.test-helper';
 import * as api from '@/api/sdk.gen';
 import {ended} from '@/lib/ended.test-helper';
@@ -38,7 +39,7 @@ test('waits on a direct link and retries a malformed session before opening it',
     () => session,
   );
   render(<App />);
-  await screen.findByText('Checking your session…');
+  await screen.findByText('Checking your sign-in…');
   expect(await sentRequests()).toHaveLength(0);
   pending.send(Response.json({sign_in: false}));
   const retry = await screen.findByRole('button', {name: 'Check again'});
@@ -51,7 +52,7 @@ test('waits on a direct link and retries a malformed session before opening it',
   ]);
 });
 
-test('introduces sign-in before profile guidance, steps and download safety', async () => {
+test('introduces sign-in before profile guidance, steps and download advice', async () => {
   stubColorScheme(false);
   window.history.replaceState(null, '', '/');
   serveApi(
@@ -61,9 +62,8 @@ test('introduces sign-in before profile guidance, steps and download safety', as
   render(<App />);
   await screen.findByRole('link', {name: 'Sign in (opens a new tab)'});
   const main = screen.getByRole('main');
-  const intro = 'Turn a template into a Word document or PDF.';
-  const profile =
-    'Sharing this computer? Each person needs a separate browser profile, even in a private window.';
+  const intro = 'Fill in a Word template, then download it as Word or PDF.';
+  const profile = 'Sharing this computer? Use your own browser profile.';
   expect(main.textContent).toContain(`${intro}Sign in${profile}How it works`);
   expect(
     within(main)
@@ -72,18 +72,17 @@ test('introduces sign-in before profile guidance, steps and download safety', as
   ).toStrictEqual([
     intro,
     profile,
-    'Browse the gallery or upload a Word template.',
-    'Enter your details in the fields from the template.',
-    'Choose Word to keep editing or PDF to share a finished copy.',
-    'If your session ends, you lose unsaved answers. Sign in again to start at home.',
-    'A file requested before an account change can finish downloading afterward. Protect your downloads folder and lock your computer when you leave.',
+    'Pick one from the gallery or upload your own.',
+    'Enter the details the template asks for.',
+    'Choose Word to edit it or PDF to share it.',
+    'Your answers aren’t saved here. Download your document before you leave.',
   ]);
 });
 
 test.each([
-  ['not_allowed', /ask.*access/iu],
-  ['failed', /couldn’t sign you in/iu],
-  ['unavailable', /try again later/iu],
+  ['not_allowed', /doesn’t have access\. Ask your administrator\./u],
+  ['failed', /^Sign-in failed\. Try again\.$/u],
+  ['unavailable', /^Sign-in isn’t working right now\. Try again later\.$/u],
 ])(
   'handles %s once and never starts a private request',
   async (result, message) => {
@@ -159,7 +158,7 @@ test.each(Object.entries(requests))(
     expect(matches).toBe(true);
     await screen.findByRole('link', {name: /Sign in/u});
     expect(screen.getByRole('alert').textContent).toBe(
-      'Your session ended. Unsaved answers were lost. Sign in again to start at home.',
+      'You’ve been signed out. Any unsaved answers were lost. Sign in to start again.',
     );
     expect(screen.queryByText('Add your first template')).toBeNull();
   },
@@ -181,14 +180,18 @@ test('stays locked on unconfirmed sign-out and retries for the original account'
   fireEvent.click(exit);
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', {name: 'Sign out'}));
-  const retry = await screen.findByRole('button', {name: 'Retry sign-out'});
-  expect(screen.getByRole('alert').textContent).toContain('couldn’t confirm');
+  const retry = await screen.findByRole('button', {name: 'Try again'});
+  expect(screen.getByRole('alert').textContent).toContain(
+    'You may still be signed in. Your answers were cleared. On a shared computer, close the browser.',
+  );
   expect(screen.queryByText(person.name)).toBeNull();
   fireEvent.focus(window);
   expect(screen.queryByText(person.name)).toBeNull();
   status = 204;
   fireEvent.click(retry);
-  await screen.findByText(/You’re signed out/u);
+  await screen.findByText(
+    `You’re signed out of ${appName}. On a shared computer, sign out of your work account too, then close the browser.`,
+  );
   const attempts = (await sentRequests()).filter((request) =>
     request.path.endsWith('/logout'),
   );
@@ -254,6 +257,9 @@ test.each([
       screen.queryAllByRole('button', {name: 'Restore Offer'}),
     ).toHaveLength(restoreButtons);
     expect(screen.queryByText(/everyone.*delete them for good/iu)).toBeNull();
+    expect(
+      screen.queryAllByText(/ Anyone can restore them\. Only the uploader /u),
+    ).toHaveLength(restoreButtons);
   },
 );
 
@@ -278,7 +284,7 @@ test.each(['superseded', 'failed'])(
     };
     try {
       render(<App />);
-      await screen.findByText('Checking your session…');
+      await screen.findByText('Checking your sign-in…');
       await sentRequests();
       if (result === 'failed') {
         pending.send(Response.json({}));

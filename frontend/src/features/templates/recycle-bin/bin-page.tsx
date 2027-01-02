@@ -125,7 +125,7 @@ function BinHelp(): ReactElement {
       Deleted templates stay here for 30 days and can be restored. They still
       take up space.{' '}
       {use(SignedInContext)
-        ? 'Anyone signed in can restore them. Only the uploader or an administrator can delete them for good.'
+        ? 'Anyone can restore them. Only the uploader or an administrator can delete them for good.'
         : 'Everyone who uses the app can restore them or delete them for good.'}
     </Body1>
   );
