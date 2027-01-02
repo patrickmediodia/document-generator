@@ -137,8 +137,7 @@ function openFor(tag: string) {
   );
 }
 
-/** A `fetch` that answers only when told, or fails once its signal aborts. */
-function slowFetch() {
+function heldFetch() {
   const answer = later();
   const send = vi.fn<typeof fetch>(async (_request, init) => {
     const aborted = new Promise<never>((_resolve, reject) => {
@@ -163,7 +162,7 @@ test.each([
     sends: 0,
   },
 ])('holds a request until $when', async ({then, sends}) => {
-  const {send, answer} = slowFetch();
+  const {send, answer} = heldFetch();
   openFor('a');
   lockWork();
 
@@ -183,11 +182,27 @@ test.each([
   releaseWork();
 });
 
+test('holds a request again when the tab is left before it goes', async () => {
+  const {send} = heldFetch();
+  openFor('a');
+  lockWork();
+  const result = ended(listTemplates({throwOnError: true}));
+  await vi.advanceTimersByTimeAsync(0);
+
+  openFor('a');
+  lockWork();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(send).not.toHaveBeenCalled();
+  releaseWork();
+  await result;
+});
+
 test.each([
   {name: 'a lock', then: lockWork, kind: 'ok'},
   {name: 'the end of the work', then: endWork, kind: 'cancelled'},
 ])('ends a request under way as $kind after $name', async ({then, kind}) => {
-  const {answer} = slowFetch();
+  const {answer} = heldFetch();
   openFor('a');
 
   const result = ended(listTemplates({throwOnError: true}));

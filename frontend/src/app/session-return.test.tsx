@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* Checks what a person sees and can do while a return to the tab is checked. */
 import {fireEvent, screen, within} from '@testing-library/react';
-import {afterEach, describe, expect, test} from 'vitest';
+import {afterEach, describe, expect, test, vi} from 'vitest';
 
 import {
   chooseFiles,
@@ -19,23 +19,18 @@ import {
 } from '@/features/form/form.test-helper';
 import {later, refusal} from '@/lib/api-answers.test-helper';
 import {appName} from '@/app-name.json';
+import {person, signedIn} from '@/lib/session.test-helper';
 
-afterEach(resetApp);
+afterEach(async () => {
+  await resetApp();
+  vi.restoreAllMocks();
+});
 
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
 const fields = [text('Name')];
 const form = `/templates/${templateId}`;
 
 function sessionOf(account: typeof person | null) {
   return Response.json({sign_in: true, person: account});
-}
-
-function signedIn() {
-  return sessionOf(person);
 }
 
 function binned() {
@@ -54,7 +49,6 @@ function binned() {
   return Response.json({templates: [listed]});
 }
 
-/** The app at an address, whose next session answer can be held back. */
 function open(
   address: string,
   template: () => Response | Promise<Response> = () => templateResponse(fields),
@@ -70,21 +64,24 @@ function open(
     address,
     () => session(),
   );
-  function leaveAndReturn() {
+  function holdNextCheck() {
     const check = later();
-    // The check is sent later, and only it is held.
     session = () => {
       session = signedIn;
       return check.answer;
     };
+    return check.send;
+  }
+  function leaveAndReturn() {
+    const answer = holdNextCheck();
     fireEvent.blur(window);
     fireEvent.focus(window);
-    return check.send;
+    return answer;
   }
   async function writes() {
     return (await requests()).filter(({method}) => method !== 'GET');
   }
-  return {requests, writes, leaveAndReturn};
+  return {requests, writes, holdNextCheck, leaveAndReturn};
 }
 
 async function nameField() {
@@ -106,7 +103,7 @@ test('keeps the form, its answer and focus in view until the check passes', asyn
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
   const answer = leaveAndReturn();
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
-  expect(screen.queryByText('Checking your session…')).toBeNull();
+  expect(screen.queryByText('Checking your sign-in…')).toBeNull();
   expect(document.title).toBe(`Offer - ${appName}`);
   answer(signedIn());
 
@@ -159,8 +156,7 @@ const actions = {
   },
 };
 
-/** The template of the form, deleted only where the form offers a restore. */
-function answerFor(name: string) {
+function deletedTemplateFor(name: string) {
   return name === 'restore from the form'
     ? () => refusal(409, 'Deleted.', 'template_in_recycle_bin')
     : undefined;
@@ -183,7 +179,7 @@ const endings = {
 test.each(Object.entries(actions))(
   'sends a %s pressed during the check once, after it passes',
   async (name, {address, ready, write}) => {
-    const page = open(address, answerFor(name));
+    const page = open(address, deletedTemplateFor(name));
     await ready();
     const answer = page.leaveAndReturn();
 
@@ -211,7 +207,7 @@ describe.each(Object.entries(actions))(
   'a %s pressed during the check',
   (name, {address, ready, write}) => {
     async function pressed() {
-      const page = open(address, answerFor(name));
+      const page = open(address, deletedTemplateFor(name));
       await ready();
       const answer = page.leaveAndReturn();
       await write();
@@ -278,11 +274,10 @@ test('asks before leaving, and says answers are kept, while a failed check hides
 
   expect(leaving()).toBe(true);
   expect(screen.getByRole('alert').textContent).toContain(
-    'Your answers are kept until you reload or close this tab.',
+    'Your answers are still here. Don’t reload or close this tab.',
   );
 });
 
-/** Presses Download, and has the check on return fail while it is made. */
 async function downloadCutOff() {
   const made = later();
   let reads = 0;
@@ -315,7 +310,7 @@ test('says that a download arriving under a failed check is unconfirmed', async 
   fireEvent.click(again);
 
   expect(
-    await screen.findByText(/couldn’t confirm the download/u),
+    await screen.findByText(/download may not have worked/u),
   ).toBeDefined();
 });
 
@@ -362,7 +357,7 @@ test('sends a file dropped on a window without focus', async () => {
 });
 
 const changedNotice =
-  'The signed-in account changed, so the answers were cleared.';
+  'You’re signed in with a different account, so your answers were cleared.';
 const other = {
   name: 'Alex',
   account_tag: 'b'.repeat(64),
@@ -407,4 +402,88 @@ test('says why answers were cleared when the server finds another account', asyn
   await press('Download Word file');
 
   expect(await screen.findByText(changedNotice)).toBeDefined();
+});
+
+test.each([
+  {
+    by: 'a visible document',
+    fire: () => fireEvent(document, new Event('visibilitychange')),
+  },
+  {
+    by: 'a page shown again',
+    fire: () =>
+      fireEvent(window, new PageTransitionEvent('pageshow', {persisted: true})),
+  },
+])('checks the session on a return by $by', async ({fire}) => {
+  const page = open(form);
+  await nameField();
+  const answer = page.holdNextCheck();
+
+  fire();
+  answer(sessionOf(null));
+
+  expect(await screen.findByRole('link', {name: /^Sign in/u})).toBeDefined();
+});
+
+test.each([
+  {
+    after: 'the page is hidden',
+    leave: () => {
+      fireEvent(window, new PageTransitionEvent('pagehide'));
+    },
+  },
+  {
+    after: 'the document is hidden',
+    leave: () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      fireEvent(document, new Event('visibilitychange'));
+    },
+  },
+])('holds a request until a return after $after', async ({leave}) => {
+  const page = open(form);
+  await typeName();
+
+  leave();
+  await actions.download.write();
+  expect(await page.writes()).toHaveLength(0);
+  fireEvent.focus(window);
+
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
+});
+
+test('stays locked when the check on return is answered to a tab left again', async () => {
+  const page = open(form);
+  await typeName();
+  const answer = page.leaveAndReturn();
+  await actions.download.write();
+
+  fireEvent.blur(window);
+  answer(signedIn());
+  await page.requests();
+
+  expect(await page.writes()).toHaveLength(0);
+});
+
+async function hearFromAnotherTab(message: string) {
+  const sender = new BroadcastChannel('document-session');
+  const listener = new BroadcastChannel('document-session');
+  await new Promise((resolve) => {
+    listener.onmessage = resolve;
+    sender.postMessage(message);
+  });
+  sender.close();
+  listener.close();
+}
+
+test('stays locked when another tab signs in while this one is away', async () => {
+  const page = open(form);
+  await typeName();
+  fireEvent.blur(window);
+
+  await hearFromAnotherTab('changed');
+  await page.requests();
+  await actions.download.write();
+  await page.requests();
+
+  expect(await page.writes()).toHaveLength(0);
 });

@@ -98,8 +98,8 @@ def test_keeps_a_pdf_back_while_held(monkeypatch: pytest.MonkeyPatch) -> None:
         with app, app.makefile("rb") as replies:
             assert replies.readline() == b"ready\n"
             (folder / "hold").touch()
-            # A picture first, which the stand-in takes as the app's hold.
-            app.sendall(b"picture 2 396 512\nPKconvert 2\nPK")
+            picture_that_shows_the_hold = b"picture 2 396 512\nPK"
+            app.sendall(picture_that_shows_the_hold + b"convert 2\nPK")
             assert replies.readline() == b"failed\n"
             assert replies.readline() == b"ready\n"
             app.settimeout(1)

@@ -13,7 +13,6 @@ export function field(page: Page): Locator {
   return page.getByRole('textbox', {name: 'Client'});
 }
 
-/** Signs in as a member, uploads a template and types an answer in its form. */
 export async function startForm(page: Page, name: string): Promise<void> {
   await leaveStoredFilesUnanswered(page);
   await page.goto('/');

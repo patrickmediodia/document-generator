@@ -18,13 +18,11 @@ import {previewPdf} from './preview-pdf';
 /** Shared by the app and the stand-in, as the two share a volume. */
 export const converterFolder = join(
   tmpdir(),
-  // The sign-in tests have their own, so that both suites can run at once.
   process.env.DOCGEN_TEST_SIGN_IN === '1'
     ? 'docgen-sign-in-converter'
     : 'docgen-browser-converter',
 );
 
-/** Makes the stand-ins keep their PDFs until the returned call. */
 export function holdConversions(): () => void {
   const held = join(converterFolder, 'hold');
   writeFileSync(held, '');

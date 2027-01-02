@@ -11,7 +11,9 @@ import {loadThumbnail} from './load-thumbnail';
 
 const id = idOf('Offer');
 const bitmap = {width: 512, height: 256, close: vi.fn<() => void>()};
-const decode = vi.fn<() => Promise<ImageBitmap>>().mockResolvedValue(bitmap);
+const decode = vi
+  .fn<(file: Blob) => Promise<ImageBitmap>>()
+  .mockResolvedValue(bitmap);
 
 beforeEach(() => {
   vi.stubGlobal('Blob', Blob);
@@ -58,6 +60,28 @@ test('allows both limits, then checks the same opaque tag once', async () => {
     loadThumbnail(id, new AbortController().signal, () => undefined),
   ).resolves.toBe(bitmap);
   expect(calls).toStrictEqual([null, '"first"']);
+});
+
+test('decodes every byte of a thumbnail that arrives in two chunks', async () => {
+  const body = png(512, 256, 64);
+  body.set([1, 2, 3, 4], 60);
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(body.slice(0, 32));
+      controller.enqueue(body.slice(32));
+      controller.close();
+    },
+  });
+  serveApi((_path, request) =>
+    request.headers.has('x-preview-check')
+      ? check()
+      : new Response(stream, {headers: file(body).headers}),
+  );
+
+  await loadThumbnail(id, new AbortController().signal, () => undefined);
+
+  const decoded = await decode.mock.calls[0]?.[0].arrayBuffer();
+  expect(new Uint8Array(decoded ?? new ArrayBuffer(0))).toStrictEqual(body);
 });
 
 test.each([
@@ -180,8 +204,7 @@ function busy() {
   return refusal(503, 'Busy', 'server_busy');
 }
 
-/** Serves these answers in turn, then the last one, and counts the requests. */
-function answering(...answers: (() => Response)[]) {
+function answerInTurn(...answers: (() => Response)[]) {
   const checks: (string | null)[] = [];
   serveApi((_path, request) => {
     checks.push(request.headers.get('x-preview-check'));
@@ -202,7 +225,7 @@ test.each([
   'starts again with a new file after a busy %s',
   async (_request, answers, sent) => {
     vi.useFakeTimers();
-    const checks = answering(...answers);
+    const checks = answerInTurn(...answers);
     const result = loadThumbnail(
       id,
       new AbortController().signal,
@@ -233,7 +256,7 @@ test.each([
   async (_length, random, [first, second, third]) => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(random);
-    const checks = answering(busy);
+    const checks = answerInTurn(busy);
     const result = ended(
       loadThumbnail(id, new AbortController().signal, () => undefined),
     );
@@ -249,7 +272,7 @@ test.each([
 
 test('sends nothing more once cancelled while it waits', async () => {
   vi.useFakeTimers();
-  const checks = answering(busy);
+  const checks = answerInTurn(busy);
   const caller = new AbortController();
   const result = loadThumbnail(id, caller.signal, () => undefined).catch(
     (error: unknown) => error,
@@ -262,7 +285,9 @@ test('sends nothing more once cancelled while it waits', async () => {
 });
 
 test('does not retry another reason for no service', async () => {
-  const checks = answering(() => refusal(503, 'Gone', 'storage_unavailable'));
+  const checks = answerInTurn(() =>
+    refusal(503, 'Gone', 'storage_unavailable'),
+  );
   await expect(
     loadThumbnail(id, new AbortController().signal, () => undefined),
   ).rejects.toThrow(Error);

@@ -17,10 +17,9 @@ from app.authentication import places
 from app.authentication import registry
 from app.authentication import settings
 
-PREVIEWS_BUSY = "Many previews are being sent. Try again later."
+PREVIEWS_BUSY = "Too many previews are loading. Try again later."
 _OWN_PREVIEWS_FULL = (
-    "You already have several previews loading. Wait for one to finish, then "
-    "try again."
+    "You have too many previews loading. Try again when one finishes."
 )
 
 

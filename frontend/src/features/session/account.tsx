@@ -60,11 +60,11 @@ export function Account({
             <DialogTitle>Sign out of {appName}?</DialogTitle>
             <DialogContent className={styles.detail}>
               <p>
-                Signed in as <bdi>{name}</bdi>. Signing out discards unsent
-                answers in all open tabs.
+                Signed in as <bdi>{name}</bdi>. Unsaved answers in all open tabs
+                will be lost.
               </p>
-              Your provider stays signed in. On a shared computer, also sign out
-              of your provider and close the browser.
+              You’ll stay signed in to your work account. On a shared computer,
+              sign out there too, then close the browser.
             </DialogContent>
             <DialogActions>
               <DialogTrigger action="close" disableButtonEnhancement>

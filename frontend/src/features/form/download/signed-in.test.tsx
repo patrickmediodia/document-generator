@@ -4,6 +4,7 @@ import {act, fireEvent, screen, waitFor} from '@testing-library/react';
 import {afterEach, expect, test, vi} from 'vitest';
 
 import {idOf, later} from '@/lib/api-answers.test-helper';
+import {person, signedIn} from '@/lib/session.test-helper';
 import {
   goTo,
   library,
@@ -13,16 +14,8 @@ import {
   text,
 } from '../form.test-helper';
 
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
-function signedIn() {
-  return Response.json({sign_in: true, person});
-}
 const ready = `ready ${idOf('output')}\n`;
-const requested = 'Download requested. Check your browser’s downloads.';
+const requested = 'Check your browser’s downloads for your document.';
 
 afterEach(resetApp);
 
@@ -112,7 +105,7 @@ test('warns about layout and later changes after requesting a PDF', async () => 
 });
 
 const uncertain =
-  'We couldn’t confirm the download. Check your browser’s downloads before trying again.';
+  'The download may not have worked. Check your browser’s downloads before you try again.';
 
 test.each([
   ['unexpected file', 'application/pdf', '%PDF'],
@@ -168,7 +161,7 @@ test.each(['return', 'download'])(
     expect(window.location.pathname).toBe('/');
     fireEvent.focus(window);
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Unsaved answers were lost',
+      'unsaved answers were lost',
     );
     await goTo('/recycle-bin');
     check.mockImplementation(signedIn);
@@ -276,7 +269,6 @@ test('rejects a release that arrives before the readiness check finishes', async
   expect(screen.queryByTitle('Document download')).toBeNull();
 });
 
-/** A PDF asked for, then ready only after the tab was left. */
 async function readyWhileAway() {
   const {send, end, response} = stream();
   const check = vi.fn<() => Response | Promise<Response>>(signedIn);
@@ -287,7 +279,6 @@ async function readyWhileAway() {
   fireEvent.blur(window);
   send(ready);
   await requests();
-  // Not even verified before the tab's own check.
   expect(check).toHaveBeenCalledTimes(initial);
   async function posts() {
     return (await requests()).filter((r) => r.method === 'POST');
@@ -329,14 +320,27 @@ test('claims nothing if the tab is left during the verification', async () => {
   expect(screen.queryByTitle('Document download')).toBeNull();
 });
 
+function takenOver() {
+  const other = {...person, account_tag: 'b'.repeat(64)};
+  return Response.json({sign_in: true, person: other});
+}
+
+test('claims nothing when the final check names another account', async () => {
+  const {send, response} = stream();
+  const check = vi.fn<() => Response>(signedIn);
+  const {requests} = await open(response, check);
+  check.mockImplementation(takenOver);
+
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  send(ready);
+  await requests();
+
+  expect(screen.queryByTitle('Document download')).toBeNull();
+});
+
 test('claims nothing for an account that took the session over', async () => {
   const {check, posts} = await readyWhileAway();
-  check.mockImplementation(() =>
-    Response.json({
-      sign_in: true,
-      person: {...person, account_tag: 'b'.repeat(64)},
-    }),
-  );
+  check.mockImplementation(takenOver);
 
   fireEvent.focus(window);
 

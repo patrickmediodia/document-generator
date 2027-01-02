@@ -744,7 +744,6 @@ def test_takes_fills_and_waiting_places_above_the_defaults(
         extra = await app.fill(template)
 
         assert await extra.answer() == (503, "server_busy")
-        # Each one that ends lets the next one start filling.
         for number, request in enumerate(requests):
             app.programs.fillings[number].set()
             assert await request.answer() == (200, "")

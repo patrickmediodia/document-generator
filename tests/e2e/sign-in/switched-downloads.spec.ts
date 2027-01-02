@@ -8,6 +8,7 @@ import type {Page} from '@playwright/test';
 import {holdConversions} from '../helpers/converter';
 import {holdAnswer, holdRequests} from '../helpers/hold-requests';
 import {errorStatus} from '../helpers/page-errors';
+import {passTime} from '../helpers/page-time';
 import {test} from '../helpers/pictured-uploads';
 import {previewPdf} from '../helpers/preview-pdf';
 import {signedInProfile, takeSession} from '../helpers/sign-in';
@@ -15,11 +16,12 @@ import {field, startForm} from '../helpers/signed-in-form';
 import {textOf} from '../helpers/word-file';
 
 const attachments = '**/api/downloads/*';
-const requested = 'Download requested. Check your browser’s downloads.';
+const requested = 'Check your browser’s downloads for your document.';
+const standInPdf = Buffer.from(previewPdf);
+const pastTheClaimLimit = {timeout: 25_000};
 const unconfirmed =
-  'We couldn’t confirm the download. Check your browser’s downloads before trying again.';
-/** What the browser sends for the page's hidden frame. */
-const frameHeaders = {
+  'The download may not have worked. Check your browser’s downloads before you try again.';
+const hiddenFrameHeaders = {
   'sec-fetch-site': 'same-origin',
   'sec-fetch-mode': 'navigate',
   'sec-fetch-dest': 'iframe',
@@ -34,15 +36,10 @@ const formats = [
   {
     format: 'pdf',
     button: 'Download PDF',
-    // The stand-in converter answers every request with this one PDF.
-    holdsOwnFile: (bytes: Buffer) => bytes.equals(Buffer.from(previewPdf)),
+    holdsOwnFile: (bytes: Buffer) => bytes.equals(standInPdf),
   },
 ] as const;
 
-/**
- * Both browsers report that they kept the refusal out of the hidden frame, as
- * the app's answers may not be framed. Chromium reports the status too.
- */
 function refusedInFrame(status: number) {
   return {
     expectedErrors: async (
@@ -57,7 +54,6 @@ function refusedInFrame(status: number) {
   };
 }
 
-/** What this tab asks for and receives from now on. */
 function watchDownloads(page: Page) {
   const seen = {submissions: 0, claims: [] as number[], files: 0};
   page.on('request', (request) => {
@@ -76,24 +72,19 @@ function watchDownloads(page: Page) {
   return seen;
 }
 
-/** Gives a claim that the page would make the time to be answered. */
 async function timeForAClaim(page: Page) {
-  await page.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 1000);
-      }),
-  );
+  await passTime(page, 1000);
 }
 
-/** The page dropped the answers, and told the new account of no file. */
+async function expectNoHiddenFrame(page: Page) {
+  await expect.poll(() => page.frames().length).toBe(1);
+}
+
 async function expectDiscarded(page: Page) {
-  // The app gives up on a file that is not claimed after 15 seconds.
-  await expect(field(page)).toHaveValue('', {timeout: 25_000});
+  await expect(field(page)).toHaveValue('', pastTheClaimLimit);
   await expect(page.getByText(requested)).toHaveCount(0);
   await expect(page.getByText(unconfirmed)).toHaveCount(0);
-  // The hidden frame is gone.
-  await expect.poll(() => page.frames().length).toBe(1);
+  await expectNoHiddenFrame(page);
 }
 
 for (const {format, button, holdsOwnFile} of formats) {
@@ -131,14 +122,13 @@ for (const {format, button, holdsOwnFile} of formats) {
       await startForm(page, `Authorized ${format} ${browserName}`);
       const other = await signedInProfile(browser, baseURL, 'other');
       const seen = watchDownloads(page);
-      // The app authorizes the first profile's request, and the answer waits.
-      const held = await holdAnswer(page, attachments, frameHeaders);
+      const held = await holdAnswer(page, attachments, hiddenFrameHeaders);
       const saved = page.waitForEvent('download');
       await page.getByRole('button', {name: button}).click();
       const {status, url} = await held.answer;
       expect(status).toBe(200);
       await takeSession(page, other);
-      const again = await other.request.get(url, {headers: frameHeaders});
+      const again = await other.request.get(url, {headers: hiddenFrameHeaders});
       expect(again.status()).toBe(404);
       await held.release();
       const file = await saved;
@@ -165,7 +155,6 @@ test('a download switched while the tab is away claims no file', async ({
   expect((await reply.answer).status).toBe(200);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await takeSession(page, other);
-  // The reply names the first account, and the tab has not come back yet.
   await reply.release();
   await timeForAClaim(page);
   expect(seen.claims).toStrictEqual([]);
@@ -195,14 +184,13 @@ test.describe('a PDF download switched while the PDF is made', () => {
       finish();
     }
     await expectDiscarded(page);
-    expect(seen.files).toBe(0);
-    expect(seen.submissions).toBe(1);
+    expect(seen).toStrictEqual({submissions: 1, claims: [], files: 0});
     await other.close();
   });
 });
 
 async function expectManualRetry(page: Page, seen: {submissions: number}) {
-  await expect(page.getByText(unconfirmed)).toBeVisible({timeout: 25_000});
+  await expect(page.getByText(unconfirmed)).toBeVisible(pastTheClaimLimit);
   await expect(page.getByText(requested)).toHaveCount(0);
   await expect(field(page)).toHaveValue('Unsent');
   expect(seen.submissions).toBe(1);
@@ -267,8 +255,7 @@ test('closing the form during the final check claims no file', async ({
   release();
   await timeForAClaim(page);
   expect(seen).toStrictEqual({submissions: 1, claims: [], files: 0});
-  // The hidden frame is gone.
-  await expect.poll(() => page.frames().length).toBe(1);
+  await expectNoHiddenFrame(page);
 });
 
 test.describe('a session that ends before the file request', () => {
@@ -289,7 +276,7 @@ test.describe('a session that ends before the file request', () => {
         await context.clearCookies();
         const headers: Record<string, string> = {
           ...(await route.request().allHeaders()),
-          ...frameHeaders,
+          ...hiddenFrameHeaders,
         };
         delete headers.cookie;
         const response = await route.fetch({headers});
@@ -299,10 +286,9 @@ test.describe('a session that ends before the file request', () => {
       {times: 1},
     );
     await page.getByRole('button', {name: 'Download Word file'}).click();
-    // The app gives up on a file that is not claimed after 15 seconds.
     await expect(page.getByRole('alert')).toContainText(
-      'Unsaved answers were lost',
-      {timeout: 25_000},
+      'unsaved answers were lost',
+      pastTheClaimLimit,
     );
     await expect(page.getByRole('textbox')).toHaveCount(0);
     expect(refusal).toBe(401);

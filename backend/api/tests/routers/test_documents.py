@@ -294,9 +294,8 @@ def test_format_decides_even_when_excluded(
         app = apps.create(data_directory, converter_folders=folders.paths)
         with (
             testclient.TestClient(app, base_url="http://localhost") as client,
-            converter_stand_in.converting(folders.paths[0]),
+            converter_stand_in.connected(folders.paths[0]),
         ):
-            converter_stand_in.wait_for_converter(client)
             path = f"/api/templates/{_upload(client)}/documents"
             selected, opposite = (
                 (DOCX, "application/pdf")

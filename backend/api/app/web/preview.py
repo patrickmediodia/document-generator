@@ -69,7 +69,7 @@ async def _in_thread[T](function: Callable[[], T]) -> T:
         while not work.done():
             with contextlib.suppress(asyncio.CancelledError):
                 await asyncio.wait([work])
-        # Nobody else asks an abandoned read why it failed.
+        # asyncio logs a failure that nobody retrieves.
         work.exception()
     return work.result()
 

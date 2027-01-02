@@ -83,19 +83,11 @@ const useStyles = makeStyles({
   explanation: {margin: '6px 0 0'},
 });
 
-function SafetyTips(): ReactElement {
+function DownloadAdvice(): ReactElement {
   return (
-    <>
-      <p>
-        If your session ends, you lose unsaved answers. Sign in again to start
-        at home.
-      </p>
-      <p>
-        A file requested before an account change can finish downloading
-        afterward. Protect your downloads folder and lock your computer when you
-        leave.
-      </p>
-    </>
+    <p>
+      Your answers aren’t saved here. Download your document before you leave.
+    </p>
   );
 }
 
@@ -108,8 +100,7 @@ export function Welcome({
 }): ReactElement {
   const s = useStyles();
   const [started, setStarted] = useState(false);
-  // Only a notice that the page opens with moves focus.
-  const [takesFocus] = useState(notice !== undefined);
+  const [openedWithNotice] = useState(notice !== undefined);
   return (
     <main className={s.home}>
       <section className={s.hero}>
@@ -119,14 +110,14 @@ export function Welcome({
               {appName}
             </h1>
             <p className={mergeClasses(s.dim, s.introText)}>
-              Turn a template into a Word document or PDF.
+              Fill in a Word template, then download it as Word or PDF.
             </p>
             {notice}
             <div className={s.actions}>
               <Button
                 as="a"
                 onClick={() => setStarted(true)}
-                {...(takesFocus && {ref: focusOnMount})}
+                {...(openedWithNotice && {ref: focusOnMount})}
                 aria-label="Sign in (opens a new tab)"
                 href="/api/session/login"
                 target="_blank"
@@ -147,14 +138,11 @@ export function Welcome({
             </div>
             {started && (
               <p role="status">
-                Finish signing in in the new tab. If it didn’t open, allow new
-                tabs and select Sign in again.
+                Finish in the new tab. If it didn’t open, allow new tabs and try
+                again.
               </p>
             )}
-            <p>
-              Sharing this computer? Each person needs a separate browser
-              profile, even in a private window.
-            </p>
+            <p>Sharing this computer? Use your own browser profile.</p>
           </div>
           <img alt="" src={illustration} className={s.heroArt} />
         </div>
@@ -169,17 +157,17 @@ export function Welcome({
               [
                 DocumentMultipleRegular,
                 'Choose a template',
-                'Browse the gallery or upload a Word template.',
+                'Pick one from the gallery or upload your own.',
               ],
               [
                 DocumentEditRegular,
                 'Fill in the form',
-                'Enter your details in the fields from the template.',
+                'Enter the details the template asks for.',
               ],
               [
                 ArrowDownloadRegular,
                 'Download your document',
-                'Choose Word to keep editing or PDF to share a finished copy.',
+                'Choose Word to edit it or PDF to share it.',
               ],
             ] as const
           ).map(([Icon, title, description]) => (
@@ -194,7 +182,7 @@ export function Welcome({
             </div>
           ))}
         </div>
-        <SafetyTips />
+        <DownloadAdvice />
       </section>
     </main>
   );

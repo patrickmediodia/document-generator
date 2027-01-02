@@ -3,20 +3,23 @@ import {expect} from '@playwright/test';
 import type {Page} from '@playwright/test';
 
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};
-import {test, upload} from '../helpers/pictured-uploads';
-import {login} from '../helpers/sign-in';
+import {
+  leaveThumbnailsUnanswered,
+  test,
+  upload,
+} from '../helpers/pictured-uploads';
+import {login, signOut} from '../helpers/sign-in';
+import {openForm} from '../helpers/signed-in-form';
 
 const signIn = `Sign in - ${app.appName}`;
 
-async function openForm(page: Page, name: string) {
+async function startTitled(page: Page, name: string) {
   await page.goto('/');
   await login(page, 'member');
   await upload(page, name);
-  await page.getByRole('link', {name, exact: true}).click();
-  await page.getByRole('button', {name: 'Use this template'}).click();
+  await openForm(page, name);
   await expect(page).toHaveTitle(`${name} - ${app.appName}`);
-  // Chromium would report a picture that the session's end cuts off.
-  await page.route('**/api/templates/*/thumbnail', () => undefined);
+  await leaveThumbnailsUnanswered(page);
 }
 
 test('names the welcome page', async ({page}) => {
@@ -29,7 +32,7 @@ test('drops the template’s name when an open form’s session expires', async 
   context,
   browserName,
 }) => {
-  await openForm(page, `Title expiry ${browserName}`);
+  await startTitled(page, `Title expiry ${browserName}`);
   await context.clearCookies();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByRole('link', {name: /Sign in/u})).toBeVisible();
@@ -43,16 +46,12 @@ test('names the page after a sign-out, in both tabs', async ({
   context,
   browserName,
 }) => {
-  await openForm(page, `Title exit ${browserName}`);
+  await startTitled(page, `Title exit ${browserName}`);
   const tab = await context.newPage();
   await tab.goto('/');
   await expect(tab).toHaveTitle(app.appName);
-  await tab.route('**/api/templates/*/thumbnail', () => undefined);
-  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
-  await tab
-    .getByRole('dialog')
-    .getByRole('button', {name: 'Sign out'})
-    .press('Enter');
+  await leaveThumbnailsUnanswered(tab);
+  await signOut(tab);
   await expect(tab).toHaveTitle(signIn);
   await expect(page).toHaveTitle(signIn);
 });

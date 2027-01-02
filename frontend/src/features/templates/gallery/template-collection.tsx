@@ -38,11 +38,19 @@ export function TemplateCollection({
   if (list.templates.length === 0) {
     return <EmptyLibrary />;
   }
-  if (matches.length === 0) {
-    return <NoMatches search={search} onClear={onClearSearch} />;
-  }
+  const isNoMatch = matches.length === 0;
+  const noMatches = <NoMatches search={search} onClear={onClearSearch} />;
   if (view === 'Table') {
-    return <TemplateTable {...actions} templates={matches} />;
+    return isNoMatch ? (
+      noMatches
+    ) : (
+      <TemplateTable {...actions} templates={matches} />
+    );
   }
-  return <TemplateGrid {...actions} templates={matches} />;
+  return (
+    <>
+      {isNoMatch && noMatches}
+      <TemplateGrid {...actions} templates={list.templates} matches={matches} />
+    </>
+  );
 }

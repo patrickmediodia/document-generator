@@ -7,24 +7,10 @@ import {
   person,
   signedInProfile,
   signInAtDex,
+  signOutElsewhere,
   switchDexAccount,
 } from '../helpers/sign-in';
 import {field, openForm, startForm} from '../helpers/signed-in-form';
-
-/** Signs out from a second tab, as an open form covers the first one's. */
-async function signOut(context: BrowserContext) {
-  const tab = await context.newPage();
-  await tab.goto('/');
-  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
-  await tab
-    .getByRole('dialog')
-    .getByRole('button', {name: 'Sign out'})
-    .press('Enter');
-  await expect(
-    tab.getByRole('status').filter({hasText: 'signed out'}),
-  ).toBeVisible();
-  await tab.close();
-}
 
 test('each browser profile keeps its own account, work and sign-out', async ({
   page,
@@ -39,13 +25,12 @@ test('each browser profile keeps its own account, work and sign-out', async ({
   await openForm(other, name);
   await expect(field(other)).toHaveValue('');
   await field(other).fill('Namesake');
-  await signOut(other.context());
+  await signOutElsewhere(other.context());
   await expect(other.getByRole('link', {name: /Sign in/u})).toBeVisible();
   await page.evaluate(() => {
     window.dispatchEvent(new Event('blur'));
     window.dispatchEvent(new Event('focus'));
   });
-  // The download goes only once the check on return has passed.
   const saved = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Download Word file'}).click();
   expect(await (await saved).failure()).toBeNull();
@@ -53,7 +38,6 @@ test('each browser profile keeps its own account, work and sign-out', async ({
   await other.close();
 });
 
-/** Collects what any tab logs, and what tabs tell each other. */
 async function listen(context: BrowserContext) {
   const logged: string[] = [];
   const messages: unknown[] = [];
@@ -98,7 +82,7 @@ test('tells other tabs and the console no name, tag or answer', async ({
   await saved;
   await signInAtDex(await switchDexAccount(page), 'other');
   await expect(field(page)).toHaveValue('');
-  await signOut(context);
+  await signOutElsewhere(context);
   await expect(page.getByRole('link', {name: /Sign in/u})).toBeVisible();
   await expect.poll(() => heard.messages).toContain('signedOut');
   // Compared here, so that a failure prints no value that was sent.

@@ -114,7 +114,7 @@ function purged(name: string, keepsAnswers: boolean): FormMessage {
 function requested(format: DocumentFormat, later: boolean): FormMessage {
   return {
     intent: 'success',
-    title: 'Download requested. Check your browser’s downloads.',
+    title: 'Check your browser’s downloads for your document.',
     text: [
       format === 'pdf' && 'Lines and pages can differ slightly from Word.',
       later && "This file doesn't include your latest changes.",
@@ -160,14 +160,15 @@ export function describeOutcome(
     return {
       intent: 'error',
       title:
-        'We couldn’t confirm the download. Check your browser’s downloads before trying again.',
+        'The download may not have worked. Check your browser’s downloads before you try again.',
       actions: [{label: 'Try again', does: 'retry'}],
     };
   }
   if (outcome.kind === 'accountChanged') {
     return {
       intent: 'warning',
-      title: 'The signed-in account changed, so the answers were cleared.',
+      title:
+        'You’re signed in with a different account, so your answers were cleared.',
     };
   }
   if (outcome.kind === 'saved') {

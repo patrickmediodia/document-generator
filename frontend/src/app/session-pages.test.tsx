@@ -16,6 +16,7 @@ import {
   serveApi,
   unmountPage,
 } from '@/lib/api-server.test-helper';
+import {person} from '@/lib/session.test-helper';
 
 import {App} from './app';
 
@@ -24,12 +25,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
-const stillOut = 'You’re still signed out. Select Sign in to try again.';
+const stillOut = 'You’re not signed in yet. Select Sign in to try again.';
 
 function sessionOf(account: typeof person | null) {
   return Response.json({sign_in: true, person: account});
@@ -46,8 +42,7 @@ function open(
   render(<App />);
 }
 
-/** Waits until the session has been asked for this many times, and drawn. */
-async function checked(session: () => Response, times: number) {
+async function expectChecks(session: () => Response, times: number) {
   await expect.poll(() => vi.mocked(session).mock.calls.length).toBe(times);
   await sentRequests();
 }
@@ -61,11 +56,15 @@ test('keeps the sign-in help, Check again and focus through a check', async () =
   again.focus();
 
   fireEvent.focus(window);
-  await checked(session, 2);
+  await expectChecks(session, 2);
   fireEvent.click(again);
-  await checked(session, 3);
+  await expectChecks(session, 3);
 
-  expect(screen.getByText(/allow new tabs/u)).toBeDefined();
+  expect(
+    screen.getByText(
+      'Finish in the new tab. If it didn’t open, allow new tabs and try again.',
+    ),
+  ).toBeDefined();
   expect(screen.getByRole('button', {name: 'Check again'})).toBe(again);
   expect(again.matches(':focus')).toBe(true);
   await screen.findByText(stillOut);
@@ -77,24 +76,24 @@ test('replaces the ended-session warning once Check again finds nobody', async (
   await screen.findByRole('button', {name: 'Sign out'});
   account = null;
   fireEvent.focus(window);
-  await screen.findByText(/Your session ended/u);
+  await screen.findByText(/You’ve been signed out/u);
 
   fireEvent.click(screen.getByRole('button', {name: 'Check again'}));
 
   await screen.findByText(
-    'You’re still signed out. Unsaved answers were lost. Select Sign in to try again.',
+    'You’re not signed in yet. Any unsaved answers were lost. Select Sign in to try again.',
   );
-  expect(screen.queryByText(/Your session ended/u)).toBeNull();
+  expect(screen.queryByText(/You’ve been signed out/u)).toBeNull();
 });
 
 test('keeps why a sign-in was refused after Check again', async () => {
   const session = vi.fn<() => Response>(() => sessionOf(null));
   open(session, undefined, '/?sign_in=not_allowed');
   fireEvent.click(await screen.findByRole('button', {name: 'Check again'}));
-  await checked(session, 2);
+  await expectChecks(session, 2);
 
   expect(screen.getByRole('alert').textContent).toContain(
-    'This account doesn’t have access.',
+    'This account doesn’t have access. Ask your administrator.',
   );
 });
 
@@ -103,6 +102,20 @@ async function signOut() {
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', {name: 'Sign out'}));
 }
+
+test('says what signing out does before it does it', async () => {
+  open(() => sessionOf(person));
+
+  fireEvent.click(await screen.findByRole('button', {name: 'Sign out'}));
+
+  const {textContent} = await screen.findByRole('dialog');
+  expect(textContent).toContain(
+    'Signed in as Sam. Unsaved answers in all open tabs will be lost.',
+  );
+  expect(textContent).toContain(
+    'You’ll stay signed in to your work account. On a shared computer, sign out there too, then close the browser.',
+  );
+});
 
 test('keeps the signed-out notice after a return', async () => {
   let account: typeof person | null = person;
@@ -117,7 +130,7 @@ test('keeps the signed-out notice after a return', async () => {
   account = null;
 
   fireEvent.focus(window);
-  await checked(session, 2);
+  await expectChecks(session, 2);
 
   expect(screen.getByText(/You’re signed out/u)).toBeDefined();
 });
@@ -137,7 +150,7 @@ test('ends a sign-out retry when another account has taken the session', async (
     },
   );
   await signOut();
-  const retry = await screen.findByRole('button', {name: 'Retry sign-out'});
+  const retry = await screen.findByRole('button', {name: 'Try again'});
   account = {...person, name: 'Alex', account_tag: 'b'.repeat(64)};
   status = 403;
 

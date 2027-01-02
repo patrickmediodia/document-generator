@@ -1,6 +1,6 @@
 /* Signs people in at Dex, for the tests with sign-in. */
 import {expect} from '@playwright/test';
-import type {Browser, Page} from '@playwright/test';
+import type {Browser, BrowserContext, Page} from '@playwright/test';
 
 export async function signInAtDex(
   provider: Page,
@@ -27,6 +27,24 @@ export async function login(page: Page, account: string): Promise<void> {
   const provider = await tab;
   expect(await provider.evaluate(() => window.opener === null)).toBe(true);
   await signInAtDex(provider, account);
+}
+
+export async function signOut(tab: Page): Promise<void> {
+  await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
+  await tab
+    .getByRole('dialog')
+    .getByRole('button', {name: 'Sign out'})
+    .press('Enter');
+}
+
+export async function signOutElsewhere(context: BrowserContext): Promise<void> {
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await signOut(tab);
+  await expect(
+    tab.getByRole('status').filter({hasText: 'signed out'}),
+  ).toBeVisible();
+  await tab.close();
 }
 
 interface Person {
@@ -66,14 +84,13 @@ export async function person(page: Page): Promise<Person | null> {
 }
 
 export async function switchDexAccount(page: Page): Promise<Page> {
-  // Keep the app session while asking Dex to prompt for another account.
-  await page.context().clearCookies({domain: '127.0.0.1'});
+  const dexOnly = {domain: '127.0.0.1'};
+  await page.context().clearCookies(dexOnly);
   const tab = await page.context().newPage();
   await tab.goto('/api/session/login');
   return tab;
 }
 
-/** Signs in with another browser profile, which has cookies of its own. */
 export async function signedInProfile(
   browser: Browser,
   baseURL: string | undefined,
@@ -87,7 +104,6 @@ export async function signedInProfile(
   return page;
 }
 
-/** Gives this profile the app session of another, without telling any tab. */
 export async function takeSession(page: Page, from: Page): Promise<void> {
   const app = new URL(page.url()).origin;
   await page.context().addCookies(await from.context().cookies(app));

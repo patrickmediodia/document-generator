@@ -34,10 +34,10 @@ If the app asks you to sign in, select **Sign in**. Finish in the new tab,
 then return to the first one. If the page still asks you to sign in, select
 **Check again**.
 
-When the app detects that your session ended, it clears unsaved answers.
-Sign in again to start at home, even with the same account. If sign-in
-fails, try **Sign in** again. The app won’t repeat a download. Check your
-browser’s downloads before requesting another copy.
+When the app detects that you’ve been signed out, it clears unsaved
+answers. Sign in again to start at home, even with the same account. If
+sign-in fails, try **Sign in** again. The app won’t repeat a download.
+Check your browser’s downloads before you download another copy.
 
 Reloading the page, switching accounts or changing the server’s account
 key also discards unsaved answers. If the account changes while a form with
@@ -59,13 +59,13 @@ On a shared computer, follow these steps before you leave.
 
 1. Save the documents that you need, and wait for them to finish
    downloading.
-2. Select **Sign out** and confirm. This clears unsent answers in every open
-   tab in this profile. If the app cannot confirm sign-out, select
-   **Retry sign-out** in the tab where you started. In other tabs, select
+2. Select **Sign out** and confirm. This clears unsaved answers in every
+   open tab in this profile. If the app says **You may still be signed in**,
+   select **Try again** in the tab where you started. In other tabs, select
    **Check again** to see whether you’re still signed in. If another account
-   has signed in meanwhile, the retry opens that account instead.
-3. Sign out of your sign-in provider too. Signing out of the app
-   leaves that session open.
+   has signed in meanwhile, **Try again** opens that account instead.
+3. Sign out of your work account too. Signing out of the app leaves you
+   signed in there.
 4. Move or delete your downloaded files.
 5. Close the browser.
 
@@ -125,15 +125,23 @@ characters to open the full fingerprint.
 
 ## Preview a template
 
-Select a card to see the whole document as you uploaded it. The app uses a
+Select a card to see the whole document as you uploaded it, with its empty
+fields as boxes. The app uses a
 [converter](pdf.md) to prepare a PDF of it after upload. Opening a card reads
 that PDF without sending answers or saving a file.
 
 The preview and the thumbnail show what the file holds, and never your answers
 in the form:
 
-- The text, with each `{{name}}` as typed.
-- The text, date, choice or tick in each content control, and Word's prompts.
+- Each field without a value, as a shaded box with its name. For a `{{name}}`,
+  that is the name as typed. For a content control, it is the title, in place of
+  Word's prompt. Without a title, it is the label that the form shows. A control
+  that holds only `{{name}}` is without a value too.
+- The text, date, choice or tick that a content control holds.
+- Other text as typed, including `{{name}}` text that the form does not fill,
+  and the rare field that a box could not replace without changing other text,
+  such as one with hidden braces.
+- With more than 5,000 empty places, no boxes. Fields show as typed.
 - The result of each Word field as saved in the file, which can be old.
 - The number of each page and the total number of pages, as in "Page 2 of 3"
   (`PAGE` and `NUMPAGES` fields). These are worked out. Other numbers about
@@ -151,7 +159,7 @@ in the form:
   source not found".
 
 Lines and page breaks can differ from Word and from the document that you
-download.
+download, also because a box is not as wide as your answer.
 
 - To read later pages, scroll inside the preview. With a keyboard, Tab to the
   document and use Page Down or Page Up.
@@ -164,8 +172,11 @@ download.
 If the preview fails, the copy may still be in preparation, or, with sign-in
 on, too many previews may be loading at once. Choose **Try again** when you
 want to retry. You can still check the fingerprint and open
-the form. If you switch windows or the app can no longer verify the copy,
-the preview closes. Select the card again to reopen it.
+the form. If the app can no longer verify the copy, the preview closes. Select
+the card again to reopen it.
+
+Switching to another window or tab hides nothing. The thumbnails and an open
+preview stay on screen, also for someone else who can see it.
 
 ## Fill in a template
 
@@ -195,11 +206,12 @@ some places starts unticked and says so in the form.
   downloaded, the app asks whether to discard them or to keep editing. Discarded
   answers are gone, and the form opens fresh the next time.
 
-When you’re signed in, **Download requested** means the browser asked for
-the file. The browser can still block the download or you can cancel it.
-Check your browser’s downloads before closing the form or selecting **Try
-again**. The app still warns you before discarding answers because it
-cannot tell whether you saved the file.
+When you’re signed in, **Check your browser’s downloads for your
+document** means the browser asked for the file. The browser can still
+block the download or you can cancel it. Check your browser’s downloads
+before closing the form or selecting **Try again**. The app still warns you
+before discarding answers because it cannot tell whether you saved the
+file.
 
 With sign-in on, the app
 [limits downloads in progress](../deployment/containers.md#set-the-download-and-preview-limits)

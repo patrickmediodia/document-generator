@@ -21,6 +21,7 @@ from app import main
 from app.library import gallery_reader
 from app.processing import hourly
 from app.processing import uploads
+from authentication import members
 from authentication import provider
 
 
@@ -135,6 +136,9 @@ def test_account(
             assert response.status_code == 403
             assert response.headers["connection"] == "close"
             assert response.json()["code"] == "account_changed"
+            assert response.json()["message"] == (
+                "You are signed in with a different account. Reload the page."
+            )
             assert _person(site) == second
         response = site.request(method, path, headers=[tag])
         assert response.status_code in (200, 204, 422)
@@ -302,19 +306,8 @@ def test_refused_before_lookup(
 
 def _claimed(site: testclient.TestClient, path: str, choice: str) -> bytes:
     body = {"format": choice, "answers": {}}
-    with site.stream("POST", path, json=body) as response:
-        assert response.status_code == 200
-        stream = response.iter_bytes()
-        ready, identifier = next(stream).split()
-        assert ready == b"ready"
-        file = site.get(
-            "/api/downloads/" + identifier.decode(),
-            headers={
-                "sec-fetch-site": "same-origin",
-                "sec-fetch-mode": "navigate",
-                "sec-fetch-dest": "iframe",
-            },
-        )
+    with members.ready(site, path, body) as (file_path, stream):
+        file = site.get(file_path, headers=members.FRAME)
         assert list(stream) == [b"released\n"]
     return file.content
 
@@ -337,7 +330,7 @@ def test_guarded_saves(
             )
             path = f"/api/templates/{template.id}/documents"
             with (
-                converter_stand_in.converting(folders.paths[0]),
+                converter_stand_in.connected(folders.paths[0]),
                 mock.patch.object(
                     uploads, "read_within", wraps=uploads.read_within
                 ) as reader,
@@ -348,7 +341,6 @@ def test_guarded_saves(
                     side_effect=fastapi.Request.json,
                 ) as parser,
             ):
-                converter_stand_in.wait_for_converter(site)
                 reader.reset_mock()
                 parser.reset_mock()
                 for choice, start in (("word", b"PK"), ("pdf", b"%PDF")):

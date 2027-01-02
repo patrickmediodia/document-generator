@@ -8,6 +8,7 @@ import re
 import apps
 from fastapi import testclient
 import pytest
+from starlette import types
 
 from app import api_models
 from authentication import provider
@@ -46,6 +47,33 @@ def limit(
     """Sets both transfer limits for the next start."""
     for name, value in (("_PER_PERSON", per_person), ("", overall)):
         monkeypatch.setenv("DOCGEN_SIGNED_IN_TRANSFERS" + name, str(value))
+
+
+def scope(
+    site: testclient.TestClient,
+    method: str,
+    path: str,
+    headers: Mapping[str, str],
+) -> types.Scope:
+    """Describes this browser's request, for a test that answers it by hand.
+
+    Returns:
+        The request's ASGI scope.
+    """
+    sent = {
+        "host": "app.example.org",
+        "cookie": "__Host-session=" + site.cookies["__Host-session"],
+        **headers,
+    }
+    return {
+        "type": "http",
+        "method": method,
+        "scheme": "https",
+        "path": path,
+        "query_string": b"",
+        "headers": [(k.encode(), v.encode()) for k, v in sent.items()],
+        "state": dict(site.app_state),
+    }
 
 
 @contextlib.contextmanager

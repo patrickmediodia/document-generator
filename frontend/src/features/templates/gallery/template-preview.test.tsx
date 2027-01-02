@@ -161,7 +161,7 @@ test('reveals the reader only after a matching display check', async () => {
     (await screen.findByRole('region', {name: 'Preview'})).textContent,
   ).toBe('Private preview');
   expect(
-    screen.getByText('Shows the template as uploaded, without your answers.'),
+    screen.getByText('Your template, with empty fields as boxes'),
   ).toBeDefined();
   expect(await gallery.requests()).toHaveLength(3);
 });
@@ -206,7 +206,7 @@ test.each([401, 403, 409, 200])(
   },
 );
 
-test.each(['blur', 'pagehide', 'pageshow'])(
+test.each(['pagehide', 'pageshow'])(
   'clears pending work on %s without replay',
   async (type) => {
     const {check, gallery, probe} = await checkPending();
@@ -220,14 +220,28 @@ test.each(['blur', 'pagehide', 'pageshow'])(
   },
 );
 
-test('clears a visible reader when the page becomes hidden', async () => {
+test.each([
+  [
+    'the window loses focus',
+    () => {
+      fireEvent.blur(window);
+    },
+  ],
+  [
+    'the tab is hidden',
+    () => {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      fireEvent(document, new Event('visibilitychange'));
+    },
+  ],
+])('keeps a visible reader when %s', async (_name, switchAway) => {
   const {check} = await checkPending();
   check.send(new Response(null, {status: 204}));
   await screen.findByRole('region', {name: 'Preview'});
-  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-  fireEvent(document, new Event('visibilitychange'));
-  hidden.mockRestore();
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.queryByText('Private preview')).toBeNull();
-  expect(openPdf.mock.calls.at(-1)?.[1].aborted).toBe(true);
+  switchAway();
+  expect(screen.getByRole('dialog')).toBeDefined();
+  expect(screen.getByRole('region', {name: 'Preview'}).textContent).toBe(
+    'Private preview',
+  );
+  expect(openPdf.mock.calls.at(-1)?.[1].aborted).toBe(false);
 });

@@ -8,22 +8,22 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 import {expect} from '@playwright/test';
-import type {Page} from '@playwright/test';
+import type {BrowserContext, Page} from '@playwright/test';
 
 import {chooseFile, wordUpload} from '../helpers/files';
 import {errorStatus, test} from '../helpers/page-errors';
 import {login, person} from '../helpers/sign-in';
+import {field, openForm} from '../helpers/signed-in-form';
 
-/** Dex knows this address too, as it does the one that the other specs use. */
 const address = 'http://localhost:18579';
 
-/** A server of its own, which a test can stop and start. */
 class Server {
   readonly folder = mkdtempSync(join(tmpdir(), 'docgen-restart-'));
   written = '';
   private process: ChildProcess | undefined;
 
   async start(accountKey = process.env.DOCGEN_ACCOUNT_KEY_FILE ?? '') {
+    const ownProcessGroup = true;
     const started = spawn(
       'uv',
       [
@@ -45,8 +45,7 @@ class Server {
           DOCGEN_DATA_DIR: join(this.folder, 'library'),
           DOCGEN_ACCOUNT_KEY_FILE: accountKey,
         },
-        // Its own process group, so that stopping it leaves nothing behind.
-        detached: true,
+        detached: ownProcessGroup,
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     );
@@ -104,25 +103,25 @@ test.beforeEach(async ({page, context}) => {
   await page.goto('/');
 });
 
-test.afterEach(async () => server.stop());
+async function closeTabsBeforeStopping(context: BrowserContext) {
+  await Promise.all(context.pages().map(async (tab) => tab.close()));
+  await server.stop();
+}
+
+test.afterEach(async ({context}) => closeTabsBeforeStopping(context));
 
 test.afterAll(async () => server.remove());
-
-function field(page: Page) {
-  return page.getByRole('textbox', {name: 'Client'});
-}
 
 async function startForm(page: Page, name: string) {
   await login(page, 'member');
   await chooseFile(page, wordUpload(`${name}.docx`, `${name} {{Client}}`));
-  await page.getByRole('link', {name, exact: true}).click();
-  await page.getByRole('button', {name: 'Use this template'}).click();
+  await openForm(page, name);
   await field(page).fill('Unsent');
 }
 
 async function signInAgain(page: Page) {
   await expect(page.getByRole('alert')).toContainText(
-    'Unsaved answers were lost',
+    'unsaved answers were lost',
   );
   await expect(field(page)).toHaveCount(0);
   await page.context().clearCookies({domain: '127.0.0.1'});
@@ -143,7 +142,6 @@ const moments = [
   {
     moment: 'a return',
     submitted: 0,
-    // The session check says that nobody is signed in, and refuses nothing.
     status: undefined,
     find: async (page: Page) =>
       page.evaluate(() => window.dispatchEvent(new Event('focus'))),
@@ -178,7 +176,6 @@ for (const {moment, submitted, status, find} of moments) {
       const sameAccount = (await person(page))?.tag === tag;
       expect(sameAccount).toBe(true);
       expect(submissions).toBe(submitted);
-      // The server's own output names nobody and holds no answer.
       const secrets = [tag, 'Unsent', 'Sam', 'example.org'];
       expect(secrets.some((text) => server.written.includes(text))).toBe(false);
     });

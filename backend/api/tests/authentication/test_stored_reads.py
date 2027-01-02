@@ -25,11 +25,8 @@ from authentication import members
 from authentication import provider
 
 _PDF = b"%PDF-1.7\n" + bytes(600_000) + b"%%EOF"
-_OWN = (
-    "You already have several previews loading. Wait for one to finish, then "
-    "try again."
-)
-_EVERYONE = "Many previews are being sent. Try again later."
+_OWN = "You have too many previews loading. Try again when one finishes."
+_EVERYONE = "Too many previews are loading. Try again later."
 _KINDS = ("preview", "thumbnail")
 _EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
@@ -104,19 +101,9 @@ class _Reading:
         self._gone = asyncio.Event()
         self._asked = False
         headers = _marker(kind) | {
-            "host": "app.example.org",
-            "cookie": "__Host-session=" + site.cookies["__Host-session"],
-            "x-document-account": site.headers["X-Document-Account"],
+            "x-document-account": site.headers["X-Document-Account"]
         }
-        scope: types.Scope = {
-            "type": "http",
-            "method": "GET",
-            "scheme": "https",
-            "path": f"{template}/{kind}",
-            "query_string": b"",
-            "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
-            "state": dict(site.app_state),
-        }
+        scope = members.scope(site, "GET", f"{template}/{kind}", headers)
         self.task = self._portal.start_task_soon(
             site.app, scope, self._receive, self._send
         )
@@ -137,7 +124,6 @@ class _Reading:
         else:
             self.received.extend(message["body"])
             self.blocked.set()
-            # A refusal is read whole, so that a failing test ends.
             if self.status == 200:
                 await self._resume.wait()
 
@@ -289,11 +275,19 @@ def _one_place(monkeypatch: pytest.MonkeyPatch) -> None:
     members.limit(monkeypatch, 1, 1)
 
 
+def _sign_in_near_expiry(
+    site: testclient.TestClient, issuer: provider.Provider, seconds_left: int
+) -> None:
+    auth_time = int(time.time()) - 43200 + seconds_left
+    issuer.claims["auth_time"] = min(issuer.now, auth_time)
+    members.sign_in(site, issuer)
+
+
 @pytest.mark.usefixtures("one_place")
 @pytest.mark.parametrize("kind", _KINDS)
 @pytest.mark.parametrize(
     "case",
-    [(_sign_out, 43200), (_back_channel, 43200), (_wait, 2)],
+    [(_sign_out, 43200), (_back_channel, 43200), (_wait, 5)],
     ids=["sign-out", "back-channel logout", "expiry"],
 )
 def test_session_ends_during_a_stalled_send(
@@ -307,9 +301,8 @@ def test_session_ends_during_a_stalled_send(
 ) -> None:
     """Stops a reader who takes nothing, and frees the only place."""
     end, seconds_left = case
-    issuer.claims["auth_time"] = issuer.now - 43200 + seconds_left
     with members.started(data_directory) as site:
-        members.sign_in(site, issuer)
+        _sign_in_near_expiry(site, issuer, seconds_left)
         reading = _Reading(site, template, kind)
         assert reading.status == 200
         sent = len(reading.received)
@@ -484,6 +477,15 @@ def _stalled(
             resume.set()
 
 
+def _expect_one_free_place(
+    site: testclient.TestClient, template: str, kind: str
+) -> None:
+    last = _Reading(site, template, kind)
+    assert last.status == 200
+    _refused(_get(site, template, kind), 503, "server_busy")
+    last.leave()
+
+
 @pytest.mark.usefixtures("one_place")
 @pytest.mark.parametrize(
     "ending", ["leave", "sign-out", "failed read", "leave, then time limit"]
@@ -519,11 +521,7 @@ def test_abandoned_read_keeps_its_place(
             _refused(_get(site, template, kind), 503, "server_busy")
             resume.set()
             assert futures.wait([reading.task], timeout=10).done
-        # The place came back once: one read fits, and no second one.
-        last = _Reading(site, template, kind)
-        assert last.status == 200
-        _refused(_get(site, template, kind), 503, "server_busy")
-        last.leave()
+        _expect_one_free_place(site, template, kind)
 
 
 @pytest.mark.parametrize("kind", _KINDS)

@@ -26,13 +26,11 @@ async function openAs(page: Page, name: string, width: number) {
   return bar;
 }
 
-/** The greeting, shown or not, around the name. */
 function greetingOf(bar: Locator, name: string) {
   return bar.getByText(`Hi, ${name}`, {exact: true});
 }
 
-/** How many lines the text takes, and whether any of it is cut off. */
-async function fit(label: Locator) {
+async function linesAndCut(label: Locator) {
   return label.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -60,7 +58,7 @@ test('keeps the title and a short name alone on one line at 320px', async ({
 
   await expect(greeting).toHaveText('Demo', {useInnerText: true});
   for (const label of [bar.getByText(app.appName, {exact: true}), greeting]) {
-    expect(await fit(label)).toStrictEqual({lines: 1, cut: false});
+    expect(await linesAndCut(label)).toStrictEqual({lines: 1, cut: false});
   }
 });
 
@@ -70,7 +68,7 @@ for (const name of ['Demo '.repeat(40).trim(), 'שלום '.repeat(40).trim()]) {
   }) => {
     const bar = await openAs(page, name, 1280);
 
-    expect(await fit(greetingOf(bar, name))).toMatchObject({cut: true});
+    expect(await linesAndCut(greetingOf(bar, name))).toMatchObject({cut: true});
     expect((await bar.boundingBox())?.height).toBeLessThan(80);
   });
 }

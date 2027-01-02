@@ -12,17 +12,9 @@ import {
   text,
 } from '@/features/form/form.test-helper';
 import {later} from '@/lib/api-answers.test-helper';
+import {signedIn} from '@/lib/session.test-helper';
 
 afterEach(resetApp);
-
-const person = {
-  name: 'Sam',
-  account_tag: 'a'.repeat(64),
-  is_administrator: false,
-};
-function signedIn() {
-  return Response.json({sign_in: true, person});
-}
 
 function signedOut() {
   return Response.json({sign_in: true, person: null});
@@ -36,7 +28,6 @@ async function expectTitle(title: string) {
   await expect.poll(() => document.title, {timeout: 4000}).toBe(title);
 }
 
-/** A form that is open under a session whose next answers can be replaced. */
 async function openForm() {
   let session: () => Response | Promise<Response> = signedIn;
   renderApp(library([text('Name')]), `/templates/${templateId}`, () =>
@@ -65,7 +56,7 @@ test('names the failed check, and the form again after a retry', async () => {
   fireEvent.focus(window);
   await expect
     .poll(() => document.title, {timeout: 4000})
-    .toBe(named('Couldn’t check your session'));
+    .toBe(named('Couldn’t check your sign-in'));
   answer(signedIn);
   fireEvent.click(screen.getByRole('button', {name: 'Check again'}));
   await expect.poll(() => document.title, {timeout: 4000}).toBe(named('Offer'));
@@ -106,7 +97,7 @@ test('names each step of a sign-out that first fails', async () => {
     .poll(() => document.title, {timeout: 4000})
     .toBe(named('Sign-out failed'));
   answer = Promise.resolve(new Response(null, {status: 204}));
-  fireEvent.click(screen.getByRole('button', {name: 'Retry sign-out'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
   await screen.findByText(/You’re signed out/u);
   await expect
     .poll(() => document.title, {timeout: 4000})

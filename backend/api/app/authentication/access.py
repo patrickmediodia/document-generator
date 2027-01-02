@@ -107,8 +107,7 @@ def _denial(
     request: fastapi.Request, site: installation.Installation
 ) -> fastapi.Response | None:
     path = request.scope["path"]
-    # A path with a line break still reaches its route, but no rule below
-    # that matches on the path.
+    # Security: a path with a line break routes, but escapes the rules below.
     if _CONTROL.search(path):
         return fastapi.Response(status_code=404)
     if path == "/api/health" and request.method == "GET":
@@ -147,7 +146,7 @@ def _check_account(
     ):
         return exception_handlers.refusal(
             api_models.ErrorCode.ACCOUNT_CHANGED,
-            "The signed-in account changed. Open the page again.",
+            "You are signed in with a different account. Reload the page.",
             403,
         )
     request.state.session = session

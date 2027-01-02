@@ -54,7 +54,7 @@ for (const viewport of [
     );
     await page.goto('/');
     const request = await session;
-    await checkWait(page, 'Checking your session…', polite);
+    await checkWait(page, 'Checking your sign-in…', polite);
 
     const person = {
       name: 'Sam',

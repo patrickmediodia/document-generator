@@ -57,16 +57,12 @@ class _Status(fastapi.Response):
         self._outputs = outputs
         self._output = output
 
-    async def _disconnect(self, request: fastapi.Request) -> None:
-        await departure.wait(request)
-        self._outputs.withdraw(self._output)
-
     async def __call__(
         self, scope: types.Scope, receive: types.Receive, send: types.Send
     ) -> None:
         output = self._output
         leaving = asyncio.create_task(
-            self._disconnect(fastapi.Request(scope, receive))
+            departure.wait(fastapi.Request(scope, receive))
         )
         ended = asyncio.create_task(output.owner.ended.wait())
         claimed = asyncio.create_task(output.claimed.wait())
@@ -127,8 +123,7 @@ class Delivery:
 
 async def reserve(
     template_id: uuid.UUID,
-    # FastAPI calls this only for a body that matches the schema, so that no
-    # other body takes a place.
+    # FastAPI calls this for a valid body only, so that no other takes a place.
     document: api_models.DocumentRequest,
     request: fastapi.Request,
     library: dependencies.LibraryDep,

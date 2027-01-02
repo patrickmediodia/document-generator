@@ -12,7 +12,6 @@ staticClients:
     secret: dex-trial-only
     redirectURIs:
       - http://localhost:18557/api/session/callback
-      # A server that a test restarts.
       - http://localhost:18579/api/session/callback
     backchannelLogoutURI: http://localhost:18557/api/session/backchannel-logout
 enablePasswordDB: true
