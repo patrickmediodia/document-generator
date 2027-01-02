@@ -50,7 +50,6 @@ export function useTemplateMutation<Data>({
     onSuccess,
     onError(error, template) {
       const failure = failureOf(error);
-      // A cancelled change was never sent, so there is nothing to report.
       if (failure.kind !== 'cancelled') {
         onError(failure, template);
       }

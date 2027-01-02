@@ -39,11 +39,11 @@ const useStyles = makeStyles({
 function Workspace({
   signedIn,
   open,
-  openedBy,
+  openedByCheck,
 }: {
   signedIn: boolean;
   open: boolean;
-  openedBy: number;
+  openedByCheck: number;
 }): ReactElement {
   const [queryClient] = useState(createQueryClient);
   const [router] = useState(() => createAppRouter(queryClient));
@@ -58,7 +58,7 @@ function Workspace({
       type: 'active',
       queryKey: binQuery.queryKey,
     });
-  }, [signedInClient, openedBy]);
+  }, [signedInClient, openedByCheck]);
   return (
     <QueryClientProvider client={queryClient}>
       <SignedInContext value={signedIn}>
@@ -78,7 +78,6 @@ export function App(): ReactElement {
   const [session] = useState(() => new TabSession());
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   const open = state.phase === 'open';
-  // A form stays, hidden, while its account cannot be checked.
   const keepsAnswers = !open && state.person !== null && holdsAnswers();
   useAskBeforeLeaving(keepsAnswers);
 
@@ -101,7 +100,7 @@ export function App(): ReactElement {
               <Workspace
                 key={state.generation}
                 open={open}
-                openedBy={state.openedBy}
+                openedByCheck={state.openedByCheck}
                 signedIn={state.person !== null}
               />
             )}

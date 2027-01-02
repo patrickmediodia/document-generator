@@ -72,7 +72,6 @@ async function claim(
   id: string,
   {signal, active, verify}: Handoff & {active: AbortSignal},
 ) {
-  // A terminal status before navigation cannot confirm this request.
   const first = reader.read();
   if (!(await Promise.race([first.then(() => false), verify(active)]))) {
     throw new Error('Download not ready');
@@ -87,7 +86,7 @@ async function claim(
       throw new Error('Unconfirmed download');
     }
     active.throwIfAborted();
-    // Authorization can precede the browser receiving the attachment headers.
+    // The frame stays: the browser may not have the attachment headers yet.
     signal.addEventListener('abort', () => frame.remove(), {once: true});
   } catch (error) {
     frame.remove();

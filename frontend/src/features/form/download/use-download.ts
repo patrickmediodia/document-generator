@@ -129,7 +129,7 @@ function useDocument({
 }: Omit<DownloadTarget, 'restored'> & {report: (outcome: Outcome) => void}) {
   const sentRef = useRef<AbortController>(null);
   const cancel = useCallback(() => sentRef.current?.abort(), []);
-  // Unlike an effect, this is not cleaned up when a failed check hides the form.
+  // React cleans up no insertion effect when it only hides the form.
   useInsertionEffect(() => cancel, [cancel]);
   const client = useQueryClient();
   const mutationKey = ['document', templateId];
@@ -168,7 +168,6 @@ function useDocument({
       if (unanswered) {
         recheck?.();
       }
-      // Cancelled here means that a failed check kept the file from being saved.
       report(
         unanswered || failure.kind === 'cancelled'
           ? {kind: 'uncertain'}
@@ -213,7 +212,6 @@ export function useDownload({
   } = useLatestMessage<Outcome>(
     restored ?? (wereCleared() ? {kind: 'accountChanged'} : undefined),
   );
-  // The form says it once.
   useEffect(forgetCleared, []);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
