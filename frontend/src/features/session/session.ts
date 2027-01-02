@@ -320,7 +320,8 @@ export class TabSession {
     if (changed) {
       this.leaveWork();
     }
-    if (this.inactive) {
+    const sameAccountLeftBehind = this.inactive && !changed;
+    if (sameAccountLeftBehind) {
       return;
     }
     if (this.startAtHome) {

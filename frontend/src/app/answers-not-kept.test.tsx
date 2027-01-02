@@ -13,6 +13,7 @@ import {
   text,
 } from '@/features/form/form.test-helper';
 import {formTemplateQuery} from '@/features/form/form-template-query';
+import {holdsAnswers} from '@/lib/answers-at-risk';
 import {person} from '@/lib/session.test-helper';
 
 import {createQueryClient} from './query-client';
@@ -82,6 +83,23 @@ test('keeps no answer once the form is closed', async () => {
   await goTo('/');
 
   await waitFor(() => expect(keptBy(client)).not.toContain(answer));
+});
+
+test('lets go of the form and its answers when the session ends', async () => {
+  let found: typeof person | null = person;
+  const address = `/templates/${templateId}`;
+  renderApp(library([text('Client')]), address, () =>
+    Response.json({sign_in: true, person: found}),
+  );
+  const field = await screen.findByRole('textbox', {name: 'Client'});
+  fireEvent.change(field, {target: {value: answer}});
+  found = null;
+  fireEvent.focus(window);
+  await screen.findByRole('link', {name: /^Sign in/u});
+
+  window.history.replaceState(null, '', address);
+
+  expect(holdsAnswers()).toBe(false);
 });
 
 test('clears private queries on expiry', async () => {

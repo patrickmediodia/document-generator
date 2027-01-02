@@ -102,8 +102,9 @@ not start. A full queue or a full pool gives 503 `server_busy` for the next
 request of that kind.
 
 With sign-in on, the default limits in full use need an estimated 9.9 GiB by
-the formula above, within the default 10 GiB. This was not measured. With 5 GiB and four fills, set `DOCGEN_SIGNED_IN_TRANSFERS=7`. The
-app does not check this. If you set `DOCGEN_SIGNED_IN_TRANSFERS` below 5, lower
+the formula above, within the default 10 GiB. This was not measured. With
+5 GiB and four fills, set `DOCGEN_SIGNED_IN_TRANSFERS=7`. The app does not
+check this. If you set `DOCGEN_SIGNED_IN_TRANSFERS` below 5, lower
 `DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` too, or the app does not start. Above
 about 40 transfers, other requests can slow down. All open connections together
 must stay below 400, or every request is refused. A signed-in download uses

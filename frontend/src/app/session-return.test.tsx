@@ -8,7 +8,6 @@ import {
   hasFocus,
   wordFile,
 } from '@/features/templates/gallery.test-helper';
-import {holdsAnswers} from '@/lib/answers-at-risk';
 import {
   goTo,
   listResponse,
@@ -283,6 +282,22 @@ test('asks before leaving, and says answers are kept, while a failed check hides
   );
 });
 
+test('keeps the answers at risk when a second check fails too', async () => {
+  const page = open(form);
+  await typeName();
+  const again = await failedCheck(page);
+  page.answerNextCheck(Response.error());
+
+  fireEvent.click(again);
+  await page.requests();
+
+  await screen.findByRole('button', {name: 'Check again'});
+  expect(leaving()).toBe(true);
+  expect(screen.getByRole('alert').textContent).toContain(
+    'Your answers are still here.',
+  );
+});
+
 async function downloadCutOff() {
   const made = later();
   let reads = 0;
@@ -547,17 +562,6 @@ test('reports nothing cleared for another account after answers were discarded',
   expect(screen.queryByText(changedNotice)).toBeNull();
 });
 
-test('lets go of the form and its answers when the session ends', async () => {
-  const page = open(form);
-  await typeName();
-  page.leaveAndReturn()(sessionOf(null));
-  await screen.findByRole('link', {name: /^Sign in/u});
-
-  window.history.replaceState(null, '', form);
-
-  expect(holdsAnswers()).toBe(false);
-});
-
 async function signInElsewhereWhileAway(account: typeof person) {
   const page = open(form);
   const field = await typeName();
@@ -567,12 +571,12 @@ async function signInElsewhereWhileAway(account: typeof person) {
   return {page, field};
 }
 
-test('clears a window left behind when another account signs in elsewhere', async () => {
-  await signInElsewhereWhileAway(other);
+test('clears a window left behind and opens it for another account that signed in elsewhere', async () => {
+  const {field} = await signInElsewhereWhileAway(other);
 
-  await expect
-    .poll(() => screen.queryByRole('textbox', {name: 'Name'}))
-    .toBeNull();
+  await screen.findByText('Alex');
+  expect(field.isConnected).toBe(false);
+  expect((await nameField()).value).toBe('');
   const {name} = person;
   expect(screen.queryByText(name, {exact: false})).toBeNull();
 });

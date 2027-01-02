@@ -1,4 +1,4 @@
-/* Checks the placement and announcement of pending session messages. */
+/* Checks the placement and announcement of session waits and refusals. */
 import {expect} from '@playwright/test';
 import type {Page, Route} from '@playwright/test';
 import app from '../../../frontend/src/app-name.json' with {type: 'json'};

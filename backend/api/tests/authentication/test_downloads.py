@@ -674,6 +674,9 @@ async def _hang_up(message: types.Message) -> None:
         raise OSError("made-up failure")
 
 
+_HELD_BY_LIST_AND_ARGUMENT = 2
+
+
 @pytest.mark.parametrize(
     "send", [_stall, _hang_up], ids=["stalled", "failed send"]
 )
@@ -694,8 +697,8 @@ def test_abandoned_download_lets_go_of_the_file(
         claimed = claim(outputs, identifier, owner)
         if not claimed:
             return None
-        # Larger than one piece of the transfer.
-        data = claimed[1].data + bytes(200_000)
+        more_than_one_piece = bytes(200_000)
+        data = claimed[1].data + more_than_one_piece
         files.append(data)
         return claimed[0], dataclasses.replace(claimed[1], data=data)
 
@@ -709,8 +712,7 @@ def test_abandoned_download_lets_go_of_the_file(
             assert list(stream) == [b"released\n"]
             assert transfer.exception(timeout=5)
             del transfer
-        # The list and the argument of the count.
-        assert sys.getrefcount(files[0]) == 2
+        assert sys.getrefcount(files[0]) == _HELD_BY_LIST_AND_ARGUMENT
     finally:
         gc.enable()
 
@@ -742,7 +744,7 @@ def test_abandoned_status_lets_go_of_the_file(
         save = site.portal.start_task_soon(_post, site, url, _take_nothing)
         assert save.exception(timeout=10)
         del save
-        assert sys.getrefcount(files[0]) == 2
+        assert sys.getrefcount(files[0]) == _HELD_BY_LIST_AND_ARGUMENT
     finally:
         gc.enable()
 

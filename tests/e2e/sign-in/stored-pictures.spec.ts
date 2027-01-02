@@ -268,15 +268,18 @@ test('keeps an open preview and its focus through a sign-in to the same account,
   expect(await drawnCanvases(page)).toBeGreaterThan(0);
 });
 
-test('clears a window left behind on a sign-in to another account', async ({
+test('clears a window left behind and opens it for another account, without focus', async ({
   page,
   browserName,
 }) => {
   await openPreviewAndSwitchAway(page, `Another ${browserName}`);
+  const dialog = page.getByRole('dialog');
+  const replaced = await dialog.elementHandle();
   await signInElsewhere(page, 'other');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('First page')).toBeHidden();
-  await expect.poll(async () => visibleCanvases(page)).toBe(0);
+  await expect
+    .poll(async () => replaced.evaluate((node) => node.isConnected))
+    .toBe(false);
+  await expect(page.getByRole('heading', {name: 'Templates'})).toBeVisible();
 });
 
 async function saveWordFileOnce(page: Page, name: string) {

@@ -4,7 +4,7 @@ import {useImperativeHandle, useInsertionEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 import {useForm} from 'react-hook-form';
 
-import {forgetAnswers} from '@/lib/answers-at-risk';
+import {forgetAnswers, keepLastAnswersCheck} from '@/lib/answers-at-risk';
 import {isUnsaved, startValues} from './answers';
 import type {FormValues} from './answers';
 import {CloseQuestion} from './close-question';
@@ -50,14 +50,17 @@ interface TemplateFormProps {
   restored: BinOutcome | undefined;
 }
 
-/** Answers Close's question, and drops the answers' check with the form. */
+/** Answers Close's question, and keeps the answers' check while it lives. */
 function useCloseCheck(
   checkRef: Closing['checkRef'],
   isAtRisk: () => boolean,
 ): void {
   // React cleans up no insertion effect when it only hides the form.
   useInsertionEffect(() => forgetAnswers, []);
-  useImperativeHandle(checkRef, () => isAtRisk);
+  useImperativeHandle(checkRef, () => {
+    keepLastAnswersCheck(isAtRisk);
+    return isAtRisk;
+  });
 }
 
 /** A date box can hold part of a date before the form knows about it. */
