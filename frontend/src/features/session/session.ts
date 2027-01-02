@@ -310,7 +310,7 @@ export class TabSession {
   }
 
   private leaveWork() {
-    if (this.inactive || this.state.person) {
+    if (this.state.person) {
       this.discard('checking');
     }
   }

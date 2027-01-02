@@ -78,6 +78,10 @@ delivery. Active fills plus waiting places give 60 places by default. The
 | `DOCGEN_SIGNED_IN_TRANSFERS` | Signed-in transfers of each kind | 1 or more | 20 |
 | `DOCGEN_SIGNED_IN_TRANSFERS_PER_PERSON` | The same for one person | 1 or more | 5 |
 
+The app container's `pids_limit`, 128 in
+[compose.yaml](../../docker/compose.yaml), also limits how many fills can run.
+Raise it when you raise `DOCGEN_ACTIVE_FILLS`.
+
 Values above the defaults were not measured. To estimate the memory for the
 largest files, add 1.5 GiB, 0.5 GiB for each fill and 0.07 GiB for each place
 in `DOCGEN_SIGNED_IN_TRANSFERS`, then divide by 0.8. Leave room for the

@@ -491,11 +491,12 @@ def _without_cycle_collector() -> Iterator[None]:
 def _files_held() -> int:
     # anyio's worker thread drops what it worked on only after it reports.
     deadline = time.monotonic() + 5
-    while held := sum(
-        isinstance(kept, gallery_reader.Preview) for kept in gc.get_objects()
-    ):
-        if time.monotonic() > deadline:
-            break
+    while (
+        held := sum(
+            isinstance(kept, gallery_reader.Preview)
+            for kept in gc.get_objects()
+        )
+    ) and time.monotonic() < deadline:
         time.sleep(0.01)
     return held
 

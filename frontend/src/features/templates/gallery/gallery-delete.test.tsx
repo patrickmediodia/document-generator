@@ -270,6 +270,7 @@ test('does not claim to know what an unanswered deletion did', async () => {
   // The list is asked for again, so that it shows what happened.
   await waitFor(() => expect(card()).toBeNull());
   expect(await requests()).toHaveLength(3);
+  expect(screen.getByRole('button', {name: 'Try again'})).toBeDefined();
   // The card that had focus is gone with that answer.
   await waitFor(() =>
     expect(hasFocus(screen.getByRole('heading', {level: 1}))).toBe(true),

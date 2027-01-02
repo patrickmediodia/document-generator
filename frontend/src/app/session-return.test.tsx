@@ -259,6 +259,25 @@ test.each([
     .toBe(false);
 });
 
+test('keeps the question about a template that another member restored meanwhile', async () => {
+  let isBinned = true;
+  const {requests} = renderApp(
+    () => (isBinned ? binned() : Response.json({templates: []})),
+    '/recycle-bin',
+    signedIn,
+  );
+  await press('Delete for good: Offer');
+  const dialog = await screen.findByRole('alertdialog');
+  isBinned = false;
+
+  fireEvent.blur(window);
+  fireEvent.focus(window);
+
+  await expect.poll(async () => (await requests()).length).toBe(2);
+  await requests();
+  expect(dialog.isConnected).toBe(true);
+});
+
 function leaving() {
   const event = new Event('beforeunload', {cancelable: true});
   window.dispatchEvent(event);
