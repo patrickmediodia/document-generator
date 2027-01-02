@@ -630,7 +630,7 @@ test('checks browser downloads before a manual retry on a narrow screen', async 
   await page.reload();
   await page.setViewportSize({width: 320, height: 568});
   await expect(page.getByRole('main')).toContainText(
-    'Protect your downloads folder',
+    'Download your document before you leave.',
   );
   await startForm(page, `Handoff ${browserName}`);
   const count = await expireFirstRequest(page);
