@@ -280,13 +280,28 @@ def test_stale_client(
 
 @pytest.mark.usefixtures("two_places")
 def test_disconnect(site: testclient.TestClient, template: str) -> None:
-    """Dropping the open stream cancels its claim and frees its place."""
-    for _ in range(3):
-        with members.ready(site, template + "/documents") as (path, _):
-            pass
-        _refused(
-            site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
-        )
+    """A caller that leaves the open stream can no longer claim its file."""
+    ready: queue.SimpleQueue[str] = queue.SimpleQueue()
+    gone = asyncio.Event()
+
+    async def leave_once_ready(message: types.Message) -> None:
+        line = message.get("body", b"")
+        if line.startswith(b"ready "):
+            ready.put(line.split()[1].decode())
+            gone.set()
+
+    assert site.portal
+    # TestClient cancels a request that it stops reading, so that the app never
+    # gets the message that a server sends it.
+    save = site.portal.start_task_soon(
+        _post, site, template + "/documents", leave_once_ready, gone
+    )
+    path = "/api/downloads/" + ready.get(timeout=10)
+    # Ends before the claim time would, which also withdraws the file.
+    save.result(timeout=downloads.CLAIM_SECONDS / 2)
+    _refused(
+        site.get(path, headers=members.FRAME), 404, "attachment_unavailable"
+    )
 
 
 @pytest.mark.usefixtures("two_places")
@@ -316,13 +331,13 @@ def test_logout(
             pass
 
 
-async def _save(
+async def _post(
     site: testclient.TestClient,
     url: str,
-    ready: queue.SimpleQueue[str],
-    resume: threading.Event,
+    send: types.Send,
+    gone: asyncio.Event | None = None,
 ) -> None:
-    """Posts a save whose stream stays on its first line until told."""
+    """Posts a save whose stream the test receives, and may leave."""
     requests: list[types.Message] = [
         {"type": "http.request", "body": json.dumps(members.ANSWERS).encode()}
     ]
@@ -330,41 +345,31 @@ async def _save(
     async def receive() -> types.Message:
         if requests:
             return requests.pop()
-        await asyncio.Event().wait()
-        raise AssertionError
-
-    async def send(message: types.Message) -> None:
-        line = message.get("body", b"")
-        if line.startswith(b"ready "):
-            ready.put(line.split()[1].decode())
-            await concurrency.run_in_threadpool(resume.wait, 10)
+        await (gone or asyncio.Event()).wait()
+        return {"type": "http.disconnect"}
 
     headers = {
-        "host": "app.example.org",
         "origin": provider.ADDRESS,
-        "cookie": "__Host-session=" + site.cookies["__Host-session"],
         "x-document-account": site.headers["X-Document-Account"],
         "content-type": "application/json",
     }
-    scope: types.Scope = {
-        "type": "http",
-        "method": "POST",
-        "scheme": "https",
-        "path": url,
-        "query_string": b"",
-        "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
-        "state": dict(site.app_state),
-    }
-    await site.app(scope, receive, send)
+    await site.app(members.scope(site, "POST", url, headers), receive, send)
 
 
 def test_claim_once(site: testclient.TestClient, template: str) -> None:
     """A second claim gets nothing, even before the save's stream goes on."""
     ready: queue.SimpleQueue[str] = queue.SimpleQueue()
     resume = threading.Event()
+
+    async def hold_first_line(message: types.Message) -> None:
+        line = message.get("body", b"")
+        if line.startswith(b"ready "):
+            ready.put(line.split()[1].decode())
+            await concurrency.run_in_threadpool(resume.wait, 10)
+
     assert site.portal
     save = site.portal.start_task_soon(
-        _save, site, template + "/documents", ready, resume
+        _post, site, template + "/documents", hold_first_line
     )
     path = "/api/downloads/" + ready.get(timeout=10)
     assert site.get(path, headers=members.FRAME).status_code == 200
@@ -555,7 +560,7 @@ def test_logs(
     """Keeps private details out of server logs and status headers."""
     caplog.clear()
     with (
-        caplog.at_level(logging.DEBUG, logger="uvicorn"),
+        caplog.at_level(logging.DEBUG),
         members.ready(site, template + "/documents") as (path, stream),
     ):
         file = site.get(path, headers=members.FRAME)
@@ -584,20 +589,9 @@ async def _fetch(
     async def receive() -> types.Message:
         return {"type": "http.request", "body": b""}
 
-    headers = members.FRAME | {
-        "host": "app.example.org",
-        "cookie": "__Host-session=" + site.cookies["__Host-session"],
-    }
-    scope: types.Scope = {
-        "type": "http",
-        "method": "GET",
-        "scheme": "https",
-        "path": path,
-        "query_string": b"",
-        "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
-        "state": dict(site.app_state),
-    }
-    await site.app(scope, receive, send)
+    await site.app(
+        members.scope(site, "GET", path, members.FRAME), receive, send
+    )
 
 
 async def _stall(message: types.Message) -> None:
@@ -671,6 +665,35 @@ def test_stalled_send(
         )
     with members.ready(site, url), members.ready(site, url):
         pass
+
+
+@pytest.mark.parametrize("line", [b"ready ", b"expired"])
+def test_unread_status(
+    issuer: provider.Provider,
+    data_directory: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    line: bytes,
+) -> None:
+    """A caller that takes no status line in time loses its place."""
+    members.limit(monkeypatch, 1, 1)
+    monkeypatch.setattr(downloads, "CLAIM_SECONDS", 0.2)
+    monkeypatch.setattr(downloads, "SEND_SECONDS", 0.05)
+
+    async def never_take(message: types.Message) -> None:
+        if message.get("body", b"").startswith(line):
+            await asyncio.Event().wait()
+
+    with members.started(data_directory) as site:
+        url = _upload(site, issuer) + "/documents"
+        assert site.portal
+        save = site.portal.start_task_soon(_post, site, url, never_take)
+        try:
+            assert isinstance(save.exception(timeout=5), TimeoutError)
+        finally:
+            # Lets a test that fails end too.
+            save.cancel()
+        with members.ready(site, url):
+            pass
 
 
 def test_reserved_name(

@@ -104,19 +104,9 @@ class _Reading:
         self._gone = asyncio.Event()
         self._asked = False
         headers = _marker(kind) | {
-            "host": "app.example.org",
-            "cookie": "__Host-session=" + site.cookies["__Host-session"],
-            "x-document-account": site.headers["X-Document-Account"],
+            "x-document-account": site.headers["X-Document-Account"]
         }
-        scope: types.Scope = {
-            "type": "http",
-            "method": "GET",
-            "scheme": "https",
-            "path": f"{template}/{kind}",
-            "query_string": b"",
-            "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
-            "state": dict(site.app_state),
-        }
+        scope = members.scope(site, "GET", f"{template}/{kind}", headers)
         self.task = self._portal.start_task_soon(
             site.app, scope, self._receive, self._send
         )
