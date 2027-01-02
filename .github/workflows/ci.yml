@@ -254,15 +254,15 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  backend:
-    name: Tests / backend
-    outputs:
+  backend1:
+    name: Tests / backend 1
+    outputs: &backend-outputs
       report: ${{ steps.upload.outputs.artifact-id }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The tests of the database operations run on Postgres too, and fail in CI
     # if it is not there. The app does not use it.
-    services:
+    services: &postgres
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
@@ -275,25 +275,38 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DOCGEN_TEST_POSTGRES_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
-    steps:
+      SHARD: '1'
+      DOCGEN_TEST_POSTGRES_URL: &postgres-url postgresql+psycopg://postgres:postgres@localhost:5432/postgres
+    steps: &backend-steps
       - *checkout
       - *setup-node
       - *setup-uv
       - *install-frontend
       - *install-backend
-      - run: ./scripts/test-unit.sh backend
+      - run: ./scripts/test-unit.sh backend "$SHARD/2"
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-backend-${{ github.run_attempt }}
+          name: coverage-backend-${{ env.SHARD }}-${{ github.run_attempt }}
           path: coverage/backend
           retention-days: 7
           if-no-files-found: error
+          include-hidden-files: true
+
+  backend2:
+    name: Tests / backend 2
+    outputs: *backend-outputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services: *postgres
+    env:
+      SHARD: '2'
+      DOCGEN_TEST_POSTGRES_URL: *postgres-url
+    steps: *backend-steps
 
   unit:
     name: Tests / unit
-    needs: [page, backend]
+    needs: [page, backend1, backend2]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -302,9 +315,11 @@ jobs:
       - run: ./scripts/ci/require-unit-reports.sh
         env:
           PAGE: ${{ needs.page.result }}
-          BACKEND: ${{ needs.backend.result }}
+          BACKEND1: ${{ needs.backend1.result }}
+          BACKEND2: ${{ needs.backend2.result }}
           PAGE_ID: ${{ needs.page.outputs.report }}
-          BACKEND_ID: ${{ needs.backend.outputs.report }}
+          BACKEND1_ID: ${{ needs.backend1.outputs.report }}
+          BACKEND2_ID: ${{ needs.backend2.outputs.report }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.page.outputs.report }}
@@ -312,9 +327,18 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.backend.outputs.report }}
-          path: coverage/backend
+          artifact-ids: ${{ needs.backend1.outputs.report }}
+          path: shards/1
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.backend2.outputs.report }}
+          path: shards/2
+          merge-multiple: true
+      - run: python3 scripts/ci/check_unit_shards.py shards/1 shards/2
+      - *setup-uv
+      - *install-backend
+      - run: ./scripts/ci/combine-coverage.sh shards
       - run: python3 scripts/ci/summarize_coverage.py coverage >>"${GITHUB_STEP_SUMMARY}"
       - id: combined
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

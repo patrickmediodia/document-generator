@@ -66,7 +66,32 @@ def test_unit_modes(
     assert result.stdout.splitlines() == commands
 
 
-@pytest.mark.parametrize("args", [("pages",), ("",), ("page", "backend")])
+@pytest.mark.parametrize("part", ["1/2", "2/2"])
+def test_backend_shard(tmp_path: pathlib.Path, part: str) -> None:
+    """A shard runs the backend's suites, and lists which tests it ran."""
+    result = _run(tmp_path, "backend", part)
+    assert result.returncode == 0, result.stderr
+    shard = (
+        f"-p unit_diagnostics -p unit_shard --shard={part} "
+        f"--shard-lists={_ROOT}/coverage/backend"
+    )
+    assert result.stdout.splitlines() == [
+        f"backend {_PYTEST} {shard} {_BACKEND}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("pages",),
+        ("",),
+        ("page", "backend"),
+        ("page", "1/2"),
+        ("backend", ""),
+        ("backend", "3/2"),
+        ("backend", "1/2", "2/2"),
+    ],
+)
 def test_invalid_arguments(
     tmp_path: pathlib.Path, args: tuple[str, ...]
 ) -> None:

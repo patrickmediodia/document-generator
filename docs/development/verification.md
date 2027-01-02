@@ -146,7 +146,8 @@ DAMAGE_FIRST=3696 DAMAGE_FILES=1 uv run --locked pytest api/tests/word/test_dama
 
 ## Find a pytest case
 
-In `Tests / backend` or `./scripts/test-unit.sh backend`, a line such as
+In `Tests / backend 1`, `Tests / backend 2` or
+`./scripts/test-unit.sh backend`, a line such as
 `pytest-case 7 call failed 0.087s` identifies the eighth collected case.
 A failed phase reports its own elapsed time right away. The `complete`
 line gives the outcome and total time through teardown.
@@ -160,6 +161,11 @@ line gives the outcome and total time through teardown.
    uv run --locked python -m pytest --collect-only -q \
      api/tests ../scripts/pylint_plugins/tests ../scripts/ci/tests
    ```
+
+   Each CI job runs one shard, so for its indexes list that shard alone. Put
+   `PYTHONPATH=../scripts/ci` before the command, and add
+   `-p unit_shard --shard=1/2 --shard-lists=../coverage/shard-lists`, with
+   `2/2` for the second job.
 
 3. Count test IDs from zero in the order printed. Ignore messages and the
    final count. If the count differs from the run, check the setup before
