@@ -10,6 +10,7 @@ import {
 import {ZoomInRegular, ZoomOutRegular} from '@fluentui/react-icons';
 import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
+import {belowSmall} from '@/components/breakpoints';
 import {Reader} from './reader';
 interface Props {
   bytes: Uint8Array | null;
@@ -31,16 +32,30 @@ const useStyles = makeStyles({
   },
   scroll: {
     display: 'block',
-    padding: 0,
+    padding: `${tokens.spacingVerticalXXL} ${tokens.spacingHorizontalXXXL}`,
+    [belowSmall]: {
+      padding: `${tokens.spacingVerticalM} ${tokens.spacingHorizontalXS}`,
+    },
     borderRadius: 0,
     overflow: 'auto',
     '::after': {display: 'none'},
     border: `${tokens.strokeWidthThick} solid transparent`,
     ':focus-visible': shorthands.borderColor(tokens.colorStrokeFocus2),
-    scrollbarGutter: 'stable',
+    scrollbarGutter: 'stable both-edges',
     overflowAnchor: 'none',
     flexGrow: 1,
     backgroundColor: tokens.colorNeutralBackground3,
+    // With a gutter on both edges, Chromium stops one gutter short of the end.
+    '& [data-wide]': {
+      minWidth: 'fit-content',
+      paddingInlineEnd: tokens.spacingHorizontalL,
+    },
+    '& .pdfViewer .page': {
+      boxShadow: tokens.shadow8,
+      '@media (forced-colors: active)': {
+        outline: `${tokens.strokeWidthThin} solid transparent`,
+      },
+    },
     '& .pdfViewer .page.loadingIcon::after': {backgroundImage: 'none'},
   },
 });

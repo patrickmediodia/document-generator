@@ -11,7 +11,9 @@ import {loadThumbnail} from './load-thumbnail';
 
 const id = idOf('Offer');
 const bitmap = {width: 512, height: 256, close: vi.fn<() => void>()};
-const decode = vi.fn<() => Promise<ImageBitmap>>().mockResolvedValue(bitmap);
+const decode = vi
+  .fn<(file: Blob) => Promise<ImageBitmap>>()
+  .mockResolvedValue(bitmap);
 
 beforeEach(() => {
   vi.stubGlobal('Blob', Blob);
@@ -58,6 +60,28 @@ test('allows both limits, then checks the same opaque tag once', async () => {
     loadThumbnail(id, new AbortController().signal, () => undefined),
   ).resolves.toBe(bitmap);
   expect(calls).toStrictEqual([null, '"first"']);
+});
+
+test('decodes every byte of a thumbnail that arrives in two chunks', async () => {
+  const body = png(512, 256, 64);
+  body.set([1, 2, 3, 4], 60);
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(body.slice(0, 32));
+      controller.enqueue(body.slice(32));
+      controller.close();
+    },
+  });
+  serveApi((_path, request) =>
+    request.headers.has('x-preview-check')
+      ? check()
+      : new Response(stream, {headers: file(body).headers}),
+  );
+
+  await loadThumbnail(id, new AbortController().signal, () => undefined);
+
+  const decoded = await decode.mock.calls[0]?.[0].arrayBuffer();
+  expect(new Uint8Array(decoded ?? new ArrayBuffer(0))).toStrictEqual(body);
 });
 
 test.each([
