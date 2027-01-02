@@ -309,7 +309,9 @@ def test_session_ends_during_a_stalled_send(
     end, seconds_left = case
     with members.started(data_directory) as site:
         # Read here, so that only the sign-in and the read spend the time left.
-        issuer.claims["auth_time"] = int(time.time()) - 43200 + seconds_left
+        # A token may not name a sign-in later than its own time.
+        auth_time = int(time.time()) - 43200 + seconds_left
+        issuer.claims["auth_time"] = min(issuer.now, auth_time)
         members.sign_in(site, issuer)
         reading = _Reading(site, template, kind)
         assert reading.status == 200
