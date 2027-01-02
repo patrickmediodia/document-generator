@@ -17,7 +17,7 @@ one library of templates. Preview each template as you uploaded it before you op
 
 **Keep sign-in off and the app private to this computer.** Anyone who can
 reach it can see, use and delete every template. Keep it off the network
-and the internet. Sign-in is off by default. See
+and the internet. See
 [sign-in restrictions](docs/security/authentication.md).
 
 If you’re testing sign-in locally, see

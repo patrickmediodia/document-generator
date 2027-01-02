@@ -1,9 +1,16 @@
 /* Asks for the document, saves it, and remembers how that went. */
 import {useAnnounce} from '@fluentui/react-components';
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  useCallback,
+  useEffect,
+  useInsertionEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {useLatestMessage} from '@/components/message';
+import {forgetCleared, wereCleared} from '@/lib/answers-at-risk';
 import {downloadWork} from '@/lib/work-account';
 import {failureOf} from '@/lib/api-failure';
 import type {Failure} from '@/lib/api-failure';
@@ -21,6 +28,7 @@ export type Outcome =
   | {kind: 'invalid'; count: number}
   | {kind: 'requested'; hasLaterChanges: boolean}
   | {kind: 'uncertain'}
+  | {kind: 'accountChanged'}
   | {kind: 'saved'; fileName: string}
   | {kind: 'failed'; reason: string | undefined}
   | BinOutcome;
@@ -121,7 +129,8 @@ function useDocument({
 }: Omit<DownloadTarget, 'restored'> & {report: (outcome: Outcome) => void}) {
   const sentRef = useRef<AbortController>(null);
   const cancel = useCallback(() => sentRef.current?.abort(), []);
-  useEffect(() => cancel, [cancel]);
+  // Unlike an effect, this is not cleaned up when a failed check hides the form.
+  useInsertionEffect(() => cancel, [cancel]);
   const client = useQueryClient();
   const mutationKey = ['document', templateId];
   const {mutate, isPending} = useMutation({
@@ -155,14 +164,16 @@ function useDocument({
         return;
       }
       const failure = failureOf(error);
-      if (verify && failure.kind === 'unanswered') {
+      const unanswered = verify !== undefined && failure.kind === 'unanswered';
+      if (unanswered) {
         recheck?.();
-        report({kind: 'uncertain'});
-        return;
       }
-      if (failure.kind !== 'cancelled') {
-        report(toOutcome(failure));
-      }
+      // Cancelled here means that a failed check kept the file from being saved.
+      report(
+        unanswered || failure.kind === 'cancelled'
+          ? {kind: 'uncertain'}
+          : toOutcome(failure),
+      );
     },
   });
 
@@ -199,7 +210,11 @@ export function useDownload({
     message: outcome,
     show,
     clear,
-  } = useLatestMessage<Outcome>(restored);
+  } = useLatestMessage<Outcome>(
+    restored ?? (wereCleared() ? {kind: 'accountChanged'} : undefined),
+  );
+  // The form says it once.
+  useEffect(forgetCleared, []);
   const [format, setFormat] = useState<DocumentFormat>('word');
   const [isGone, setIsGone] = useState(false);
   const {announce} = useAnnounce();

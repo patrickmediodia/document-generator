@@ -5,6 +5,7 @@ import type {ReactElement} from 'react';
 import {appName} from '@/app-name.json';
 
 import {CenteredState} from '@/components/centered-state';
+import {focusOnMount} from '@/components/focus-on-mount';
 import {LoadingMessage} from '@/components/loading-message';
 
 import type {SessionState} from './session';
@@ -24,10 +25,6 @@ function alertOf(message: string | undefined) {
   return message === undefined ? undefined : <p role="alert">{message}</p>;
 }
 
-function focusAction(node: HTMLButtonElement | null) {
-  node?.focus();
-}
-
 function SignOutFailure({
   phase,
   retry,
@@ -42,7 +39,7 @@ function SignOutFailure({
       role="alert"
       icon={<LockClosedRegular />}
       action={
-        <Button ref={focusAction} onClick={retry}>
+        <Button ref={focusOnMount} onClick={retry}>
           {label}
         </Button>
       }
@@ -68,17 +65,43 @@ const titles: Record<Exclude<SessionState['phase'], 'open'>, string> = {
   failed: 'Couldn’t check your session',
 };
 
-function LockedPage({
-  phase,
-  message,
+function FailedCheck({
+  reason,
+  keepsAnswers,
   retry,
 }: {
-  phase: Exclude<SessionState['phase'], 'open'>;
-  message: string | undefined;
+  reason: string | undefined;
+  keepsAnswers: boolean;
+  retry: () => void;
+}): ReactElement {
+  return (
+    <CenteredState
+      title="Couldn’t check your session"
+      role="alert"
+      icon={<LockClosedRegular />}
+      action={
+        <Button ref={focusOnMount} onClick={retry}>
+          Check again
+        </Button>
+      }
+    >
+      {reason ?? 'Check your connection and try again.'}
+      {keepsAnswers &&
+        ' Your answers are kept until you reload or close this tab.'}
+    </CenteredState>
+  );
+}
+
+function LockedPage({
+  state: {phase, message, refusal},
+  keepsAnswers,
+  retry,
+}: {
+  state: SessionState & {phase: Exclude<SessionState['phase'], 'open'>};
+  keepsAnswers: boolean;
   retry: () => void;
 }): ReactElement {
   const styles = useStyles();
-  const again = <Button onClick={retry}>Check again</Button>;
   switch (phase) {
     case 'signedOut':
       return (
@@ -89,7 +112,7 @@ function LockedPage({
               your provider and close the browser.
             </p>
           }
-          retry={again}
+          onCheck={retry}
         />
       );
     case 'unconfirmed':
@@ -104,38 +127,38 @@ function LockedPage({
       );
     case 'failed':
       return (
-        <CenteredState
-          title="Couldn’t check your session"
-          role="alert"
-          icon={<LockClosedRegular />}
-          action={
-            <Button ref={focusAction} onClick={retry}>
-              Check again
-            </Button>
-          }
-        >
-          Check your connection and try again.
-        </CenteredState>
+        <FailedCheck
+          reason={refusal}
+          keepsAnswers={keepsAnswers}
+          retry={retry}
+        />
       );
     case 'welcome':
-      return <Welcome notice={alertOf(message)} retry={again} />;
+      return <Welcome notice={alertOf(message)} onCheck={retry} />;
   }
 }
 
 export function SessionPage({
   state,
+  keepsAnswers,
   retry,
 }: {
   state: SessionState;
+  keepsAnswers: boolean;
   retry: () => void;
 }): ReactElement | null {
-  if (state.phase === 'open') {
+  const {phase} = state;
+  if (phase === 'open') {
     return null;
   }
   return (
     <>
-      <title>{`${titles[state.phase]} - ${appName}`}</title>
-      <LockedPage phase={state.phase} message={state.message} retry={retry} />
+      <title>{`${titles[phase]} - ${appName}`}</title>
+      <LockedPage
+        state={{...state, phase}}
+        keepsAnswers={keepsAnswers}
+        retry={retry}
+      />
     </>
   );
 }

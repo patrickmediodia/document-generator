@@ -19,7 +19,10 @@ import {SessionPage} from '@/features/session/session-page';
 import {AppBar} from './app-bar';
 import {ErrorBoundary} from './error-boundary';
 import {createAppRouter} from './router';
+import {holdsAnswers} from '@/lib/answers-at-risk';
+
 import {createQueryClient} from './query-client';
+import {useAskBeforeLeaving} from './use-ask-before-leaving';
 import {useSystemTheme} from './use-system-theme';
 
 const useDocumentStyles = makeStaticStyles({body: {margin: 0}});
@@ -75,6 +78,9 @@ export function App(): ReactElement {
   const [session] = useState(() => new TabSession());
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   const open = state.phase === 'open';
+  // A form stays, hidden, while its account cannot be checked.
+  const keepsAnswers = !open && state.person !== null && holdsAnswers();
+  useAskBeforeLeaving(keepsAnswers);
 
   return (
     <FluentProvider theme={theme}>
@@ -86,7 +92,11 @@ export function App(): ReactElement {
                 <Account name={state.person.name} signOut={session.signOut} />
               )}
             </AppBar>
-            <SessionPage state={state} retry={session.retry} />
+            <SessionPage
+              state={state}
+              keepsAnswers={keepsAnswers}
+              retry={session.retry}
+            />
             {(open || state.person) && (
               <Workspace
                 key={state.generation}

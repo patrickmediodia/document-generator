@@ -18,7 +18,6 @@ import {countsOncePerPress} from '@/components/repeated-presses';
 
 import {SignedInContext} from '../signed-in';
 import {columns, narrow} from './table-layout';
-import {Uploader} from '../uploader';
 import {formatDate} from '../format-date';
 import {
   DeleteButton,
@@ -149,7 +148,10 @@ export function TemplateTable({
             </TableCell>
             {signedIn && (
               <TableCell>
-                <Uploader name={template.uploaded_by} />
+                <span className={styles.label} aria-hidden>
+                  Uploaded by
+                </span>
+                <bdi>{template.uploaded_by ?? 'Unknown'}</bdi>
               </TableCell>
             )}
             <TableCell>
