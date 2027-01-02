@@ -245,8 +245,8 @@ CI's checks are named in groups:
 | `Tests / sign-in Chromium`, `Tests / sign-in Firefox` | `test-sign-in.sh` in one browser each |
 | `Tests / sign-in with Dex` | Requires both browsers to pass |
 | `Tests / page` | `test-unit.sh page` |
-| `Tests / backend` | `test-unit.sh backend` with [live pytest results](verification.md#find-a-pytest-case) |
-| `Tests / unit` | Requires both suites and publishes [coverage](#coverage) |
+| `Tests / backend 1`, `Tests / backend 2` | One shard of `test-unit.sh backend` each, as in `backend 1/2`, with [live pytest results](verification.md#find-a-pytest-case) |
+| `Tests / unit` | Requires these three jobs, checks that the shards ran every backend test once and publishes [coverage](#coverage) |
 
 Two of them run only on GitHub, for every pull request:
 
@@ -315,8 +315,8 @@ CI runs each of these on every pull request.
 
 [`test_database.py`](../../backend/api/tests/library/database/test_database.py) runs
 the database's operations on SQLite and on Postgres. Without Postgres its
-Postgres half is skipped, and in CI, where `CI` is set, it fails. CI's
-`Tests / backend` job starts one. To run it yourself, start a throwaway Postgres and
+Postgres half is skipped, and in CI, where `CI` is set, it fails. Each of
+CI's backend jobs starts one. To run it yourself, start a throwaway Postgres and
 name it, in `backend/`:
 
 ```sh
@@ -337,11 +337,12 @@ page the tests run, including files that no test loads. It writes the reports
 to `coverage/`: open `coverage/backend/html/index.html` or
 `coverage/page/index.html`. Nothing fails on a percentage.
 
-To run both suites in order, use `./scripts/test-unit.sh`. CI runs them in
-parallel with ten minutes each. Each job uploads its report with the run
-attempt number. After both pass, `Tests / unit` checks both reports, adds
-the totals to the run summary and uploads `coverage`. GitHub keeps all
-three artifacts for seven days.
+To run both suites in order, use `./scripts/test-unit.sh`. CI runs the page's
+tests and the two shards of the backend's tests in parallel, with ten minutes
+each. A test's shard follows from its name. Each job uploads its report with the
+run attempt number. After all pass, `Tests / unit` checks the reports, combines
+the backend's coverage, adds the totals to the run summary and uploads
+`coverage`. GitHub keeps all four artifacts for seven days.
 
 **Code that only a child process runs is not counted.** The app checks and
 fills each document in a process of its own, so a line that only that path
@@ -581,16 +582,17 @@ checks imports in tests and scripts. Both tools read
 | --- | --- |
 | Keep inline ESLint directives out of JavaScript and TypeScript, even with a reason | Run `npm --prefix frontend run lint` and `npm --prefix tests/e2e run lint`. Stage new files before `./scripts/check-static.sh` so the [directive check](../../frontend/check-inline-config.ts) sees every tracked script, including ignored and generated files. Remove the directive and fix the fault. For generated code, fix the generator and regenerate. |
 | Keep PDF.js in the [reader adapter](../../frontend/src/components/pdf-viewer/adapter.ts). Only the reader loads that adapter on demand. Only the adapter may import the core, viewer module, worker URL and viewer stylesheet from PDF.js. | Run `npm --prefix frontend run lint` and the [import tests](../../frontend/eslint/imports.test.ts). On upgrades, check that the [distributed notice](../../frontend/public/pdfjs-license.txt) still covers the assets in the build. |
-| Reuse only verified inspection results. Keep answers and filled documents out of preview PDFs and thumbnails. | `Tests / backend` checks [inspection reuse](../../backend/api/tests/processing/test_inspections.py) and [preview rendering](../../backend/api/tests/processing/test_gallery_render.py). |
-| Show each template as uploaded, with its empty fields as boxes: export the PDF, then page one, from one copy. Enforce [both PNG limits](../deployment/gallery.md#if-preparation-stalls). | `Tests / backend` checks [export order, deadline and eligibility](../../backend/api/tests/processing/test_thumbnail.py), [PNG framing](../../backend/api/tests/processing/pdf/test_png.py) and what the copy shows of [boxes](../../backend/api/tests/processing/test_gallery_boxes.py), [content controls](../../backend/api/tests/processing/test_gallery_copy.py) and [Word fields](../../backend/api/tests/processing/test_gallery_fields.py). |
+| Reuse only verified inspection results. Keep answers and filled documents out of preview PDFs and thumbnails. | The backend jobs check [inspection reuse](../../backend/api/tests/processing/test_inspections.py) and [preview rendering](../../backend/api/tests/processing/test_gallery_render.py). |
+| Show each template as uploaded, with its empty fields as boxes: export the PDF, then page one, from one copy. Enforce [both PNG limits](../deployment/gallery.md#if-preparation-stalls). | The backend jobs check [export order, deadline and eligibility](../../backend/api/tests/processing/test_thumbnail.py), [PNG framing](../../backend/api/tests/processing/pdf/test_png.py) and what the copy shows of [boxes](../../backend/api/tests/processing/test_gallery_boxes.py), [content controls](../../backend/api/tests/processing/test_gallery_copy.py) and [Word fields](../../backend/api/tests/processing/test_gallery_fields.py). |
 | Reject missing, altered or substituted Draw packages. Compare first pages on white and colored paper. Check isolation, interruption, cleanup and rollback on both architectures. | `Containers / converter` (amd64) and `Tests / arm` (arm64) run the [Writer assessment](../../tests/container/thumbnails/native.sh). Use the matching command in [Check the code](#check-the-code) on a disposable Linux Docker host with Buildx, jq and dpkg-deb. The converter maintainer repeats both checks monthly and promptly after advisories, reviews the actual versions, licenses and notices, and rechecks before distribution. |
-| Clean only owned gallery files. Reject stale work, hide binned PDFs and thumbnails and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | `Tests / backend` runs [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py) and [PNG recovery and deletion races](../../backend/api/tests/library/test_gallery_pictures.py). |
+| Clean only owned gallery files. Reject stale work, hide binned PDFs and thumbnails and purge deleted ones. One failed job must preserve other publications and retry delays across restarts. | The backend jobs run [gallery recovery, mixed batches and retry checks](../../backend/api/tests/library/test_gallery.py) and [PNG recovery and deletion races](../../backend/api/tests/library/test_gallery_pictures.py). |
 | Keep private gallery records, keys and ownership files out of library copies. Recover originals independently. | `Containers / app` checks [backup, emergency copy and restore](../../tests/container/container_checks/backups.py). |
 | Read a stored PDF only on activation. Check its ETag before display and clear the reader on leaving the page or refusal. | Browser tests cover the [two requests](../../tests/e2e/app/journey.spec.ts) and [dismissal and retry](../../tests/e2e/gallery/preview.spec.ts). |
-| With sign-in on, release previews and thumbnails only to the live session that asked, and limit them for each person and overall. Share transfer places and validate each file again before display. | `Tests / backend` checks [access](../../backend/api/tests/authentication/test_access.py), [members' reads](../../backend/api/tests/authentication/test_stored_reads.py), [display checks](../../backend/api/tests/routers/test_preview.py) and [transfer cancellation](../../backend/api/tests/routers/test_preview_transfers.py). |
+| With sign-in on, release previews and thumbnails only to the live session that asked, and limit them for each person and overall. Share transfer places and validate each file again before display. | The backend jobs check [access](../../backend/api/tests/authentication/test_access.py), [members' reads](../../backend/api/tests/authentication/test_stored_reads.py), [display checks](../../backend/api/tests/routers/test_preview.py) and [transfer cancellation](../../backend/api/tests/routers/test_preview_transfers.py). |
 | Load at most two thumbnails per tab within 300 px of the viewport. Keep the wave while pending, respect reduced motion and show the icon on failure. | [Browser checks](../../tests/e2e/gallery/thumbnail.spec.ts) cover scrolling, cancellation, one retry on re-entry, focus and layout. [Loader tests](../../frontend/src/features/templates/gallery/load-thumbnail.test.ts) reject bad responses. |
 | Send one filled request per save and require the selected file type. | [Browser download checks](../../tests/e2e/form/pdf.spec.ts) cover both formats. [Form API tests](../../frontend/src/features/form/form-api.test.ts) check the response before saving. |
-| Give downloads priority over preview preparation through cleanup. | `Tests / backend` checks [fill turns](../../backend/api/tests/processing/test_queue.py), [PDF turns](../../backend/api/tests/processing/pdf/test_pdf_queue.py) and [converter reuse](../../backend/api/tests/processing/pdf/test_pdf_converters.py). |
+| Give downloads priority over preview preparation through cleanup. | The backend jobs check [fill turns](../../backend/api/tests/processing/test_queue.py), [PDF turns](../../backend/api/tests/processing/pdf/test_pdf_queue.py) and [converter reuse](../../backend/api/tests/processing/pdf/test_pdf_converters.py). |
+| Run each backend test in exactly one shard | [Shard tests](../../scripts/ci/tests/test_unit_shard.py) in `./scripts/test-unit.sh backend` and CI, and the [shard check](../../scripts/ci/check_unit_shards.py) in `Tests / unit` |
 | Require both unit suites, valid reports and a combined upload | [Workflow tests](../../scripts/ci/tests/test_unit_workflow.py) and [report tests](../../scripts/ci/tests/test_coverage_summary.py) in `./scripts/test-unit.sh backend` and CI |
 | Link to tracked files, images and headings | [Markdown checker](../../scripts/ci/check_markdown.py) in `./scripts/check-static.sh` and CI |
 | Keep each procedure and limit in one guide, with warnings where readers act | Review the [guide index](../README.md) and follow the links |

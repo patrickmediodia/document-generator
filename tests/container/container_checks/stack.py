@@ -222,6 +222,38 @@ class Stack:
             self.scratch / suffix,
         )
 
+    def python_outside(self, program: str, service: str) -> str:
+        """Runs a program from `inside/` that watches a service's container.
+
+        It gets the service's process number. A converter ends every other
+        process in its own container, so the program must not run there.
+
+        Returns:
+            What it printed.
+
+        Raises:
+            failures.CheckError: The runtime described the container otherwise.
+        """
+        state = self.inspect(service).get("State")
+        if not isinstance(state, dict):
+            raise failures.CheckError(f"{service} has no state")
+        return self.docker(
+            "run",
+            "--rm",
+            "--interactive",
+            "--network",
+            "none",
+            "--pid",
+            "host",
+            "--cgroupns",
+            "host",
+            f"{self.project}-app",
+            "python",
+            "-",
+            str(state.get("Pid")),
+            stdin=(_INSIDE / program).read_text(),
+        ).stdout
+
     def python_on_a_small_disk(self, program: str) -> str:
         """Runs a program from `inside/` with a small disk at /full.
 

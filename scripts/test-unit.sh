@@ -16,8 +16,20 @@ case "$#:${1-}" in
     export PYTHONPATH="$PWD/scripts/ci${PYTHONPATH:+:$PYTHONPATH}"
     set -- -p unit_diagnostics
     ;;
+  2:backend)
+    case "$2" in
+      1/2 | 2/2) ;;
+      *)
+        echo 'Usage: ./scripts/test-unit.sh backend [1/2|2/2]' >&2
+        exit 2
+        ;;
+    esac
+    export PYTHONPATH="$PWD/scripts/ci${PYTHONPATH:+:$PYTHONPATH}"
+    set -- -p unit_diagnostics -p unit_shard --shard="$2" \
+      --shard-lists="$PWD/coverage/backend"
+    ;;
   *)
-    echo 'Usage: ./scripts/test-unit.sh [page|backend]' >&2
+    echo 'Usage: ./scripts/test-unit.sh [page|backend [1/2|2/2]]' >&2
     exit 2
     ;;
 esac
