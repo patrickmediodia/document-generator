@@ -55,7 +55,7 @@ def test_same_copy(existing: bool) -> None:
     assert result == b"png"
     document = running.prepare.await_args.args[1]
     assert filled.paragraphs(filled.part(document))[:2] == [
-        "Visible {{name}}",
+        "Visible \u202fname\u202f\u200e",
         "Private",
     ]
     picture = mock.call(_ID, document, (512, 396))

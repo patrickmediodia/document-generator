@@ -1,5 +1,7 @@
 """Tests what the gallery's copy of an upload shows of its content controls."""
 
+import re
+
 import documents
 import filled
 import gallery_copies
@@ -13,7 +15,6 @@ _LIST = (
     "</w:dropDownList>"
 )
 _COMBO = '<w:comboBox><w:listItem w:value="c"/></w:comboBox>'
-_PROMPT = "<w:showingPlcHdr/><w:text/>"
 _BOUND = (
     '<w:text/><w:dataBinding w:xpath="/x" '
     'w:storeItemID="{00000000-0000-0000-0000-000000000000}"/>'
@@ -35,13 +36,13 @@ def _text_box(content: str) -> str:
     )
 
 
+_ROW = documents.paragraph("Row")
 _CONTROLS = {
     "text": _inline(documents.TEXT, "Ada Lovelace", tag="name"),
     "date": _inline(_DATE, "2 April 2034", tag="day"),
     "list": _inline(_LIST, "Second", tag="pick"),
     "combo": _inline(_COMBO, "Typed by hand", tag="combo"),
     "checkbox": _inline(_BOX, "\u2612", tag="agree"),
-    "prompt": _inline(_PROMPT, "Click or tap here to enter text."),
     "marker": documents.paragraph("Dear {{name}},"),
     "data bound": _inline(_BOUND, "Text in the control"),
     "content locked": _inline(_LIST, "Second", lock="contentLocked"),
@@ -56,10 +57,15 @@ _CONTROLS = {
     "table": "<w:tbl><w:tr><w:tc>"
     + _inline(_LIST, "In a cell")
     + "</w:tc></w:tr>"
-    + documents.control("", "<w:tr><w:tc><w:p/></w:tc></w:tr>")
+    + documents.control("", f"<w:tr><w:tc>{_ROW}</w:tc></w:tr>")
     + "</w:tbl>",
     "text box": _text_box(_inline(_DATE, "Boxed")),
 }
+
+
+def _boxed(text: str) -> str:
+    """Returns the text with each `{{name}}` as its box shows it."""
+    return re.sub(r"\{\{(\w+)\}\}", "\u202f\\1\u202f\u200e", text)
 
 
 def _assert_as_uploaded(source: bytes, *names: str) -> None:
@@ -69,7 +75,8 @@ def _assert_as_uploaded(source: bytes, *names: str) -> None:
         uploaded = filled.part(source, name)
         shown = filled.part(copy, name)
         assert not filled.find(shown, ".//w:sdt")
-        assert filled.paragraphs(shown) == filled.paragraphs(uploaded)
+        expected = [_boxed(text) for text in filled.paragraphs(uploaded)]
+        assert filled.paragraphs(shown) == expected
         assert "".join(filled.paragraphs(shown))
 
 

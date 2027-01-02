@@ -5,20 +5,11 @@ import type {Locator, Page} from '@playwright/test';
 
 import {addTemplates, test} from '../helpers/library';
 import {expectForm} from '../helpers/form-template';
+import {paper, picture} from '../helpers/picture';
 import {servePreview} from '../helpers/preview-route';
 import {causesErrors, errorStatus, noAnswer} from '../helpers/page-errors';
 
 const path = '/api/templates/*/thumbnail';
-const paper = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAACXBIWXMAAArcAAAK3AEL85p7AAAAFUlEQVR4nGP4z8AAQQz//5+BIGwsAOYcHBh2+ZIrAAAAAElFTkSuQmCC',
-  'base64',
-);
-const picture = {
-  body: paper,
-  contentType: 'image/png',
-  headers: {etag: '"first"', 'content-length': String(paper.length)},
-};
-
 async function holdCheck(page: Page) {
   let checked = false;
   let release: () => void;
@@ -65,24 +56,25 @@ async function imageOf(card: Locator) {
   });
 }
 
+/** The page is uncovered, at once or by its cover fading out. */
 async function expectPageMotion(card: Locator, duration: string) {
   async function motion() {
     return card.evaluate((element) => {
       const canvas = element.querySelector('canvas');
-      if (!canvas || canvas.hidden) {
+      if (!canvas?.parentElement || canvas.hidden) {
         return undefined;
       }
-      const style = getComputedStyle(canvas);
+      const cover = getComputedStyle(canvas.parentElement, '::before');
       return {
-        duration: style.animationDuration,
-        delay: style.animationDelay,
-        opacity: style.opacity,
+        duration: cover.transitionDuration,
+        delay: cover.transitionDelay,
+        opacity: cover.opacity,
       };
     });
   }
   await expect
     .poll(motion)
-    .toStrictEqual({duration, delay: '0s', opacity: '1'});
+    .toStrictEqual({duration, delay: '0s', opacity: '0'});
 }
 
 async function expectFocusClear(card: Locator) {
@@ -367,6 +359,43 @@ test.describe('generation', () => {
     expect(checks).toStrictEqual([undefined, '"first"', undefined, '"first"']);
   });
 
+  test('asks again for a pending picture when the form closes', async ({
+    page,
+    request,
+  }) => {
+    await addTemplates(request, 'Offer');
+    await servePreview(page);
+    let attempts = 0;
+    await page.route(path, async (route) => {
+      if (route.request().headers()['x-preview-check'] !== undefined) {
+        await route.fulfill({status: 204});
+        return;
+      }
+      attempts += 1;
+      await route.fulfill(
+        attempts === 1
+          ? {
+              status: 409,
+              json: {code: 'preview_pending', message: 'Waiting'},
+            }
+          : picture,
+      );
+    });
+    await page.goto('/');
+    await expect.poll(() => attempts).toBe(1);
+    await page.getByRole('link', {name: 'Offer'}).click();
+    await page.getByRole('button', {name: 'Use this template'}).click();
+    await expectForm(page, 'Offer');
+    await page.keyboard.press('Escape');
+    await expect
+      .poll(async () => imageOf(page.getByRole('listitem')))
+      .toStrictEqual([
+        [255, 0, 0, 255],
+        [255, 255, 204, 255],
+      ]);
+    expect(attempts).toBe(2);
+  });
+
   test('keeps the wave and retries a pending picture only on the first re-entry', async ({
     page,
   }) => {
@@ -446,7 +475,7 @@ for (const failure of [401, 403, 404, 409, 'offline', 'decode'] as const) {
   });
 }
 
-test('keeps a checked page behind the form until blur and checks again on return', async ({
+test('keeps a checked page behind the form through blur and return', async ({
   page,
   request,
 }) => {
@@ -472,16 +501,15 @@ test('keeps a checked page behind the form until blur and checks again on return
   await expectForm(page, 'Offer');
   expect(await imageOf(card)).toStrictEqual(pixels);
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  expect(
-    await card.evaluate((node) => node.querySelector('canvas')?.width),
-  ).toBe(0);
+  expect(await imageOf(card)).toStrictEqual(pixels);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.keyboard.press('Escape');
-  await expect.poll(async () => imageOf(card)).toStrictEqual(pixels);
-  expect(checks).toStrictEqual([undefined, '"first"', undefined, '"first"']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await imageOf(card)).toStrictEqual(pixels);
+  expect(checks).toStrictEqual([undefined, '"first"']);
 });
 
-test('clears a drawn page on blur and refuses a stale second check', async ({
+test('clears a drawn page on leaving and refuses a stale second check', async ({
   page,
   request,
 }) => {
@@ -504,11 +532,11 @@ test('clears a drawn page on blur and refuses a stale second check', async ({
       [255, 0, 0, 255],
       [255, 255, 204, 255],
     ]);
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   expect(
     await card.evaluate((node) => node.querySelector('canvas')?.width),
   ).toBe(0);
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
   await expect.poll(async () => imageOf(card)).toBe('icon');
 });
 

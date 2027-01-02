@@ -75,7 +75,6 @@ export function GalleryPage({
     query: galleryQuery,
     isCovered,
   });
-  useThumbnailQueue(isShown);
   useFocusFromBin(fromBin, moreButtonRef);
   useReturnedFocus({isShown, isSettled}, returnedFrom, headingRef);
   useKeptFocus(arrivedAt, isCovered, headingRef);
@@ -90,6 +89,7 @@ export function GalleryPage({
     () => searchTemplates(templates, search),
     [templates, search],
   );
+  useThumbnailQueue(isShown, matches);
   useViewEntrance(pageRef, {
     view,
     isCovered,

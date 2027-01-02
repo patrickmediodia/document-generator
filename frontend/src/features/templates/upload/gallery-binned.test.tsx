@@ -144,6 +144,37 @@ test('moves to the card of the template that has the name now', async () => {
   );
 });
 
+test('moves to that card after a search hid the card marked before it', async () => {
+  const current = {...summary('Invoice'), id: idOf('the newer one')};
+  let uploads = 0;
+  renderGallery((request) => {
+    if (request.startsWith('POST')) {
+      uploads += 1;
+      return uploads === 1
+        ? templateAnswer(200, other)
+        : binnedAnswer(invoice, deletedAt, current);
+    }
+    return request === 'GET /api/templates'
+      ? listOf(current, other)
+      : templateAnswer(200, current);
+  });
+  await screen.findByRole('heading', {level: 2, name: 'Other'});
+  chooseFiles(wordFile('Other copy.docx'));
+  await screen.findByText('This template is already here.');
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: {value: 'Invoice'},
+  });
+  chooseFiles(wordFile('Invoice copy.docx'));
+
+  fireEvent.click(await screen.findByRole('button', {name: 'Show current'}));
+
+  await waitFor(() =>
+    expect(
+      hasFocus(screen.getByRole('heading', {level: 2, name: 'Invoice'})),
+    ).toBe(true),
+  );
+});
+
 test('points to the recycle bin when the library is full', async () => {
   const full =
     'The library is full. Open the recycle bin and delete templates for good, then try again.';

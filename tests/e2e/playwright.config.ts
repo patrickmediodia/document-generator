@@ -75,6 +75,7 @@ const browserTests = defineConfig({
         'journey.spec.ts',
         'closing.spec.ts',
         'early-refusal.spec.ts',
+        'staying.spec.ts',
         'thumbnail-stop.spec.ts',
       ],
       use: {browserName: 'firefox'},

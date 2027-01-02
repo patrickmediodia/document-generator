@@ -102,25 +102,16 @@ export function PreviewDialog({
       }
       onClose();
     }
-    function visibilityChanged() {
-      if (document.hidden) {
-        dismiss();
-      }
-    }
     function restored(event: PageTransitionEvent) {
       if (event.persisted) {
         dismiss();
       }
     }
-    window.addEventListener('blur', dismiss);
     window.addEventListener('pagehide', dismiss);
     window.addEventListener('pageshow', restored);
-    document.addEventListener('visibilitychange', visibilityChanged);
     return () => {
-      window.removeEventListener('blur', dismiss);
       window.removeEventListener('pagehide', dismiss);
       window.removeEventListener('pageshow', restored);
-      document.removeEventListener('visibilitychange', visibilityChanged);
     };
   }, [onClose]);
 
@@ -151,7 +142,8 @@ export function PreviewDialog({
         </div>
         <div className={styles.details}>
           <Caption1>
-            Shows the template as uploaded, without your answers.
+            Shows the uploaded template with its empty fields as boxes, without
+            your answers.
           </Caption1>
         </div>
         <div className={styles.reader}>

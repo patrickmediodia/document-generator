@@ -5,11 +5,12 @@ need a new copy, and download the result as Word or PDF. Use it for contracts,
 invoices, offer letters and anything else that you write again and again.
 
 The Word file keeps the template's formatting, and everyone who uses the app shares
-one library of templates. Preview each template as you uploaded it before you open the form.
+one library of templates. Preview each template as you uploaded it, with its empty
+fields as boxes, before you open the form.
 
-![Template gallery with first-page thumbnails, including the offer letter with its uploaded date, name and address](docs/images/gallery.png)
+![Template gallery with first-page thumbnails, including the offer letter with its uploaded date, name and address, and other templates with their fields as named boxes](docs/images/gallery.png)
 
-![Offer letter in the PDF viewer as uploaded, with its dates, name, job title and department](docs/images/preview.png)
+![Offer letter in the PDF viewer, with its uploaded dates, name, job title and department, and named boxes for its empty fields](docs/images/preview.png)
 
 ![Offer letter form starting with the candidate, job title, department and dates that the template holds](docs/images/form.png)
 
