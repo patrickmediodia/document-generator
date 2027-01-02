@@ -49,7 +49,7 @@ test('offers keyboard recovery without saving after a failed download check', as
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();
   await expect(page.getByRole('alert')).toContainText(
-    'Couldn’t check your session',
+    'Couldn’t check your sign-in',
   );
   await check.press('Enter');
   await expect(field(page)).toHaveValue('Unsent');
@@ -90,13 +90,13 @@ test('checks browser downloads before a manual retry on a narrow screen', async 
   await page.setViewportSize({width: 320, height: 568});
   await page.goto('/');
   await expect(page.getByRole('main')).toContainText(
-    'Protect your downloads folder',
+    'Download your document before you leave.',
   );
   await startForm(page, `Handoff ${browserName}`);
   const count = await expireFirstRequest(page);
   await page.getByRole('button', {name: 'Download Word file'}).press('Enter');
   const warning = page.getByText(
-    'We couldn’t confirm the download. Check your browser’s downloads before trying again.',
+    'The download may not have worked. Check your browser’s downloads before you try again.',
   );
   await expect(warning).toBeInViewport();
   const retry = page.getByRole('button', {name: 'Try again'});
@@ -104,11 +104,11 @@ test('checks browser downloads before a manual retry on a narrow screen', async 
   await expect(field(page)).toHaveValue('Unsent');
   await expect
     .poll(() => said.join(' '))
-    .toContain('We couldn’t confirm the download.');
+    .toContain('The download may not have worked.');
   expect(count()).toBe(1);
   await retryDownload(page, browserName);
   await expect(
-    page.getByText('Download requested. Check your browser’s downloads.'),
+    page.getByText('Check your browser’s downloads for your document.'),
   ).toBeInViewport();
   expect(count()).toBe(2);
   await page.keyboard.press('Escape');

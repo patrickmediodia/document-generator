@@ -50,6 +50,9 @@ test.each([
       screen.queryAllByRole('button', {name: 'Restore Offer'}),
     ).toHaveLength(restoreButtons);
     expect(screen.queryByText(/everyone.*delete them for good/iu)).toBeNull();
+    expect(
+      screen.queryAllByText(/ Anyone can restore them\. Only the uploader /u),
+    ).toHaveLength(restoreButtons);
   },
 );
 

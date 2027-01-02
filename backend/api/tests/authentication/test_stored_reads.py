@@ -25,11 +25,8 @@ from authentication import members
 from authentication import provider
 
 _PDF = b"%PDF-1.7\n" + bytes(600_000) + b"%%EOF"
-_OWN = (
-    "You already have several previews loading. Wait for one to finish, then "
-    "try again."
-)
-_EVERYONE = "Many previews are being sent. Try again later."
+_OWN = "You have too many previews loading. Try again when one finishes."
+_EVERYONE = "Too many previews are loading. Try again later."
 _KINDS = ("preview", "thumbnail")
 _EVENT = "http://schemas.openid.net/event/backchannel-logout"
 

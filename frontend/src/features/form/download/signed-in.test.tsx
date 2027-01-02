@@ -15,7 +15,7 @@ import {
 } from '../form.test-helper';
 
 const ready = `ready ${idOf('output')}\n`;
-const requested = 'Download requested. Check your browser’s downloads.';
+const requested = 'Check your browser’s downloads for your document.';
 
 afterEach(resetApp);
 
@@ -105,7 +105,7 @@ test('warns about layout and later changes after requesting a PDF', async () => 
 });
 
 const uncertain =
-  'We couldn’t confirm the download. Check your browser’s downloads before trying again.';
+  'The download may not have worked. Check your browser’s downloads before you try again.';
 
 test.each([
   ['unexpected file', 'application/pdf', '%PDF'],
@@ -161,7 +161,7 @@ test.each(['return', 'download'])(
     expect(window.location.pathname).toBe('/');
     fireEvent.focus(window);
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Unsaved answers were lost',
+      'unsaved answers were lost',
     );
     await goTo('/recycle-bin');
     check.mockImplementation(signedIn);

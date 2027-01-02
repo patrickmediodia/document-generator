@@ -16,11 +16,11 @@ import {field, startForm} from '../helpers/signed-in-form';
 import {textOf} from '../helpers/word-file';
 
 const attachments = '**/api/downloads/*';
-const requested = 'Download requested. Check your browser’s downloads.';
+const requested = 'Check your browser’s downloads for your document.';
 const standInPdf = Buffer.from(previewPdf);
 const pastTheClaimLimit = {timeout: 25_000};
 const unconfirmed =
-  'We couldn’t confirm the download. Check your browser’s downloads before trying again.';
+  'The download may not have worked. Check your browser’s downloads before you try again.';
 const hiddenFrameHeaders = {
   'sec-fetch-site': 'same-origin',
   'sec-fetch-mode': 'navigate',
@@ -287,7 +287,7 @@ test.describe('a session that ends before the file request', () => {
     );
     await page.getByRole('button', {name: 'Download Word file'}).click();
     await expect(page.getByRole('alert')).toContainText(
-      'Unsaved answers were lost',
+      'unsaved answers were lost',
       pastTheClaimLimit,
     );
     await expect(page.getByRole('textbox')).toHaveCount(0);

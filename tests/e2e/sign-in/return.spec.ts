@@ -79,7 +79,7 @@ test('keeps the form, and sends a download pressed with focus once checked', asy
   const answer = await leaveAndReturn(page);
   await expect(draft).toHaveValue('Unsent');
   await expect(draft).toBeFocused();
-  await expect(page.getByText('Checking your session…')).toHaveCount(0);
+  await expect(page.getByText('Checking your sign-in…')).toHaveCount(0);
   await page.getByRole('button', {name: 'Download Word file'}).click();
   expect(writes).toStrictEqual([]);
   const download = page.waitForEvent('download');

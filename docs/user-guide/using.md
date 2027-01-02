@@ -34,10 +34,10 @@ If the app asks you to sign in, select **Sign in**. Finish in the new tab,
 then return to the first one. If the page still asks you to sign in, select
 **Check again**.
 
-When the app detects that your session ended, it clears unsaved answers.
-Sign in again to start at home, even with the same account. If sign-in
-fails, try **Sign in** again. The app won’t repeat a download. Check your
-browser’s downloads before requesting another copy.
+When the app detects that you’ve been signed out, it clears unsaved
+answers. Sign in again to start at home, even with the same account. If
+sign-in fails, try **Sign in** again. The app won’t repeat a download.
+Check your browser’s downloads before you download another copy.
 
 Reloading the page, switching accounts or changing the server’s account
 key also discards unsaved answers. If the account changes while a form with
@@ -59,13 +59,13 @@ On a shared computer, follow these steps before you leave.
 
 1. Save the documents that you need, and wait for them to finish
    downloading.
-2. Select **Sign out** and confirm. This clears unsent answers in every open
-   tab in this profile. If the app cannot confirm sign-out, select
-   **Retry sign-out** in the tab where you started. In other tabs, select
+2. Select **Sign out** and confirm. This clears unsaved answers in every
+   open tab in this profile. If the app says **You may still be signed in**,
+   select **Try again** in the tab where you started. In other tabs, select
    **Check again** to see whether you’re still signed in. If another account
-   has signed in meanwhile, the retry opens that account instead.
-3. Sign out of your sign-in provider too. Signing out of the app
-   leaves that session open.
+   has signed in meanwhile, **Try again** opens that account instead.
+3. Sign out of your work account too. Signing out of the app leaves you
+   signed in there.
 4. Move or delete your downloaded files.
 5. Close the browser.
 
@@ -206,11 +206,12 @@ some places starts unticked and says so in the form.
   downloaded, the app asks whether to discard them or to keep editing. Discarded
   answers are gone, and the form opens fresh the next time.
 
-When you’re signed in, **Download requested** means the browser asked for
-the file. The browser can still block the download or you can cancel it.
-Check your browser’s downloads before closing the form or selecting **Try
-again**. The app still warns you before discarding answers because it
-cannot tell whether you saved the file.
+When you’re signed in, **Check your browser’s downloads for your
+document** means the browser asked for the file. The browser can still
+block the download or you can cancel it. Check your browser’s downloads
+before closing the form or selecting **Try again**. The app still warns you
+before discarding answers because it cannot tell whether you saved the
+file.
 
 With sign-in on, the app
 [limits downloads in progress](../deployment/containers.md#set-the-download-and-preview-limits)

@@ -56,7 +56,7 @@ test('names the failed check, and the form again after a retry', async () => {
   fireEvent.focus(window);
   await expect
     .poll(() => document.title, {timeout: 4000})
-    .toBe(named('Couldn’t check your session'));
+    .toBe(named('Couldn’t check your sign-in'));
   answer(signedIn);
   fireEvent.click(screen.getByRole('button', {name: 'Check again'}));
   await expect.poll(() => document.title, {timeout: 4000}).toBe(named('Offer'));
@@ -97,7 +97,7 @@ test('names each step of a sign-out that first fails', async () => {
     .poll(() => document.title, {timeout: 4000})
     .toBe(named('Sign-out failed'));
   answer = Promise.resolve(new Response(null, {status: 204}));
-  fireEvent.click(screen.getByRole('button', {name: 'Retry sign-out'}));
+  fireEvent.click(screen.getByRole('button', {name: 'Try again'}));
   await screen.findByText(/You’re signed out/u);
   await expect
     .poll(() => document.title, {timeout: 4000})

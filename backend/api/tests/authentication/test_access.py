@@ -136,6 +136,9 @@ def test_account(
             assert response.status_code == 403
             assert response.headers["connection"] == "close"
             assert response.json()["code"] == "account_changed"
+            assert response.json()["message"] == (
+                "You are signed in with a different account. Reload the page."
+            )
             assert _person(site) == second
         response = site.request(method, path, headers=[tag])
         assert response.status_code in (200, 204, 422)

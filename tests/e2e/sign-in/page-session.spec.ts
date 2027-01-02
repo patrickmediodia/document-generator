@@ -111,16 +111,16 @@ async function retryExpiredSignIn(page: Page) {
   await expect(link).toBeFocused();
   const warning = page.getByRole('alert');
   await expect(warning).toHaveText(
-    'Your session ended. Unsaved answers were lost. Sign in again to start at home.',
+    'You’ve been signed out. Any unsaved answers were lost. Sign in to start again.',
   );
   const draft = field(page);
   await expect(draft).toHaveCount(0);
   await login(page, 'outsider');
   const again = page.getByRole('button', {name: 'Check again'});
   await again.press('Enter');
-  await expect(warning).toContainText('still signed out');
+  await expect(warning).toContainText('not signed in yet');
   await expect(again).toBeFocused();
-  await expect(warning).toContainText('Unsaved answers were lost');
+  await expect(warning).toContainText('unsaved answers were lost');
   await page.context().clearCookies({domain: '127.0.0.1'});
   await login(page, 'member');
   return draft;
@@ -174,7 +174,7 @@ test('sign-out clears open work in other tabs, including for the same account', 
   await tab.goto('/');
   await tab.getByRole('button', {name: 'Sign out'}).press('Enter');
   const dialog = tab.getByRole('dialog');
-  await expect(dialog).toContainText('provider');
+  await expect(dialog).toContainText('work account');
   await dialog.getByRole('button', {name: 'Sign out'}).press('Enter');
   await expect(tab.getByRole('status')).toContainText('signed out');
   await expect(page.getByRole('link', {name: /Sign in/u})).toBeVisible();
@@ -219,7 +219,9 @@ test('recovers when the tab signing out closes before confirmation', async ({
   await context.clearCookies();
   await page.clock.fastForward(11000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByRole('alert')).toContainText('couldn’t confirm');
+  await expect(page.getByRole('alert')).toContainText(
+    'Make sure you’re signed out before you leave this computer.',
+  );
   await expect(field(page)).toBeHidden();
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();
@@ -267,7 +269,7 @@ async function expectCoveredUntilFocus(page: Page) {
   await sendSessionSignal(page, 'signedOut');
   await (await checked).finished();
   const release = await holdRequests(page, '/api/session');
-  await expect(page.getByText('Checking your session…')).toBeVisible();
+  await expect(page.getByText('Checking your sign-in…')).toBeVisible();
   await expect(draft).toBeHidden();
   const returning = page.waitForRequest('/api/session');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -304,7 +306,7 @@ test('a late sign-out keeps a blurred form locked until a fresh check on focus',
 
 async function expectHomeAfterExpiry(page: Page) {
   await expect(page.getByRole('alert')).toContainText(
-    'Unsaved answers were lost',
+    'unsaved answers were lost',
   );
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expectFreshHome(page);
@@ -314,7 +316,7 @@ for (const {result, json, text, verify} of [
   {
     result: 'failed',
     json: {},
-    text: 'Couldn’t check your session',
+    text: 'Couldn’t check your sign-in',
     verify: expectCoveredUntilFocus,
   },
   {
@@ -375,7 +377,7 @@ test.describe('sign-out retry', () => {
       .getByRole('dialog')
       .getByRole('button', {name: 'Sign out'})
       .press('Enter');
-    const retry = page.getByRole('button', {name: 'Retry sign-out'});
+    const retry = page.getByRole('button', {name: 'Try again'});
     await expect(retry).toBeFocused();
     await signInAtDex(await switchDexAccount(page), 'other');
     const tab = await context.newPage();

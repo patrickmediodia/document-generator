@@ -103,7 +103,7 @@ test('keeps the form, its answer and focus in view until the check passes', asyn
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
   const answer = leaveAndReturn();
   expect(screen.getByRole('textbox', {name: 'Name'})).toBe(field);
-  expect(screen.queryByText('Checking your session…')).toBeNull();
+  expect(screen.queryByText('Checking your sign-in…')).toBeNull();
   expect(document.title).toBe(`Offer - ${appName}`);
   answer(signedIn());
 
@@ -274,7 +274,7 @@ test('asks before leaving, and says answers are kept, while a failed check hides
 
   expect(leaving()).toBe(true);
   expect(screen.getByRole('alert').textContent).toContain(
-    'Your answers are kept until you reload or close this tab.',
+    'Your answers are still here. Don’t reload or close this tab.',
   );
 });
 
@@ -310,7 +310,7 @@ test('says that a download arriving under a failed check is unconfirmed', async 
   fireEvent.click(again);
 
   expect(
-    await screen.findByText(/couldn’t confirm the download/u),
+    await screen.findByText(/download may not have worked/u),
   ).toBeDefined();
 });
 
@@ -357,7 +357,7 @@ test('sends a file dropped on a window without focus', async () => {
 });
 
 const changedNotice =
-  'The signed-in account changed, so the answers were cleared.';
+  'You’re signed in with a different account, so your answers were cleared.';
 const other = {
   name: 'Alex',
   account_tag: 'b'.repeat(64),
