@@ -6,6 +6,7 @@ import pathlib
 import secrets
 import struct
 import time
+import urllib.parse
 import weakref
 
 import apps
@@ -48,6 +49,19 @@ def test_member(site: testclient.TestClient, issuer: provider.Provider) -> None:
     issuer.claims["groups"] = ["admins"]
     assert issuer.login(site) == "/?sign_in=not_allowed"
     assert site.get("/api/session").json() == {"sign_in": True, "person": None}
+
+
+@pytest.mark.parametrize(
+    "query", ["", "?method=local", "?method=bogus&method=microsoft"]
+)
+def test_method_without_chooser(
+    query: str, site: testclient.TestClient
+) -> None:
+    """Goes to the provider as before, whatever `method` says."""
+    response = site.get("/api/session/login" + query)
+    redirect = urllib.parse.urlsplit(response.headers["location"])
+    assert redirect.path == "/tenant/authorize"
+    assert "studio_entry" not in urllib.parse.parse_qs(redirect.query)
 
 
 def test_over_limit(

@@ -18,6 +18,7 @@ export const vPerson = v.object({
 export const vSession = v.object({
   sign_in: v.boolean(),
   person: v.nullable(vPerson),
+  sign_in_chooser: v.optional(v.boolean(), false),
 });
 
 /**
@@ -422,6 +423,10 @@ export const vRestoreTemplateResponse = vTemplate;
  * Successful Response
  */
 export const vGetSessionApiSessionGetResponse = vSession;
+
+export const vStartSignInApiSessionLoginGetQuery = v.object({
+  method: v.optional(v.string()),
+});
 
 export const vSignOutApiSessionLogoutPostHeaders = v.object({
   'X-Document-Account': v.optional(

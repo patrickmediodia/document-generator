@@ -433,7 +433,7 @@ export const getSessionApiSessionGet = <ThrowOnError extends boolean = false>(
 /**
  * Start Sign In
  *
- * For a browser to open, not to fetch. Leads to the provider, and in the end to the page at `/`. If signing in fails, the page's address has `sign_in` with `failed`, `not_allowed` or `unavailable`. Without sign-in, it leads to the page at once.
+ * For a browser to open, not to fetch. Leads to the provider, and in the end to the page at `/`. If signing in fails, the page's address has `sign_in` with `failed`, `not_allowed` or `unavailable`. Without sign-in, it leads to the page at once. With the sign-in chooser, which `sign_in_chooser` of `/api/session` reports, a request without `method` leads to the page at `/sign-in`, and one with `method` leads to the provider. An unknown or repeated `method` starts no sign-in and fails with `failed`. Without the chooser, `method` has no effect.
  */
 export const startSignInApiSessionLoginGet = <
   ThrowOnError extends boolean = false,

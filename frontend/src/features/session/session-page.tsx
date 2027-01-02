@@ -9,6 +9,7 @@ import {focusOnMount} from '@/components/focus-on-mount';
 import {LoadingMessage} from '@/components/loading-message';
 
 import type {SessionState} from './session';
+import {SignInCard} from './sign-in-card';
 import {Welcome} from './welcome';
 
 const useStyles = makeStyles({
@@ -60,6 +61,7 @@ const waitMessages = {
 const titles: Record<Exclude<SessionState['phase'], 'open'>, string> = {
   checking: `Opening ${appName}`,
   welcome: `Sign in - ${appName}`,
+  choosing: `Sign in - ${appName}`,
   signedOut: `Sign in - ${appName}`,
   leaving: `Signing out - ${appName}`,
   unconfirmed: `Sign-out failed - ${appName}`,
@@ -99,7 +101,9 @@ function LockedPage({
   keepsAnswers,
   retry,
 }: {
-  state: SessionState & {phase: Exclude<SessionState['phase'], 'open'>};
+  state: SessionState & {
+    phase: Exclude<SessionState['phase'], 'open' | 'choosing'>;
+  };
   keepsAnswers: boolean;
   retry: () => void;
 }): ReactElement {
@@ -159,11 +163,15 @@ export function SessionPage({
   return (
     <>
       <title>{titles[phase]}</title>
-      <LockedPage
-        state={{...state, phase}}
-        keepsAnswers={keepsAnswers}
-        retry={retry}
-      />
+      {phase === 'choosing' ? (
+        <SignInCard />
+      ) : (
+        <LockedPage
+          state={{...state, phase}}
+          keepsAnswers={keepsAnswers}
+          retry={retry}
+        />
+      )}
     </>
   );
 }

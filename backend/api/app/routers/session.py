@@ -21,6 +21,7 @@ router = fastapi.APIRouter(
 @router.get(
     "",
     operation_id="get_session_api_session_get",
+    response_model_exclude_unset=True,
     description="Says whether sign-in is on, and who is signed in. "
     "It needs no sign-in.",
 )
@@ -38,7 +39,25 @@ async def get_session(request: fastapi.Request) -> api_models.Session:
     description="For a browser to open, not to fetch. Leads to the provider, "
     "and in the end to the page at `/`. If signing in fails, the page's "
     "address has `sign_in` with `failed`, `not_allowed` or `unavailable`. "
-    "Without sign-in, it leads to the page at once.",
+    "Without sign-in, it leads to the page at once. With the sign-in "
+    "chooser, which `sign_in_chooser` of `/api/session` reports, a request "
+    "without `method` leads to the page at `/sign-in`, and one with `method` "
+    "leads to the provider. An unknown or repeated `method` starts no sign-in "
+    "and fails with `failed`. Without the chooser, `method` has no effect.",
+    openapi_extra={
+        "parameters": [
+            {
+                "in": "query",
+                "name": "method",
+                "required": False,
+                "description": "How to sign in, as chosen on the page at "
+                "`/sign-in`. `microsoft` is a Microsoft account and `local` "
+                "is an account made for the app. It is a preference and "
+                "gives no access.",
+                "schema": {"type": "string", "enum": ["microsoft", "local"]},
+            }
+        ]
+    },
 )
 async def start_sign_in(request: fastapi.Request) -> fastapi.Response:
     """Returns the redirect to the provider or the page."""

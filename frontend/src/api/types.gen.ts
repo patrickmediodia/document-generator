@@ -19,6 +19,12 @@ export type Session = {
    * Who is signed in, if anyone.
    */
   person: Person | null;
+  /**
+   * Sign In Chooser
+   *
+   * Whether people choose how to sign in. Absent means false.
+   */
+  sign_in_chooser?: boolean;
 };
 
 /**
@@ -1200,7 +1206,12 @@ export type GetSessionApiSessionGetResponse =
 export type StartSignInApiSessionLoginGetData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * How to sign in, as chosen on the page at `/sign-in`. `microsoft` is a Microsoft account and `local` is an account made for the app. It is a preference and gives no access.
+     */
+    method?: 'microsoft' | 'local';
+  };
   url: '/api/session/login';
 };
 

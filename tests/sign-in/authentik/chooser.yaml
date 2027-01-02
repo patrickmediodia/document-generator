@@ -1,0 +1,93 @@
+# Routes the app's chosen sign-in method to a matching flow, in the branded trial only.
+version: 1
+metadata:
+  name: Trial sign-in chooser
+  labels:
+    blueprints.goauthentik.io/instantiate: "false"
+entries:
+  - model: authentik_flows.flow
+    id: dispatcher
+    identifiers: {slug: studio-entry}
+    attrs:
+      name: Trial sign-in dispatcher
+      title: Sign in
+      designation: authentication
+      authentication: require_unauthenticated
+      layout: content_left
+  - model: authentik_flows.flow
+    id: microsoft
+    identifiers: {slug: studio-entry-microsoft}
+    attrs:
+      name: Trial sign-in with Microsoft
+      title: Sign in
+      designation: authentication
+      authentication: require_unauthenticated
+      layout: content_left
+  - model: authentik_stages_identification.identificationstage
+    id: source-only
+    identifiers: {name: studio-microsoft-only}
+    attrs:
+      user_fields: []
+      passwordless_flow: null
+      enrollment_flow: null
+      recovery_flow: null
+      sources: [!Find [authentik_sources_oauth.oauthsource, [slug, entra-id]]]
+  - model: authentik_flows.flowstagebinding
+    identifiers: {target: !KeyOf microsoft, stage: !KeyOf source-only, order: 0}
+  - model: authentik_stages_redirect.redirectstage
+    id: to-local
+    identifiers: {name: studio-to-local}
+    attrs:
+      mode: flow
+      keep_context: true
+      target_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+  - model: authentik_stages_redirect.redirectstage
+    id: to-microsoft
+    identifiers: {name: studio-to-microsoft}
+    attrs:
+      mode: flow
+      keep_context: true
+      target_flow: !KeyOf microsoft
+  - model: authentik_flows.flowstagebinding
+    id: local-choice
+    identifiers: {target: !KeyOf dispatcher, stage: !KeyOf to-local, order: 0}
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_flows.flowstagebinding
+    id: microsoft-choice
+    identifiers: {target: !KeyOf dispatcher, stage: !KeyOf to-microsoft, order: 10}
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf dispatcher
+      stage: !Find [authentik_stages_deny.denystage, [name, studio-refuse-source]]
+      order: 20
+  - model: authentik_policies_expression.expressionpolicy
+    id: chose-local
+    identifiers: {name: studio-chose-local}
+    attrs:
+      expression: |
+        app = request.context.get("application")
+        query = request.http_request.session.get("authentik/flows/get")
+        return bool(app and app.slug == "studio" and query
+                    and query.getlist("studio_entry") == ["local"])
+  - model: authentik_policies_expression.expressionpolicy
+    id: chose-microsoft
+    identifiers: {name: studio-chose-microsoft}
+    attrs:
+      expression: |
+        app = request.context.get("application")
+        query = request.http_request.session.get("authentik/flows/get")
+        return bool(app and app.slug == "studio" and query
+                    and query.getlist("studio_entry") == ["microsoft"])
+  - model: authentik_policies.policybinding
+    identifiers: {target: !KeyOf local-choice, policy: !KeyOf chose-local, order: 0}
+  - model: authentik_policies.policybinding
+    identifiers: {target: !KeyOf microsoft-choice, policy: !KeyOf chose-microsoft, order: 0}
+  - model: authentik_providers_oauth2.oauth2provider
+    identifiers: {name: Studio}
+    attrs:
+      authentication_flow: !KeyOf dispatcher

@@ -19,6 +19,7 @@ import {
 } from '@/lib/work-account';
 
 const logoutDeadlineMs = 10_000;
+const signInAddress = '/sign-in';
 const ended =
   'You’ve been signed out. Any unsaved answers were lost. Sign in to start again.';
 const stillOut = new Map([
@@ -33,6 +34,7 @@ type Phase =
   | 'checking'
   | 'failed'
   | 'welcome'
+  | 'choosing'
   | 'open'
   | 'leaving'
   | 'unconfirmed'
@@ -65,6 +67,13 @@ function signInResult() {
     default:
       return undefined;
   }
+}
+
+function mayChooseHere(session: Session): boolean {
+  return (
+    session.sign_in_chooser === true &&
+    window.location.pathname === signInAddress
+  );
 }
 
 export class TabSession {
@@ -291,19 +300,25 @@ export class TabSession {
     if (clear) {
       this.discard();
     }
+    const choosing = mayChooseHere(session);
     if (session.sign_in && !session.person) {
-      this.foundNobody(note);
+      this.foundNobody(note, choosing);
       return;
+    }
+    if (choosing) {
+      this.startAtHome = true;
     }
     this.resume(session.person);
   }
 
-  private foundNobody(note: string | undefined) {
+  private foundNobody(note: string | undefined, choosing: boolean) {
     if (this.state.person) {
       this.discard('welcome');
     } else {
       this.update({
-        ...(this.state.phase !== 'signedOut' && {phase: 'welcome' as const}),
+        ...(this.state.phase !== 'signedOut' && {
+          phase: choosing ? ('choosing' as const) : ('welcome' as const),
+        }),
         ...(note !== undefined && {message: note}),
       });
     }
@@ -347,7 +362,8 @@ export class TabSession {
     this.revision += 1;
     const attempt = this.revision;
     lockWork();
-    if (!['open', 'welcome', 'signedOut'].includes(this.state.phase)) {
+    const staysShown = ['open', 'welcome', 'choosing', 'signedOut'];
+    if (!staysShown.includes(this.state.phase)) {
       this.update({phase: 'checking'});
     }
     this.checks.clear();
