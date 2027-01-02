@@ -251,6 +251,38 @@ the whole instance. Its Microsoft stand-in always refuses access.
    Verify the discovery issuer at
    [the branded discovery endpoint](http://localhost:18559/application/o/studio/.well-known/openid-configuration).
 
+### Try the sign-in chooser
+
+The chooser lets the app say how a person wants to sign in. It is off by
+default and set up only for this trial. The app adds its own
+`studio_entry` value, `microsoft` or `local`, to the authorization request.
+authentik has no such option. The
+[chooser blueprint](../../tests/sign-in/authentik/chooser.yaml) gives the
+Studio provider its own authentication flow, which reads the value and
+opens the matching flow. It denies any other request. The value is a
+preference and gives no access.
+
+1. Follow the steps above. In step 3, also apply `chooser.yaml`, after the
+   other blueprints.
+2. Before starting the API, turn the chooser on in the same shell.
+
+   ```sh
+   export DOCGEN_SIGN_IN_CHOOSER=authentik
+   ```
+
+3. Run the
+   [chooser checks](../../tests/sign-in/authentik/checks.md#check-the-sign-in-chooser).
+
+The blueprint relies on authentik's policies and on internal names in its
+session. Run the checks again after every authentik upgrade.
+
+To remove the chooser, take away the setting and the blueprint together.
+With only the setting removed, authentik denies every new sign-in. Stop the
+API, unset `DOCGEN_SIGN_IN_CHOOSER`, then
+[remove the brand](#remove-the-brand) and start again with fresh state,
+without `chooser.yaml`. Close every trial browser context. Check sign-in,
+sign-out and that `/api/session/login` leads to authentik.
+
 ### Limits of the trial
 
 - Both source flows refuse access. No Microsoft tenant, account linking or

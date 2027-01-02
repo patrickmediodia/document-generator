@@ -44,6 +44,29 @@ verification. Keep its credentials in memory only.
    Check that account settings and sign-out still work. A recovery link
    signs in without a key, which the owner accepted for this trial only.
 
+## Check the sign-in chooser
+
+Run these only with the
+[chooser](../../../docs/security/authentik.md#try-the-sign-in-chooser) on.
+Skip the first section. Its link now leads to the app.
+
+1. Open <http://localhost:18562/api/session/login?method=local>. Expect the
+   Username field. Replace `local` with `microsoft`. Expect “Sign-in
+   cancelled. Try again.” without seeing a Username field first. Repeat both,
+   in both orders and in new browser contexts.
+2. Sign in as `member` with the password and security key. Try once with
+   user verification off, then again with it on. Sign out of the app and
+   use each method again. The authentik session signs you in.
+3. Open `/api/session/login` with `method=other`, then with two methods.
+   Expect `/?sign_in=failed`. Open
+   <http://localhost:18559/if/flow/studio-entry/?studio_entry=local>. Expect
+   “Sign-in failed. Try again.”
+4. Start local sign-in in one tab. In another, start Microsoft, then press
+   Back and at once start local sign-in in the first tab again. It may say
+   “Sign-in failed. Try again.” once. A second try must reach Username. No
+   one may be signed in.
+5. Restart authentik and the app. Repeat steps 1 and 2.
+
 ## Check readability
 
 Repeat at 320 and 1280 CSS pixels, in light and dark mode, then at 200%
