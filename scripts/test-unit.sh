@@ -16,8 +16,22 @@ case "$#:${1-}" in
     export PYTHONPATH="$PWD/scripts/ci${PYTHONPATH:+:$PYTHONPATH}"
     set -- -p unit_diagnostics
     ;;
+  2:backend)
+    case "$2" in
+      1/2 | 2/2) ;;
+      *)
+        echo 'The backend shards are 1/2 and 2/2.' >&2
+        exit 2
+        ;;
+    esac
+    export PYTHONPATH="$PWD/scripts/ci${PYTHONPATH:+:$PYTHONPATH}"
+    # Not a hidden file, which upload-artifact would leave out.
+    export COVERAGE_FILE="$PWD/coverage/backend/coverage.data"
+    set -- -p unit_diagnostics -p unit_shard --shard="$2" \
+      --shard-lists="$PWD/coverage/backend"
+    ;;
   *)
-    echo 'Usage: ./scripts/test-unit.sh [page|backend]' >&2
+    echo 'Usage: ./scripts/test-unit.sh [page|backend [1/2|2/2]]' >&2
     exit 2
     ;;
 esac
