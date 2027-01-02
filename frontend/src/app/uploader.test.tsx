@@ -83,9 +83,10 @@ test.each([
     expect(
       screen.getByText(view === 'Table' ? 'Unknown' : 'Uploader unknown'),
     ).toBeDefined();
-    expect(screen.queryAllByText(/Uploaded by/u)).toHaveLength(
-      view === 'Table' ? 3 : 1,
-    );
+    const shownUploaders = screen
+      .queryAllByText(/Uploaded by/u)
+      .filter((element) => element.closest('[hidden]') === null);
+    expect(shownUploaders).toHaveLength(view === 'Table' ? 3 : 1);
     expect(screen.queryByRole('button', {name: 'Delete Invoice B'})).toBeNull();
     expect(
       screen.getByRole('button', {name: 'Delete Invoice A'}),
