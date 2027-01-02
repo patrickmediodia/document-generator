@@ -308,9 +308,11 @@ records in place. For the same library format, no data restore is needed.
 1. Revert integrations that depend on the new download or preview API.
 2. Let active requests finish, then stop the app and converters.
 3. Restore the previous settings, including any shell overrides. With Compose,
-   use the previous Compose file and saved `docker/.env`. Check the
-   [limits](#set-the-download-and-preview-limits) with
-   `docker compose -f docker/compose.yaml config`.
+   use the previous Compose file and saved `docker/.env`. The earlier build
+   does not start with more than 10 in `DOCGEN_ACTIVE_FILLS`, 50 in
+   `DOCGEN_WAITING_FILLS` or 10 in `DOCGEN_APP_MEMORY_GIB`, so lower them if
+   you raised them. Show the values that Compose uses with
+   `docker compose -f docker/compose.yaml config`, which does not check them.
 4. Switch the page, API, converters and external clients back together.
    Start them with the previous version’s instructions.
 5. Reload open tabs and check existing templates and direct form links.

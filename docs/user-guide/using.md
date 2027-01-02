@@ -45,9 +45,9 @@ answers is open, the form says that they were cleared.
 
 With sign-in on, switching windows cancels no upload or download, but the app
 sends nothing more for your account until you return and it has checked who is
-signed in. The earlier screen can stay for up to 10 seconds after you return, while the app
-checks. A document that becomes ready while you are away may need **Try again**.
-Dropping a file on the window counts as returning.
+signed in. The earlier screen can stay for up to 10 seconds after you return,
+while the app checks. A document that becomes ready while you are away may need
+**Try again**. Dropping a file on the window counts as returning.
 
 If that check fails, select **Check again**. Your answers stay until you
 reload or close the tab, and the browser asks before you do either.
