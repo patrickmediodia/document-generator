@@ -195,8 +195,7 @@ test.describe('a PDF download switched while the PDF is made', () => {
       finish();
     }
     await expectDiscarded(page);
-    expect(seen.files).toBe(0);
-    expect(seen.submissions).toBe(1);
+    expect(seen).toStrictEqual({submissions: 1, claims: [], files: 0});
     await other.close();
   });
 });

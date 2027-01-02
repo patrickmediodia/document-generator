@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* Checks what a person sees and can do while a return to the tab is checked. */
 import {fireEvent, screen, within} from '@testing-library/react';
-import {afterEach, describe, expect, test} from 'vitest';
+import {afterEach, describe, expect, test, vi} from 'vitest';
 
 import {
   chooseFiles,
@@ -20,7 +20,10 @@ import {
 import {later, refusal} from '@/lib/api-answers.test-helper';
 import {appName} from '@/app-name.json';
 
-afterEach(resetApp);
+afterEach(async () => {
+  await resetApp();
+  vi.restoreAllMocks();
+});
 
 const person = {
   name: 'Sam',
@@ -70,21 +73,25 @@ function open(
     address,
     () => session(),
   );
-  function leaveAndReturn() {
+  function holdNextCheck() {
     const check = later();
     // The check is sent later, and only it is held.
     session = () => {
       session = signedIn;
       return check.answer;
     };
+    return check.send;
+  }
+  function leaveAndReturn() {
+    const answer = holdNextCheck();
     fireEvent.blur(window);
     fireEvent.focus(window);
-    return check.send;
+    return answer;
   }
   async function writes() {
     return (await requests()).filter(({method}) => method !== 'GET');
   }
-  return {requests, writes, leaveAndReturn};
+  return {requests, writes, holdNextCheck, leaveAndReturn};
 }
 
 async function nameField() {
@@ -407,4 +414,86 @@ test('says why answers were cleared when the server finds another account', asyn
   await press('Download Word file');
 
   expect(await screen.findByText(changedNotice)).toBeDefined();
+});
+
+test.each([
+  {
+    by: 'a visible document',
+    fire: () => fireEvent(document, new Event('visibilitychange')),
+  },
+  {
+    by: 'a page shown again',
+    fire: () =>
+      fireEvent(window, new PageTransitionEvent('pageshow', {persisted: true})),
+  },
+])('checks the session on a return by $by', async ({fire}) => {
+  const page = open(form);
+  await nameField();
+  const answer = page.holdNextCheck();
+
+  fire();
+  answer(sessionOf(null));
+
+  expect(await screen.findByRole('link', {name: /^Sign in/u})).toBeDefined();
+});
+
+test.each([
+  {
+    after: 'the page is hidden',
+    leave: () => fireEvent(window, new PageTransitionEvent('pagehide')),
+  },
+  {
+    after: 'the document is hidden',
+    leave: () => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      fireEvent(document, new Event('visibilitychange'));
+    },
+  },
+])('holds a request until a return after $after', async ({leave}) => {
+  const page = open(form);
+  await typeName();
+
+  leave();
+  await actions.download.write();
+  expect(await page.writes()).toHaveLength(0);
+  fireEvent.focus(window);
+
+  await expect.poll(async () => (await page.writes()).length).toBe(1);
+});
+
+test('stays locked when the check on return is answered to a tab left again', async () => {
+  const page = open(form);
+  await typeName();
+  const answer = page.leaveAndReturn();
+  await actions.download.write();
+
+  fireEvent.blur(window);
+  answer(signedIn());
+  await page.requests();
+
+  expect(await page.writes()).toHaveLength(0);
+});
+
+async function hearFromAnotherTab(message: string) {
+  const sender = new BroadcastChannel('document-session');
+  const listener = new BroadcastChannel('document-session');
+  await new Promise((resolve) => {
+    listener.onmessage = resolve;
+    sender.postMessage(message);
+  });
+  sender.close();
+  listener.close();
+}
+
+test('stays locked when another tab signs in while this one is away', async () => {
+  const page = open(form);
+  await typeName();
+  fireEvent.blur(window);
+
+  await hearFromAnotherTab('changed');
+  await page.requests();
+  await actions.download.write();
+  await page.requests();
+
+  expect(await page.writes()).toHaveLength(0);
 });

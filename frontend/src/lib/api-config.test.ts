@@ -183,6 +183,22 @@ test.each([
   releaseWork();
 });
 
+test('holds a request again when the tab is left before it goes', async () => {
+  const {send} = slowFetch();
+  openFor('a');
+  lockWork();
+  const result = ended(listTemplates({throwOnError: true}));
+  await vi.advanceTimersByTimeAsync(0);
+
+  openFor('a');
+  lockWork();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(send).not.toHaveBeenCalled();
+  releaseWork();
+  await result;
+});
+
 test.each([
   {name: 'a lock', then: lockWork, kind: 'ok'},
   {name: 'the end of the work', then: endWork, kind: 'cancelled'},

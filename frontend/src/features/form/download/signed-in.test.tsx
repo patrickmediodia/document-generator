@@ -329,14 +329,27 @@ test('claims nothing if the tab is left during the verification', async () => {
   expect(screen.queryByTitle('Document download')).toBeNull();
 });
 
+function takenOver() {
+  const other = {...person, account_tag: 'b'.repeat(64)};
+  return Response.json({sign_in: true, person: other});
+}
+
+test('claims nothing when the final check names another account', async () => {
+  const {send, response} = stream();
+  const check = vi.fn<() => Response>(signedIn);
+  const {requests} = await open(response, check);
+  check.mockImplementation(takenOver);
+
+  fireEvent.click(screen.getByRole('button', {name: 'Download PDF'}));
+  send(ready);
+  await requests();
+
+  expect(screen.queryByTitle('Document download')).toBeNull();
+});
+
 test('claims nothing for an account that took the session over', async () => {
   const {check, posts} = await readyWhileAway();
-  check.mockImplementation(() =>
-    Response.json({
-      sign_in: true,
-      person: {...person, account_tag: 'b'.repeat(64)},
-    }),
-  );
+  check.mockImplementation(takenOver);
 
   fireEvent.focus(window);
 
