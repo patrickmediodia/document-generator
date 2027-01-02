@@ -13,10 +13,11 @@ test.use({
   contextOptions: {reducedMotion: 'reduce'},
 });
 
+const bothPages = '2 /Kids [4 0 R 6 0 R]';
 const onePage = Buffer.from(
   previewPdf
     .toString()
-    .replace('2 /Kids [4 0 R 6 0 R]', '1 /Kids [4 0 R]      '),
+    .replace(bothPages, '1 /Kids [4 0 R]'.padEnd(bothPages.length)),
 );
 
 async function openPreview(page: Page, body = previewPdf) {
@@ -58,16 +59,19 @@ async function expectPaper(page: Page) {
   const found = await spaces(page);
   expect(Math.abs(found.left - found.right)).toBeLessThanOrEqual(1);
   expect(found.above).toBeGreaterThanOrEqual(12);
-  expect(found.edges).toStrictEqual([1, 1]);
+  const dialogBorder = 1;
+  expect(found.edges).toStrictEqual([dialogBorder, dialogBorder]);
   expect(found.overflow).toBe(0);
   expect(found.dialogOverflow).toBe(0);
   expect(found.shadow).not.toBe('none');
   return found;
 }
 
+const widthAt390Before = 336;
+
 for (const [width, least] of [
   [320, 0],
-  [390, 326],
+  [390, 0.97 * widthAt390Before],
   [768, 0],
   [1440, 0],
 ] as const) {

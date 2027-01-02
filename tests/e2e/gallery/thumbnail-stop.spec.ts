@@ -27,11 +27,7 @@ test('logs nothing when it stops reading a thumbnail', async ({
     await page.route('/api/templates/*/thumbnail', async (route) =>
       route.continue({url: elsewhere}),
     );
-    // The browser reports the answer under the address that sent it.
-    const started = page.waitForResponse(
-      (response) =>
-        response.url() === elsewhere || response.url().endsWith('/thumbnail'),
-    );
+    const started = page.waitForResponse(elsewhere);
     await page.goto('/');
     await started;
 
