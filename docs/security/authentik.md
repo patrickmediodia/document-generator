@@ -163,14 +163,15 @@ For Microsoft cancellation, invitations and WebAuthn, run the
    docker compose exec -T worker ak apply_blueprint /blueprints/trial.yaml
    ```
 
-3. Start the API with the test form in that shell.
+3. Build the page and start the API with it in that shell.
 
    ```sh
+   (cd frontend && npm run build)
    . "$trial/vars"
    printf '%s' "$TRIAL_CLIENT_SECRET" >"$trial/client"
    openssl rand -out "$trial/key" 32
    export DOCGEN_SIGN_IN_SECRET_FILE="$trial/client" DOCGEN_ACCOUNT_KEY_FILE="$trial/key"
-   export DOCGEN_DATA_DIR="$trial/library" DOCGEN_FRONTEND_DIR="$PWD/tests/sign-in/client"
+   export DOCGEN_DATA_DIR="$trial/library" DOCGEN_FRONTEND_DIR="$PWD/frontend/dist"
    export DOCGEN_PUBLIC_ADDRESS=http://localhost:18562
    export DOCGEN_SIGN_IN_ISSUER=http://127.0.0.1:18559/application/o/studio/
    export DOCGEN_SIGN_IN_CLIENT_ID=studio DOCGEN_SIGN_IN_GROUP=members
@@ -189,7 +190,7 @@ For Microsoft cancellation, invitations and WebAuthn, run the
 
 Use a separate, disposable Linux installation. Stop and remove the original
 trial first. Keep ports 18559–18564 free. Never attach existing data,
-credentials or browser profiles. Only use the test form and local services.
+credentials or browser profiles. Only use local services.
 
 The branded trial uses `localhost` for WebAuthn. Its issuer differs from the
 original, and cookies can reach both local ports. Use the original trial

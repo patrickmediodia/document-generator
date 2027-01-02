@@ -67,7 +67,7 @@ entries:
     id: invalid
     identifiers: {name: studio-invalid-invitation}
     attrs:
-      deny_message: Invalid invitation
+      deny_message: This invitation isn't valid. Ask your administrator for a new one.
   - model: authentik_flows.flowstagebinding
     id: reject
     identifiers: {target: !KeyOf enroll, stage: !KeyOf invalid, order: 1}

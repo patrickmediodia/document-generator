@@ -237,6 +237,8 @@ entries:
             padding: 0 !important;
             background: none !important;
           }
+          [part=challenge] { padding: 0 !important; }
+          .pf-c-login__main-footer-band-item:last-of-type { padding-bottom: 0 !important; }
           .pf-c-form {
             display: flex !important;
             flex-direction: column !important;
@@ -250,7 +252,8 @@ entries:
             color: var(--studio-text) !important;
           }
           .pf-c-form__label { display: block; padding: 0 0 4px !important; }
-          .pf-c-form__label-required { color: var(--studio-error) !important; }
+          .pf-c-form__label-required,
+          .pf-c-form__label-text::after { color: var(--studio-error) !important; }
           .pf-c-form-control {
             box-sizing: border-box !important;
             width: 100% !important;
@@ -316,6 +319,7 @@ entries:
             outline: 2px solid var(--studio-focus) !important;
             outline-offset: 2px;
           }
+          [name=source-microsoft] { column-gap: 0 !important; }
           [name=source-microsoft]::before {
             content: "";
             flex: none;
