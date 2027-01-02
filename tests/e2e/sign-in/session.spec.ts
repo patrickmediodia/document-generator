@@ -395,7 +395,9 @@ test('recovers when the tab signing out closes before confirmation', async ({
   await context.clearCookies();
   await page.clock.fastForward(11000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByRole('alert')).toContainText('may still be signed in');
+  await expect(page.getByRole('alert')).toContainText(
+    'Make sure you’re signed out before you leave this computer.',
+  );
   await expect(page.getByRole('textbox', {name: 'Client'})).toBeHidden();
   const check = page.getByRole('button', {name: 'Check again'});
   await expect(check).toBeFocused();

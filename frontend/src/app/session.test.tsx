@@ -182,7 +182,7 @@ test('stays locked on unconfirmed sign-out and retries for the original account'
   fireEvent.click(within(dialog).getByRole('button', {name: 'Sign out'}));
   const retry = await screen.findByRole('button', {name: 'Try again'});
   expect(screen.getByRole('alert').textContent).toContain(
-    'You may still be signed in. Your answers were cleared. On a shared computer, close the browser.',
+    'You may still be signed in. Your answers were cleared. Make sure you’re signed out before you leave this computer.',
   );
   expect(screen.queryByText(person.name)).toBeNull();
   fireEvent.focus(window);

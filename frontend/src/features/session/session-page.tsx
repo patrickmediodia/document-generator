@@ -44,8 +44,8 @@ function SignOutFailure({
         </Button>
       }
     >
-      You may still be signed in. Your answers were cleared. On a shared
-      computer, close the browser.
+      You may still be signed in. Your answers were cleared. Make sure you’re
+      signed out before you leave this computer.
     </CenteredState>
   );
 }
