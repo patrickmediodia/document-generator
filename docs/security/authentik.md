@@ -274,7 +274,14 @@ preference and gives no access.
    export DOCGEN_SIGN_IN_CHOOSER=authentik
    ```
 
-3. Run the
+3. After a Microsoft refusal, Back does not return to the card. Give
+   authentik's pages a link to it. Sign in to
+   [the system settings](http://localhost:18559/if/admin/#/admin/settings)
+   as the administrator. Under **Footer links**, add `Back to` and the app's
+   name, with the address `http://localhost:18562/sign-in`, then save. The
+   link shows on every page of this authentik instance. No blueprint can set
+   it.
+4. Run the
    [chooser checks](../../tests/sign-in/authentik/checks.md#check-the-sign-in-chooser).
 
 The blueprint relies on authentik's policies and on internal names in its

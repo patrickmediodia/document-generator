@@ -51,8 +51,14 @@ Run these only with the
 Skip the first section. Its link now leads to the app.
 
 At <http://localhost:18562>, select **Sign in**. The new tab shows the card.
-Select each of its two actions, and press Back after each. Then open
-<http://localhost:18562/sign-in> while signed in. Expect the gallery.
+Select the local account action, and press Back. Select the Microsoft
+action, then **Back to** the app on the refusal page. Expect the card, where
+both actions work again. Then open <http://localhost:18562/sign-in> while
+signed in. Expect the gallery.
+
+The link leads to the gallery while the app is signed in, and to the card
+otherwise. If only authentik is still signed in, the local account action
+signs in without a password.
 
 1. Open <http://localhost:18562/api/session/login?method=local>. Expect the
    Username field. Replace `local` with `microsoft`. Expect “Sign-in
