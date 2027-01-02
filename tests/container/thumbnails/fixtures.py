@@ -218,6 +218,9 @@ def _fields() -> str:
     )
 
 
+_UNSEEN_BUT_NOT_EMPTY = "\u200b"
+
+
 def fixture(
     layout: str,
     extra: str = "",
@@ -240,7 +243,9 @@ def fixture(
     final_section = section("12240", 15840) if split else layout
     page_break = "" if split else '<w:r><w:br w:type="page"/></w:r>'
     top, value, bottom = (
-        ("", "", "") if paper else ("FIRST", "PRIVATE", "STATIC")
+        ("", _UNSEEN_BUT_NOT_EMPTY, "")
+        if paper
+        else ("FIRST", "PRIVATE", "STATIC")
     )
     marker = "" if paper else _run(" {{placeholder}}")
     kept = (
@@ -277,6 +282,11 @@ def offer() -> bytes:
         ),
         _run("Contract", _BLACK) + _control("<w:dropDownList/>", "Permanent"),
         _control("<w14:checkbox/>", "\u2612") + _run(" Relocation", _BLACK),
+        _run("ending", _BLACK)
+        + _control(
+            '<w:alias w:val="End"/><w:date/><w:showingPlcHdr/>',
+            "Click or tap to enter a date.",
+        ),
     )
     body = "".join(f"<w:p>{runs}</w:p>" for runs in paragraphs)
     return _package(

@@ -42,9 +42,9 @@ their retries. Upload nothing again. Until its turn, a template has no preview
 or thumbnail, so allow time for a large library.
 
 This happens once when you update from a version whose previews had empty
-fields, or from one that showed no thumbnail for a template with comments or
-tracked deletions. Restarting the same version keeps the previews and retry
-counts.
+fields or showed `{{name}}` as typed, or from one that showed no thumbnail for a
+template with comments or tracked deletions. Restarting the same version keeps
+the previews and retry counts.
 
 ## Retry an exhausted template
 
