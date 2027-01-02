@@ -1,6 +1,7 @@
 /* Checks how the page locks, clears and recovers a member's work. */
 import {expect} from '@playwright/test';
 import type {Browser, Page} from '@playwright/test';
+import app from '../../../frontend/src/app-name.json' with {type: 'json'};
 
 import {holdRequests} from '../helpers/hold-requests';
 import {errorStatus} from '../helpers/page-errors';
@@ -270,7 +271,7 @@ async function expectCoveredUntilFocus(page: Page) {
   await sendSessionSignal(page, 'signedOut');
   await (await checked).finished();
   const release = await holdRequests(page, '/api/session');
-  await expect(page.getByText('Checking your sign-in…')).toBeVisible();
+  await expect(page.getByText(`Opening ${app.appName}…`)).toBeVisible();
   await expect(draft).toBeHidden();
   const returning = page.waitForRequest('/api/session');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -317,7 +318,7 @@ for (const {result, json, text, verify} of [
   {
     result: 'failed',
     json: {},
-    text: 'Couldn’t check your sign-in',
+    text: `Couldn’t open ${app.appName}`,
     verify: expectCoveredUntilFocus,
   },
   {
