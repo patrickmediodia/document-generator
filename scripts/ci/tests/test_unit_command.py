@@ -98,7 +98,7 @@ def test_invalid_arguments(
     """A misspelled mode must not run a different suite."""
     result = _run(tmp_path, *args)
     assert result.returncode != 0
-    assert result.stderr
+    assert "Usage:" in result.stderr
     assert not result.stdout
 
 

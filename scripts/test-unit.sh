@@ -20,7 +20,7 @@ case "$#:${1-}" in
     case "$2" in
       1/2 | 2/2) ;;
       *)
-        echo 'The backend shards are 1/2 and 2/2.' >&2
+        echo 'Usage: ./scripts/test-unit.sh backend [1/2|2/2]' >&2
         exit 2
         ;;
     esac
