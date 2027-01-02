@@ -108,8 +108,7 @@ export function Welcome({
 }): ReactElement {
   const s = useStyles();
   const [started, setStarted] = useState(false);
-  // Only a notice that the page opens with moves focus.
-  const [takesFocus] = useState(notice !== undefined);
+  const [openedWithNotice] = useState(notice !== undefined);
   return (
     <main className={s.home}>
       <section className={s.hero}>
@@ -126,7 +125,7 @@ export function Welcome({
               <Button
                 as="a"
                 onClick={() => setStarted(true)}
-                {...(takesFocus && {ref: focusOnMount})}
+                {...(openedWithNotice && {ref: focusOnMount})}
                 aria-label="Sign in (opens a new tab)"
                 href="/api/session/login"
                 target="_blank"

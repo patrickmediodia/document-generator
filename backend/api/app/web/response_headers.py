@@ -46,7 +46,6 @@ def _caching(path: str, status: int) -> str:
 def _is_page(path: str, status: int, content_type: str) -> bool:
     if path.lstrip("/").partition("/")[0] in {"api", "assets"}:
         return False
-    # A 304 omits Content-Type and updates the cached page's policy.
     return status == 304 or content_type.startswith("text/html")
 
 

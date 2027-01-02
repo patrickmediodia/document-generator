@@ -27,7 +27,6 @@ export async function retryWhenBusy<Data>(
       throw error;
     }
   }
-  // Random, so that tabs refused together don't return together.
   await pause(firstWaitMs * 2 ** retry * (1 + Math.random()), signal);
   return retryWhenBusy(read, signal, retry + 1);
 }

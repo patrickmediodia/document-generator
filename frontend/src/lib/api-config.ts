@@ -71,7 +71,6 @@ async function readBody(
 interface Limits {
   statuses?: readonly number[];
   maxBytes?: number;
-  /** Hands over a 200 answer unread, for the caller to follow. */
   stream?: boolean;
 }
 
@@ -87,7 +86,6 @@ async function send(request: Request, signal: AbortSignal, work: Work) {
   return response;
 }
 
-/** Tells a request that got no answer from one whose answer was refused. */
 function withTransport(failure: ApiFailure, response?: Response): ApiFailure {
   return response === undefined && failure.failure.kind === 'unanswered'
     ? new TransportFailure()

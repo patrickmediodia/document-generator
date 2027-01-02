@@ -93,7 +93,7 @@ function FailedCheck({
 }
 
 function LockedPage({
-  state: {phase, message, refusal},
+  state: {phase, message, refusalReason},
   keepsAnswers,
   retry,
 }: {
@@ -128,7 +128,7 @@ function LockedPage({
     case 'failed':
       return (
         <FailedCheck
-          reason={refusal}
+          reason={refusalReason}
           keepsAnswers={keepsAnswers}
           retry={retry}
         />

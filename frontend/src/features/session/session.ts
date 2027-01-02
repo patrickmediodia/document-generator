@@ -21,7 +21,6 @@ import {
 const logoutDeadlineMs = 10_000;
 const ended =
   'Your session ended. Unsaved answers were lost. Sign in again to start at home.';
-/** What Check again says on finding nobody. Why a sign-in failed stays. */
 const stillOut = new Map([
   [undefined, 'You’re still signed out. Select Sign in to try again.'],
   [
@@ -43,11 +42,9 @@ export interface SessionState {
   phase: Phase;
   person: Person | null;
   generation: number;
-  /** Which check last opened the page. */
-  openedBy: number;
+  openedByCheck: number;
   message: string | undefined;
-  /** Why the server refused the check, if it said. */
-  refusal: string | undefined;
+  refusalReason: string | undefined;
 }
 
 function signInResult() {
@@ -76,9 +73,9 @@ export class TabSession {
     phase: 'checking',
     person: null,
     generation: 0,
-    openedBy: 0,
+    openedByCheck: 0,
     message: undefined,
-    refusal: undefined,
+    refusalReason: undefined,
   };
   private deadline: number | undefined;
   private signingOut: string | undefined;
@@ -134,7 +131,6 @@ export class TabSession {
         if (firstAttempt) {
           this.channel?.postMessage('logoutFailed');
         }
-        // Another account has the session, so a retry could never end.
         if (failureOf(error).kind === 'cancelled') {
           this.signingOut = undefined;
           this.check();
@@ -181,7 +177,6 @@ export class TabSession {
         returned();
       }
     }
-    // A file can be dropped on a window that has no focus.
     const dropped = () => {
       if (this.inactive) {
         returned();
@@ -253,7 +248,6 @@ export class TabSession {
       this.check();
       return;
     }
-    // A proxy can answer 401 where there is no session to end.
     if (this.state.person) {
       this.discard('welcome');
     }
@@ -302,7 +296,6 @@ export class TabSession {
     this.resume(session.person);
   }
 
-  /** A check found nobody signed in. */
   private foundNobody(note: string | undefined) {
     if (this.state.person) {
       this.discard('welcome');
@@ -314,7 +307,6 @@ export class TabSession {
     }
   }
 
-  /** Another account takes nothing over from the one whose work is here. */
   private leaveWork() {
     if (this.inactive || this.state.person) {
       this.discard('checking');
@@ -342,9 +334,9 @@ export class TabSession {
       phase: 'open',
       person,
       generation: this.state.generation + Number(changed),
-      openedBy: this.revision,
+      openedByCheck: this.revision,
       message: undefined,
-      refusal: undefined,
+      refusalReason: undefined,
     });
   }
 
@@ -383,7 +375,8 @@ export class TabSession {
           const failure = failureOf(error);
           this.update({
             phase: 'failed',
-            refusal: failure.kind === 'refused' ? failure.message : undefined,
+            refusalReason:
+              failure.kind === 'refused' ? failure.message : undefined,
           });
         }
       });
@@ -391,7 +384,6 @@ export class TabSession {
 
   private discard(phase: 'leaving' | 'checking' | 'welcome' = 'leaving') {
     this.revision += 1;
-    // 'checking' is how another account's arrival leaves the work.
     if (phase !== 'checking') {
       forgetCleared();
     } else if (this.state.person) {
