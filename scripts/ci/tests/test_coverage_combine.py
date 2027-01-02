@@ -15,19 +15,6 @@ _SOURCE = """def sign(number):
 """
 
 
-def _own_environment() -> dict[str, str]:
-    """Leaves out what would send the data into the running tests' report.
-
-    Returns:
-        The environment without coverage settings.
-    """
-    return {
-        name: value
-        for name, value in os.environ.items()
-        if not name.startswith("COVERAGE_")
-    }
-
-
 def _measure(backend: pathlib.Path, data: pathlib.Path, number: int) -> None:
     subprocess.run(
         [
@@ -39,7 +26,7 @@ def _measure(backend: pathlib.Path, data: pathlib.Path, number: int) -> None:
             f"api/app/run_{number}.py",
         ],
         cwd=backend,
-        env={**_own_environment(), "COVERAGE_FILE": str(data)},
+        env={**os.environ, "COVERAGE_FILE": str(data)},
         check=True,
     )
     (found,) = data.parent.glob(f"{data.name}.*")
@@ -63,7 +50,7 @@ def test_combined_report(tmp_path: pathlib.Path) -> None:
         (tmp_path / f"shards/{shard}").mkdir(parents=True)
         _measure(
             tmp_path / "backend",
-            tmp_path / f"shards/{shard}/coverage.data",
+            tmp_path / f"shards/{shard}/.coverage",
             shard,
         )
     stub = tmp_path / "uv"
@@ -79,7 +66,7 @@ exec "{sys.executable}" "$@"
         [str(script), "shards"],
         cwd=tmp_path,
         env={
-            **_own_environment(),
+            **os.environ,
             "PATH": os.pathsep.join([str(tmp_path), os.environ["PATH"]]),
         },
         check=True,

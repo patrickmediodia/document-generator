@@ -25,8 +25,6 @@ case "$#:${1-}" in
         ;;
     esac
     export PYTHONPATH="$PWD/scripts/ci${PYTHONPATH:+:$PYTHONPATH}"
-    # Not a hidden file, which upload-artifact would leave out.
-    export COVERAGE_FILE="$PWD/coverage/backend/coverage.data"
     set -- -p unit_diagnostics -p unit_shard --shard="$2" \
       --shard-lists="$PWD/coverage/backend"
     ;;

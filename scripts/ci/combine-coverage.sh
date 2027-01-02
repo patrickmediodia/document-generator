@@ -12,7 +12,7 @@ cover() {
   uv run --locked python -m coverage "$@"
 }
 
-cover combine "${shards}/1/coverage.data" "${shards}/2/coverage.data"
+cover combine "${shards}/1/.coverage" "${shards}/2/.coverage"
 cover html
 cover json
 cover report

@@ -96,6 +96,7 @@ def test_in_neither(shards: pathlib.Path) -> None:
     result = _check(shards)
     assert result.returncode != 0
     assert "1 in neither" in result.stderr
+    assert "Rerun all jobs" in result.stderr
 
 
 def test_in_both(shards: pathlib.Path) -> None:
@@ -106,6 +107,7 @@ def test_in_both(shards: pathlib.Path) -> None:
     result = _check(shards)
     assert result.returncode != 0
     assert "1 run more than once" in result.stderr
+    assert "Rerun all jobs" in result.stderr
 
 
 def test_different_collections(shards: pathlib.Path) -> None:
@@ -115,6 +117,7 @@ def test_different_collections(shards: pathlib.Path) -> None:
     result = _check(shards)
     assert result.returncode != 0
     assert "different tests" in result.stderr
+    assert "Rerun all jobs" in result.stderr
 
 
 @pytest.mark.parametrize("name", ["collected.txt", "selected.txt"])

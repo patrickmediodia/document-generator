@@ -76,11 +76,13 @@ def test_independent_suites(part: str) -> None:
         name, path = "backend-${{ env.SHARD }}", "coverage/backend"
         command = 'backend "$SHARD/2"'
     assert tests == {"run": f"./scripts/test-unit.sh {command}"}
+    hidden = {} if part == "page" else {"include-hidden-files": True}
     assert upload["with"] == {
         "name": f"coverage-{name}-" + "${{ github.run_attempt }}",
         "path": path,
         "retention-days": 7,
         "if-no-files-found": "error",
+        **hidden,
     }
 
 
@@ -138,3 +140,8 @@ def test_invalid_ids(side: str, invalid: str) -> None:
     if invalid == "same":
         invalid = _PASSED["BACKEND1_ID" if side == "PAGE_ID" else "PAGE_ID"]
     assert _gate({**_PASSED, side: invalid}) != 0
+
+
+def test_backend_jobs_with_one_report() -> None:
+    """Two backend jobs cannot have uploaded the same report."""
+    assert _gate({**_PASSED, "BACKEND2_ID": _PASSED["BACKEND1_ID"]}) != 0

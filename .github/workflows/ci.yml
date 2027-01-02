@@ -267,6 +267,7 @@ jobs:
           path: coverage/backend
           retention-days: 7
           if-no-files-found: error
+          include-hidden-files: true
 
   backend2:
     name: Tests / backend 2

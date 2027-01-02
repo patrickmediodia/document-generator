@@ -42,6 +42,10 @@ def main() -> int:
         problem = f"Cannot read the lists of a shard: {error}"
     if problem:
         print(problem, file=sys.stderr)
+        print(
+            "Rerun all jobs. If it fails again, compare hashed test IDs.",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
