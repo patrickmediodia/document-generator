@@ -105,7 +105,11 @@ test.beforeEach(async ({page, context}) => {
   await page.goto('/');
 });
 
-test.afterEach(async () => server.stop());
+// An open tab would log a refused session check once the server is gone.
+test.afterEach(async ({context}) => {
+  await Promise.all(context.pages().map(async (tab) => tab.close()));
+  await server.stop();
+});
 
 test.afterAll(async () => server.remove());
 
