@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent import futures
 import contextlib
+import gc
 import pathlib
 import threading
 import time
@@ -477,6 +478,22 @@ def _stalled(
             resume.set()
 
 
+@contextlib.contextmanager
+def _without_cycle_collector() -> Iterator[None]:
+    gc.collect()
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.enable()
+
+
+def _files_held() -> int:
+    return sum(
+        isinstance(kept, gallery_reader.Preview) for kept in gc.get_objects()
+    )
+
+
 def _expect_one_free_place(
     site: testclient.TestClient, template: str, kind: str
 ) -> None:
@@ -522,6 +539,26 @@ def test_abandoned_read_keeps_its_place(
             resume.set()
             assert futures.wait([reading.task], timeout=10).done
         _expect_one_free_place(site, template, kind)
+
+
+@pytest.mark.parametrize("step", ["pin", "require_current", "send"])
+@pytest.mark.parametrize("kind", _KINDS)
+def test_abandoned_read_lets_go_of_the_file(
+    member: testclient.TestClient, template: str, kind: str, step: str
+) -> None:
+    """Freed at once: the cycle collector does not go by how much it holds."""
+    with _without_cycle_collector():
+        if step == "send":
+            _Reading(member, template, kind).leave()
+        else:
+            with _stalled(step, fails=False) as (entered, resume):
+                reading = _Reading(member, template, kind, entered)
+                reading.depart()
+                assert not futures.wait([reading.task], timeout=0.5).done
+                resume.set()
+                reading.task.result(timeout=10)
+            del reading
+        assert _files_held() == 0
 
 
 @pytest.mark.parametrize("kind", _KINDS)

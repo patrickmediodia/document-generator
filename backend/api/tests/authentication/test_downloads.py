@@ -3,10 +3,13 @@
 import asyncio
 import concurrent.futures
 import contextlib
+import dataclasses
+import gc
 import json
 import logging
 import pathlib
 import queue
+import sys
 import threading
 import time
 
@@ -23,6 +26,7 @@ import stores
 from app import api_models
 from app import main
 from app.authentication import downloads
+from app.authentication import registry
 from app.web import attachment
 from authentication import members
 from authentication import provider
@@ -663,6 +667,84 @@ def test_stalled_send(
         )
     with members.ready(site, url), members.ready(site, url):
         pass
+
+
+async def _hang_up(message: types.Message) -> None:
+    if message["type"] == "http.response.body":
+        raise OSError("made-up failure")
+
+
+@pytest.mark.parametrize(
+    "send", [_stall, _hang_up], ids=["stalled", "failed send"]
+)
+def test_abandoned_download_lets_go_of_the_file(
+    site: testclient.TestClient,
+    template: str,
+    monkeypatch: pytest.MonkeyPatch,
+    send: types.Send,
+) -> None:
+    """Freed at once: the cycle collector does not go by how much it holds."""
+    monkeypatch.setattr(downloads, "SEND_SECONDS", 0.05)
+    files: list[bytes] = []
+    claim = downloads.Outputs.claim
+
+    def keep(
+        outputs: downloads.Outputs, identifier: str, owner: registry.Session
+    ) -> tuple[downloads.Output, downloads.File] | None:
+        claimed = claim(outputs, identifier, owner)
+        if not claimed:
+            return None
+        # Larger than one piece of the transfer.
+        data = claimed[1].data + bytes(200_000)
+        files.append(data)
+        return claimed[0], dataclasses.replace(claimed[1], data=data)
+
+    monkeypatch.setattr(downloads.Outputs, "claim", keep)
+    assert site.portal
+    gc.collect()
+    gc.disable()
+    try:
+        with members.ready(site, template + "/documents") as (path, stream):
+            transfer = site.portal.start_task_soon(_fetch, site, path, send)
+            assert list(stream) == [b"released\n"]
+            assert transfer.exception(timeout=5)
+            del transfer
+        # The list and the argument of the count.
+        assert sys.getrefcount(files[0]) == 2
+    finally:
+        gc.enable()
+
+
+async def _take_nothing(message: types.Message) -> None:
+    if message.get("body", b"").startswith(b"ready "):
+        await asyncio.Event().wait()
+
+
+def test_abandoned_status_lets_go_of_the_file(
+    site: testclient.TestClient, template: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file that nobody can claim is freed as soon as its stream ends."""
+    monkeypatch.setattr(downloads, "CLAIM_SECONDS", 0.2)
+    files: list[bytes] = []
+    publish = downloads.Outputs.publish
+
+    def keep(outputs: downloads.Outputs, output: downloads.Output) -> None:
+        assert output.file
+        files.append(output.file.data)
+        publish(outputs, output)
+
+    monkeypatch.setattr(downloads.Outputs, "publish", keep)
+    assert site.portal
+    gc.collect()
+    gc.disable()
+    try:
+        url = template + "/documents"
+        save = site.portal.start_task_soon(_post, site, url, _take_nothing)
+        assert save.exception(timeout=10)
+        del save
+        assert sys.getrefcount(files[0]) == 2
+    finally:
+        gc.enable()
 
 
 @pytest.mark.parametrize("line", [b"ready ", b"expired"])

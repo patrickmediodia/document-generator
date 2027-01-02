@@ -5,6 +5,7 @@ from collections.abc import Callable
 import contextlib
 import functools
 import re
+import traceback
 import uuid
 
 import fastapi
@@ -148,7 +149,9 @@ class Transfer(fastapi.Response):
         """
         with self._access.place():
             async with self._slot(), asyncio.timeout(_SEND_SECONDS):
-                sender = asyncio.create_task(self._send(scope, receive, send))
+                sender = asyncio.create_task(
+                    self._send_and_let_go(scope, receive, send)
+                )
                 watchers = (
                     asyncio.create_task(departure.wait(self._request)),
                     asyncio.create_task(self._access.ended()),
@@ -175,6 +178,16 @@ class Transfer(fastapi.Response):
             functools.partial(self._reader.require_current, preview)
         )
         self._access.require()
+
+    async def _send_and_let_go(
+        self, scope: types.Scope, receive: types.Receive, send: types.Send
+    ) -> None:
+        try:
+            await self._send(scope, receive, send)
+        except asyncio.CancelledError as error:
+            # A traceback keeps its frames' locals, here the file, in a cycle.
+            traceback.clear_frames(error.__traceback__)
+            raise
 
     async def _send(
         self, scope: types.Scope, receive: types.Receive, send: types.Send
