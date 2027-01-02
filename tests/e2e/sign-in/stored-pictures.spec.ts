@@ -56,6 +56,15 @@ async function drawnCanvases(page: Page) {
   );
 }
 
+async function visibleCanvases(page: Page) {
+  return page.evaluate(
+    () =>
+      [...document.querySelectorAll('canvas')].filter((canvas) =>
+        canvas.checkVisibility(),
+      ).length,
+  );
+}
+
 async function canvasesIn(scope: Locator) {
   return scope.evaluate((node) => node.querySelectorAll('canvas').length);
 }
@@ -186,6 +195,50 @@ const endings: readonly Ending[] = [
     },
   },
 ];
+
+async function openPreviewAndSwitchAway(page: Page, name: string) {
+  await page.goto('/');
+  await login(page, 'member');
+  await upload(page, name);
+  await page.goto('/');
+  await expectPicture(cardOf(page, name));
+  await page.getByRole('link', {name, exact: true}).click();
+  const pages = page.getByRole('dialog').getByRole('region', {name: 'Preview'});
+  await expect(pages).toContainText('First page');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(pages).toContainText('First page');
+  expect(await drawnCanvases(page)).toBeGreaterThan(0);
+}
+
+test('keeps pictures in a window left behind, and covers them when the check on return fails', async ({
+  page,
+  browserName,
+}) => {
+  await openPreviewAndSwitchAway(page, `Left ${browserName}`);
+  await page.route(
+    '/api/session',
+    async (route) => {
+      await route.fulfill({json: {}});
+    },
+    {times: 1},
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('button', {name: 'Check again'})).toBeFocused();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('First page')).toBeHidden();
+  await expect.poll(async () => visibleCanvases(page)).toBe(0);
+});
+
+test('clears pictures in a window left behind on a sign-out in another tab', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await openPreviewAndSwitchAway(page, `Signed out ${browserName}`);
+  await signOutElsewhere(context);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectWelcome(page);
+});
 
 async function saveWordFileOnce(page: Page, name: string) {
   await page.getByRole('link', {name, exact: true}).click();
