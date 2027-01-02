@@ -146,7 +146,7 @@ export function PreviewDialog({
           <FingerprintPanel template={template} panel={panel} />
         </div>
         <Body1 className={styles.details}>
-          Original template, before your answers
+          Your template, with empty fields as boxes
         </Body1>
         <div className={styles.reader}>
           <TemplatePreview

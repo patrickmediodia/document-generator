@@ -213,7 +213,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }) => {
       await addTemplates(request, 'Offer');
       await openPreview(page);
-      const line = page.getByText('Original template, before your answers', {
+      const line = page.getByText('Your template, with empty fields as boxes', {
         exact: true,
       });
       await expect(line).toHaveCSS('font-size', '14px');

@@ -161,7 +161,7 @@ test('reveals the reader only after a matching display check', async () => {
     (await screen.findByRole('region', {name: 'Preview'})).textContent,
   ).toBe('Private preview');
   expect(
-    screen.getByText('Original template, before your answers'),
+    screen.getByText('Your template, with empty fields as boxes'),
   ).toBeDefined();
   expect(await gallery.requests()).toHaveLength(3);
 });
