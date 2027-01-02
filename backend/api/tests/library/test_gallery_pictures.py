@@ -229,7 +229,9 @@ def test_picture_outage(data_directory: pathlib.Path) -> None:
     assert not record.exists()
 
 
-@pytest.mark.parametrize("recipe", ["blank-pdf-1", "uploaded-pdf-1"])
+@pytest.mark.parametrize(
+    "recipe", ["blank-pdf-1", "uploaded-pdf-1", "uploaded-pdf-2"]
+)
 @pytest.mark.parametrize("exhausted", ["neither", "pdf", "png"])
 def test_previous_recipe(
     data_directory: pathlib.Path, exhausted: str, recipe: str

@@ -151,7 +151,8 @@ export function PreviewDialog({
         </div>
         <div className={styles.details}>
           <Caption1>
-            Shows the template as uploaded, without your answers.
+            Shows the uploaded template with its empty fields as boxes, without
+            your answers.
           </Caption1>
         </div>
         <div className={styles.reader}>

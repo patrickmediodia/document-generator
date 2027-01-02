@@ -148,7 +148,9 @@ async function uploadAndOpen(page: Page) {
     page.getByRole('dialog', {name: 'Preview of Offer', exact: true}),
   ).toBeVisible();
   await expect(
-    page.getByText('Shows the template as uploaded, without your answers.'),
+    page.getByText(
+      'Shows the uploaded template with its empty fields as boxes, without your answers.',
+    ),
   ).toBeVisible();
   await expect(page.getByRole('button', {name: 'Close'})).toBeFocused();
   await expect(page).toHaveURL('/');

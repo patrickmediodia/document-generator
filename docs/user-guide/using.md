@@ -60,15 +60,23 @@ characters to open the full fingerprint.
 
 ## Preview a template
 
-Select a card to see the whole document as you uploaded it. The app uses a
+Select a card to see the whole document as you uploaded it, with its empty
+fields as boxes. The app uses a
 [converter](pdf.md) to prepare a PDF of it after upload. Opening a card reads
 that PDF without sending answers or saving a file.
 
 The preview and the thumbnail show what the file holds, and never your answers
 in the form:
 
-- The text, with each `{{name}}` as typed.
-- The text, date, choice or tick in each content control, and Word's prompts.
+- Each field without a value, as a shaded box with its name. For a `{{name}}`,
+  that is the name as typed. For a content control, it is the title, in place of
+  Word's prompt. Without a title, it is the label that the form shows. A control
+  that holds only `{{name}}` is without a value too.
+- The text, date, choice or tick that a content control holds.
+- Other text as typed, including `{{name}}` text that the form does not fill,
+  and the rare field that a box could not replace without changing other text,
+  such as one with hidden braces.
+- With more than 5,000 empty places, no boxes. Fields show as typed.
 - The result of each Word field as saved in the file, which can be old.
 - The number of each page and the total number of pages, as in "Page 2 of 3"
   (`PAGE` and `NUMPAGES` fields). These are worked out. Other numbers about
@@ -86,7 +94,7 @@ in the form:
   source not found".
 
 Lines and page breaks can differ from Word and from the document that you
-download.
+download, also because a box is not as wide as your answer.
 
 - To read later pages, scroll inside the preview. With a keyboard, Tab to the
   document and use Page Down or Page Up.
