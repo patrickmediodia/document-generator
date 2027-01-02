@@ -189,7 +189,7 @@ class Session(BaseModel):
     )
     sign_in_chooser: StrictBool = Field(
         False,
-        description="People choose how to sign in. Absent means false.",
+        description="Whether people choose how to sign in. Absent means false.",
         title="Sign In Chooser",
     )
 

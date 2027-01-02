@@ -22,7 +22,7 @@ export type Session = {
   /**
    * Sign In Chooser
    *
-   * People choose how to sign in. Absent means false.
+   * Whether people choose how to sign in. Absent means false.
    */
   sign_in_chooser?: boolean;
 };

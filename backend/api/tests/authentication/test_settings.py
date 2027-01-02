@@ -23,6 +23,7 @@ from app import errors
         "SIGN_IN_GROUP",
         "SIGN_IN_ADMIN_GROUP",
         "SIGN_IN_SCOPES",
+        "SIGN_IN_CHOOSER",
     ],
 )
 def test_one_requires_the_rest(
@@ -183,3 +184,17 @@ def test_limits_without_sign_in(
     _limits(monkeypatch, "3", "2")
     with testclient.TestClient(apps.create(tmp_path)) as client:
         assert client.get("/api/health").status_code == 200
+
+
+@pytest.mark.parametrize("value", ["", "other", "true", "Authentik"])
+@pytest.mark.usefixtures("issuer")
+def test_unknown_chooser(
+    value: str, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Starts only with the one chooser that is supported."""
+    monkeypatch.setenv("DOCGEN_SIGN_IN_CHOOSER", value)
+    with (
+        pytest.raises(errors.StartError, match="DOCGEN_SIGN_IN_CHOOSER"),
+        testclient.TestClient(apps.create(tmp_path)),
+    ):
+        pytest.fail("An unsupported chooser let the server start")

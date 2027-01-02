@@ -38,9 +38,12 @@ def current(request: fastapi.Request) -> api_models.Session:
     """Returns the current session."""
     site = installation.active(request)
     session = site.registry.get(installation.key(request)) if site else None
-    return api_models.Session(
+    answer = api_models.Session(
         sign_in=site is not None, person=session.person if session else None
     )
+    if site and site.config.chooser:
+        answer.sign_in_chooser = True
+    return answer
 
 
 def _error(reason: str, error: Exception) -> fastapi.Response:
@@ -53,6 +56,14 @@ async def start(request: fastapi.Request) -> fastapi.Response:
     site = installation.active(request)
     if not site:
         return responses.RedirectResponse("/", 303)
+    hint = {}
+    if site.config.chooser:
+        methods = request.query_params.getlist("method")
+        if not methods:
+            return responses.RedirectResponse("/sign-in", 303)
+        if methods not in (["microsoft"], ["local"]):
+            return _error("failed", ValueError())
+        hint["studio_entry"] = methods[0]
     request.session.clear()
     try:
         async with asyncio.timeout(5):
@@ -61,6 +72,7 @@ async def start(request: fastapi.Request) -> fastapi.Response:
                 request,
                 site.config.address + "/api/session/callback",
                 max_age=identity.MAX_AGE,
+                **hint,
             )
         # A cross-site callback will not have the Strict session cookie.
         request.session["generation"] = site.registry.generation()

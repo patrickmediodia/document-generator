@@ -1054,10 +1054,11 @@ paths:
         and in the end to the page at `/`. If signing in fails, the page's
         address has `sign_in` with `failed`, `not_allowed` or `unavailable`.
         Without sign-in, it leads to the page at once. With the sign-in
-        chooser, a request without `method` leads to the page at `/sign-in`,
-        and one with `method` leads to the provider. An unknown or repeated
-        `method` starts no sign-in and fails with `failed`. Without the
-        chooser, `method` has no effect.
+        chooser, which `sign_in_chooser` of `/api/session` reports, a request
+        without `method` leads to the page at `/sign-in`, and one with
+        `method` leads to the provider. An unknown or repeated `method` starts
+        no sign-in and fails with `failed`. Without the chooser, `method` has
+        no effect.
       operationId: start_sign_in_api_session_login_get
       parameters:
       - in: query
@@ -1177,7 +1178,7 @@ components:
           title: Sign In Chooser
           type: boolean
           default: false
-          description: People choose how to sign in. Absent means false.
+          description: Whether people choose how to sign in. Absent means false.
       required:
       - sign_in
       - person

@@ -21,6 +21,7 @@ class Settings:
     group: str
     administrators: str | None
     scopes: str
+    chooser: bool
 
 
 def _text(name: str, default: str = "") -> str:
@@ -81,6 +82,15 @@ def _secret() -> str:
     return value
 
 
+def _chooser() -> bool:
+    value = os.environ.get("DOCGEN_SIGN_IN_CHOOSER")
+    if value not in {None, "authentik"}:
+        raise errors.StartError(
+            "DOCGEN_SIGN_IN_CHOOSER must be authentik, or unset."
+        )
+    return value is not None
+
+
 def read() -> Settings | None:
     """Checks all settings if any one is present, including an empty one.
 
@@ -124,4 +134,5 @@ def read() -> Settings | None:
         if "DOCGEN_SIGN_IN_ADMIN_GROUP" in os.environ
         else None,
         scopes,
+        _chooser(),
     )

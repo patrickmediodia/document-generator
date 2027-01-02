@@ -40,10 +40,10 @@ async def get_session(request: fastapi.Request) -> api_models.Session:
     "and in the end to the page at `/`. If signing in fails, the page's "
     "address has `sign_in` with `failed`, `not_allowed` or `unavailable`. "
     "Without sign-in, it leads to the page at once. With the sign-in "
-    "chooser, a request without `method` leads to the page at `/sign-in`, "
-    "and one with `method` leads to the provider. An unknown or repeated "
-    "`method` starts no sign-in and fails with `failed`. Without the "
-    "chooser, `method` has no effect.",
+    "chooser, which `sign_in_chooser` of `/api/session` reports, a request "
+    "without `method` leads to the page at `/sign-in`, and one with `method` "
+    "leads to the provider. An unknown or repeated `method` starts no sign-in "
+    "and fails with `failed`. Without the chooser, `method` has no effect.",
     openapi_extra={
         "parameters": [
             {

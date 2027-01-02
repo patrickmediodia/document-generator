@@ -107,9 +107,13 @@ class Provider:
             },
         )
 
-    def start(self, client: testclient.TestClient) -> str:
+    def start(
+        self, client: testclient.TestClient, method: str | None = None
+    ) -> str:
         """Returns the state after opening sign-in."""
-        response = client.get("/api/session/login")
+        response = client.get(
+            "/api/session/login" + (f"?method={method}" if method else "")
+        )
         assert response.status_code == 303
         redirect = urllib.parse.urlsplit(response.headers["location"])
         assert redirect.path == "/tenant/authorize"
@@ -121,9 +125,11 @@ class Provider:
         self.nonce = query["nonce"][0]
         return query["state"][0]
 
-    def login(self, client: testclient.TestClient) -> str:
+    def login(
+        self, client: testclient.TestClient, method: str | None = None
+    ) -> str:
         """Returns the redirect after a full code flow."""
-        state = self.start(client)
+        state = self.start(client, method)
         response = client.get(
             "/api/session/callback", params={"state": state, "code": "made-up"}
         )
